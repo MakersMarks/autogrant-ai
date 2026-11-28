@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { signInWithSupabaseOAuth } from "@/lib/auth/supabase-oauth";
+import { isProviderEnabled } from "@/lib/auth/provider-availability";
 import { Logo } from "./Logo";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 
@@ -38,11 +39,20 @@ export function AuthScreen() {
   const social = async (provider: "google" | "apple") => {
     setError("");
 
-    // Google goes through the Supabase project itself: Lovable's broker only
-    // exists on Lovable hosting and answers "provider 'google' is not supported"
-    // unless the Lovable project enables it. Apple still uses the broker.
+    // Google goes through the Supabase project itself; Apple still uses the broker.
+    // Supabase navigates away before any error can be shown, so a disabled
+    // provider has to be caught here instead of on the other side.
     if (provider === "google") {
+      setBusy(true);
+      const googleEnabled = await isProviderEnabled("google");
+      if (!googleEnabled) {
+        setBusy(false);
+        setError("Google sign-in is not enabled for this Supabase project yet.");
+        return;
+      }
+
       const oauthError = await signInWithSupabaseOAuth("google", window.location.origin);
+      setBusy(false);
       if (oauthError) setError(oauthError.message || "Google sign-in failed.");
       return;
     }
