@@ -416,16 +416,13 @@ function IndexComponent() {
     setSyncingBank(true);
     try {
       await reloadWorkspace();
-      const nowIso = new Date().toISOString();
-      const updatedAccount: LinkedBusinessBankAccount = {
-        ...bankAccount,
-        lastSyncedAt: nowIso,
-      };
-      setBankAccount(updatedAccount);
-      await persistBankState(updatedAccount, bankDeposits);
+      // Refreshing re-reads what is already saved. It must not restamp
+      // lastSyncedAt, which the bank panel renders as "saved <time>" — that
+      // time belongs to the moment the user saved the details, not to a refresh.
+      await persistBankState(bankAccount, bankDeposits);
       setStatusMessage(
         bankAccount.connected
-          ? `Workspace refreshed at ${new Date(nowIso).toLocaleTimeString()}. Bank details are the ones you entered; no bank connection is active.`
+          ? "Workspace refreshed. Bank details are the ones you entered; no bank connection is active."
           : "Workspace refreshed. Save your business bank details or record a deposit to track grant funds.",
       );
     } finally {

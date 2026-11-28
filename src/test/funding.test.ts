@@ -22,6 +22,9 @@ describe("recorded awarded funds", () => {
   it("never turns a negative or accounting-style correction into an award", () => {
     expect(parseRecordedAmount(-500)).toBe(0);
     expect(parseRecordedAmount("-250.00")).toBe(0);
+    expect(parseRecordedAmount("$-500")).toBe(0);
+    expect(parseRecordedAmount("USD -500")).toBe(0);
+    expect(parseRecordedAmount("-$1,200")).toBe(0);
     expect(parseRecordedAmount("(300)")).toBe(0);
     expect(recordedAwardedTotal([{ amount: -500 }, { amount: 100 }])).toBe(100);
   });

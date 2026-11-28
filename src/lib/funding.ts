@@ -19,7 +19,9 @@ export const RECORDED_AWARDED_NOTE =
 export function parseRecordedAmount(raw: string | number): number {
   const text = String(raw).trim();
   if (!text) return 0;
-  if (text.startsWith("-") || /^\(.*\)$/.test(text)) return 0;
+  // A minus anywhere is a correction or refund, even behind a currency prefix
+  // ("$-500", "USD -500"). Accounting-style "(500)" is negative too.
+  if (text.includes("-") || /^\(.*\)$/.test(text)) return 0;
   const cleaned = Number(text.replace(/[^0-9.]/g, ""));
   return Number.isFinite(cleaned) && cleaned > 0 ? cleaned : 0;
 }
