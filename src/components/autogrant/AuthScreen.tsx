@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
+import { signInWithSupabaseOAuth } from "@/lib/auth/supabase-oauth";
 import { Logo } from "./Logo";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 
@@ -36,6 +37,16 @@ export function AuthScreen() {
 
   const social = async (provider: "google" | "apple") => {
     setError("");
+
+    // Google goes through the Supabase project itself: Lovable's broker only
+    // exists on Lovable hosting and answers "provider 'google' is not supported"
+    // unless the Lovable project enables it. Apple still uses the broker.
+    if (provider === "google") {
+      const oauthError = await signInWithSupabaseOAuth("google", window.location.origin);
+      if (oauthError) setError(oauthError.message || "Google sign-in failed.");
+      return;
+    }
+
     const r = await lovable.auth.signInWithOAuth(provider, {
       redirect_uri: window.location.origin,
     });
