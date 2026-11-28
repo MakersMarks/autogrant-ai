@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
-import { signInWithSupabaseOAuth } from "@/lib/auth/supabase-oauth";
-import { isProviderEnabled } from "@/lib/auth/provider-availability";
+import { startGoogleSignIn } from "@/lib/auth/google-signin";
 import { Logo } from "./Logo";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 
@@ -35,25 +34,25 @@ export function AuthScreen() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
 
   const social = async (provider: "google" | "apple") => {
     setError("");
 
     // Google goes through the Supabase project itself; Apple still uses the broker.
-    // Supabase navigates away before any error can be shown, so a disabled
-    // provider has to be caught here instead of on the other side.
+    // Only this button is disabled while it runs, so the email form stays usable.
     if (provider === "google") {
-      setBusy(true);
-      const googleEnabled = await isProviderEnabled("google");
-      if (!googleEnabled) {
-        setBusy(false);
-        setError("Google sign-in is not enabled for this Supabase project yet.");
-        return;
-      }
+      setGooglePending(true);
+      const outcome = await startGoogleSignIn(window.location.origin);
+      setGooglePending(false);
 
-      const oauthError = await signInWithSupabaseOAuth("google", window.location.origin);
-      setBusy(false);
-      if (oauthError) setError(oauthError.message || "Google sign-in failed.");
+      if (outcome === "disabled") {
+        setError("Google sign-in is not enabled for this Supabase project yet.");
+      } else if (outcome === "unreachable") {
+        setError("Couldn't reach the sign-in service — try again.");
+      } else if (outcome === "error") {
+        setError("Google sign-in failed. Try again, or log in with your email.");
+      }
       return;
     }
 
@@ -109,6 +108,7 @@ export function AuthScreen() {
         <div className="space-y-3">
           <button
             type="button"
+            disabled={googlePending}
             onClick={() => social("google")}
             style={{ background: "#131314", color: "#E3E3E3", border: "1px solid #8E918F" }}
             className="w-full h-11 px-3 rounded-xl flex items-center justify-center gap-[10px] text-sm font-medium"
