@@ -51,3 +51,16 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+### Deploying to Cloudflare Workers
+
+`vite build` emits a Cloudflare Worker (Nitro's `cloudflare-module` preset), so the app can run on Workers without a code change:
+
+```sh
+bun x wrangler login   # once per machine
+bun run deploy:cloudflare
+```
+
+The Worker is named `makersmarks-autogrant-ai`; the current deployment is <https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev>.
+
+Sign-in, the grants feed, the tracker and the Vault use the publishable Supabase key baked into the client build, so they need no Worker secrets. AI calls additionally need `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `LOVABLE_API_KEY` as Worker secrets. `LOVABLE_API_KEY` is issued by Lovable and is not available on other hosts, so off Lovable the app reports "AI is not configured yet." until the gateway is pointed at a provider you control. SAM.gov status checks need `SAM_GOV_API_KEY`. Allowlist the deployed origin in Supabase under Authentication → URL Configuration so confirmation, reset and OAuth links return to the Worker.
