@@ -912,7 +912,7 @@ function IndexComponent() {
             }}
             className="text-xs font-mono bg-slate-900 hover:bg-slate-800 border border-slate-700 text-emerald-400 px-3 py-1.5 rounded transition"
           >
-            {userSession ? `Sign out · ${userSession.user.email}` : "Sync Grants.gov / Auth"}
+            {userSession ? `Sign out · ${userSession.user.email}` : "Sign in"}
           </button>
         </div>
       </header>
