@@ -20,6 +20,15 @@ export function deadlineHasPassed(value, now = new Date()) {
   return date !== null && utcDay(date) < utcDay(now);
 }
 
+/**
+ * The site_grants date columns are timestamptz, so scraped text such as "Not Applicable" or
+ * "Check IowaGrants.gov" must become null (or a valid ISO timestamp) before it is upserted.
+ */
+export function toTimestampOrNull(value) {
+  const date = parseDeadline(value);
+  return date ? date.toISOString() : null;
+}
+
 export function parseIowaGrantRow(row) {
   const headers = row.headers ?? [];
   const cells = row.cells ?? [];
@@ -124,5 +133,7 @@ export function normalizeGrantRecord(item, { isClosed = false, now = new Date() 
     portal_url: resolvedPortalUrl,
     direct_apply_url: item.direct_apply_url || resolvedPortalUrl,
     directory_only: Boolean(item.directory_only),
+    open_date: toTimestampOrNull(item.open_date),
+    close_date: toTimestampOrNull(item.close_date),
   };
 }

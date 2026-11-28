@@ -36,6 +36,10 @@ jobs:
       - name: Tests
         run: bun run test
 
+      # Required: the grant crawler's normalizer tests (run with Node's built-in test runner).
+      - name: Crawler script tests
+        run: node --test scripts/iowa-grant-normalizer.test.mjs
+
       # Advisory for now (first runs may surface existing issues). Remove continue-on-error
       # once these are green so they block merges.
       - name: Typecheck

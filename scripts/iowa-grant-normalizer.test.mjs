@@ -4,6 +4,7 @@ import {
   deadlineHasPassed,
   normalizeGrantRecord,
   parseIowaGrantRow,
+  toTimestampOrNull,
 } from "./iowa-grant-normalizer.mjs";
 
 test("uses opportunity title and agency instead of Status or Category columns", () => {
@@ -90,4 +91,29 @@ test("does not label missing or not-applicable deadlines open", () => {
     "open",
   );
   assert.equal(deadlineHasPassed("Apr 14, 2024", now), true);
+});
+
+test("turns non-date scraped text into null so timestamptz columns accept the row", () => {
+  const base = { id: "sample", title: "Sample Grant" };
+  const record = normalizeGrantRecord({
+    ...base,
+    open_date: "Not Applicable",
+    close_date: "Check IowaGrants.gov",
+  });
+  assert.equal(record.open_date, null);
+  assert.equal(record.close_date, null);
+  assert.equal(toTimestampOrNull(""), null);
+  assert.equal(toTimestampOrNull(undefined), null);
+  assert.equal(toTimestampOrNull("Closed"), null);
+});
+
+test("keeps real dates as ISO timestamps", () => {
+  const record = normalizeGrantRecord({
+    id: "sample",
+    title: "Sample Grant",
+    open_date: "Jan 4, 2027",
+    close_date: "01/29/2027",
+  });
+  assert.match(record.open_date, /^2027-01-0[34]T/);
+  assert.equal(record.close_date, "2027-01-29T00:00:00.000Z");
 });
