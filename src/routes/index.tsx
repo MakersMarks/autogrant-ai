@@ -932,7 +932,7 @@ function IndexComponent() {
           <p className="text-xs font-bold">${fundingGoal.toLocaleString()}</p>
         </div>
         <div>
-          <p className="text-[10px] uppercase text-slate-400">Awarded</p>
+          <p className="text-[10px] uppercase text-slate-400">Recorded awarded</p>
           <p className="text-xs font-bold">${totalAwarded.toLocaleString()}</p>
         </div>
         <div>
