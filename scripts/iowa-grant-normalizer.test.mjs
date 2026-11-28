@@ -91,3 +91,29 @@ test("does not label missing or not-applicable deadlines open", () => {
   );
   assert.equal(deadlineHasPassed("Apr 14, 2024", now), true);
 });
+
+test("stores open and close dates as ISO timestamps or null, never page text", () => {
+  const now = new Date("2026-11-26T00:00:00.000Z");
+  const base = { id: "sample", title: "Sample Grant" };
+
+  assert.equal(
+    normalizeGrantRecord(
+      { ...base, deadline: "Not Applicable", close_date: "Not Applicable" },
+      { now },
+    ).close_date,
+    null,
+  );
+  assert.equal(
+    normalizeGrantRecord({ ...base, open_date: "Check Current Cycle" }, { now }).open_date,
+    null,
+  );
+  // Compare instants rather than a fixed UTC string: the parser reads the page
+  // text in the runner's timezone, so the ISO rendering legitimately differs.
+  const storedClose = normalizeGrantRecord(
+    { ...base, deadline: "Apr 14, 2027 4:30 PM", close_date: "Apr 14, 2027 4:30 PM" },
+    { now },
+  ).close_date;
+  assert.equal(typeof storedClose, "string");
+  assert.equal(new Date(storedClose).getTime(), new Date("Apr 14, 2027 4:30 PM").getTime());
+  assert.equal(normalizeGrantRecord({ ...base, close_date: null }, { now }).close_date, null);
+});

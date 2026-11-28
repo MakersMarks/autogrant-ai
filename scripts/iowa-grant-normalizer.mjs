@@ -10,6 +10,13 @@ function parseDeadline(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+// Database date columns accept ISO timestamps or null, never page text such as
+// "Not Applicable" or "Check Current Cycle". Anything unparseable becomes null.
+function isoOrNull(value) {
+  const date = parseDeadline(value);
+  return date === null ? null : date.toISOString();
+}
+
 function utcDay(value) {
   return Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
 }
@@ -120,6 +127,8 @@ export function normalizeGrantRecord(item, { isClosed = false, now = new Date() 
     eligible_states: states,
     stage_tags: stageTags,
     deadline: isInactive ? "Closed / Inactive" : item.deadline || "Check Current Cycle",
+    open_date: isoOrNull(item.open_date),
+    close_date: isoOrNull(item.close_date),
     status: resolvedStatus,
     portal_url: resolvedPortalUrl,
     direct_apply_url: item.direct_apply_url || resolvedPortalUrl,
