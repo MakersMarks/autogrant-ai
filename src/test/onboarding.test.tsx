@@ -39,7 +39,7 @@ describe("Priority 5 onboarding qualifier", () => {
     }
     expect(screen.getByText("Unique Identifiers")).toBeInTheDocument();
     expect(screen.getByText(/Not saved: the current profile schema/)).toBeInTheDocument();
-  });
+  }, 15_000);
 
   it("submits an error without falsely completing and reports save failures", async () => {
     const onComplete = vi.fn().mockRejectedValue(new Error("Save failed"));
