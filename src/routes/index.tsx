@@ -238,13 +238,10 @@ function IndexComponent() {
         ...(input.matchedApplicationId ? { matchedApplicationId: input.matchedApplicationId } : {}),
       };
       const updatedDeposits = [newRecord, ...bankDeposits];
-      const updatedAccount: LinkedBusinessBankAccount = {
-        ...bankAccount,
-        lastSyncedAt: new Date().toISOString(),
-      };
+      // Recording a deposit says nothing about when the bank details were
+      // saved, so leave lastSyncedAt alone; the panel renders it as "saved <time>".
       setBankDeposits(updatedDeposits);
-      setBankAccount(updatedAccount);
-      await persistBankState(updatedAccount, updatedDeposits);
+      await persistBankState(bankAccount, updatedDeposits);
       setStatusMessage(
         `Recorded $${input.amount.toLocaleString()} deposit (${newRecord.sourceLabel}) and updated recorded awarded funds.`,
       );
@@ -415,20 +412,15 @@ function IndexComponent() {
   const syncBankDeposits = useCallback(async () => {
     setSyncingBank(true);
     try {
+      // Refreshing only re-reads what is already saved: it must not restamp
+      // lastSyncedAt (the panel renders it as "saved <time>") and must not
+      // persist the pre-reload values back over what reloadWorkspace just read.
       await reloadWorkspace();
-      // Refreshing re-reads what is already saved. It must not restamp
-      // lastSyncedAt, which the bank panel renders as "saved <time>" — that
-      // time belongs to the moment the user saved the details, not to a refresh.
-      await persistBankState(bankAccount, bankDeposits);
-      setStatusMessage(
-        bankAccount.connected
-          ? "Workspace refreshed. Bank details are the ones you entered; no bank connection is active."
-          : "Workspace refreshed. Save your business bank details or record a deposit to track grant funds.",
-      );
+      setStatusMessage("Workspace refreshed from your saved data. No bank connection is active.");
     } finally {
       setSyncingBank(false);
     }
-  }, [bankAccount, bankDeposits, persistBankState, reloadWorkspace]);
+  }, [reloadWorkspace]);
 
   const activeUserId = userSession?.user?.id;
   useEffect(() => {
