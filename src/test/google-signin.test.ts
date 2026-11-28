@@ -44,4 +44,10 @@ describe("startGoogleSignIn", () => {
 
     await expect(startGoogleSignIn("http://localhost:3000")).resolves.toBe("error");
   });
+
+  it("never throws, so the button can always be re-enabled", async () => {
+    getProviderAvailability.mockRejectedValue(new Error("unexpected"));
+
+    await expect(startGoogleSignIn("http://localhost:3000")).resolves.toBe("error");
+  });
 });

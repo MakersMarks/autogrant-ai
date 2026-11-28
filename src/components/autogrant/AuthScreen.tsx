@@ -68,22 +68,27 @@ export function AuthScreen() {
     setInfo("");
     if (mode === "signup" && password !== confirm) return setError("Passwords do not match.");
     setBusy(true);
-    if (mode === "signup") {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { emailRedirectTo: window.location.origin },
-      });
-      if (error) setError(error.message);
-      else {
-        trackLovableEvent("sign_up_completed");
-        if (!data.session) setInfo("Check your email to confirm your account, then log in.");
+    try {
+      if (mode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin },
+        });
+        if (error) setError(error.message);
+        else {
+          trackLovableEvent("sign_up_completed");
+          if (!data.session) setInfo("Check your email to confirm your account, then log in.");
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) setError(error.message);
       }
-    } else {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) setError(error.message);
+    } catch {
+      setError("Couldn't reach the sign-in service. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   const input =
