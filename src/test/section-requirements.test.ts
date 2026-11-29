@@ -136,6 +136,9 @@ A Project Management Plan must be provided as a separate PDF and must not exceed
         ["CCC Milestone Plan", 5],
       ]),
     );
+    // Attachments belong to the document that gets drafted, not portal answers.
+    const narrative = report.documents.find((doc) => doc.documentType === "project_narrative");
+    expect(narrative?.pageLimitsPerSection?.["CCC Milestone Plan"]).toBe(5);
   });
 
   it("gives a prompt the page limit of the section it sits in", () => {

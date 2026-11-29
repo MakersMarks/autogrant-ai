@@ -228,7 +228,9 @@ function documentTypeFor(heading: string): SectionDocument["documentType"] {
   for (const rule of DOCUMENT_TYPE_RULES) {
     if (rule.pattern.test(heading)) return rule.type;
   }
-  return "short_answers";
+  // Narrative and attachment headings belong in the drafted narrative, not in
+  // the portal-answers bucket, so their limits reach the document people write.
+  return "project_narrative";
 }
 
 const NARRATIVE_HEADING =
@@ -330,7 +332,7 @@ export function extractSectionRequirements(
       const criterion = cleanPrompt(span.value).slice(0, 480);
       const key = criterion.toLowerCase().slice(0, 200);
       if (criteriaSeen.has(key)) continue;
-      if (criteria.length >= 40) {
+      if (criteria.length >= 80) {
         omitted.criteria += 1;
         continue;
       }
@@ -403,6 +405,32 @@ export function extractSectionRequirements(
     }
   }
 
+  // Components often appear inside a sentence ("Specific Aims, Research
+  // Strategy, and Biographical Sketch") rather than on a line of their own.
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.replace(/\s+/gu, " ").trim();
+    if (line.length < 5 || line.length > 240) continue;
+    if (!/[,;]|\band\b/iu.test(line)) continue;
+    for (const component of REQUIRED_COMPONENTS) {
+      const match = component.pattern.exec(line);
+      if (!match) continue;
+      const heading = match[0].replace(/\s+/gu, " ").trim().slice(0, 200);
+      if (!/^[A-Z]/u.test(heading)) continue;
+      const existing = documents.get(component.type) ?? {
+        documentType: component.type,
+        requiredHeadings: [],
+        ...(options.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
+        ...(heading.length >= 5 ? { evidenceQuote: heading } : {}),
+      };
+      if (!existing.requiredHeadings.includes(heading)) {
+        if (existing.requiredHeadings.length < 30) existing.requiredHeadings.push(heading);
+        else omitted.headings += 1;
+      }
+      documents.set(component.type, existing);
+      break;
+    }
+  }
+
   // Limits for attachments are usually listed in a page-limits table rather
   // than next to a heading. Join every stated limit to the heading it names,
   // and keep a named attachment the notice never lists as a heading.
@@ -418,34 +446,47 @@ export function extractSectionRequirements(
       (sections.filter((item) => item.start <= statement.offset).pop()?.heading ?? "");
     const subject = normalizeHeading(rawSubject);
     if (!subject) continue;
-    let attached = false;
+    if (statement.unit !== "pages" && statement.unit !== "words") continue;
+    // Prefer the fullest heading that names the subject, so "CCC Milestone
+    // Plan" wins over a bare "Milestone Plan" found in the same document.
+    let best: {
+      type: SectionDocument["documentType"];
+      document: SectionDocument;
+      heading: string;
+    } | null = null;
     for (const [type, document] of documents) {
-      const heading = document.requiredHeadings.find((value) => {
-        const normalized = normalizeHeading(value);
-        return normalized.includes(subject) || subject.includes(normalized);
-      });
-      if (!heading) continue;
+      for (const heading of document.requiredHeadings) {
+        const normalized = normalizeHeading(heading);
+        if (!normalized) continue;
+        if (!normalized.includes(subject) && !subject.includes(normalized)) continue;
+        if (!best || normalizeHeading(best.heading).length < normalized.length) {
+          best = { type, document, heading };
+        }
+      }
+    }
+    const bestLength = best ? normalizeHeading(best.heading).length : 0;
+    if (best && subject.length <= bestLength + 3) {
       if (statement.unit === "pages") {
-        document.pageLimitsPerSection = {
-          ...(document.pageLimitsPerSection ?? {}),
-          [heading]: statement.value,
-        };
-      } else if (statement.unit === "words") {
-        document.wordLimitsPerSection = {
-          ...(document.wordLimitsPerSection ?? {}),
-          [heading]: statement.value,
+        best.document.pageLimitsPerSection = {
+          ...(best.document.pageLimitsPerSection ?? {}),
+          [best.heading]: statement.value,
         };
       } else {
-        continue;
+        best.document.wordLimitsPerSection = {
+          ...(best.document.wordLimitsPerSection ?? {}),
+          [best.heading]: statement.value,
+        };
       }
-      documents.set(type, document);
-      attached = true;
-      break;
+      documents.set(best.type, best.document);
+      continue;
     }
-    if (attached || statement.unit !== "pages") continue;
+    if (statement.unit !== "pages") continue;
+    // A named attachment belongs with the narrative it supports, not in the
+    // portal-answers bucket, so its limit reaches the document being drafted.
+    const targetType: SectionDocument["documentType"] = best?.type ?? "project_narrative";
     const heading = rawSubject.slice(0, 200);
-    const existing = documents.get("short_answers") ?? {
-      documentType: "short_answers" as const,
+    const existing = documents.get(targetType) ?? {
+      documentType: targetType,
       requiredHeadings: [],
       ...(options.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
       ...(heading.length >= 5 ? { evidenceQuote: heading } : {}),
@@ -457,7 +498,7 @@ export function extractSectionRequirements(
       ...(existing.pageLimitsPerSection ?? {}),
       [heading]: statement.value,
     };
-    documents.set("short_answers", existing);
+    documents.set(targetType, existing);
   }
 
   // A prompt inherits the page limit of the section it sits in.
@@ -477,10 +518,27 @@ export function extractSectionRequirements(
     }
   });
 
+  // A list sentence can name a component and a longer heading can name the
+  // same one, so drop a heading that is only a prefix of a fuller heading.
+  const cleanedDocuments = [...documents.values()].map((document) => {
+    const headings = document.requiredHeadings.filter((heading) => {
+      const normalized = normalizeHeading(heading);
+      return !document.requiredHeadings.some((other) => {
+        const otherNormalized = normalizeHeading(other);
+        return (
+          otherNormalized.length > normalized.length &&
+          (otherNormalized.startsWith(`${normalized} `) ||
+            otherNormalized.endsWith(` ${normalized}`))
+        );
+      });
+    });
+    return { ...document, requiredHeadings: headings };
+  });
+
   return {
     prompts,
     criteria,
-    documents: [...documents.values()].slice(0, maxDocuments),
+    documents: cleanedDocuments.slice(0, maxDocuments),
     sectionsScanned,
     omitted,
   };
