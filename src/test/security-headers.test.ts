@@ -45,20 +45,32 @@ describe("Worker security headers", () => {
     // Static assets never reach the Worker, so the same list is declared twice:
     // once in SECURITY_HEADERS and once in public/_headers. This fails on drift.
     const file = readFileSync(join(process.cwd(), "public", "_headers"), "utf8");
-    const lines = file.split("\n");
-    const start = lines.findIndex((line) => line.trim() === "/*");
-    expect(start).toBeGreaterThanOrEqual(0);
+    const blocks: { pattern: string; headers: Record<string, string> }[] = [];
+    let current: { pattern: string; headers: Record<string, string> } | undefined;
 
-    const declared: Record<string, string> = {};
-    for (let i = start + 1; i < lines.length; i += 1) {
-      const line = lines[i] ?? "";
-      if (!line.startsWith(" ")) break;
-      const separator = line.indexOf(":");
-      if (separator === -1) break;
-      declared[line.slice(0, separator).trim()] = line.slice(separator + 1).trim();
+    for (const raw of file.split("\n")) {
+      if (!raw.trim() || raw.startsWith("#")) continue;
+      if (!raw.startsWith(" ")) {
+        current = { pattern: raw.trim(), headers: {} };
+        blocks.push(current);
+        continue;
+      }
+      if (!current) continue;
+      const separator = raw.indexOf(":");
+      if (separator === -1) continue;
+      current.headers[raw.slice(0, separator).trim()] = raw.slice(separator + 1).trim();
     }
 
-    expect(declared).toEqual(SECURITY_HEADERS);
+    expect(blocks.find((block) => block.pattern === "/*")?.headers).toEqual(SECURITY_HEADERS);
+
+    // A later block can override these headers for a path, so none may restate
+    // one with a different value.
+    for (const block of blocks) {
+      if (block.pattern === "/*") continue;
+      for (const name of Object.keys(SECURITY_HEADERS)) {
+        expect(block.headers).not.toHaveProperty(name);
+      }
+    }
   });
 
   it("allows the configured Supabase origin, and only that, in report-only connect-src", () => {
