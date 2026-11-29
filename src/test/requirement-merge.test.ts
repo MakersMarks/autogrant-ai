@@ -164,3 +164,17 @@ describe("merge caps", () => {
     expect(grantRequirementBOMSchema.safeParse(merged).success).toBe(true);
   });
 });
+
+describe("merge sanitizing", () => {
+  it("truncates overlong notes so the checklist still validates", () => {
+    const merged = mergeRequirementBOMs({
+      grantId: "g",
+      grantTitle: "T",
+      parts: [{ ...base, formatting: { submissionMedium: "not_stated" } }],
+      notes: [`One section could not be analyzed by the AI: ${"x".repeat(600)}`],
+    });
+
+    expect(merged.extractionNotes?.every((note) => note.length <= 500)).toBe(true);
+    expect(grantRequirementBOMSchema.safeParse(merged).success).toBe(true);
+  });
+});

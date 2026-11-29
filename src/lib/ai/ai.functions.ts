@@ -36,6 +36,7 @@ import {
 } from "@/lib/grants/document-text";
 import {
   grantsGovOpportunityIdFromUrl,
+  MAX_TOTAL_SOURCE_CHARACTERS,
   readGrantDocumentFromUpload,
   readGrantDocumentFromUrl,
   readGrantsGovOpportunity,
@@ -249,11 +250,43 @@ async function fetchGrantPage(value: string) {
   };
 }
 
-function toExtractionSources(source: GrantSourcePackage) {
-  return source.documents.map((document, index) => ({
-    url: document.url ?? `upload:${document.label}#part-${index + 1}`,
-    text: document.text,
-  }));
+/**
+ * Hand every document to the extractor within one shared character budget.
+ * The budget is a memory guard, so documents that do not fit are reported as
+ * not analyzed instead of being silently dropped, and the characters left
+ * unread are counted for the coverage report.
+ */
+function toExtractionSources(source: GrantSourcePackage): {
+  sources: ExtractionSource[];
+  notes: string[];
+  truncatedCharacters: number;
+} {
+  const sources: ExtractionSource[] = [];
+  const notes: string[] = [];
+  let remaining = MAX_TOTAL_SOURCE_CHARACTERS;
+  let truncatedCharacters = 0;
+  for (const [index, document] of source.documents.entries()) {
+    const url = document.url ?? `upload:${document.label}#part-${index + 1}`;
+    if (remaining <= 0) {
+      truncatedCharacters += document.text.length;
+      notes.push(
+        `${document.label} was not analyzed: the ${MAX_TOTAL_SOURCE_CHARACTERS.toLocaleString("en-US")}-character reading cap was reached.`,
+      );
+      continue;
+    }
+    const text =
+      document.text.length > remaining ? document.text.slice(0, remaining) : document.text;
+    if (text.length < document.text.length) {
+      const unread = document.text.length - text.length;
+      truncatedCharacters += unread;
+      notes.push(
+        `${document.label} exceeded the remaining reading budget; its last ${unread.toLocaleString("en-US")} characters were not analyzed.`,
+      );
+    }
+    remaining -= text.length;
+    sources.push({ url, text });
+  }
+  return { sources, notes, truncatedCharacters };
 }
 
 function toSourceDocuments(source: GrantSourcePackage) {
@@ -270,12 +303,14 @@ async function fetchGrantGuidelineSources(url: string) {
   const source = opportunityId
     ? await readGrantsGovOpportunity(opportunityId)
     : await readGrantDocumentFromUrl(url);
+  const extraction = toExtractionSources(source);
   return {
-    sources: toExtractionSources(source),
-    notes: source.notes,
+    sources: extraction.sources,
+    notes: [...source.notes, ...extraction.notes],
     sourceDocuments: toSourceDocuments(source),
     characters: source.characters,
-    truncated: source.truncated,
+    truncated: source.truncated || extraction.truncatedCharacters > 0,
+    truncatedCharacters: extraction.truncatedCharacters,
   };
 }
 
@@ -720,6 +755,9 @@ export const copilotChat = createServerFn({ method: "POST" })
                 grantTitle: title,
                 sources: fetched.sources,
                 extractionNotes: fetched.notes,
+                sourceDocuments: fetched.sourceDocuments,
+                fullyRead: !fetched.truncated,
+                truncatedCharacters: fetched.truncatedCharacters,
               });
             } else {
               bom = portalOnlyRequirements({
@@ -786,7 +824,7 @@ export const copilotChat = createServerFn({ method: "POST" })
       }),
       fetch_grant_url: tool({
         description:
-          "Read a public HTTPS grant-funder page or PDF supplied by the user, plus up to five linked guideline/NOFO documents, and return the source text. The requirement extractor reads the complete text; this tool result is shortened for chat. Use the exact source text; do not guess hidden or portal-only requirements.",
+          "Read a public HTTPS grant-funder page or PDF supplied by the user, plus up to 25 linked guideline/NOFO documents, and return the source text. The requirement extractor reads the complete text; this tool result is shortened for chat. Use the exact source text; do not guess hidden or portal-only requirements.",
         inputSchema: z.object({ url: z.string().trim().url().max(2048) }),
         execute: async ({ url }) => {
           const page = await fetchGrantPage(url);
@@ -1282,6 +1320,7 @@ async function extractGrantRequirements(input: {
   extractionNotes?: readonly string[];
   sourceDocuments?: GrantRequirementBOM["sourceDocuments"];
   fullyRead?: boolean;
+  truncatedCharacters?: number;
 }) {
   const fullText = input.sources.map((source) => source.text).join("\n\n");
   if (fullText.trim().length < 100) {
@@ -1322,6 +1361,10 @@ async function extractGrantRequirements(input: {
   const deterministicHeadings = deterministicReports.reduce(
     (total, item) =>
       total + item.report.documents.reduce((sum, doc) => sum + doc.requiredHeadings.length, 0),
+    0,
+  );
+  const deterministicSections = deterministicReports.reduce(
+    (total, item) => total + item.report.sectionsScanned,
     0,
   );
   const deterministicOmitted = deterministicReports.reduce(
@@ -1437,7 +1480,7 @@ async function extractGrantRequirements(input: {
       ? [
           input.fullyRead === false
             ? `Full-text pass: ${input.sources.length} document(s) were scanned without the AI up to the reading cap and yielded ${deterministicPrompts} response prompt(s); anything past the cap is listed above as unread.`
-            : `Full-text pass: all ${input.sources.length} document(s) were read end to end without the AI and yielded ${deterministicPrompts} response prompt(s) and ${deterministicHeadings} required section heading(s).`,
+            : `Full-text pass: all ${input.sources.length} document(s) (${deterministicSections} section(s)) were read end to end without the AI and yielded ${deterministicPrompts} response prompt(s) and ${deterministicHeadings} required section heading(s).`,
         ]
       : []),
     ...(deterministicOmitted > 0
@@ -1464,8 +1507,8 @@ async function extractGrantRequirements(input: {
     sections: perSource.reduce((total, item) => total + item.sections.length, 0),
     chunks: chunks.length,
     aiChunks: parts.length,
-    fullyRead: input.fullyRead ?? true,
-    truncatedCharacters: 0,
+    fullyRead: input.fullyRead ?? (input.truncatedCharacters ?? 0) === 0,
+    truncatedCharacters: input.truncatedCharacters ?? 0,
     notes: readerNotes,
   };
 
@@ -1616,6 +1659,7 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
     const extractionNotes: string[] = [];
     const sourceDocuments: NonNullable<GrantRequirementBOM["sourceDocuments"]> = [];
     let fullyRead = true;
+    let truncatedCharacters = 0;
 
     if (data.document) {
       const bytes = Uint8Array.from(atob(data.document.base64), (character) =>
@@ -1626,10 +1670,12 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
         mimeType: data.document.mimeType,
         bytes,
       });
-      sources.push(...toExtractionSources(uploaded));
-      extractionNotes.push(...uploaded.notes);
+      const uploadedExtraction = toExtractionSources(uploaded);
+      sources.push(...uploadedExtraction.sources);
+      extractionNotes.push(...uploaded.notes, ...uploadedExtraction.notes);
       sourceDocuments.push(...toSourceDocuments(uploaded));
-      fullyRead = fullyRead && !uploaded.truncated;
+      truncatedCharacters += uploadedExtraction.truncatedCharacters;
+      fullyRead = fullyRead && !uploaded.truncated && uploadedExtraction.truncatedCharacters === 0;
     }
     const grantsGovId =
       data.grantsGovOpportunityId ??
@@ -1638,10 +1684,12 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
     if (grantsGovId) {
       try {
         const fetched = await readGrantsGovOpportunity(grantsGovId);
-        sources.push(...toExtractionSources(fetched));
-        extractionNotes.push(...fetched.notes);
+        const extraction = toExtractionSources(fetched);
+        sources.push(...extraction.sources);
+        extractionNotes.push(...fetched.notes, ...extraction.notes);
         sourceDocuments.push(...toSourceDocuments(fetched));
-        fullyRead = fullyRead && !fetched.truncated;
+        truncatedCharacters += extraction.truncatedCharacters;
+        fullyRead = fullyRead && !fetched.truncated && extraction.truncatedCharacters === 0;
         grantsGovRead = true;
       } catch (error) {
         extractionNotes.push(
@@ -1655,10 +1703,12 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
     ) {
       try {
         const fetched = await readGrantDocumentFromUrl(data.guidelinesUrl);
-        sources.push(...toExtractionSources(fetched));
-        extractionNotes.push(...fetched.notes);
+        const extraction = toExtractionSources(fetched);
+        sources.push(...extraction.sources);
+        extractionNotes.push(...fetched.notes, ...extraction.notes);
         sourceDocuments.push(...toSourceDocuments(fetched));
-        fullyRead = fullyRead && !fetched.truncated;
+        truncatedCharacters += extraction.truncatedCharacters;
+        fullyRead = fullyRead && !fetched.truncated && extraction.truncatedCharacters === 0;
       } catch (error) {
         extractionNotes.push(
           `Could not read the public guidelines URL: ${error instanceof Error ? error.message : "unknown fetch error"}`,
@@ -1689,6 +1739,7 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
       extractionNotes,
       sourceDocuments,
       fullyRead,
+      truncatedCharacters,
     });
     await saveGrantRequirementsToVault(context.supabase, context.userId, requirements);
     return requirements;

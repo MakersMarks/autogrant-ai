@@ -592,12 +592,13 @@ export function ProposalStudio({
                 <h4 className="font-bold text-sm">Extract prompts, rubric, and requirements</h4>
                 <p className="text-xs text-muted-foreground">
                   AutoGrant reads the whole notice: every page of the official page or PDF, plus up
-                  to five linked guideline documents. The entire text is scanned for deadlines, page
-                  and word limits, fonts, file formats, required attachments, registrations, and
-                  cost-share rules, and the strongest sections are sent to the AI for prompts and
-                  scoring criteria. You can also upload the notice or paste any amount of text.
-                  Items are kept only when an exact supporting quote is found. Verify everything in
-                  the current official instructions.
+                  to 25 linked guideline documents. Every character is scanned for prompts, required
+                  headings, page and word limits, review criteria, fonts, file formats, required
+                  attachments, registrations, and cost-share rules. That full-text scan runs on its
+                  own, so it does not depend on the AI being available; the strongest sections are
+                  also sent to the AI for interpretation. You can also upload the notice or paste
+                  any amount of text. Items are kept only when an exact supporting quote is found.
+                  Verify everything in the current official instructions.
                 </p>
                 <label className="block space-y-1 text-xs">
                   <span>Upload the grant notice (PDF, DOCX, TXT, or photo)</span>
@@ -671,11 +672,17 @@ export function ProposalStudio({
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {parsedBOM.coverage.characters.toLocaleString()} characters ·{" "}
-                    {parsedBOM.coverage.documents} document
-                    {parsedBOM.coverage.documents === 1 ? "" : "s"} · {parsedBOM.coverage.sections}{" "}
-                    sections · AI reviewed {parsedBOM.coverage.aiChunks} of{" "}
-                    {parsedBOM.coverage.chunks} sections
+                    {parsedBOM.coverage.characters.toLocaleString()} characters · read{" "}
+                    {parsedBOM.coverage.documents}
+                    {(parsedBOM.sourceDocuments?.length ?? 0) > parsedBOM.coverage.documents
+                      ? ` of ${parsedBOM.sourceDocuments?.length}`
+                      : ""}{" "}
+                    document{parsedBOM.coverage.documents === 1 ? "" : "s"} ·{" "}
+                    {parsedBOM.coverage.sections} sections · AI reviewed{" "}
+                    {parsedBOM.coverage.aiChunks} of {parsedBOM.coverage.chunks} sections
+                    {parsedBOM.coverage.truncatedCharacters > 0
+                      ? ` · ${parsedBOM.coverage.truncatedCharacters.toLocaleString()} characters past the reading cap`
+                      : ""}
                   </p>
                   {parsedBOM.sourceDocuments?.map((document) => (
                     <p
@@ -777,11 +784,16 @@ export function ProposalStudio({
                           <p className="text-xs font-semibold">
                             Prompt {index + 1}: {item.question}
                           </p>
-                          {(item.maxWords || item.maxCharacters) && (
+                          {(item.maxWords || item.maxCharacters || item.maxPages) && (
                             <p className="text-xs text-muted-foreground">
                               Limits: {item.maxWords ? `${item.maxWords} words` : ""}
-                              {item.maxWords && item.maxCharacters ? " · " : ""}
+                              {(item.maxWords && (item.maxCharacters || item.maxPages)) ||
+                              (item.maxCharacters && item.maxPages)
+                                ? " · "
+                                : ""}
                               {item.maxCharacters ? `${item.maxCharacters} characters` : ""}
+                              {item.maxCharacters && item.maxPages ? " · " : ""}
+                              {item.maxPages ? `${item.maxPages} pages` : ""}
                             </p>
                           )}
                           <p className="text-xs text-muted-foreground">

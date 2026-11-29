@@ -283,7 +283,10 @@ function assemble(
     const remaining = MAX_TOTAL_SOURCE_CHARACTERS - characters;
     if (remaining <= header.length) {
       truncated = true;
-      break;
+      notes.push(
+        `Reading stopped before ${document.label}: the ${MAX_TOTAL_SOURCE_CHARACTERS.toLocaleString("en-US")}-character safety cap was reached.`,
+      );
+      continue;
     }
     const body =
       document.text.length > remaining - header.length

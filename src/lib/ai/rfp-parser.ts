@@ -494,7 +494,11 @@ export function mergeRequirementBOMs(input: {
       ...(input.notes ?? []),
     ],
     normalizeMergeKey,
-  ).slice(0, 40);
+  )
+    .slice(0, 40)
+    // A note carries provider text, and the schema caps each at 500 characters;
+    // truncating here keeps the checklist valid for the drafting validator.
+    .map((note) => note.slice(0, 500));
 
   const hasFindings =
     cappedPrompts.length +
@@ -525,7 +529,12 @@ export function mergeRequirementBOMs(input: {
     userRequiredEvidence: cappedEvidence,
     ...(cappedAdministrative ? { administrativeRequirements: cappedAdministrative } : {}),
     ...(input.coverage
-      ? { coverage: { ...input.coverage, notes: input.coverage.notes.slice(0, 30) } }
+      ? {
+          coverage: {
+            ...input.coverage,
+            notes: input.coverage.notes.slice(0, 30).map((note) => note.slice(0, 500)),
+          },
+        }
       : {}),
     ...(cappedSourceDocuments ? { sourceDocuments: cappedSourceDocuments } : {}),
   };
