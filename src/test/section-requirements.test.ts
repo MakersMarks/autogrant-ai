@@ -86,6 +86,10 @@ Include budget support for personnel and travel.
     expect(questions.some((question) => /timeline showing/u.test(question))).toBe(true);
     expect(questions.some((question) => /equipment you will purchase/u.test(question))).toBe(true);
     expect(questions.some((question) => /budget support/u.test(question))).toBe(false);
+    const budget = extractSectionRequirements(
+      "Your budget narrative must describe personnel costs.\n",
+    );
+    expect(budget.prompts).toHaveLength(0);
   });
 
   it("never returns duplicates or more prompts than requested", () => {

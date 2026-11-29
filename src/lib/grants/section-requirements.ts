@@ -73,7 +73,7 @@ const NOT_A_PROMPT =
 /** "Include budget support for…" is an instruction to the application budget,
  * not a question the applicant writes a narrative answer to. */
 const BUDGET_ONLY_INSTRUCTION =
-  /^(?:include|provide|allocate|request)\b[^.]{0,90}\b(?:budget|costs?|personnel|salary|travel|equipment|subcontract|consultant|tuition|fees?)\b/iu;
+  /^(?:(?:include|provide|allocate|request)\b[^.]{0,90}\b(?:budget|costs?|personnel|salary|travel|equipment|subcontract|consultant|tuition|fees?)\b|(?:your|the)\s+(?:budget|cost)\s+(?:narrative|justification|detail|worksheet)\b)/iu;
 
 const QUESTION_START =
   /^(?:how|what|why|who|when|where|which|in what ways?|to what extent|is there|are there|does (?:your|the)|do (?:you|your)|will (?:your|the)|can (?:you|your))\b/iu;

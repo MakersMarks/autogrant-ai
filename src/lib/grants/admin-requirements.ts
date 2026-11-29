@@ -289,6 +289,31 @@ function categoryLabel(category: AdminRequirementCategory) {
 }
 
 /**
+ * Name the thing a limit applies to. "… and must not exceed 3 pages" is only
+ * useful when the checklist also says *which* document it governs, so the
+ * subject is taken from the words before the limit in the same sentence.
+ */
+function subjectForLimit(quote: string, matched: string) {
+  const at = quote.lastIndexOf(matched);
+  const before = (at > 0 ? quote.slice(0, at) : "").replace(/\s+/gu, " ").trim();
+  const sentenceStart = Math.max(before.lastIndexOf(". "), before.lastIndexOf("; ")) + 1;
+  let head = before.slice(sentenceStart).trim();
+  head = head
+    .replace(/^(?:and|or|but|the|a|an|each|all|this|that|these|those|your|its)\s+/iu, "")
+    .split(/\b(?:must|shall|should|will|may|can|is|are|needs? to)\b/iu)[0]!
+    .replace(/[\s,;:.-]+$/u, "")
+    .trim();
+  // A filename list is not a document name: drop the parenthetical and keep
+  // only a clean noun phrase, otherwise report the limit without a subject.
+  head = head
+    .split(/["“]/u)[0]!
+    .replace(/[\s,;:.(–-]+$/u, "")
+    .trim();
+  if (head.length < 3 || head.split(" ").length > 12 || /[()]/u.test(head)) return "";
+  return head.slice(0, 90);
+}
+
+/**
  * Scan every character of a grant document for administrative requirements.
  * Results are deduplicated, grouped by category, and capped for display.
  */
@@ -326,7 +351,12 @@ export function extractAdministrativeRequirementsReport(
       }
       seen.add(key);
       perCategory.set(rule.category, used + 1);
-      const label = rule.label?.(match) ?? categoryLabel(rule.category);
+      const baseLabel = rule.label?.(match) ?? categoryLabel(rule.category);
+      const subject =
+        rule.category === "length" || rule.id === "file-size"
+          ? subjectForLimit(quote, match[0])
+          : "";
+      const label = subject ? `${baseLabel} — ${subject}` : baseLabel;
       found.push({
         id: `${rule.id}-${found.length + 1}`,
         category: rule.category,

@@ -89,3 +89,14 @@ describe("extractAdministrativeRequirements", () => {
     expect(extractAdministrativeRequirementsReport(notice).capped).toBe(false);
   });
 });
+
+describe("limit subjects", () => {
+  it("names the document a limit applies to", () => {
+    const items = extractAdministrativeRequirements(
+      "A Project Management Plan must be provided as a separate PDF and must not exceed 3 pages.",
+    );
+    const label = items.find((item) => item.category === "length")?.label ?? "";
+    expect(label).toContain("3 pages");
+    expect(label).toContain("Project Management Plan");
+  });
+});
