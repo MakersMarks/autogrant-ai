@@ -171,8 +171,8 @@
   --primary: oklch(0.46 0.13 160);
   --primary-foreground: oklch(0.985 0.003 247.858);
   --destructive: oklch(0.48 0.18 25);
-  --border: oklch(0.9 0.01 255.508);
-  --input: oklch(0.9 0.01 255.508);
+  --border: oklch(0.82 0.01 255.508);
+  --input: oklch(0.65 0.01 255.508);
   --ring: oklch(0.46 0.13 160);
   --success: oklch(0.42 0.12 160);
   --warning: oklch(0.45 0.11 75);
@@ -205,7 +205,7 @@
 .operator-workspace .border-slate-800,
 .operator-workspace .border-slate-700,
 .operator-workspace .border-slate-600 {
-  border-color: oklch(0.9 0.01 255.508);
+  border-color: oklch(0.82 0.01 255.508);
 }
 
 /* Solid accent buttons: dark enough for white labels. */
@@ -217,10 +217,10 @@
   color: oklch(0.985 0.003 247.858);
 }
 
-.operator-workspace .bg-blue-600.text-white,
-.operator-workspace .bg-emerald-700.text-white,
-.operator-workspace .bg-emerald-600.text-white,
-.operator-workspace .bg-emerald-500.text-white {
+.operator-workspace .bg-red-500,
+.operator-workspace .bg-red-600,
+.operator-workspace .bg-red-700 {
+  background-color: oklch(0.5 0.18 25);
   color: oklch(0.985 0.003 247.858);
 }
 
@@ -338,4 +338,64 @@
 .operator-workspace .text-red-300,
 .operator-workspace .text-red-400 {
   color: oklch(0.48 0.18 25);
+}
+
+/* Hover states keep the same light tints and stay legible. */
+.operator-workspace .hover\:bg-slate-800:hover,
+.operator-workspace .hover\:bg-slate-700:hover {
+  background-color: oklch(0.93 0.01 255.508);
+}
+
+.operator-workspace .hover\:bg-slate-600:hover {
+  background-color: oklch(0.89 0.01 255.508);
+}
+
+.operator-workspace .hover\:bg-red-950:hover {
+  background-color: oklch(0.94 0.04 25);
+}
+
+.operator-workspace .hover\:bg-emerald-950:hover {
+  background-color: oklch(0.94 0.04 160);
+}
+
+.operator-workspace .hover\:bg-emerald-500:hover,
+.operator-workspace .hover\:bg-blue-500:hover {
+  background-color: oklch(0.5 0.14 160);
+}
+
+.operator-workspace .hover\:bg-emerald-600:hover {
+  background-color: oklch(0.48 0.13 160);
+}
+
+.operator-workspace .hover\:bg-red-500:hover {
+  background-color: oklch(0.55 0.18 25);
+}
+
+.operator-workspace .hover\:border-emerald-500:hover {
+  border-color: oklch(0.6 0.12 160);
+}
+
+.operator-workspace .hover\:border-slate-600:hover {
+  border-color: oklch(0.7 0.01 255.508);
+}
+
+.operator-workspace .hover\:text-emerald-300:hover {
+  color: oklch(0.36 0.11 160);
+}
+
+.operator-workspace .hover\:text-emerald-700:hover {
+  color: oklch(0.38 0.1 160);
+}
+
+/* Form controls need a 3:1 boundary against their white surface. */
+.operator-workspace input.border-slate-600,
+.operator-workspace input.border-slate-700,
+.operator-workspace input.border-slate-800,
+.operator-workspace textarea.border-slate-600,
+.operator-workspace textarea.border-slate-700,
+.operator-workspace textarea.border-slate-800,
+.operator-workspace select.border-slate-600,
+.operator-workspace select.border-slate-700,
+.operator-workspace select.border-slate-800 {
+  border-color: oklch(0.65 0.01 255.508);
 }
