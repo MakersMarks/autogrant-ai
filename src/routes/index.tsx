@@ -708,10 +708,6 @@ function IndexComponent() {
       {showAuth && (
         <AuthModal
           recovery={showRecovery}
-          onSuccess={() => {
-            setShowAuth(false);
-            setShowRecovery(false);
-          }}
           onClose={() => {
             setShowAuth(false);
             setShowRecovery(false);
@@ -829,7 +825,7 @@ function IndexComponent() {
         </div>
       )}
 
-      {showQuestionnaire && userSession && (
+      {showQuestionnaire && userSession && !showAuth && (
         <div className="fixed inset-0 z-[60]">
           <Onboarding
             initial={{

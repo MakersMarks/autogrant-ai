@@ -75,8 +75,13 @@ export function AuthScreen({
           password,
           options: { emailRedirectTo: window.location.origin },
         });
-        if (error) setError(error.message);
-        else {
+        if (error) {
+          setError(
+            /already registered/i.test(error.message)
+              ? "That email already has an account. Use Log In instead."
+              : error.message,
+          );
+        } else {
           trackLovableEvent("sign_up_completed");
           if (!data.session) setInfo("Check your email to confirm your account, then log in.");
         }
