@@ -1,22 +1,11 @@
-import { getProviderAvailability } from "./provider-availability";
-import { signInWithSupabaseOAuth } from "./supabase-oauth";
+import { startOAuthSignIn, type OAuthSignInOutcome } from "./oauth-signin";
 
-export type GoogleSignInOutcome = "redirected" | "disabled" | "unreachable" | "error";
+export type GoogleSignInOutcome = OAuthSignInOutcome;
 
 /**
- * The single owner of "start Google sign-in": checks the project, then hands off
- * to Supabase. It never throws, so callers only have to render an outcome.
+ * Google sign-in through the Supabase project itself. Kept as a named wrapper
+ * so callers and tests depend on Google's contract, not the shared helper.
  */
-export async function startGoogleSignIn(redirectTo: string): Promise<GoogleSignInOutcome> {
-  try {
-    const availability = await getProviderAvailability("google");
-
-    if (availability === "unknown") return "unreachable";
-    if (availability === "disabled") return "disabled";
-
-    const error = await signInWithSupabaseOAuth("google", redirectTo);
-    return error ? "error" : "redirected";
-  } catch {
-    return "error";
-  }
+export function startGoogleSignIn(redirectTo: string): Promise<GoogleSignInOutcome> {
+  return startOAuthSignIn("google", redirectTo);
 }

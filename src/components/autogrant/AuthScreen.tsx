@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
 import { startGoogleSignIn } from "@/lib/auth/google-signin";
+import { startAppleSignIn } from "@/lib/auth/apple-signin";
 import { Logo } from "./Logo";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 
@@ -26,7 +26,10 @@ const GOOGLE_G = (
   </svg>
 );
 
-export function AuthScreen() {
+export function AuthScreen({
+  initialRecovery = false,
+  onRecovered,
+}: { initialRecovery?: boolean; onRecovered?: (() => void) | undefined } = {}) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -34,32 +37,29 @@ export function AuthScreen() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
-  const [googlePending, setGooglePending] = useState(false);
+  const [pendingProvider, setPendingProvider] = useState<"google" | "apple" | null>(null);
 
   const social = async (provider: "google" | "apple") => {
     setError("");
+    setInfo("");
 
-    // Google goes through the Supabase project itself; Apple still uses the broker.
-    // Only this button is disabled while it runs, so the email form stays usable.
-    if (provider === "google") {
-      setGooglePending(true);
-      const outcome = await startGoogleSignIn(window.location.origin);
-      setGooglePending(false);
+    // Both providers go through the Supabase project itself. Only the button in
+    // flight is disabled, so the email form stays usable.
+    setPendingProvider(provider);
+    const outcome =
+      provider === "google"
+        ? await startGoogleSignIn(window.location.origin)
+        : await startAppleSignIn(window.location.origin);
+    setPendingProvider(null);
 
-      if (outcome === "disabled") {
-        setError("Google sign-in is not enabled for this Supabase project yet.");
-      } else if (outcome === "unreachable") {
-        setError("Couldn't reach the sign-in service — try again.");
-      } else if (outcome === "error") {
-        setError("Google sign-in failed. Try again, or log in with your email.");
-      }
-      return;
+    const label = provider === "google" ? "Google" : "Apple";
+    if (outcome === "disabled") {
+      setError(`${label} sign-in is not enabled for this Supabase project yet.`);
+    } else if (outcome === "unreachable") {
+      setError("Couldn't reach the sign-in service — try again.");
+    } else if (outcome === "error") {
+      setError(`${label} sign-in failed. Try again, or log in with your email.`);
     }
-
-    const r = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: window.location.origin,
-    });
-    if (r.error) setError(r.error.message ?? "Sign-in failed.");
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -91,6 +91,48 @@ export function AuthScreen() {
     }
   };
 
+  const sendReset = async () => {
+    setError("");
+    setInfo("");
+    if (!email.trim()) {
+      setError("Enter your email address first.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin,
+      });
+      if (error) setError(error.message);
+      else setInfo("If that address has an account, a reset link is on its way. Check spam too.");
+    } catch {
+      setError("Couldn't reach the sign-in service. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setInfo("");
+    if (password.length < 6) return setError("Password must be at least 6 characters.");
+    if (password !== confirm) return setError("Passwords do not match.");
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) setError(error.message);
+      else {
+        setInfo("Password updated. You are signed in.");
+        onRecovered?.();
+      }
+    } catch {
+      setError("Couldn't reach the sign-in service. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const input =
     "w-full bg-background border border-border rounded-lg p-3 text-sm focus:outline-none focus:border-primary";
   return (
@@ -100,102 +142,171 @@ export function AuthScreen() {
           <Logo />
           <p className="text-xs text-muted-foreground">Autonomous Grant Web Platform</p>
         </div>
-        {error && (
-          <div className="p-3 bg-destructive/10 border border-destructive/30 text-destructive text-xs rounded-lg font-semibold">
-            {error}
-          </div>
-        )}
-        {info && (
-          <div className="p-3 bg-success/10 border border-success/30 text-success text-xs rounded-lg font-semibold">
-            {info}
-          </div>
-        )}
-        <div className="space-y-3">
-          <button
-            type="button"
-            disabled={googlePending}
-            onClick={() => social("google")}
-            style={{ background: "#131314", color: "#E3E3E3", border: "1px solid #8E918F" }}
-            className="w-full h-11 px-3 rounded-xl flex items-center justify-center gap-[10px] text-sm font-medium"
-          >
-            {GOOGLE_G}
-            <span>Continue with Google</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => social("apple")}
-            style={{ background: "#FFFFFF", color: "#000000" }}
-            className="w-full h-11 rounded-xl flex items-center justify-center text-[17px] font-medium"
-          >
-            Continue with Apple
-          </button>
-        </div>
-        <div className="flex items-center">
-          <div className="flex-grow border-t border-border" />
-          <span className="px-3 text-xs text-muted-foreground uppercase">Or email</span>
-          <div className="flex-grow border-t border-border" />
-        </div>
-        <form onSubmit={submit} className="space-y-4">
-          <label className="block">
-            <span className="block text-xs text-muted-foreground mb-1 font-semibold uppercase">
-              Email Address
-            </span>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="founder@company.com"
-              className={input}
-            />
-          </label>
-          <label className="block">
-            <span className="block text-xs text-muted-foreground mb-1 font-semibold uppercase">
-              Password
-            </span>
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={input}
-            />
-          </label>
-          {mode === "signup" && (
+        {initialRecovery ? (
+          <form onSubmit={submitRecovery} className="space-y-4">
+            <div className="space-y-1">
+              <p className="text-sm font-semibold">Set a new password</p>
+              <p className="text-xs text-muted-foreground">
+                You opened a recovery link. Choose a new password to finish signing in.
+              </p>
+            </div>
+            {error && (
+              <div className="p-3 bg-destructive/10 border border-destructive/30 text-destructive text-xs rounded-lg font-semibold">
+                {error}
+              </div>
+            )}
+            {info && (
+              <div className="p-3 bg-success/10 border border-success/30 text-success text-xs rounded-lg font-semibold">
+                {info}
+              </div>
+            )}
             <label className="block">
               <span className="block text-xs text-muted-foreground mb-1 font-semibold uppercase">
-                Confirm Password
+                New Password
               </span>
               <input
                 type="password"
                 required
+                minLength={6}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={input}
+              />
+            </label>
+            <label className="block">
+              <span className="block text-xs text-muted-foreground mb-1 font-semibold uppercase">
+                Confirm New Password
+              </span>
+              <input
+                type="password"
+                required
+                minLength={6}
+                autoComplete="new-password"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 className={input}
               />
             </label>
-          )}
-          <button
-            disabled={busy}
-            type="submit"
-            className="w-full py-3.5 bg-primary text-primary-foreground font-bold text-xs uppercase tracking-wider rounded-xl hover:opacity-90 disabled:opacity-50"
-          >
-            {busy ? "Please wait…" : mode === "login" ? "Log In" : "Create Account"}
-          </button>
-        </form>
-        <div className="text-center">
-          <button
-            onClick={() => {
-              setMode(mode === "login" ? "signup" : "login");
-              setError("");
-              setInfo("");
-            }}
-            className="text-xs text-primary hover:underline"
-          >
-            {mode === "login" ? "Need an account? Sign Up" : "Already have an account? Log In"}
-          </button>
-        </div>
+            <button
+              disabled={busy}
+              type="submit"
+              className="w-full py-3.5 bg-primary text-primary-foreground font-bold text-xs uppercase tracking-wider rounded-xl hover:opacity-90 disabled:opacity-50"
+            >
+              {busy ? "Please wait…" : "Set Password"}
+            </button>
+          </form>
+        ) : (
+          <>
+            {error && (
+              <div className="p-3 bg-destructive/10 border border-destructive/30 text-destructive text-xs rounded-lg font-semibold">
+                {error}
+              </div>
+            )}
+            {info && (
+              <div className="p-3 bg-success/10 border border-success/30 text-success text-xs rounded-lg font-semibold">
+                {info}
+              </div>
+            )}
+            <div className="space-y-3">
+              <button
+                type="button"
+                disabled={pendingProvider === "google"}
+                onClick={() => social("google")}
+                style={{ background: "#131314", color: "#E3E3E3", border: "1px solid #8E918F" }}
+                className="w-full h-11 px-3 rounded-xl flex items-center justify-center gap-[10px] text-sm font-medium"
+              >
+                {GOOGLE_G}
+                <span>Continue with Google</span>
+              </button>
+              <button
+                type="button"
+                disabled={pendingProvider === "apple"}
+                onClick={() => social("apple")}
+                style={{ background: "#FFFFFF", color: "#000000" }}
+                className="w-full h-11 rounded-xl flex items-center justify-center text-[17px] font-medium"
+              >
+                Continue with Apple
+              </button>
+            </div>
+            <div className="flex items-center">
+              <div className="flex-grow border-t border-border" />
+              <span className="px-3 text-xs text-muted-foreground uppercase">Or email</span>
+              <div className="flex-grow border-t border-border" />
+            </div>
+            <form onSubmit={submit} className="space-y-4">
+              <label className="block">
+                <span className="block text-xs text-muted-foreground mb-1 font-semibold uppercase">
+                  Email Address
+                </span>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="founder@company.com"
+                  className={input}
+                />
+              </label>
+              <label className="block">
+                <span className="block text-xs text-muted-foreground mb-1 font-semibold uppercase">
+                  Password
+                </span>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={input}
+                />
+              </label>
+              {mode === "signup" && (
+                <label className="block">
+                  <span className="block text-xs text-muted-foreground mb-1 font-semibold uppercase">
+                    Confirm Password
+                  </span>
+                  <input
+                    type="password"
+                    required
+                    value={confirm}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    className={input}
+                  />
+                </label>
+              )}
+              <button
+                disabled={busy}
+                type="submit"
+                className="w-full py-3.5 bg-primary text-primary-foreground font-bold text-xs uppercase tracking-wider rounded-xl hover:opacity-90 disabled:opacity-50"
+              >
+                {busy ? "Please wait…" : mode === "login" ? "Log In" : "Create Account"}
+              </button>
+            </form>
+            <div className="text-center space-y-2">
+              <button
+                onClick={() => {
+                  setMode(mode === "login" ? "signup" : "login");
+                  setError("");
+                  setInfo("");
+                }}
+                className="text-xs text-primary hover:underline"
+              >
+                {mode === "login" ? "Need an account? Sign Up" : "Already have an account? Log In"}
+              </button>
+              {mode === "login" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void sendReset()}
+                  className="block w-full text-xs text-muted-foreground hover:underline disabled:opacity-50"
+                >
+                  Forgot password?
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

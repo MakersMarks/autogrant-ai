@@ -12,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
  * to be listed under Authentication -> URL Configuration.
  */
 export async function signInWithSupabaseOAuth(
-  provider: "google",
+  provider: "google" | "apple",
   redirectTo: string,
 ): Promise<Error | null> {
   const { error } = await supabase.auth.signInWithOAuth({

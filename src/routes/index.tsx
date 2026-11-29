@@ -84,6 +84,7 @@ export const Route = createFileRoute("/")({
 function IndexComponent() {
   const [userSession, setUserSession] = useState<Session | null>(null);
   const [showAuth, setShowAuth] = useState(false);
+  const [showRecovery, setShowRecovery] = useState(false);
   const [selectedSector, setSelectedSector] = useState<string>("BC");
   const [entityType, setEntityType] = useState<EntityType>("Established Operating Business");
   const [businessStage, setBusinessStage] = useState<"pre_launch" | "established">(() => {
@@ -153,6 +154,10 @@ function IndexComponent() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordStatus, setPasswordStatus] = useState<{
+    kind: "error" | "ok";
+    text: string;
+  } | null>(null);
   const [autopilot, setAutopilot] = useState(false);
   const [showAutopilotGate, setShowAutopilotGate] = useState(false);
   const [gateProjectName, setGateProjectName] = useState("");
@@ -279,8 +284,16 @@ function IndexComponent() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       setUserSession(session);
+      // A recovery link signs the user in with a session that exists only to
+      // replace the password, so ask for the new one instead of dropping them
+      // into the workspace with a password they still don't know.
+      if (event === "PASSWORD_RECOVERY") {
+        setShowRecovery(true);
+        setShowAuth(true);
+        return;
+      }
       if (session) setShowAuth(false);
     });
 
@@ -588,23 +601,38 @@ function IndexComponent() {
       return;
     }
     if (newPassword.length < 6) {
-      setStatusMessage("Password must be at least 6 characters.");
+      setPasswordStatus({ kind: "error", text: "Password must be at least 6 characters." });
       return;
     }
     if (newPassword !== confirmNewPassword) {
-      setStatusMessage("New passwords do not match.");
+      setPasswordStatus({ kind: "error", text: "New passwords do not match." });
       return;
     }
+    setPasswordStatus(null);
     setSavingPassword(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    setSavingPassword(false);
-    if (error) {
-      setStatusMessage(`Password could not be updated: ${error.message}`);
-      return;
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        setPasswordStatus({
+          kind: "error",
+          text: `Password could not be updated: ${error.message}`,
+        });
+        return;
+      }
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setPasswordStatus({
+        kind: "ok",
+        text: "Password updated. Use the new password the next time you sign in.",
+      });
+    } catch {
+      setPasswordStatus({
+        kind: "error",
+        text: "Couldn't reach the sign-in service. Check your connection and try again.",
+      });
+    } finally {
+      setSavingPassword(false);
     }
-    setNewPassword("");
-    setConfirmNewPassword("");
-    setStatusMessage("Password updated. Use the new password the next time you sign in.");
   };
 
   const deleteDocument = async (doc: VaultDocument) => {
@@ -678,7 +706,17 @@ function IndexComponent() {
   return (
     <div className="operator-workspace min-h-screen bg-slate-950 text-white p-4 sm:p-6 font-sans space-y-6">
       {showAuth && (
-        <AuthModal onSuccess={() => setShowAuth(false)} onClose={() => setShowAuth(false)} />
+        <AuthModal
+          recovery={showRecovery}
+          onSuccess={() => {
+            setShowAuth(false);
+            setShowRecovery(false);
+          }}
+          onClose={() => {
+            setShowAuth(false);
+            setShowRecovery(false);
+          }}
+        />
       )}
       {showAutopilotGate && (
         <div
@@ -1741,6 +1779,14 @@ function IndexComponent() {
               <Button type="submit" disabled={savingPassword || !userSession}>
                 {savingPassword ? "Updating…" : "Update password"}
               </Button>
+              {passwordStatus && (
+                <p
+                  role={passwordStatus.kind === "error" ? "alert" : "status"}
+                  className={`rounded border px-3 py-2 text-xs ${passwordStatus.kind === "error" ? "border-red-800 text-red-400" : "border-emerald-800 text-emerald-400"}`}
+                >
+                  {passwordStatus.text}
+                </p>
+              )}
               {!userSession && (
                 <p className="text-xs text-amber-600">Sign in to change your password.</p>
               )}

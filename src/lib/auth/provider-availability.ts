@@ -12,7 +12,9 @@ const SETTINGS_TIMEOUT_MS = 5000;
 
 export type ProviderAvailability = "enabled" | "disabled" | "unknown";
 
-export async function getProviderAvailability(provider: "google"): Promise<ProviderAvailability> {
+export async function getProviderAvailability(
+  provider: "google" | "apple",
+): Promise<ProviderAvailability> {
   const url = import.meta.env["VITE_SUPABASE_URL"];
   const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
 

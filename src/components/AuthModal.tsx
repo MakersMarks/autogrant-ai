@@ -1,6 +1,13 @@
 import { AuthScreen } from "./autogrant/AuthScreen";
 
-export function AuthModal({ onClose }: { onSuccess?: () => void; onClose?: () => void }) {
+export function AuthModal({
+  onClose,
+  recovery = false,
+}: {
+  onSuccess?: () => void;
+  onClose?: () => void;
+  recovery?: boolean;
+}) {
   return (
     <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm overflow-y-auto">
       {onClose && (
@@ -11,7 +18,7 @@ export function AuthModal({ onClose }: { onSuccess?: () => void; onClose?: () =>
           Close
         </button>
       )}
-      <AuthScreen />
+      <AuthScreen initialRecovery={recovery} onRecovered={onClose} />
     </div>
   );
 }
