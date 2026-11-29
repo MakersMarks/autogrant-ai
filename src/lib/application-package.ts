@@ -326,10 +326,17 @@ export function buildApplicationPackage(input: {
       "AI-draftable documents:",
       ...input.requirements.aiDraftableDocuments.flatMap((document) => [
         `- ${document.documentType.replaceAll("_", " ")}${document.fileFormats?.length ? ` (formats: ${document.fileFormats.join(", ")})` : " (file format not stated)"}`,
-        ...document.requiredHeadings.map(
-          (heading) =>
-            `  - ${heading}${document.wordLimitsPerSection?.[heading] ? ` (up to ${document.wordLimitsPerSection[heading]} words)` : ""}`,
-        ),
+        ...document.requiredHeadings.map((heading) => {
+          const words = document.wordLimitsPerSection?.[heading];
+          const pages = document.pageLimitsPerSection?.[heading];
+          const limit = [
+            words === undefined ? "" : `up to ${words} words`,
+            pages === undefined ? "" : `up to ${pages} pages`,
+          ]
+            .filter(Boolean)
+            .join(", ");
+          return `  - ${heading}${limit ? ` (${limit})` : ""}`;
+        }),
         ...(document.evidenceQuote
           ? [
               `  Source quote: "${document.evidenceQuote}"${document.sourceUrl ? ` — ${document.sourceUrl}` : ""}`,
@@ -373,7 +380,7 @@ export function buildApplicationPackage(input: {
       "Verified application prompts:",
       ...(input.requirements.extractedPrompts?.length
         ? input.requirements.extractedPrompts.flatMap((item) => [
-            `- ${item.question}${item.maxWords ? ` (max ${item.maxWords} words)` : ""}${item.maxCharacters ? ` (max ${item.maxCharacters} characters)` : ""}`,
+            `- ${item.question}${item.maxWords ? ` (max ${item.maxWords} words)` : ""}${item.maxCharacters ? ` (max ${item.maxCharacters} characters)` : ""}${item.maxPages ? ` (max ${item.maxPages} pages)` : ""}`,
             `  Source quote: "${item.evidenceQuote}"${item.sourceUrl ? ` — ${item.sourceUrl}` : ""}`,
           ])
         : ["- No exact application prompts were verified."]),

@@ -100,3 +100,17 @@ Include budget support for personnel and travel.
     expect(new Set(keys).size).toBe(keys.length);
   });
 });
+
+describe("section page limits", () => {
+  it("records the page limit stated for a required section", () => {
+    const report = extractSectionRequirements(
+      `APPENDIX B. TIMELINE
+No more than 2 pages.
+`,
+    );
+    const timeline = report.documents.find((doc) =>
+      doc.requiredHeadings.includes("APPENDIX B. TIMELINE"),
+    );
+    expect(timeline?.pageLimitsPerSection?.["APPENDIX B. TIMELINE"]).toBe(2);
+  });
+});

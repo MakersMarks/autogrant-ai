@@ -168,6 +168,13 @@ describe("Day 2 document engine", () => {
       )[0]?.body,
     ).toBe("one two three…");
   });
+  it("passes section page limits into the drafting prompt", () => {
+    const request = buildDocumentPrompt("institutional", {}, [], {}, "VOICE", [
+      { title: "Technical Approach", maxPages: 4 },
+    ]);
+    expect(request.prompt).toContain('"maxPages":4');
+    expect(request.system).toContain("page limits");
+  });
   it("grounds grant-specific drafting in the supplied summary, prerequisites, and parsed requirements", () => {
     const request = buildDocumentPrompt(
       "institutional",

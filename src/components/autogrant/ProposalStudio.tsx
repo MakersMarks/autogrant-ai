@@ -965,6 +965,31 @@ export function ProposalStudio({
                             Required headings: {item.requiredHeadings.join(" · ")}
                           </p>
                         )}
+                        {item.requiredHeadings.some(
+                          (heading) =>
+                            item.wordLimitsPerSection?.[heading] !== undefined ||
+                            item.pageLimitsPerSection?.[heading] !== undefined,
+                        ) && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Section limits:{" "}
+                            {item.requiredHeadings
+                              .map((heading) => {
+                                const limit = [
+                                  item.wordLimitsPerSection?.[heading] === undefined
+                                    ? ""
+                                    : `${item.wordLimitsPerSection[heading]} words`,
+                                  item.pageLimitsPerSection?.[heading] === undefined
+                                    ? ""
+                                    : `${item.pageLimitsPerSection[heading]} pages`,
+                                ]
+                                  .filter(Boolean)
+                                  .join(", ");
+                                return limit ? `${heading} (${limit})` : "";
+                              })
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        )}
                       </div>
                     );
                   })}

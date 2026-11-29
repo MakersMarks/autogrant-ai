@@ -99,6 +99,7 @@ export const grantRequirementBOMSchema = z.object({
         ]),
         requiredHeadings: z.array(z.string().min(1).max(300)).max(30),
         wordLimitsPerSection: z.record(z.string(), z.number().int().positive()).optional(),
+        pageLimitsPerSection: z.record(z.string(), z.number().int().positive()).optional(),
         fileFormats: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
         evidenceQuote: z.string().trim().min(5).max(1000).optional(),
         sourceUrl: z.string().url().max(2048).optional(),

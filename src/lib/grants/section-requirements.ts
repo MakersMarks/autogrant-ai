@@ -42,6 +42,7 @@ export type SectionDocument = {
     | "video_pitch_script";
   requiredHeadings: string[];
   wordLimitsPerSection?: Record<string, number>;
+  pageLimitsPerSection?: Record<string, number>;
   fileFormats?: string[];
   evidenceQuote?: string;
   sourceUrl?: string;
@@ -361,6 +362,12 @@ export function extractSectionRequirements(
       existing.wordLimitsPerSection = {
         ...(existing.wordLimitsPerSection ?? {}),
         [heading]: limits.maxWords,
+      };
+    }
+    if (limits.maxPages) {
+      existing.pageLimitsPerSection = {
+        ...(existing.pageLimitsPerSection ?? {}),
+        [heading]: limits.maxPages,
       };
     }
     documents.set(type, existing);

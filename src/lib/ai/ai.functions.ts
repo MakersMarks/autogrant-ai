@@ -1832,7 +1832,12 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
     );
     const requiredSections = requirementDocument?.requiredHeadings.map((title) => {
       const maxWords = requirementDocument.wordLimitsPerSection?.[title];
-      return { title, ...(maxWords === undefined ? {} : { maxWords }) };
+      const maxPages = requirementDocument.pageLimitsPerSection?.[title];
+      return {
+        title,
+        ...(maxWords === undefined ? {} : { maxWords }),
+        ...(maxPages === undefined ? {} : { maxPages }),
+      };
     });
     const intakeText = [profile.project_name, profile.funding_purpose, profile.voice_sample]
       .filter(Boolean)
