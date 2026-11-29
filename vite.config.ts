@@ -12,4 +12,11 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // wrangler.jsonc at the repository root is the deploy config, and Cloudflare
+  // Workers Builds reads it before the build. Nitro's generated
+  // .wrangler/deploy/config.json would point wrangler at a second config, which
+  // wrangler refuses, so keep it off.
+  nitro: {
+    cloudflare: { deployConfig: false },
+  },
 });
