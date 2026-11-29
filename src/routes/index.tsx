@@ -150,6 +150,9 @@ function IndexComponent() {
   const [settingsFundingGoal, setSettingsFundingGoal] = useState("");
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [settingsSaving, setSettingsSaving] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
   const [autopilot, setAutopilot] = useState(false);
   const [showAutopilotGate, setShowAutopilotGate] = useState(false);
   const [gateProjectName, setGateProjectName] = useState("");
@@ -577,6 +580,31 @@ function IndexComponent() {
     setStatusMessage(
       "Settings saved. Notification opt-in is recorded, but email alerts are not currently sent by AutoGrant.",
     );
+  };
+
+  const savePassword = async () => {
+    if (!userSession) {
+      setShowAuth(true);
+      return;
+    }
+    if (newPassword.length < 6) {
+      setStatusMessage("Password must be at least 6 characters.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setStatusMessage("New passwords do not match.");
+      return;
+    }
+    setSavingPassword(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setSavingPassword(false);
+    if (error) {
+      setStatusMessage(`Password could not be updated: ${error.message}`);
+      return;
+    }
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setStatusMessage("Password updated. Use the new password the next time you sign in.");
   };
 
   const deleteDocument = async (doc: VaultDocument) => {
@@ -1671,6 +1699,51 @@ function IndexComponent() {
                 {settingsSaving ? "Saving…" : "Save settings"}
               </Button>
               {!userSession && <p className="text-xs text-amber-600">Sign in to save settings.</p>}
+            </form>
+            <form
+              className="max-w-2xl space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void savePassword();
+              }}
+            >
+              <div>
+                <h3 className="text-sm font-bold">Password</h3>
+                <p className="text-xs text-slate-400">
+                  Set a new password for {userSession?.user.email ?? "your account"}. You stay
+                  signed in on this device.
+                </p>
+              </div>
+              <label className="block space-y-1 text-xs">
+                <span>New password</span>
+                <input
+                  type="password"
+                  minLength={6}
+                  required
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="block space-y-1 text-xs">
+                <span>Confirm new password</span>
+                <input
+                  type="password"
+                  minLength={6}
+                  required
+                  autoComplete="new-password"
+                  value={confirmNewPassword}
+                  onChange={(event) => setConfirmNewPassword(event.target.value)}
+                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                />
+              </label>
+              <Button type="submit" disabled={savingPassword || !userSession}>
+                {savingPassword ? "Updating…" : "Update password"}
+              </Button>
+              {!userSession && (
+                <p className="text-xs text-amber-600">Sign in to change your password.</p>
+              )}
             </form>
           </section>
 
