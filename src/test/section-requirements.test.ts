@@ -159,3 +159,14 @@ A Project Management Plan must be provided as a separate PDF and must not exceed
     expect(headings.some((heading) => /should be sent to/u.test(heading))).toBe(false);
   });
 });
+
+describe("placeholder sections", () => {
+  it("never invents a section for an unnamed page limit", () => {
+    const report = extractSectionRequirements(
+      `PROJECT NARRATIVE\nNo more than 12 pages for the Project Narrative.\n`,
+    );
+    const headings = report.documents.flatMap((doc) => doc.requiredHeadings);
+    expect(headings).not.toContain("Document");
+    expect(headings.some((heading) => /project narrative/iu.test(heading))).toBe(true);
+  });
+});

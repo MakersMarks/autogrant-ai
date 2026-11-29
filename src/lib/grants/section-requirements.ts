@@ -485,6 +485,13 @@ export function extractSectionRequirements(
     // portal-answers bucket, so its limit reaches the document being drafted.
     const targetType: SectionDocument["documentType"] = best?.type ?? "project_narrative";
     const heading = rawSubject.slice(0, 200);
+    // "No more than 12 pages" names no document; never invent a section for it.
+    if (
+      /^(?:document|documents|notice|application|proposal|form|attachment|appendix|page|pages)$/iu.test(
+        heading,
+      )
+    )
+      continue;
     const existing = documents.get(targetType) ?? {
       documentType: targetType,
       requiredHeadings: [],
@@ -520,11 +527,18 @@ export function extractSectionRequirements(
 
   // A list sentence can name a component and a longer heading can name the
   // same one, so drop a heading that is only a prefix of a fuller heading.
+  const singular = (value: string) =>
+    value
+      .split(" ")
+      .map((word) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word))
+      .join(" ");
   const cleanedDocuments = [...documents.values()].map((document) => {
-    const headings = document.requiredHeadings.filter((heading) => {
+    const headings = document.requiredHeadings.filter((heading, index) => {
       const normalized = normalizeHeading(heading);
-      return !document.requiredHeadings.some((other) => {
+      return !document.requiredHeadings.some((other, otherIndex) => {
         const otherNormalized = normalizeHeading(other);
+        if (otherIndex === index) return false;
+        if (singular(otherNormalized) === singular(normalized)) return otherIndex < index;
         return (
           otherNormalized.length > normalized.length &&
           (otherNormalized.startsWith(`${normalized} `) ||

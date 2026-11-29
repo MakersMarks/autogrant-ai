@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   extractAdministrativeRequirements,
   extractAdministrativeRequirementsReport,
+  extractLimitStatements,
 } from "@/lib/grants/admin-requirements";
 
 const notice = `
@@ -98,5 +99,19 @@ describe("limit subjects", () => {
     const label = items.find((item) => item.category === "length")?.label ?? "";
     expect(label).toContain("3 pages");
     expect(label).toContain("Project Management Plan");
+  });
+});
+
+describe("common page-limit formats", () => {
+  it("reads parenthesized and colon page limits with their subject", () => {
+    const statements = extractLimitStatements(
+      "Research Strategy: 6 pages.\nBudget Justification (4 pages).",
+    );
+    expect(statements.map((item) => [item.subject, item.value])).toEqual(
+      expect.arrayContaining([
+        ["Research Strategy", 6],
+        ["Budget Justification", 4],
+      ]),
+    );
   });
 });

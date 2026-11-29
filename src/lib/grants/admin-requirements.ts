@@ -84,6 +84,18 @@ const RULES: Rule[] = [
     label: (match) => `Page limit: ${match[1]} pages`,
   },
   {
+    id: "page-limit-paren",
+    category: "length",
+    pattern: /\(\s*(\d{1,3})\s*pages?\s*\)/giu,
+    label: (match) => `Page limit: ${match[1]} pages`,
+  },
+  {
+    id: "page-limit-colon",
+    category: "length",
+    pattern: /:\s*(\d{1,3})\s*pages?\b/giu,
+    label: (match) => `Page limit: ${match[1]} pages`,
+  },
+  {
     id: "word-limit",
     category: "length",
     pattern:
