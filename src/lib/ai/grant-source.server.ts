@@ -16,7 +16,7 @@ import { htmlToText, normalizeDocumentText } from "@/lib/grants/document-text";
 export const MAX_TOTAL_SOURCE_CHARACTERS = 3_000_000;
 export const MAX_SOURCE_BYTES = 25_000_000;
 export const MAX_HTML_BYTES = 6_000_000;
-export const MAX_LINKED_DOCUMENTS = 8;
+export const MAX_LINKED_DOCUMENTS = 25;
 export const MAX_DISCOVERED_DOCUMENT_LINKS = 40;
 
 export type GrantSourceKind = "html" | "pdf" | "docx" | "text" | "image";
@@ -225,6 +225,51 @@ async function readOneUrl(
   };
 }
 
+/**
+ * Read linked documents a few at a time. A 25-document NOFO package would take
+ * several minutes sequentially, so small parallel groups keep the request fast
+ * while preserving source order and reporting every failure.
+ */
+const DOCUMENT_READ_CONCURRENCY = 4;
+
+async function readLinkedDocuments(
+  links: ReadonlyArray<{ url: string; label: string }>,
+  describe: (link: { url: string; label: string }) => string,
+  notes: string[],
+): Promise<{ documents: GrantSourceDocument[]; read: number }> {
+  const documents: GrantSourceDocument[] = [];
+  let read = 0;
+  for (let start = 0; start < links.length; start += DOCUMENT_READ_CONCURRENCY) {
+    const group = links.slice(start, start + DOCUMENT_READ_CONCURRENCY);
+    const settled = await Promise.all(
+      group.map(async (link) => {
+        try {
+          const { document } = await readOneUrl(link.url);
+          return {
+            ok: true as const,
+            document: { ...document, label: link.label || document.label },
+          };
+        } catch (error) {
+          return {
+            ok: false as const,
+            link,
+            message: error instanceof Error ? error.message : "unknown fetch error",
+          };
+        }
+      }),
+    );
+    for (const item of settled) {
+      if (item.ok) {
+        documents.push(item.document);
+        read += 1;
+      } else {
+        notes.push(`Could not read ${describe(item.link)}: ${item.message}`);
+      }
+    }
+  }
+  return { documents, read };
+}
+
 function assemble(
   documents: GrantSourceDocument[],
   notes: string[],
@@ -274,20 +319,12 @@ export async function readGrantDocumentFromUrl(value: string): Promise<GrantSour
 
   const links = discoverGrantDocumentLinks(html, primary.url ?? value);
   const attempted = links.slice(0, MAX_LINKED_DOCUMENTS);
-  let read = 0;
-  for (const link of attempted) {
-    try {
-      const { document } = await readOneUrl(link.url);
-      documents.push({ ...document, label: link.label || document.label });
-      read += 1;
-    } catch (error) {
-      notes.push(
-        `Could not read linked grant document ${link.url}: ${
-          error instanceof Error ? error.message : "unknown fetch error"
-        }`,
-      );
-    }
-  }
+  const { documents: linkedDocuments, read } = await readLinkedDocuments(
+    attempted,
+    (link) => `linked grant document ${link.url}`,
+    notes,
+  );
+  documents.push(...linkedDocuments);
   if (attempted.length > read) {
     notes.push(
       `${attempted.length - read} linked document(s) could not be read; the checklist may be incomplete.`,
@@ -543,21 +580,16 @@ export async function readGrantsGovOpportunity(opportunityId: string): Promise<G
     },
   ];
   const attempted = parsed.attachments.slice(0, MAX_LINKED_DOCUMENTS);
-  let read = 0;
-  for (const attachment of attempted) {
-    const url = attachment.url ?? grantsGovAttachmentUrl(attachment.id);
-    try {
-      const { document } = await readOneUrl(url);
-      documents.push({ ...document, label: attachment.name || document.label });
-      read += 1;
-    } catch (error) {
-      notes.push(
-        `Could not read Grants.gov attachment ${attachment.name}: ${
-          error instanceof Error ? error.message : "unknown fetch error"
-        }`,
-      );
-    }
-  }
+  const attachmentLinks = attempted.map((attachment) => ({
+    url: attachment.url ?? grantsGovAttachmentUrl(attachment.id),
+    label: attachment.name || "Attachment",
+  }));
+  const { documents: attachmentDocuments, read } = await readLinkedDocuments(
+    attachmentLinks,
+    (link) => `Grants.gov attachment ${link.label}`,
+    notes,
+  );
+  documents.push(...attachmentDocuments);
   if (attempted.length > read) {
     notes.push(
       `${attempted.length - read} Grants.gov attachment(s) could not be read; confirm the full NOFO on Grants.gov.`,

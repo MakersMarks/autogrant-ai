@@ -27,6 +27,7 @@ import {
 } from "./proposal-policy";
 import { extractDocumentText } from "./documents.server";
 import { extractAdministrativeRequirementsReport } from "@/lib/grants/admin-requirements";
+import { extractSectionRequirements } from "@/lib/grants/section-requirements";
 import {
   chunkDocumentSections,
   selectChunksForAi,
@@ -1293,6 +1294,36 @@ async function extractGrantRequirements(input: {
 
   const administrativeReport = extractAdministrativeRequirementsReport(fullText);
   const administrativeRequirements = administrativeReport.items;
+  // The full-text pass below reads 100% of every document with no model calls,
+  // so prompts, headings, and word/character limits are found even on the last
+  // page of a 200-page NOFO. The AI pass only adds interpretation on top.
+  const deterministicReports = input.sources.map((source) => ({
+    source,
+    report: extractSectionRequirements(source.text, {
+      ...(source.url.startsWith("https://") ? { sourceUrl: source.url } : {}),
+    }),
+  }));
+  const deterministicParts: GrantRequirementBOM[] = deterministicReports
+    .filter(({ report }) => report.prompts.length > 0 || report.documents.length > 0)
+    .map(({ source, report }) => ({
+      grantId: input.grantId,
+      grantTitle: input.grantTitle,
+      extractedPrompts: report.prompts,
+      rubricCriteria: report.criteria,
+      formatting: { submissionMedium: "not_stated" },
+      aiDraftableDocuments: report.documents,
+      userRequiredEvidence: [],
+      ...(source.url.startsWith("https://") ? { guidelinesUrl: source.url } : {}),
+    }));
+  const deterministicPrompts = deterministicReports.reduce(
+    (total, item) => total + item.report.prompts.length,
+    0,
+  );
+  const deterministicHeadings = deterministicReports.reduce(
+    (total, item) =>
+      total + item.report.documents.reduce((sum, doc) => sum + doc.requiredHeadings.length, 0),
+    0,
+  );
   const perSource = input.sources.map((source) => {
     const sections = splitDocumentSections(source.text);
     return { source, sections, chunks: chunkDocumentSections(sections) };
@@ -1394,15 +1425,22 @@ async function extractGrantRequirements(input: {
         ]
       : []),
     ...failures.map((message) => `One section could not be analyzed by the AI: ${message}`),
+    ...(deterministicPrompts > 0
+      ? [
+          `Full-text pass: all ${input.sources.length} document(s) were read end to end without the AI and yielded ${deterministicPrompts} response prompt(s) and ${deterministicHeadings} required section heading(s).`,
+        ]
+      : []),
     ...(selection.omitted > 0
       ? [
-          `${selection.omitted} additional section(s) were read in full and scanned for administrative rules, but were not sent to the AI within the per-request limit. Confirm anything missing against the notice.`,
+          `${selection.omitted} additional section(s) were read in full and scanned for administrative rules, prompts, headings, and limits, but were not sent to the AI within the per-request limit.`,
         ]
       : []),
     ...(parts.length
       ? []
       : [
-          "The AI review could not run, so no application prompts or scoring criteria were extracted. The administrative scan below still covered the entire document.",
+          deterministicParts.length
+            ? "The AI review could not run. The prompts, headings, and limits below come from the full-text scan, which covered the entire document; interpretation and scoring criteria may be incomplete."
+            : "The AI review could not run, so no application prompts or scoring criteria were extracted. The administrative scan below still covered the entire document.",
         ]),
   ];
   const coverage: ReadCoverage = {
@@ -1419,7 +1457,7 @@ async function extractGrantRequirements(input: {
   return mergeRequirementBOMs({
     grantId: input.grantId,
     grantTitle: input.grantTitle,
-    parts,
+    parts: [...deterministicParts, ...parts],
     administrativeRequirements,
     coverage,
     ...(input.sourceDocuments ? { sourceDocuments: input.sourceDocuments } : {}),
