@@ -1324,6 +1324,14 @@ async function extractGrantRequirements(input: {
       total + item.report.documents.reduce((sum, doc) => sum + doc.requiredHeadings.length, 0),
     0,
   );
+  const deterministicOmitted = deterministicReports.reduce(
+    (total, item) =>
+      total +
+      item.report.omitted.prompts +
+      item.report.omitted.criteria +
+      item.report.omitted.headings,
+    0,
+  );
   const perSource = input.sources.map((source) => {
     const sections = splitDocumentSections(source.text);
     return { source, sections, chunks: chunkDocumentSections(sections) };
@@ -1427,7 +1435,14 @@ async function extractGrantRequirements(input: {
     ...failures.map((message) => `One section could not be analyzed by the AI: ${message}`),
     ...(deterministicPrompts > 0
       ? [
-          `Full-text pass: all ${input.sources.length} document(s) were read end to end without the AI and yielded ${deterministicPrompts} response prompt(s) and ${deterministicHeadings} required section heading(s).`,
+          input.fullyRead === false
+            ? `Full-text pass: ${input.sources.length} document(s) were scanned without the AI up to the reading cap and yielded ${deterministicPrompts} response prompt(s); anything past the cap is listed above as unread.`
+            : `Full-text pass: all ${input.sources.length} document(s) were read end to end without the AI and yielded ${deterministicPrompts} response prompt(s) and ${deterministicHeadings} required section heading(s).`,
+        ]
+      : []),
+    ...(deterministicOmitted > 0
+      ? [
+          `${deterministicOmitted} further finding(s) were past this pass's per-document display limit; open the source document for the rest.`,
         ]
       : []),
     ...(selection.omitted > 0

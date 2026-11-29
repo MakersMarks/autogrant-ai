@@ -20,6 +20,7 @@ export type SectionPrompt = {
   sourceUrl?: string;
   maxWords?: number;
   maxCharacters?: number;
+  maxPages?: number;
 };
 
 export type SectionDocument = {
@@ -57,16 +58,22 @@ export type SectionRequirementReport = {
   criteria: SectionCriterion[];
   documents: SectionDocument[];
   sectionsScanned: number;
+  /** Findings beyond the per-document display caps, reported by count. */
+  omitted: { prompts: number; criteria: number; headings: number };
 };
 
 /** Verbs funders use to phrase a response requirement. */
 const IMPERATIVE_START =
-  /^(?:describe|explain|provide|discuss|identify|outline|detail|summarize|summarise|define|articulate|demonstrate|justify|propose|present|address|quantify|estimate|analyze|analyse|assess|document|articulate)\b/iu;
+  /^(?:describe|explain|provide|discuss|identify|outline|list|detail|state|specify|indicate|summarize|summarise|define|articulate|demonstrate|justify|propose|present|address|quantify|estimate|analyze|analyse|assess|document|include|give)\b/iu;
 
-/** Budget, staffing, and navigation lines are instructions to the applicant's
- * spreadsheet or to the reader, not application prompts. */
+/** Navigation and contact boilerplate is not an application prompt. */
 const NOT_A_PROMPT =
-  /\b(?:budget|personnel|salary|travel to|costs?|subcontract|consultant|equipment|tuition|fees?|need help|contact (?:us|the)|for more information|frequently asked|subscribe|newsletter|questions about (?:this|the) (?:notice|opportunity)|website|webinar|register (?:for|now)|sign in|click here)\b/iu;
+  /\b(?:need help|contact (?:us|the)|for more information|frequently asked|subscribe|newsletter|questions about (?:this|the) (?:notice|opportunity)|webinar|register (?:for|now)|sign in|click here)\b/iu;
+
+/** "Include budget support for…" is an instruction to the application budget,
+ * not a question the applicant writes a narrative answer to. */
+const BUDGET_ONLY_INSTRUCTION =
+  /^(?:include|provide|allocate|request)\b[^.]{0,90}\b(?:budget|costs?|personnel|salary|travel|equipment|subcontract|consultant|tuition|fees?)\b/iu;
 
 const QUESTION_START =
   /^(?:how|what|why|who|when|where|which|in what ways?|to what extent|is there|are there|does (?:your|the)|do (?:you|your)|will (?:your|the)|can (?:you|your))\b/iu;
@@ -164,6 +171,7 @@ function looksLikePrompt(value: string) {
   if (sentence.split(" ").length < 4) return false;
   if (ADMINISTRATIVE_SIGNAL.test(sentence)) return false;
   if (NOT_A_PROMPT.test(sentence)) return false;
+  if (BUDGET_ONLY_INSTRUCTION.test(sentence) && !/\?$/u.test(sentence)) return false;
   // Headings and table labels are not prompts.
   if (/^(?:page|table|figure|appendix|attachment|section)\s+\d/iu.test(sentence)) return false;
   const endsWithQuestion = /\?$/u.test(sentence);
@@ -264,14 +272,18 @@ export function extractSectionRequirements(
   const criteria: SectionCriterion[] = [];
   const seen = new Set<string>();
   const criteriaSeen = new Set<string>();
+  const omitted = { prompts: 0, criteria: 0, headings: 0 };
 
-  if (!text.trim()) return { prompts, criteria, documents: [], sectionsScanned: 0 };
+  if (!text.trim()) return { prompts, criteria, documents: [], sectionsScanned: 0, omitted };
 
   const sections = splitDocumentSections(text);
   const spans = sentenceSpans(text);
 
   const pushPrompt = (question: string, quote: string, context: string) => {
-    if (prompts.length >= maxPrompts) return;
+    if (prompts.length >= maxPrompts) {
+      omitted.prompts += 1;
+      return;
+    }
     const key = cleanPrompt(question).toLowerCase().replace(/\s+/gu, " ").slice(0, 220);
     if (!key || seen.has(key)) return;
     seen.add(key);
@@ -282,6 +294,7 @@ export function extractSectionRequirements(
       ...(options.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
       ...(limits.maxWords ? { maxWords: limits.maxWords } : {}),
       ...(limits.maxCharacters ? { maxCharacters: limits.maxCharacters } : {}),
+      ...(limits.maxPages ? { maxPages: limits.maxPages } : {}),
     });
   };
 
@@ -304,14 +317,17 @@ export function extractSectionRequirements(
     if (CRITERIA_HEADING.test(headingAt(span.start))) {
       const criterion = cleanPrompt(span.value).slice(0, 480);
       const key = criterion.toLowerCase().slice(0, 200);
-      if (criteria.length < 40 && !criteriaSeen.has(key)) {
-        criteriaSeen.add(key);
-        criteria.push({
-          criterion,
-          evidenceQuote: span.value.slice(0, 980),
-          ...(options.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
-        });
+      if (criteriaSeen.has(key)) continue;
+      if (criteria.length >= 40) {
+        omitted.criteria += 1;
+        continue;
       }
+      criteriaSeen.add(key);
+      criteria.push({
+        criterion,
+        evidenceQuote: span.value.slice(0, 980),
+        ...(options.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
+      });
       continue;
     }
     pushPrompt(span.value, span.value, context);
@@ -337,8 +353,9 @@ export function extractSectionRequirements(
       ...(formats.length ? { fileFormats: formats.slice(0, 10) } : {}),
       ...(heading.length >= 5 ? { evidenceQuote: heading } : {}),
     };
-    if (!existing.requiredHeadings.includes(heading) && existing.requiredHeadings.length < 30) {
-      existing.requiredHeadings.push(heading);
+    if (!existing.requiredHeadings.includes(heading)) {
+      if (existing.requiredHeadings.length < 30) existing.requiredHeadings.push(heading);
+      else omitted.headings += 1;
     }
     if (limits.maxWords) {
       existing.wordLimitsPerSection = {
@@ -379,5 +396,6 @@ export function extractSectionRequirements(
     criteria,
     documents: [...documents.values()].slice(0, maxDocuments),
     sectionsScanned,
+    omitted,
   };
 }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { mergeRequirementBOMs, type GrantRequirementBOM } from "@/lib/ai/rfp-parser";
+import {
+  grantRequirementBOMSchema,
+  mergeRequirementBOMs,
+  type GrantRequirementBOM,
+} from "@/lib/ai/rfp-parser";
 
 const base = {
   grantId: "grant-1",
@@ -124,5 +128,39 @@ describe("mergeRequirementBOMs", () => {
 
   it("does not claim a full extraction when any section is partial", () => {
     expect(merged.extractionStatus).toBe("partial");
+  });
+});
+
+describe("merge caps", () => {
+  it("keeps a merged checklist schema-valid when one grant holds more findings than the caps", () => {
+    const part: GrantRequirementBOM = {
+      ...base,
+      formatting: { submissionMedium: "not_stated" },
+      extractedPrompts: Array.from({ length: 300 }, (_, index) => ({
+        question: `Question ${index}?`,
+        evidenceQuote: `Question ${index}? Answer it in the narrative.`,
+      })),
+      rubricCriteria: Array.from({ length: 200 }, (_, index) => ({
+        criterion: `Criterion ${index}`,
+        evidenceQuote: `Criterion ${index} applies to review.`,
+      })),
+    };
+
+    const merged = mergeRequirementBOMs({
+      grantId: "g",
+      grantTitle: "T",
+      parts: [part],
+      sourceDocuments: Array.from({ length: 45 }, (_, index) => ({
+        label: `Document ${index}`,
+        kind: "pdf",
+        characters: 1000,
+      })),
+    });
+
+    expect(merged.extractedPrompts).toHaveLength(250);
+    expect(merged.rubricCriteria).toHaveLength(150);
+    expect(merged.sourceDocuments).toHaveLength(40);
+    expect(merged.extractionNotes?.join(" ")).toContain("additional application prompt(s)");
+    expect(grantRequirementBOMSchema.safeParse(merged).success).toBe(true);
   });
 });

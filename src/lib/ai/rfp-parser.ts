@@ -29,7 +29,7 @@ export const readCoverageSchema = z.object({
   aiChunks: z.number().int().nonnegative(),
   fullyRead: z.boolean(),
   truncatedCharacters: z.number().int().nonnegative(),
-  notes: z.array(z.string().max(500)).max(20),
+  notes: z.array(z.string().max(500)).max(30),
 });
 
 export const grantSourceDocumentSchema = z.object({
@@ -44,7 +44,7 @@ export const grantRequirementBOMSchema = z.object({
   grantTitle: z.string().min(1).max(500),
   guidelinesUrl: z.string().url().max(2048).optional(),
   extractionStatus: z.enum(["full", "partial", "portal_only"]).optional(),
-  extractionNotes: z.array(z.string().max(500)).max(20).optional(),
+  extractionNotes: z.array(z.string().max(500)).max(40).optional(),
   extractedPrompts: z
     .array(
       z.object({
@@ -53,9 +53,10 @@ export const grantRequirementBOMSchema = z.object({
         sourceUrl: z.string().url().max(2048).optional(),
         maxWords: z.number().int().positive().optional(),
         maxCharacters: z.number().int().positive().optional(),
+        maxPages: z.number().int().positive().optional(),
       }),
     )
-    .max(100)
+    .max(250)
     .optional(),
   rubricCriteria: z
     .array(
@@ -66,7 +67,7 @@ export const grantRequirementBOMSchema = z.object({
         weightPercent: z.number().min(0).max(100).optional(),
       }),
     )
-    .max(50)
+    .max(150)
     .optional(),
   formatting: z.object({
     pageLimit: z.number().int().positive().optional(),
@@ -103,7 +104,7 @@ export const grantRequirementBOMSchema = z.object({
         sourceUrl: z.string().url().max(2048).optional(),
       }),
     )
-    .max(30),
+    .max(40),
   userRequiredEvidence: z
     .array(
       z.object({
@@ -119,9 +120,9 @@ export const grantRequirementBOMSchema = z.object({
       }),
     )
     .max(50),
-  administrativeRequirements: z.array(administrativeRequirementSchema).max(200).optional(),
+  administrativeRequirements: z.array(administrativeRequirementSchema).max(300).optional(),
   coverage: readCoverageSchema.optional(),
-  sourceDocuments: z.array(grantSourceDocumentSchema).max(20).optional(),
+  sourceDocuments: z.array(grantSourceDocumentSchema).max(40).optional(),
 });
 
 export type GrantRequirementBOM = z.infer<typeof grantRequirementBOMSchema>;
@@ -388,6 +389,28 @@ export function mergeRequirementBOMs(input: {
     (item) => normalizeMergeKey(item.name),
   );
 
+  // The schema caps how much one checklist may carry. A grant with more
+  // findings than that is real, so the overflow is reported by count instead of
+  // being dropped silently, and the returned object always validates.
+  const overflowNotes: string[] = [];
+  const clamp = <T>(items: T[], max: number, label: string): T[] => {
+    if (items.length <= max) return items;
+    overflowNotes.push(
+      `${items.length - max} additional ${label} were found and are listed in the source document but not in this checklist.`,
+    );
+    return items.slice(0, max);
+  };
+  const cappedPrompts = clamp(extractedPrompts, 250, "application prompt(s)");
+  const cappedCriteria = clamp(rubricCriteria, 150, "review criterion(s)");
+  const cappedDocuments = clamp(aiDraftableDocuments, 40, "required document(s)");
+  const cappedEvidence = clamp(userRequiredEvidence, 50, "required evidence item(s)");
+  const cappedAdministrative = input.administrativeRequirements
+    ? clamp([...input.administrativeRequirements], 300, "administrative requirement(s)")
+    : undefined;
+  const cappedSourceDocuments = input.sourceDocuments
+    ? clamp([...input.sourceDocuments], 40, "source document(s)")
+    : undefined;
+
   const pageLimits = [
     ...new Set(parts.map((part) => part.formatting.pageLimit).filter((v): v is number => !!v)),
   ];
@@ -467,16 +490,17 @@ export function mergeRequirementBOMs(input: {
             `The notice mentions more than one submission method (${mediums.join(", ")}); confirm which one the funder requires.`,
           ]
         : []),
+      ...overflowNotes,
       ...(input.notes ?? []),
     ],
     normalizeMergeKey,
-  );
+  ).slice(0, 40);
 
   const hasFindings =
-    extractedPrompts.length +
-      rubricCriteria.length +
-      userRequiredEvidence.length +
-      (input.administrativeRequirements?.length ?? 0) >
+    cappedPrompts.length +
+      cappedCriteria.length +
+      cappedEvidence.length +
+      (cappedAdministrative?.length ?? 0) >
     0;
   const everyPartComplete =
     parts.length > 0 && parts.every((part) => part.extractionStatus === "full");
@@ -494,15 +518,15 @@ export function mergeRequirementBOMs(input: {
     ...(guidelinesUrl ? { guidelinesUrl } : {}),
     extractionStatus,
     ...(notes.length ? { extractionNotes: notes } : {}),
-    extractedPrompts,
-    rubricCriteria,
+    extractedPrompts: cappedPrompts,
+    rubricCriteria: cappedCriteria,
     formatting,
-    aiDraftableDocuments,
-    userRequiredEvidence,
-    ...(input.administrativeRequirements
-      ? { administrativeRequirements: [...input.administrativeRequirements] }
+    aiDraftableDocuments: cappedDocuments,
+    userRequiredEvidence: cappedEvidence,
+    ...(cappedAdministrative ? { administrativeRequirements: cappedAdministrative } : {}),
+    ...(input.coverage
+      ? { coverage: { ...input.coverage, notes: input.coverage.notes.slice(0, 30) } }
       : {}),
-    ...(input.coverage ? { coverage: input.coverage } : {}),
-    ...(input.sourceDocuments ? { sourceDocuments: [...input.sourceDocuments] } : {}),
+    ...(cappedSourceDocuments ? { sourceDocuments: cappedSourceDocuments } : {}),
   };
 }

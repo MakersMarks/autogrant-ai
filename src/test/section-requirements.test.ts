@@ -68,6 +68,26 @@ Describe the population you will serve and how they will be recruited.
     ).toBe(true);
   });
 
+  it("captures page limits stated next to a prompt", () => {
+    const report = extractSectionRequirements(
+      `PROJECT NARRATIVE\nDescribe the project plan and timeline. Not to exceed 5 pages.\n`,
+    );
+    const plan = report.prompts.find((prompt) => /project plan/u.test(prompt.question));
+    expect(plan?.maxPages).toBe(5);
+  });
+
+  it("keeps narrative prompts that mention timing or equipment, and drops budget-line instructions", () => {
+    const report = extractSectionRequirements(`PROJECT NARRATIVE
+Include a timeline showing each milestone.
+Describe the equipment you will purchase and why.
+Include budget support for personnel and travel.
+`);
+    const questions = report.prompts.map((prompt) => prompt.question.toLowerCase());
+    expect(questions.some((question) => /timeline showing/u.test(question))).toBe(true);
+    expect(questions.some((question) => /equipment you will purchase/u.test(question))).toBe(true);
+    expect(questions.some((question) => /budget support/u.test(question))).toBe(false);
+  });
+
   it("never returns duplicates or more prompts than requested", () => {
     const repeated = `${NOTICE}\n${NOTICE}`;
     const report = extractSectionRequirements(repeated, { maxPrompts: 2 });
