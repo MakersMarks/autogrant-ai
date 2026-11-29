@@ -114,3 +114,45 @@ No more than 2 pages.
     expect(timeline?.pageLimitsPerSection?.["APPENDIX B. TIMELINE"]).toBe(2);
   });
 });
+
+describe("page-limit tables", () => {
+  const notice = `PROJECT NARRATIVE
+Describe the governance structure for the project.
+
+Project Management Plan
+A Project Management Plan must be provided as a separate PDF and must not exceed 3 pages.
+
+"CCC Milestone Plan1.pdf", "CCC Milestone Plan 2.pdf", etc.) and must not exceed 5 pages.
+`;
+
+  it("joins limits listed away from the heading to the document they name", () => {
+    const report = extractSectionRequirements(notice);
+    const limits = report.documents.flatMap((doc) =>
+      Object.entries(doc.pageLimitsPerSection ?? {}),
+    );
+    expect(limits).toEqual(
+      expect.arrayContaining([
+        ["Project Management Plan", 3],
+        ["CCC Milestone Plan", 5],
+      ]),
+    );
+  });
+
+  it("gives a prompt the page limit of the section it sits in", () => {
+    const report = extractSectionRequirements(notice);
+    const prompt = report.prompts.find((item) => /governance structure/u.test(item.question));
+    expect(prompt?.maxPages).toBeUndefined();
+    const plan = extractSectionRequirements(
+      `Project Management Plan\nDescribe the governance structure for the project.\n\nProject Management Plan must not exceed 3 pages.\n`,
+    );
+    expect(plan.prompts[0]?.maxPages).toBe(3);
+  });
+
+  it("does not treat a sentence ending in a colon as a required heading", () => {
+    const report = extractSectionRequirements(
+      `PROJECT NARRATIVE\nThe letter of intent should be sent to:\nDescribe your project.\n`,
+    );
+    const headings = report.documents.flatMap((doc) => doc.requiredHeadings);
+    expect(headings.some((heading) => /should be sent to/u.test(heading))).toBe(false);
+  });
+});

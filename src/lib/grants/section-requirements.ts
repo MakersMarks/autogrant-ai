@@ -13,6 +13,7 @@
  */
 
 import { splitDocumentSections } from "./document-text";
+import { extractLimitStatements } from "./admin-requirements";
 
 export type SectionPrompt = {
   question: string;
@@ -257,6 +258,13 @@ const REQUIRED_COMPONENTS: Array<{
   { pattern: /\bletters? of (?:support|commitment)\b/iu, type: "letter_commitment_template" },
   { pattern: /\bletters? of (?:intent|inquiry)\b/iu, type: "letter_of_inquiry" },
   { pattern: /\b(?:project timeline|timeline and milestones)\b/iu, type: "project_narrative" },
+  { pattern: /\bproject management plan\b/iu, type: "project_narrative" },
+  { pattern: /\bmilestone (?:plan|schedule|chart)\b/iu, type: "project_narrative" },
+  { pattern: /\bdata management\b/iu, type: "data_management_plan" },
+  { pattern: /\bresource sharing\b/iu, type: "data_management_plan" },
+  { pattern: /\bauthentication of key\b/iu, type: "institutional" },
+  { pattern: /\bhuman subjects\b/iu, type: "institutional" },
+  { pattern: /\bvertebrate animals\b/iu, type: "institutional" },
 ];
 
 /**
@@ -270,6 +278,7 @@ export function extractSectionRequirements(
   const maxPrompts = options.maxPrompts ?? 80;
   const maxDocuments = options.maxDocuments ?? 12;
   const prompts: SectionPrompt[] = [];
+  const promptSections: string[] = [];
   const criteria: SectionCriterion[] = [];
   const seen = new Set<string>();
   const criteriaSeen = new Set<string>();
@@ -280,7 +289,7 @@ export function extractSectionRequirements(
   const sections = splitDocumentSections(text);
   const spans = sentenceSpans(text);
 
-  const pushPrompt = (question: string, quote: string, context: string) => {
+  const pushPrompt = (question: string, quote: string, context: string, section: string) => {
     if (prompts.length >= maxPrompts) {
       omitted.prompts += 1;
       return;
@@ -297,6 +306,7 @@ export function extractSectionRequirements(
       ...(limits.maxCharacters ? { maxCharacters: limits.maxCharacters } : {}),
       ...(limits.maxPages ? { maxPages: limits.maxPages } : {}),
     });
+    promptSections.push(section);
   };
 
   // Sentences under a review/scoring heading are what reviewers judge, not
@@ -315,7 +325,8 @@ export function extractSectionRequirements(
     // The next sentence usually holds the limit ("… (no more than 500 words).").
     const next = spans[index + 1]?.value ?? "";
     const context = `${next} ${span.value}`;
-    if (CRITERIA_HEADING.test(headingAt(span.start))) {
+    const section = headingAt(span.start);
+    if (CRITERIA_HEADING.test(section)) {
       const criterion = cleanPrompt(span.value).slice(0, 480);
       const key = criterion.toLowerCase().slice(0, 200);
       if (criteriaSeen.has(key)) continue;
@@ -331,7 +342,7 @@ export function extractSectionRequirements(
       });
       continue;
     }
-    pushPrompt(span.value, span.value, context);
+    pushPrompt(span.value, span.value, context, section);
   }
 
   // Section headings are also requirements: the funder names the headings it wants.
@@ -343,7 +354,6 @@ export function extractSectionRequirements(
     const type = documentTypeFor(section.heading);
     const heading = section.heading.trim().slice(0, 200);
     if (!heading) continue;
-    const limits = findLimitsInText(section.text.slice(0, 700));
     const formats = [...new Set(section.text.match(FILE_FORMAT) ?? [])].map((value) =>
       value.toUpperCase(),
     );
@@ -358,18 +368,6 @@ export function extractSectionRequirements(
       if (existing.requiredHeadings.length < 30) existing.requiredHeadings.push(heading);
       else omitted.headings += 1;
     }
-    if (limits.maxWords) {
-      existing.wordLimitsPerSection = {
-        ...(existing.wordLimitsPerSection ?? {}),
-        [heading]: limits.maxWords,
-      };
-    }
-    if (limits.maxPages) {
-      existing.pageLimitsPerSection = {
-        ...(existing.pageLimitsPerSection ?? {}),
-        [heading]: limits.maxPages,
-      };
-    }
     documents.set(type, existing);
   }
 
@@ -380,7 +378,14 @@ export function extractSectionRequirements(
     const line = rawLine.replace(/\s+/gu, " ").trim();
     if (line.length < 5 || line.length > 140) continue;
     if (line.split(" ").length > 14) continue;
-    if (/\.\s/u.test(line)) continue;
+    if (/[.:;]$/u.test(line) || /\.\s/u.test(line)) continue;
+    if (line.split(" ").length > 9) continue;
+    // A sentence that happens to mention a component is not a required heading.
+    if (
+      /^(?:the|your|this|these|those|if|when|to|for|a|an)\b/iu.test(line) &&
+      line.split(" ").length > 6
+    )
+      continue;
     for (const component of REQUIRED_COMPONENTS) {
       if (!component.pattern.test(line)) continue;
       const heading = line.slice(0, 200);
@@ -397,6 +402,80 @@ export function extractSectionRequirements(
       break;
     }
   }
+
+  // Limits for attachments are usually listed in a page-limits table rather
+  // than next to a heading. Join every stated limit to the heading it names,
+  // and keep a named attachment the notice never lists as a heading.
+  const normalizeHeading = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/gu, " ")
+      .trim();
+  for (const statement of extractLimitStatements(text)) {
+    // A bare "Limit: 750 words" gets its subject from the heading it sits in.
+    const rawSubject =
+      statement.subject ||
+      (sections.filter((item) => item.start <= statement.offset).pop()?.heading ?? "");
+    const subject = normalizeHeading(rawSubject);
+    if (!subject) continue;
+    let attached = false;
+    for (const [type, document] of documents) {
+      const heading = document.requiredHeadings.find((value) => {
+        const normalized = normalizeHeading(value);
+        return normalized.includes(subject) || subject.includes(normalized);
+      });
+      if (!heading) continue;
+      if (statement.unit === "pages") {
+        document.pageLimitsPerSection = {
+          ...(document.pageLimitsPerSection ?? {}),
+          [heading]: statement.value,
+        };
+      } else if (statement.unit === "words") {
+        document.wordLimitsPerSection = {
+          ...(document.wordLimitsPerSection ?? {}),
+          [heading]: statement.value,
+        };
+      } else {
+        continue;
+      }
+      documents.set(type, document);
+      attached = true;
+      break;
+    }
+    if (attached || statement.unit !== "pages") continue;
+    const heading = rawSubject.slice(0, 200);
+    const existing = documents.get("short_answers") ?? {
+      documentType: "short_answers" as const,
+      requiredHeadings: [],
+      ...(options.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
+      ...(heading.length >= 5 ? { evidenceQuote: heading } : {}),
+    };
+    if (!existing.requiredHeadings.includes(heading) && existing.requiredHeadings.length < 30) {
+      existing.requiredHeadings.push(heading);
+    }
+    existing.pageLimitsPerSection = {
+      ...(existing.pageLimitsPerSection ?? {}),
+      [heading]: statement.value,
+    };
+    documents.set("short_answers", existing);
+  }
+
+  // A prompt inherits the page limit of the section it sits in.
+  prompts.forEach((prompt, index) => {
+    if (prompt.maxPages) return;
+    const section = normalizeHeading(promptSections[index] ?? "");
+    if (!section) return;
+    for (const document of documents.values()) {
+      const heading = document.requiredHeadings.find(
+        (value) => normalizeHeading(value) === section,
+      );
+      const pages = heading ? document.pageLimitsPerSection?.[heading] : undefined;
+      if (pages) {
+        prompt.maxPages = pages;
+        return;
+      }
+    }
+  });
 
   return {
     prompts,

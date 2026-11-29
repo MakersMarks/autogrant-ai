@@ -88,7 +88,7 @@ function looksLikeHeading(value: string) {
   if (line.length < 3 || line.length > 110) return false;
   if (!/[A-Za-z]/.test(line)) return false;
   if (/^(?:page|figure|table)\s+\d+/iu.test(line)) return false;
-  if (/[.;,]$/u.test(line) && !/^\d+(?:\.\d+)*[.)]?$/u.test(line)) return false;
+  if (/[.;,:]$/u.test(line) && !/^\d+(?:\.\d+)*[.)]?$/u.test(line)) return false;
   if (/^[A-Z0-9][A-Z0-9 &/,'’()\-–—:]{4,}$/u.test(line) && /[A-Z]{3}/u.test(line)) return true;
   if (/^\d+(?:\.\d+)*[.)]?\s+[A-Z]/u.test(line)) return true;
   if (/^(?:section|part|appendix|attachment|exhibit|schedule|chapter)\s+[A-Z0-9]/iu.test(line))

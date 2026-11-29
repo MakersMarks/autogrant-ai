@@ -295,7 +295,12 @@ function categoryLabel(category: AdminRequirementCategory) {
  */
 function subjectForLimit(quote: string, matched: string) {
   const at = quote.lastIndexOf(matched);
-  const before = (at > 0 ? quote.slice(0, at) : "").replace(/\s+/gu, " ").trim();
+  const raw = (at > 0 ? quote.slice(0, at) : "").replace(/\s+/gu, " ").trim();
+  // Page-limit tables name files ("CCC Milestone Plan1.pdf"), which is the
+  // clearest statement of the subject. Strip the numbering and extension.
+  const fileName = /([A-Za-z][A-Za-z0-9 &/'-]{3,60}?)\s*\d*\.pdf/iu.exec(raw);
+  if (fileName?.[1]) return fileName[1].trim().slice(0, 90);
+  const before = raw;
   const sentenceStart = Math.max(before.lastIndexOf(". "), before.lastIndexOf("; ")) + 1;
   let head = before.slice(sentenceStart).trim();
   head = head
@@ -310,6 +315,9 @@ function subjectForLimit(quote: string, matched: string) {
     .replace(/[\s,;:.(–-]+$/u, "")
     .trim();
   if (head.length < 3 || head.split(" ").length > 12 || /[()]/u.test(head)) return "";
+  // "Limit 750 words" names no subject; the surrounding heading supplies it.
+  if (/^(?:limit|limits|maximum|max|minimum|min|up to|no more than|total|word count)$/iu.test(head))
+    return "";
   return head.slice(0, 90);
 }
 
@@ -384,4 +392,52 @@ export function extractAdministrativeRequirements(
   options: { sourceUrl?: string; maxPerCategory?: number; maxTotal?: number } = {},
 ): AdminRequirement[] {
   return extractAdministrativeRequirementsReport(text, options).items;
+}
+
+export type LimitStatement = {
+  subject: string;
+  value: number;
+  unit: "pages" | "words" | "characters";
+  offset: number;
+  quote: string;
+};
+
+/**
+ * Every stated length limit paired with the document or section it governs.
+ * One parser serves both the administrative checklist and the per-section
+ * limits the drafting step must obey, so the two can never disagree.
+ */
+export function extractLimitStatements(text: string): LimitStatement[] {
+  const statements: LimitStatement[] = [];
+  const seen = new Set<string>();
+  for (const rule of RULES) {
+    if (rule.category !== "length") continue;
+    for (const match of text.matchAll(globalPattern(rule.pattern))) {
+      const offset = match.index ?? 0;
+      const { quote } = sentenceAround(text, offset, match[0].length);
+      const label = rule.label?.(match) ?? "";
+      const value = parseCountFromLabel(label);
+      const unit = unitFromLabel(label);
+      if (!value || !unit) continue;
+      const subject = subjectForLimit(quote, match[0]);
+      const key = `${subject.toLowerCase()}|${value}|${unit}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      statements.push({ subject, value, unit, offset, quote: quote.slice(0, 600) });
+    }
+  }
+  return statements;
+}
+
+function parseCountFromLabel(label: string) {
+  const match = /(\d[\d,]*)/u.exec(label);
+  const value = match ? Number.parseInt(match[1]!.replaceAll(",", ""), 10) : Number.NaN;
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+function unitFromLabel(label: string): LimitStatement["unit"] | undefined {
+  if (/\bpages?\b/iu.test(label)) return "pages";
+  if (/\bwords?\b/iu.test(label)) return "words";
+  if (/\bcharacters?\b/iu.test(label)) return "characters";
+  return undefined;
 }
