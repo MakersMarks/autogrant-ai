@@ -1,7 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { startGoogleSignIn } from "@/lib/auth/google-signin";
 import { startAppleSignIn } from "@/lib/auth/apple-signin";
+import {
+  getProviderAvailability,
+  type ProviderAvailability,
+} from "@/lib/auth/provider-availability";
 import { Logo } from "./Logo";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 
@@ -38,6 +42,33 @@ export function AuthScreen({
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingProvider, setPendingProvider] = useState<"google" | "apple" | null>(null);
+
+  // Only offer providers this Supabase project actually has enabled: a disabled
+  // provider is a dead-end button, and starting its OAuth flow lands the window
+  // on Supabase's raw JSON error page. "unknown" keeps the button, because an
+  // unreachable settings endpoint must not be presented to users as "disabled".
+  const [availability, setAvailability] = useState<{
+    google: ProviderAvailability;
+    apple: ProviderAvailability;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([getProviderAvailability("google"), getProviderAvailability("apple")]).then(
+      ([google, apple]) => {
+        if (active) setAvailability({ google, apple });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Hidden while the answer is in flight, so the buttons never land and then
+  // vanish: a provider that resolves as enabled appears once, in place.
+  const showGoogle = availability !== null && availability.google !== "disabled";
+  const showApple = availability !== null && availability.apple !== "disabled";
+  const showSocial = showGoogle || showApple;
 
   const social = async (provider: "google" | "apple") => {
     setError("");
@@ -112,7 +143,9 @@ export function AuthScreen({
         setError(
           /rate limit|too many/i.test(error.message)
             ? "Too many emails have been sent recently. Try again later, or log in with your password."
-            : error.message,
+            : /not authorized/i.test(error.message)
+              ? "We couldn't send a reset email to that address. Log in with your password instead."
+              : error.message,
         );
       } else {
         setInfo("If that address has an account, a reset link is on its way. Check spam too.");
@@ -220,32 +253,44 @@ export function AuthScreen({
                 {info}
               </div>
             )}
-            <div className="space-y-3">
-              <button
-                type="button"
-                disabled={pendingProvider === "google"}
-                onClick={() => social("google")}
-                style={{ background: "#131314", color: "#E3E3E3", border: "1px solid #8E918F" }}
-                className="w-full h-11 px-3 rounded-xl flex items-center justify-center gap-[10px] text-sm font-medium"
-              >
-                {GOOGLE_G}
-                <span>Continue with Google</span>
-              </button>
-              <button
-                type="button"
-                disabled={pendingProvider === "apple"}
-                onClick={() => social("apple")}
-                style={{ background: "#FFFFFF", color: "#000000" }}
-                className="w-full h-11 rounded-xl flex items-center justify-center text-[17px] font-medium"
-              >
-                Continue with Apple
-              </button>
-            </div>
-            <div className="flex items-center">
-              <div className="flex-grow border-t border-border" />
-              <span className="px-3 text-xs text-muted-foreground uppercase">Or email</span>
-              <div className="flex-grow border-t border-border" />
-            </div>
+            {showSocial && (
+              <>
+                <div className="space-y-3">
+                  {showGoogle && (
+                    <button
+                      type="button"
+                      disabled={pendingProvider === "google"}
+                      onClick={() => social("google")}
+                      style={{
+                        background: "#131314",
+                        color: "#E3E3E3",
+                        border: "1px solid #8E918F",
+                      }}
+                      className="w-full h-11 px-3 rounded-xl flex items-center justify-center gap-[10px] text-sm font-medium"
+                    >
+                      {GOOGLE_G}
+                      <span>Continue with Google</span>
+                    </button>
+                  )}
+                  {showApple && (
+                    <button
+                      type="button"
+                      disabled={pendingProvider === "apple"}
+                      onClick={() => social("apple")}
+                      style={{ background: "#FFFFFF", color: "#000000" }}
+                      className="w-full h-11 rounded-xl flex items-center justify-center text-[17px] font-medium"
+                    >
+                      Continue with Apple
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center">
+                  <div className="flex-grow border-t border-border" />
+                  <span className="px-3 text-xs text-muted-foreground uppercase">Or email</span>
+                  <div className="flex-grow border-t border-border" />
+                </div>
+              </>
+            )}
             <form onSubmit={submit} className="space-y-4">
               <label className="block">
                 <span className="block text-xs text-muted-foreground mb-1 font-semibold uppercase">

@@ -31,7 +31,7 @@ use the editor.
 
 ## Project rules
 - AutoGrant UI lives in `src/components/autogrant/`; `/` renders it client-only (`ssr: false`) because the session is in localStorage.
-- AI calls go through `src/lib/ai/ai.functions.ts` (auth-protected server fns) → `ai.server.ts` on the Lovable AI Gateway; never call external AI providers or ship keys to the browser.
+- AI calls go through `src/lib/ai/ai.functions.ts` (auth-protected server fns) → `ai.server.ts`, which prefers OpenRouter when `OPENROUTER_API_KEY` is set and falls back to the Lovable AI Gateway. Drafting/OCR defaults to `anthropic/claude-sonnet-5.5`, the copilot to `openai/gpt-5.6-terra` (override with `AI_DRAFT_MODEL` / `AI_COPILOT_MODEL`); never ship provider keys to the browser.
 - Vault files live in the private `vault` bucket under `<user_id>/...`; upload rules are in `validateVaultFile` (covered by tests).
 - Both drafting entry points use the shared proposal policy and server-side profile/Vault reads; persisted application rows are the tracker source of truth to prevent template-only or session-only drafts.
 - Parse Vault PDF/DOCX/TXT evidence on the server with edge-compatible libraries; JPG/PNG are transcribed via Gemini vision (generateWithGemini image arg); fail explicitly rather than silently omit unreadable evidence.

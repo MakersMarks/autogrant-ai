@@ -8,6 +8,18 @@ export {
   withLovableAiGatewayRunIdHeader,
 } from "./run-id.server";
 
+export function createOpenRouterProvider(openRouterApiKey: string) {
+  return createOpenAICompatible({
+    name: "openrouter",
+    baseURL: "https://openrouter.ai/api/v1",
+    apiKey: openRouterApiKey,
+    headers: {
+      "HTTP-Referer": "https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev",
+      "X-Title": "AutoGrant AI",
+    },
+  });
+}
+
 export function createLovableAiGatewayProvider(
   lovableApiKey: string,
   initialRunId: string | undefined,
