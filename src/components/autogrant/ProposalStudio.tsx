@@ -27,6 +27,40 @@ import { BudgetBuilder } from "./BudgetBuilder";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 
 type Section = { title: string; body: string };
+
+const ADMIN_CATEGORIES = [
+  "deadline",
+  "eligibility",
+  "length",
+  "format",
+  "attachment",
+  "budget",
+  "registration",
+  "narrative",
+  "submission",
+  "other",
+] as const;
+const ADMIN_CATEGORY_LABELS: Record<(typeof ADMIN_CATEGORIES)[number], string> = {
+  deadline: "Deadlines",
+  eligibility: "Eligibility",
+  length: "Length limits",
+  format: "Formatting and files",
+  attachment: "Required attachments",
+  budget: "Budget and match",
+  registration: "Registrations and IDs",
+  narrative: "Required narrative sections",
+  submission: "Submission and signatures",
+  other: "Other",
+};
+
+function bytesToBase64(bytes: Uint8Array) {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk));
+  }
+  return btoa(binary);
+}
 const REQUIREMENT_DOCUMENT_LABELS: Record<
   GrantRequirementBOM["aiDraftableDocuments"][number]["documentType"],
   string
@@ -143,14 +177,25 @@ export function ProposalStudio({
     ? findRequirementsForType(parsedBOM, type)?.wordLimitsPerSection
     : undefined;
 
-  const parseSolicitation = async () => {
+  const parseSolicitation = async (file?: File) => {
     setParseBusy(true);
     setParseError("");
     try {
+      let documentPayload: { fileName: string; mimeType: string; base64: string } | undefined;
+      if (file) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        documentPayload = {
+          fileName: file.name,
+          mimeType: file.type || "application/octet-stream",
+          base64: bytesToBase64(bytes),
+        };
+      }
       const result = await parseRequirements({
         data: {
           grantId: grant.id,
           grantTitle: grant.title,
+          ...(/^\d+$/u.test(grant.id) ? { grantsGovOpportunityId: grant.id } : {}),
+          ...(documentPayload ? { document: documentPayload } : {}),
           ...(solicitationText.trim().length >= 100 ? { solicitationText } : {}),
           ...(guidelinesUrl.trim() ? { guidelinesUrl: guidelinesUrl.trim() } : {}),
         },
@@ -159,7 +204,7 @@ export function ProposalStudio({
       toast.success(
         result.extractionStatus === "portal_only"
           ? "Public instructions were unavailable; verify the exact prompts and rubric in the funder portal."
-          : "Guidelines analyzed. Review every extracted item and its source quote against the official notice.",
+          : `Read ${(result.coverage?.characters ?? 0).toLocaleString()} characters. Review every extracted item and its source quote against the official notice.`,
       );
     } catch (e) {
       const message = e instanceof Error ? e.message : "Could not analyze the solicitation.";
@@ -546,12 +591,29 @@ export function ProposalStudio({
               <section className="space-y-3">
                 <h4 className="font-bold text-sm">Extract prompts, rubric, and requirements</h4>
                 <p className="text-xs text-muted-foreground">
-                  AutoGrant can read a public guidelines page and up to two linked PDF notices, or
-                  analyze pasted text. Extracted checklists are saved in your private Vault for
-                  reference; they are not yet shared in the public grant catalog. Items are kept
-                  only when an exact supporting quote is found. Verify everything in the current
-                  official instructions.
+                  AutoGrant reads the whole notice: every page of the official page or PDF, plus up
+                  to five linked guideline documents. The entire text is scanned for deadlines, page
+                  and word limits, fonts, file formats, required attachments, registrations, and
+                  cost-share rules, and the strongest sections are sent to the AI for prompts and
+                  scoring criteria. You can also upload the notice or paste any amount of text.
+                  Items are kept only when an exact supporting quote is found. Verify everything in
+                  the current official instructions.
                 </p>
+                <label className="block space-y-1 text-xs">
+                  <span>Upload the grant notice (PDF, DOCX, TXT, or photo)</span>
+                  <input
+                    aria-label="Upload the grant notice"
+                    type="file"
+                    accept=".pdf,.docx,.txt,.md,.jpg,.jpeg,.png"
+                    disabled={parseBusy}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) void parseSolicitation(file);
+                    }}
+                    className="w-full rounded-xl border border-border bg-background p-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1 file:text-primary-foreground"
+                  />
+                </label>
                 <label className="block space-y-1 text-xs">
                   <span>Official guidelines / NOFO URL</span>
                   <input
@@ -569,20 +631,20 @@ export function ProposalStudio({
                   value={solicitationText}
                   onChange={(event) => setSolicitationText(event.target.value)}
                   rows={9}
-                  maxLength={30000}
-                  placeholder="Optional: paste official solicitation text here (100–30,000 characters)…"
+                  maxLength={2_000_000}
+                  placeholder="Optional: paste the official solicitation text here — any length is accepted…"
                   className="w-full rounded-xl border border-border bg-background p-3 text-sm"
                 />
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-xs text-muted-foreground">
-                    {solicitationText.length}/30,000 characters
+                    {solicitationText.length.toLocaleString()} characters pasted
                   </span>
                   <button
                     type="button"
                     disabled={
                       parseBusy || (solicitationText.trim().length < 100 && !guidelinesUrl.trim())
                     }
-                    onClick={parseSolicitation}
+                    onClick={() => void parseSolicitation()}
                     className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-40"
                   >
                     {parseBusy
@@ -598,6 +660,87 @@ export function ProposalStudio({
                   </p>
                 )}
               </section>
+              {parsedBOM?.coverage && (
+                <section className="space-y-2 rounded-xl border border-border bg-background p-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h4 className="font-bold text-sm">Document coverage</h4>
+                    <span
+                      className={`text-xs font-semibold ${parsedBOM.coverage.fullyRead ? "text-success" : "text-amber-700"}`}
+                    >
+                      {parsedBOM.coverage.fullyRead ? "Read in full" : "Reading hit the safety cap"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {parsedBOM.coverage.characters.toLocaleString()} characters ·{" "}
+                    {parsedBOM.coverage.documents} document
+                    {parsedBOM.coverage.documents === 1 ? "" : "s"} · {parsedBOM.coverage.sections}{" "}
+                    sections · AI reviewed {parsedBOM.coverage.aiChunks} of{" "}
+                    {parsedBOM.coverage.chunks} sections
+                  </p>
+                  {parsedBOM.sourceDocuments?.map((document) => (
+                    <p
+                      key={`${document.label}-${document.characters}`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {document.url ? (
+                        <a
+                          className="text-primary underline"
+                          href={document.url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {document.label}
+                        </a>
+                      ) : (
+                        document.label
+                      )}{" "}
+                      · {document.kind.toUpperCase()} · {document.characters.toLocaleString()}{" "}
+                      characters
+                    </p>
+                  ))}
+                  {parsedBOM.coverage.notes.map((note) => (
+                    <p key={note} className="text-xs text-amber-700">
+                      {note}
+                    </p>
+                  ))}
+                </section>
+              )}
+              {(parsedBOM?.administrativeRequirements?.length ?? 0) > 0 && (
+                <section className="space-y-3">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <h4 className="font-bold text-sm">Administrative requirements</h4>
+                    <span className="text-xs text-muted-foreground">
+                      Scanned from the entire document
+                    </span>
+                  </div>
+                  {ADMIN_CATEGORIES.map((category) => {
+                    const items =
+                      parsedBOM?.administrativeRequirements?.filter(
+                        (item) => item.category === category,
+                      ) ?? [];
+                    if (!items.length) return null;
+                    return (
+                      <div key={category} className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          {ADMIN_CATEGORY_LABELS[category]}
+                        </p>
+                        {items.map((item) => (
+                          <div
+                            key={item.id}
+                            className="rounded-lg border border-border bg-background p-3"
+                          >
+                            <p className="text-xs font-semibold">{item.label}</p>
+                            <p className="mt-1 text-xs">{item.requirement}</p>
+                            <p className="mt-1 text-[11px] text-muted-foreground">
+                              Source: “{item.evidenceQuote}”
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
               <section className="space-y-3">
                 <div className="flex flex-wrap justify-between gap-2">
                   <h4 className="font-bold text-sm">Requirement checklist</h4>

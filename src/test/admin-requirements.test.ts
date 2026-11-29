@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { extractAdministrativeRequirements } from "@/lib/grants/admin-requirements";
+
+const notice = `
+2026 COMMUNITY BUSINESS GRANT PROGRAM
+
+1. Eligibility Requirements
+Applicants must be a for-profit small business registered in the state with fewer than 50 employees.
+
+2. Required Attachments
+Upload a W-9, a current business license, and the most recent tax return as PDF files. Files must be under 10 MB.
+
+3. Application Formatting
+The project narrative must be no more than 10 pages, double-spaced, in 12-point Times New Roman font with one-inch margins. Do not exceed 5,000 words.
+
+4. Budget
+A 25% cash match is required. Indirect costs are capped at the 10% de minimis rate.
+
+5. Registration
+Applicants must have an active SAM.gov registration and a Unique Entity ID before applying.
+
+6. Submission
+Submit the complete application through the online portal no later than March 15, 2027. A signed certification by an authorized representative is required.
+`;
+
+describe("extractAdministrativeRequirements", () => {
+  const found = extractAdministrativeRequirements(notice);
+
+  it("finds lengths, formatting, attachments, budget rules, registrations, and deadlines", () => {
+    const categories = new Set(found.map((item) => item.category));
+    for (const category of [
+      "length",
+      "format",
+      "attachment",
+      "budget",
+      "registration",
+      "deadline",
+      "eligibility",
+      "submission",
+    ]) {
+      expect(categories).toContain(category);
+    }
+    const labels = found.map((item) => item.label).join("\n");
+    expect(labels).toContain("Page limit: 10 pages");
+    expect(labels).toContain("Word limit: 5,000 words");
+    expect(labels).toContain("Required font: Times New Roman");
+    expect(labels).toContain("File format: PDF");
+    expect(labels).toContain("Match requirement: 25%");
+    expect(labels).toContain("Registration: SAM.gov");
+    expect(found.some((item) => /W-9/u.test(item.requirement))).toBe(true);
+    expect(found.some((item) => /March 15, 2027/u.test(item.requirement))).toBe(true);
+  });
+
+  it("quotes the source exactly", () => {
+    for (const item of found) {
+      expect(notice).toContain(item.evidenceQuote);
+      expect(item.requirement.length).toBeGreaterThan(0);
+      expect(item.offset).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("does not invent requirements from unrelated prose", () => {
+    const menu = `
+      Our bakery opens at 7am. We sell sourdough, rye, and pastries.
+      The owner enjoys hiking on weekends and reading mystery novels.
+      Gift cards are available at the counter.
+    `;
+    expect(extractAdministrativeRequirements(menu)).toEqual([]);
+  });
+
+  it("is deterministic across runs", () => {
+    expect(extractAdministrativeRequirements(notice)).toEqual(found);
+  });
+
+  it("attaches a source URL when one is supplied", () => {
+    const withUrl = extractAdministrativeRequirements(notice, {
+      sourceUrl: "https://example.gov/nofo",
+    });
+    expect(withUrl[0]?.sourceUrl).toBe("https://example.gov/nofo");
+  });
+});

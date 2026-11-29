@@ -1,0 +1,337 @@
+/**
+ * Deterministic extraction of administrative requirements from a grant notice.
+ *
+ * This runs over the *entire* document text and does not depend on an AI model,
+ * so deadlines, page limits, fonts, file formats, required attachments,
+ * registrations, and cost-share rules are found even on page 180 of a NOFO.
+ * Every result carries the exact sentence it came from as evidence.
+ */
+
+export type AdminRequirementCategory =
+  | "deadline"
+  | "format"
+  | "length"
+  | "attachment"
+  | "eligibility"
+  | "budget"
+  | "registration"
+  | "submission"
+  | "narrative"
+  | "other";
+
+export type AdminRequirement = {
+  id: string;
+  category: AdminRequirementCategory;
+  label: string;
+  requirement: string;
+  evidenceQuote: string;
+  offset: number;
+  sourceUrl?: string;
+};
+
+type Rule = {
+  id: string;
+  category: AdminRequirementCategory;
+  pattern: RegExp;
+  label?: (match: RegExpExecArray) => string;
+};
+
+const CATEGORY_ORDER: AdminRequirementCategory[] = [
+  "deadline",
+  "eligibility",
+  "length",
+  "format",
+  "attachment",
+  "budget",
+  "registration",
+  "narrative",
+  "submission",
+  "other",
+];
+
+const RULES: Rule[] = [
+  {
+    id: "page-limit",
+    category: "length",
+    pattern:
+      /\b(?:no more than|maximum(?: of)?|up to|limited to|not to exceed|(?:do|does|must|should|may) not exceed|not exceed(?:ing)?|cannot exceed|may not exceed)\s+(\d{1,3})\s+(?:pages?|pp\.?)\b/giu,
+    label: (match) => `Page limit: ${match[1]} pages`,
+  },
+  {
+    id: "page-limit-suffix",
+    category: "length",
+    pattern:
+      /\b(\d{1,3})[-\s]page(?:s)?\s+(?:limit|maximum|max|proposal|narrative|application|response|summary)\b/giu,
+    label: (match) => `Page limit: ${match[1]} pages`,
+  },
+  {
+    id: "page-limit-label",
+    category: "length",
+    pattern: /\bpages?\s*(?:limit|maximum|max)\s*(?:of|is|:)?\s*(\d{1,3})\b/giu,
+    label: (match) => `Page limit: ${match[1]} pages`,
+  },
+  {
+    id: "page-limit-words",
+    category: "length",
+    pattern:
+      /\b((?:one|two|three|four|five|six|seven|eight|nine|ten|half|one-half|1\/2)(?:[ -]and-a-half)?[ -]page(?:s)?)\b[^.\n]{0,25}?\b(?:limit|maximum|max|guide)\b/giu,
+    label: (match) => `Page limit: ${match[1] ?? "stated"}`,
+  },
+  {
+    id: "page-limit-value",
+    category: "length",
+    pattern: /\bpage limits?\b[^.\n]{0,40}?\b(?:are|is|of)\s*(\d{1,3})\b/giu,
+    label: (match) => `Page limit: ${match[1]} pages`,
+  },
+  {
+    id: "word-limit",
+    category: "length",
+    pattern:
+      /\b(\d{1,2}(?:,\d{3})?|\d{3,6})[-\s]?words?\b[^.\n]{0,40}?\b(?:limit|maximum|max|or fewer|or less|not to exceed)\b/giu,
+    label: (match) => `Word limit: ${match[1]} words`,
+  },
+  {
+    id: "word-limit-prefix",
+    category: "length",
+    pattern:
+      /\b(?:maximum|max|limit(?:ed)?(?: to)?|no more than|up to|not to exceed|(?:do|does|must|should|may) not exceed)\s*(?:of\s*)?(\d{1,2}(?:,\d{3})?|\d{3,6})\s*words?\b/giu,
+    label: (match) => `Word limit: ${match[1]} words`,
+  },
+  {
+    id: "character-limit",
+    category: "length",
+    pattern:
+      /\b(\d{1,3}(?:,\d{3})*|\d{2,6})\s*characters?\b[^.\n]{0,30}?\b(?:limit|maximum|max|or fewer|or less)\b/giu,
+    label: (match) => `Character limit: ${match[1]} characters`,
+  },
+  {
+    id: "font-family",
+    category: "format",
+    pattern:
+      /\b(Times New Roman|Arial|Calibri|Georgia|Garamond|Helvetica|Cambria|Book Antiqua|Verdana)\b/giu,
+    label: (match) => `Required font: ${match[1]}`,
+  },
+  {
+    id: "font-size",
+    category: "format",
+    pattern: /\b(?:font size|type size|point size|font of)\s*(?:of\s*)?(\d{1,2})\b/giu,
+    label: (match) => `Font size: ${match[1]} point`,
+  },
+  {
+    id: "font-size-point",
+    category: "format",
+    pattern: /\b(\d{1,2})[-\s]?(?:pt|point)\s+(?:font|typeface|type)\b/giu,
+    label: (match) => `Font size: ${match[1]} point`,
+  },
+  {
+    id: "margins",
+    category: "format",
+    pattern: /\bmargins?\b[^.\n]{0,40}?\b(one|1(?:\.0)?|1½|0\.5|half)[-\s]?(?:inch|in\.|“|")/giu,
+    label: () => "Margin requirement",
+  },
+  {
+    id: "spacing",
+    category: "format",
+    pattern: /\b(single|double|1\.5|one-and-a-half)[-\s]spaced\b/giu,
+    label: (match) => `Line spacing: ${match[1]}`,
+  },
+  {
+    id: "file-format",
+    category: "format",
+    pattern:
+      /\b(?:submit|upload|attach|save|provide|format(?:ted)?|file (?:type|format))\b[^.\n]{0,80}?\b(PDF|DOCX?|XLSX?|Excel|Word|CSV|TXT|JPEG|JPG|PNG)\b/giu,
+    label: (match) => `File format: ${(match[1] ?? "").toUpperCase()}`,
+  },
+  {
+    id: "file-format-name",
+    category: "format",
+    pattern: /\b(PDF|DOCX?|XLSX?)\s+(?:format|file)s?\b/giu,
+    label: (match) => `File format: ${(match[1] ?? "").toUpperCase()}`,
+  },
+  {
+    id: "file-size",
+    category: "format",
+    pattern: /\b(\d{1,3})\s*(?:MB|megabytes?)\b[^.\n]{0,40}?\b(?:file|upload|size|limit)\b/giu,
+    label: (match) => `File size limit: ${match[1]} MB`,
+  },
+  {
+    id: "file-naming",
+    category: "format",
+    pattern:
+      /\b(?:file naming|naming convention|name (?:your|the|each) files?|file names?|label (?:your|the) files?)\b/giu,
+    label: () => "File naming rule",
+  },
+  {
+    id: "required-attachment",
+    category: "attachment",
+    pattern:
+      /\b(W-?9|SAM\.gov registration|Unique Entity ID|UEI|DUNS|EIN|501\(c\)\(3\) determination letter|IRS determination letter|determination letter|business license|state registration|certificate of good standing|articles of incorporation|bylaws|board of directors list|financial statements?|audited financials?|tax returns?|bank statements?|letters? of (?:support|commitment|recommendation)|memorandum of understanding|resumes?|CVs?|biosketches?|organizational chart|logic model|budget (?:narrative|justification)|indirect cost rate agreement|certificate of insurance|lease agreement|business permits?|transcripts?|photo ID|proof of (?:address|ownership))\b/giu,
+    label: (match) => `Required document: ${match[1]}`,
+  },
+  {
+    id: "matching-funds",
+    category: "budget",
+    pattern:
+      /\b(?:cost[-\s]?shar(?:e|ing)|matching (?:funds?|contributions?|requirement)|match(?:ing)? requirement|in[-\s]kind(?: contribution)?)\b/giu,
+    label: () => "Cost share / matching funds",
+  },
+  {
+    id: "match-percent",
+    category: "budget",
+    pattern: /\b(\d{1,3})\s*(?:%|percent)\s*(?:cash\s+)?match\b/giu,
+    label: (match) => `Match requirement: ${match[1]}%`,
+  },
+  {
+    id: "indirect-costs",
+    category: "budget",
+    pattern:
+      /\b(?:indirect (?:costs?|rate|charges?|cost recovery)|de minimis rate|10\s*% de minimis)\b/giu,
+    label: () => "Indirect cost rule",
+  },
+  {
+    id: "budget-form",
+    category: "budget",
+    pattern:
+      /\b(?:SF-?424A?|budget (?:narrative|justification|detail|worksheet|form)|line[-\s]item budget|allowable costs?|unallowable costs?)\b/giu,
+    label: (match) => `Budget requirement: ${match[0]}`,
+  },
+  {
+    id: "deadline",
+    category: "deadline",
+    pattern:
+      /\b(?:(?:applications?|proposals?|submissions?)\s+(?:are\s+)?due|deadline|due date|closing date(?: for applications)?|must be (?:submitted|received)|(?:submitted|received) by|no later than|closes?)\b[^.\n]{0,140}?\b(?:January|February|March|April|May|June|July|August|September|October|November|December|\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})\b/giu,
+    label: () => "Submission deadline",
+  },
+  {
+    id: "deadline-date-first",
+    category: "deadline",
+    pattern:
+      /\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\b[^.\n]{0,90}?\b(?:deadline|due date|no later than)\b/giu,
+    label: () => "Submission deadline",
+  },
+  {
+    id: "registration",
+    category: "registration",
+    pattern:
+      /\b(?:SAM\.gov|System for Award Management|Grants\.gov|Login\.gov|Unique Entity (?:ID|Identifier)|UEI|DUNS|ID\.me|JustGrants)\b/giu,
+    label: (match) => `Registration: ${match[0]}`,
+  },
+  {
+    id: "submission-method",
+    category: "submission",
+    pattern:
+      /\b(?:submit(?:ted)? (?:online|through|via|electronically|by email)|online (?:application|portal|system)|application portal|hard copy|postmarked|email(?:ed)? (?:your|the) (?:application|proposal))\b/giu,
+    label: () => "Submission method",
+  },
+  {
+    id: "signature",
+    category: "submission",
+    pattern:
+      /\b(?:signature|signed (?:by|copy)|notarized|certif(?:y|ied|ication)|attest(?:ation)?|authorized representative)\b/giu,
+    label: () => "Signature / certification",
+  },
+  {
+    id: "eligibility",
+    category: "eligibility",
+    pattern:
+      /\b(?:eligible applicants?|eligibility (?:requirements?|criteria)|must be (?:a|an) (?:nonprofit|for-profit|small business|501\(c\)\(3\)|organization|entity|resident)|only (?:nonprofits?|501\(c\)\(3\)|small businesses?|organizations?))\b/giu,
+    label: () => "Eligibility rule",
+  },
+  {
+    id: "narrative-section",
+    category: "narrative",
+    pattern:
+      /\b(?:project narrative|statement of need|work plan|logic model|sustainability plan|organizational capacity|evaluation plan|dissemination plan|commercialization plan)\b/giu,
+    label: (match) => `Narrative section: ${match[0]}`,
+  },
+];
+
+function globalPattern(pattern: RegExp) {
+  const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
+  return new RegExp(pattern.source, flags);
+}
+
+function isSpace(char: string | undefined) {
+  return char === undefined || /\s/u.test(char);
+}
+
+function sentenceAround(text: string, index: number, length: number) {
+  const windowStart = Math.max(0, index - 450);
+  const windowEnd = Math.min(text.length, index + length + 450);
+  const before = text.slice(windowStart, index);
+  const after = text.slice(index + length, windowEnd);
+  const previousBreak = Math.max(
+    before.lastIndexOf(". "),
+    before.lastIndexOf("\n"),
+    before.lastIndexOf("; "),
+  );
+  let start = windowStart + (previousBreak >= 0 ? previousBreak + 1 : 0);
+  const breaks = [after.indexOf(". "), after.indexOf("\n"), after.indexOf("; ")].filter(
+    (position) => position >= 0,
+  );
+  const relativeEnd = breaks.length ? Math.min(...breaks) + 1 : after.length;
+  let end = index + length + relativeEnd;
+  while (start < index && isSpace(text[start])) start += 1;
+  while (end > index + length && isSpace(text[end - 1])) end -= 1;
+  if (end - start > 900) {
+    start = Math.max(start, index - 300);
+    end = Math.min(end, index + length + 300);
+  }
+  return { start, end, quote: text.slice(start, end).trim() };
+}
+
+function normalizeKey(value: string) {
+  return value.normalize("NFKC").replace(/\s+/gu, " ").trim().toLowerCase();
+}
+
+function categoryLabel(category: AdminRequirementCategory) {
+  return category.replaceAll("_", " ");
+}
+
+/**
+ * Scan every character of a grant document for administrative requirements.
+ * Results are deduplicated, grouped by category, and capped for display.
+ */
+export function extractAdministrativeRequirements(
+  text: string,
+  options: { sourceUrl?: string; maxPerCategory?: number; maxTotal?: number } = {},
+): AdminRequirement[] {
+  if (!text.trim()) return [];
+  const maxPerCategory = options.maxPerCategory ?? 25;
+  const maxTotal = options.maxTotal ?? 180;
+  const perCategory = new Map<AdminRequirementCategory, number>();
+  const seen = new Set<string>();
+  const found: AdminRequirement[] = [];
+
+  for (const rule of RULES) {
+    if (found.length >= maxTotal) break;
+    for (const match of text.matchAll(globalPattern(rule.pattern))) {
+      if (found.length >= maxTotal) break;
+      const offset = match.index ?? 0;
+      const { quote } = sentenceAround(text, offset, match[0].length);
+      if (quote.length < 12) continue;
+      const key = `${rule.category}:${normalizeKey(quote).slice(0, 320)}`;
+      if (seen.has(key)) continue;
+      const used = perCategory.get(rule.category) ?? 0;
+      if (used >= maxPerCategory) continue;
+      seen.add(key);
+      perCategory.set(rule.category, used + 1);
+      const label = rule.label?.(match) ?? categoryLabel(rule.category);
+      found.push({
+        id: `${rule.id}-${found.length + 1}`,
+        category: rule.category,
+        label: label.slice(0, 200),
+        requirement: quote.slice(0, 600),
+        evidenceQuote: quote.slice(0, 900),
+        offset,
+        ...(options.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
+      });
+    }
+  }
+
+  return found.sort(
+    (a, b) =>
+      CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) ||
+      a.offset - b.offset,
+  );
+}

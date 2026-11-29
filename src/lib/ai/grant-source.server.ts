@@ -1,0 +1,525 @@
+import { extractDocumentText } from "./documents.server";
+import { htmlToText, normalizeDocumentText } from "@/lib/grants/document-text";
+
+/**
+ * Full-document reader for grant notices.
+ *
+ * Earlier versions of AutoGrant truncated every grant at 30,000 characters and
+ * read at most one page plus two linked PDFs. Real NOFOs run to hundreds of
+ * pages, so requirements on later pages were invisible. This module reads the
+ * complete text of each source document and reports exactly what it covered.
+ *
+ * `MAX_TOTAL_SOURCE_CHARACTERS` is a memory guard, not a summarization budget.
+ * When it is hit, the package says so and the UI must show the truncation.
+ */
+
+export const MAX_TOTAL_SOURCE_CHARACTERS = 3_000_000;
+export const MAX_SOURCE_BYTES = 25_000_000;
+export const MAX_HTML_BYTES = 6_000_000;
+export const MAX_LINKED_DOCUMENTS = 5;
+
+export type GrantSourceKind = "html" | "pdf" | "docx" | "text" | "image";
+
+export type GrantSourceDocument = {
+  id: string;
+  label: string;
+  url: string | null;
+  kind: GrantSourceKind;
+  characters: number;
+  text: string;
+};
+
+export type GrantSourcePackage = {
+  documents: GrantSourceDocument[];
+  text: string;
+  characters: number;
+  truncated: boolean;
+  notes: string[];
+};
+
+const BLOCKED_HOST =
+  /^(?:localhost|.*\.localhost|.*\.local|.*\.internal|.*\.test|127\..*|10\..*|192\.168\..*|169\.254\..*|172\.(?:1[6-9]|2\d|3[01])\..*|::1|fc.*|fd.*|fe80:.*)$/iu;
+
+/** Allow only public HTTPS sources; blocks loopback, link-local, and private ranges. */
+export function assertPublicHttpsUrl(value: string): URL {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("Enter a valid public grant webpage URL.");
+  }
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/gu, "");
+  if (url.protocol !== "https:" || url.username || url.password || BLOCKED_HOST.test(hostname)) {
+    throw new Error("Only public HTTPS grant pages can be fetched.");
+  }
+  return url;
+}
+
+function decodeEntities(value: string) {
+  return value
+    .replace(/&nbsp;/giu, " ")
+    .replace(/&amp;/giu, "&")
+    .replace(/&lt;/giu, "<")
+    .replace(/&gt;/giu, ">")
+    .replace(/&quot;/giu, '"')
+    .replace(/&#(?:39|x27|8217);/giu, "'");
+}
+
+function labelFromHtml(value: string) {
+  return decodeEntities(value.replace(/<[^>]+>/gu, " "))
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+/**
+ * Find the documents that make up a grant package: the notice itself plus
+ * linked PDFs/guideline pages. Pure so the link rules are testable.
+ */
+export function discoverGrantDocumentLinks(
+  html: string,
+  baseUrl: string,
+  limit = MAX_LINKED_DOCUMENTS,
+): Array<{ url: string; label: string }> {
+  const discovered: Array<{ url: string; label: string }> = [];
+  const seen = new Set<string>([baseUrl]);
+  for (const match of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/giu)) {
+    const href = match[1];
+    if (!href) continue;
+    const label = labelFromHtml(match[2] ?? "");
+    const signal = `${href} ${label}`;
+    if (
+      !/\.pdf(?:$|[?#])|guideline|nofo|notice|instructions|application|solicitation|rfp|funding opportunity|program guide/iu.test(
+        signal,
+      )
+    ) {
+      continue;
+    }
+    try {
+      const resolved = assertPublicHttpsUrl(new URL(href, baseUrl).toString()).toString();
+      if (seen.has(resolved)) continue;
+      seen.add(resolved);
+      discovered.push({ url: resolved, label: label || resolved.split("/").pop() || resolved });
+    } catch {
+      continue;
+    }
+    if (discovered.length >= limit) break;
+  }
+  return discovered;
+}
+
+function kindFor(contentType: string, url: string): GrantSourceKind | null {
+  const type = contentType.toLowerCase();
+  if (type.includes("application/pdf") || /\.pdf(?:$|[?#])/iu.test(url)) return "pdf";
+  if (type.includes("wordprocessingml") || /\.docx?(?:$|[?#])/iu.test(url)) return "docx";
+  if (/(?:text\/html|application\/xhtml\+xml)/u.test(type)) return "html";
+  if (/(?:text\/plain|text\/markdown|text\/csv)/u.test(type)) return "text";
+  if (/^image\/(?:jpeg|png)/u.test(type)) return "image";
+  return null;
+}
+
+async function readBody(response: Response, maxBytes: number) {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("The grant source returned no readable content.");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value: chunk } = await reader.read();
+    if (done) break;
+    size += chunk.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      throw new Error(
+        `The grant source is larger than the ${Math.round(maxBytes / 1_000_000)} MB reading limit.`,
+      );
+    }
+    chunks.push(chunk);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+async function fetchWithRedirects(url: URL) {
+  let current = url;
+  for (let hop = 0; hop < 4; hop += 1) {
+    const response = await fetch(current, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(25_000),
+      // Grants.gov's attachment endpoint rejects a specific Accept list with 406,
+      // so ask for any media type and decide from the response.
+      headers: { Accept: "*/*" },
+    });
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location) throw new Error("The grant page redirected without a destination.");
+      current = assertPublicHttpsUrl(new URL(location, current).toString());
+      continue;
+    }
+    if (!response.ok) throw new Error(`The grant webpage returned HTTP ${response.status}.`);
+    return { response, url: current };
+  }
+  throw new Error("The grant page redirected too many times.");
+}
+
+async function readOneUrl(
+  value: string,
+): Promise<{ document: GrantSourceDocument; html: string | null }> {
+  const url = assertPublicHttpsUrl(value);
+  const { response, url: finalUrl } = await fetchWithRedirects(url);
+  const contentType = response.headers.get("content-type") ?? "";
+  const kind = kindFor(contentType, finalUrl.toString());
+  if (!kind) {
+    throw new Error("The link did not return a readable HTML, text, or PDF grant document.");
+  }
+  const maxBytes = kind === "pdf" || kind === "image" ? MAX_SOURCE_BYTES : MAX_HTML_BYTES;
+  const bytes = await readBody(response, maxBytes);
+  const raw =
+    kind === "pdf"
+      ? await extractDocumentText(bytes, "application/pdf")
+      : kind === "docx"
+        ? await extractDocumentText(
+            bytes,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          )
+        : kind === "image"
+          ? await extractDocumentText(
+              bytes,
+              contentType.includes("png") ? "image/png" : "image/jpeg",
+            )
+          : new TextDecoder().decode(bytes);
+  const text = kind === "html" ? htmlToText(raw) : normalizeDocumentText(raw);
+  if (!text) throw new Error("The grant source did not contain readable text.");
+  return {
+    document: {
+      id: finalUrl.toString(),
+      label: finalUrl.toString(),
+      url: finalUrl.toString(),
+      kind,
+      characters: text.length,
+      text,
+    },
+    html: kind === "html" ? raw : null,
+  };
+}
+
+function assemble(documents: GrantSourceDocument[], notes: string[]): GrantSourcePackage {
+  const text: string[] = [];
+  let characters = 0;
+  let truncated = false;
+  for (const [index, document] of documents.entries()) {
+    const header = `\n\n===== SOURCE ${index + 1}: ${document.label} =====\n\n`;
+    const remaining = MAX_TOTAL_SOURCE_CHARACTERS - characters;
+    if (remaining <= header.length) {
+      truncated = true;
+      break;
+    }
+    const body =
+      document.text.length > remaining - header.length
+        ? document.text.slice(0, remaining - header.length)
+        : document.text;
+    if (body.length < document.text.length) {
+      truncated = true;
+      notes.push(
+        `Reading stopped inside ${document.label} at the ${MAX_TOTAL_SOURCE_CHARACTERS.toLocaleString("en-US")}-character safety cap.`,
+      );
+    }
+    text.push(header, body);
+    characters += header.length + body.length;
+  }
+  return {
+    documents,
+    text: text.join("").trim(),
+    characters,
+    truncated,
+    notes,
+  };
+}
+
+/**
+ * Read the full text of a grant notice and every linked guideline document.
+ */
+export async function readGrantDocumentFromUrl(value: string): Promise<GrantSourcePackage> {
+  const notes: string[] = [];
+  const { document: primary, html } = await readOneUrl(value);
+  const documents: GrantSourceDocument[] = [primary];
+
+  if (html) {
+    const links = discoverGrantDocumentLinks(html, primary.url ?? value);
+    let read = 0;
+    for (const link of links) {
+      try {
+        const { document } = await readOneUrl(link.url);
+        documents.push({ ...document, label: link.label || document.label });
+        read += 1;
+      } catch (error) {
+        notes.push(
+          `Could not read linked grant document ${link.url}: ${
+            error instanceof Error ? error.message : "unknown fetch error"
+          }`,
+        );
+      }
+    }
+    if (links.length > read) {
+      notes.push(
+        `${links.length - read} linked document(s) could not be read; the checklist may be incomplete.`,
+      );
+    }
+  }
+
+  return assemble(documents, notes);
+}
+
+const MIME_BY_EXTENSION: Record<string, string> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  txt: "text/plain",
+  md: "text/markdown",
+  csv: "text/csv",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+};
+
+function resolveMime(fileName: string, mimeType: string) {
+  const declared = mimeType.trim().toLowerCase();
+  if (declared && declared !== "application/octet-stream") return declared;
+  const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
+  return MIME_BY_EXTENSION[extension] ?? declared;
+}
+
+/**
+ * Read an uploaded grant notice (PDF, DOCX, TXT, Markdown, or a photo/scan)
+ * in full. Images are transcribed by the vision model.
+ */
+export async function readGrantDocumentFromUpload(input: {
+  fileName: string;
+  mimeType: string;
+  bytes: Uint8Array;
+}): Promise<GrantSourcePackage> {
+  if (!input.bytes.length) throw new Error("The uploaded grant document is empty.");
+  if (input.bytes.byteLength > MAX_SOURCE_BYTES) {
+    throw new Error(
+      `The uploaded grant document is larger than the ${Math.round(MAX_SOURCE_BYTES / 1_000_000)} MB reading limit.`,
+    );
+  }
+  const mime = resolveMime(input.fileName, input.mimeType);
+  if (!Object.values(MIME_BY_EXTENSION).includes(mime)) {
+    throw new Error(
+      "This file type cannot be read. Upload the grant notice as PDF, DOCX, TXT, Markdown, JPG, or PNG.",
+    );
+  }
+  const text = normalizeDocumentText(await extractDocumentText(input.bytes, mime));
+  if (!text) {
+    throw new Error(
+      "No readable text was found in the uploaded grant document. Upload a text-searchable PDF or DOCX, or a clear photo.",
+    );
+  }
+  const kind: GrantSourceKind =
+    mime === "application/pdf"
+      ? "pdf"
+      : mime.includes("wordprocessingml")
+        ? "docx"
+        : mime.startsWith("image/")
+          ? "image"
+          : "text";
+  const document: GrantSourceDocument = {
+    id: `upload:${input.fileName}`,
+    label: input.fileName,
+    url: null,
+    kind,
+    characters: text.length,
+    text,
+  };
+  return assemble([document], []);
+}
+
+/**
+ * Grants.gov support.
+ *
+ * The public catalog lists federal opportunities by Grants.gov ID, but the
+ * opportunity *page* is a JavaScript app and the search API only returns a
+ * short synopsis. The full NOFO lives in the opportunity's attachment folder.
+ * These helpers fetch that folder so a federal grant can be read in full too.
+ */
+
+export const GRANTS_GOV_API = "https://api.grants.gov/v1/api";
+export const GRANTS_GOV_ATTACHMENT_BASE =
+  "https://apply07.grants.gov/grantsws/rest/opportunity/att/download";
+
+export type GrantsGovAttachment = { id: string; name: string; mimeType: string };
+
+export type GrantsGovOpportunity = {
+  id: string;
+  title: string;
+  synopsisText: string;
+  attachments: GrantsGovAttachment[];
+};
+
+/** Pull a Grants.gov opportunity id out of the URLs AutoGrant stores. */
+export function grantsGovOpportunityIdFromUrl(value: string): string | null {
+  const match = /grants\.gov\/(?:search-results-detail|opportunity|apply)\/(\d{3,})/iu.exec(value);
+  return match?.[1] ?? null;
+}
+
+export function grantsGovAttachmentUrl(attachmentId: string) {
+  return `${GRANTS_GOV_ATTACHMENT_BASE}/${attachmentId}`;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function asText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
+}
+
+function asMoney(value: unknown): string {
+  const amount = typeof value === "number" ? value : Number(asText(value).replace(/[$,]/gu, ""));
+  return Number.isFinite(amount) && amount > 0 ? `$${amount.toLocaleString("en-US")}` : "";
+}
+
+/** Turn a fetchOpportunity response into readable synopsis text plus attachments. */
+export function parseGrantsGovOpportunity(payload: unknown): GrantsGovOpportunity {
+  const root = asRecord(payload) ?? {};
+  const data = asRecord(root["data"]) ?? root;
+  const synopsis = asRecord(data["synopsis"]) ?? asRecord(data["forecast"]) ?? {};
+  const title = asText(data["opportunityTitle"]) || asText(synopsis["opportunityTitle"]);
+  const number = asText(data["opportunityNumber"]);
+  const applicantTypes = Array.isArray(synopsis["applicantTypes"])
+    ? synopsis["applicantTypes"]
+        .map(asRecord)
+        .filter((item): item is Record<string, unknown> => item !== null)
+        .map((item) => asText(item["description"]))
+        .filter(Boolean)
+    : [];
+
+  const lines = [
+    "Notice of Funding Opportunity",
+    title ? `Program: ${title}` : "",
+    number ? `Opportunity number: ${number}` : "",
+    asText(synopsis["agencyName"]) ? `Agency: ${asText(synopsis["agencyName"])}` : "",
+    asText(synopsis["responseDate"]) ? `Closing date: ${asText(synopsis["responseDate"])}` : "",
+    asMoney(synopsis["awardCeiling"]) ? `Award ceiling: ${asMoney(synopsis["awardCeiling"])}` : "",
+    asMoney(synopsis["awardFloor"]) ? `Award floor: ${asMoney(synopsis["awardFloor"])}` : "",
+    asMoney(synopsis["estimatedFunding"])
+      ? `Estimated total funding: ${asMoney(synopsis["estimatedFunding"])}`
+      : "",
+    asText(synopsis["numberOfAwards"])
+      ? `Expected awards: ${asText(synopsis["numberOfAwards"])}`
+      : "",
+    asText(synopsis["costSharing"]) ? `Cost sharing: ${asText(synopsis["costSharing"])}` : "",
+    applicantTypes.length ? `Eligible applicants: ${applicantTypes.join("; ")}` : "",
+    "",
+    asText(synopsis["synopsisDesc"]) ? "Description" : "",
+    htmlToText(asText(synopsis["synopsisDesc"])),
+    "",
+    asText(synopsis["applicantEligibilityDesc"]) ? "Eligibility" : "",
+    htmlToText(asText(synopsis["applicantEligibilityDesc"])),
+    "",
+    asText(synopsis["responseDateDesc"]) ? "Submission instructions" : "",
+    asText(synopsis["responseDateDesc"]),
+  ].filter((line, index, all) => line !== "" || all[index - 1] !== "");
+
+  const folders = Array.isArray(data["synopsisAttachmentFolders"])
+    ? data["synopsisAttachmentFolders"]
+        .map(asRecord)
+        .filter((item): item is Record<string, unknown> => item !== null)
+    : [];
+  const revised = folders.find((folder) => /revised/iu.test(asText(folder["folderType"])));
+  const chosen = revised ?? folders[0];
+  const folderAttachments = (chosen ? [chosen] : folders).flatMap((folder) =>
+    Array.isArray(folder["synopsisAttachments"])
+      ? folder["synopsisAttachments"]
+          .map(asRecord)
+          .filter((item): item is Record<string, unknown> => item !== null)
+          .map((item) => ({
+            id: asText(item["id"]),
+            name: asText(item["fileName"]) || asText(item["fileDescription"]) || "Attachment",
+            mimeType: asText(item["mimeType"]),
+          }))
+          .filter((item) => item.id)
+      : [],
+  );
+  const documentUrls = Array.isArray(data["synopsisDocumentURLs"])
+    ? data["synopsisDocumentURLs"]
+        .map((item) => (typeof item === "string" ? item : asText(asRecord(item)?.["url"])))
+        .filter(Boolean)
+    : [];
+  const attachments = folderAttachments.length
+    ? folderAttachments
+    : documentUrls.map((url, index) => ({
+        id: `url-${index + 1}`,
+        name: url.split("/").pop() || `Document ${index + 1}`,
+        mimeType: "",
+        url,
+      }));
+
+  return {
+    id: asText(data["id"]),
+    title: title || number || "Grants.gov opportunity",
+    synopsisText: normalizeDocumentText(lines.join("\n")),
+    attachments,
+  };
+}
+
+/** Read a Grants.gov opportunity's synopsis and every attached NOFO document. */
+export async function readGrantsGovOpportunity(opportunityId: string): Promise<GrantSourcePackage> {
+  if (!/^\d{3,}$/u.test(opportunityId)) {
+    throw new Error("That is not a valid Grants.gov opportunity ID.");
+  }
+  const response = await fetch(`${GRANTS_GOV_API}/fetchOpportunity`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(25_000),
+    body: JSON.stringify({ opportunityId: Number(opportunityId) }),
+  });
+  if (!response.ok) {
+    throw new Error(`Grants.gov returned HTTP ${response.status} for this opportunity.`);
+  }
+  const parsed = parseGrantsGovOpportunity(await response.json());
+  if (!parsed.synopsisText.trim()) {
+    throw new Error("Grants.gov returned no readable synopsis for this opportunity.");
+  }
+  const notes: string[] = [];
+  const documents: GrantSourceDocument[] = [
+    {
+      id: `grants-gov:${opportunityId}`,
+      label: `${parsed.title} — Grants.gov synopsis`,
+      url: `https://www.grants.gov/search-results-detail/${opportunityId}`,
+      kind: "html",
+      characters: parsed.synopsisText.length,
+      text: parsed.synopsisText,
+    },
+  ];
+  let read = 0;
+  for (const attachment of parsed.attachments.slice(0, MAX_LINKED_DOCUMENTS)) {
+    const url = attachment.id.startsWith("url-")
+      ? attachment.name
+      : grantsGovAttachmentUrl(attachment.id);
+    try {
+      const { document } = await readOneUrl(url);
+      documents.push({ ...document, label: attachment.name || document.label });
+      read += 1;
+    } catch (error) {
+      notes.push(
+        `Could not read Grants.gov attachment ${attachment.name}: ${
+          error instanceof Error ? error.message : "unknown fetch error"
+        }`,
+      );
+    }
+  }
+  if (parsed.attachments.length > read) {
+    notes.push(
+      `${parsed.attachments.length - read} Grants.gov attachment(s) could not be read; confirm the full NOFO on Grants.gov.`,
+    );
+  }
+  return assemble(documents, notes);
+}

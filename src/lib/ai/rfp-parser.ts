@@ -1,5 +1,44 @@
 import { z } from "zod";
 
+export const administrativeRequirementSchema = z.object({
+  id: z.string().min(1).max(200),
+  category: z.enum([
+    "deadline",
+    "format",
+    "length",
+    "attachment",
+    "eligibility",
+    "budget",
+    "registration",
+    "submission",
+    "narrative",
+    "other",
+  ]),
+  label: z.string().min(1).max(200),
+  requirement: z.string().min(1).max(600),
+  evidenceQuote: z.string().trim().min(5).max(900),
+  offset: z.number().int().nonnegative().optional(),
+  sourceUrl: z.string().url().max(2048).optional(),
+});
+
+export const readCoverageSchema = z.object({
+  documents: z.number().int().nonnegative(),
+  characters: z.number().int().nonnegative(),
+  sections: z.number().int().nonnegative(),
+  chunks: z.number().int().nonnegative(),
+  aiChunks: z.number().int().nonnegative(),
+  fullyRead: z.boolean(),
+  truncatedCharacters: z.number().int().nonnegative(),
+  notes: z.array(z.string().max(500)).max(20),
+});
+
+export const grantSourceDocumentSchema = z.object({
+  label: z.string().min(1).max(300),
+  url: z.string().url().max(2048).optional(),
+  kind: z.string().min(1).max(20),
+  characters: z.number().int().nonnegative(),
+});
+
 export const grantRequirementBOMSchema = z.object({
   grantId: z.string().min(1).max(200),
   grantTitle: z.string().min(1).max(500),
@@ -80,6 +119,9 @@ export const grantRequirementBOMSchema = z.object({
       }),
     )
     .max(50),
+  administrativeRequirements: z.array(administrativeRequirementSchema).max(200).optional(),
+  coverage: readCoverageSchema.optional(),
+  sourceDocuments: z.array(grantSourceDocumentSchema).max(20).optional(),
 });
 
 export type GrantRequirementBOM = z.infer<typeof grantRequirementBOMSchema>;
@@ -115,6 +157,9 @@ export function verifyExtractedRequirements(
   );
   const evidence = bom.userRequiredEvidence.filter(
     (item) => item.evidenceQuote && quoteIsSupported(item.evidenceQuote, item.sourceUrl),
+  );
+  const administrativeRequirements = (bom.administrativeRequirements ?? []).filter((item) =>
+    quoteIsSupported(item.evidenceQuote, item.sourceUrl),
   );
   const formattingHasRequirements =
     bom.formatting.submissionMedium !== "not_stated" ||
@@ -200,6 +245,7 @@ export function verifyExtractedRequirements(
     rubricCriteria: criteria,
     userRequiredEvidence: evidence,
     aiDraftableDocuments: documents,
+    administrativeRequirements,
     formatting,
     extractionStatus,
     extractionNotes: notes,
@@ -256,7 +302,12 @@ export function parseGrantRequirementResponse(input: {
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(input.raw);
+    parsed = JSON.parse(
+      input.raw
+        .replace(/^```(?:json)?\s*/iu, "")
+        .replace(/\s*```$/u, "")
+        .trim(),
+    );
   } catch {
     return portalFallback(
       "The requirement parser returned invalid JSON; no funder-specific checklist was verified.",
@@ -281,5 +332,163 @@ export function parseGrantRequirementResponse(input: {
   return {
     ...verified,
     ...(sourceUrl ? { guidelinesUrl: sourceUrl } : {}),
+  };
+}
+
+function normalizeMergeKey(value: string) {
+  return value.normalize("NFKC").replace(/\s+/gu, " ").trim().toLowerCase();
+}
+
+function uniqueBy<T>(items: readonly T[], key: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  const unique: T[] = [];
+  for (const item of items) {
+    const value = key(item);
+    if (seen.has(value)) continue;
+    seen.add(value);
+    unique.push(item);
+  }
+  return unique;
+}
+
+/**
+ * Combine per-chunk extractions into one checklist.
+ *
+ * Long solicitations are analyzed in overlapping windows. This merges the
+ * results, removes duplicates, surfaces conflicting limits instead of picking
+ * one silently, and adds the deterministic administrative findings that were
+ * scanned across the entire document.
+ */
+export function mergeRequirementBOMs(input: {
+  grantId: string;
+  grantTitle: string;
+  parts: readonly GrantRequirementBOM[];
+  administrativeRequirements?: GrantRequirementBOM["administrativeRequirements"];
+  coverage?: GrantRequirementBOM["coverage"];
+  sourceDocuments?: GrantRequirementBOM["sourceDocuments"];
+  notes?: readonly string[];
+  guidelinesUrl?: string;
+}): GrantRequirementBOM {
+  const parts = input.parts;
+  const extractedPrompts = uniqueBy(
+    parts.flatMap((part) => part.extractedPrompts ?? []),
+    (item) => normalizeMergeKey(item.question),
+  );
+  const rubricCriteria = uniqueBy(
+    parts.flatMap((part) => part.rubricCriteria ?? []),
+    (item) => `${normalizeMergeKey(item.criterion)}|${item.weightPercent ?? ""}`,
+  );
+  const aiDraftableDocuments = uniqueBy(
+    parts.flatMap((part) => part.aiDraftableDocuments),
+    (item) =>
+      `${item.documentType}|${item.requiredHeadings.map(normalizeMergeKey).sort().join("|")}`,
+  );
+  const userRequiredEvidence = uniqueBy(
+    parts.flatMap((part) => part.userRequiredEvidence),
+    (item) => normalizeMergeKey(item.name),
+  );
+
+  const pageLimits = [
+    ...new Set(parts.map((part) => part.formatting.pageLimit).filter((v): v is number => !!v)),
+  ];
+  const wordLimits = [
+    ...new Set(parts.map((part) => part.formatting.wordCountLimit).filter((v): v is number => !!v)),
+  ];
+  const fonts = [
+    ...new Set(
+      parts.map((part) => part.formatting.fontFamilyRequired).filter((v): v is string => !!v),
+    ),
+  ];
+  const mediums = [
+    ...new Set(
+      parts
+        .map((part) => part.formatting.submissionMedium)
+        .filter((value) => value !== "not_stated"),
+    ),
+  ] as Array<GrantRequirementBOM["formatting"]["submissionMedium"]>;
+  const formattingSource =
+    parts.find((part) => part.formatting.pageLimit !== undefined) ??
+    parts.find((part) => part.formatting.submissionMedium !== "not_stated") ??
+    parts[0];
+  const formatting: GrantRequirementBOM["formatting"] = {
+    submissionMedium: mediums[0] ?? "not_stated",
+    ...(pageLimits.length ? { pageLimit: pageLimits[0] } : {}),
+    ...(wordLimits.length ? { wordCountLimit: wordLimits[0] } : {}),
+    ...(fonts.length ? { fontFamilyRequired: fonts[0] } : {}),
+    ...(formattingSource?.formatting.evidenceQuote
+      ? { evidenceQuote: formattingSource.formatting.evidenceQuote }
+      : {}),
+    ...(formattingSource?.formatting.sourceUrl
+      ? { sourceUrl: formattingSource.formatting.sourceUrl }
+      : {}),
+  };
+
+  const omittedCounts = parts
+    .flatMap((part) => part.extractionNotes ?? [])
+    .map((note) => /^(\d+) extracted item/u.exec(note)?.[1])
+    .filter((value): value is string => value !== undefined)
+    .reduce((total, value) => total + Number(value), 0);
+  const notes = uniqueBy(
+    [
+      ...parts.flatMap((part) =>
+        (part.extractionNotes ?? []).filter((note) => !/^\d+ extracted item/u.test(note)),
+      ),
+      ...(omittedCounts > 0
+        ? [
+            `${omittedCounts} extracted item(s) were omitted because their supporting quote could not be verified in the fetched source text.`,
+          ]
+        : []),
+      ...(pageLimits.length > 1
+        ? [
+            `The notice states more than one page limit (${pageLimits.join(", ")}); confirm which applies.`,
+          ]
+        : []),
+      ...(wordLimits.length > 1
+        ? [
+            `The notice states more than one word limit (${wordLimits.join(", ")}); confirm which applies.`,
+          ]
+        : []),
+      ...(mediums.length > 1
+        ? [
+            `The notice mentions more than one submission method (${mediums.join(", ")}); confirm which one the funder requires.`,
+          ]
+        : []),
+      ...(input.notes ?? []),
+    ],
+    normalizeMergeKey,
+  );
+
+  const hasFindings =
+    extractedPrompts.length +
+      rubricCriteria.length +
+      userRequiredEvidence.length +
+      (input.administrativeRequirements?.length ?? 0) >
+    0;
+  const everyPartComplete =
+    parts.length > 0 && parts.every((part) => part.extractionStatus === "full");
+  const extractionStatus: GrantRequirementBOM["extractionStatus"] = everyPartComplete
+    ? "full"
+    : hasFindings || parts.some((part) => part.extractionStatus === "partial")
+      ? "partial"
+      : "portal_only";
+  const guidelinesUrl =
+    input.guidelinesUrl ?? parts.find((part) => part.guidelinesUrl)?.guidelinesUrl;
+
+  return {
+    grantId: input.grantId,
+    grantTitle: input.grantTitle,
+    ...(guidelinesUrl ? { guidelinesUrl } : {}),
+    extractionStatus,
+    ...(notes.length ? { extractionNotes: notes } : {}),
+    extractedPrompts,
+    rubricCriteria,
+    formatting,
+    aiDraftableDocuments,
+    userRequiredEvidence,
+    ...(input.administrativeRequirements
+      ? { administrativeRequirements: [...input.administrativeRequirements] }
+      : {}),
+    ...(input.coverage ? { coverage: input.coverage } : {}),
+    ...(input.sourceDocuments ? { sourceDocuments: [...input.sourceDocuments] } : {}),
   };
 }

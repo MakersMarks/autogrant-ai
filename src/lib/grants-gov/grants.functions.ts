@@ -134,9 +134,17 @@ async function detail(id: string) {
 }
 
 async function loadDetail(id: string) {
-  const res = await gov("fetchOpportunity", { oppId: Number(id) });
-  const raw = isJsonRecord(res) && isJsonRecord(res["synopsis"]) ? res["synopsis"] : {};
-  const forecast = isJsonRecord(res) && isJsonRecord(res["forecast"]) ? res["forecast"] : {};
+  // Grants.gov expects `opportunityId`; the retired `oppId` key silently returns
+  // an error envelope, which used to leave every federal card blank.
+  const response = await gov("fetchOpportunity", { opportunityId: Number(id) });
+  const payload: JsonRecord =
+    isJsonRecord(response) && isJsonRecord(response["data"])
+      ? response["data"]
+      : isJsonRecord(response)
+        ? response
+        : {};
+  const raw = isJsonRecord(payload["synopsis"]) ? payload["synopsis"] : {};
+  const forecast = isJsonRecord(payload["forecast"]) ? payload["forecast"] : {};
   const active = Object.keys(raw).length ? raw : forecast;
   const applicantTypes = Array.isArray(active["applicantTypes"]) ? active["applicantTypes"] : [];
   const fundingActivityCategories = Array.isArray(active["fundingActivityCategories"])
@@ -158,6 +166,14 @@ async function loadDetail(id: string) {
     : null;
 
   return {
+    title: String(payload["opportunityTitle"] ?? ""),
+    opportunityNumber: String(payload["opportunityNumber"] ?? ""),
+    agencyName: String(active["agencyName"] ?? ""),
+    responseDate: String(active["responseDate"] ?? ""),
+    assistUrl:
+      typeof payload["assistURL"] === "string" && payload["assistURL"]
+        ? payload["assistURL"]
+        : null,
     description: strip(String(active["synopsisDesc"] ?? "")),
     awardCeiling: num(active["awardCeiling"]),
     awardFloor: num(active["awardFloor"]),
@@ -451,7 +467,7 @@ export async function getSiteGrantDetails(grantId: string) {
       rubricCriteria: [],
       extractionStatus: "portal_only" as const,
       requirementsSource:
-        "Directory entry only; the full current solicitation was not stored in AutoGrant.",
+        "Directory entry only; use the requirements reader to read the full official notice when a source URL is listed.",
     };
   }
   if (!/^\d+$/u.test(grantId)) {
@@ -460,21 +476,24 @@ export async function getSiteGrantDetails(grantId: string) {
   const grant = await detail(grantId);
   return {
     id: grantId,
+    title: grant.title || grant.opportunityNumber || grantId,
+    funder: grant.agencyName,
+    deadline: grant.responseDate || "See Grants.gov",
     awardFloor: grant.awardFloor,
     awardCeiling: grant.awardCeiling,
     eligibility: grant.eligibility,
     eligibilitySummary: grant.eligibilityNotes,
     description: grant.description,
     costSharing: grant.costSharing,
-    officialUrl: grant.moreInfoUrl ?? grantUrl(grantId),
-    guidelinesUrl: grant.moreInfoUrl ?? null,
+    officialUrl: grant.assistUrl ?? grantUrl(grantId),
+    guidelinesUrl: `https://www.grants.gov/search-results-detail/${grantId}`,
     solicitationText: null,
     scoringCriteria: null,
     extractedPrompts: [],
     rubricCriteria: [],
     extractionStatus: "portal_only" as const,
     requirementsSource:
-      "Grants.gov listing details; the full RFP/NOFO and scoring rubric are not included in this response.",
+      "Grants.gov listing details. The requirements reader downloads the full NOFO and its attachments separately.",
   };
 }
 

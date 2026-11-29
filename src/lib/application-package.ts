@@ -349,6 +349,27 @@ export function buildApplicationPackage(input: {
           ])
         : ["- No evidence attachments were identified by the parser."]),
       "",
+      "Administrative and formatting requirements (scanned from the full document):",
+      ...(input.requirements.administrativeRequirements?.length
+        ? input.requirements.administrativeRequirements.map(
+            (item) => `- [${item.category}] ${item.label}: ${item.evidenceQuote}`,
+          )
+        : [
+            "- No administrative requirements were detected automatically; read the official notice yourself.",
+          ]),
+      ...(input.requirements.coverage
+        ? [
+            "",
+            `Document coverage: ${input.requirements.coverage.characters.toLocaleString("en-US")} characters from ${input.requirements.coverage.documents} document(s), ${input.requirements.coverage.sections} sections; AI reviewed ${input.requirements.coverage.aiChunks} of ${input.requirements.coverage.chunks} sections.`,
+            ...(input.requirements.coverage.fullyRead
+              ? []
+              : [
+                  "Warning: reading stopped at the safety cap, so part of the notice was not analyzed.",
+                ]),
+            ...(input.requirements.coverage.notes ?? []).map((note) => `Coverage note: ${note}`),
+          ]
+        : []),
+      "",
       "Verified application prompts:",
       ...(input.requirements.extractedPrompts?.length
         ? input.requirements.extractedPrompts.flatMap((item) => [
