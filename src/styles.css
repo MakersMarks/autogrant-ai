@@ -185,8 +185,7 @@
   background-color: oklch(1 0 0);
 }
 
-.operator-workspace .bg-slate-800,
-.operator-workspace .hover\:bg-slate-800:hover {
+.operator-workspace .bg-slate-800 {
   background-color: oklch(0.97 0.004 255.508);
 }
 
@@ -388,6 +387,13 @@
 }
 
 /* Form controls need a 3:1 boundary against their white surface. */
+.operator-workspace input.border-border,
+.operator-workspace textarea.border-border,
+.operator-workspace select.border-border,
+.operator-workspace button.border-border {
+  border-color: var(--input);
+}
+
 .operator-workspace input.border-slate-600,
 .operator-workspace input.border-slate-700,
 .operator-workspace input.border-slate-800,
