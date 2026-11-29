@@ -8,7 +8,7 @@ const serverFns = vi.hoisted(() => ({
   summarizeGrant: vi.fn(),
   auditGrantFit: vi.fn(),
   siteGrantRows: [] as unknown[],
-  getMultiPoolRegistry: vi.fn(async () => ({
+  getMultiPoolRegistry: vi.fn(async (): Promise<{ pools: Record<string, UnifiedGrant[]> }> => ({
     pools: { State: [], Local: [], Corporate: [], Foundation: [] },
   })),
 }));
@@ -37,6 +37,31 @@ vi.mock("@tanstack/react-start", () => ({
 import { LiveGrantsFeed } from "@/components/autogrant/LiveGrantsFeed";
 import { mapSiteGrantToUnified } from "@/lib/grants/site-grant-mapping";
 import { createGrantIssueUrl } from "@/lib/grant-feedback";
+import type { UnifiedGrant } from "@/lib/grants";
+
+const fixedAwardGrant: UnifiedGrant = {
+  id: "test-fixed-award-grant",
+  directoryOnly: false,
+  status: "open",
+  grantTier: "Foundation",
+  poolTier: "foundation",
+  title: "Fixed Amount Test Grant",
+  funderName: "Test Funder",
+  funderType: "nonprofit",
+  awardFloor: 2500,
+  awardCeiling: 2500,
+  deadline: "Monthly",
+  isRolling: true,
+  costSharingRequired: false,
+  eligibleEntityTypes: ["for_profit"],
+  demographicSetAsides: [],
+  geographicScope: { level: "national" },
+  applicationMethod: "online_portal",
+  directApplyUrl: "https://example.org/apply",
+  isFreeToApply: true,
+  summaryText: "A fixed microgrant.",
+  prerequisites: ["Complete the profile.", "Upload a budget."],
+};
 
 describe("Live grants feed effects", () => {
   beforeEach(() => {
@@ -211,6 +236,37 @@ describe("Live grants feed effects", () => {
     expect(screen.getByText("Be a for-profit business.")).toBeInTheDocument();
     expect(screen.getByText("No in-app draft until the next cycle opens.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Draft Proposal" })).not.toBeInTheDocument();
+  });
+
+  it("shows exact fixed awards and in-app requirements on an open catalog card", async () => {
+    serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
+      pools: { State: [], Local: [], Corporate: [], Foundation: [fixedAwardGrant] },
+    });
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
+    expect(screen.getByText("$2,500")).toBeInTheDocument();
+    expect(screen.queryByText("Up to $2,500")).not.toBeInTheDocument();
+    expect(screen.getByText("What they require:")).toBeInTheDocument();
+    expect(screen.getByText("Complete the profile.")).toBeInTheDocument();
   });
 
   it("prefills a GitHub issue with public grant listing details", () => {

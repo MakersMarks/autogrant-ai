@@ -877,10 +877,12 @@ export function LiveGrantsFeed({
                 ? "Federal — SBIR/STTR"
                 : "Federal — Grants.gov"
               : `${tier} — ${grant.funderName}`;
-            const award = isLiveGrant
-              ? formatMoney(grant.awardCeiling)
-              : formatMoney(grant.awardCeiling || null);
-            const awardLabel = award === "Not listed" ? "Award not listed" : `Up to ${award}`;
+            const awardLabel =
+              "agency" in grant
+                ? grant.awardCeiling && grant.awardCeiling > 0
+                  ? `Up to ${formatMoney(grant.awardCeiling)}`
+                  : "Award not listed"
+                : grantAmountLabel(grant);
             const closing = isLiveGrant
               ? grant.closeDate || "Not listed"
               : grant.directoryOnly
@@ -989,6 +991,16 @@ export function LiveGrantsFeed({
                   </summary>
                   <div className="mt-2 space-y-2 text-xs text-slate-400">
                     {!isLiveGrant && grant.summaryText && <p>{grant.summaryText}</p>}
+                    {!isLiveGrant && grant.prerequisites && grant.prerequisites.length > 0 && (
+                      <div>
+                        <strong className="text-slate-300">What they require:</strong>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                          {grant.prerequisites.slice(0, 6).map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                     <p>
                       <strong className="text-slate-300">Eligible applicants:</strong>{" "}
                       {eligibilityText || "See official listing"}
