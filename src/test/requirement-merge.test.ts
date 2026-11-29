@@ -103,6 +103,8 @@ describe("mergeRequirementBOMs", () => {
     expect(merged.formatting.wordCountLimit).toBe(5000);
     expect(merged.formatting.fontFamilyRequired).toBe("Times New Roman");
     expect(merged.formatting.submissionMedium).toBe("portal_text_fields");
+    // The values came from different sections, so no single quote supports them.
+    expect(merged.formatting.evidenceQuote).toBeUndefined();
     expect(merged.extractionNotes?.join(" ")).toContain("more than one page limit (10, 12)");
     expect(merged.extractionNotes?.join(" ")).toContain("more than one submission method");
   });

@@ -797,7 +797,7 @@ export const copilotChat = createServerFn({ method: "POST" })
               ? {
                   textTruncatedForChatAt: chatLimit,
                   fullCharacters: page.text.length,
-                  note: "The full document was downloaded and is analyzed in full by the requirements extractor; only this chat view is shortened.",
+                  note: "The full document was downloaded, but this chat view is shortened. Run the requirements extractor in Proposal Studio to analyze every page.",
                 }
               : {}),
           };
@@ -1385,8 +1385,8 @@ async function extractGrantRequirements(input: {
   const failures = results.flatMap((result) =>
     "error" in result && result.error ? [result.error] : [],
   );
-  const notes = [
-    ...(input.extractionNotes ?? []),
+  const readerNotes = [...(input.extractionNotes ?? [])];
+  const aiNotes = [
     ...failures.map((message) => `One section could not be analyzed by the AI: ${message}`),
     ...(selection.omitted > 0
       ? [
@@ -1407,7 +1407,7 @@ async function extractGrantRequirements(input: {
     aiChunks: parts.length,
     fullyRead: input.fullyRead ?? true,
     truncatedCharacters: 0,
-    notes,
+    notes: readerNotes,
   };
 
   return mergeRequirementBOMs({
@@ -1417,7 +1417,7 @@ async function extractGrantRequirements(input: {
     administrativeRequirements,
     coverage,
     ...(input.sourceDocuments ? { sourceDocuments: input.sourceDocuments } : {}),
-    notes,
+    notes: aiNotes,
     ...(input.sources.find((source) => source.url.startsWith("https://"))
       ? { guidelinesUrl: input.sources.find((source) => source.url.startsWith("https://"))!.url }
       : {}),
@@ -1517,7 +1517,10 @@ async function saveGrantRequirementsToVault(
 const uploadedGrantDocumentSchema = z.object({
   fileName: z.string().trim().min(1).max(255),
   mimeType: z.string().trim().max(200),
-  base64: z.string().min(1).max(34_000_000),
+  base64: z
+    .string()
+    .min(1)
+    .max(13_500_000, "The uploaded grant document is too large. Upload a file under 10 MB."),
 });
 
 export const analyzeGrantRequirements = createServerFn({ method: "POST" })

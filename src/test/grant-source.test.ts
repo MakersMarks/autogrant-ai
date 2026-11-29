@@ -21,8 +21,16 @@ describe("assertPublicHttpsUrl", () => {
       "https://192.168.1.10/grants",
       "https://169.254.169.254/latest/meta-data",
       "https://10.0.0.4/grants",
+      "https://[fd00::1]/grants",
+      "https://[fe80::1]/grants",
     ]) {
       expect(() => assertPublicHttpsUrl(value)).toThrow();
+    }
+  });
+
+  it("does not mistake real .gov hosts that start with fc or fd for IPv6", () => {
+    for (const value of ["https://fda.gov/grants", "https://fcc.gov/grants", "https://fdic.gov/"]) {
+      expect(assertPublicHttpsUrl(value).hostname).toBe(new URL(value).hostname);
     }
   });
 });
@@ -91,6 +99,12 @@ const opportunityPayload = {
           { id: 222, fileName: "revised-nofo.pdf", mimeType: "application/pdf" },
         ],
       },
+      {
+        folderType: "Other Supporting Documents",
+        synopsisAttachments: [
+          { id: 333, fileName: "application-checklist.pdf", mimeType: "application/pdf" },
+        ],
+      },
     ],
   },
 };
@@ -107,9 +121,10 @@ describe("parseGrantsGovOpportunity", () => {
     expect(parsed.synopsisText).not.toContain("<p>");
   });
 
-  it("prefers the revised announcement folder over the original", () => {
+  it("prefers the revised announcement and still keeps supporting documents", () => {
     expect(parsed.attachments).toEqual([
       { id: "222", name: "revised-nofo.pdf", mimeType: "application/pdf" },
+      { id: "333", name: "application-checklist.pdf", mimeType: "application/pdf" },
     ]);
   });
 

@@ -406,22 +406,36 @@ export function mergeRequirementBOMs(input: {
         .filter((value) => value !== "not_stated"),
     ),
   ] as Array<GrantRequirementBOM["formatting"]["submissionMedium"]>;
-  const formattingSource =
-    parts.find((part) => part.formatting.pageLimit !== undefined) ??
-    parts.find((part) => part.formatting.submissionMedium !== "not_stated") ??
-    parts[0];
+  const formattingScore = (part: GrantRequirementBOM) =>
+    (part.formatting.pageLimit !== undefined ? 1 : 0) +
+    (part.formatting.wordCountLimit !== undefined ? 1 : 0) +
+    (part.formatting.fontFamilyRequired !== undefined ? 1 : 0) +
+    (part.formatting.submissionMedium !== "not_stated" ? 1 : 0);
+  const formattingSource = [...parts].sort((a, b) => formattingScore(b) - formattingScore(a))[0];
   const formatting: GrantRequirementBOM["formatting"] = {
     submissionMedium: mediums[0] ?? "not_stated",
     ...(pageLimits.length ? { pageLimit: pageLimits[0] } : {}),
     ...(wordLimits.length ? { wordCountLimit: wordLimits[0] } : {}),
     ...(fonts.length ? { fontFamilyRequired: fonts[0] } : {}),
-    ...(formattingSource?.formatting.evidenceQuote
-      ? { evidenceQuote: formattingSource.formatting.evidenceQuote }
-      : {}),
-    ...(formattingSource?.formatting.sourceUrl
-      ? { sourceUrl: formattingSource.formatting.sourceUrl }
-      : {}),
   };
+  // Only keep a quote when that same section supplied every merged value, so
+  // the checklist never shows a limit next to a quote that does not support it.
+  const quoteCoversMergedFormatting =
+    formattingSource?.formatting.evidenceQuote !== undefined &&
+    (formatting.pageLimit === undefined ||
+      formattingSource.formatting.pageLimit === formatting.pageLimit) &&
+    (formatting.wordCountLimit === undefined ||
+      formattingSource.formatting.wordCountLimit === formatting.wordCountLimit) &&
+    (formatting.fontFamilyRequired === undefined ||
+      formattingSource.formatting.fontFamilyRequired === formatting.fontFamilyRequired) &&
+    (formatting.submissionMedium === "not_stated" ||
+      formattingSource.formatting.submissionMedium === formatting.submissionMedium);
+  if (quoteCoversMergedFormatting && formattingSource?.formatting.evidenceQuote) {
+    formatting.evidenceQuote = formattingSource.formatting.evidenceQuote;
+    if (formattingSource.formatting.sourceUrl) {
+      formatting.sourceUrl = formattingSource.formatting.sourceUrl;
+    }
+  }
 
   const omittedCounts = parts
     .flatMap((part) => part.extractionNotes ?? [])

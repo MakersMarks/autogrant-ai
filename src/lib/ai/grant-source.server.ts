@@ -38,7 +38,12 @@ export type GrantSourcePackage = {
 };
 
 const BLOCKED_HOST =
-  /^(?:localhost|.*\.localhost|.*\.local|.*\.internal|.*\.test|127\..*|10\..*|192\.168\..*|169\.254\..*|172\.(?:1[6-9]|2\d|3[01])\..*|::1|fc.*|fd.*|fe80:.*)$/iu;
+  /^(?:localhost|.*\.localhost|.*\.local|.*\.internal|.*\.test|127\..*|10\..*|192\.168\..*|169\.254\..*|172\.(?:1[6-9]|2\d|3[01])\..*|::1)$/iu;
+
+/** IPv6 unique-local (fc00::/7) and link-local (fe80::/10) addresses. */
+function isPrivateIpv6(hostname: string) {
+  return /^f[cd][0-9a-f]{0,2}:/iu.test(hostname) || /^fe[89ab][0-9a-f]?:/iu.test(hostname);
+}
 
 /** Allow only public HTTPS sources; blocks loopback, link-local, and private ranges. */
 export function assertPublicHttpsUrl(value: string): URL {
@@ -49,7 +54,13 @@ export function assertPublicHttpsUrl(value: string): URL {
     throw new Error("Enter a valid public grant webpage URL.");
   }
   const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/gu, "");
-  if (url.protocol !== "https:" || url.username || url.password || BLOCKED_HOST.test(hostname)) {
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    BLOCKED_HOST.test(hostname) ||
+    isPrivateIpv6(hostname)
+  ) {
     throw new Error("Only public HTTPS grant pages can be fetched.");
   }
   return url;
@@ -433,9 +444,13 @@ export function parseGrantsGovOpportunity(payload: unknown): GrantsGovOpportunit
         .map(asRecord)
         .filter((item): item is Record<string, unknown> => item !== null)
     : [];
-  const revised = folders.find((folder) => /revised/iu.test(asText(folder["folderType"])));
-  const chosen = revised ?? folders[0];
-  const folderAttachments = (chosen ? [chosen] : folders).flatMap((folder) =>
+  // Read every attachment folder. When a revised announcement exists, skip the
+  // superseded "Full Announcement" copy but keep supporting-document folders.
+  const hasRevised = folders.some((folder) => /revised/iu.test(asText(folder["folderType"])));
+  const chosenFolders = folders.filter(
+    (folder) => !(hasRevised && /^full announcement$/iu.test(asText(folder["folderType"]).trim())),
+  );
+  const folderAttachments = chosenFolders.flatMap((folder) =>
     Array.isArray(folder["synopsisAttachments"])
       ? folder["synopsisAttachments"]
           .map(asRecord)
@@ -453,8 +468,11 @@ export function parseGrantsGovOpportunity(payload: unknown): GrantsGovOpportunit
         .map((item) => (typeof item === "string" ? item : asText(asRecord(item)?.["url"])))
         .filter(Boolean)
     : [];
-  const attachments = folderAttachments.length
-    ? folderAttachments
+  const uniqueAttachments = folderAttachments.filter(
+    (attachment, index, all) => all.findIndex((item) => item.id === attachment.id) === index,
+  );
+  const attachments = uniqueAttachments.length
+    ? uniqueAttachments
     : documentUrls.map((url, index) => ({
         id: `url-${index + 1}`,
         name: url.split("/").pop() || `Document ${index + 1}`,
@@ -499,8 +517,9 @@ export async function readGrantsGovOpportunity(opportunityId: string): Promise<G
       text: parsed.synopsisText,
     },
   ];
+  const attempted = parsed.attachments.slice(0, MAX_LINKED_DOCUMENTS);
   let read = 0;
-  for (const attachment of parsed.attachments.slice(0, MAX_LINKED_DOCUMENTS)) {
+  for (const attachment of attempted) {
     const url = attachment.id.startsWith("url-")
       ? attachment.name
       : grantsGovAttachmentUrl(attachment.id);
@@ -516,9 +535,14 @@ export async function readGrantsGovOpportunity(opportunityId: string): Promise<G
       );
     }
   }
-  if (parsed.attachments.length > read) {
+  if (attempted.length > read) {
     notes.push(
-      `${parsed.attachments.length - read} Grants.gov attachment(s) could not be read; confirm the full NOFO on Grants.gov.`,
+      `${attempted.length - read} Grants.gov attachment(s) could not be read; confirm the full NOFO on Grants.gov.`,
+    );
+  }
+  if (parsed.attachments.length > attempted.length) {
+    notes.push(
+      `Grants.gov lists ${parsed.attachments.length - attempted.length} more attachment(s); AutoGrant reads up to ${MAX_LINKED_DOCUMENTS} per opportunity.`,
     );
   }
   return assemble(documents, notes);
