@@ -108,8 +108,15 @@ export function AuthScreen({
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: window.location.origin,
       });
-      if (error) setError(error.message);
-      else setInfo("If that address has an account, a reset link is on its way. Check spam too.");
+      if (error) {
+        setError(
+          /rate limit|too many/i.test(error.message)
+            ? "Too many emails have been sent recently. Try again later, or log in with your password."
+            : error.message,
+        );
+      } else {
+        setInfo("If that address has an account, a reset link is on its way. Check spam too.");
+      }
     } catch {
       setError("Couldn't reach the sign-in service. Check your connection and try again.");
     } finally {

@@ -294,7 +294,10 @@ function IndexComponent() {
         setShowAuth(true);
         return;
       }
-      if (session) setShowAuth(false);
+      // Only a completed sign-in closes the modal. Token refreshes and profile
+      // updates also carry a session, and closing on those would tear down an
+      // in-progress recovery form.
+      if (event === "SIGNED_IN" && session) setShowAuth(false);
     });
 
     return () => subscription.unsubscribe();
