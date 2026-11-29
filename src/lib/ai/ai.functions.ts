@@ -26,7 +26,7 @@ import {
   isRestrictedDocumentRequest,
 } from "./proposal-policy";
 import { extractDocumentText } from "./documents.server";
-import { extractAdministrativeRequirements } from "@/lib/grants/admin-requirements";
+import { extractAdministrativeRequirementsReport } from "@/lib/grants/admin-requirements";
 import {
   chunkDocumentSections,
   selectChunksForAi,
@@ -1291,7 +1291,8 @@ async function extractGrantRequirements(input: {
     });
   }
 
-  const administrativeRequirements = extractAdministrativeRequirements(fullText);
+  const administrativeReport = extractAdministrativeRequirementsReport(fullText);
+  const administrativeRequirements = administrativeReport.items;
   const perSource = input.sources.map((source) => {
     const sections = splitDocumentSections(source.text);
     return { source, sections, chunks: chunkDocumentSections(sections) };
@@ -1387,6 +1388,11 @@ async function extractGrantRequirements(input: {
   );
   const readerNotes = [...(input.extractionNotes ?? [])];
   const aiNotes = [
+    ...(administrativeReport.capped
+      ? [
+          "Some administrative findings were omitted after the display limit; open the source document for the complete list.",
+        ]
+      : []),
     ...failures.map((message) => `One section could not be analyzed by the AI: ${message}`),
     ...(selection.omitted > 0
       ? [

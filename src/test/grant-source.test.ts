@@ -21,8 +21,13 @@ describe("assertPublicHttpsUrl", () => {
       "https://192.168.1.10/grants",
       "https://169.254.169.254/latest/meta-data",
       "https://10.0.0.4/grants",
+      "https://0.0.0.0/grants",
       "https://[fd00::1]/grants",
       "https://[fe80::1]/grants",
+      "https://[::]/grants",
+      "https://[::1]/grants",
+      "https://[::ffff:127.0.0.1]/grants",
+      "https://[::ffff:169.254.169.254]/grants",
     ]) {
       expect(() => assertPublicHttpsUrl(value)).toThrow();
     }

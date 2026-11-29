@@ -667,7 +667,7 @@ export function ProposalStudio({
                     <span
                       className={`text-xs font-semibold ${parsedBOM.coverage.fullyRead ? "text-success" : "text-amber-700"}`}
                     >
-                      {parsedBOM.coverage.fullyRead ? "Read in full" : "Reading hit the safety cap"}
+                      {parsedBOM.coverage.fullyRead ? "Read in full" : "Partial read — see notes"}
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">

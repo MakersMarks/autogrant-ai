@@ -292,28 +292,38 @@ function categoryLabel(category: AdminRequirementCategory) {
  * Scan every character of a grant document for administrative requirements.
  * Results are deduplicated, grouped by category, and capped for display.
  */
-export function extractAdministrativeRequirements(
+export function extractAdministrativeRequirementsReport(
   text: string,
   options: { sourceUrl?: string; maxPerCategory?: number; maxTotal?: number } = {},
-): AdminRequirement[] {
-  if (!text.trim()) return [];
+): { items: AdminRequirement[]; capped: boolean } {
+  if (!text.trim()) return { items: [], capped: false };
   const maxPerCategory = options.maxPerCategory ?? 25;
   const maxTotal = options.maxTotal ?? 180;
   const perCategory = new Map<AdminRequirementCategory, number>();
   const seen = new Set<string>();
   const found: AdminRequirement[] = [];
+  let capped = false;
 
   for (const rule of RULES) {
-    if (found.length >= maxTotal) break;
+    if (found.length >= maxTotal) {
+      capped = true;
+      break;
+    }
     for (const match of text.matchAll(globalPattern(rule.pattern))) {
-      if (found.length >= maxTotal) break;
+      if (found.length >= maxTotal) {
+        capped = true;
+        break;
+      }
       const offset = match.index ?? 0;
       const { quote } = sentenceAround(text, offset, match[0].length);
       if (quote.length < 12) continue;
       const key = `${rule.category}:${normalizeKey(quote).slice(0, 320)}`;
       if (seen.has(key)) continue;
       const used = perCategory.get(rule.category) ?? 0;
-      if (used >= maxPerCategory) continue;
+      if (used >= maxPerCategory) {
+        capped = true;
+        continue;
+      }
       seen.add(key);
       perCategory.set(rule.category, used + 1);
       const label = rule.label?.(match) ?? categoryLabel(rule.category);
@@ -329,9 +339,19 @@ export function extractAdministrativeRequirements(
     }
   }
 
-  return found.sort(
-    (a, b) =>
-      CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) ||
-      a.offset - b.offset,
-  );
+  return {
+    items: found.sort(
+      (a, b) =>
+        CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) ||
+        a.offset - b.offset,
+    ),
+    capped,
+  };
+}
+
+export function extractAdministrativeRequirements(
+  text: string,
+  options: { sourceUrl?: string; maxPerCategory?: number; maxTotal?: number } = {},
+): AdminRequirement[] {
+  return extractAdministrativeRequirementsReport(text, options).items;
 }

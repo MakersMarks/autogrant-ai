@@ -16,7 +16,8 @@ import { htmlToText, normalizeDocumentText } from "@/lib/grants/document-text";
 export const MAX_TOTAL_SOURCE_CHARACTERS = 3_000_000;
 export const MAX_SOURCE_BYTES = 25_000_000;
 export const MAX_HTML_BYTES = 6_000_000;
-export const MAX_LINKED_DOCUMENTS = 5;
+export const MAX_LINKED_DOCUMENTS = 8;
+export const MAX_DISCOVERED_DOCUMENT_LINKS = 40;
 
 export type GrantSourceKind = "html" | "pdf" | "docx" | "text" | "image";
 
@@ -38,11 +39,18 @@ export type GrantSourcePackage = {
 };
 
 const BLOCKED_HOST =
-  /^(?:localhost|.*\.localhost|.*\.local|.*\.internal|.*\.test|127\..*|10\..*|192\.168\..*|169\.254\..*|172\.(?:1[6-9]|2\d|3[01])\..*|::1)$/iu;
+  /^(?:localhost|.*\.localhost|.*\.local|.*\.internal|.*\.test|0\.0\.0\.0|127\..*|10\..*|192\.168\..*|169\.254\..*|172\.(?:1[6-9]|2\d|3[01])\..*)$/iu;
 
-/** IPv6 unique-local (fc00::/7) and link-local (fe80::/10) addresses. */
+/**
+ * Private or non-routable IPv6 forms: unique-local (fc00::/7), link-local
+ * (fe80::/10), unspecified (::), loopback (::1), and IPv4-mapped addresses.
+ */
 function isPrivateIpv6(hostname: string) {
-  return /^f[cd][0-9a-f]{0,2}:/iu.test(hostname) || /^fe[89ab][0-9a-f]?:/iu.test(hostname);
+  return (
+    /^f[cd][0-9a-f]{0,2}:/iu.test(hostname) ||
+    /^fe[89ab][0-9a-f]?:/iu.test(hostname) ||
+    /^::/u.test(hostname)
+  );
 }
 
 /** Allow only public HTTPS sources; blocks loopback, link-local, and private ranges. */
@@ -89,7 +97,7 @@ function labelFromHtml(value: string) {
 export function discoverGrantDocumentLinks(
   html: string,
   baseUrl: string,
-  limit = MAX_LINKED_DOCUMENTS,
+  limit = MAX_DISCOVERED_DOCUMENT_LINKS,
 ): Array<{ url: string; label: string }> {
   const discovered: Array<{ url: string; label: string }> = [];
   const seen = new Set<string>([baseUrl]);
@@ -217,10 +225,14 @@ async function readOneUrl(
   };
 }
 
-function assemble(documents: GrantSourceDocument[], notes: string[]): GrantSourcePackage {
+function assemble(
+  documents: GrantSourceDocument[],
+  notes: string[],
+  options: { complete?: boolean } = {},
+): GrantSourcePackage {
   const text: string[] = [];
   let characters = 0;
-  let truncated = false;
+  let truncated = options.complete === false;
   for (const [index, document] of documents.entries()) {
     const header = `\n\n===== SOURCE ${index + 1}: ${document.label} =====\n\n`;
     const remaining = MAX_TOTAL_SOURCE_CHARACTERS - characters;
@@ -258,30 +270,36 @@ export async function readGrantDocumentFromUrl(value: string): Promise<GrantSour
   const { document: primary, html } = await readOneUrl(value);
   const documents: GrantSourceDocument[] = [primary];
 
-  if (html) {
-    const links = discoverGrantDocumentLinks(html, primary.url ?? value);
-    let read = 0;
-    for (const link of links) {
-      try {
-        const { document } = await readOneUrl(link.url);
-        documents.push({ ...document, label: link.label || document.label });
-        read += 1;
-      } catch (error) {
-        notes.push(
-          `Could not read linked grant document ${link.url}: ${
-            error instanceof Error ? error.message : "unknown fetch error"
-          }`,
-        );
-      }
-    }
-    if (links.length > read) {
+  if (!html) return assemble(documents, notes);
+
+  const links = discoverGrantDocumentLinks(html, primary.url ?? value);
+  const attempted = links.slice(0, MAX_LINKED_DOCUMENTS);
+  let read = 0;
+  for (const link of attempted) {
+    try {
+      const { document } = await readOneUrl(link.url);
+      documents.push({ ...document, label: link.label || document.label });
+      read += 1;
+    } catch (error) {
       notes.push(
-        `${links.length - read} linked document(s) could not be read; the checklist may be incomplete.`,
+        `Could not read linked grant document ${link.url}: ${
+          error instanceof Error ? error.message : "unknown fetch error"
+        }`,
       );
     }
   }
+  if (attempted.length > read) {
+    notes.push(
+      `${attempted.length - read} linked document(s) could not be read; the checklist may be incomplete.`,
+    );
+  }
+  if (links.length > attempted.length) {
+    notes.push(
+      `This page links ${links.length} guideline documents; AutoGrant read the first ${attempted.length}. Open the remaining links or upload them for a complete check.`,
+    );
+  }
 
-  return assemble(documents, notes);
+  return assemble(documents, notes, { complete: links.length <= attempted.length });
 }
 
 const MIME_BY_EXTENSION: Record<string, string> = {
@@ -361,7 +379,12 @@ export const GRANTS_GOV_API = "https://api.grants.gov/v1/api";
 export const GRANTS_GOV_ATTACHMENT_BASE =
   "https://apply07.grants.gov/grantsws/rest/opportunity/att/download";
 
-export type GrantsGovAttachment = { id: string; name: string; mimeType: string };
+export type GrantsGovAttachment = {
+  id: string;
+  name: string;
+  mimeType: string;
+  url?: string;
+};
 
 export type GrantsGovOpportunity = {
   id: string;
@@ -446,7 +469,9 @@ export function parseGrantsGovOpportunity(payload: unknown): GrantsGovOpportunit
     : [];
   // Read every attachment folder. When a revised announcement exists, skip the
   // superseded "Full Announcement" copy but keep supporting-document folders.
-  const hasRevised = folders.some((folder) => /revised/iu.test(asText(folder["folderType"])));
+  const hasRevised = folders.some((folder) =>
+    /^revised full announcement$/iu.test(asText(folder["folderType"]).trim()),
+  );
   const chosenFolders = folders.filter(
     (folder) => !(hasRevised && /^full announcement$/iu.test(asText(folder["folderType"]).trim())),
   );
@@ -471,7 +496,7 @@ export function parseGrantsGovOpportunity(payload: unknown): GrantsGovOpportunit
   const uniqueAttachments = folderAttachments.filter(
     (attachment, index, all) => all.findIndex((item) => item.id === attachment.id) === index,
   );
-  const attachments = uniqueAttachments.length
+  const attachments: GrantsGovAttachment[] = uniqueAttachments.length
     ? uniqueAttachments
     : documentUrls.map((url, index) => ({
         id: `url-${index + 1}`,
@@ -520,9 +545,7 @@ export async function readGrantsGovOpportunity(opportunityId: string): Promise<G
   const attempted = parsed.attachments.slice(0, MAX_LINKED_DOCUMENTS);
   let read = 0;
   for (const attachment of attempted) {
-    const url = attachment.id.startsWith("url-")
-      ? attachment.name
-      : grantsGovAttachmentUrl(attachment.id);
+    const url = attachment.url ?? grantsGovAttachmentUrl(attachment.id);
     try {
       const { document } = await readOneUrl(url);
       documents.push({ ...document, label: attachment.name || document.label });

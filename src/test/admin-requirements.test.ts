@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { extractAdministrativeRequirements } from "@/lib/grants/admin-requirements";
+import {
+  extractAdministrativeRequirements,
+  extractAdministrativeRequirementsReport,
+} from "@/lib/grants/admin-requirements";
 
 const notice = `
 2026 COMMUNITY BUSINESS GRANT PROGRAM
@@ -77,5 +80,12 @@ describe("extractAdministrativeRequirements", () => {
       sourceUrl: "https://example.gov/nofo",
     });
     expect(withUrl[0]?.sourceUrl).toBe("https://example.gov/nofo");
+  });
+
+  it("reports when the display cap drops findings instead of pretending it is complete", () => {
+    const report = extractAdministrativeRequirementsReport(notice, { maxPerCategory: 1 });
+    expect(report.capped).toBe(true);
+    expect(report.items.length).toBeLessThan(found.length);
+    expect(extractAdministrativeRequirementsReport(notice).capped).toBe(false);
   });
 });
