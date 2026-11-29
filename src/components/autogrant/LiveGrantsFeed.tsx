@@ -664,27 +664,68 @@ export function LiveGrantsFeed({
                   Program directories ({programDirectories.length})
                 </h3>
                 <p className="text-xs text-slate-400">
-                  These are funder portals, not confirmed open grant opportunities. Check each
-                  official site for current programs, eligibility, and deadlines.
+                  Named programs with their requirements listed here. The funder&apos;s page is only
+                  for confirming the current cycle and submitting. Build your profile, Vault
+                  documents, and draft here first.
                 </p>
               </div>
-              <div className="max-h-48 space-y-2 overflow-y-auto">
+              <div className="max-h-72 space-y-2 overflow-y-auto">
                 {programDirectories.map((grant) => {
                   const portalUrl =
                     grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl;
+                  const closed = grant.status === "closed";
+                  const states =
+                    grant.geographicScope.level === "state_specific"
+                      ? (grant.geographicScope.allowedStates ?? [])
+                      : [];
                   return (
                     <article
                       key={grant.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800 p-2"
+                      className="space-y-1.5 rounded border border-slate-800 p-2"
                     >
-                      <div className="min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-semibold text-slate-200">{grant.title}</p>
-                        <p className="text-[11px] text-slate-400">
-                          {grant.funderName}
-                          {grant.summaryText ? ` · ${grant.summaryText}` : ""}
-                        </p>
+                        <div className="flex flex-wrap gap-1.5 text-[10px]">
+                          <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300">
+                            {directoryAmountLabel(grant)}
+                          </span>
+                          <span
+                            className={
+                              closed
+                                ? "rounded border border-red-800 bg-red-950 px-1.5 py-0.5 text-red-300"
+                                : "rounded border border-amber-800 bg-amber-950 px-1.5 py-0.5 text-amber-300"
+                            }
+                          >
+                            {closed ? "Closed" : "Check current cycle"}
+                          </span>
+                          {states.length > 0 && (
+                            <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300">
+                              {states.length > 3
+                                ? `${states.slice(0, 3).join(", ")} +${states.length - 3}`
+                                : states.join(", ")}{" "}
+                              only
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex shrink-0 gap-3 text-xs">
+                      <p className="text-[11px] text-slate-400">
+                        {grant.funderName}
+                        {grant.summaryText ? ` · ${grant.summaryText}` : ""}
+                      </p>
+                      {grant.prerequisites && grant.prerequisites.length > 0 && (
+                        <details className="text-[11px] text-slate-400">
+                          <summary className="cursor-pointer font-medium text-slate-300">
+                            What this funder requires
+                          </summary>
+                          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                            {grant.prerequisites.slice(0, 6).map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
+                          </ul>
+                          <p className="mt-1 text-slate-500">Deadline: {grant.deadline}</p>
+                        </details>
+                      )}
+                      <div className="flex gap-3 text-xs">
                         {portalUrl && (
                           <a
                             href={portalUrl}
@@ -693,7 +734,7 @@ export function LiveGrantsFeed({
                             onClick={() => trackLovableEvent("grant_directory_opened")}
                             className="text-emerald-300 underline underline-offset-2"
                           >
-                            Open directory
+                            Official program page
                           </a>
                         )}
                         <a
@@ -1155,6 +1196,14 @@ export function LiveGrantsFeed({
       </Sheet>
     </div>
   );
+}
+
+function directoryAmountLabel(grant: UnifiedGrant) {
+  if (grant.awardFloor > 0 && grant.awardCeiling > grant.awardFloor) {
+    return `${formatMoney(grant.awardFloor)}–${formatMoney(grant.awardCeiling)}`;
+  }
+  if (grant.awardCeiling > 0) return `Up to ${formatMoney(grant.awardCeiling)}`;
+  return "Amount varies";
 }
 
 function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {

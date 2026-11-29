@@ -178,7 +178,7 @@ describe("Live grants feed effects", () => {
         is_free_to_apply: true,
         directory_only: true,
         summary_text: "Browse the current programs.",
-        prerequisites: [],
+        prerequisites: ["Be a for-profit business.", "Provide a use-of-funds budget."],
         status: "unknown",
       },
     ];
@@ -203,10 +203,12 @@ describe("Live grants feed effects", () => {
     );
 
     expect(await screen.findByText("Program directories (1)")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open directory" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Official program page" })).toHaveAttribute(
       "href",
       "https://example.org/programs",
     );
+    expect(screen.getByText("What this funder requires")).toBeInTheDocument();
+    expect(screen.getByText("Be a for-profit business.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Draft Proposal" })).not.toBeInTheDocument();
   });
 

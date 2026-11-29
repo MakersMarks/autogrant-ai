@@ -14,9 +14,8 @@ type AiTask = "draft" | "copilot";
 // task. Lovable's gateway stays as the fallback for deployments that only have
 // a Lovable key, where the Gemini Flash model is the supported default.
 function resolveAiProvider(task: AiTask) {
-  const modelOverride = process.env[
-    task === "draft" ? "AI_DRAFT_MODEL" : "AI_COPILOT_MODEL"
-  ]?.trim();
+  const modelOverride =
+    process.env[task === "draft" ? "AI_DRAFT_MODEL" : "AI_COPILOT_MODEL"]?.trim();
   const openRouterKey = process.env["OPENROUTER_API_KEY"]?.trim();
   if (openRouterKey) {
     return {

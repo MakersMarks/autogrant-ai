@@ -168,6 +168,181 @@ const minorityProgramDirectories: UnifiedGrant[] = [
   ),
 ];
 
+type ArchivedProgramInput = {
+  id: string;
+  title: string;
+  funderName: string;
+  url: string;
+  awardFloor: number;
+  awardCeiling: number;
+  deadline: string;
+  summaryText: string;
+  prerequisites: string[];
+  demographicSetAsides?: UnifiedGrant["demographicSetAsides"];
+  eligibleStates?: string[];
+  status?: "closed" | "unknown";
+};
+
+/**
+ * A named program that is not accepting applications right now. These stay in
+ * the directory so users can see the rules, amount, and geography in-app and
+ * prepare before the next cycle opens, instead of landing on a funder page
+ * with no context.
+ */
+function archivedProgram(input: ArchivedProgramInput): UnifiedGrant {
+  const setAsides = input.demographicSetAsides ?? ["african_diaspora"];
+  return {
+    id: input.id,
+    directoryOnly: true,
+    status: input.status ?? "closed",
+    grantTier: "Foundation",
+    poolTier: "corporate_diversity",
+    title: input.title,
+    funderName: input.funderName,
+    funderType: "nonprofit",
+    awardFloor: input.awardFloor,
+    awardCeiling: input.awardCeiling,
+    deadline: input.deadline,
+    isRolling: false,
+    costSharingRequired: false,
+    eligibleEntityTypes: ["for_profit", "nonprofit_501c3"],
+    demographicSetAsides: setAsides,
+    requiresStrictDemographic: setAsides.length > 0,
+    geographicRestriction: input.eligibleStates?.length ? "state" : "national",
+    geographicScope: input.eligibleStates?.length
+      ? { level: "state_specific", allowedStates: input.eligibleStates }
+      : { level: "national" },
+    applicationMethod: "online_portal",
+    directApplyUrl: input.url,
+    isFreeToApply: true,
+    summaryText: input.summaryText,
+    prerequisites: input.prerequisites,
+  };
+}
+
+const naacpPrograms: UnifiedGrant[] = [
+  archivedProgram({
+    id: "naacp-powershift-entrepreneur-grant",
+    title: "NAACP Powershift Entrepreneur Grant",
+    funderName: "NAACP",
+    url: "https://naacp.org/find-resources/grants",
+    awardFloor: 25000,
+    awardCeiling: 25000,
+    deadline: "Closed for the 2026 season — confirm the next cycle on NAACP's grants page",
+    summaryText:
+      "$25,000 grants plus business resources for rising and established Black entrepreneurs.",
+    prerequisites: [
+      "Black-owned for-profit business",
+      "Rising or established entrepreneur (no revenue minimum stated)",
+      "Business profile, pitch, and use-of-funds budget",
+      "Apply only while the annual window is open",
+    ],
+  }),
+  archivedProgram({
+    id: "naacp-leslies-certification-boost",
+    title: "NAACP and Leslie's Certification Boost Grant",
+    funderName: "NAACP / Leslie's",
+    url: "https://naacp.org/find-resources/grants",
+    awardFloor: 5000,
+    awardCeiling: 5000,
+    deadline: "Closed for the 2026 season — confirm the next cycle on NAACP's grants page",
+    eligibleStates: ["AZ", "CA", "FL", "GA", "TX"],
+    summaryText:
+      "$5,000 toward business certifications for companies led by people of color, women, or people with disabilities, or located in a HUBZone. Limited to Arizona, California, Florida, Georgia, and Texas.",
+    prerequisites: [
+      "Business located in AZ, CA, FL, GA, or TX",
+      "Led by people of color, women, or people with disabilities, or located in a HUBZone",
+      "A certification you are pursuing (cost estimate and issuing body)",
+      "Certificate of formation and EIN",
+    ],
+  }),
+  archivedProgram({
+    id: "naacp-keep-it-local-business-fund",
+    title: "Keep It Local Business Fund",
+    funderName: "NAACP / Nextdoor Kind Foundation / Hello Alice",
+    url: "https://naacp.org/find-resources/grants",
+    awardFloor: 5000,
+    awardCeiling: 5000,
+    deadline: "Closed for the 2026 season — confirm the next cycle on NAACP's grants page",
+    summaryText:
+      "$5,000 microgrants to U.S. small business owners of color, administered through Hello Alice.",
+    prerequisites: [
+      "U.S. small business majority-owned by a person of color",
+      "For-profit business in operation",
+      "Short business story and use-of-funds plan",
+      "Hello Alice profile",
+    ],
+  }),
+  archivedProgram({
+    id: "naacp-loreal-inclusive-beauty-fund",
+    title: "Inclusive Beauty Fund Grant",
+    funderName: "NAACP / L'Oréal / Deed",
+    url: "https://naacp.org/find-resources/grants",
+    awardFloor: 25000,
+    awardCeiling: 25000,
+    deadline: "Closed April 23, 2026 — confirm the next cycle on NAACP's grants page",
+    summaryText:
+      "Six $25,000 grants to beauty-industry entrepreneurs; applications ran through April 23, 2026.",
+    prerequisites: [
+      "Beauty-industry business",
+      "For-profit business in operation",
+      "Business story, traction, and use-of-funds plan",
+      "Apply only while the annual window is open",
+    ],
+  }),
+  archivedProgram({
+    id: "naacp-power-forward-small-business-grant",
+    title: "Power Forward Small Business Grant",
+    funderName: "Vistaprint / Boston Celtics Shamrock Foundation / NAACP",
+    url: "https://naacp.org/find-resources/grants",
+    awardFloor: 25000,
+    awardCeiling: 25000,
+    deadline: "Closed for the 2026 season — confirm the next cycle on NAACP's grants page",
+    eligibleStates: ["CT", "MA", "ME", "NH", "RI", "VT"],
+    summaryText:
+      "$25,000 grants plus marketing and design support for Black-owned small businesses across New England.",
+    prerequisites: [
+      "Black-owned for-profit business",
+      "Located in CT, MA, ME, NH, RI, or VT",
+      "Business story, traction, and marketing plan",
+      "Apply only while the annual window is open",
+    ],
+  }),
+  archivedProgram({
+    id: "naacp-bacardi-backing-the-bar",
+    title: "NAACP x Bacardi: Backing the B.A.R.",
+    funderName: "NAACP / Bacardi",
+    url: "https://naacp.org/find-resources/grants",
+    awardFloor: 0,
+    awardCeiling: 0,
+    deadline: "Archived program — confirm any successor on NAACP's grants page",
+    status: "unknown",
+    summaryText:
+      "Acceleration grants and education for Black-owned bars, restaurants, nightclubs, lounges, and liquor stores; award amounts varied by recipient.",
+    prerequisites: [
+      "Black-owned business in beverage alcohol service, sales, or hospitality",
+      "Liquor license or license application in progress",
+      "Business story, permits, and use-of-funds plan",
+    ],
+  }),
+  archivedProgram({
+    id: "naacp-beygood-small-business-impact-fund",
+    title: "NAACP x BeyGOOD: Black Owned Small Business Impact Fund",
+    funderName: "NAACP / BeyGOOD",
+    url: "https://naacp.org/find-resources/grants",
+    awardFloor: 10000,
+    awardCeiling: 10000,
+    deadline: "Archived 2020 program — no current application",
+    status: "unknown",
+    summaryText:
+      "$10,000 grants awarded throughout 2020 to Black-owned small businesses; kept for reference only.",
+    prerequisites: [
+      "Black-owned small business (2020 eligibility)",
+      "Business story and use-of-funds plan",
+    ],
+  }),
+];
+
 export const corporateRegistry: UnifiedGrant[] = [
   {
     id: "amber-grant-for-women",
@@ -396,4 +571,5 @@ export const corporateRegistry: UnifiedGrant[] = [
       "Funding and service support for veterans, families, and communities (marked directoryOnly above the $25k micro-grant tier).",
   },
   ...minorityProgramDirectories,
+  ...naacpPrograms,
 ];
