@@ -24,6 +24,7 @@ import {
   type LiveGrant,
 } from "@/lib/grants-gov/rules";
 import { OFFICIAL_SECTORS, type UnifiedGrant } from "@/lib/grants";
+import { grantAmountLabel } from "@/lib/grants/catalog-display";
 import { mapSiteGrantToUnified, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 import { stateFundingPortals } from "@/lib/grants/sources/state-portals";
 import { sbirToUnifiedGrant, shouldSearchSbirSolicitations } from "@/lib/grants-gov/sbir";
@@ -664,10 +665,10 @@ export function LiveGrantsFeed({
                   Program directories ({programDirectories.length})
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Named programs and funder directories, with the requirements listed in-app. Open
-                  programs can be drafted here; closed programs stay listed so you can prepare
-                  before they reopen. The funder&apos;s page is for confirming the cycle and
-                  submitting.
+                  Named programs and funder directories, with the requirements listed in-app. Closed
+                  programs stay listed so you can see what they will ask for; open programs
+                  elsewhere in the feed can be drafted in AutoGrant. The funder&apos;s page is for
+                  confirming the cycle and submitting.
                 </p>
               </div>
               <div className="max-h-72 space-y-2 overflow-y-auto">
@@ -699,7 +700,7 @@ export function LiveGrantsFeed({
                         <p className="text-xs font-semibold text-slate-200">{grant.title}</p>
                         <div className="flex flex-wrap gap-1.5 text-[10px]">
                           <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300">
-                            {directoryAmountLabel(grant)}
+                            {grantAmountLabel(grant)}
                           </span>
                           <span className={`rounded border px-1.5 py-0.5 ${statusTone}`}>
                             {statusLabel}
@@ -1207,14 +1208,6 @@ export function LiveGrantsFeed({
       </Sheet>
     </div>
   );
-}
-
-function directoryAmountLabel(grant: UnifiedGrant) {
-  if (grant.awardFloor > 0 && grant.awardCeiling > grant.awardFloor) {
-    return `${formatMoney(grant.awardFloor)}–${formatMoney(grant.awardCeiling)}`;
-  }
-  if (grant.awardCeiling > 0) return `Up to ${formatMoney(grant.awardCeiling)}`;
-  return "Amount varies";
 }
 
 function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {

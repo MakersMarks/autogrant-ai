@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { grantAmountLabel } from "@/lib/grants/catalog-display";
 import { grantMatchesState } from "@/lib/grants/geography";
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
@@ -17,6 +18,23 @@ describe("curated grant catalog", () => {
     for (const grant of allGrants) {
       expect(grant.directApplyUrl, grant.id).toMatch(/^https:\/\//);
       expect(grant.awardFloor, grant.id).toBeLessThanOrEqual(grant.awardCeiling);
+    }
+  });
+
+  it("links each NAACP program to its own official page", () => {
+    const urls = [
+      "https://naacp.org/find-resources/grants/powershift-entrepreneur-grant",
+      "https://naacp.org/find-resources/grants/naacp-and-leslies-inc-certification-boost-grant",
+      "https://naacp.org/find-resources/grants/keep-it-local-business-fund",
+      "https://naacp.org/find-resources/grants/inclusive-beauty-fund-grant",
+      "https://naacp.org/grants/backing-the-bar",
+    ];
+
+    for (const url of urls) {
+      expect(
+        allGrants.some((grant) => grant.directApplyUrl === url),
+        url,
+      ).toBe(true);
     }
   });
 
@@ -62,14 +80,14 @@ describe("curated grant catalog", () => {
     });
   });
 
-  it("marks historical programs as archived rather than upcoming", () => {
-    for (const id of [
-      "naacp-bacardi-backing-the-bar",
-      "naacp-beygood-small-business-impact-fund",
-    ]) {
-      expect(corporateRegistry.find((grant) => grant.id === id)?.status, id).toBe("archived");
-    }
-
+  it("keeps closed programs separate from archived ones", () => {
+    expect(
+      corporateRegistry.find((grant) => grant.id === "naacp-bacardi-backing-the-bar")?.status,
+    ).toBe("closed");
+    expect(
+      corporateRegistry.find((grant) => grant.id === "naacp-beygood-small-business-impact-fund")
+        ?.status,
+    ).toBe("archived");
     expect(
       corporateRegistry.find((grant) => grant.id === "naacp-powershift-entrepreneur-grant")?.status,
     ).toBe("closed");
