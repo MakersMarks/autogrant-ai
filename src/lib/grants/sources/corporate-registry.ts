@@ -8,28 +8,16 @@ function programDirectory(
   demographicSetAsides: UnifiedGrant["demographicSetAsides"],
   funderType: UnifiedGrant["funderType"] = "nonprofit",
 ): UnifiedGrant {
-  return {
+  return namedProgram({
     id,
-    directoryOnly: true,
-    status: "unknown",
-    grantTier: "Foundation",
-    poolTier: "corporate_diversity",
     title,
     funderName,
+    url,
     funderType,
-    awardFloor: 0,
-    awardCeiling: 0,
-    deadline: "Check official portal for current programs",
-    isRolling: false,
-    costSharingRequired: false,
-    eligibleEntityTypes: ["for_profit", "nonprofit_501c3", "individual"],
     demographicSetAsides,
-    geographicScope: { level: "national" },
-    applicationMethod: "online_portal",
-    directApplyUrl: url,
-    isFreeToApply: true,
+    status: "unknown",
     summaryText: `${title} is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.`,
-  };
+  });
 }
 
 const minorityProgramDirectories: UnifiedGrant[] = [
@@ -168,29 +156,31 @@ const minorityProgramDirectories: UnifiedGrant[] = [
   ),
 ];
 
-type ArchivedProgramInput = {
+type NamedProgramInput = {
   id: string;
   title: string;
   funderName: string;
   url: string;
-  awardFloor: number;
-  awardCeiling: number;
-  deadline: string;
+  awardFloor?: number;
+  awardCeiling?: number;
+  deadline?: string;
   summaryText: string;
-  prerequisites: string[];
+  prerequisites?: string[];
   demographicSetAsides?: UnifiedGrant["demographicSetAsides"];
   eligibleStates?: string[];
-  status?: "closed" | "unknown";
+  status?: "closed" | "archived" | "unknown";
+  funderType?: UnifiedGrant["funderType"];
 };
 
 /**
- * A named program that is not accepting applications right now. These stay in
- * the directory so users can see the rules, amount, and geography in-app and
- * prepare before the next cycle opens, instead of landing on a funder page
- * with no context.
+ * A named program with enough detail to evaluate it in-app. Open programs are
+ * drafted from the feed; closed and archived ones stay listed with their rules
+ * so users can prepare before the next cycle instead of landing on a bare
+ * funder page.
  */
-function archivedProgram(input: ArchivedProgramInput): UnifiedGrant {
+function namedProgram(input: NamedProgramInput): UnifiedGrant {
   const setAsides = input.demographicSetAsides ?? ["african_diaspora"];
+  const states = input.eligibleStates ?? [];
   return {
     id: input.id,
     directoryOnly: true,
@@ -199,29 +189,29 @@ function archivedProgram(input: ArchivedProgramInput): UnifiedGrant {
     poolTier: "corporate_diversity",
     title: input.title,
     funderName: input.funderName,
-    funderType: "nonprofit",
-    awardFloor: input.awardFloor,
-    awardCeiling: input.awardCeiling,
-    deadline: input.deadline,
+    funderType: input.funderType ?? "nonprofit",
+    awardFloor: input.awardFloor ?? 0,
+    awardCeiling: input.awardCeiling ?? 0,
+    deadline: input.deadline ?? "Check official portal for current programs",
     isRolling: false,
     costSharingRequired: false,
-    eligibleEntityTypes: ["for_profit", "nonprofit_501c3"],
+    eligibleEntityTypes: ["for_profit", "nonprofit_501c3", "individual"],
     demographicSetAsides: setAsides,
     requiresStrictDemographic: setAsides.length > 0,
-    geographicRestriction: input.eligibleStates?.length ? "state" : "national",
-    geographicScope: input.eligibleStates?.length
-      ? { level: "state_specific", allowedStates: input.eligibleStates }
+    geographicRestriction: states.length ? "state" : "national",
+    geographicScope: states.length
+      ? { level: "state_specific", allowedStates: states }
       : { level: "national" },
     applicationMethod: "online_portal",
     directApplyUrl: input.url,
     isFreeToApply: true,
     summaryText: input.summaryText,
-    prerequisites: input.prerequisites,
+    prerequisites: input.prerequisites ?? [],
   };
 }
 
 const naacpPrograms: UnifiedGrant[] = [
-  archivedProgram({
+  namedProgram({
     id: "naacp-powershift-entrepreneur-grant",
     title: "NAACP Powershift Entrepreneur Grant",
     funderName: "NAACP",
@@ -238,7 +228,7 @@ const naacpPrograms: UnifiedGrant[] = [
       "Apply only while the annual window is open",
     ],
   }),
-  archivedProgram({
+  namedProgram({
     id: "naacp-leslies-certification-boost",
     title: "NAACP and Leslie's Certification Boost Grant",
     funderName: "NAACP / Leslie's",
@@ -256,7 +246,7 @@ const naacpPrograms: UnifiedGrant[] = [
       "Certificate of formation and EIN",
     ],
   }),
-  archivedProgram({
+  namedProgram({
     id: "naacp-keep-it-local-business-fund",
     title: "Keep It Local Business Fund",
     funderName: "NAACP / Nextdoor Kind Foundation / Hello Alice",
@@ -273,7 +263,7 @@ const naacpPrograms: UnifiedGrant[] = [
       "Hello Alice profile",
     ],
   }),
-  archivedProgram({
+  namedProgram({
     id: "naacp-loreal-inclusive-beauty-fund",
     title: "Inclusive Beauty Fund Grant",
     funderName: "NAACP / L'Oréal / Deed",
@@ -290,7 +280,7 @@ const naacpPrograms: UnifiedGrant[] = [
       "Apply only while the annual window is open",
     ],
   }),
-  archivedProgram({
+  namedProgram({
     id: "naacp-power-forward-small-business-grant",
     title: "Power Forward Small Business Grant",
     funderName: "Vistaprint / Boston Celtics Shamrock Foundation / NAACP",
@@ -308,7 +298,7 @@ const naacpPrograms: UnifiedGrant[] = [
       "Apply only while the annual window is open",
     ],
   }),
-  archivedProgram({
+  namedProgram({
     id: "naacp-bacardi-backing-the-bar",
     title: "NAACP x Bacardi: Backing the B.A.R.",
     funderName: "NAACP / Bacardi",
@@ -316,7 +306,7 @@ const naacpPrograms: UnifiedGrant[] = [
     awardFloor: 0,
     awardCeiling: 0,
     deadline: "Archived program — confirm any successor on NAACP's grants page",
-    status: "unknown",
+    status: "archived",
     summaryText:
       "Acceleration grants and education for Black-owned bars, restaurants, nightclubs, lounges, and liquor stores; award amounts varied by recipient.",
     prerequisites: [
@@ -325,7 +315,7 @@ const naacpPrograms: UnifiedGrant[] = [
       "Business story, permits, and use-of-funds plan",
     ],
   }),
-  archivedProgram({
+  namedProgram({
     id: "naacp-beygood-small-business-impact-fund",
     title: "NAACP x BeyGOOD: Black Owned Small Business Impact Fund",
     funderName: "NAACP / BeyGOOD",
@@ -333,7 +323,7 @@ const naacpPrograms: UnifiedGrant[] = [
     awardFloor: 10000,
     awardCeiling: 10000,
     deadline: "Archived 2020 program — no current application",
-    status: "unknown",
+    status: "archived",
     summaryText:
       "$10,000 grants awarded throughout 2020 to Black-owned small businesses; kept for reference only.",
     prerequisites: [

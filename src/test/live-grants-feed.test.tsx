@@ -179,7 +179,7 @@ describe("Live grants feed effects", () => {
         directory_only: true,
         summary_text: "Browse the current programs.",
         prerequisites: ["Be a for-profit business.", "Provide a use-of-funds budget."],
-        status: "unknown",
+        status: "closed",
       },
     ];
 
@@ -209,6 +209,7 @@ describe("Live grants feed effects", () => {
     );
     expect(screen.getByText("What this funder requires")).toBeInTheDocument();
     expect(screen.getByText("Be a for-profit business.")).toBeInTheDocument();
+    expect(screen.getByText("No in-app draft until the next cycle opens.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Draft Proposal" })).not.toBeInTheDocument();
   });
 

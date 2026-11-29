@@ -11,6 +11,7 @@ import {
   type LiveGrant,
 } from "./rules";
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
+import { grantMatchesState } from "@/lib/grants/geography";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
 import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
@@ -692,18 +693,22 @@ export const getMultiPoolRegistry = createServerFn({ method: "POST" })
         Federal: [],
         State: stateMatches.filter((grant) => !grant.directoryOnly && isCurrent(grant)),
         Local: localMatches.filter((grant) => !grant.directoryOnly && isCurrent(grant)),
-        Corporate: corporateRegistry.filter(
-          (grant) =>
-            grant.poolTier === "corporate_diversity" &&
-            (grant.directoryOnly ||
-              (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
-        ),
-        Foundation: corporateRegistry.filter(
-          (grant) =>
-            grant.poolTier === "foundation" &&
-            (grant.directoryOnly ||
-              (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
-        ),
+        Corporate: corporateRegistry
+          .filter((grant) => grantMatchesState(grant, data.state))
+          .filter(
+            (grant) =>
+              grant.poolTier === "corporate_diversity" &&
+              (grant.directoryOnly ||
+                (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
+          ),
+        Foundation: corporateRegistry
+          .filter((grant) => grantMatchesState(grant, data.state))
+          .filter(
+            (grant) =>
+              grant.poolTier === "foundation" &&
+              (grant.directoryOnly ||
+                (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
+          ),
       },
     };
   });

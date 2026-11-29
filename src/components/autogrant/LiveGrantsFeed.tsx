@@ -664,16 +664,28 @@ export function LiveGrantsFeed({
                   Program directories ({programDirectories.length})
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Named programs with their requirements listed here. The funder&apos;s page is only
-                  for confirming the current cycle and submitting. Build your profile, Vault
-                  documents, and draft here first.
+                  Named programs and funder directories, with the requirements listed in-app. Open
+                  programs can be drafted here; closed programs stay listed so you can prepare
+                  before they reopen. The funder&apos;s page is for confirming the cycle and
+                  submitting.
                 </p>
               </div>
               <div className="max-h-72 space-y-2 overflow-y-auto">
                 {programDirectories.map((grant) => {
                   const portalUrl =
                     grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl;
-                  const closed = grant.status === "closed";
+                  const statusLabel =
+                    grant.status === "archived"
+                      ? "Archived"
+                      : grant.status === "closed"
+                        ? "Closed"
+                        : "Check current cycle";
+                  const statusTone =
+                    grant.status === "archived"
+                      ? "border-slate-700 bg-slate-900 text-slate-400"
+                      : grant.status === "closed"
+                        ? "border-red-800 bg-red-950 text-red-300"
+                        : "border-amber-800 bg-amber-950 text-amber-300";
                   const states =
                     grant.geographicScope.level === "state_specific"
                       ? (grant.geographicScope.allowedStates ?? [])
@@ -689,14 +701,8 @@ export function LiveGrantsFeed({
                           <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300">
                             {directoryAmountLabel(grant)}
                           </span>
-                          <span
-                            className={
-                              closed
-                                ? "rounded border border-red-800 bg-red-950 px-1.5 py-0.5 text-red-300"
-                                : "rounded border border-amber-800 bg-amber-950 px-1.5 py-0.5 text-amber-300"
-                            }
-                          >
-                            {closed ? "Closed" : "Check current cycle"}
+                          <span className={`rounded border px-1.5 py-0.5 ${statusTone}`}>
+                            {statusLabel}
                           </span>
                           {states.length > 0 && (
                             <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300">
@@ -723,6 +729,11 @@ export function LiveGrantsFeed({
                             ))}
                           </ul>
                           <p className="mt-1 text-slate-500">Deadline: {grant.deadline}</p>
+                          {(grant.status === "closed" || grant.status === "archived") && (
+                            <p className="mt-1 text-slate-500">
+                              No in-app draft until the next cycle opens.
+                            </p>
+                          )}
                         </details>
                       )}
                       <div className="flex gap-3 text-xs">

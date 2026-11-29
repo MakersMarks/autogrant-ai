@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { grantMatchesState } from "@/lib/grants/geography";
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
@@ -59,6 +60,32 @@ describe("curated grant catalog", () => {
       level: "state_specific",
       allowedStates: ["AZ", "CA", "FL", "GA", "TX"],
     });
+  });
+
+  it("marks historical programs as archived rather than upcoming", () => {
+    for (const id of [
+      "naacp-bacardi-backing-the-bar",
+      "naacp-beygood-small-business-impact-fund",
+    ]) {
+      expect(corporateRegistry.find((grant) => grant.id === id)?.status, id).toBe("archived");
+    }
+
+    expect(
+      corporateRegistry.find((grant) => grant.id === "naacp-powershift-entrepreneur-grant")?.status,
+    ).toBe("closed");
+  });
+
+  it("hides state-restricted programs from users outside those states", () => {
+    const powerForward = corporateRegistry.find(
+      (grant) => grant.id === "naacp-power-forward-small-business-grant",
+    );
+    const national = corporateRegistry.find((grant) => grant.id === "naacp-grants");
+    if (!powerForward || !national) throw new Error("NAACP fixtures are missing.");
+
+    expect(grantMatchesState(powerForward, "IA")).toBe(false);
+    expect(grantMatchesState(powerForward, "MA")).toBe(true);
+    expect(grantMatchesState(national, "IA")).toBe(true);
+    expect(grantMatchesState(powerForward, "")).toBe(true);
   });
 
   it("lists Iowa's SBIR/STTR match and the corrected POCR terms", () => {
