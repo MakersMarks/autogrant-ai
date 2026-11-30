@@ -107,6 +107,11 @@ describe("application package export", () => {
     expect(strFromU8(archive["submission-checklist.txt"]!)).toContain(
       "Verify exact prompt wording and rubric weights directly in the funder's official guidelines before submitting.",
     );
+    const withinLimit = strFromU8(archive["requirements/formatting-report.txt"]!);
+    expect(withinLimit).toContain("Page limit: 5");
+    expect(withinLimit).toContain("narratives/Need Narrative.pdf: 1 page(s), 7 words");
+    expect(withinLimit).toContain("No generated PDF exceeds the stated limit.");
+    expect(withinLimit).not.toContain("exceeds the 5-page limit");
     expect(strFromU8(archive["submission-checklist.txt"]!)).toContain("https://example.gov/apply");
     expect(strFromU8(archive["submission-checklist.txt"]!)).toContain("https://example.gov/nofo");
     expect(strFromU8(archive["README.txt"]!)).toContain("not official SF-424/SF-424A forms");
@@ -173,7 +178,7 @@ describe("application package export", () => {
         requirements: grantRequirementBOMSchema.parse({
           grantId: "grant-pages",
           grantTitle: "Page Limited Grant",
-          formatting: { submissionMedium: "pdf_upload", pageLimit: 1 },
+          formatting: { submissionMedium: "pdf_upload", pageLimit: 1, wordCountLimit: 100 },
           aiDraftableDocuments: [],
           userRequiredEvidence: [],
         }),
@@ -183,8 +188,10 @@ describe("application package export", () => {
     const report = strFromU8(archive["requirements/formatting-report.txt"]!);
     expect(report).toContain("FORMATTING CHECK");
     expect(report).toContain("Page limit: 1");
-    expect(report).toContain("narratives/Project narrative.pdf: 2 page(s)");
+    expect(report).toContain("Word limit: 100");
+    expect(report).toContain("narratives/Project narrative.pdf: 2 page(s), 603 words");
     expect(report).toContain("is 2 pages and exceeds the 1-page limit");
+    expect(report).toContain("is 603 words and exceeds the 100-word limit");
     expect(report).toContain(
       "Page counts come from the generated PDF layout; confirm the final file in the funder's portal before submitting.",
     );
