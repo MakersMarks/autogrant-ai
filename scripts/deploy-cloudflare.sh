@@ -4,9 +4,11 @@
 # One-time setup on this machine:
 #   bun x wrangler login
 #
-# Auth, grants, the tracker and the Vault run without any Worker secrets: the
-# publishable Supabase key is baked into the client build. Server-side AI needs
-# SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and one gateway key: OPENROUTER_API_KEY
+# Build the client with VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in
+# the environment, or the deployed app shows "Missing Supabase environment
+# variable(s)". Authenticated server functions also need the Worker secrets
+# SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Server-side AI needs
+# SUPABASE_SERVICE_ROLE_KEY and one gateway key: OPENROUTER_API_KEY
 # (recommended off Lovable) or LOVABLE_API_KEY. Optional AI_DRAFT_MODEL and
 # AI_COPILOT_MODEL override the default model ids. SAM.gov status checks need
 # SAM_GOV_API_KEY. Set each once with:
