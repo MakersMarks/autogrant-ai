@@ -2063,7 +2063,13 @@ function IndexComponent() {
         onActionComplete={(action: Exclude<CopilotAction, { type: "none" }>) => {
           if (action.type === "search_grants" || action.type === "analyze_guidelines")
             setCockpitView("Grants");
-          if (action.type === "save_application") setCockpitView("Tracker");
+          if (
+            action.type === "save_application" ||
+            action.type === "update_application_status" ||
+            action.type === "remove_application"
+          )
+            setCockpitView("Tracker");
+          if (action.type === "add_budget_line_item") setCockpitView("Vault");
           if (action.type === "delete_vault_file" && viewing?.id === action.documentId)
             setViewing(null);
           setStatusMessage("Stark's action completed and saved.");

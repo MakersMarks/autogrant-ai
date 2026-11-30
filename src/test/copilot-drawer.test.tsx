@@ -196,4 +196,42 @@ describe("Copilot drawer access", () => {
     ).toBeInTheDocument();
     expect(executeCopilotAction).not.toHaveBeenCalled();
   });
+
+  it("asks for a second confirmation before removing a tracker card", async () => {
+    const applicationId = "11111111-1111-4111-8111-111111111111";
+    vi.mocked(copilotChat).mockResolvedValue({
+      reply: "I can remove that application from your tracker.",
+      action: { type: "remove_application", applicationId },
+    });
+    vi.mocked(executeCopilotAction).mockResolvedValue({
+      message: "Removed the application from your tracker.",
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(
+      <CopilotDrawer
+        isAuthenticated
+        onSignIn={vi.fn()}
+        onUploadFile={vi.fn()}
+        onActionComplete={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    fireEvent.change(screen.getByLabelText("Message Stark"), {
+      target: { value: "Remove that application from my tracker." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await vi.waitFor(() =>
+      expect(screen.getByText(`Application: ${applicationId}`)).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Confirm & Remove application/ }));
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(executeCopilotAction).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: /Confirm & Remove application/ }));
+    await vi.waitFor(() => expect(executeCopilotAction).toHaveBeenCalledOnce());
+    confirm.mockRestore();
+  });
 });

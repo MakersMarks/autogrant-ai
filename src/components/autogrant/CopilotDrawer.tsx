@@ -150,6 +150,11 @@ export function CopilotDrawer({
       !window.confirm("Permanently delete this Vault file and its stored binary?")
     )
       return;
+    if (
+      action.type === "remove_application" &&
+      !window.confirm("Remove this application and its saved narrative from your tracker?")
+    )
+      return;
     if (actionLocks.current.has(index) || messages[index]?.actionStatus?.startsWith("Completed:"))
       return;
     actionLocks.current.add(index);
@@ -216,6 +221,9 @@ export function CopilotDrawer({
     if (action.type === "update_intake") label = `Update ${action.field.replaceAll("_", " ")}`;
     if (action.type === "update_location") label = "Save location";
     if (action.type === "save_application") label = "Save grant to tracker";
+    if (action.type === "update_application_status") label = "Update tracker status";
+    if (action.type === "remove_application") label = "Remove application from tracker";
+    if (action.type === "add_budget_line_item") label = "Add budget line item";
     if (action.type === "edit_vault_file") label = "Revise Vault document";
     if (action.type === "update_settings") label = `Update ${action.field.replaceAll("_", " ")}`;
     if (action.type === "delete_vault_file") label = "Delete Vault file";
@@ -241,6 +249,21 @@ export function CopilotDrawer({
               {action.title} · {action.funder}
             </p>
             <p>{action.amount}</p>
+          </div>
+        )}
+        {action.type === "update_application_status" && (
+          <p>
+            Application status: {action.newStatus}
+            {action.confirmationReceipt ? ` · receipt: ${action.confirmationReceipt}` : ""}
+          </p>
+        )}
+        {action.type === "remove_application" && <p>Application: {action.applicationId}</p>}
+        {action.type === "add_budget_line_item" && (
+          <div>
+            <p>
+              {action.category}: {action.description}
+            </p>
+            <p>${action.amount.toLocaleString()}</p>
           </div>
         )}
         {action.type === "analyze_guidelines" && (
