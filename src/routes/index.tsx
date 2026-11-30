@@ -159,6 +159,9 @@ function IndexComponent() {
   const [settingsProjectName, setSettingsProjectName] = useState("");
   const [settingsStreet, setSettingsStreet] = useState("");
   const [settingsCity, setSettingsCity] = useState("");
+  // Parsed from the saved address, not displayed: the county must survive edits
+  // to the visible city/state/street/ZIP fields.
+  const [settingsCounty, setSettingsCounty] = useState("");
   const [settingsStateCode, setSettingsStateCode] = useState("");
   const [settingsPostalCode, setSettingsPostalCode] = useState("");
   const [settingsFundingGoal, setSettingsFundingGoal] = useState("");
@@ -422,6 +425,7 @@ function IndexComponent() {
         const parsed = parseLocation(profile.location ?? "");
         setSettingsStreet(parsed.street);
         setSettingsCity(parsed.city);
+        setSettingsCounty(parsed.county);
         setSettingsStateCode(parsed.stateCode);
         setSettingsPostalCode(parsed.postalCode);
       }
@@ -431,6 +435,7 @@ function IndexComponent() {
       setSettingsProjectName("");
       setSettingsStreet("");
       setSettingsCity("");
+      setSettingsCounty("");
       setSettingsStateCode("");
       setSettingsPostalCode("");
       setSettingsFundingGoal("");
@@ -591,6 +596,7 @@ function IndexComponent() {
     const location = composeLocation({
       street: settingsStreet,
       city: settingsCity,
+      county: settingsCounty,
       stateCode: settingsStateCode,
       postalCode: settingsPostalCode,
     });
@@ -946,6 +952,7 @@ function IndexComponent() {
               const savedPlace = parseLocation(data.location ?? "");
               setSettingsStreet(savedPlace.street);
               setSettingsCity(savedPlace.city);
+              setSettingsCounty(savedPlace.county);
               setSettingsStateCode(savedPlace.stateCode);
               setSettingsPostalCode(savedPlace.postalCode);
               setSelectedSector(data.sector_code ?? "BC");
@@ -1314,6 +1321,7 @@ function IndexComponent() {
                   const savedPlace = parseLocation(value.location);
                   setSettingsStreet(savedPlace.street);
                   setSettingsCity(savedPlace.city);
+                  setSettingsCounty(savedPlace.county);
                   setSettingsStateCode(savedPlace.stateCode);
                   setSettingsPostalCode(savedPlace.postalCode);
                   setFundingGoal(Number(value.funding_goal.replace(/[^0-9.]/g, "")) || 0);
@@ -1769,6 +1777,7 @@ function IndexComponent() {
                     {composeLocation({
                       street: settingsStreet,
                       city: settingsCity,
+                      county: settingsCounty,
                       stateCode: settingsStateCode,
                       postalCode: settingsPostalCode,
                     }) || "not set yet"}

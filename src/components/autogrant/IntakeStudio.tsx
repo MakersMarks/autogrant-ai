@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { generateExecutiveSummary, saveIntake } from "@/lib/ai/ai.functions";
 import { wordCount, type Intake } from "@/lib/ai/proposal-policy";
-import { composeLocation, parseLocation } from "@/lib/grants-gov/rules";
+import { parseLocation, recomposeLocation } from "@/lib/grants-gov/rules";
 import { US_STATE_OPTIONS } from "./Onboarding";
 
 export function IntakeStudio({
@@ -42,12 +42,7 @@ export function IntakeStudio({
   const updatePlace = (next: { city?: string; stateCode?: string }) => {
     setIntake({
       ...intake,
-      location: composeLocation({
-        street: place.street,
-        city: next.city ?? place.city,
-        stateCode: next.stateCode ?? place.stateCode,
-        postalCode: place.postalCode,
-      }),
+      location: recomposeLocation(intake.location, next),
     });
   };
   return (
