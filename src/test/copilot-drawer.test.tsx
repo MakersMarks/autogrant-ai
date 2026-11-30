@@ -201,7 +201,11 @@ describe("Copilot drawer access", () => {
     const applicationId = "11111111-1111-4111-8111-111111111111";
     vi.mocked(copilotChat).mockResolvedValue({
       reply: "I can remove that application from your tracker.",
-      action: { type: "remove_application", applicationId },
+      action: {
+        type: "remove_application",
+        applicationId,
+        applicationTitle: "Tracker Removal Test Grant",
+      },
     });
     vi.mocked(executeCopilotAction).mockResolvedValue({
       message: "Removed the application from your tracker.",
@@ -223,7 +227,7 @@ describe("Copilot drawer access", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
     await vi.waitFor(() =>
-      expect(screen.getByText(`Application: ${applicationId}`)).toBeInTheDocument(),
+      expect(screen.getByText(/Tracker Removal Test Grant/)).toBeInTheDocument(),
     );
     fireEvent.click(screen.getByRole("button", { name: /Confirm & Remove application/ }));
     expect(confirm).toHaveBeenCalledOnce();
