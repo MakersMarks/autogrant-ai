@@ -1714,8 +1714,8 @@ function IndexComponent() {
                 </legend>
                 <p className="text-xs text-slate-400">
                   City and state drive state, county and municipal eligibility, local need in your
-                  drafts, and the applicant cover page in the ZIP package. Street and ZIP are
-                  optional; ZIP helps distinguish programs inside a large state.
+                  drafts, and the applicant cover page in the ZIP package. Street, county and ZIP
+                  are optional; the county and ZIP sharpen county and local program matching.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block space-y-1 text-xs">
@@ -1738,7 +1738,12 @@ function IndexComponent() {
                     <select
                       aria-label="State"
                       value={settingsStateCode}
-                      onChange={(event) => setSettingsStateCode(event.target.value)}
+                      onChange={(event) => {
+                        // A county belongs to one state; clear it visibly instead of
+                        // saving an address that cannot exist.
+                        if (event.target.value !== settingsStateCode) setSettingsCounty("");
+                        setSettingsStateCode(event.target.value);
+                      }}
                       className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
                     >
                       <option value="">Select a state</option>
@@ -1757,6 +1762,17 @@ function IndexComponent() {
                       onChange={(event) => setSettingsStreet(event.target.value)}
                       maxLength={160}
                       placeholder="e.g. 123 Main St, Suite 4"
+                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span>County (optional)</span>
+                    <input
+                      aria-label="County"
+                      value={settingsCounty}
+                      onChange={(event) => setSettingsCounty(event.target.value)}
+                      maxLength={100}
+                      placeholder="e.g. Scott County"
                       className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
                     />
                   </label>

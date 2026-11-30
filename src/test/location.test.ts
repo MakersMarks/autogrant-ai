@@ -158,14 +158,20 @@ describe("location parsing", () => {
     });
   });
 
-  it("keeps a saved county and ZIP when the visible city or state changes", () => {
+  it("keeps a saved county and ZIP when the city or street changes, and drops it across a state line", () => {
     const saved = "123 Main St, Davenport, Scott County, IA 52801";
     expect(recomposeLocation(saved, { city: "Bettendorf" })).toBe(
       "123 Main St, Bettendorf, Scott County, Iowa 52801",
     );
-    expect(recomposeLocation(saved, { stateCode: "IL" })).toBe(
-      "123 Main St, Davenport, Scott County, Illinois 52801",
+    expect(recomposeLocation(saved, { postalCode: "52802" })).toBe(
+      "123 Main St, Davenport, Scott County, Iowa 52802",
     );
+    // A county cannot cross state lines, so a state change drops it rather than
+    // inventing an address; Settings shows the county field so it can be re-entered.
+    expect(recomposeLocation(saved, { stateCode: "IL" })).toBe(
+      "123 Main St, Davenport, Illinois 52801",
+    );
+    expect(parseLocation(recomposeLocation(saved, { stateCode: "IL" })).county).toBe("");
     expect(parseLocation(recomposeLocation(saved, { city: "Bettendorf" }))).toMatchObject({
       city: "Bettendorf",
       county: "Scott County",
