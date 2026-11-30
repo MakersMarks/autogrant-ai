@@ -519,18 +519,25 @@ export function evaluateHonestEligibility(
   }
 
   const states = grant.states?.length ? grant.states : (grant.eligible_states ?? []);
-  const profileState = stateCodeFromLocation(profile.state) || (profile.state ?? "").toUpperCase();
-  if (
+  const hasStateRestriction =
     states.length > 0 &&
-    !states.some((state) => ["ALL", "US", "NATIONAL"].includes(state.toUpperCase())) &&
-    !states.some(
-      (state) =>
-        stateCodeFromLocation(state) === profileState || state.toUpperCase() === profileState,
-    )
-  ) {
-    reasons.push(
-      `Restricted to businesses in: ${states.join(", ")}. Your profile is set to ${profile.state ?? "unspecified"}.`,
-    );
+    !states.some((state) => ["ALL", "US", "NATIONAL"].includes(state.toUpperCase()));
+  const profileState = stateCodeFromLocation(profile.state);
+  if (hasStateRestriction) {
+    if (!profileState) {
+      reasons.push(
+        `Add your state to your profile to confirm eligibility for programs limited to ${states.join(", ")}.`,
+      );
+    } else if (
+      !states.some(
+        (state) =>
+          stateCodeFromLocation(state) === profileState || state.toUpperCase() === profileState,
+      )
+    ) {
+      reasons.push(
+        `Restricted to businesses in: ${states.join(", ")}. Your profile is set to ${profile.state ?? "unspecified"}.`,
+      );
+    }
   }
 
   const entityTypes = grant.eligible_entity_types ?? [];
@@ -651,9 +658,6 @@ export function evaluateHonestEligibility(
   const awardAndMatchBurden = awardSizeFit + matchBurdenFit;
 
   const matchesPriority = demographicRequirementMatches(grantTags, profileTags);
-  const hasStateRestriction =
-    states.length > 0 &&
-    !states.some((state) => ["ALL", "US", "NATIONAL"].includes(state.toUpperCase()));
   const demographicAndGeographicPriority = matchesPriority
     ? 10
     : grantTags.length > 0

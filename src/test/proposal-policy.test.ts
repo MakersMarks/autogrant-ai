@@ -34,6 +34,39 @@ describe("Institutional synthesis rules", () => {
     expect(result.success).toBe(true);
   });
 
+  it("normalizes a stage label saved as an entity type instead of persisting it", () => {
+    const result = intakeSchema.parse({
+      project_name: "Example",
+      industry: "Technology",
+      lifecycle_stage: "Idea / Pre-Launch",
+      sector_code: "BC",
+      entity_type: "Idea / Pre-Launch Founder",
+      funding_goal: "25000",
+      demographics: [],
+      location: "Ames, IA",
+      funding_purpose: "Product development",
+    });
+
+    expect(result.entity_type).toBe("Not registered yet");
+    expect(result.lifecycle_stage).toBe("Idea / Pre-Launch");
+  });
+
+  it("canonicalizes a known legal-entity alias instead of storing it verbatim", () => {
+    const result = intakeSchema.parse({
+      project_name: "Example",
+      industry: "Technology",
+      lifecycle_stage: "Operating business",
+      sector_code: "BC",
+      entity_type: "LLC / Corporation",
+      funding_goal: "25000",
+      demographics: [],
+      location: "Ames, IA",
+      funding_purpose: "Product development",
+    });
+
+    expect(result.entity_type).toBe("LLC / Corp registered");
+  });
+
   it("includes the Tippie baseline with an empty Vault", () => {
     const request = buildProposalPrompt({ industry: "Food technology" }, [], {});
     expect(request.system).toContain("University of Iowa Tippie College of Business");

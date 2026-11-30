@@ -41,6 +41,21 @@ describe("Priority 5 onboarding qualifier", () => {
     expect(screen.getByText(/Not saved: the current profile schema/)).toBeInTheDocument();
   }, 15_000);
 
+  it("offers legal entity types on step 1, not lifecycle stages", () => {
+    render(<Onboarding initial={initial} onComplete={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Sole Proprietor / Creator" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Idea / Pre-Launch Founder" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sole Proprietor / Creator" }));
+    expect(screen.getByRole("button", { name: "Sole Proprietor / Creator" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
   it("submits an error without falsely completing and reports save failures", async () => {
     const onComplete = vi.fn().mockRejectedValue(new Error("Save failed"));
     render(<Onboarding initial={initial} onComplete={onComplete} />);

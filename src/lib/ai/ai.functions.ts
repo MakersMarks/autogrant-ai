@@ -49,6 +49,7 @@ import {
   mergeRequirementBOMs,
   parseGrantRequirementResponse,
   portalOnlyRequirements,
+  requirementChecklistFileName,
   type GrantRequirementBOM,
 } from "./rfp-parser";
 import type { Tables, TablesUpdate } from "@/integrations/supabase/types";
@@ -174,6 +175,12 @@ const copilotActionSchema = z.discriminatedUnion("type", [
     value: z.union([z.string().max(254), z.boolean()]),
   }),
   z.object({ type: z.literal("search_grants") }),
+  z.object({
+    type: z.literal("analyze_guidelines"),
+    grantId: z.string().trim().min(1).max(200),
+    grantTitle: z.string().trim().min(1).max(500),
+    guidelinesUrl: z.string().trim().url().max(2048),
+  }),
 ]);
 export type CopilotAction = z.infer<typeof copilotActionSchema>;
 
@@ -215,6 +222,12 @@ const copilotActionInputSchema = z.discriminatedUnion("type", [
     value: z.union([z.string().max(254), z.boolean()]),
   }),
   z.object({ type: z.literal("search_grants") }),
+  z.object({
+    type: z.literal("analyze_guidelines"),
+    grantId: z.string().trim().min(1).max(200),
+    grantTitle: z.string().trim().min(1).max(500),
+    guidelinesUrl: z.string().trim().url().max(2048),
+  }),
 ]);
 
 const copilotMessagesSchema = z.array(
@@ -887,6 +900,7 @@ Whenever possible, respond as JSON with this shape:
 Allowed action objects (only include one when clearly relevant and requested):
 - {"type": "none"}
 - {"type": "search_grants"}
+- {"type": "analyze_guidelines", "grantId": "...", "grantTitle": "...", "guidelinesUrl": "https://..."}
 - {"type": "draft_summary"}
 - {"type": "draft_custom_document", "title": "Plain-language document title", "request": "Specific content and audience"}
 - {"type": "update_intake", "field": "project_name" | "industry" | "lifecycle_stage" | "sector_code" | "entity_type" | "funding_goal" | "location" | "funding_purpose", "value": "..."}
@@ -954,6 +968,29 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => copilotActionInputSchema.parse(input))
   .handler(async ({ data, context }) => {
+    if (data.type === "analyze_guidelines") {
+      const fetched = await fetchGrantGuidelineSources(data.guidelinesUrl);
+      if (!fetched.sources.length)
+        throw new Error("No readable public guidelines text was found at that URL.");
+      const bom = await extractGrantRequirements({
+        grantId: data.grantId,
+        grantTitle: data.grantTitle,
+        sources: fetched.sources,
+        extractionNotes: fetched.notes,
+        sourceDocuments: fetched.sourceDocuments,
+        fullyRead: !fetched.truncated,
+        truncatedCharacters: fetched.truncatedCharacters,
+      });
+      await saveGrantRequirementsToVault(context.supabase, context.userId, bom);
+      const characters = bom.coverage?.characters ?? fetched.characters;
+      return {
+        message:
+          bom.extractionStatus === "portal_only"
+            ? `Read ${characters.toLocaleString()} characters and saved the source checklist, but the public page does not publish the full prompts. Verify the exact wording in the funder portal.`
+            : `Read ${characters.toLocaleString()} characters, verified ${bom.extractedPrompts?.length ?? 0} prompt(s) and ${bom.rubricCriteria?.length ?? 0} scoring criterion(s), and saved the checklist to your Vault.`,
+      };
+    }
+
     if (data.type === "search_grants")
       return {
         message:
@@ -1250,7 +1287,7 @@ export const draftProposal = createServerFn({ method: "POST" })
       {
         ...profile,
         industry: profile.industry || sectorName(profile.sector_code),
-        lifecycle_stage: profile.lifecycle_stage || profile.entity_type,
+        lifecycle_stage: profile.lifecycle_stage || "Stage not specified",
       },
       evidence,
       { kind: "Complete grant proposal", ...data },
@@ -1551,12 +1588,7 @@ async function saveGrantRequirementsToVault(
   if (readError)
     throw new Error(`Could not check for a saved guidelines checklist: ${readError.message}`);
 
-  const fileName = `Verified Grant Requirements - ${
-    requirements.grantTitle
-      .replace(/[^a-z0-9 -]/giu, "")
-      .trim()
-      .slice(0, 80) || "Grant"
-  }.txt`;
+  const fileName = requirementChecklistFileName(requirements);
   const storagePath = `${userId}/${slotKey}-${crypto.randomUUID()}.txt`;
   const bytes = new TextEncoder().encode(JSON.stringify(requirements, null, 2));
   const { error: uploadError } = await supabase.storage
@@ -1880,6 +1912,7 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
         slot_key: `${type}-${crypto.randomUUID()}`,
         mime_type: "text/plain",
         size_bytes: bytes.length,
+        ...(grant.grantId ? { grant_id: grant.grantId } : {}),
       })
       .select("id, file_name")
       .single();

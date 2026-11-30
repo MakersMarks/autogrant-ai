@@ -16,6 +16,7 @@ import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
 import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
 import { parseSbirSolicitations } from "./sbir";
+import { parseGrantsGovSearchResponse } from "./search-response";
 
 const GRANTS_GOV_API = "https://api.grants.gov/v1/api";
 const SIMPLER_GRANTS_API = "https://api.simpler.grants.gov";
@@ -327,13 +328,7 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
       sortBy: "closeDate|asc",
       fundingCategories: input.category ?? "",
     });
-    if (!isJsonRecord(response)) {
-      throw new Error("Grants.gov returned an invalid search response.");
-    }
-
-    const federal = (Array.isArray(response["oppHits"]) ? response["oppHits"] : [])
-      .filter(isJsonRecord)
-      .slice(0, MAX_DETAIL_LOOKUPS);
+    const federal = parseGrantsGovSearchResponse(response).hits.slice(0, MAX_DETAIL_LOOKUPS);
 
     federalResults = await Promise.all(
       federal.map(async (hit) => {
@@ -526,16 +521,8 @@ export const searchLiveGrants = createServerFn({ method: "POST" })
           fundingCategories: data.category,
           eligibilities: data.eligibility,
         });
-        if (!isJsonRecord(response)) {
-          throw new Error("Grants.gov returned an invalid search response.");
-        }
-        return {
-          keyword,
-          hits: (Array.isArray(response["oppHits"]) ? response["oppHits"] : []).filter(
-            isJsonRecord,
-          ),
-          total: Number(response["hitCount"] ?? 0) || 0,
-        };
+        const { hits, total } = parseGrantsGovSearchResponse(response);
+        return { keyword, hits, total };
       }),
     );
 

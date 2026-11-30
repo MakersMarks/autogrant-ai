@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applicationNextStep,
   applicationToProposal,
   canTransitionProposalStatus,
   createPostAwardChecklist,
@@ -112,6 +113,21 @@ describe("application tracker status adapter", () => {
         externalSubmissionConfirmed: true,
       }),
     ).toEqual([]);
+  });
+
+  it("gives every application status a distinct, concrete next step", () => {
+    const statuses = [
+      "draft",
+      "submission_ready",
+      "submitted",
+      "under_review",
+      "awarded",
+      "not_selected",
+    ] as const;
+    const steps = statuses.map(applicationNextStep);
+
+    expect(steps.every((step) => step.length > 20)).toBe(true);
+    expect(new Set(steps).size).toBe(statuses.length);
   });
 
   it("creates a post-award follow-through checklist", () => {

@@ -209,6 +209,8 @@ export function CopilotDrawer({
     const completed = status.startsWith("Completed:");
     const running = status === "Running…";
     let label = "Run requested action";
+    if (action.type === "analyze_guidelines")
+      label = "Read guidelines and save the verified checklist";
     if (action.type === "draft_summary") label = "Create executive summary in Vault";
     if (action.type === "draft_custom_document") label = "Create document in Vault";
     if (action.type === "update_intake") label = `Update ${action.field.replaceAll("_", " ")}`;
@@ -222,6 +224,11 @@ export function CopilotDrawer({
         {action.type === "update_intake" && (
           <p>
             {action.field}: {action.value}
+          </p>
+        )}
+        {action.type === "analyze_guidelines" && (
+          <p>
+            {action.grantTitle} · {action.guidelinesUrl}
           </p>
         )}
         {action.type === "edit_vault_file" && <p>Instruction: {action.instruction}</p>}

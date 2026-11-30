@@ -91,6 +91,30 @@ describe("extractAdministrativeRequirements", () => {
   });
 });
 
+describe("real non-federal notice coverage", () => {
+  it("reads the Verizon Digital Ready verification documents and course deadline", () => {
+    const verizon = `
+Verizon Small Business Digital Ready $10,000 national grant
+To be eligible to apply, you must:
+* Complete any combination of two courses, virtual events, or in-person events on the Digital Ready platform between January 1, 2026 - December 7, 2026 to unlock the grant application.
+* Be a for-profit business based in the U.S., Puerto Rico, or the U.S. Virgin Islands. Nonprofits are not eligible to apply.
+* Be 18 years of age or older.
+* Be able to share and provide proper business and financial verification documentation (W-9s, ACH) if selected as a finalist.
+If your business is selected as a finalist, additional documentation will be required, including verification information such as date of birth, SSN, TIN/ITIN, EIN, W-9, and appropriate banking information in order to receive funds via ACH if awarded.
+`;
+    const items = extractAdministrativeRequirements(verizon, {
+      sourceUrl: "https://digitalready.verizonwireless.com/funding/details",
+    });
+    const text = items.map((item) => `${item.label} ${item.requirement}`).join("\n");
+
+    expect(text).toMatch(/December 7, 2026/u);
+    expect(text).toMatch(/W-9/u);
+    expect(text).toMatch(/ACH/u);
+    expect(text).toMatch(/EIN/u);
+    expect(items.every((item) => verizon.includes(item.evidenceQuote))).toBe(true);
+  });
+});
+
 describe("limit subjects", () => {
   it("names the document a limit applies to", () => {
     const items = extractAdministrativeRequirements(

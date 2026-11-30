@@ -13,6 +13,9 @@ import {
   type UnifiedGrant,
 } from "../lib/grants";
 import { LiveGrantsFeed } from "@/components/autogrant/LiveGrantsFeed";
+import { linkedApplicationTitles } from "@/lib/application-links";
+import { recentlyAppliedGrants } from "@/lib/grants/applied";
+import { vaultReuseSummary } from "@/lib/grants/vault-reuse";
 import { applicationToProposal } from "../lib/autopilot";
 import { useServerFn } from "@tanstack/react-start";
 import type { Session } from "@supabase/supabase-js";
@@ -23,6 +26,12 @@ import type { Intake } from "@/lib/ai/proposal-policy";
 import { Button } from "@/components/ui/button";
 import { supabase } from "../integrations/supabase/client";
 import { VaultDocument, ProposalDraft, EntityType } from "../lib/types";
+import {
+  businessStageFromLifecycle,
+  isStageOptionValue,
+  stageOptionForStage,
+} from "../lib/business-stage";
+import { normalizeLegalEntityType } from "../lib/legal-entity";
 import { ProposalStudio } from "@/components/autogrant/ProposalStudio";
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
 import type { LiveGrant } from "@/lib/grants-gov/rules";
@@ -188,9 +197,11 @@ function IndexComponent() {
       ).values(),
     ];
   }, [coreVaultSlots, intake?.entity_type, intake?.industry]);
-  const coreVaultReadyCount = coreVaultSlots.filter((slot) =>
-    vaultDocs.some((doc) => doc.slotKey === slot.key),
-  ).length;
+  const vaultReuse = vaultReuseSummary(
+    vaultDocs.map((doc) => ({ slot_key: doc.slotKey ?? "" })),
+    coreVaultSlots,
+  );
+  const coreVaultReadyCount = vaultReuse.readyRequired;
   const intakeComplete = profileMissingFields.length === 0;
   const autopilotGate = evaluateAutopilotGate({
     projectName: intake?.project_name ?? "",
@@ -360,12 +371,16 @@ function IndexComponent() {
     }
 
     if (profile) {
+      // Older builds could save a stage-selector label in entity_type. Never
+      // feed that back into the legal-entity field; show the honest unset
+      // value so the next intake save repairs the record.
+      const legalEntityType = normalizeLegalEntityType(profile.entity_type);
       setIntake({
         project_name: profile.project_name,
         industry: profile.industry,
         lifecycle_stage: profile.lifecycle_stage,
         sector_code: profile.sector_code,
-        entity_type: profile.entity_type,
+        entity_type: legalEntityType,
         funding_goal: profile.funding_goal,
         demographics: profile.demographics,
         location: profile.location,
@@ -373,18 +388,25 @@ function IndexComponent() {
       });
       setShowQuestionnaire(profile.onboarded !== true);
       setSelectedSector(profile.sector_code);
-      setEntityType(profile.entity_type as EntityType);
       const persistedStage =
         authData.user?.user_metadata?.["business_stage"] ??
         window.localStorage.getItem("autogrant.businessStage");
-      if (persistedStage === "pre_launch" || persistedStage === "established") {
-        setBusinessStage(persistedStage);
-      } else {
-        const stage =
-          profile.entity_type === "Idea / Pre-Launch Founder" ? "pre_launch" : "established";
-        setBusinessStage(stage);
-        window.localStorage.setItem("autogrant.businessStage", stage);
-      }
+      const persistedBusinessStage =
+        persistedStage === "pre_launch" || persistedStage === "established" ? persistedStage : null;
+      // A legal entity is not a lifecycle. Only a legacy exact stage label in
+      // entity_type is used as a last-resort stage signal, never a legal
+      // entity such as "Sole Proprietor / Creator".
+      const legacyEntityStage = isStageOptionValue(profile.entity_type)
+        ? businessStageFromLifecycle(profile.entity_type)
+        : null;
+      const resolvedStage =
+        businessStageFromLifecycle(profile.lifecycle_stage) ??
+        persistedBusinessStage ??
+        legacyEntityStage ??
+        "established";
+      setBusinessStage(resolvedStage);
+      setEntityType(stageOptionForStage(resolvedStage));
+      window.localStorage.setItem("autogrant.businessStage", resolvedStage);
       setFundingGoal(Number(String(profile.funding_goal ?? "").replace(/[^0-9.]/g, "")) || 0);
       setAutopilot(!!profile.autopilot);
       setVoiceProfile(profile.voice_profile ?? "");
@@ -402,7 +424,7 @@ function IndexComponent() {
         industry: "",
         lifecycle_stage: "",
         sector_code: "BC",
-        entity_type: "Idea / Pre-Launch Founder",
+        entity_type: "Not registered yet",
         funding_goal: "",
         demographics: [],
         location: "",
@@ -690,7 +712,11 @@ function IndexComponent() {
     setDrafting(true);
     try {
       await persistIntake({
-        data: { ...intake!, sector_code: selectedSector, entity_type: entityType },
+        data: {
+          ...intake!,
+          sector_code: selectedSector,
+          entity_type: normalizeLegalEntityType(intake!.entity_type),
+        },
       });
       setSelectedGrant(grant);
       setStatusMessage(`Proposal Studio opened for ${grant.title}.`);
@@ -702,6 +728,19 @@ function IndexComponent() {
   };
 
   const totalAwarded = useMemo(() => recordedAwardedTotal(bankDeposits), [bankDeposits]);
+  // Keep the intake form's initial object stable across unrelated parent
+  // renders; otherwise its sync effect can discard unsaved edits.
+  const intakeStudioInitial = useMemo(
+    () =>
+      intake
+        ? {
+            ...intake,
+            sector_code: selectedSector,
+            entity_type: normalizeLegalEntityType(intake.entity_type),
+          }
+        : null,
+    [intake, selectedSector],
+  );
   const remainingNeeded = Math.max(fundingGoal - totalAwarded, 0);
   const fundingProgress =
     fundingGoal > 0 ? Math.min(Math.round((totalAwarded / fundingGoal) * 100), 100) : 0;
@@ -833,7 +872,7 @@ function IndexComponent() {
           <Onboarding
             initial={{
               project_name: intake?.project_name ?? "",
-              entity_type: entityType,
+              entity_type: intake?.entity_type || "Not registered yet",
               sector_code: selectedSector,
               industry: intake?.industry ?? "",
               funding_goal: fundingGoal ? String(fundingGoal) : "",
@@ -847,7 +886,7 @@ function IndexComponent() {
                 .from("profiles")
                 .upsert({
                   id: userSession.user.id,
-                  entity_type: profile.entity_type,
+                  entity_type: normalizeLegalEntityType(profile.entity_type),
                   sector_code: profile.sector_code,
                   industry: profile.industry ?? "",
                   funding_goal: profile.funding_goal,
@@ -867,14 +906,17 @@ function IndexComponent() {
                 industry: data.industry ?? "",
                 lifecycle_stage: data.lifecycle_stage ?? "",
                 sector_code: data.sector_code ?? "BC",
-                entity_type: data.entity_type ?? "Idea / Pre-Launch Founder",
+                entity_type: normalizeLegalEntityType(data.entity_type),
                 funding_goal: data.funding_goal ?? "",
                 demographics: data.demographics ?? [],
                 location: data.location ?? "",
                 funding_purpose: data.funding_purpose ?? "",
               });
               setSelectedSector(data.sector_code ?? "BC");
-              setEntityType((data.entity_type as EntityType) || "Idea / Pre-Launch Founder");
+              const savedStage = businessStageFromLifecycle(data.lifecycle_stage) ?? "established";
+              setBusinessStage(savedStage);
+              setEntityType(stageOptionForStage(savedStage));
+              window.localStorage.setItem("autogrant.businessStage", savedStage);
               setFundingGoal(Number(String(data.funding_goal ?? "").replace(/[^0-9.]/g, "")) || 0);
               setShowQuestionnaire(false);
               setStatusMessage("Intake questionnaire completed and saved.");
@@ -1179,8 +1221,8 @@ function IndexComponent() {
               <div className="grid gap-2 sm:grid-cols-2">
                 <ReadinessItem label="Profile complete" ready={intakeComplete} />
                 <ReadinessItem
-                  label={`Core Vault documents ${coreVaultReadyCount}/${coreVaultSlots.length}`}
-                  ready={coreVaultReadyCount === coreVaultSlots.length}
+                  label={`Core Vault documents ${coreVaultReadyCount}/${vaultReuse.requiredTotal} required`}
+                  ready={coreVaultReadyCount === vaultReuse.requiredTotal}
                 />
                 <ReadinessItem
                   label="Vendor quotes"
@@ -1228,9 +1270,9 @@ function IndexComponent() {
                 Complete these profile fields before drafting: {profileMissingFields.join(", ")}.
               </section>
             )}
-            {intake && (
+            {intake && intakeStudioInitial && (
               <IntakeStudio
-                initial={{ ...intake, sector_code: selectedSector, entity_type: entityType }}
+                initial={intakeStudioInitial}
                 onSaved={(value) => {
                   setIntake(value);
                   setFundingGoal(Number(value.funding_goal.replace(/[^0-9.]/g, "")) || 0);
@@ -1297,6 +1339,8 @@ function IndexComponent() {
                 ...(doc.grantId ? { grantId: doc.grantId } : {}),
               }))}
               signedIn={!!userSession}
+              hiddenScope={userSession?.user?.id}
+              appliedGrants={recentlyAppliedGrants(proposals)}
               enabled={intakeComplete}
               drafting={drafting}
               onDraft={(g) => {
@@ -1385,6 +1429,17 @@ function IndexComponent() {
                   {vaultDocs.length} saved
                 </span>
               </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
+                <p className="text-xs font-semibold">
+                  {vaultReuse.readyRequired} of {vaultReuse.requiredTotal} required core documents
+                  ready
+                </p>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  {vaultReuse.missing.length > 0
+                    ? `Still missing: ${vaultReuse.missing.join(", ")}. These documents feed matching and Vault-readiness scores; drafting also requires a project name, photo ID, and at least one document.`
+                    : "Every required core document is in place. Drafts reuse these files — you do not re-upload them for each application."}
+                </p>
+              </div>
               <label className="block text-xs text-slate-400">
                 Evidence category
                 <select
@@ -1431,29 +1486,41 @@ function IndexComponent() {
                 <p className="text-xs text-slate-400">No evidence uploaded yet.</p>
               )}
               <div className="grid gap-2 sm:grid-cols-2">
-                {vaultDocs.map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="flex min-w-0 items-center gap-2 rounded border border-slate-800 bg-slate-950 p-2"
-                  >
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 truncate text-left text-xs text-slate-200 hover:text-emerald-300"
-                      onClick={() => setViewing(doc)}
+                {vaultDocs.map((doc) => {
+                  const linkedTitles = linkedApplicationTitles(doc.grantId, proposals);
+                  return (
+                    <div
+                      key={doc.id}
+                      className="flex min-w-0 items-center gap-2 rounded border border-slate-800 bg-slate-950 p-2"
                     >
-                      {doc.name}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${doc.name}`}
-                      disabled={deletingVaultId === doc.id}
-                      onClick={() => void deleteDocument(doc)}
-                      className="shrink-0 rounded border border-red-900 px-2 py-1 text-[10px] text-red-300 hover:bg-red-950 disabled:opacity-50"
-                    >
-                      {deletingVaultId === doc.id ? "Deleting…" : "Delete"}
-                    </button>
-                  </div>
-                ))}
+                      <button
+                        type="button"
+                        className="min-w-0 flex-1 text-left text-xs text-slate-200 hover:text-emerald-300"
+                        onClick={() => setViewing(doc)}
+                      >
+                        <span className="block truncate">{doc.name}</span>
+                        {linkedTitles.length > 0 && (
+                          <span
+                            className="block truncate text-[10px] text-slate-500"
+                            title={linkedTitles.join(" · ")}
+                          >
+                            Linked to {linkedTitles[0]}
+                            {linkedTitles.length > 1 ? ` +${linkedTitles.length - 1} more` : ""}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${doc.name}`}
+                        disabled={deletingVaultId === doc.id}
+                        onClick={() => void deleteDocument(doc)}
+                        className="shrink-0 rounded border border-red-900 px-2 py-1 text-[10px] text-red-300 hover:bg-red-950 disabled:opacity-50"
+                      >
+                        {deletingVaultId === doc.id ? "Deleting…" : "Delete"}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </section>
           </section>
@@ -1853,7 +1920,8 @@ function IndexComponent() {
         }}
         onReplyComplete={() => void reloadWorkspace()}
         onActionComplete={(action: Exclude<CopilotAction, { type: "none" }>) => {
-          if (action.type === "search_grants") setCockpitView("Grants");
+          if (action.type === "search_grants" || action.type === "analyze_guidelines")
+            setCockpitView("Grants");
           if (action.type === "delete_vault_file" && viewing?.id === action.documentId)
             setViewing(null);
           setStatusMessage("Stark's action completed and saved.");

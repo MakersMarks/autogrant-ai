@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const serverFns = vi.hoisted(() => ({
@@ -36,6 +36,7 @@ vi.mock("@tanstack/react-start", () => ({
 
 import { LiveGrantsFeed } from "@/components/autogrant/LiveGrantsFeed";
 import { mapSiteGrantToUnified } from "@/lib/grants/site-grant-mapping";
+import { HIDDEN_GRANTS_STORAGE_KEY } from "@/lib/grants/hidden";
 import { createGrantIssueUrl } from "@/lib/grant-feedback";
 import type { UnifiedGrant } from "@/lib/grants";
 
@@ -66,6 +67,7 @@ const fixedAwardGrant: UnifiedGrant = {
 describe("Live grants feed effects", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     serverFns.siteGrantRows = [];
   });
 
@@ -267,6 +269,123 @@ describe("Live grants feed effects", () => {
     expect(screen.queryByText("Up to $2,500")).not.toBeInTheDocument();
     expect(screen.getByText("What they require:")).toBeInTheDocument();
     expect(screen.getByText("Complete the profile.")).toBeInTheDocument();
+    expect(screen.getAllByText(/Match evidence:|Verify before applying:/).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByText(/Coverage gaps:/)).toBeInTheDocument();
+  });
+
+  it("hides a dismissed grant and restores it from hidden matches", async () => {
+    serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
+      pools: { State: [], Local: [], Corporate: [], Foundation: [fixedAwardGrant] },
+    });
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Hide Fixed Amount Test Grant — not a fit" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Hide Fixed Amount Test Grant — not a fit" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("Hidden from matches (1)")).toBeInTheDocument();
+    expect(screen.getByText(/Not a fit ·/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore Fixed Amount Test Grant" }));
+    expect(
+      await screen.findByRole("button", { name: "Hide Fixed Amount Test Grant — not a fit" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Hidden from matches (1)")).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Hide Fixed Amount Test Grant — applied elsewhere" }),
+    );
+    await waitFor(() => expect(screen.getByText("Hidden from matches (1)")).toBeInTheDocument());
+    expect(screen.getByText(/Applied elsewhere ·/)).toBeInTheDocument();
+  });
+
+  it("hides a grant already applied to in the tracker without hiding others", async () => {
+    const appliedGrant = {
+      ...fixedAwardGrant,
+      id: "test-applied-grant",
+      title: "Applied Test Grant",
+    };
+    const visibleGrant = {
+      ...fixedAwardGrant,
+      id: "test-visible-grant",
+      title: "Visible Test Grant",
+    };
+    window.localStorage.setItem(
+      HIDDEN_GRANTS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "test-applied-grant",
+          title: "Applied Test Grant",
+          reason: "not_a_fit",
+          at: "2026-11-02T00:00:00.000Z",
+        },
+      ]),
+    );
+    serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
+      pools: { State: [], Local: [], Corporate: [], Foundation: [appliedGrant, visibleGrant] },
+    });
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        appliedGrants={[
+          {
+            id: "test-applied-grant",
+            title: "Applied Test Grant",
+            at: "2026-11-01T00:00:00.000Z",
+          },
+        ]}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    expect(await screen.findByText("Visible Test Grant")).toBeInTheDocument();
+    expect(screen.getByText("Hidden from matches (1)")).toBeInTheDocument();
+    expect(screen.getByText("Already applied (from your tracker)")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Hide Applied Test Grant — not a fit" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Restore Applied Test Grant" }),
+    ).not.toBeInTheDocument();
   });
 
   it("prefills a GitHub issue with public grant listing details", () => {

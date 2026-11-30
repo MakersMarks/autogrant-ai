@@ -96,11 +96,15 @@ export function BudgetBuilder({
         unitCost: numberValue(item.unitCost),
         freight: numberValue(item.freight),
         tax: numberValue(item.tax),
+        purpose: item.purpose,
+        milestone: item.milestone,
       })),
       institutional: institutional.map((item): InstitutionalBudgetItem => ({
         category: item.category,
         basis: item.basis,
         amount: numberValue(item.amount),
+        purpose: item.purpose,
+        milestone: item.milestone,
       })),
       awardCeiling: noCeiling ? null : numberValue(ceiling),
       costSharingPercentage: noMatch ? null : numberValue(matchPercentage),
@@ -349,14 +353,19 @@ export function BudgetBuilder({
                 </button>
                 <button
                   type="button"
-                  disabled={equipment.length === 1}
+                  aria-label={`Remove equipment item ${index + 1}`}
                   onClick={() => setEquipment((items) => items.filter((_, row) => row !== index))}
-                  className="py-2 text-xs text-muted-foreground disabled:opacity-30"
+                  className="py-2 text-xs text-muted-foreground"
                 >
                   Remove
                 </button>
               </div>
             ))}
+            {equipment.length === 0 && (
+              <p className="text-sm text-slate-400">
+                No equipment costs. Add a line only if equipment is part of the project.
+              </p>
+            )}
           </section>
           <section className="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-4">
             <div className="flex items-center justify-between gap-3">
@@ -417,16 +426,21 @@ export function BudgetBuilder({
                 </button>
                 <button
                   type="button"
-                  disabled={institutional.length === 1}
+                  aria-label={`Remove institutional item ${index + 1}`}
                   onClick={() =>
                     setInstitutional((items) => items.filter((_, row) => row !== index))
                   }
-                  className="py-2 text-xs text-muted-foreground disabled:opacity-30"
+                  className="py-2 text-xs text-muted-foreground"
                 >
                   Remove
                 </button>
               </div>
             ))}
+            {institutional.length === 0 && (
+              <p className="text-sm text-slate-400">
+                No other project costs. Add a line for each non-equipment cost.
+              </p>
+            )}
           </section>
         </>
       ) : (

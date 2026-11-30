@@ -2,8 +2,34 @@ import { describe, expect, it } from "vitest";
 import {
   grantRequirementBOMSchema,
   parseGrantRequirementResponse,
+  requirementChecklistFileName,
   verifyExtractedRequirements,
 } from "@/lib/ai/rfp-parser";
+
+describe("grant requirement checklist naming", () => {
+  it("does not call a portal-only extraction verified", () => {
+    expect(
+      requirementChecklistFileName({
+        grantTitle: "Verizon Small Business Digital Ready Grant",
+        extractionStatus: "portal_only",
+      }),
+    ).toBe(
+      "Source Checklist (portal-only) Grant Requirements - Verizon Small Business Digital Ready Grant.txt",
+    );
+    expect(
+      requirementChecklistFileName({
+        grantTitle: "Verified Grant",
+        extractionStatus: "full",
+      }),
+    ).toBe("Verified Grant Requirements - Verified Grant.txt");
+    expect(
+      requirementChecklistFileName({
+        grantTitle: "Partial Grant",
+        extractionStatus: "partial",
+      }),
+    ).toBe("Partially Verified Grant Requirements - Partial Grant.txt");
+  });
+});
 
 describe("grant requirement checklist validation", () => {
   it("accepts supported document types and explicitly unknown submission formats", () => {
@@ -213,6 +239,104 @@ describe("grant requirement checklist validation", () => {
     expect(unreadableSource.extractionNotes?.[0]).toContain("No readable public");
   });
 
+  it("normalizes a wrapped checklist with omitted arrays, display labels, and string limits", () => {
+    const url = "https://funder.gov/nofo";
+    const sourceText = [
+      "Describe the project impact.",
+      "Applications are scored on community impact.",
+      "Provide an Executive Summary with an Overview section.",
+      "Upload a W-9.",
+      "Submit through the online portal.",
+    ].join(" ");
+    const result = parseGrantRequirementResponse({
+      grantId: "grant-5",
+      grantTitle: "Wrapped Grant",
+      raw: JSON.stringify({
+        checklist: {
+          formatting: {
+            submissionMedium: "online portal",
+            evidenceQuote: "Submit through the online portal.",
+            sourceUrl: url,
+          },
+          extractedPrompts: [
+            {
+              question: "Describe the project impact.",
+              evidenceQuote: "Describe the project impact.",
+              sourceUrl: url,
+              maxWords: "250",
+            },
+          ],
+          rubricCriteria: [
+            {
+              criterion: "Community impact",
+              evidenceQuote: "Applications are scored on community impact.",
+              sourceUrl: url,
+              weightPercent: "30%",
+            },
+          ],
+          aiDraftableDocuments: [
+            {
+              documentType: "Executive Summary",
+              requiredHeadings: ["Overview"],
+              evidenceQuote: "Provide an Executive Summary with an Overview section.",
+              sourceUrl: url,
+            },
+          ],
+          userRequiredEvidence: [
+            {
+              name: "W-9",
+              category: "Legal / Tax",
+              isMandatory: true,
+              reason: "A W-9 is required.",
+              evidenceQuote: "Upload a W-9.",
+              sourceUrl: url,
+            },
+          ],
+        },
+      }),
+      sources: [{ url, text: sourceText }],
+    });
+
+    expect(result.extractionStatus).toBe("full");
+    expect(result.extractedPrompts?.[0]?.maxWords).toBe(250);
+    expect(result.rubricCriteria?.[0]?.weightPercent).toBe(30);
+    expect(result.formatting.submissionMedium).toBe("portal_text_fields");
+    expect(result.aiDraftableDocuments[0]?.documentType).toBe("executive_summary");
+    expect(result.userRequiredEvidence[0]?.category).toBe("legal_tax");
+  });
+
+  it("keeps grounded items when a sibling item is malformed", () => {
+    const url = "https://funder.gov/nofo";
+    const result = parseGrantRequirementResponse({
+      grantId: "grant-6",
+      grantTitle: "Partially Malformed Grant",
+      raw: JSON.stringify({
+        formatting: { submissionMedium: "not_stated" },
+        aiDraftableDocuments: [],
+        userRequiredEvidence: [],
+        extractedPrompts: [
+          {
+            question: "Describe the project impact.",
+            evidenceQuote: "Describe the project impact.",
+            sourceUrl: url,
+          },
+          { question: "This item has no supporting quote" },
+        ],
+        rubricCriteria: [],
+      }),
+      sources: [
+        {
+          url,
+          text: "Describe the project impact. This notice also explains eligibility, submission steps, review timing, and contact information for applicants.",
+        },
+      ],
+    });
+
+    expect(result.extractionStatus).not.toBe("portal_only");
+    expect(result.extractedPrompts).toHaveLength(1);
+    expect(result.extractionNotes?.join(" ")).not.toContain("unsupported checklist shape");
+  });
+
   it("falls back explicitly when the parser returns an unsupported checklist shape", () => {
     const result = parseGrantRequirementResponse({
       grantId: "grant-3",
@@ -228,6 +352,25 @@ describe("grant requirement checklist validation", () => {
 
     expect(result.extractionStatus).toBe("portal_only");
     expect(result.extractionNotes?.[0]).toContain("unsupported checklist shape");
+  });
+
+  it("does not call an empty parser result partial just because the source was readable", () => {
+    const result = parseGrantRequirementResponse({
+      grantId: "grant-empty",
+      grantTitle: "Readable But Empty Grant",
+      raw: JSON.stringify({ formatting: {} }),
+      sources: [
+        {
+          url: "https://funder.gov/program",
+          text: "This public program overview explains who the funder is, the purpose of the program, and the general application process without listing an exact application prompt or scoring criterion.",
+        },
+      ],
+    });
+
+    expect(result.extractionStatus).toBe("portal_only");
+    expect(result.extractedPrompts).toHaveLength(0);
+    expect(result.rubricCriteria).toHaveLength(0);
+    expect(result.extractionNotes?.join(" ")).toMatch(/no exact application prompt/i);
   });
 
   it("keeps successfully parsed requirements only when their source quote verifies", () => {

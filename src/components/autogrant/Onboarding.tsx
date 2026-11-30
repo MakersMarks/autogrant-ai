@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { OFFICIAL_SECTORS, sectorName } from "@/lib/grants";
+import { LEGAL_ENTITY_OPTIONS } from "@/lib/legal-entity";
 import { stateCodeFromLocation } from "@/lib/grants-gov/rules";
 
 export type ProfileInput = {
@@ -86,14 +87,7 @@ export const GEOGRAPHY_OPTIONS = [
   "State of Headquarters",
 ] as const;
 
-export const ENTITY_OPTIONS = [
-  "Not registered yet",
-  "LLC / Corp registered",
-  "Sole Proprietor / Creator",
-  "501(c)(3) Nonprofit",
-  "Fiscal Sponsorship",
-  "Faith-Based Church",
-] as const;
+export const ENTITY_OPTIONS = LEGAL_ENTITY_OPTIONS;
 
 export const STAGE_OPTIONS = [
   "Idea / Pre-Launch",
@@ -162,6 +156,8 @@ export function Onboarding({
       {items.map((i) => (
         <button
           key={i.v}
+          type="button"
+          aria-pressed={p[field] === i.v}
           onClick={() => setP({ ...p, [field]: i.v })}
           className={opt(p[field] === i.v)}
         >
@@ -420,16 +416,7 @@ export function Onboarding({
                 className="w-full rounded-xl border border-border bg-background p-3 text-foreground"
               />
             </label>
-            {list(
-              "What is your business entity type?",
-              s([
-                "Idea / Pre-Launch Founder",
-                "Sole Proprietorship",
-                "LLC / Corporation",
-                "Non-Profit Organization",
-              ]),
-              "entity_type",
-            )}
+            {list("What is your business entity type?", s([...ENTITY_OPTIONS]), "entity_type")}
           </div>
         )}
         {step === 2 &&
@@ -513,7 +500,7 @@ export function Onboarding({
                 <strong>Project:</strong> {p.project_name || "Not specified"}
               </p>
               <p>
-                <strong>Entity Stage:</strong> {p.entity_type}
+                <strong>Entity type:</strong> {p.entity_type}
               </p>
               <p>
                 <strong>Sector:</strong> {sectorName(p.sector_code)}

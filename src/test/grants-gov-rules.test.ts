@@ -148,6 +148,16 @@ describe("scout + entity gate", () => {
       });
     });
 
+    it("asks for a state instead of claiming an unknown location is outside the eligible state", () => {
+      const result = evaluateHonestEligibility(
+        { states: ["IA"], eligible_entity_types: ["for_profit"] },
+        { ...applicant, state: "Springfield" },
+      );
+      expect(result.eligible).toBe(false);
+      expect(result.disqualifierReasons.join(" ")).toContain("Add your state to your profile");
+      expect(result.disqualifierReasons.join(" ")).not.toContain("Restricted to businesses in");
+    });
+
     it("gives open-to-all grants a neutral priority score and full readiness when documents are not specified", () => {
       const result = evaluateHonestEligibility({}, applicant);
       expect(result.eligible).toBe(true);

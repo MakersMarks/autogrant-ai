@@ -1,11 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   assertPublicHttpsUrl,
   discoverGrantDocumentLinks,
   grantsGovAttachmentUrl,
   grantsGovOpportunityIdFromUrl,
   parseGrantsGovOpportunity,
+  readGrantDocumentFromUrl,
 } from "@/lib/ai/grant-source.server";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("assertPublicHttpsUrl", () => {
   it("accepts public HTTPS URLs", () => {
@@ -37,6 +42,52 @@ describe("assertPublicHttpsUrl", () => {
     for (const value of ["https://fda.gov/grants", "https://fcc.gov/grants", "https://fdic.gov/"]) {
       expect(assertPublicHttpsUrl(value).hostname).toBe(new URL(value).hostname);
     }
+  });
+});
+
+describe("readGrantDocumentFromUrl redirects", () => {
+  it("follows a relative redirect using manual redirect handling", async () => {
+    const calls: Array<{ url: string; redirect: RequestRedirect | undefined }> = [];
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ url, redirect: init?.redirect });
+      if (url === "https://example.gov/start") {
+        return new Response(null, {
+          status: 302,
+          headers: { location: "/final" },
+        });
+      }
+      if (url === "https://example.gov/final") {
+        return new Response(
+          "<html><body><h1>Final notice</h1><p>Applications close March 1, 2027.</p></body></html>",
+          { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
+        );
+      }
+      return new Response("unexpected URL", { status: 500 });
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    const result = await readGrantDocumentFromUrl("https://example.gov/start");
+
+    expect(result.documents[0]?.url).toBe("https://example.gov/final");
+    expect(result.text).toContain("Final notice");
+    expect(result.text).toContain("March 1, 2027");
+    expect(calls.every((call) => call.redirect === "manual")).toBe(true);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a redirect to a private address", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(null, { status: 302, headers: { location: "http://127.0.0.1/private" } }),
+      ),
+    );
+
+    await expect(readGrantDocumentFromUrl("https://example.gov/start")).rejects.toThrow(
+      /Only public HTTPS grant pages/u,
+    );
   });
 });
 

@@ -222,6 +222,13 @@ const RULES: Rule[] = [
     label: () => "Submission deadline",
   },
   {
+    id: "completion-window",
+    category: "deadline",
+    pattern:
+      /\b(?:complete|submit|apply|register|attend)\b[^.\n]{0,120}?\bbetween\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\s*(?:-|–|to|and)\s*(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\b/giu,
+    label: () => "Completion deadline",
+  },
+  {
     id: "registration",
     category: "registration",
     pattern:

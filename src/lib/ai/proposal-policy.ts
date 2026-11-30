@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeLegalEntityType } from "@/lib/legal-entity";
 
 export const proposalSections = [
   "Statement of Core Problem",
@@ -12,7 +13,10 @@ export const intakeSchema = z.object({
   industry: z.string().trim().max(200),
   lifecycle_stage: z.string().trim().max(200),
   sector_code: z.string().max(10),
-  entity_type: z.string().max(200),
+  entity_type: z
+    .string()
+    .max(200)
+    .transform((value) => normalizeLegalEntityType(value)),
   funding_goal: z.string().max(100),
   demographics: z.array(z.string().max(100)).max(100),
   location: z.string().max(200),

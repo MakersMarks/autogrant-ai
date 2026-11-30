@@ -128,6 +128,301 @@ export const grantRequirementBOMSchema = z.object({
 
 export type GrantRequirementBOM = z.infer<typeof grantRequirementBOMSchema>;
 
+type RequirementDocumentType = GrantRequirementBOM["aiDraftableDocuments"][number]["documentType"];
+type EvidenceCategory = GrantRequirementBOM["userRequiredEvidence"][number]["category"];
+type SubmissionMedium = GrantRequirementBOM["formatting"]["submissionMedium"];
+
+const DOCUMENT_TYPES: Record<string, RequirementDocumentType> = {
+  executivesummary: "executive_summary",
+  summary: "executive_summary",
+  institutional: "institutional",
+  institutionalproposal: "institutional",
+  portalanswers: "portal_answers",
+  shortanswers: "short_answers",
+  projectnarrative: "project_narrative",
+  letterofinquiry: "letter_of_inquiry",
+  loi: "letter_of_inquiry",
+  budgetjustification: "budget_justification",
+  federalbiosketch: "federal_biosketch",
+  facilitiesresources: "facilities_resources",
+  facilitiesandresources: "facilities_resources",
+  lettercommitmenttemplate: "letter_commitment_template",
+  letterofcommitment: "letter_commitment_template",
+  aiusedisclosure: "ai_use_disclosure",
+  datamanagementplan: "data_management_plan",
+  commercializationroadmap: "commercialization_roadmap",
+  financialprojections: "financial_projections",
+  videopitchscript: "video_pitch_script",
+};
+
+const EVIDENCE_CATEGORIES: Record<string, EvidenceCategory> = {
+  legaltax: "legal_tax",
+  legal: "legal_tax",
+  tax: "legal_tax",
+  licensepermit: "license_permit",
+  license: "license_permit",
+  permit: "license_permit",
+  financial: "financial",
+  finance: "financial",
+  vendorquote: "vendor_quote",
+  quote: "vendor_quote",
+};
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function positiveInteger(value: unknown): number | undefined {
+  const parsed = typeof value === "string" ? Number(value.trim()) : value;
+  return typeof parsed === "number" && Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function weightPercent(value: unknown): number | undefined {
+  const parsed = typeof value === "string" ? Number(value.replace(/[%\s]/gu, "")) : value;
+  return typeof parsed === "number" && Number.isFinite(parsed) && parsed >= 0 && parsed <= 100
+    ? parsed
+    : undefined;
+}
+
+function publicHttpUrl(value: unknown): string | undefined {
+  const candidate = text(value);
+  if (!candidate) return undefined;
+  try {
+    const url = new URL(candidate);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function stringList(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.map(text).filter((item): item is string => Boolean(item));
+}
+
+function positiveIntegerRecord(value: unknown): Record<string, number> | undefined {
+  const record = asRecord(value);
+  if (!record) return undefined;
+  const entries = Object.entries(record)
+    .map(([key, item]) => [key.trim(), positiveInteger(item)] as const)
+    .filter(
+      (entry): entry is readonly [string, number] => Boolean(entry[0]) && entry[1] !== undefined,
+    );
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+function documentType(value: unknown): RequirementDocumentType | undefined {
+  const candidate = text(value)
+    ?.toLowerCase()
+    .replace(/[^a-z0-9]/gu, "");
+  return candidate ? DOCUMENT_TYPES[candidate] : undefined;
+}
+
+function evidenceCategory(value: unknown): EvidenceCategory | undefined {
+  const candidate = text(value)
+    ?.toLowerCase()
+    .replace(/[^a-z0-9]/gu, "");
+  return candidate ? EVIDENCE_CATEGORIES[candidate] : undefined;
+}
+
+function submissionMedium(value: unknown): SubmissionMedium {
+  const candidate = text(value)?.toLowerCase() ?? "";
+  if (/pdf|upload/iu.test(candidate)) return "pdf_upload";
+  if (/portal|text/iu.test(candidate)) return "portal_text_fields";
+  if (/hard|mail/iu.test(candidate)) return "hard_copy_mail";
+  return "not_stated";
+}
+
+/**
+ * Models occasionally return a valid checklist inside a wrapper, omit optional
+ * arrays, use a display label for a document type, or write "30%" instead of
+ * 30. Those are formatting differences, not reasons to discard an otherwise
+ * grounded checklist. This normalizer keeps only recognizable, explicitly
+ * supplied items; quote verification still runs afterwards, so no requirement
+ * is invented or accepted without source support.
+ */
+function normalizeRequirementShape(
+  value: unknown,
+  input: { grantId: string; grantTitle: string },
+): unknown {
+  const root = Array.isArray(value) && value.length === 1 ? asRecord(value[0]) : asRecord(value);
+  if (!root) return value;
+  const unwrapped =
+    asRecord(root["checklist"]) ?? asRecord(root["requirements"]) ?? asRecord(root["data"]) ?? root;
+  const recognized = [
+    "extractedPrompts",
+    "applicationPrompts",
+    "prompts",
+    "rubricCriteria",
+    "criteria",
+    "aiDraftableDocuments",
+    "documents",
+    "userRequiredEvidence",
+    "requiredEvidence",
+    "formatting",
+  ].some((key) => key in unwrapped);
+  if (!recognized) return value;
+
+  const promptSource =
+    unwrapped["extractedPrompts"] ?? unwrapped["applicationPrompts"] ?? unwrapped["prompts"];
+  const extractedPrompts = Array.isArray(promptSource)
+    ? promptSource.flatMap((item) => {
+        const record = asRecord(item);
+        if (!record) return [];
+        const question = text(record["question"]);
+        const evidenceQuote = text(record["evidenceQuote"]);
+        if (!question || !evidenceQuote || evidenceQuote.length < 5) return [];
+        return [
+          {
+            question,
+            evidenceQuote,
+            ...(publicHttpUrl(record["sourceUrl"])
+              ? { sourceUrl: publicHttpUrl(record["sourceUrl"]) }
+              : {}),
+            ...(positiveInteger(record["maxWords"])
+              ? { maxWords: positiveInteger(record["maxWords"]) }
+              : {}),
+            ...(positiveInteger(record["maxCharacters"])
+              ? { maxCharacters: positiveInteger(record["maxCharacters"]) }
+              : {}),
+            ...(positiveInteger(record["maxPages"])
+              ? { maxPages: positiveInteger(record["maxPages"]) }
+              : {}),
+          },
+        ];
+      })
+    : [];
+
+  const criteriaSource = unwrapped["rubricCriteria"] ?? unwrapped["criteria"];
+  const rubricCriteria = Array.isArray(criteriaSource)
+    ? criteriaSource.flatMap((item) => {
+        const record = asRecord(item);
+        if (!record) return [];
+        const criterion = text(record["criterion"]);
+        const evidenceQuote = text(record["evidenceQuote"]);
+        if (!criterion || !evidenceQuote || evidenceQuote.length < 5) return [];
+        return [
+          {
+            criterion,
+            evidenceQuote,
+            ...(publicHttpUrl(record["sourceUrl"])
+              ? { sourceUrl: publicHttpUrl(record["sourceUrl"]) }
+              : {}),
+            ...(weightPercent(record["weightPercent"]) !== undefined
+              ? { weightPercent: weightPercent(record["weightPercent"]) }
+              : {}),
+          },
+        ];
+      })
+    : [];
+
+  const documentSource = unwrapped["aiDraftableDocuments"] ?? unwrapped["documents"];
+  const aiDraftableDocuments = Array.isArray(documentSource)
+    ? documentSource.flatMap((item) => {
+        const record = asRecord(item);
+        if (!record) return [];
+        const type = documentType(record["documentType"]);
+        if (!type) return [];
+        const evidenceQuote = text(record["evidenceQuote"]);
+        return [
+          {
+            documentType: type,
+            requiredHeadings: stringList(record["requiredHeadings"]) ?? [],
+            ...(positiveIntegerRecord(record["wordLimitsPerSection"])
+              ? { wordLimitsPerSection: positiveIntegerRecord(record["wordLimitsPerSection"]) }
+              : {}),
+            ...(positiveIntegerRecord(record["pageLimitsPerSection"])
+              ? { pageLimitsPerSection: positiveIntegerRecord(record["pageLimitsPerSection"]) }
+              : {}),
+            ...(stringList(record["fileFormats"])
+              ? { fileFormats: stringList(record["fileFormats"]) }
+              : {}),
+            ...(evidenceQuote && evidenceQuote.length >= 5 ? { evidenceQuote } : {}),
+            ...(publicHttpUrl(record["sourceUrl"])
+              ? { sourceUrl: publicHttpUrl(record["sourceUrl"]) }
+              : {}),
+          },
+        ];
+      })
+    : [];
+
+  const evidenceSource = unwrapped["userRequiredEvidence"] ?? unwrapped["requiredEvidence"];
+  const userRequiredEvidence = Array.isArray(evidenceSource)
+    ? evidenceSource.flatMap((item, index) => {
+        const record = asRecord(item);
+        if (!record) return [];
+        const name = text(record["name"]);
+        const category = evidenceCategory(record["category"]);
+        if (!name || !category) return [];
+        const evidenceQuote = text(record["evidenceQuote"]);
+        return [
+          {
+            evidenceId: text(record["evidenceId"]) ?? `evidence-${index + 1}`,
+            name,
+            category,
+            isMandatory: record["isMandatory"] === true,
+            reason: text(record["reason"]) ?? name,
+            ...(evidenceQuote && evidenceQuote.length >= 5 ? { evidenceQuote } : {}),
+            ...(publicHttpUrl(record["sourceUrl"])
+              ? { sourceUrl: publicHttpUrl(record["sourceUrl"]) }
+              : {}),
+            autoMatchVaultTag:
+              text(record["autoMatchVaultTag"]) ??
+              name
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/gu, "_")
+                .replace(/^_|_$/gu, ""),
+            ...(stringList(record["fileFormats"])
+              ? { fileFormats: stringList(record["fileFormats"]) }
+              : {}),
+          },
+        ];
+      })
+    : [];
+
+  const formattingRecord = asRecord(unwrapped["formatting"]);
+  const formattingQuote = formattingRecord ? text(formattingRecord["evidenceQuote"]) : null;
+  const formatting = {
+    submissionMedium: formattingRecord
+      ? submissionMedium(formattingRecord["submissionMedium"])
+      : "not_stated",
+    ...(formattingRecord && positiveInteger(formattingRecord["pageLimit"])
+      ? { pageLimit: positiveInteger(formattingRecord["pageLimit"]) }
+      : {}),
+    ...(formattingRecord && positiveInteger(formattingRecord["wordCountLimit"])
+      ? { wordCountLimit: positiveInteger(formattingRecord["wordCountLimit"]) }
+      : {}),
+    ...(formattingRecord && text(formattingRecord["fontFamilyRequired"])
+      ? { fontFamilyRequired: text(formattingRecord["fontFamilyRequired"]) }
+      : {}),
+    ...(formattingQuote && formattingQuote.length >= 5 ? { evidenceQuote: formattingQuote } : {}),
+    ...(formattingRecord && publicHttpUrl(formattingRecord["sourceUrl"])
+      ? { sourceUrl: publicHttpUrl(formattingRecord["sourceUrl"]) }
+      : {}),
+  };
+
+  return {
+    ...unwrapped,
+    grantId: input.grantId,
+    grantTitle: input.grantTitle,
+    ...(publicHttpUrl(unwrapped["guidelinesUrl"])
+      ? { guidelinesUrl: publicHttpUrl(unwrapped["guidelinesUrl"]) }
+      : {}),
+    extractedPrompts,
+    rubricCriteria,
+    formatting,
+    aiDraftableDocuments,
+    userRequiredEvidence,
+    extractionNotes: stringList(unwrapped["extractionNotes"]) ?? [],
+  };
+}
+
 function normalizeEvidenceText(value: string) {
   return value
     .normalize("NFKC")
@@ -189,6 +484,11 @@ export function verifyExtractedRequirements(
   const formatting = formattingValuesVerified
     ? bom.formatting
     : { submissionMedium: "not_stated" as const };
+  const verifiedFormattingHasRequirements =
+    formatting.submissionMedium !== "not_stated" ||
+    formatting.pageLimit !== undefined ||
+    formatting.wordCountLimit !== undefined ||
+    formatting.fontFamilyRequired !== undefined;
   const documents = bom.aiDraftableDocuments.filter((document) => {
     if (!document.evidenceQuote || !quoteIsSupported(document.evidenceQuote, document.sourceUrl)) {
       return false;
@@ -234,10 +534,22 @@ export function verifyExtractedRequirements(
   if (accessLimited && prompts.length === 0 && criteria.length === 0) {
     notes.push("The public source indicates that full instructions require portal access.");
   }
+  const hasActionableFindings =
+    prompts.length > 0 ||
+    criteria.length > 0 ||
+    evidence.length > 0 ||
+    documents.length > 0 ||
+    administrativeRequirements.length > 0 ||
+    verifiedFormattingHasRequirements;
+  if (!hasActionableFindings && verifiedSources.length > 0 && !accessLimited) {
+    notes.push(
+      "The public source was readable, but no exact application prompt or scoring criterion could be verified. Read the funder's official application instructions in the portal.",
+    );
+  }
   const extractionStatus =
     prompts.length > 0 && criteria.length > 0 && rejectedCount === 0 && notes.length === 0
       ? "full"
-      : prompts.length > 0 || criteria.length > 0 || (verifiedSources.length > 0 && !accessLimited)
+      : hasActionableFindings
         ? "partial"
         : "portal_only";
 
@@ -252,6 +564,24 @@ export function verifyExtractedRequirements(
     extractionStatus,
     extractionNotes: notes,
   };
+}
+
+export function requirementChecklistFileName(input: {
+  grantTitle: string;
+  extractionStatus?: GrantRequirementBOM["extractionStatus"];
+}): string {
+  const status =
+    input.extractionStatus === "full"
+      ? "Verified"
+      : input.extractionStatus === "partial"
+        ? "Partially Verified"
+        : "Source Checklist (portal-only)";
+  const title =
+    input.grantTitle
+      .replace(/[^a-z0-9 -]/giu, "")
+      .trim()
+      .slice(0, 80) || "Grant";
+  return `${status} Grant Requirements - ${title}.txt`;
 }
 
 export function portalOnlyRequirements(input: {
@@ -315,7 +645,12 @@ export function parseGrantRequirementResponse(input: {
       "The requirement parser returned invalid JSON; no funder-specific checklist was verified.",
     );
   }
-  const result = grantRequirementBOMSchema.safeParse(parsed);
+  const result = grantRequirementBOMSchema.safeParse(
+    normalizeRequirementShape(parsed, {
+      grantId: input.grantId,
+      grantTitle: input.grantTitle,
+    }),
+  );
   if (!result.success) {
     return portalFallback(
       "The requirement parser returned an unsupported checklist shape; no funder-specific checklist was verified.",
