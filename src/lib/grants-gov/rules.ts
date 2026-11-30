@@ -523,15 +523,42 @@ export function stateNameFromCode(code: string | null | undefined): string {
 export function composeLocation(parts: {
   street?: string | null;
   city?: string | null;
+  county?: string | null;
   stateCode?: string | null;
   postalCode?: string | null;
 }): string {
   const street = (parts.street ?? "").trim();
   const city = (parts.city ?? "").trim();
+  const county = (parts.county ?? "").trim();
   const stateName = stateNameFromCode(parts.stateCode);
   const postalCode = (parts.postalCode ?? "").trim();
-  const cityState = [city, stateName].filter(Boolean).join(", ");
+  const cityState = [city, county, stateName].filter(Boolean).join(", ");
   return [street, cityState].filter(Boolean).join(", ") + (postalCode ? ` ${postalCode}` : "");
+}
+
+/**
+ * Change one or more location parts while keeping everything the edit form does
+ * not show. Settings, onboarding and intake only display street, city, state and
+ * ZIP, so rebuilding the string from those parts would silently drop a county
+ * parsed from the saved address and weaken county matching.
+ */
+export function recomposeLocation(
+  location: string | null | undefined,
+  parts: {
+    street?: string | null;
+    city?: string | null;
+    stateCode?: string | null;
+    postalCode?: string | null;
+  },
+): string {
+  const parsed = parseLocation(location);
+  return composeLocation({
+    street: parts.street ?? parsed.street,
+    city: parts.city ?? parsed.city,
+    county: parsed.county,
+    stateCode: parts.stateCode ?? parsed.stateCode,
+    postalCode: parts.postalCode ?? parsed.postalCode,
+  });
 }
 
 /**

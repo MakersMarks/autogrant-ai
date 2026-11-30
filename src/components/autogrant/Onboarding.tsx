@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { OFFICIAL_SECTORS, sectorName } from "@/lib/grants";
 import { LEGAL_ENTITY_OPTIONS } from "@/lib/legal-entity";
-import { composeLocation, parseLocation, stateCodeFromLocation } from "@/lib/grants-gov/rules";
+import { parseLocation, recomposeLocation, stateCodeFromLocation } from "@/lib/grants-gov/rules";
 
 export type ProfileInput = {
   project_name?: string;
@@ -177,14 +177,11 @@ export function Onboarding({
     setCity(nextCity);
     setStateCode(nextStateCode);
     setP((current) => {
-      const currentPlace = parseLocation(current.location);
       return {
         ...current,
-        location: composeLocation({
-          street: currentPlace.street,
+        location: recomposeLocation(current.location, {
           city: nextCity,
           stateCode: nextStateCode,
-          postalCode: currentPlace.postalCode,
         }),
       };
     });

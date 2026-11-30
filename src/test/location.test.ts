@@ -4,6 +4,7 @@ import {
   evaluateHonestEligibility,
   isOtherCityOnly,
   parseLocation,
+  recomposeLocation,
 } from "@/lib/grants-gov/rules";
 import { grantMatchesLocation } from "@/lib/grants/geography";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
@@ -138,6 +139,36 @@ describe("location parsing", () => {
     expect(parseLocation(location)).toMatchObject({
       street: "123 Main St",
       city: "Davenport",
+      stateCode: "IA",
+      postalCode: "52801",
+    });
+  });
+
+  it("composes a county address and parses it back", () => {
+    const location = composeLocation({
+      city: "Davenport",
+      county: "Scott County",
+      stateCode: "IA",
+    });
+    expect(location).toBe("Davenport, Scott County, Iowa");
+    expect(parseLocation(location)).toMatchObject({
+      city: "Davenport",
+      county: "Scott County",
+      stateCode: "IA",
+    });
+  });
+
+  it("keeps a saved county and ZIP when the visible city or state changes", () => {
+    const saved = "123 Main St, Davenport, Scott County, IA 52801";
+    expect(recomposeLocation(saved, { city: "Bettendorf" })).toBe(
+      "123 Main St, Bettendorf, Scott County, Iowa 52801",
+    );
+    expect(recomposeLocation(saved, { stateCode: "IL" })).toBe(
+      "123 Main St, Davenport, Scott County, Illinois 52801",
+    );
+    expect(parseLocation(recomposeLocation(saved, { city: "Bettendorf" }))).toMatchObject({
+      city: "Bettendorf",
+      county: "Scott County",
       stateCode: "IA",
       postalCode: "52801",
     });
