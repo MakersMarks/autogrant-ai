@@ -101,6 +101,48 @@ Include budget support for personnel and travel.
   });
 });
 
+describe("real-world reading", () => {
+  it("joins a prompt that a PDF wrapped across two lines", () => {
+    const report = extractSectionRequirements(
+      `PROJECT NARRATIVE\nDescribe any unique traditions, practices, menu items, merchandise, or\nservice offerings the business is known for.\n`,
+    );
+    expect(report.prompts[0]?.question).toContain(
+      "merchandise, or service offerings the business is known for.",
+    );
+  });
+
+  it("does not turn the funder's FAQ into drafting tasks", () => {
+    const report = extractSectionRequirements(
+      `Frequently Asked Questions\nWhat is the goal of the Property Investment Grant?\nThe goal of the grant is to improve blighted property.\nHow much funding does the grant provide?\nThe grant covers up to 50% of the total investment.\nHow do I apply for the grant?\nEmail the application to the office.\n`,
+    );
+    expect(report.prompts).toHaveLength(0);
+  });
+
+  it("skips federal paperwork boilerplate and website feedback forms", () => {
+    const report = extractSectionRequirements(
+      `According to the Paperwork Reduction Act of 1995, an agency may not conduct a collection of information unless it displays a valid OMB control number.\nWhat did you like?\nWhat needs to be improved?\nLeave this field blank\n`,
+    );
+    expect(report.prompts).toHaveLength(0);
+  });
+
+  it("captures narrative labels on a portal application form", () => {
+    const report = extractSectionRequirements(
+      `Application Form\nBrief Description of Business:\nPlease list the business's owners, officers, and directors:\nBusiness Name:\n`,
+    );
+    const questions = report.prompts.map((prompt) => prompt.question);
+    expect(questions).toContain("Brief Description of Business:");
+    expect(questions).toContain("Please list the business's owners, officers, and directors:");
+    expect(questions.some((question) => /Business Name/u.test(question))).toBe(false);
+  });
+
+  it("gives a prompt the character limit printed in its portal heading", () => {
+    const report = extractSectionRequirements(
+      `5. ORGANIZATION BACKGROUND* (2,500-character limit, including spaces)\nDescribe your organization's history, mission, and operations.\n`,
+    );
+    expect(report.prompts[0]?.maxCharacters).toBe(2500);
+  });
+});
+
 describe("section page limits", () => {
   it("records the page limit stated for a required section", () => {
     const report = extractSectionRequirements(

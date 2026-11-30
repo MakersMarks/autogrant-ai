@@ -83,9 +83,11 @@ function lineStarts(text: string) {
   return lines;
 }
 
-function looksLikeHeading(value: string) {
+export function looksLikeHeading(value: string) {
   const line = value.trim();
-  if (line.length < 3 || line.length > 110) return false;
+  // Funders write long headings and append the limit to them
+  // ("15. ENGAGEMENT WITH INTENDED COMMUNITY … (2,000-character limit)").
+  if (line.length < 3 || line.length > 160) return false;
   if (!/[A-Za-z]/.test(line)) return false;
   if (/^(?:page|figure|table)\s+\d+/iu.test(line)) return false;
   if (/[.;,:]$/u.test(line) && !/^\d+(?:\.\d+)*[.)]?$/u.test(line)) return false;

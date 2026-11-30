@@ -12,7 +12,7 @@
  * it is no longer the only way prompts and limits are found.
  */
 
-import { splitDocumentSections } from "./document-text";
+import { looksLikeHeading, splitDocumentSections } from "./document-text";
 import { extractLimitStatements } from "./admin-requirements";
 
 export type SectionPrompt = {
@@ -68,9 +68,18 @@ export type SectionRequirementReport = {
 const IMPERATIVE_START =
   /^(?:describe|explain|provide|discuss|identify|outline|list|detail|state|specify|indicate|summarize|summarise|define|articulate|demonstrate|justify|propose|present|address|quantify|estimate|analyze|analyse|assess|document|include|give)\b/iu;
 
-/** Navigation and contact boilerplate is not an application prompt. */
+/** Navigation, page chrome and federal paperwork boilerplate are not prompts. */
 const NOT_A_PROMPT =
-  /\b(?:need help|contact (?:us|the)|for more information|frequently asked|subscribe|newsletter|questions about (?:this|the) (?:notice|opportunity)|webinar|register (?:for|now)|sign in|click here)\b/iu;
+  /\b(?:need help|contact (?:us|the)|for more information|frequently asked|subscribe|newsletter|questions about (?:this|the) (?:notice|opportunity)|webinar|register (?:for|now)|sign in|click here|paperwork reduction|collection of information|omb control|burden (?:estimate|hour)|estimate or any other aspect|what did you like|what needs to be improved|leave this field blank|feedback about the content|this form should only be used|skip to content|troubleshoot|textbox|upload description box)\b/iu;
+
+/**
+ * A funder's own FAQ answers questions about how the program works. Those are
+ * reference facts, not answers the applicant writes, so they never become a
+ * drafting task. Applicant-focused questions ("How will you measure…") are
+ * deliberately not matched here.
+ */
+const PROGRAM_FAQ =
+  /^(?:what (?:is|are) (?:a|an)\b|what is considered (?:a|an)\b|what is the goal of\b|who (?:oversees|administers|is responsible)\b|how much (?:funding|money)\b|how (?:is|are) (?:the )?(?:grant|awards?|funds?|applications?)\b|how (?:can|do i|do we|should i)\b|how do i (?:apply|obtain|get|determine|find)\b|what (?:are|is) the (?:eligibility|deadline|application (?:process|requirements?)|required)\b|what (?:are )?eligible\b|what (?:businesses|business types|organizations?|applicants?|projects?) (?:are|is)\b|when (?:must|will|should) (?:the )?(?:grant )?funds\b|when (?:is|are) the\b|why (?:is|are) (?:a|an|the)\b|do i need to\b|does (?:my|the) (?:project|organization|business|application)\b|can (?:i|we|my)\b|may (?:i|we)\b|where (?:can|do) i\b|what happens (?:if|to|after)\b|what (?:documents|information) (?:do|are)\b|who (?:completes|is required)\b)/iu;
 
 /** "Include budget support for…" is an instruction to the application budget,
  * not a question the applicant writes a narrative answer to. */
@@ -82,7 +91,7 @@ const QUESTION_START =
 
 /** Paperwork instructions that are already handled by the administrative scan. */
 const ADMINISTRATIVE_SIGNAL =
-  /\b(?:submit(?:ted|ting)?|upload(?:ed|ing)?|deadline|due date|apply (?:online|through)|registration|SAM\.gov|grants\.gov|login\.gov|page limit(?:s)? (?:is|are)|font|margin|spacing|word document|pdf format)\b/iu;
+  /\b(?:submit(?:ted|ting)?|upload(?:ed|ing)?|attachment(?:s)?|deadline|due date|apply (?:online|through)|registration|SAM\.gov|grants\.gov|login\.gov|page limit(?:s)? (?:is|are)|font|margin|spacing|word document|pdf format)\b/iu;
 
 const LIMIT_PATTERNS: Array<{
   unit: "words" | "characters" | "pages";
@@ -100,11 +109,12 @@ const LIMIT_PATTERNS: Array<{
   {
     unit: "characters",
     pattern:
-      /\b(?:no more than|maximum(?: of)?|up to|limit(?:ed)? to|not to exceed|within)\s*(\d{1,3}(?:,\d{3})*|\d{2,6})\s*(?:characters?|chars?)\b/iu,
+      /\b(?:no more than|maximum(?: of)?|up to|limit(?:ed)? to|not to exceed|within)\s*(\d{1,3}(?:,\d{3})*|\d{2,6})[-\s]{0,3}(?:characters?|chars?)\b/iu,
   },
   {
+    // Portal headings state it as "(2,500-character limit, including spaces)".
     unit: "characters",
-    pattern: /\b(\d{1,3}(?:,\d{3})*|\d{2,6})\s*(?:characters?|chars?)\b/iu,
+    pattern: /\b(\d{1,3}(?:,\d{3})*|\d{2,6})[-\s]{0,3}(?:characters?|chars?)\b/iu,
   },
   {
     unit: "pages",
@@ -144,18 +154,59 @@ export function findLimitsInText(text: string): Limits {
 }
 
 /** Split into sentences while keeping offsets, so quotes stay verbatim. */
+const CLOSED_LINE = /[.!?:;"”’)]$/u;
+
+/**
+ * A PDF hard-wraps prose at ~85 characters, so a sentence runs across several
+ * physical lines. Grouping those lines before sentence splitting is what keeps
+ * "Describe any unique traditions …" from being stored cut in half.
+ */
+function logicalLines(text: string): Array<{ start: number; end: number }> {
+  const lines: Array<{ start: number; end: number }> = [];
+  let current: { start: number; end: number } | null = null;
+  let offset = 0;
+  for (const line of text.split("\n")) {
+    const start = offset;
+    const end = offset + line.length;
+    offset = end + 1;
+    const trimmed = line.trim();
+    if (!trimmed) {
+      current = null;
+      continue;
+    }
+    // A heading ends the paragraph; it is a label, not the start of a sentence.
+    if (looksLikeHeading(trimmed)) {
+      current = null;
+      continue;
+    }
+    const previous = current as { start: number; end: number } | null;
+    const previousText = previous ? text.slice(previous.start, previous.end).trimEnd() : "";
+    // A wrapped line continues in lowercase. Two capitalised lines in a row are
+    // separate fields ("Describe the leadership team…" / "Describe the systems…").
+    if (previous && !CLOSED_LINE.test(previousText) && /^[a-z]/u.test(trimmed)) {
+      previous.end = end;
+      continue;
+    }
+    current = { start, end };
+    lines.push(current);
+  }
+  return lines;
+}
+
 function sentenceSpans(text: string): Array<{ start: number; end: number; value: string }> {
   const spans: Array<{ start: number; end: number; value: string }> = [];
-  const boundary = /(?:[.!?](?=\s|$)|\n)/gu;
-  let start = 0;
-  for (const match of text.matchAll(boundary)) {
-    const end = (match.index ?? 0) + match[0].length;
-    const value = text.slice(start, end).trim();
-    if (value) spans.push({ start, end, value });
-    start = end;
+  for (const range of logicalLines(text)) {
+    const raw = text.slice(range.start, range.end);
+    let start = 0;
+    for (const match of raw.matchAll(/[.!?](?=\s|$)/gu)) {
+      const end = (match.index ?? 0) + 1;
+      const value = raw.slice(start, end).trim();
+      if (value) spans.push({ start: range.start + start, end: range.start + end, value });
+      start = end;
+    }
+    const tail = raw.slice(start).trim();
+    if (tail) spans.push({ start: range.start + start, end: range.end, value: tail });
   }
-  const tail = text.slice(start).trim();
-  if (tail) spans.push({ start, end: text.length, value: tail });
   return spans;
 }
 
@@ -163,6 +214,7 @@ function cleanPrompt(value: string) {
   return value
     .replace(/^[\s\-–—•*]+/u, "")
     .replace(/^(?:\d{1,2}[.)]|(?:question|prompt|item)\s*\d{1,3}\s*[:.)-])\s*/iu, "")
+    .replace(/(\p{L})-[\s\n]+(\p{Ll})/gu, "$1$2")
     .replace(/\s+/gu, " ")
     .trim();
 }
@@ -171,8 +223,11 @@ function looksLikePrompt(value: string) {
   const sentence = cleanPrompt(value);
   if (sentence.length < 25 || sentence.length > 900) return false;
   if (sentence.split(" ").length < 4) return false;
+  // A fragment left by a page break starts mid-sentence, in lowercase.
+  if (!/^[A-Z0-9“"'(]/u.test(sentence)) return false;
   if (ADMINISTRATIVE_SIGNAL.test(sentence)) return false;
   if (NOT_A_PROMPT.test(sentence)) return false;
+  if (PROGRAM_FAQ.test(sentence)) return false;
   if (BUDGET_ONLY_INSTRUCTION.test(sentence) && !/\?$/u.test(sentence)) return false;
   // Headings and table labels are not prompts.
   if (/^(?:page|table|figure|appendix|attachment|section)\s+\d/iu.test(sentence)) return false;
@@ -239,7 +294,10 @@ const NARRATIVE_HEADING =
 const FILE_FORMAT = /\b(PDF|DOCX?|XLSX?|Excel|Word|CSV|TXT|MP4|MOV)\b/gu;
 
 const CRITERIA_HEADING =
-  /\b(?:criteria|criterion|scoring|scored review|merit review|review and selection|review considerations|review information)\b/iu;
+  /\b(?:criteria|criterion|scoring|scored review|merit review|review and selection|review considerations|review information)\b|\(\s*\d+\s*(?:-|–)?\s*\d*\s*points?\s*\)/iu;
+
+/** "(0-10 points)" marks a rubric row, not a heading the applicant must write. */
+const SCORED_HEADING = /\(\s*\d+\s*(?:-|–)?\s*\d*\s*points?\s*\)/iu;
 
 /** Components funders name by convention, with the document they belong to. */
 const REQUIRED_COMPONENTS: Array<{
@@ -296,10 +354,16 @@ export function extractSectionRequirements(
       omitted.prompts += 1;
       return;
     }
-    const key = cleanPrompt(question).toLowerCase().replace(/\s+/gu, " ").slice(0, 220);
+    const key = cleanPrompt(question)
+      .toLowerCase()
+      .replace(/[:\s]+$/u, "")
+      .replace(/\s+/gu, " ")
+      .slice(0, 220);
     if (!key || seen.has(key)) return;
     seen.add(key);
-    const limits = findLimitsInText(`${question} ${context}`);
+    // The heading above a prompt states the limit for that field, and funders
+    // repeat the same limit in the sentence after the prompt.
+    const limits = findLimitsInText(`${question} ${context} ${section}`);
     prompts.push({
       question: cleanPrompt(question).slice(0, 1900),
       evidenceQuote: quote.slice(0, 980),
@@ -313,21 +377,19 @@ export function extractSectionRequirements(
 
   // Sentences under a review/scoring heading are what reviewers judge, not
   // what the applicant is asked to write, so they belong in the rubric.
-  const headingAt = (offset: number) => {
-    let heading = "Document";
+  const sectionAt = (offset: number) => {
+    let found = { heading: "Document", start: 0 };
     for (const section of sections) {
       if (section.start > offset) break;
-      heading = section.heading;
+      found = section;
     }
-    return heading;
+    return found;
   };
+  const headingAt = (offset: number) => sectionAt(offset).heading;
 
   for (const [index, span] of spans.entries()) {
-    if (!looksLikePrompt(span.value)) continue;
-    // The next sentence usually holds the limit ("… (no more than 500 words).").
-    const next = spans[index + 1]?.value ?? "";
-    const context = `${next} ${span.value}`;
-    const section = headingAt(span.start);
+    const container = sectionAt(span.start);
+    const section = container.heading;
     if (CRITERIA_HEADING.test(section)) {
       const criterion = cleanPrompt(span.value).slice(0, 480);
       const key = criterion.toLowerCase().slice(0, 200);
@@ -344,7 +406,47 @@ export function extractSectionRequirements(
       });
       continue;
     }
-    pushPrompt(span.value, span.value, context, section);
+    if (!looksLikePrompt(span.value)) continue;
+    // The sentence right after a prompt usually holds its limit ("… (no more
+    // than 500 words)"). A blank line means a new paragraph about something
+    // else, so its limits do not transfer. Headings can wrap, so the text from
+    // the heading to the prompt is checked too.
+    const next = spans[index + 1];
+    const adjacent = next !== undefined && !/\n\s*\n/u.test(text.slice(span.end, next.start));
+    // "Project Management Plan must not exceed 3 pages." sitting one paragraph
+    // below the prompt still states that section's limit.
+    const namesSection =
+      section !== "Document" &&
+      (next?.value ?? "").toLowerCase().includes(section.toLowerCase().slice(0, 28));
+    const before = text.slice(container.start, span.start);
+    // Only the section's own heading is searched for limits; text earlier in the
+    // section belongs to other fields and carries their limits.
+    const context = adjacent || namesSection ? (next?.value ?? "") : "";
+    // A one-line label above the prompt ("Project Management Plan") names the
+    // section even when the splitter did not treat it as a heading.
+    const label =
+      section !== "Document"
+        ? section
+        : (before
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .pop() ?? "Document");
+    pushPrompt(span.value, span.value, context, label);
+  }
+
+  // Portal forms ask for narrative answers as labeled fields ending in a colon
+  // ("Brief Description of Business:"). The label is the prompt.
+  const FIELD_LABEL =
+    /^(?:(?:please\s+)?(?:describe|explain|list|summarize|summarise|detail|outline|provide|identify)\b[^.!?]{0,140}|(?:brief\s+)?(?:description|summary|narrative|statement|overview|project (?:description|summary|narrative)|business (?:description|information))\b[^.!?]{0,120}):$/iu;
+  let lineOffset = 0;
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.replace(/\s+/gu, " ").trim();
+    const offset = lineOffset;
+    lineOffset += rawLine.length + 1;
+    if (line.length < 12 || line.length > 170) continue;
+    if (!FIELD_LABEL.test(line)) continue;
+    pushPrompt(line, line, "", headingAt(offset));
   }
 
   // Section headings are also requirements: the funder names the headings it wants.
@@ -353,6 +455,13 @@ export function extractSectionRequirements(
   for (const section of sections) {
     sectionsScanned += 1;
     if (!NARRATIVE_HEADING.test(section.heading)) continue;
+    if (SCORED_HEADING.test(section.heading)) continue;
+    // A table-of-contents line is "seen" as a heading whose body is the same
+    // text over again. It names a page, not a required section.
+    const body = section.text.trim();
+    if (body === section.heading.trim()) continue;
+    if (body.replace(section.heading, "").trim().length < 10 && /table of contents/iu.test(body))
+      continue;
     const type = documentTypeFor(section.heading);
     const heading = section.heading.trim().slice(0, 200);
     if (!heading) continue;
