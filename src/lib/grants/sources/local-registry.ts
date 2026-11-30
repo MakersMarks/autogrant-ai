@@ -16,7 +16,11 @@ export const localRegistry: UnifiedGrant[] = [
     costSharingRequired: false,
     eligibleEntityTypes: ["for_profit", "nonprofit_501c3", "individual"],
     demographicSetAsides: [],
-    geographicScope: { level: "local_county", allowedStates: ["TN"] },
+    geographicScope: {
+      level: "local_county",
+      allowedStates: ["TN"],
+      allowedCities: ["Nashville"],
+    },
     applicationMethod: "online_portal",
     directApplyUrl: "https://www.metroartsnashville.com/grants",
     isFreeToApply: true,
@@ -37,7 +41,11 @@ export const localRegistry: UnifiedGrant[] = [
     costSharingRequired: false,
     eligibleEntityTypes: ["for_profit"],
     demographicSetAsides: [],
-    geographicScope: { level: "local_county", allowedStates: ["TN"] },
+    geographicScope: {
+      level: "local_county",
+      allowedStates: ["TN"],
+      allowedCities: ["Nashville"],
+    },
     applicationMethod: "online_portal",
     directApplyUrl:
       "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
@@ -60,7 +68,12 @@ export const localRegistry: UnifiedGrant[] = [
     costSharingRequired: false,
     eligibleEntityTypes: ["for_profit"],
     demographicSetAsides: [],
-    geographicScope: { level: "local_county", allowedStates: ["IA"] },
+    geographicScope: {
+      level: "local_county",
+      allowedStates: ["IA"],
+      allowedCities: ["Jefferson"],
+      allowedCounties: ["Greene County"],
+    },
     applicationMethod: "online_portal",
     directApplyUrl:
       "https://grantedai.com/grants/small-business-community-grant-program-greene-county-greene-county-development-corporation-gc-66d6a6c8",

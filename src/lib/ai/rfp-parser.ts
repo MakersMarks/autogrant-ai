@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { documentTypes, isRestrictedDocumentRequest } from "./proposal-policy";
 
 export const administrativeRequirementSchema = z.object({
   id: z.string().min(1).max(200),
@@ -73,6 +74,7 @@ export const grantRequirementBOMSchema = z.object({
     pageLimit: z.number().int().positive().optional(),
     wordCountLimit: z.number().int().positive().optional(),
     fontFamilyRequired: z.string().min(1).max(100).optional(),
+    fontSizePoints: z.number().int().min(8).max(14).optional(),
     submissionMedium: z.enum(["pdf_upload", "portal_text_fields", "hard_copy_mail", "not_stated"]),
     evidenceQuote: z.string().trim().min(5).max(1000).optional(),
     sourceUrl: z.string().url().max(2048).optional(),
@@ -80,6 +82,7 @@ export const grantRequirementBOMSchema = z.object({
   aiDraftableDocuments: z
     .array(
       z.object({
+        documentTitle: z.string().trim().min(1).max(200).optional(),
         documentType: z.enum([
           "executive_summary",
           "institutional",
@@ -96,6 +99,20 @@ export const grantRequirementBOMSchema = z.object({
           "commercialization_roadmap",
           "financial_projections",
           "video_pitch_script",
+          "cover_letter",
+          "project_abstract",
+          "statement_of_need",
+          "scope_of_work",
+          "logic_model",
+          "evaluation_plan",
+          "sustainability_plan",
+          "risk_management_plan",
+          "timeline_workplan",
+          "key_personnel",
+          "organizational_capacity",
+          "letter_of_support_template",
+          "dissemination_plan",
+          "funder_requested",
         ]),
         requiredHeadings: z.array(z.string().min(1).max(300)).max(30),
         wordLimitsPerSection: z.record(z.string(), z.number().int().positive()).optional(),
@@ -132,7 +149,13 @@ type RequirementDocumentType = GrantRequirementBOM["aiDraftableDocuments"][numbe
 type EvidenceCategory = GrantRequirementBOM["userRequiredEvidence"][number]["category"];
 type SubmissionMedium = GrantRequirementBOM["formatting"]["submissionMedium"];
 
+// Derive aliases from the canonical catalog so a newly added document type can
+// never be silently dropped when a solicitation names it.
 const DOCUMENT_TYPES: Record<string, RequirementDocumentType> = {
+  ...(Object.fromEntries(documentTypes.map((type) => [type.replace(/_/gu, ""), type])) as Record<
+    string,
+    RequirementDocumentType
+  >),
   executivesummary: "executive_summary",
   summary: "executive_summary",
   institutional: "institutional",
@@ -181,6 +204,12 @@ function text(value: unknown): string | null {
 function positiveInteger(value: unknown): number | undefined {
   const parsed = typeof value === "string" ? Number(value.trim()) : value;
   return typeof parsed === "number" && Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function fontSizePoints(value: unknown): number | undefined {
+  const match = /\b(\d{1,2})(?:\s*(?:pt|point))?\b/iu.exec(String(value ?? ""));
+  const parsed = match ? Number(match[1]) : NaN;
+  return Number.isInteger(parsed) && parsed >= 8 && parsed <= 14 ? parsed : undefined;
 }
 
 function weightPercent(value: unknown): number | undefined {
@@ -327,12 +356,19 @@ function normalizeRequirementShape(
     ? documentSource.flatMap((item) => {
         const record = asRecord(item);
         if (!record) return [];
-        const type = documentType(record["documentType"]);
+        const rawType = text(record["documentType"]);
+        const type =
+          documentType(rawType) ??
+          (rawType && !isRestrictedDocumentRequest(rawType) ? "funder_requested" : undefined);
         if (!type) return [];
+        const documentTitle =
+          text(record["documentTitle"]) ??
+          (type === "funder_requested" ? (rawType ?? undefined) : undefined);
         const evidenceQuote = text(record["evidenceQuote"]);
         return [
           {
             documentType: type,
+            ...(documentTitle ? { documentTitle } : {}),
             requiredHeadings: stringList(record["requiredHeadings"]) ?? [],
             ...(positiveIntegerRecord(record["wordLimitsPerSection"])
               ? { wordLimitsPerSection: positiveIntegerRecord(record["wordLimitsPerSection"]) }
@@ -401,6 +437,9 @@ function normalizeRequirementShape(
     ...(formattingRecord && text(formattingRecord["fontFamilyRequired"])
       ? { fontFamilyRequired: text(formattingRecord["fontFamilyRequired"]) }
       : {}),
+    ...(formattingRecord && fontSizePoints(formattingRecord["fontSizePoints"])
+      ? { fontSizePoints: fontSizePoints(formattingRecord["fontSizePoints"]) }
+      : {}),
     ...(formattingQuote && formattingQuote.length >= 5 ? { evidenceQuote: formattingQuote } : {}),
     ...(formattingRecord && publicHttpUrl(formattingRecord["sourceUrl"])
       ? { sourceUrl: publicHttpUrl(formattingRecord["sourceUrl"]) }
@@ -462,7 +501,8 @@ export function verifyExtractedRequirements(
     bom.formatting.submissionMedium !== "not_stated" ||
     bom.formatting.pageLimit !== undefined ||
     bom.formatting.wordCountLimit !== undefined ||
-    bom.formatting.fontFamilyRequired !== undefined;
+    bom.formatting.fontFamilyRequired !== undefined ||
+    bom.formatting.fontSizePoints !== undefined;
   const formattingQuote = bom.formatting.evidenceQuote;
   const formattingValuesVerified =
     formattingQuote !== undefined &&
@@ -475,6 +515,8 @@ export function verifyExtractedRequirements(
       normalizeEvidenceText(formattingQuote).includes(
         normalizeEvidenceText(bom.formatting.fontFamilyRequired),
       )) &&
+    (bom.formatting.fontSizePoints === undefined ||
+      normalizeEvidenceText(formattingQuote).includes(String(bom.formatting.fontSizePoints))) &&
     (bom.formatting.submissionMedium === "not_stated" ||
       (bom.formatting.submissionMedium === "pdf_upload" && /pdf|upload/iu.test(formattingQuote)) ||
       (bom.formatting.submissionMedium === "portal_text_fields" &&
@@ -488,7 +530,8 @@ export function verifyExtractedRequirements(
     formatting.submissionMedium !== "not_stated" ||
     formatting.pageLimit !== undefined ||
     formatting.wordCountLimit !== undefined ||
-    formatting.fontFamilyRequired !== undefined;
+    formatting.fontFamilyRequired !== undefined ||
+    formatting.fontSizePoints !== undefined;
   const documents = bom.aiDraftableDocuments.filter((document) => {
     if (!document.evidenceQuote || !quoteIsSupported(document.evidenceQuote, document.sourceUrl)) {
       return false;
@@ -718,7 +761,7 @@ export function mergeRequirementBOMs(input: {
   const aiDraftableDocuments = uniqueBy(
     parts.flatMap((part) => part.aiDraftableDocuments),
     (item) =>
-      `${item.documentType}|${item.requiredHeadings.map(normalizeMergeKey).sort().join("|")}`,
+      `${item.documentType}|${item.documentTitle ?? ""}|${item.requiredHeadings.map(normalizeMergeKey).sort().join("|")}`,
   );
   const userRequiredEvidence = uniqueBy(
     parts.flatMap((part) => part.userRequiredEvidence),
@@ -758,6 +801,13 @@ export function mergeRequirementBOMs(input: {
       parts.map((part) => part.formatting.fontFamilyRequired).filter((v): v is string => !!v),
     ),
   ];
+  const fontSizes = [
+    ...new Set(
+      parts
+        .map((part) => part.formatting.fontSizePoints)
+        .filter((v): v is number => v !== undefined),
+    ),
+  ];
   const mediums = [
     ...new Set(
       parts
@@ -769,6 +819,7 @@ export function mergeRequirementBOMs(input: {
     (part.formatting.pageLimit !== undefined ? 1 : 0) +
     (part.formatting.wordCountLimit !== undefined ? 1 : 0) +
     (part.formatting.fontFamilyRequired !== undefined ? 1 : 0) +
+    (part.formatting.fontSizePoints !== undefined ? 1 : 0) +
     (part.formatting.submissionMedium !== "not_stated" ? 1 : 0);
   const formattingSource = [...parts].sort((a, b) => formattingScore(b) - formattingScore(a))[0];
   const formatting: GrantRequirementBOM["formatting"] = {
@@ -776,6 +827,7 @@ export function mergeRequirementBOMs(input: {
     ...(pageLimits.length ? { pageLimit: pageLimits[0] } : {}),
     ...(wordLimits.length ? { wordCountLimit: wordLimits[0] } : {}),
     ...(fonts.length ? { fontFamilyRequired: fonts[0] } : {}),
+    ...(fontSizes.length ? { fontSizePoints: fontSizes[0] } : {}),
   };
   // Only keep a quote when that same section supplied every merged value, so
   // the checklist never shows a limit next to a quote that does not support it.
@@ -787,6 +839,8 @@ export function mergeRequirementBOMs(input: {
       formattingSource.formatting.wordCountLimit === formatting.wordCountLimit) &&
     (formatting.fontFamilyRequired === undefined ||
       formattingSource.formatting.fontFamilyRequired === formatting.fontFamilyRequired) &&
+    (formatting.fontSizePoints === undefined ||
+      formattingSource.formatting.fontSizePoints === formatting.fontSizePoints) &&
     (formatting.submissionMedium === "not_stated" ||
       formattingSource.formatting.submissionMedium === formatting.submissionMedium);
   if (quoteCoversMergedFormatting && formattingSource?.formatting.evidenceQuote) {

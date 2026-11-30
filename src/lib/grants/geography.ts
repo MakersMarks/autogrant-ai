@@ -1,4 +1,11 @@
 import type { UnifiedGrant } from "@/lib/grants";
+import {
+  normalizePlaceName,
+  parseLocation,
+  stateCodeFromLocation,
+  stateFromLocation,
+  type ParsedLocation,
+} from "@/lib/grants-gov/rules";
 
 /**
  * Corporate and foundation directories are not covered by the state/local
@@ -12,7 +19,66 @@ export function grantMatchesState(
 ): boolean {
   const allowed = grant.geographicScope.allowedStates;
   if (!allowed?.length) return true;
-  const state = stateCode.trim().toUpperCase();
+  const state = (stateCodeFromLocation(stateCode) || stateCode.trim()).toUpperCase();
   if (!state) return true;
-  return allowed.includes(state);
+  const stateName = stateFromLocation(stateCode)?.toLowerCase() ?? "";
+  return allowed.some((value) => {
+    const normalized = value.trim();
+    return (
+      normalized.toUpperCase() === state || (!!stateName && normalized.toLowerCase() === stateName)
+    );
+  });
+}
+
+function placeMatches(allowed: readonly string[], value: string): boolean {
+  const normalizedValue = normalizePlaceName(value);
+  if (!normalizedValue) return false;
+  return allowed.some((candidate) => {
+    const normalized = normalizePlaceName(candidate);
+    // Compare whole place names, not substrings: "York" must not match "New York".
+    return (
+      normalized === normalizedValue ||
+      normalized.startsWith(`${normalizedValue} `) ||
+      normalizedValue.startsWith(`${normalized} `)
+    );
+  });
+}
+
+/**
+ * Full location check for the grant feed: state first, then municipal/county
+ * restrictions declared by the program. Unknown city/county never disqualifies
+ * a grant; a known mismatch does.
+ */
+export function grantMatchesLocation(
+  grant: Pick<UnifiedGrant, "geographicScope">,
+  location: string | ParsedLocation | null | undefined,
+): boolean {
+  const parsed =
+    typeof location === "object" && location !== null ? location : parseLocation(location);
+  const scope = grant.geographicScope;
+  const allowedStates = scope.allowedStates ?? [];
+  if (allowedStates.length && parsed.stateCode) {
+    const national = allowedStates.some((state) =>
+      ["ALL", "US", "NATIONAL"].includes(state.trim().toUpperCase()),
+    );
+    if (!national && !grantMatchesState(grant, parsed.stateCode)) return false;
+  }
+
+  const allowedCities = scope.allowedCities ?? [];
+  const allowedCounties = scope.allowedCounties ?? [];
+  const cityKnown = Boolean(parsed.city);
+  const countyKnown = Boolean(parsed.county);
+  const cityOk = !allowedCities.length || (cityKnown && placeMatches(allowedCities, parsed.city));
+  const countyOk =
+    !allowedCounties.length || (countyKnown && placeMatches(allowedCounties, parsed.county));
+
+  if (allowedCities.length && allowedCounties.length) {
+    // A city or county match is enough. Only hide when both parts are known and
+    // both rule the applicant out; an unknown part could still qualify.
+    if (cityKnown && countyKnown && !cityOk && !countyOk) return false;
+    return true;
+  }
+  if (allowedCities.length) return !cityKnown || cityOk;
+  if (allowedCounties.length) return !countyKnown || countyOk;
+  return true;
 }

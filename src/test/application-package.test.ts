@@ -13,6 +13,20 @@ describe("application package export", () => {
         amount: "Check current cycle",
         portalUrl: "https://example.gov/apply",
         guidelinesUrl: "https://example.gov/nofo",
+        applicant: {
+          name: "Makers Marks LLC",
+          projectName: "AutoGrant",
+          email: "founder@example.com",
+          phone: "555-555-5555",
+          entityType: "Sole Proprietor",
+          industry: "Software",
+          sector: "ST - Science & Technology (SBIR/STTR)",
+          lifecycleStage: "Idea / Pre-Launch",
+          location: "123 Main St, Davenport, Scott County, IA 52801",
+          fundingGoal: "10000",
+          fundingPurpose: "Equipment",
+          demographics: ["Veteran-Owned"],
+        },
         documents: [
           {
             fileName: "Need Narrative.txt",
@@ -96,6 +110,28 @@ describe("application package export", () => {
     expect(strFromU8(archive["submission-checklist.txt"]!)).toContain("https://example.gov/nofo");
     expect(strFromU8(archive["README.txt"]!)).toContain("not official SF-424/SF-424A forms");
     expect(Array.from(archive["vault/1-EIN verification.pdf"]!)).toEqual([0x25, 0x50, 0x44, 0x46]);
+
+    const profile = strFromU8(archive["applicant-profile.txt"]!);
+    expect(profile).toContain("City: Davenport");
+    expect(profile).toContain("State: Iowa");
+    expect(profile).toContain("ZIP: 52801");
+    expect(profile).toContain("County/parish/borough: Scott County");
+    expect(profile).toContain("Funding purpose: Equipment");
+    expect(profile).toContain("Veteran-Owned");
+
+    expect(strFromU8(archive["submission-checklist.txt"]!)).toContain(
+      "Applicant: Makers Marks LLC",
+    );
+    expect(strFromU8(archive["submission-checklist.txt"]!)).toContain(
+      "Location: 123 Main St, Davenport, Scott County, IA 52801",
+    );
+
+    const cover = strFromU8(archive["cover/cover-page.pdf"]!);
+    expect(cover).toContain("%PDF-1.4");
+    expect(cover).toContain("Davenport");
+    expect(cover).toContain("Iowa");
+    expect(cover).toContain("AutoGrant");
+    expect(strFromU8(archive["cover/cover-page.txt"]!)).toContain("Package Contents");
   });
 
   it("creates a readable, paginated PDF and reports unsupported glyphs rather than dropping them", async () => {
@@ -105,7 +141,10 @@ describe("application package export", () => {
     });
     const pdf = strFromU8(bytes);
     expect(pdf).toContain("%PDF-1.4");
-    expect(pdf).toContain("/Count 2");
+    expect(pdf).toMatch(/\/Count [2-9]/);
+    expect(pdf).toContain("/BaseFont /Times-Roman");
+    expect(pdf).toContain("1 0 0 1 72 720 Tm");
+    expect(pdf).toContain("Page 1 of");
     expect(pdf).toContain("%%EOF");
     expect(await extractDocumentText(bytes, "application/pdf")).toContain("Founder’s story");
 
@@ -115,6 +154,28 @@ describe("application package export", () => {
         sections: [{ title: "Need", body: "Unsupported emoji 🚀" }],
       }),
     ).toThrow(/does not support the character/);
+  });
+
+  it("uses the solicitation's required font in both the PDF and DOCX", () => {
+    const archive = unzipSync(
+      buildApplicationPackage({
+        grantTitle: "Arial Grant",
+        funder: "Example Funder",
+        amount: "$1,000",
+        documents: [
+          {
+            fileName: "Need Narrative.txt",
+            sections: [{ title: "Project Need", body: "A community needs this project." }],
+          },
+        ],
+        formatting: { fontFamily: "helvetica", fontSize: 12 },
+      }),
+    );
+    const docx = unzipSync(archive["narratives/Need Narrative.docx"]!);
+    const docxXml = strFromU8(docx["word/document.xml"]!);
+    expect(docxXml).toContain("Arial");
+    expect(docxXml).toContain('w:sz w:val="24"');
+    expect(strFromU8(archive["narratives/Need Narrative.pdf"]!)).toContain("/BaseFont /Helvetica");
   });
 
   it("exports federal budget categories and neutralizes spreadsheet formula cells", () => {

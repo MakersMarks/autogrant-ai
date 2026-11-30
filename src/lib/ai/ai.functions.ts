@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateCopilotWithTools, generateWithGemini } from "./ai.server";
 import { AUTOGRANT_PROJECT_MEMORY } from "./project-memory";
 import { sectorName } from "@/lib/grants";
-import { stateFromLocation } from "@/lib/grants-gov/rules";
+import { parseLocation, stateFromLocation } from "@/lib/grants-gov/rules";
 import { getSiteGrantDetails, searchSiteGrantListings } from "@/lib/grants-gov/grants.functions";
 import {
   programGuidanceForProgram,
@@ -67,6 +67,14 @@ const grantSchema = z.object({
 });
 
 type ApplicantProfile = Tables<"profiles">;
+/** The saved profile plus fields derived from its free-text location. */
+type ApplicantProfileContext = ApplicantProfile & {
+  city?: string;
+  state?: string;
+  state_code?: string;
+  postal_code?: string;
+  county?: string;
+};
 type VaultEvidence = {
   documentId: string;
   name: string;
@@ -81,21 +89,21 @@ async function loadEvidence(
     import("@/integrations/supabase/types").Database
   >,
   userId: string,
-): Promise<{ profile: ApplicantProfile; evidence: VaultEvidence }>;
+): Promise<{ profile: ApplicantProfileContext; evidence: VaultEvidence }>;
 async function loadEvidence(
   supabase: import("@supabase/supabase-js").SupabaseClient<
     import("@/integrations/supabase/types").Database
   >,
   userId: string,
   allowMissingProfile: true,
-): Promise<{ profile: ApplicantProfile | null; evidence: VaultEvidence }>;
+): Promise<{ profile: ApplicantProfileContext | null; evidence: VaultEvidence }>;
 async function loadEvidence(
   supabase: import("@supabase/supabase-js").SupabaseClient<
     import("@/integrations/supabase/types").Database
   >,
   userId: string,
   allowMissingProfile = false,
-): Promise<{ profile: ApplicantProfile | null; evidence: VaultEvidence }> {
+): Promise<{ profile: ApplicantProfileContext | null; evidence: VaultEvidence }> {
   const [{ data: profile, error: profileError }, { data: docs, error: docsError }] =
     await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
@@ -135,8 +143,24 @@ async function loadEvidence(
     throw new Error(
       "Your Vault exceeds the drafting context capacity. Reduce document size before drafting; no evidence was silently omitted.",
     );
+  const parsedLocation = parseLocation(profile?.location);
   return {
-    profile: profile ? { ...profile, location: stateFromLocation(profile.location) ?? "" } : null,
+    // Keep the full saved location and add parsed parts. Earlier versions
+    // replaced the whole address with the state name, which silently dropped
+    // the city and ZIP from grant matching and every generated document.
+    profile: profile
+      ? {
+          ...profile,
+          // Prompts and drafts receive City, State and ZIP only; a street address
+          // is not needed for eligibility and stays out of model context.
+          ...(parsedLocation.display ? { location: parsedLocation.display } : {}),
+          ...(parsedLocation.city ? { city: parsedLocation.city } : {}),
+          ...(parsedLocation.stateName ? { state: parsedLocation.stateName } : {}),
+          ...(parsedLocation.stateCode ? { state_code: parsedLocation.stateCode } : {}),
+          ...(parsedLocation.postalCode ? { postal_code: parsedLocation.postalCode } : {}),
+          ...(parsedLocation.county ? { county: parsedLocation.county } : {}),
+        }
+      : null,
     evidence,
   };
 }
@@ -402,6 +426,7 @@ export const copilotChat = createServerFn({ method: "POST" })
             ...(agency === undefined ? {} : { agency }),
             ...(category === undefined ? {} : { category }),
             ...(state === null ? {} : { state }),
+            ...(profile?.location ? { location: profile.location } : {}),
             ...(profile?.lifecycle_stage === undefined
               ? {}
               : { lifecycleStage: profile.lifecycle_stage }),
@@ -1451,6 +1476,7 @@ async function extractGrantRequirements(input: {
               pageLimit: "optional positive integer",
               wordCountLimit: "optional positive integer",
               fontFamilyRequired: "optional",
+              fontSizePoints: "optional explicit point size between 8 and 14",
               evidenceQuote: "verbatim quote supporting any non-default formatting requirements",
               sourceUrl: "URL containing the quote",
             },
@@ -1848,6 +1874,8 @@ const documentRequestSchema = grantSchema.extend({
   type: z.enum(documentTypes),
   applicationId: z.string().uuid().optional(),
   requirements: grantRequirementBOMSchema.optional(),
+  /** Deterministic budget worksheet narrative, so the AI can defend every line. */
+  budgetJustificationText: z.string().max(30_000).optional(),
 });
 
 export const generateGrantDocument = createServerFn({ method: "POST" })
@@ -1855,13 +1883,27 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
   .inputValidator((input) => documentRequestSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { profile, evidence } = await loadEvidence(context.supabase, context.userId);
-    const { type, applicationId, ...grant } = data;
+    const { type, applicationId, budgetJustificationText, ...grant } = data;
+    const grantContext = {
+      ...grant,
+      ...(budgetJustificationText ? { budgetJustificationText } : {}),
+    };
     const requirementTypes: string[] = [type];
     if (type === "institutional") requirementTypes.push("project_narrative");
     if (type === "portal_answers") requirementTypes.push("short_answers");
     const requirementDocument = grant.requirements?.aiDraftableDocuments.find((document) =>
       requirementTypes.includes(document.documentType),
     );
+    if (
+      type === "funder_requested" &&
+      isRestrictedDocumentRequest(
+        [grant.title, ...(requirementDocument?.requiredHeadings ?? [])].join("\n"),
+      )
+    ) {
+      throw new Error(
+        "That request is for a binding, certification, or signature document. AutoGrant drafts narrative and narrative-adjacent documents only; complete the official form or agreement yourself.",
+      );
+    }
     const requiredSections = requirementDocument?.requiredHeadings.map((title) => {
       const maxWords = requirementDocument.wordLimitsPerSection?.[title];
       const maxPages = requirementDocument.pageLimitsPerSection?.[title];
@@ -1883,7 +1925,7 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
         industry: profile.industry || sectorName(profile.sector_code),
       },
       evidence,
-      grant,
+      grantContext,
       voiceDirective(profile.voice_profile, intakeText),
       requiredSections,
       winnerResearchForProgram(grant.grantId ?? ""),
@@ -1902,7 +1944,12 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
       .upload(path, bytes, { contentType: "text/plain" });
     if (uploadError)
       throw new Error("Document generated but could not be saved in your private Vault.");
-    const fileName = documentFileName(type, profile.project_name, grant.title);
+    const fileName = documentFileName(
+      type,
+      profile.project_name,
+      grant.title,
+      requirementDocument?.documentTitle,
+    );
     const { data: document, error } = await context.supabase
       .from("vault_documents")
       .insert({

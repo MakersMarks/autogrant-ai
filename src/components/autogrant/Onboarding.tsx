@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { OFFICIAL_SECTORS, sectorName } from "@/lib/grants";
 import { LEGAL_ENTITY_OPTIONS } from "@/lib/legal-entity";
-import { stateCodeFromLocation } from "@/lib/grants-gov/rules";
+import { composeLocation, parseLocation, stateCodeFromLocation } from "@/lib/grants-gov/rules";
 
 export type ProfileInput = {
   project_name?: string;
@@ -68,6 +68,11 @@ export const US_STATE_OPTIONS = [
   ["WI", "Wisconsin"],
   ["WY", "Wyoming"],
   ["DC", "District of Columbia"],
+  ["PR", "Puerto Rico"],
+  ["GU", "Guam"],
+  ["AS", "American Samoa"],
+  ["MP", "Northern Mariana Islands"],
+  ["VI", "U.S. Virgin Islands"],
 ] as const;
 
 export const DEMOGRAPHIC_OPTIONS = [
@@ -136,10 +141,11 @@ export function Onboarding({
     funding_purpose: initial.funding_purpose ?? "",
     voice_sample: initial.voice_sample ?? "",
   });
-  const [city, setCity] = useState(
-    initial.location.includes(",") ? initial.location.split(",")[0]!.trim() : "",
+  const initialPlace = parseLocation(initial.location);
+  const [city, setCity] = useState(initialPlace.city);
+  const [stateCode, setStateCode] = useState(
+    initialPlace.stateCode || stateCodeFromLocation(initial.location),
   );
-  const [stateCode, setStateCode] = useState(stateCodeFromLocation(initial.location));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [qualifierCard, setQualifierCard] = useState(0);
@@ -170,11 +176,18 @@ export function Onboarding({
   const updateLocation = (nextCity: string, nextStateCode: string) => {
     setCity(nextCity);
     setStateCode(nextStateCode);
-    const stateName = US_STATE_OPTIONS.find(([code]) => code === nextStateCode)?.[1] ?? "";
-    setP((current) => ({
-      ...current,
-      location: [nextCity.trim(), stateName].filter(Boolean).join(", "),
-    }));
+    setP((current) => {
+      const currentPlace = parseLocation(current.location);
+      return {
+        ...current,
+        location: composeLocation({
+          street: currentPlace.street,
+          city: nextCity,
+          stateCode: nextStateCode,
+          postalCode: currentPlace.postalCode,
+        }),
+      };
+    });
   };
   const toggleDemographicTag = (option: string) => {
     const alias =
@@ -255,19 +268,23 @@ export function Onboarding({
               </button>
             );
           })}
+          <p className="text-xs text-muted-foreground">
+            City and state decide which state, county and municipal programs you match, and they
+            anchor the local need and applicant cover page in every drafted document.
+          </p>
           <label className="block space-y-1 text-xs text-muted-foreground">
-            City
+            City <span className="text-destructive">*</span>
             <input
               aria-label="City"
               value={city}
               maxLength={100}
               onChange={(e) => updateLocation(e.target.value, stateCode)}
-              placeholder="City"
+              placeholder="e.g. Davenport"
               className="w-full p-3 rounded-xl border border-border bg-background text-foreground"
             />
           </label>
           <label className="block space-y-1 text-xs text-muted-foreground">
-            US State
+            State <span className="text-destructive">*</span>
             <select
               aria-label="US State"
               value={stateCode}
@@ -515,7 +532,11 @@ export function Onboarding({
                 <strong>Lifecycle:</strong> {p.lifecycle_stage || "Not specified"}
               </p>
               <p>
-                <strong>Location:</strong> {p.location || "Not specified"}
+                <strong>City:</strong> {city || "Not specified"}
+              </p>
+              <p>
+                <strong>State:</strong>{" "}
+                {US_STATE_OPTIONS.find(([code]) => code === stateCode)?.[1] || "Not specified"}
               </p>
               <p>
                 <strong>Capital Need:</strong> {p.funding_purpose || "Not specified"}
@@ -541,6 +562,12 @@ export function Onboarding({
             disabled={saving}
             onClick={async () => {
               if (step < 5) return setStep(step + 1);
+              if (!city.trim() || !stateCode) {
+                setSaveError(
+                  "Add your city and state so grant matching and drafted documents can use your location.",
+                );
+                return;
+              }
               setSaving(true);
               setSaveError("");
               try {

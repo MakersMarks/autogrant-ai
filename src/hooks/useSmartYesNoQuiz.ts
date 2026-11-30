@@ -10,6 +10,7 @@ import { getMultiPoolRegistry } from "@/lib/grants-gov/grants.functions";
 import {
   demographicRequirementMatches,
   evaluateHonestEligibility,
+  parseLocation,
   stateCodeFromLocation,
 } from "@/lib/grants-gov/rules";
 import { standardizedDemographicTags } from "@/lib/grants-gov/scoring";
@@ -20,6 +21,11 @@ type SiteGrantRow = {
   id: string;
   states?: string[] | null;
   eligible_states?: string[] | null;
+  geographic_scope?: {
+    allowedStates?: string[];
+    allowedCities?: string[];
+    allowedCounties?: string[];
+  } | null;
   eligible_entity_types?: string[] | null;
   min_months_in_business?: number | null;
   stage_tags?: string[] | null;
@@ -44,6 +50,8 @@ type MatchCountGrant = {
   directoryOnly?: boolean | null;
   states?: readonly string[] | null;
   eligibleStates?: readonly string[] | null;
+  cities?: readonly string[] | null;
+  counties?: readonly string[] | null;
   eligibleEntityTypes?: readonly string[] | null;
   minMonthsInBusiness?: number | null;
   stageTags?: readonly string[] | null;
@@ -56,6 +64,8 @@ function matchesSmartMatchProfile(
   grant: MatchCountGrant,
   profile: {
     state: string;
+    city?: string;
+    county?: string;
     lifecycleStage: string;
     entityType: string;
     demographics: readonly string[];
@@ -78,6 +88,8 @@ function matchesSmartMatchProfile(
       ...(grant.status === undefined ? {} : { status: grant.status }),
       ...(grant.directoryOnly === undefined ? {} : { directory_only: grant.directoryOnly }),
       ...(states === undefined ? {} : { states }),
+      ...(grant.cities === undefined ? {} : { cities: grant.cities }),
+      ...(grant.counties === undefined ? {} : { counties: grant.counties }),
       ...(grant.eligibleEntityTypes === undefined
         ? {}
         : { eligible_entity_types: grant.eligibleEntityTypes }),
@@ -92,6 +104,8 @@ function matchesSmartMatchProfile(
     },
     {
       state: profile.state,
+      ...(profile.city ? { city: profile.city } : {}),
+      ...(profile.county ? { county: profile.county } : {}),
       lifecycle_stage: profile.lifecycleStage,
       entity_type: profile.entityType,
       demographic_tags: profileDemographicTags,
@@ -114,6 +128,7 @@ export function applyDemographicAnswer(
 async function loadMatchCount(
   demographics: readonly string[],
   state: string,
+  location: string,
   lifecycleStage: string,
   entityType: string,
 ): Promise<number> {
@@ -121,13 +136,21 @@ async function loadMatchCount(
     customTables
       .from("site_grants")
       .select(
-        "id, states, eligible_states, eligible_entity_types, min_months_in_business, stage_tags, demographic_tags, demographic_set_asides, requires_strict_demographic, directory_only, status",
+        "id, states, eligible_states, geographic_scope, eligible_entity_types, min_months_in_business, stage_tags, demographic_tags, demographic_set_asides, requires_strict_demographic, directory_only, status",
       ),
-    getMultiPoolRegistry({ data: { state, lifecycleStage } }),
+    getMultiPoolRegistry({ data: { state, location, lifecycleStage } }),
   ]);
   if (siteGrantResult.error) throw new Error(siteGrantResult.error.message);
 
-  const profile = { state, lifecycleStage, entityType, demographics };
+  const place = parseLocation(location);
+  const profile = {
+    state,
+    ...(place.city ? { city: place.city } : {}),
+    ...(place.county ? { county: place.county } : {}),
+    lifecycleStage,
+    entityType,
+    demographics,
+  };
   const matchingIds = new Set<string>();
   for (const grant of siteGrantResult.data ?? []) {
     if (
@@ -137,6 +160,12 @@ async function loadMatchCount(
           ...(grant.directory_only === undefined ? {} : { directoryOnly: grant.directory_only }),
           ...(grant.states === undefined ? {} : { states: grant.states }),
           ...(grant.eligible_states === undefined ? {} : { eligibleStates: grant.eligible_states }),
+          ...(grant.geographic_scope?.allowedCities === undefined
+            ? {}
+            : { cities: grant.geographic_scope.allowedCities }),
+          ...(grant.geographic_scope?.allowedCounties === undefined
+            ? {}
+            : { counties: grant.geographic_scope.allowedCounties }),
           ...(grant.eligible_entity_types === undefined
             ? {}
             : { eligibleEntityTypes: grant.eligible_entity_types }),
@@ -167,6 +196,12 @@ async function loadMatchCount(
           ...(grant.status === undefined ? {} : { status: grant.status }),
           ...(grant.directoryOnly === undefined ? {} : { directoryOnly: grant.directoryOnly }),
           ...(grant.eligibleStates === undefined ? {} : { states: grant.eligibleStates }),
+          ...(grant.geographicScope?.allowedCities === undefined
+            ? {}
+            : { cities: grant.geographicScope.allowedCities }),
+          ...(grant.geographicScope?.allowedCounties === undefined
+            ? {}
+            : { counties: grant.geographicScope.allowedCounties }),
           ...(grant.eligibleEntityTypes === undefined
             ? {}
             : { eligibleEntityTypes: grant.eligibleEntityTypes }),
@@ -232,6 +267,7 @@ export function useSmartYesNoQuiz() {
   const [matchCountError, setMatchCountError] = useState("");
   const [profileContext, setProfileContext] = useState({
     state: "",
+    location: "",
     lifecycleStage: "",
     entityType: "",
   });
@@ -267,6 +303,7 @@ export function useSmartYesNoQuiz() {
         const profileTags = profile?.demographics ?? [];
         const context = {
           state: stateCodeFromLocation(profile?.location ?? "") ?? "",
+          location: profile?.location ?? "",
           lifecycleStage: profile?.lifecycle_stage ?? "",
           entityType: profile?.entity_type ?? "",
         };
@@ -278,6 +315,7 @@ export function useSmartYesNoQuiz() {
             await loadMatchCount(
               [...profileTags, ...docSatisfiedTags],
               context.state,
+              context.location,
               context.lifecycleStage,
               context.entityType,
             ),
@@ -364,6 +402,7 @@ export function useSmartYesNoQuiz() {
             await loadMatchCount(
               nextTags,
               profileContext.state,
+              profileContext.location,
               profileContext.lifecycleStage,
               profileContext.entityType,
             ),

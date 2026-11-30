@@ -12,7 +12,7 @@ const initial: ProfileInput = {
   funding_goal: "General Working Capital",
   demographics: ["Existing Certification", "Women-Owned"],
   lifecycle_stage: "Established >2 yrs",
-  location: "TN",
+  location: "Nashville, TN",
   funding_purpose: "",
 };
 
@@ -54,6 +54,18 @@ describe("Priority 5 onboarding qualifier", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  it("requires a city and state before saving the profile", async () => {
+    const onComplete = vi.fn();
+    render(<Onboarding initial={{ ...initial, location: "TN" }} onComplete={onComplete} />);
+    for (let i = 0; i < 4; i += 1) {
+      fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Launch Web Platform" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Add your city and state");
+    expect(onComplete).not.toHaveBeenCalled();
   });
 
   it("submits an error without falsely completing and reports save failures", async () => {

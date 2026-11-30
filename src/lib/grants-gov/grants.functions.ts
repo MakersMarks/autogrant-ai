@@ -6,12 +6,14 @@ import {
   grantUrl,
   isEntityEligible,
   isInstitutionOnlyTitle,
+  isOtherCityOnly,
   entityMode,
   interleaveUniqueSearchResults,
+  parseLocation,
   type LiveGrant,
 } from "./rules";
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
-import { grantMatchesState } from "@/lib/grants/geography";
+import { grantMatchesLocation } from "@/lib/grants/geography";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
 import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
@@ -293,6 +295,8 @@ type SiteGrantSearch = {
   agency?: string;
   category?: string;
   state?: string;
+  /** Full profile location, so city/county-restricted programs can be filtered. */
+  location?: string;
   lifecycleStage?: string;
   entityType?: string;
   includeFederal?: boolean;
@@ -398,12 +402,8 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
       if (input.agency && !grant.funderName.toLowerCase().includes(input.agency.toLowerCase())) {
         return false;
       }
-      if (
-        grant.geographicScope.level === "state_specific" ||
-        grant.geographicScope.level === "local_county"
-      ) {
-        if (state && !grant.geographicScope.allowedStates?.includes(state)) return false;
-      }
+      if (!grantMatchesLocation(grant, input.location ?? state)) return false;
+      if (isOtherCityOnly(grant.title, input.location ?? state)) return false;
       if (/new startup|idea|pre.?launch/i.test(stage) && (grant.minMonthsInBusiness ?? 0) > 12) {
         return false;
       }
@@ -498,6 +498,8 @@ const searchSchema = z.object({
   eligibility: z.string().max(30).default(""),
   entityType: z.string().max(100).default(""),
   lifecycleStage: z.string().max(100).default(""),
+  /** Profile location; adds a city/state-scoped query and local title checks. */
+  location: z.string().max(200).default(""),
   includeFederal: z.boolean().default(false),
   maxAward: z.number().positive().optional(),
 });
@@ -510,7 +512,17 @@ export const searchLiveGrants = createServerFn({ method: "POST" })
       return { total: 0, grants: [] as LiveGrant[] };
     }
 
-    const queries = data.keywords.length ? data.keywords : [""];
+    const parsedLocation = parseLocation(data.location);
+    const locationQuery = parsedLocation.city
+      ? `${parsedLocation.city} small business`
+      : parsedLocation.stateName
+        ? `${parsedLocation.stateName} small business`
+        : "";
+    const baseQueries = data.keywords.length ? data.keywords : [""];
+    const queries = [
+      ...(locationQuery ? baseQueries.slice(0, 4) : baseQueries),
+      ...(locationQuery ? [locationQuery] : []),
+    ];
     const results = await Promise.all(
       queries.map(async (keyword) => {
         const response = await gov("search2", {
@@ -589,6 +601,7 @@ export const searchLiveGrants = createServerFn({ method: "POST" })
       (g) =>
         (g.daysLeft === null || g.daysLeft >= 0) &&
         (data.maxAward == null || g.awardFloor == null || g.awardFloor <= data.maxAward) &&
+        !isOtherCityOnly(g.title, data.location) &&
         (!data.entityType ||
           (isEntityEligible(g.eligibility, mode) && !isInstitutionOnlyTitle(g.title, mode))) &&
         !(
@@ -655,6 +668,8 @@ export const getMultiPoolRegistry = createServerFn({ method: "POST" })
     z
       .object({
         state: z.string().max(2).default(""),
+        /** Full profile location for city/county-level local programs. */
+        location: z.string().max(200).default(""),
         lifecycleStage: z.string().max(100).default(""),
         includeFederal: z.boolean().default(false),
         maxAward: z.number().positive().optional(),
@@ -686,11 +701,9 @@ export const getMultiPoolRegistry = createServerFn({ method: "POST" })
     const localMatches = localRegistry
       .filter(
         (grant) =>
-          grant.directoryOnly === true ||
-          !data.state ||
-          !grant.geographicScope.allowedStates?.length ||
-          grant.geographicScope.allowedStates.includes(data.state.toUpperCase()),
+          grant.directoryOnly === true || grantMatchesLocation(grant, data.location || data.state),
       )
+      .filter((grant) => !isOtherCityOnly(grant.title, data.location))
       .filter(stageEligible)
       .filter(withinBudget);
 
@@ -700,7 +713,7 @@ export const getMultiPoolRegistry = createServerFn({ method: "POST" })
         State: stateMatches.filter((grant) => !grant.directoryOnly && isCurrent(grant)),
         Local: localMatches.filter((grant) => !grant.directoryOnly && isCurrent(grant)),
         Corporate: corporateRegistry
-          .filter((grant) => grantMatchesState(grant, data.state))
+          .filter((grant) => grantMatchesLocation(grant, data.location || data.state))
           .filter(
             (grant) =>
               grant.poolTier === "corporate_diversity" &&
@@ -708,7 +721,7 @@ export const getMultiPoolRegistry = createServerFn({ method: "POST" })
                 (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
           ),
         Foundation: corporateRegistry
-          .filter((grant) => grantMatchesState(grant, data.state))
+          .filter((grant) => grantMatchesLocation(grant, data.location || data.state))
           .filter(
             (grant) =>
               grant.poolTier === "foundation" &&

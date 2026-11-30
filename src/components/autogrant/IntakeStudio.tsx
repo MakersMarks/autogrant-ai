@@ -3,6 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { generateExecutiveSummary, saveIntake } from "@/lib/ai/ai.functions";
 import { wordCount, type Intake } from "@/lib/ai/proposal-policy";
+import { composeLocation, parseLocation } from "@/lib/grants-gov/rules";
+import { US_STATE_OPTIONS } from "./Onboarding";
 
 export function IntakeStudio({
   initial,
@@ -30,13 +32,24 @@ export function IntakeStudio({
   };
   const inputClass =
     "w-full rounded-md border border-input bg-background p-2 text-sm text-foreground";
-  const fields: { key: keyof Omit<Intake, "demographics">; label: string }[] = [
+  const fields: { key: keyof Omit<Intake, "demographics" | "location">; label: string }[] = [
     { key: "project_name", label: "Project / venture name" },
     { key: "industry", label: "Industry" },
-    { key: "location", label: "Location" },
     { key: "funding_goal", label: "Funding goal" },
     { key: "funding_purpose", label: "Funding purpose" },
   ];
+  const place = parseLocation(intake.location);
+  const updatePlace = (next: { city?: string; stateCode?: string }) => {
+    setIntake({
+      ...intake,
+      location: composeLocation({
+        street: place.street,
+        city: next.city ?? place.city,
+        stateCode: next.stateCode ?? place.stateCode,
+        postalCode: place.postalCode,
+      }),
+    });
+  };
   return (
     <section className="space-y-4 border-y border-border py-5 text-foreground">
       <h2 className="text-lg font-semibold">Active intake & executive summary</h2>
@@ -52,6 +65,32 @@ export function IntakeStudio({
             />
           </label>
         ))}
+        <label className="space-y-1 text-xs text-muted-foreground">
+          City <span className="text-destructive">*</span>
+          <input
+            className={inputClass}
+            aria-label="City"
+            value={place.city}
+            onChange={(e) => updatePlace({ city: e.target.value })}
+            placeholder="e.g. Davenport"
+          />
+        </label>
+        <label className="space-y-1 text-xs text-muted-foreground">
+          State <span className="text-destructive">*</span>
+          <select
+            aria-label="State"
+            className={inputClass}
+            value={place.stateCode}
+            onChange={(e) => updatePlace({ stateCode: e.target.value })}
+          >
+            <option value="">Select a state</option>
+            {US_STATE_OPTIONS.map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="space-y-1 text-xs text-muted-foreground">
           Lifecycle stage
           <select

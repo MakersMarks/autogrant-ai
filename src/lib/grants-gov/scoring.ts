@@ -4,7 +4,9 @@ import {
   demographicRequirementMatches,
   entityMode,
   isEntityEligible,
+  isOtherCityOnly,
   isOtherStateOnly,
+  parseLocation,
   stateCodeFromLocation,
   stateFromLocation,
   type HonestEligibilityGrant,
@@ -543,6 +545,15 @@ export function scoreGrantOpportunity(input: {
     ) {
       hardDisqualifiers.push("The opportunity title restricts eligibility to a different state.");
     }
+    if (
+      opportunity.geographicScope?.level !== "national" &&
+      opportunity.geographicRestriction !== "national" &&
+      isOtherCityOnly(opportunity.title, profile.location)
+    ) {
+      hardDisqualifiers.push(
+        "The opportunity title restricts eligibility to a different city than the profile location.",
+      );
+    }
   }
 
   if (opportunity.eligibleEntityTypes) {
@@ -658,6 +669,12 @@ export function scoreGrantOpportunity(input: {
         ? { directory_only: opportunity.directoryOnly }
         : {}),
       ...(opportunity.eligibleStates !== undefined ? { states: opportunity.eligibleStates } : {}),
+      ...(opportunity.geographicScope?.allowedCities !== undefined
+        ? { cities: opportunity.geographicScope.allowedCities }
+        : {}),
+      ...(opportunity.geographicScope?.allowedCounties !== undefined
+        ? { counties: opportunity.geographicScope.allowedCounties }
+        : {}),
       ...(opportunity.eligibleEntityTypes !== undefined
         ? { eligible_entity_types: opportunity.eligibleEntityTypes }
         : {}),
@@ -683,6 +700,13 @@ export function scoreGrantOpportunity(input: {
     } satisfies HonestEligibilityGrant,
     {
       state: stateFromLocation(profile.location) ?? profile.location,
+      ...(() => {
+        const parsed = parseLocation(profile.location);
+        return {
+          ...(parsed.city ? { city: parsed.city } : {}),
+          ...(parsed.county ? { county: parsed.county } : {}),
+        };
+      })(),
       entity_type: profile.entityType,
       lifecycle_stage: profile.lifecycleStage,
       demographic_tags: profileTags,

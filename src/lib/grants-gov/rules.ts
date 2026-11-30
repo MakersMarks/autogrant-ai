@@ -217,26 +217,329 @@ const STATES: Record<string, string> = {
   DC: "District of Columbia",
 };
 
+function normalizeStateSegment(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/\./gu, "")
+    .replace(/\b\d{5}(?:-\d{4})?\b/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+/** Traditional abbreviations people type: "Tenn.", "Calif.", "D.C.". */
+const STATE_ABBREVIATIONS: Record<string, string> = {
+  ala: "AL",
+  ariz: "AZ",
+  ark: "AR",
+  calif: "CA",
+  colo: "CO",
+  conn: "CT",
+  del: "DE",
+  fla: "FL",
+  ga: "GA",
+  ill: "IL",
+  ind: "IN",
+  kan: "KS",
+  kans: "KS",
+  ky: "KY",
+  la: "LA",
+  md: "MD",
+  mass: "MA",
+  mich: "MI",
+  minn: "MN",
+  miss: "MS",
+  mo: "MO",
+  mont: "MT",
+  neb: "NE",
+  nebr: "NE",
+  nev: "NV",
+  nh: "NH",
+  nj: "NJ",
+  nm: "NM",
+  ny: "NY",
+  nc: "NC",
+  nd: "ND",
+  okla: "OK",
+  ore: "OR",
+  pa: "PA",
+  ri: "RI",
+  sc: "SC",
+  sd: "SD",
+  tenn: "TN",
+  tex: "TX",
+  vt: "VT",
+  va: "VA",
+  wash: "WA",
+  wva: "WV",
+  wis: "WI",
+  wyo: "WY",
+  dc: "DC",
+  pr: "PR",
+  gu: "GU",
+  mp: "MP",
+  vi: "VI",
+};
+
+function isStateToken(segment: string): boolean {
+  const normalized = normalizeStateSegment(segment);
+  return (
+    (normalized.length === 2 && Boolean(STATES[normalized.toUpperCase()])) ||
+    STATE_NAME_TO_CODE.has(normalized) ||
+    STATE_ABBREVIATIONS[normalized] !== undefined
+  );
+}
+
+const STATE_NAME_ENTRIES = Object.entries(STATES)
+  .map(([code, name]) => ({ code, name, normalized: normalizeStateSegment(name) }))
+  .sort((a, b) => b.normalized.length - a.normalized.length);
+const STATE_NAME_TO_CODE = new Map(
+  STATE_NAME_ENTRIES.map((entry) => [entry.normalized, entry.code]),
+);
+
+/**
+ * Resolve a state from one comma-delimited segment only. Whole-segment matches
+ * prevent "Kansas City" becoming Kansas and "Charleston, West Virginia"
+ * becoming Virginia. A trailing code or full name is allowed so "Davenport IA"
+ * and "Davenport Iowa" both work.
+ */
+function stateFromSegment(segment: string): string | null {
+  const normalized = normalizeStateSegment(segment);
+  if (!normalized) return null;
+  const upper = normalized.toUpperCase();
+  if (upper.length === 2 && STATES[upper]) return STATES[upper]!;
+  const exact = STATE_NAME_TO_CODE.get(normalized);
+  if (exact) return STATES[exact]!;
+  const abbreviated = STATE_ABBREVIATIONS[normalized];
+  if (abbreviated) return STATES[abbreviated]!;
+  const lastWord = normalized.split(" ").pop() ?? "";
+  const trailingAbbreviation = STATE_ABBREVIATIONS[lastWord];
+  if (trailingAbbreviation) return STATES[trailingAbbreviation]!;
+  const trailingCode = /\b([A-Z]{2})$/u.exec(upper)?.[1];
+  if (trailingCode && STATES[trailingCode]) return STATES[trailingCode]!;
+  const trailingName = STATE_NAME_ENTRIES.find((entry) =>
+    normalized.endsWith(` ${entry.normalized}`),
+  );
+  return trailingName ? STATES[trailingName.code]! : null;
+}
+
 /** Resolve the user's state name from free-text location like "Nashville, TN" or "Des Moines, IA". */
 export function stateFromLocation(location: string | null | undefined): string | null {
   if (typeof location !== "string") return null;
-  const t = location.trim();
-  if (!t) return null;
-  const abbr = /\b([A-Z]{2})\b/.exec(
-    t
-      .toUpperCase()
-      .replace(/[^A-Z ,]/g, " ")
-      .split(",")
-      .pop() ?? "",
-  )?.[1];
-  if (abbr && STATES[abbr]) return STATES[abbr]!;
-  const low = t.toLowerCase();
-  return Object.values(STATES).find((s) => low.includes(s.toLowerCase())) ?? null;
+  const segments = location
+    .trim()
+    .split(",")
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const state = stateFromSegment(segments[index]!);
+    if (state) return state;
+  }
+  return null;
 }
 
 export function stateCodeFromLocation(location: string | null | undefined): string {
   const state = stateFromLocation(location);
   return state ? (Object.entries(STATES).find(([, name]) => name === state)?.[0] ?? "") : "";
+}
+
+export type ParsedLocation = {
+  city: string;
+  stateCode: string;
+  stateName: string;
+  postalCode: string;
+  county: string;
+  street: string;
+  /** Human-readable "City, State ZIP" used in drafts and on the application cover page. */
+  display: string;
+};
+
+/**
+ * Compare city/county names the way people actually write them: "St. Louis"
+ * and "Saint Louis" are the same place, and a trailing "City"/"County" does
+ * not change the identity of the place.
+ */
+export function normalizePlaceName(value: string | null | undefined): string {
+  if (typeof value !== "string") return "";
+  return value
+    .toLowerCase()
+    .replace(/&/gu, " and ")
+    .replace(/\bst\.?\b/gu, "saint")
+    .replace(/\bft\.?\b/gu, "fort")
+    .replace(/\bmt\.?\b/gu, "mount")
+    .replace(/\b(?:city|county|parish|borough)\b/gu, " ")
+    .replace(/[^a-z0-9]+/gu, " ")
+    .trim();
+}
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
+/**
+ * Parse one free-text location into the city, state, ZIP, county and street.
+ * Profiles store a single `location` string, so every consumer that needs
+ * city-level matching (grant filters, scoring, drafts, the ZIP package) uses
+ * this parser instead of guessing from the state name alone.
+ */
+export function parseLocation(location: string | null | undefined): ParsedLocation {
+  const raw = typeof location === "string" ? location.trim().replace(/\s+/gu, " ") : "";
+  if (!raw) {
+    return {
+      city: "",
+      stateCode: "",
+      stateName: "",
+      postalCode: "",
+      county: "",
+      street: "",
+      display: "",
+    };
+  }
+
+  const stateName = stateFromLocation(raw) ?? "";
+  const stateCode = stateName
+    ? (Object.entries(STATES).find(([, name]) => name === stateName)?.[0] ?? "")
+    : "";
+  // Use the trailing ZIP, never an earlier five-digit house number or PO box.
+  const postalMatches = [...raw.matchAll(/\b\d{5}(?:-\d{4})?\b/gu)];
+  const postalCode = postalMatches.at(-1)?.[0] ?? "";
+
+  let working = raw.replace(/\b(?:usa|u\.s\.a\.?|united states(?: of america)?)\b\.?/giu, " ");
+  if (postalCode) {
+    const postalIndex = working.lastIndexOf(postalCode);
+    if (postalIndex >= 0) {
+      working = `${working.slice(0, postalIndex)} ${working.slice(postalIndex + postalCode.length)}`;
+    }
+  }
+  working = working
+    .replace(/\s+/gu, " ")
+    .replace(/^[,\s]+|[,\s]+$/gu, "")
+    .trim();
+
+  let county = "";
+  const countyMatch =
+    /\b([A-Za-z][A-Za-z.'-]*(?:\s+[A-Za-z][A-Za-z.'-]*){0,2}\s+(?:County|Parish|Borough))\b/iu.exec(
+      working,
+    );
+  if (countyMatch?.[1]) {
+    county = countyMatch[1].replace(/\s+/gu, " ").trim();
+    working = working
+      .replace(countyMatch[0], " ")
+      .replace(/\s*,\s*,+/gu, ",")
+      .replace(/\s+/gu, " ")
+      .replace(/^[,\s]+|[,\s]+$/gu, "")
+      .trim();
+  }
+
+  const stripState = (value: string) => {
+    let text = value;
+    if (stateName) {
+      text = text.replace(new RegExp(`\\b${escapeRegExp(stateName)}\\b\\.?`, "giu"), " ");
+    }
+    if (stateCode) {
+      // Allow "D.C." and "I.A." as well as "DC" and "IA".
+      const codePattern = stateCode
+        .split("")
+        .map((letter) => `${escapeRegExp(letter)}\\.?`)
+        .join("");
+      text = text.replace(new RegExp(`\\b${codePattern}(?=\\s|$)`, "giu"), " ");
+      // Also remove traditional spellings such as "Tenn." or "Calif.".
+      const alias = normalizeStateSegment(value).split(" ").pop() ?? "";
+      if (STATE_ABBREVIATIONS[alias] === stateCode) {
+        text = text.replace(new RegExp(`\\b${escapeRegExp(alias)}\\.?(?=\\s|$)`, "giu"), " ");
+      }
+    }
+    return text
+      .replace(/\s+/gu, " ")
+      .replace(/^[,\s]+|[,\s]+$/gu, "")
+      .trim();
+  };
+
+  const parts = working
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length) {
+    const last = parts[parts.length - 1]!;
+    if (isStateToken(last)) {
+      parts.pop();
+    } else {
+      const stripped = stripState(last);
+      if (stripped) parts[parts.length - 1] = stripped;
+      else parts.pop();
+    }
+  }
+
+  let city = "";
+  let street = "";
+  if (parts.length > 1) {
+    city = parts[parts.length - 1]!;
+    street = parts.slice(0, -1).join(", ");
+  } else if (parts.length === 1) {
+    city = parts[0]!;
+  }
+
+  const display =
+    [city, stateName].filter(Boolean).join(", ") + (postalCode ? ` ${postalCode}` : "");
+
+  return {
+    city,
+    stateCode,
+    stateName,
+    postalCode,
+    county,
+    street,
+    display: display.trim() || raw,
+  };
+}
+
+export function stateNameFromCode(code: string | null | undefined): string {
+  if (typeof code !== "string") return "";
+  return STATES[code.trim().toUpperCase()] ?? "";
+}
+
+/**
+ * Build the single saved `location` string from the labeled City / State /
+ * Street / ZIP fields. Order is "street, city, state zip" so `parseLocation`
+ * can recover every part on the next load.
+ */
+export function composeLocation(parts: {
+  street?: string | null;
+  city?: string | null;
+  stateCode?: string | null;
+  postalCode?: string | null;
+}): string {
+  const street = (parts.street ?? "").trim();
+  const city = (parts.city ?? "").trim();
+  const stateName = stateNameFromCode(parts.stateCode);
+  const postalCode = (parts.postalCode ?? "").trim();
+  const cityState = [city, stateName].filter(Boolean).join(", ");
+  return [street, cityState].filter(Boolean).join(", ") + (postalCode ? ` ${postalCode}` : "");
+}
+
+/**
+ * A local program title like "City of Des Moines Small Business Grant" names a
+ * city. When the applicant's city is known and differs, the listing is not a
+ * real match even though the state matches.
+ */
+export function isOtherCityOnly(
+  title: string | null | undefined,
+  location: string | null | undefined,
+): boolean {
+  if (typeof title !== "string" || !title.trim()) return false;
+  const city = normalizePlaceName(parseLocation(location).city);
+  if (!city) return false;
+  const named = /\b(?:city|town|village|borough) of\s+([^,;:()]+)/iu.exec(title)?.[1] ?? "";
+  const normalizedNamed = normalizePlaceName(named);
+  if (!normalizedNamed) return false;
+  // A title such as "City of Davenport Small Business Relief" starts with the
+  // city; "City of New York" must not match an applicant in York, PA.
+  return !(normalizedNamed === city || normalizedNamed.startsWith(`${city} `));
+}
+
+/** Strip place names that contain a state word but are not that state. */
+function titleForStateMatching(title: string) {
+  return title
+    .replace(/\bKansas City\b/giu, "KansasCity")
+    .replace(/\bNew York City\b/giu, "New York")
+    .replace(/\bWashington,? D\.?C\.?\b/giu, "District of Columbia");
 }
 
 /** True when a grant title is restricted to a different named state than the user's. */
@@ -245,7 +548,10 @@ export function isOtherStateOnly(
   userState: string | null,
 ): boolean {
   if (!userState || typeof title !== "string" || !title.trim()) return false;
-  const named = Object.values(STATES).filter((s) => new RegExp(`\\b${s}\\b`, "i").test(title));
+  const searchableTitle = titleForStateMatching(title);
+  const named = Object.values(STATES).filter((s) =>
+    new RegExp(`\\b${escapeRegExp(s)}\\b`, "iu").test(searchableTitle),
+  );
   if (named.length === 0) return false;
   if (userState === "Virginia" && named.every((s) => s === "West Virginia")) return true;
   return !named.includes(userState);
@@ -322,6 +628,7 @@ const KEYWORD_STOP_WORDS = new Set([
 
 /** Derive a balanced set of profile, demographic, and project keywords (max 5). */
 export function scoutKeywords(p: {
+  projectName?: string | null;
   industry?: string | null;
   fundingPurpose?: string | null;
   entityType?: string | null;
@@ -330,6 +637,7 @@ export function scoutKeywords(p: {
   fundingGoal?: string | null;
   demographics?: readonly string[] | null;
 }): string[] {
+  const safeProjectName = typeof p.projectName === "string" ? p.projectName : "";
   const safeIndustry = typeof p.industry === "string" ? p.industry : "";
   const safePurpose = typeof p.fundingPurpose === "string" ? p.fundingPurpose : "";
   const safeProblem = typeof p.problemStatement === "string" ? p.problemStatement : "";
@@ -406,7 +714,7 @@ export function scoutKeywords(p: {
     domainKeywords.push("cultural preservation", "performing arts", "youth mentorship");
   }
 
-  const anchors = `${safeProblem} ${safeSolution}`
+  const anchors = `${safeProjectName} ${safeProblem} ${safeSolution}`
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s-]/gu, " ")
     .split(/\s+/u)
@@ -464,6 +772,8 @@ export function isInstitutionOnlyTitle(
 
 export type HonestEligibilityProfile = {
   state?: string | null;
+  city?: string | null;
+  county?: string | null;
   entity_type?: string | null;
   lifecycle_stage?: string | null;
   months_in_business?: number | null;
@@ -478,6 +788,8 @@ export type HonestEligibilityGrant = {
   directory_only?: boolean | null;
   states?: readonly string[] | null;
   eligible_states?: readonly string[] | null;
+  cities?: readonly string[] | null;
+  counties?: readonly string[] | null;
   eligible_entity_types?: readonly string[] | null;
   min_months_in_business?: number | null;
   requires_strict_demographic?: boolean | null;
@@ -538,6 +850,59 @@ export function evaluateHonestEligibility(
         `Restricted to businesses in: ${states.join(", ")}. Your profile is set to ${profile.state ?? "unspecified"}.`,
       );
     }
+  }
+
+  const grantCities = (grant.cities ?? []).filter(
+    (city) => typeof city === "string" && city.trim(),
+  );
+  const grantCounties = (grant.counties ?? []).filter(
+    (county) => typeof county === "string" && county.trim(),
+  );
+  const profileCity = normalizePlaceName(profile.city);
+  const profileCounty = normalizePlaceName(profile.county);
+  const placeMatches = (allowed: readonly string[], profilePlace: string) =>
+    allowed.some((candidate) => {
+      const normalized = normalizePlaceName(candidate);
+      return (
+        normalized === profilePlace ||
+        normalized.startsWith(`${profilePlace} `) ||
+        profilePlace.startsWith(`${normalized} `)
+      );
+    });
+  const cityOk = grantCities.length
+    ? Boolean(profileCity) && placeMatches(grantCities, profileCity)
+    : null;
+  const countyOk = grantCounties.length
+    ? Boolean(profileCounty) && placeMatches(grantCounties, profileCounty)
+    : null;
+
+  if (grantCities.length && grantCounties.length) {
+    // City and county are alternative service areas, not cumulative gates.
+    if (!profileCity && !profileCounty) {
+      reasons.push(
+        `Add your city or county to your profile to confirm eligibility for programs limited to ${[...grantCities, ...grantCounties].join(" or ")}.`,
+      );
+    } else if (profileCity && profileCounty && cityOk === false && countyOk === false) {
+      // Only reject when both parts are known to be outside the service area;
+      // an unknown county could still qualify the applicant.
+      reasons.push(
+        `Restricted to businesses in: ${[...grantCities, ...grantCounties].join(" or ")}. Your profile is set to ${[profile.city, profile.county].filter(Boolean).join(", ") || "unspecified"}.`,
+      );
+    }
+  } else if (grantCities.length) {
+    if (!profileCity) {
+      reasons.push(
+        `Add your city to your profile to confirm eligibility for programs limited to ${grantCities.join(", ")}.`,
+      );
+    } else if (!cityOk) {
+      reasons.push(
+        `Restricted to businesses in: ${grantCities.join(", ")}. Your profile city is ${profile.city ?? "unspecified"}.`,
+      );
+    }
+  } else if (grantCounties.length && profileCounty && !countyOk) {
+    reasons.push(
+      `Restricted to businesses in: ${grantCounties.join(", ")}. Your profile county is ${profile.county ?? "unspecified"}.`,
+    );
   }
 
   const entityTypes = grant.eligible_entity_types ?? [];

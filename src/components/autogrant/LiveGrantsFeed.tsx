@@ -15,7 +15,9 @@ import {
   scoutKeywords,
   scoutCategories,
   formatMoney,
+  isOtherCityOnly,
   isOtherStateOnly,
+  parseLocation,
   stateFromLocation,
   stateCodeFromLocation,
   isLastChance,
@@ -25,6 +27,7 @@ import {
 } from "@/lib/grants-gov/rules";
 import { OFFICIAL_SECTORS, type UnifiedGrant } from "@/lib/grants";
 import { grantAmountLabel } from "@/lib/grants/catalog-display";
+import { grantMatchesLocation } from "@/lib/grants/geography";
 import { mapSiteGrantToUnified, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 import { stateFundingPortals } from "@/lib/grants/sources/state-portals";
 import { sbirToUnifiedGrant, shouldSearchSbirSolicitations } from "@/lib/grants-gov/sbir";
@@ -110,6 +113,7 @@ export function LiveGrantsFeed({
   showAdvancedCompliance?: boolean;
 }) {
   const userState = stateFromLocation(profile?.location ?? "");
+  const userCity = parseLocation(profile?.location ?? "").city;
   const registryStateCode = stateCodeFromLocation(profile?.location ?? "");
   const statePortal = stateFundingPortals.find((portal) => portal.stateCode === registryStateCode);
   const [keyword, setKeyword] = useState("");
@@ -125,6 +129,7 @@ export function LiveGrantsFeed({
     () =>
       hasProfile
         ? scoutKeywords({
+            projectName: profile?.projectName,
             industry: profileIndustry,
             fundingPurpose: profilePurpose,
             entityType: profileEntityType,
@@ -136,6 +141,7 @@ export function LiveGrantsFeed({
         : [],
     [
       hasProfile,
+      profile?.projectName,
       profileIndustry,
       profilePurpose,
       profileEntityType,
@@ -227,20 +233,11 @@ export function LiveGrantsFeed({
             setPoolError((prev) => prev || dbError.message);
             return;
           }
-          const targetState = registryStateCode || "IA";
-          const targetStateName = stateFromLocation(profile?.location ?? "") ?? "Iowa";
           setSiteGrants(
             (data ?? [])
               .map(mapSiteGrantToUnified)
-              .filter(
-                (grant) =>
-                  !grant.eligibleStates?.length ||
-                  grant.eligibleStates.some(
-                    (state) =>
-                      ["ALL", "NATIONAL", "US", targetState].includes(state.toUpperCase()) ||
-                      state.toLowerCase() === targetStateName.toLowerCase(),
-                  ),
-              ),
+              .filter((grant) => grantMatchesLocation(grant, profile?.location ?? ""))
+              .filter((grant) => !isOtherCityOnly(grant.title, profile?.location ?? "")),
           );
         },
       );
@@ -253,7 +250,11 @@ export function LiveGrantsFeed({
   useEffect(() => {
     let active = true;
     void getMultiPoolRegistry({
-      data: { state: registryStateCode, lifecycleStage: profile?.lifecycleStage ?? "" },
+      data: {
+        state: registryStateCode,
+        location: profile?.location ?? "",
+        lifecycleStage: profile?.lifecycleStage ?? "",
+      },
     })
       .then((result) => {
         if (!active) return;
@@ -273,7 +274,7 @@ export function LiveGrantsFeed({
     return () => {
       active = false;
     };
-  }, [signedIn, registryStateCode, profile?.lifecycleStage]);
+  }, [signedIn, registryStateCode, profile?.location, profile?.lifecycleStage]);
 
   const run = useCallback(
     async (keywords?: string[]) => {
@@ -298,6 +299,7 @@ export function LiveGrantsFeed({
               eligibility,
               entityType: profileEntityType,
               lifecycleStage: profile?.lifecycleStage ?? "",
+              location: profile?.location ?? "",
               includeFederal,
             },
           }),
@@ -341,6 +343,7 @@ export function LiveGrantsFeed({
       profileEntityType,
       profile?.sector,
       profile?.lifecycleStage,
+      profile?.location,
       profileIndustry,
       includeFederal,
     ],
@@ -415,7 +418,7 @@ export function LiveGrantsFeed({
           if (
             localOnly &&
             g.geographicRestriction !== "national" &&
-            isOtherStateOnly(g.title, userState)
+            (isOtherStateOnly(g.title, userState) || isOtherCityOnly(g.title, profile?.location))
           ) {
             return false;
           }
@@ -430,6 +433,7 @@ export function LiveGrantsFeed({
       maxAmt,
       localOnly,
       userState,
+      profile?.location,
       scoreById,
       suppressedIds,
       tierFilter,
@@ -550,7 +554,8 @@ export function LiveGrantsFeed({
         <h2 className="text-lg font-bold text-white">Matched Grants</h2>
         <p className="text-xs text-slate-400">
           Matched for {profile?.projectName || "your business"}
-          {userState ? ` · ${userState}` : ""}
+          {userCity ? ` · ${userCity}` : ""}
+          {userState ? `, ${userState}` : ""}
         </p>
         <a
           href="/discover-profile"

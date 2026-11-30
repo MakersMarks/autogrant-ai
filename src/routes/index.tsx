@@ -10,6 +10,7 @@ import {
   Grant,
   inferVaultSlotKey,
   resolveVaultSlotKey,
+  sectorName,
   type UnifiedGrant,
 } from "../lib/grants";
 import { LiveGrantsFeed } from "@/components/autogrant/LiveGrantsFeed";
@@ -34,12 +35,12 @@ import {
 import { normalizeLegalEntityType } from "../lib/legal-entity";
 import { ProposalStudio } from "@/components/autogrant/ProposalStudio";
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
-import type { LiveGrant } from "@/lib/grants-gov/rules";
+import { composeLocation, parseLocation, type LiveGrant } from "@/lib/grants-gov/rules";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
 import { RECORDED_AWARDED_LABEL, RECORDED_AWARDED_NOTE, recordedAwardedTotal } from "@/lib/funding";
 import { evaluateAutopilotGate } from "@/lib/grants-gov/scoring";
 import { CopilotDrawer } from "@/components/autogrant/CopilotDrawer";
-import { Onboarding, type ProfileInput } from "@/components/autogrant/Onboarding";
+import { Onboarding, US_STATE_OPTIONS, type ProfileInput } from "@/components/autogrant/Onboarding";
 import type { CopilotAction } from "@/lib/ai/ai.functions";
 
 export interface LinkedBusinessBankAccount {
@@ -156,7 +157,10 @@ function IndexComponent() {
   const [settingsEmail, setSettingsEmail] = useState("");
   const [settingsPhone, setSettingsPhone] = useState("");
   const [settingsProjectName, setSettingsProjectName] = useState("");
-  const [settingsLocation, setSettingsLocation] = useState("");
+  const [settingsStreet, setSettingsStreet] = useState("");
+  const [settingsCity, setSettingsCity] = useState("");
+  const [settingsStateCode, setSettingsStateCode] = useState("");
+  const [settingsPostalCode, setSettingsPostalCode] = useState("");
   const [settingsFundingGoal, setSettingsFundingGoal] = useState("");
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [settingsSaving, setSettingsSaving] = useState(false);
@@ -172,12 +176,14 @@ function IndexComponent() {
   const [gateProjectName, setGateProjectName] = useState("");
   const [savingGateProject, setSavingGateProject] = useState(false);
   const [deletingVaultId, setDeletingVaultId] = useState<string | null>(null);
+  const intakePlace = useMemo(() => parseLocation(intake?.location), [intake?.location]);
   const profileMissingFields = intake
     ? [
         ...(!intake.project_name?.trim() ? ["Project name"] : []),
         ...(!intake.industry?.trim() ? ["Industry"] : []),
         ...(!intake.lifecycle_stage?.trim() ? ["Business stage"] : []),
-        ...(!intake.location?.trim() ? ["Location"] : []),
+        ...(!intakePlace.city ? ["City"] : []),
+        ...(!intakePlace.stateCode ? ["State"] : []),
         ...(!intake.funding_purpose?.trim() ? ["Funding purpose"] : []),
         ...(!intake.funding_goal?.trim() ? ["Funding goal"] : []),
       ]
@@ -412,12 +418,21 @@ function IndexComponent() {
       setVoiceProfile(profile.voice_profile ?? "");
       setSettingsEmail(profile.email ?? "");
       setSettingsProjectName(profile.project_name ?? "");
-      setSettingsLocation(profile.location ?? "");
+      {
+        const parsed = parseLocation(profile.location ?? "");
+        setSettingsStreet(parsed.street);
+        setSettingsCity(parsed.city);
+        setSettingsStateCode(parsed.stateCode);
+        setSettingsPostalCode(parsed.postalCode);
+      }
       setSettingsFundingGoal(String(profile.funding_goal ?? ""));
     } else {
       setShowQuestionnaire(true);
       setSettingsProjectName("");
-      setSettingsLocation("");
+      setSettingsStreet("");
+      setSettingsCity("");
+      setSettingsStateCode("");
+      setSettingsPostalCode("");
       setSettingsFundingGoal("");
       setIntake({
         project_name: "",
@@ -561,13 +576,29 @@ function IndexComponent() {
       setShowAuth(true);
       return;
     }
+    if (!settingsCity.trim() || !settingsStateCode.trim()) {
+      setStatusMessage(
+        "Add your city and state so grant matching and drafted documents can use your location.",
+      );
+      return;
+    }
+    if (settingsPostalCode.trim() && !/^\d{5}(?:-\d{4})?$/u.test(settingsPostalCode.trim())) {
+      setStatusMessage("Enter a 5-digit ZIP code or a ZIP+4 such as 52801-1234.");
+      return;
+    }
     setSettingsSaving(true);
     const goal = settingsFundingGoal.replace(/[^0-9.]/g, "");
+    const location = composeLocation({
+      street: settingsStreet,
+      city: settingsCity,
+      stateCode: settingsStateCode,
+      postalCode: settingsPostalCode,
+    });
     const { error: profileError } = await supabase
       .from("profiles")
       .update({
         project_name: settingsProjectName.trim(),
-        location: settingsLocation.trim(),
+        location,
         funding_goal: goal,
         updated_at: new Date().toISOString(),
       })
@@ -582,7 +613,7 @@ function IndexComponent() {
         ? {
             ...current,
             project_name: settingsProjectName.trim(),
-            location: settingsLocation.trim(),
+            location,
             funding_goal: goal,
           }
         : current,
@@ -912,6 +943,11 @@ function IndexComponent() {
                 location: data.location ?? "",
                 funding_purpose: data.funding_purpose ?? "",
               });
+              const savedPlace = parseLocation(data.location ?? "");
+              setSettingsStreet(savedPlace.street);
+              setSettingsCity(savedPlace.city);
+              setSettingsStateCode(savedPlace.stateCode);
+              setSettingsPostalCode(savedPlace.postalCode);
               setSelectedSector(data.sector_code ?? "BC");
               const savedStage = businessStageFromLifecycle(data.lifecycle_stage) ?? "established";
               setBusinessStage(savedStage);
@@ -1275,6 +1311,11 @@ function IndexComponent() {
                 initial={intakeStudioInitial}
                 onSaved={(value) => {
                   setIntake(value);
+                  const savedPlace = parseLocation(value.location);
+                  setSettingsStreet(savedPlace.street);
+                  setSettingsCity(savedPlace.city);
+                  setSettingsStateCode(savedPlace.stateCode);
+                  setSettingsPostalCode(savedPlace.postalCode);
                   setFundingGoal(Number(value.funding_goal.replace(/[^0-9.]/g, "")) || 0);
                   setStatusMessage("Intake saved.");
                 }}
@@ -1659,20 +1700,81 @@ function IndexComponent() {
                   className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
                 />
               </label>
-              <label className="block space-y-1 text-xs">
-                <span>Business address for grant matching</span>
-                <span className="block text-sm text-slate-300">
-                  Street, city, county, state or territory, and ZIP. This address is saved with your
-                  business profile.
-                </span>
-                <input
-                  value={settingsLocation}
-                  onChange={(event) => setSettingsLocation(event.target.value)}
-                  maxLength={200}
-                  placeholder="Street, city, county, state/territory, ZIP"
-                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-                />
-              </label>
+              <fieldset className="space-y-3 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                <legend className="px-1 text-xs font-semibold text-slate-200">
+                  Business location for grant matching
+                </legend>
+                <p className="text-xs text-slate-400">
+                  City and state drive state, county and municipal eligibility, local need in your
+                  drafts, and the applicant cover page in the ZIP package. Street and ZIP are
+                  optional; ZIP helps distinguish programs inside a large state.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block space-y-1 text-xs">
+                    <span>
+                      City <span className="text-rose-300">*</span>
+                    </span>
+                    <input
+                      aria-label="City"
+                      value={settingsCity}
+                      onChange={(event) => setSettingsCity(event.target.value)}
+                      maxLength={100}
+                      placeholder="e.g. Davenport"
+                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span>
+                      State <span className="text-rose-300">*</span>
+                    </span>
+                    <select
+                      aria-label="State"
+                      value={settingsStateCode}
+                      onChange={(event) => setSettingsStateCode(event.target.value)}
+                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    >
+                      <option value="">Select a state</option>
+                      {US_STATE_OPTIONS.map(([code, name]) => (
+                        <option key={code} value={code}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1 text-xs sm:col-span-2">
+                    <span>Street address (optional)</span>
+                    <input
+                      aria-label="Street address"
+                      value={settingsStreet}
+                      onChange={(event) => setSettingsStreet(event.target.value)}
+                      maxLength={160}
+                      placeholder="e.g. 123 Main St, Suite 4"
+                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span>ZIP code (optional)</span>
+                    <input
+                      aria-label="ZIP code"
+                      value={settingsPostalCode}
+                      onChange={(event) => setSettingsPostalCode(event.target.value)}
+                      maxLength={10}
+                      inputMode="numeric"
+                      placeholder="52801"
+                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <p className="self-end text-[11px] text-slate-400">
+                    Saved as one profile location:{" "}
+                    {composeLocation({
+                      street: settingsStreet,
+                      city: settingsCity,
+                      stateCode: settingsStateCode,
+                      postalCode: settingsPostalCode,
+                    }) || "not set yet"}
+                  </p>
+                </div>
+              </fieldset>
               <label className="block space-y-1 text-xs">
                 <span>Funding goal</span>
                 <input
@@ -1889,6 +1991,20 @@ function IndexComponent() {
           vaultAttachments={vaultDocs.flatMap((doc) =>
             doc.storagePath ? [{ fileName: doc.name, storagePath: doc.storagePath }] : [],
           )}
+          applicant={{
+            ...(settingsName.trim() ? { name: settingsName.trim() } : {}),
+            ...(intake?.project_name ? { projectName: intake.project_name } : {}),
+            ...(settingsEmail.trim() ? { email: settingsEmail.trim() } : {}),
+            ...(settingsPhone.trim() ? { phone: settingsPhone.trim() } : {}),
+            ...(intake?.entity_type ? { entityType: intake.entity_type } : {}),
+            ...(intake?.industry ? { industry: intake.industry } : {}),
+            ...(intake?.sector_code ? { sector: sectorName(intake.sector_code) } : {}),
+            ...(intake?.lifecycle_stage ? { lifecycleStage: intake.lifecycle_stage } : {}),
+            ...(intake?.location ? { location: intake.location } : {}),
+            ...(intake?.funding_goal ? { fundingGoal: intake.funding_goal } : {}),
+            ...(intake?.funding_purpose ? { fundingPurpose: intake.funding_purpose } : {}),
+            ...(intake?.demographics?.length ? { demographics: intake.demographics } : {}),
+          }}
           onClose={() => setSelectedGrant(null)}
           onSaved={() => void reloadWorkspace()}
           onAskMissingDetails={(context = "budget line item") =>

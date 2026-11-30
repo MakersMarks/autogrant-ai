@@ -2,7 +2,11 @@ import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { buildApplicationPackage, createPdf } from "@/lib/application-package";
+import {
+  buildApplicationPackage,
+  createPdf,
+  type PackageApplicant,
+} from "@/lib/application-package";
 import {
   analyzeGrantRequirements,
   generateGrantDocument,
@@ -80,6 +84,20 @@ const REQUIREMENT_DOCUMENT_LABELS: Record<
   commercialization_roadmap: "Commercialization Roadmap",
   financial_projections: "Financial Projections",
   video_pitch_script: "Video Pitch Script",
+  cover_letter: "Cover Letter",
+  project_abstract: "Project Abstract",
+  statement_of_need: "Statement of Need",
+  scope_of_work: "Scope of Work",
+  logic_model: "Logic Model",
+  evaluation_plan: "Evaluation Plan",
+  sustainability_plan: "Sustainability Plan",
+  risk_management_plan: "Risk Management Plan",
+  timeline_workplan: "Timeline and Work Plan",
+  key_personnel: "Key Personnel",
+  organizational_capacity: "Organizational Capacity",
+  letter_of_support_template: "Letter of Support Template",
+  dissemination_plan: "Dissemination Plan",
+  funder_requested: "Funder-Requested Document",
 };
 const GENERATED_NARRATIVE_FORMATS = new Set(["pdf", "docx", "txt"]);
 const findRequirementsForType = (bom: GrantRequirementBOM, type: DocumentType) => {
@@ -105,6 +123,7 @@ export function ProposalStudio({
   voiceCalibrated,
   availableEvidenceIds = [],
   vaultAttachments = [],
+  applicant,
   onAskMissingDetails,
   onClose,
   onSaved,
@@ -113,6 +132,7 @@ export function ProposalStudio({
   voiceCalibrated: boolean;
   availableEvidenceIds?: readonly string[];
   vaultAttachments?: readonly { fileName: string; storagePath: string }[];
+  applicant?: PackageApplicant;
   onAskMissingDetails?: () => void;
   onClose: () => void;
   onSaved: () => void;
@@ -146,10 +166,6 @@ export function ProposalStudio({
   const winnerResearch = winnerResearchForProgram(grant.id);
   const publicProgramGuidance = programGuidanceForProgram(grant.id);
   const chooseRequirementDocument = (documentType: string) => {
-    if (documentType === "budget_justification") {
-      setView("budget");
-      return;
-    }
     const mappedType =
       documentType === "project_narrative"
         ? "institutional"
@@ -234,6 +250,9 @@ export function ProposalStudio({
           ...(guidelinesUrl.trim() ? { guidelinesUrl: guidelinesUrl.trim() } : {}),
           applicationId: appId,
           requirements: parsedBOM ?? undefined,
+          ...(budgetInput && budgetCalculation?.valid
+            ? { budgetJustificationText: buildBudgetJustification(budgetInput, budgetCalculation) }
+            : {}),
         },
       });
       setDocs((d) => ({ ...d, [type]: { sections: r.sections, fileName: r.fileName } }));
@@ -275,13 +294,32 @@ export function ProposalStudio({
   const downloadPdf = () => {
     if (!current) return;
     try {
-      const bytes = createPdf({
-        fileName: current.fileName,
-        sections: current.sections.map((section) => ({
-          ...section,
-          body: toCleanText(section.body),
-        })),
-      });
+      const requiredFont = parsedBOM?.formatting.fontFamilyRequired ?? "";
+      const bytes = createPdf(
+        {
+          fileName: current.fileName,
+          sections: current.sections.map((section) => ({
+            ...section,
+            body: toCleanText(section.body),
+          })),
+        },
+        requiredFont || parsedBOM?.formatting.fontSizePoints
+          ? {
+              ...(requiredFont
+                ? {
+                    fontFamily: /courier|mono/i.test(requiredFont)
+                      ? ("courier" as const)
+                      : /arial|helvetica|sans/i.test(requiredFont)
+                        ? ("helvetica" as const)
+                        : ("times" as const),
+                  }
+                : {}),
+              ...(parsedBOM?.formatting.fontSizePoints
+                ? { fontSize: parsedBOM.formatting.fontSizePoints }
+                : {}),
+            }
+          : {},
+      );
       const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
       const a = document.createElement("a");
       a.href = url;
@@ -347,6 +385,25 @@ export function ProposalStudio({
         ...(guidelinesUrl.trim() ? { guidelinesUrl: guidelinesUrl.trim() } : {}),
         ...(parsedBOM ? { requirements: parsedBOM } : {}),
         ...(budget ? { budget } : {}),
+        ...(applicant ? { applicant } : {}),
+        ...(parsedBOM?.formatting.fontFamilyRequired || parsedBOM?.formatting.fontSizePoints
+          ? {
+              formatting: {
+                ...(parsedBOM?.formatting.fontFamilyRequired
+                  ? {
+                      fontFamily: /courier|mono/i.test(parsedBOM.formatting.fontFamilyRequired)
+                        ? ("courier" as const)
+                        : /arial|helvetica|sans/i.test(parsedBOM.formatting.fontFamilyRequired)
+                          ? ("helvetica" as const)
+                          : ("times" as const),
+                    }
+                  : {}),
+                ...(parsedBOM?.formatting.fontSizePoints
+                  ? { fontSize: parsedBOM.formatting.fontSizePoints }
+                  : {}),
+              },
+            }
+          : {}),
         attachments,
       });
       const url = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
@@ -861,8 +918,11 @@ export function ProposalStudio({
                 {bom.formatting.wordCountLimit && (
                   <p className="text-xs">Word limit: {bom.formatting.wordCountLimit}</p>
                 )}
-                {bom.formatting.fontFamilyRequired && (
-                  <p className="text-xs">Required font: {bom.formatting.fontFamilyRequired}</p>
+                {(bom.formatting.fontFamilyRequired || bom.formatting.fontSizePoints) && (
+                  <p className="text-xs">
+                    Required font: {bom.formatting.fontFamilyRequired || "Any"}
+                    {bom.formatting.fontSizePoints ? ` at ${bom.formatting.fontSizePoints} pt` : ""}
+                  </p>
                 )}
                 {bom.aiDraftableDocuments.map((item) => (
                   <div key={item.documentType}>
@@ -938,12 +998,12 @@ export function ProposalStudio({
                     const documentType = item.documentType;
                     return (
                       <div
-                        key={`${documentType}-${item.requiredHeadings.join("|")}`}
+                        key={`${documentType}-${item.documentTitle ?? ""}-${item.requiredHeadings.join("|")}`}
                         className="p-3 rounded-lg border border-border bg-background"
                       >
                         <div className="flex flex-wrap justify-between gap-2">
                           <p className="text-sm font-semibold">
-                            {documentType.replaceAll("_", " ")}
+                            {item.documentTitle ?? documentType.replaceAll("_", " ")}
                           </p>
                           {(isDocumentType(documentType) ||
                             documentType === "project_narrative" ||
@@ -954,9 +1014,7 @@ export function ProposalStudio({
                               onClick={() => chooseRequirementDocument(documentType)}
                               className="text-xs text-primary underline"
                             >
-                              {documentType === "budget_justification"
-                                ? "Open Budget Builder"
-                                : "Draft this document"}
+                              Draft this document
                             </button>
                           )}
                         </div>
