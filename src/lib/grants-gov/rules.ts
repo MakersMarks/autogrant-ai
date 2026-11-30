@@ -552,11 +552,19 @@ export function recomposeLocation(
   },
 ): string {
   const parsed = parseLocation(location);
+  const nextStateCode = parts.stateCode ?? parsed.stateCode;
+  // A county only exists inside its state: carrying "Scott County" into
+  // Illinois would invent an address. Within one state the county stays, and
+  // Settings exposes it so a cross-county move can be corrected.
+  const stateChanged =
+    Boolean(parsed.stateCode) &&
+    (stateCodeFromLocation(nextStateCode) || nextStateCode).toUpperCase() !==
+      parsed.stateCode.toUpperCase();
   return composeLocation({
     street: parts.street ?? parsed.street,
     city: parts.city ?? parsed.city,
-    county: parsed.county,
-    stateCode: parts.stateCode ?? parsed.stateCode,
+    county: stateChanged ? "" : parsed.county,
+    stateCode: nextStateCode,
     postalCode: parts.postalCode ?? parsed.postalCode,
   });
 }
