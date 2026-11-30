@@ -538,32 +538,33 @@ export function composeLocation(parts: {
 
 /**
  * Change one or more location parts while keeping everything the edit form does
- * not show. Settings, onboarding and intake only display street, city, state and
- * ZIP, so rebuilding the string from those parts would silently drop a county
- * parsed from the saved address and weaken county matching.
+ * not show. Settings, onboarding and intake display street, city, county, state
+ * and ZIP, so rebuilding the string from those parts would silently drop a
+ * county parsed from the saved address and weaken county matching. An explicit
+ * county may replace the parsed one; otherwise a state change clears it because
+ * a county cannot cross a state line.
  */
 export function recomposeLocation(
   location: string | null | undefined,
   parts: {
     street?: string | null;
     city?: string | null;
+    county?: string | null;
     stateCode?: string | null;
     postalCode?: string | null;
   },
 ): string {
   const parsed = parseLocation(location);
   const nextStateCode = parts.stateCode ?? parsed.stateCode;
-  // A county only exists inside its state: carrying "Scott County" into
-  // Illinois would invent an address. Within one state the county stays, and
-  // Settings exposes it so a cross-county move can be corrected.
   const stateChanged =
     Boolean(parsed.stateCode) &&
     (stateCodeFromLocation(nextStateCode) || nextStateCode).toUpperCase() !==
       parsed.stateCode.toUpperCase();
+  const county = parts.county !== undefined ? parts.county : stateChanged ? "" : parsed.county;
   return composeLocation({
     street: parts.street ?? parsed.street,
     city: parts.city ?? parsed.city,
-    county: stateChanged ? "" : parsed.county,
+    county,
     stateCode: nextStateCode,
     postalCode: parts.postalCode ?? parsed.postalCode,
   });

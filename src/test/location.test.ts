@@ -172,6 +172,11 @@ describe("location parsing", () => {
       "123 Main St, Davenport, Illinois 52801",
     );
     expect(parseLocation(recomposeLocation(saved, { stateCode: "IL" })).county).toBe("");
+    // An explicit county may accompany a new state; clearing it is deliberate.
+    expect(recomposeLocation(saved, { stateCode: "IL", county: "Rock Island County" })).toBe(
+      "123 Main St, Davenport, Rock Island County, Illinois 52801",
+    );
+    expect(recomposeLocation(saved, { county: "" })).toBe("123 Main St, Davenport, Iowa 52801");
     expect(parseLocation(recomposeLocation(saved, { city: "Bettendorf" }))).toMatchObject({
       city: "Bettendorf",
       county: "Scott County",
