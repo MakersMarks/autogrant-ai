@@ -39,6 +39,7 @@ dist-ssr
 # Practice harness scratch: scraped funder text, ad-hoc probes and run artifacts.
 # The harness entry points (practice.config.ts, run.practice.ts) stay tracked.
 practice/*.practice.ts
+!practice/run.practice.ts
 practice/cache/
 practice/cache-*/
 practice/output/

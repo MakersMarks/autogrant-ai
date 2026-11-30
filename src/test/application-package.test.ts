@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { buildApplicationPackage, createBudgetCsv, createPdf } from "@/lib/application-package";
+import { grantRequirementBOMSchema } from "@/lib/ai/rfp-parser";
 import { calculateBudget, type BudgetInput } from "@/lib/budget";
 import { extractDocumentText } from "@/lib/ai/documents.server";
 
@@ -155,6 +156,63 @@ describe("application package export", () => {
         sections: [{ title: "Need", body: "Unsupported emoji 🚀" }],
       }),
     ).toThrow(/does not support the character/);
+  });
+
+  it("writes a formatting report that flags a narrative over the stated limit", () => {
+    const archive = unzipSync(
+      buildApplicationPackage({
+        grantTitle: "Page Limited Grant",
+        funder: "Example Funder",
+        amount: "Check current cycle",
+        documents: [
+          {
+            fileName: "Project narrative.txt",
+            sections: [{ title: "Need", body: `Founder’s story ${"details ".repeat(600)}` }],
+          },
+        ],
+        requirements: grantRequirementBOMSchema.parse({
+          grantId: "grant-pages",
+          grantTitle: "Page Limited Grant",
+          formatting: { submissionMedium: "pdf_upload", pageLimit: 1 },
+          aiDraftableDocuments: [],
+          userRequiredEvidence: [],
+        }),
+      }),
+    );
+
+    const report = strFromU8(archive["requirements/formatting-report.txt"]!);
+    expect(report).toContain("FORMATTING CHECK");
+    expect(report).toContain("Page limit: 1");
+    expect(report).toContain("narratives/Project narrative.pdf: 2 page(s)");
+    expect(report).toContain("is 2 pages and exceeds the 1-page limit");
+    expect(report).toContain(
+      "Page counts come from the generated PDF layout; confirm the final file in the funder's portal before submitting.",
+    );
+  });
+
+  it("omits the formatting report when the notice states no limit", () => {
+    const archive = unzipSync(
+      buildApplicationPackage({
+        grantTitle: "Unlimited Grant",
+        funder: "Example Funder",
+        amount: "Check current cycle",
+        documents: [
+          {
+            fileName: "Project narrative.txt",
+            sections: [{ title: "Need", body: "A community needs this project." }],
+          },
+        ],
+        requirements: grantRequirementBOMSchema.parse({
+          grantId: "grant-unlimited",
+          grantTitle: "Unlimited Grant",
+          formatting: { submissionMedium: "portal_text_fields" },
+          aiDraftableDocuments: [],
+          userRequiredEvidence: [],
+        }),
+      }),
+    );
+
+    expect(archive["requirements/formatting-report.txt"]).toBeUndefined();
   });
 
   it("uses the solicitation's required font in both the PDF and DOCX", () => {
