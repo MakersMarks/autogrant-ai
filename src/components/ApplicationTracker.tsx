@@ -1,5 +1,23 @@
-import { useState } from "react";
-import { createPostAwardChecklist, type ProposalDraft } from "../lib/autopilot";
+import { useEffect, useState } from "react";
+import {
+  addTask,
+  deadlineCountdown,
+  emptyApplicationPlan,
+  formatDeadline,
+  MAX_APPLICATION_TASKS,
+  nextOpenTask,
+  readApplicationPlan,
+  removeTask,
+  saveApplicationPlan,
+  toggleTask,
+  withDeadline,
+  type ApplicationPlan,
+} from "../lib/application-plan";
+import {
+  applicationNextStep,
+  createPostAwardChecklist,
+  type ProposalDraft,
+} from "../lib/autopilot";
 import { trackLovableEvent } from "../lib/lovable-error-reporting";
 
 const STATUS_LABELS: Record<ProposalDraft["status"], string> = {
@@ -58,6 +76,14 @@ export const ApplicationTracker = ({
   const [savingStatus, setSavingStatus] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [statusError, setStatusError] = useState("");
+  const [plans, setPlans] = useState<Record<string, ApplicationPlan>>({});
+  const [taskDraft, setTaskDraft] = useState("");
+
+  useEffect(() => {
+    const next: Record<string, ApplicationPlan> = {};
+    for (const proposal of proposals) next[proposal.id] = readApplicationPlan(proposal.id);
+    setPlans(next);
+  }, [proposals]);
 
   const handleExportMarkdown = (proposal: ProposalDraft) => {
     const blob = new Blob([proposal.generatedContent], { type: "text/markdown;charset=utf-8;" });
@@ -99,6 +125,25 @@ export const ApplicationTracker = ({
     }
   };
 
+  const selectedPlan = selectedProposal
+    ? (plans[selectedProposal.id] ?? emptyApplicationPlan())
+    : emptyApplicationPlan();
+  const atTaskLimit = selectedPlan.tasks.length >= MAX_APPLICATION_TASKS;
+  const updateSelectedPlan = (next: ApplicationPlan) => {
+    if (!selectedProposal) return;
+    saveApplicationPlan(selectedProposal.id, next);
+    setPlans((current) => ({ ...current, [selectedProposal.id]: next }));
+  };
+  const addSelectedTask = () => {
+    if (!selectedProposal || !taskDraft.trim()) return;
+    const id =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `task-${Date.now()}`;
+    updateSelectedPlan(addTask(selectedPlan, taskDraft, id));
+    setTaskDraft("");
+  };
+
   const handleDelete = async (proposal: ProposalDraft) => {
     if (!onDeleteProposal) {
       setStatusError("Application deletion is unavailable.");
@@ -135,53 +180,80 @@ export const ApplicationTracker = ({
 
   return (
     <div className="p-4 bg-slate-900 text-white rounded-lg border border-slate-800 font-sans shadow-lg">
-      <h2 className="text-xl font-bold mb-4">Application Tracker</h2>
+      <h2 className="text-xl font-bold">Application Tracker</h2>
+      <p className="mb-4 mt-1 text-xs text-slate-400">
+        Deadlines and task checklists are saved on this device only, not to your account. Confirm
+        dates in the funder&apos;s official notice; status changes and confirmations are recorded
+        here.
+      </p>
       {proposals.length === 0 ? (
         <p className="text-slate-400 text-sm">
           No drafts or submissions yet. Choose a real opportunity to start a proposal.
         </p>
       ) : (
         <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
-          {proposals.map((proposal) => (
-            <div
-              key={proposal.id}
-              className="p-3 bg-slate-800 hover:bg-slate-700 rounded flex justify-between items-center gap-3 transition"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedProposal(proposal);
-                  setStatusError("");
-                  setConfirmReady(false);
-                  setConfirmSubmission(false);
-                }}
-                className="min-w-0 flex-1 text-left cursor-pointer"
+          {proposals.map((proposal) => {
+            const plan = plans[proposal.id];
+            const openTask = plan ? nextOpenTask(plan) : undefined;
+            return (
+              <div
+                key={proposal.id}
+                className="p-3 bg-slate-800 hover:bg-slate-700 rounded flex justify-between items-center gap-3 transition"
               >
-                <p className="font-semibold text-sm truncate">{proposal.grantTitle}</p>
-                <p className="text-xs text-slate-400">
-                  Drafted: {new Date(proposal.createdAt).toLocaleDateString()}
-                </p>
-              </button>
-              <div className="flex items-center gap-2 shrink-0">
-                <span
-                  className={`px-2 py-1 text-xs rounded uppercase font-medium ${statusBadgeClass(proposal.status)}`}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProposal(proposal);
+                    setStatusError("");
+                    setConfirmReady(false);
+                    setConfirmSubmission(false);
+                    setTaskDraft("");
+                  }}
+                  className="min-w-0 flex-1 text-left cursor-pointer"
                 >
-                  {STATUS_LABELS[proposal.status]}
-                </span>
-                {onDeleteProposal && (
-                  <button
-                    type="button"
-                    aria-label={`Delete ${proposal.grantTitle}`}
-                    disabled={deletingId === proposal.id || savingStatus}
-                    onClick={() => void handleDelete(proposal)}
-                    className="px-2 py-1 text-xs rounded border border-red-800 text-red-300 hover:bg-red-950 disabled:opacity-50"
+                  <p className="font-semibold text-sm truncate">{proposal.grantTitle}</p>
+                  <p className="text-xs text-slate-400">
+                    {[proposal.funder, proposal.amount].filter(Boolean).join(" · ")}
+                    {proposal.funder || proposal.amount ? " · " : ""}
+                    Drafted: {new Date(proposal.createdAt).toLocaleDateString()}
+                  </p>
+                  {proposal.confirmation && (
+                    <p className="truncate font-mono text-[10px] text-emerald-400">
+                      Confirmation: {proposal.confirmation}
+                    </p>
+                  )}
+                  {plan?.deadline && (
+                    <p className="truncate text-[10px] text-amber-300/90">
+                      Due {formatDeadline(plan.deadline)}
+                      {" · "}
+                      {deadlineCountdown(plan.deadline)}
+                    </p>
+                  )}
+                  {openTask && (
+                    <p className="truncate text-[10px] text-slate-400">Next: {openTask.label}</p>
+                  )}
+                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span
+                    className={`px-2 py-1 text-xs rounded uppercase font-medium ${statusBadgeClass(proposal.status)}`}
                   >
-                    {deletingId === proposal.id ? "Deleting…" : "Delete"}
-                  </button>
-                )}
+                    {STATUS_LABELS[proposal.status]}
+                  </span>
+                  {onDeleteProposal && (
+                    <button
+                      type="button"
+                      aria-label={`Delete ${proposal.grantTitle}`}
+                      disabled={deletingId === proposal.id || savingStatus}
+                      onClick={() => void handleDelete(proposal)}
+                      className="px-2 py-1 text-xs rounded border border-red-800 text-red-300 hover:bg-red-950 disabled:opacity-50"
+                    >
+                      {deletingId === proposal.id ? "Deleting…" : "Delete"}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -196,12 +268,103 @@ export const ApplicationTracker = ({
               Close
             </button>
           </div>
+          {(selectedProposal.funder || selectedProposal.amount) && (
+            <p className="text-xs text-slate-400">
+              {[selectedProposal.funder, selectedProposal.amount].filter(Boolean).join(" · ")}
+            </p>
+          )}
           {selectedProposal.confirmation && (
             <p className="text-xs text-emerald-400">
               Submission confirmation:{" "}
               <span className="font-mono">{selectedProposal.confirmation}</span>
             </p>
           )}
+          <p className="rounded border border-slate-800 bg-slate-900 p-2 text-xs text-slate-300">
+            <strong className="text-slate-100">Next step:</strong>{" "}
+            {applicationNextStep(selectedProposal.status)}
+          </p>
+          <section className="space-y-2 rounded border border-slate-800 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-xs font-semibold">Deadline & tasks</h4>
+              <span className="text-[10px] text-slate-500">This device</span>
+            </div>
+            <label className="flex flex-wrap items-center gap-2 text-xs">
+              Deadline
+              <input
+                type="date"
+                aria-label="Application deadline"
+                value={selectedPlan.deadline ?? ""}
+                onChange={(event) =>
+                  updateSelectedPlan(withDeadline(selectedPlan, event.target.value))
+                }
+                className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
+              />
+              {deadlineCountdown(selectedPlan.deadline ?? "") && (
+                <span className="text-[10px] text-amber-300/90">
+                  {deadlineCountdown(selectedPlan.deadline ?? "")}
+                </span>
+              )}
+            </label>
+            {selectedPlan.tasks.length > 0 ? (
+              <ul className="space-y-1">
+                {selectedPlan.tasks.map((task) => (
+                  <li key={task.id} className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      aria-label={`Mark ${task.label} ${task.done ? "not done" : "done"}`}
+                      checked={task.done}
+                      onChange={() => updateSelectedPlan(toggleTask(selectedPlan, task.id))}
+                    />
+                    <span
+                      className={
+                        task.done ? "flex-1 text-slate-500 line-through" : "flex-1 text-slate-300"
+                      }
+                    >
+                      {task.label}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${task.label}`}
+                      onClick={() => updateSelectedPlan(removeTask(selectedPlan, task.id))}
+                      className="text-[10px] text-slate-500 hover:text-red-300"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-slate-500">No tasks yet.</p>
+            )}
+            <form
+              className="flex gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                addSelectedTask();
+              }}
+            >
+              <input
+                aria-label="New task"
+                value={taskDraft}
+                onChange={(event) => setTaskDraft(event.target.value)}
+                placeholder="Add a task, e.g. request partner letter"
+                maxLength={200}
+                className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-200"
+              />
+              <button
+                type="submit"
+                disabled={!taskDraft.trim() || atTaskLimit}
+                className="rounded border border-slate-600 px-3 py-1.5 text-xs text-slate-200 disabled:opacity-40"
+              >
+                Add
+              </button>
+            </form>
+            {atTaskLimit && (
+              <p className="text-[10px] text-amber-300/90">
+                Task limit reached ({MAX_APPLICATION_TASKS}). Remove one to add another.
+              </p>
+            )}
+          </section>
           <pre className="text-sm whitespace-pre-wrap text-slate-300 font-sans max-h-60 overflow-y-auto p-2 bg-slate-900 rounded border border-slate-800">
             {selectedProposal.generatedContent}
           </pre>

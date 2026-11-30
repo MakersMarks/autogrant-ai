@@ -6,15 +6,19 @@ import {
   grantUrl,
   isEntityEligible,
   isInstitutionOnlyTitle,
+  isOtherCityOnly,
   entityMode,
   interleaveUniqueSearchResults,
+  parseLocation,
   type LiveGrant,
 } from "./rules";
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
+import { grantMatchesLocation } from "@/lib/grants/geography";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
 import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
 import { parseSbirSolicitations } from "./sbir";
+import { parseGrantsGovSearchResponse } from "./search-response";
 
 const GRANTS_GOV_API = "https://api.grants.gov/v1/api";
 const SIMPLER_GRANTS_API = "https://api.simpler.grants.gov";
@@ -133,9 +137,17 @@ async function detail(id: string) {
 }
 
 async function loadDetail(id: string) {
-  const res = await gov("fetchOpportunity", { oppId: Number(id) });
-  const raw = isJsonRecord(res) && isJsonRecord(res["synopsis"]) ? res["synopsis"] : {};
-  const forecast = isJsonRecord(res) && isJsonRecord(res["forecast"]) ? res["forecast"] : {};
+  // Grants.gov expects `opportunityId`; the retired `oppId` key silently returns
+  // an error envelope, which used to leave every federal card blank.
+  const response = await gov("fetchOpportunity", { opportunityId: Number(id) });
+  const payload: JsonRecord =
+    isJsonRecord(response) && isJsonRecord(response["data"])
+      ? response["data"]
+      : isJsonRecord(response)
+        ? response
+        : {};
+  const raw = isJsonRecord(payload["synopsis"]) ? payload["synopsis"] : {};
+  const forecast = isJsonRecord(payload["forecast"]) ? payload["forecast"] : {};
   const active = Object.keys(raw).length ? raw : forecast;
   const applicantTypes = Array.isArray(active["applicantTypes"]) ? active["applicantTypes"] : [];
   const fundingActivityCategories = Array.isArray(active["fundingActivityCategories"])
@@ -157,6 +169,14 @@ async function loadDetail(id: string) {
     : null;
 
   return {
+    title: String(payload["opportunityTitle"] ?? ""),
+    opportunityNumber: String(payload["opportunityNumber"] ?? ""),
+    agencyName: String(active["agencyName"] ?? ""),
+    responseDate: String(active["responseDate"] ?? ""),
+    assistUrl:
+      typeof payload["assistURL"] === "string" && payload["assistURL"]
+        ? payload["assistURL"]
+        : null,
     description: strip(String(active["synopsisDesc"] ?? "")),
     awardCeiling: num(active["awardCeiling"]),
     awardFloor: num(active["awardFloor"]),
@@ -275,6 +295,8 @@ type SiteGrantSearch = {
   agency?: string;
   category?: string;
   state?: string;
+  /** Full profile location, so city/county-restricted programs can be filtered. */
+  location?: string;
   lifecycleStage?: string;
   entityType?: string;
   includeFederal?: boolean;
@@ -310,13 +332,7 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
       sortBy: "closeDate|asc",
       fundingCategories: input.category ?? "",
     });
-    if (!isJsonRecord(response)) {
-      throw new Error("Grants.gov returned an invalid search response.");
-    }
-
-    const federal = (Array.isArray(response["oppHits"]) ? response["oppHits"] : [])
-      .filter(isJsonRecord)
-      .slice(0, MAX_DETAIL_LOOKUPS);
+    const federal = parseGrantsGovSearchResponse(response).hits.slice(0, MAX_DETAIL_LOOKUPS);
 
     federalResults = await Promise.all(
       federal.map(async (hit) => {
@@ -386,12 +402,8 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
       if (input.agency && !grant.funderName.toLowerCase().includes(input.agency.toLowerCase())) {
         return false;
       }
-      if (
-        grant.geographicScope.level === "state_specific" ||
-        grant.geographicScope.level === "local_county"
-      ) {
-        if (state && !grant.geographicScope.allowedStates?.includes(state)) return false;
-      }
+      if (!grantMatchesLocation(grant, input.location ?? state)) return false;
+      if (isOtherCityOnly(grant.title, input.location ?? state)) return false;
       if (/new startup|idea|pre.?launch/i.test(stage) && (grant.minMonthsInBusiness ?? 0) > 12) {
         return false;
       }
@@ -450,7 +462,7 @@ export async function getSiteGrantDetails(grantId: string) {
       rubricCriteria: [],
       extractionStatus: "portal_only" as const,
       requirementsSource:
-        "Directory entry only; the full current solicitation was not stored in AutoGrant.",
+        "Directory entry only; use the requirements reader to read the full official notice when a source URL is listed.",
     };
   }
   if (!/^\d+$/u.test(grantId)) {
@@ -459,21 +471,24 @@ export async function getSiteGrantDetails(grantId: string) {
   const grant = await detail(grantId);
   return {
     id: grantId,
+    title: grant.title || grant.opportunityNumber || grantId,
+    funder: grant.agencyName,
+    deadline: grant.responseDate || "See Grants.gov",
     awardFloor: grant.awardFloor,
     awardCeiling: grant.awardCeiling,
     eligibility: grant.eligibility,
     eligibilitySummary: grant.eligibilityNotes,
     description: grant.description,
     costSharing: grant.costSharing,
-    officialUrl: grant.moreInfoUrl ?? grantUrl(grantId),
-    guidelinesUrl: grant.moreInfoUrl ?? null,
+    officialUrl: grant.assistUrl ?? grantUrl(grantId),
+    guidelinesUrl: `https://www.grants.gov/search-results-detail/${grantId}`,
     solicitationText: null,
     scoringCriteria: null,
     extractedPrompts: [],
     rubricCriteria: [],
     extractionStatus: "portal_only" as const,
     requirementsSource:
-      "Grants.gov listing details; the full RFP/NOFO and scoring rubric are not included in this response.",
+      "Grants.gov listing details. The requirements reader downloads the full NOFO and its attachments separately.",
   };
 }
 
@@ -483,6 +498,8 @@ const searchSchema = z.object({
   eligibility: z.string().max(30).default(""),
   entityType: z.string().max(100).default(""),
   lifecycleStage: z.string().max(100).default(""),
+  /** Profile location; adds a city/state-scoped query and local title checks. */
+  location: z.string().max(200).default(""),
   includeFederal: z.boolean().default(false),
   maxAward: z.number().positive().optional(),
 });
@@ -495,7 +512,17 @@ export const searchLiveGrants = createServerFn({ method: "POST" })
       return { total: 0, grants: [] as LiveGrant[] };
     }
 
-    const queries = data.keywords.length ? data.keywords : [""];
+    const parsedLocation = parseLocation(data.location);
+    const locationQuery = parsedLocation.city
+      ? `${parsedLocation.city} small business`
+      : parsedLocation.stateName
+        ? `${parsedLocation.stateName} small business`
+        : "";
+    const baseQueries = data.keywords.length ? data.keywords : [""];
+    const queries = [
+      ...(locationQuery ? baseQueries.slice(0, 4) : baseQueries),
+      ...(locationQuery ? [locationQuery] : []),
+    ];
     const results = await Promise.all(
       queries.map(async (keyword) => {
         const response = await gov("search2", {
@@ -506,16 +533,8 @@ export const searchLiveGrants = createServerFn({ method: "POST" })
           fundingCategories: data.category,
           eligibilities: data.eligibility,
         });
-        if (!isJsonRecord(response)) {
-          throw new Error("Grants.gov returned an invalid search response.");
-        }
-        return {
-          keyword,
-          hits: (Array.isArray(response["oppHits"]) ? response["oppHits"] : []).filter(
-            isJsonRecord,
-          ),
-          total: Number(response["hitCount"] ?? 0) || 0,
-        };
+        const { hits, total } = parseGrantsGovSearchResponse(response);
+        return { keyword, hits, total };
       }),
     );
 
@@ -582,6 +601,7 @@ export const searchLiveGrants = createServerFn({ method: "POST" })
       (g) =>
         (g.daysLeft === null || g.daysLeft >= 0) &&
         (data.maxAward == null || g.awardFloor == null || g.awardFloor <= data.maxAward) &&
+        !isOtherCityOnly(g.title, data.location) &&
         (!data.entityType ||
           (isEntityEligible(g.eligibility, mode) && !isInstitutionOnlyTitle(g.title, mode))) &&
         !(
@@ -648,6 +668,8 @@ export const getMultiPoolRegistry = createServerFn({ method: "POST" })
     z
       .object({
         state: z.string().max(2).default(""),
+        /** Full profile location for city/county-level local programs. */
+        location: z.string().max(200).default(""),
         lifecycleStage: z.string().max(100).default(""),
         includeFederal: z.boolean().default(false),
         maxAward: z.number().positive().optional(),
@@ -679,11 +701,9 @@ export const getMultiPoolRegistry = createServerFn({ method: "POST" })
     const localMatches = localRegistry
       .filter(
         (grant) =>
-          grant.directoryOnly === true ||
-          !data.state ||
-          !grant.geographicScope.allowedStates?.length ||
-          grant.geographicScope.allowedStates.includes(data.state.toUpperCase()),
+          grant.directoryOnly === true || grantMatchesLocation(grant, data.location || data.state),
       )
+      .filter((grant) => !isOtherCityOnly(grant.title, data.location))
       .filter(stageEligible)
       .filter(withinBudget);
 
@@ -692,18 +712,22 @@ export const getMultiPoolRegistry = createServerFn({ method: "POST" })
         Federal: [],
         State: stateMatches.filter((grant) => !grant.directoryOnly && isCurrent(grant)),
         Local: localMatches.filter((grant) => !grant.directoryOnly && isCurrent(grant)),
-        Corporate: corporateRegistry.filter(
-          (grant) =>
-            grant.poolTier === "corporate_diversity" &&
-            (grant.directoryOnly ||
-              (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
-        ),
-        Foundation: corporateRegistry.filter(
-          (grant) =>
-            grant.poolTier === "foundation" &&
-            (grant.directoryOnly ||
-              (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
-        ),
+        Corporate: corporateRegistry
+          .filter((grant) => grantMatchesLocation(grant, data.location || data.state))
+          .filter(
+            (grant) =>
+              grant.poolTier === "corporate_diversity" &&
+              (grant.directoryOnly ||
+                (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
+          ),
+        Foundation: corporateRegistry
+          .filter((grant) => grantMatchesLocation(grant, data.location || data.state))
+          .filter(
+            (grant) =>
+              grant.poolTier === "foundation" &&
+              (grant.directoryOnly ||
+                (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
+          ),
       },
     };
   });

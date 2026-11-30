@@ -10,9 +10,13 @@ import {
   Grant,
   inferVaultSlotKey,
   resolveVaultSlotKey,
+  sectorName,
   type UnifiedGrant,
 } from "../lib/grants";
 import { LiveGrantsFeed } from "@/components/autogrant/LiveGrantsFeed";
+import { linkedApplicationTitles } from "@/lib/application-links";
+import { recentlyAppliedGrants } from "@/lib/grants/applied";
+import { vaultReuseSummary } from "@/lib/grants/vault-reuse";
 import { applicationToProposal } from "../lib/autopilot";
 import { useServerFn } from "@tanstack/react-start";
 import type { Session } from "@supabase/supabase-js";
@@ -23,14 +27,20 @@ import type { Intake } from "@/lib/ai/proposal-policy";
 import { Button } from "@/components/ui/button";
 import { supabase } from "../integrations/supabase/client";
 import { VaultDocument, ProposalDraft, EntityType } from "../lib/types";
+import {
+  businessStageFromLifecycle,
+  isStageOptionValue,
+  stageOptionForStage,
+} from "../lib/business-stage";
+import { normalizeLegalEntityType } from "../lib/legal-entity";
 import { ProposalStudio } from "@/components/autogrant/ProposalStudio";
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
-import type { LiveGrant } from "@/lib/grants-gov/rules";
+import { composeLocation, parseLocation, type LiveGrant } from "@/lib/grants-gov/rules";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
 import { RECORDED_AWARDED_LABEL, RECORDED_AWARDED_NOTE, recordedAwardedTotal } from "@/lib/funding";
 import { evaluateAutopilotGate } from "@/lib/grants-gov/scoring";
 import { CopilotDrawer } from "@/components/autogrant/CopilotDrawer";
-import { Onboarding, type ProfileInput } from "@/components/autogrant/Onboarding";
+import { Onboarding, US_STATE_OPTIONS, type ProfileInput } from "@/components/autogrant/Onboarding";
 import type { CopilotAction } from "@/lib/ai/ai.functions";
 
 export interface LinkedBusinessBankAccount {
@@ -84,6 +94,7 @@ export const Route = createFileRoute("/")({
 function IndexComponent() {
   const [userSession, setUserSession] = useState<Session | null>(null);
   const [showAuth, setShowAuth] = useState(false);
+  const [showRecovery, setShowRecovery] = useState(false);
   const [selectedSector, setSelectedSector] = useState<string>("BC");
   const [entityType, setEntityType] = useState<EntityType>("Established Operating Business");
   const [businessStage, setBusinessStage] = useState<"pre_launch" | "established">(() => {
@@ -146,21 +157,33 @@ function IndexComponent() {
   const [settingsEmail, setSettingsEmail] = useState("");
   const [settingsPhone, setSettingsPhone] = useState("");
   const [settingsProjectName, setSettingsProjectName] = useState("");
-  const [settingsLocation, setSettingsLocation] = useState("");
+  const [settingsStreet, setSettingsStreet] = useState("");
+  const [settingsCity, setSettingsCity] = useState("");
+  const [settingsStateCode, setSettingsStateCode] = useState("");
+  const [settingsPostalCode, setSettingsPostalCode] = useState("");
   const [settingsFundingGoal, setSettingsFundingGoal] = useState("");
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [settingsSaving, setSettingsSaving] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordStatus, setPasswordStatus] = useState<{
+    kind: "error" | "ok";
+    text: string;
+  } | null>(null);
   const [autopilot, setAutopilot] = useState(false);
   const [showAutopilotGate, setShowAutopilotGate] = useState(false);
   const [gateProjectName, setGateProjectName] = useState("");
   const [savingGateProject, setSavingGateProject] = useState(false);
   const [deletingVaultId, setDeletingVaultId] = useState<string | null>(null);
+  const intakePlace = useMemo(() => parseLocation(intake?.location), [intake?.location]);
   const profileMissingFields = intake
     ? [
         ...(!intake.project_name?.trim() ? ["Project name"] : []),
         ...(!intake.industry?.trim() ? ["Industry"] : []),
         ...(!intake.lifecycle_stage?.trim() ? ["Business stage"] : []),
-        ...(!intake.location?.trim() ? ["Location"] : []),
+        ...(!intakePlace.city ? ["City"] : []),
+        ...(!intakePlace.stateCode ? ["State"] : []),
         ...(!intake.funding_purpose?.trim() ? ["Funding purpose"] : []),
         ...(!intake.funding_goal?.trim() ? ["Funding goal"] : []),
       ]
@@ -180,9 +203,11 @@ function IndexComponent() {
       ).values(),
     ];
   }, [coreVaultSlots, intake?.entity_type, intake?.industry]);
-  const coreVaultReadyCount = coreVaultSlots.filter((slot) =>
-    vaultDocs.some((doc) => doc.slotKey === slot.key),
-  ).length;
+  const vaultReuse = vaultReuseSummary(
+    vaultDocs.map((doc) => ({ slot_key: doc.slotKey ?? "" })),
+    coreVaultSlots,
+  );
+  const coreVaultReadyCount = vaultReuse.readyRequired;
   const intakeComplete = profileMissingFields.length === 0;
   const autopilotGate = evaluateAutopilotGate({
     projectName: intake?.project_name ?? "",
@@ -276,9 +301,20 @@ function IndexComponent() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       setUserSession(session);
-      if (session) setShowAuth(false);
+      // A recovery link signs the user in with a session that exists only to
+      // replace the password, so ask for the new one instead of dropping them
+      // into the workspace with a password they still don't know.
+      if (event === "PASSWORD_RECOVERY") {
+        setShowRecovery(true);
+        setShowAuth(true);
+        return;
+      }
+      // Only a completed sign-in closes the modal. Token refreshes and profile
+      // updates also carry a session, and closing on those would tear down an
+      // in-progress recovery form.
+      if (event === "SIGNED_IN" && session) setShowAuth(false);
     });
 
     return () => subscription.unsubscribe();
@@ -341,12 +377,16 @@ function IndexComponent() {
     }
 
     if (profile) {
+      // Older builds could save a stage-selector label in entity_type. Never
+      // feed that back into the legal-entity field; show the honest unset
+      // value so the next intake save repairs the record.
+      const legalEntityType = normalizeLegalEntityType(profile.entity_type);
       setIntake({
         project_name: profile.project_name,
         industry: profile.industry,
         lifecycle_stage: profile.lifecycle_stage,
         sector_code: profile.sector_code,
-        entity_type: profile.entity_type,
+        entity_type: legalEntityType,
         funding_goal: profile.funding_goal,
         demographics: profile.demographics,
         location: profile.location,
@@ -354,36 +394,52 @@ function IndexComponent() {
       });
       setShowQuestionnaire(profile.onboarded !== true);
       setSelectedSector(profile.sector_code);
-      setEntityType(profile.entity_type as EntityType);
       const persistedStage =
         authData.user?.user_metadata?.["business_stage"] ??
         window.localStorage.getItem("autogrant.businessStage");
-      if (persistedStage === "pre_launch" || persistedStage === "established") {
-        setBusinessStage(persistedStage);
-      } else {
-        const stage =
-          profile.entity_type === "Idea / Pre-Launch Founder" ? "pre_launch" : "established";
-        setBusinessStage(stage);
-        window.localStorage.setItem("autogrant.businessStage", stage);
-      }
+      const persistedBusinessStage =
+        persistedStage === "pre_launch" || persistedStage === "established" ? persistedStage : null;
+      // A legal entity is not a lifecycle. Only a legacy exact stage label in
+      // entity_type is used as a last-resort stage signal, never a legal
+      // entity such as "Sole Proprietor / Creator".
+      const legacyEntityStage = isStageOptionValue(profile.entity_type)
+        ? businessStageFromLifecycle(profile.entity_type)
+        : null;
+      const resolvedStage =
+        businessStageFromLifecycle(profile.lifecycle_stage) ??
+        persistedBusinessStage ??
+        legacyEntityStage ??
+        "established";
+      setBusinessStage(resolvedStage);
+      setEntityType(stageOptionForStage(resolvedStage));
+      window.localStorage.setItem("autogrant.businessStage", resolvedStage);
       setFundingGoal(Number(String(profile.funding_goal ?? "").replace(/[^0-9.]/g, "")) || 0);
       setAutopilot(!!profile.autopilot);
       setVoiceProfile(profile.voice_profile ?? "");
       setSettingsEmail(profile.email ?? "");
       setSettingsProjectName(profile.project_name ?? "");
-      setSettingsLocation(profile.location ?? "");
+      {
+        const parsed = parseLocation(profile.location ?? "");
+        setSettingsStreet(parsed.street);
+        setSettingsCity(parsed.city);
+        setSettingsStateCode(parsed.stateCode);
+        setSettingsPostalCode(parsed.postalCode);
+      }
       setSettingsFundingGoal(String(profile.funding_goal ?? ""));
     } else {
       setShowQuestionnaire(true);
       setSettingsProjectName("");
-      setSettingsLocation("");
+      setSettingsStreet("");
+      setSettingsCity("");
+      setSettingsStateCode("");
+      setSettingsPostalCode("");
       setSettingsFundingGoal("");
       setIntake({
         project_name: "",
         industry: "",
         lifecycle_stage: "",
         sector_code: "BC",
-        entity_type: "Idea / Pre-Launch Founder",
+        entity_type: "Not registered yet",
         funding_goal: "",
         demographics: [],
         location: "",
@@ -520,13 +576,29 @@ function IndexComponent() {
       setShowAuth(true);
       return;
     }
+    if (!settingsCity.trim() || !settingsStateCode.trim()) {
+      setStatusMessage(
+        "Add your city and state so grant matching and drafted documents can use your location.",
+      );
+      return;
+    }
+    if (settingsPostalCode.trim() && !/^\d{5}(?:-\d{4})?$/u.test(settingsPostalCode.trim())) {
+      setStatusMessage("Enter a 5-digit ZIP code or a ZIP+4 such as 52801-1234.");
+      return;
+    }
     setSettingsSaving(true);
     const goal = settingsFundingGoal.replace(/[^0-9.]/g, "");
+    const location = composeLocation({
+      street: settingsStreet,
+      city: settingsCity,
+      stateCode: settingsStateCode,
+      postalCode: settingsPostalCode,
+    });
     const { error: profileError } = await supabase
       .from("profiles")
       .update({
         project_name: settingsProjectName.trim(),
-        location: settingsLocation.trim(),
+        location,
         funding_goal: goal,
         updated_at: new Date().toISOString(),
       })
@@ -541,7 +613,7 @@ function IndexComponent() {
         ? {
             ...current,
             project_name: settingsProjectName.trim(),
-            location: settingsLocation.trim(),
+            location,
             funding_goal: goal,
           }
         : current,
@@ -577,6 +649,46 @@ function IndexComponent() {
     setStatusMessage(
       "Settings saved. Notification opt-in is recorded, but email alerts are not currently sent by AutoGrant.",
     );
+  };
+
+  const savePassword = async () => {
+    if (!userSession) {
+      setShowAuth(true);
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordStatus({ kind: "error", text: "Password must be at least 6 characters." });
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordStatus({ kind: "error", text: "New passwords do not match." });
+      return;
+    }
+    setPasswordStatus(null);
+    setSavingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        setPasswordStatus({
+          kind: "error",
+          text: `Password could not be updated: ${error.message}`,
+        });
+        return;
+      }
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setPasswordStatus({
+        kind: "ok",
+        text: "Password updated. Use the new password the next time you sign in.",
+      });
+    } catch {
+      setPasswordStatus({
+        kind: "error",
+        text: "Couldn't reach the sign-in service. Check your connection and try again.",
+      });
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
   const deleteDocument = async (doc: VaultDocument) => {
@@ -631,7 +743,11 @@ function IndexComponent() {
     setDrafting(true);
     try {
       await persistIntake({
-        data: { ...intake!, sector_code: selectedSector, entity_type: entityType },
+        data: {
+          ...intake!,
+          sector_code: selectedSector,
+          entity_type: normalizeLegalEntityType(intake!.entity_type),
+        },
       });
       setSelectedGrant(grant);
       setStatusMessage(`Proposal Studio opened for ${grant.title}.`);
@@ -643,6 +759,19 @@ function IndexComponent() {
   };
 
   const totalAwarded = useMemo(() => recordedAwardedTotal(bankDeposits), [bankDeposits]);
+  // Keep the intake form's initial object stable across unrelated parent
+  // renders; otherwise its sync effect can discard unsaved edits.
+  const intakeStudioInitial = useMemo(
+    () =>
+      intake
+        ? {
+            ...intake,
+            sector_code: selectedSector,
+            entity_type: normalizeLegalEntityType(intake.entity_type),
+          }
+        : null,
+    [intake, selectedSector],
+  );
   const remainingNeeded = Math.max(fundingGoal - totalAwarded, 0);
   const fundingProgress =
     fundingGoal > 0 ? Math.min(Math.round((totalAwarded / fundingGoal) * 100), 100) : 0;
@@ -650,7 +779,13 @@ function IndexComponent() {
   return (
     <div className="operator-workspace min-h-screen bg-slate-950 text-white p-4 sm:p-6 font-sans space-y-6">
       {showAuth && (
-        <AuthModal onSuccess={() => setShowAuth(false)} onClose={() => setShowAuth(false)} />
+        <AuthModal
+          recovery={showRecovery}
+          onClose={() => {
+            setShowAuth(false);
+            setShowRecovery(false);
+          }}
+        />
       )}
       {showAutopilotGate && (
         <div
@@ -763,12 +898,12 @@ function IndexComponent() {
         </div>
       )}
 
-      {showQuestionnaire && userSession && (
+      {showQuestionnaire && userSession && !showAuth && (
         <div className="fixed inset-0 z-[60]">
           <Onboarding
             initial={{
               project_name: intake?.project_name ?? "",
-              entity_type: entityType,
+              entity_type: intake?.entity_type || "Not registered yet",
               sector_code: selectedSector,
               industry: intake?.industry ?? "",
               funding_goal: fundingGoal ? String(fundingGoal) : "",
@@ -782,7 +917,7 @@ function IndexComponent() {
                 .from("profiles")
                 .upsert({
                   id: userSession.user.id,
-                  entity_type: profile.entity_type,
+                  entity_type: normalizeLegalEntityType(profile.entity_type),
                   sector_code: profile.sector_code,
                   industry: profile.industry ?? "",
                   funding_goal: profile.funding_goal,
@@ -802,14 +937,22 @@ function IndexComponent() {
                 industry: data.industry ?? "",
                 lifecycle_stage: data.lifecycle_stage ?? "",
                 sector_code: data.sector_code ?? "BC",
-                entity_type: data.entity_type ?? "Idea / Pre-Launch Founder",
+                entity_type: normalizeLegalEntityType(data.entity_type),
                 funding_goal: data.funding_goal ?? "",
                 demographics: data.demographics ?? [],
                 location: data.location ?? "",
                 funding_purpose: data.funding_purpose ?? "",
               });
+              const savedPlace = parseLocation(data.location ?? "");
+              setSettingsStreet(savedPlace.street);
+              setSettingsCity(savedPlace.city);
+              setSettingsStateCode(savedPlace.stateCode);
+              setSettingsPostalCode(savedPlace.postalCode);
               setSelectedSector(data.sector_code ?? "BC");
-              setEntityType((data.entity_type as EntityType) || "Idea / Pre-Launch Founder");
+              const savedStage = businessStageFromLifecycle(data.lifecycle_stage) ?? "established";
+              setBusinessStage(savedStage);
+              setEntityType(stageOptionForStage(savedStage));
+              window.localStorage.setItem("autogrant.businessStage", savedStage);
               setFundingGoal(Number(String(data.funding_goal ?? "").replace(/[^0-9.]/g, "")) || 0);
               setShowQuestionnaire(false);
               setStatusMessage("Intake questionnaire completed and saved.");
@@ -1114,8 +1257,8 @@ function IndexComponent() {
               <div className="grid gap-2 sm:grid-cols-2">
                 <ReadinessItem label="Profile complete" ready={intakeComplete} />
                 <ReadinessItem
-                  label={`Core Vault documents ${coreVaultReadyCount}/${coreVaultSlots.length}`}
-                  ready={coreVaultReadyCount === coreVaultSlots.length}
+                  label={`Core Vault documents ${coreVaultReadyCount}/${vaultReuse.requiredTotal} required`}
+                  ready={coreVaultReadyCount === vaultReuse.requiredTotal}
                 />
                 <ReadinessItem
                   label="Vendor quotes"
@@ -1163,11 +1306,16 @@ function IndexComponent() {
                 Complete these profile fields before drafting: {profileMissingFields.join(", ")}.
               </section>
             )}
-            {intake && (
+            {intake && intakeStudioInitial && (
               <IntakeStudio
-                initial={{ ...intake, sector_code: selectedSector, entity_type: entityType }}
+                initial={intakeStudioInitial}
                 onSaved={(value) => {
                   setIntake(value);
+                  const savedPlace = parseLocation(value.location);
+                  setSettingsStreet(savedPlace.street);
+                  setSettingsCity(savedPlace.city);
+                  setSettingsStateCode(savedPlace.stateCode);
+                  setSettingsPostalCode(savedPlace.postalCode);
                   setFundingGoal(Number(value.funding_goal.replace(/[^0-9.]/g, "")) || 0);
                   setStatusMessage("Intake saved.");
                 }}
@@ -1232,6 +1380,8 @@ function IndexComponent() {
                 ...(doc.grantId ? { grantId: doc.grantId } : {}),
               }))}
               signedIn={!!userSession}
+              hiddenScope={userSession?.user?.id}
+              appliedGrants={recentlyAppliedGrants(proposals)}
               enabled={intakeComplete}
               drafting={drafting}
               onDraft={(g) => {
@@ -1320,6 +1470,17 @@ function IndexComponent() {
                   {vaultDocs.length} saved
                 </span>
               </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
+                <p className="text-xs font-semibold">
+                  {vaultReuse.readyRequired} of {vaultReuse.requiredTotal} required core documents
+                  ready
+                </p>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  {vaultReuse.missing.length > 0
+                    ? `Still missing: ${vaultReuse.missing.join(", ")}. These documents feed matching and Vault-readiness scores; drafting also requires a project name, photo ID, and at least one document.`
+                    : "Every required core document is in place. Drafts reuse these files — you do not re-upload them for each application."}
+                </p>
+              </div>
               <label className="block text-xs text-slate-400">
                 Evidence category
                 <select
@@ -1366,29 +1527,41 @@ function IndexComponent() {
                 <p className="text-xs text-slate-400">No evidence uploaded yet.</p>
               )}
               <div className="grid gap-2 sm:grid-cols-2">
-                {vaultDocs.map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="flex min-w-0 items-center gap-2 rounded border border-slate-800 bg-slate-950 p-2"
-                  >
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 truncate text-left text-xs text-slate-200 hover:text-emerald-300"
-                      onClick={() => setViewing(doc)}
+                {vaultDocs.map((doc) => {
+                  const linkedTitles = linkedApplicationTitles(doc.grantId, proposals);
+                  return (
+                    <div
+                      key={doc.id}
+                      className="flex min-w-0 items-center gap-2 rounded border border-slate-800 bg-slate-950 p-2"
                     >
-                      {doc.name}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${doc.name}`}
-                      disabled={deletingVaultId === doc.id}
-                      onClick={() => void deleteDocument(doc)}
-                      className="shrink-0 rounded border border-red-900 px-2 py-1 text-[10px] text-red-300 hover:bg-red-950 disabled:opacity-50"
-                    >
-                      {deletingVaultId === doc.id ? "Deleting…" : "Delete"}
-                    </button>
-                  </div>
-                ))}
+                      <button
+                        type="button"
+                        className="min-w-0 flex-1 text-left text-xs text-slate-200 hover:text-emerald-300"
+                        onClick={() => setViewing(doc)}
+                      >
+                        <span className="block truncate">{doc.name}</span>
+                        {linkedTitles.length > 0 && (
+                          <span
+                            className="block truncate text-[10px] text-slate-500"
+                            title={linkedTitles.join(" · ")}
+                          >
+                            Linked to {linkedTitles[0]}
+                            {linkedTitles.length > 1 ? ` +${linkedTitles.length - 1} more` : ""}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${doc.name}`}
+                        disabled={deletingVaultId === doc.id}
+                        onClick={() => void deleteDocument(doc)}
+                        className="shrink-0 rounded border border-red-900 px-2 py-1 text-[10px] text-red-300 hover:bg-red-950 disabled:opacity-50"
+                      >
+                        {deletingVaultId === doc.id ? "Deleting…" : "Delete"}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </section>
           </section>
@@ -1527,20 +1700,81 @@ function IndexComponent() {
                   className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
                 />
               </label>
-              <label className="block space-y-1 text-xs">
-                <span>Business address for grant matching</span>
-                <span className="block text-sm text-slate-300">
-                  Street, city, county, state or territory, and ZIP. This address is saved with your
-                  business profile.
-                </span>
-                <input
-                  value={settingsLocation}
-                  onChange={(event) => setSettingsLocation(event.target.value)}
-                  maxLength={200}
-                  placeholder="Street, city, county, state/territory, ZIP"
-                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-                />
-              </label>
+              <fieldset className="space-y-3 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                <legend className="px-1 text-xs font-semibold text-slate-200">
+                  Business location for grant matching
+                </legend>
+                <p className="text-xs text-slate-400">
+                  City and state drive state, county and municipal eligibility, local need in your
+                  drafts, and the applicant cover page in the ZIP package. Street and ZIP are
+                  optional; ZIP helps distinguish programs inside a large state.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block space-y-1 text-xs">
+                    <span>
+                      City <span className="text-rose-300">*</span>
+                    </span>
+                    <input
+                      aria-label="City"
+                      value={settingsCity}
+                      onChange={(event) => setSettingsCity(event.target.value)}
+                      maxLength={100}
+                      placeholder="e.g. Davenport"
+                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span>
+                      State <span className="text-rose-300">*</span>
+                    </span>
+                    <select
+                      aria-label="State"
+                      value={settingsStateCode}
+                      onChange={(event) => setSettingsStateCode(event.target.value)}
+                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    >
+                      <option value="">Select a state</option>
+                      {US_STATE_OPTIONS.map(([code, name]) => (
+                        <option key={code} value={code}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1 text-xs sm:col-span-2">
+                    <span>Street address (optional)</span>
+                    <input
+                      aria-label="Street address"
+                      value={settingsStreet}
+                      onChange={(event) => setSettingsStreet(event.target.value)}
+                      maxLength={160}
+                      placeholder="e.g. 123 Main St, Suite 4"
+                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span>ZIP code (optional)</span>
+                    <input
+                      aria-label="ZIP code"
+                      value={settingsPostalCode}
+                      onChange={(event) => setSettingsPostalCode(event.target.value)}
+                      maxLength={10}
+                      inputMode="numeric"
+                      placeholder="52801"
+                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <p className="self-end text-[11px] text-slate-400">
+                    Saved as one profile location:{" "}
+                    {composeLocation({
+                      street: settingsStreet,
+                      city: settingsCity,
+                      stateCode: settingsStateCode,
+                      postalCode: settingsPostalCode,
+                    }) || "not set yet"}
+                  </p>
+                </div>
+              </fieldset>
               <label className="block space-y-1 text-xs">
                 <span>Funding goal</span>
                 <input
@@ -1672,6 +1906,59 @@ function IndexComponent() {
               </Button>
               {!userSession && <p className="text-xs text-amber-600">Sign in to save settings.</p>}
             </form>
+            <form
+              className="max-w-2xl space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void savePassword();
+              }}
+            >
+              <div>
+                <h3 className="text-sm font-bold">Password</h3>
+                <p className="text-xs text-slate-400">
+                  Set a new password for {userSession?.user.email ?? "your account"}. You stay
+                  signed in on this device.
+                </p>
+              </div>
+              <label className="block space-y-1 text-xs">
+                <span>New password</span>
+                <input
+                  type="password"
+                  minLength={6}
+                  required
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="block space-y-1 text-xs">
+                <span>Confirm new password</span>
+                <input
+                  type="password"
+                  minLength={6}
+                  required
+                  autoComplete="new-password"
+                  value={confirmNewPassword}
+                  onChange={(event) => setConfirmNewPassword(event.target.value)}
+                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                />
+              </label>
+              <Button type="submit" disabled={savingPassword || !userSession}>
+                {savingPassword ? "Updating…" : "Update password"}
+              </Button>
+              {passwordStatus && (
+                <p
+                  role={passwordStatus.kind === "error" ? "alert" : "status"}
+                  className={`rounded border px-3 py-2 text-xs ${passwordStatus.kind === "error" ? "border-red-800 text-red-400" : "border-emerald-800 text-emerald-400"}`}
+                >
+                  {passwordStatus.text}
+                </p>
+              )}
+              {!userSession && (
+                <p className="text-xs text-amber-600">Sign in to change your password.</p>
+              )}
+            </form>
           </section>
 
           <DocumentViewer
@@ -1704,6 +1991,20 @@ function IndexComponent() {
           vaultAttachments={vaultDocs.flatMap((doc) =>
             doc.storagePath ? [{ fileName: doc.name, storagePath: doc.storagePath }] : [],
           )}
+          applicant={{
+            ...(settingsName.trim() ? { name: settingsName.trim() } : {}),
+            ...(intake?.project_name ? { projectName: intake.project_name } : {}),
+            ...(settingsEmail.trim() ? { email: settingsEmail.trim() } : {}),
+            ...(settingsPhone.trim() ? { phone: settingsPhone.trim() } : {}),
+            ...(intake?.entity_type ? { entityType: intake.entity_type } : {}),
+            ...(intake?.industry ? { industry: intake.industry } : {}),
+            ...(intake?.sector_code ? { sector: sectorName(intake.sector_code) } : {}),
+            ...(intake?.lifecycle_stage ? { lifecycleStage: intake.lifecycle_stage } : {}),
+            ...(intake?.location ? { location: intake.location } : {}),
+            ...(intake?.funding_goal ? { fundingGoal: intake.funding_goal } : {}),
+            ...(intake?.funding_purpose ? { fundingPurpose: intake.funding_purpose } : {}),
+            ...(intake?.demographics?.length ? { demographics: intake.demographics } : {}),
+          }}
           onClose={() => setSelectedGrant(null)}
           onSaved={() => void reloadWorkspace()}
           onAskMissingDetails={(context = "budget line item") =>
@@ -1735,7 +2036,8 @@ function IndexComponent() {
         }}
         onReplyComplete={() => void reloadWorkspace()}
         onActionComplete={(action: Exclude<CopilotAction, { type: "none" }>) => {
-          if (action.type === "search_grants") setCockpitView("Grants");
+          if (action.type === "search_grants" || action.type === "analyze_guidelines")
+            setCockpitView("Grants");
           if (action.type === "delete_vault_file" && viewing?.id === action.documentId)
             setViewing(null);
           setStatusMessage("Stark's action completed and saved.");

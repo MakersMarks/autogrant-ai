@@ -127,6 +127,23 @@ export function applicationToProposal(row: {
   };
 }
 
+export function applicationNextStep(status: ProposalDraft["status"]): string {
+  switch (status) {
+    case "draft":
+      return "Finish the narrative, check every requirement, then mark it submission-ready.";
+    case "submission_ready":
+      return "Submit through the funder's own portal, then record the confirmation here.";
+    case "submitted":
+      return "Watch for the funder's notice and update this record when review begins or a decision arrives.";
+    case "under_review":
+      return "Answer funder questions promptly and record the decision when it arrives.";
+    case "awarded":
+      return "Review award conditions, assign reporting owners, and track deliverables.";
+    case "not_selected":
+      return "Read the funder's feedback and decide whether to reapply in a later cycle.";
+  }
+}
+
 export function createPostAwardChecklist(proposal: Pick<ProposalDraft, "grantTitle" | "funder">) {
   const lines = [
     `# Post-award follow-through: ${proposal.grantTitle}`,

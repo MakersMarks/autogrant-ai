@@ -83,6 +83,10 @@ export interface UnifiedGrant {
   geographicScope: {
     level: "national" | "state_specific" | "local_county" | "international";
     allowedStates?: string[];
+    /** City-level restrictions for municipal programs (e.g., "Nashville"). */
+    allowedCities?: string[];
+    /** County/parish/borough restrictions for county programs. */
+    allowedCounties?: string[];
   };
 
   applicationMethod: "online_portal" | "grants_gov_workspace" | "email_package" | "physical_mail";

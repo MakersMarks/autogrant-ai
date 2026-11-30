@@ -1,0 +1,26 @@
+{
+  // Cloudflare Workers Builds reads this file from the repository root, before
+  // it runs the build, and it must stay here: a build fails when this `name`
+  // does not match the Worker in the Cloudflare dashboard.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "makersmarks-autogrant-ai",
+  // Nitro (cloudflare-module preset) writes the deployable Worker here; this is
+  // build output, so nothing below .output is committed.
+  "main": ".output/server/index.mjs",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".output/public"
+  },
+  "no_bundle": true,
+  "rules": [
+    {
+      "type": "ESModule",
+      "globs": ["**/*.mjs", "**/*.js"]
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

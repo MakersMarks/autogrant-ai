@@ -1,8 +1,16 @@
 import { AuthScreen } from "./autogrant/AuthScreen";
 
-export function AuthModal({ onClose }: { onSuccess?: () => void; onClose?: () => void }) {
+export function AuthModal({
+  onClose,
+  recovery = false,
+}: {
+  onClose?: () => void;
+  recovery?: boolean;
+}) {
   return (
-    <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm overflow-y-auto">
+    // Sits above the onboarding wizard (z-60): a recovery link for a brand-new
+    // account opens this modal while the wizard is also eligible to render.
+    <div className="fixed inset-0 z-[70] bg-background/80 backdrop-blur-sm overflow-y-auto">
       {onClose && (
         <button
           onClick={onClose}
@@ -11,7 +19,7 @@ export function AuthModal({ onClose }: { onSuccess?: () => void; onClose?: () =>
           Close
         </button>
       )}
-      <AuthScreen />
+      <AuthScreen initialRecovery={recovery} onRecovered={onClose} />
     </div>
   );
 }

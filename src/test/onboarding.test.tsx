@@ -12,7 +12,7 @@ const initial: ProfileInput = {
   funding_goal: "General Working Capital",
   demographics: ["Existing Certification", "Women-Owned"],
   lifecycle_stage: "Established >2 yrs",
-  location: "TN",
+  location: "Nashville, TN",
   funding_purpose: "",
 };
 
@@ -40,6 +40,33 @@ describe("Priority 5 onboarding qualifier", () => {
     expect(screen.getByText("Unique Identifiers")).toBeInTheDocument();
     expect(screen.getByText(/Not saved: the current profile schema/)).toBeInTheDocument();
   }, 15_000);
+
+  it("offers legal entity types on step 1, not lifecycle stages", () => {
+    render(<Onboarding initial={initial} onComplete={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Sole Proprietor / Creator" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Idea / Pre-Launch Founder" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sole Proprietor / Creator" }));
+    expect(screen.getByRole("button", { name: "Sole Proprietor / Creator" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("requires a city and state before saving the profile", async () => {
+    const onComplete = vi.fn();
+    render(<Onboarding initial={{ ...initial, location: "TN" }} onComplete={onComplete} />);
+    for (let i = 0; i < 4; i += 1) {
+      fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Launch Web Platform" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Add your city and state");
+    expect(onComplete).not.toHaveBeenCalled();
+  });
 
   it("submits an error without falsely completing and reports save failures", async () => {
     const onComplete = vi.fn().mockRejectedValue(new Error("Save failed"));

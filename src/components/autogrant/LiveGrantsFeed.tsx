@@ -15,7 +15,9 @@ import {
   scoutKeywords,
   scoutCategories,
   formatMoney,
+  isOtherCityOnly,
   isOtherStateOnly,
+  parseLocation,
   stateFromLocation,
   stateCodeFromLocation,
   isLastChance,
@@ -24,6 +26,8 @@ import {
   type LiveGrant,
 } from "@/lib/grants-gov/rules";
 import { OFFICIAL_SECTORS, type UnifiedGrant } from "@/lib/grants";
+import { grantAmountLabel } from "@/lib/grants/catalog-display";
+import { grantMatchesLocation } from "@/lib/grants/geography";
 import { mapSiteGrantToUnified, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 import { stateFundingPortals } from "@/lib/grants/sources/state-portals";
 import { sbirToUnifiedGrant, shouldSearchSbirSolicitations } from "@/lib/grants-gov/sbir";
@@ -36,6 +40,24 @@ import {
   type GrantScore,
 } from "@/lib/grants-gov/scoring";
 import { createGrantIssueUrl } from "@/lib/grant-feedback";
+import { describeFetchTime } from "@/lib/grants/freshness";
+import { summarizeMatchEvidence } from "@/lib/grants/match-evidence";
+import {
+  buildProvenanceMap,
+  CURATED_PROVENANCE_NOTE,
+  liveProvenanceNote,
+  type GrantProvenanceSource,
+} from "@/lib/grants/provenance";
+import {
+  hiddenGrantIds,
+  hideGrant,
+  loadHiddenGrants,
+  restoreGrant,
+  saveHiddenGrants,
+  type HiddenGrant,
+  type HiddenReason,
+} from "@/lib/grants/hidden";
+import type { AppliedGrant } from "@/lib/grants/applied";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { SamRegistrationCheck } from "@/components/autogrant/SamRegistrationCheck";
 import { Button } from "@/components/ui/button";
@@ -59,6 +81,8 @@ const DEADLINES = [
   { value: "90", label: "Closing within 90 days" },
 ];
 
+const NO_APPLIED_GRANTS: readonly AppliedGrant[] = [];
+
 export function LiveGrantsFeed({
   signedIn,
   drafting,
@@ -66,6 +90,8 @@ export function LiveGrantsFeed({
   enabled = true,
   profile,
   evidence = [],
+  hiddenScope,
+  appliedGrants = NO_APPLIED_GRANTS,
   showAdvancedCompliance = true,
 }: {
   signedIn: boolean;
@@ -80,9 +106,14 @@ export function LiveGrantsFeed({
       })
     | undefined;
   evidence?: readonly GrantScoringEvidence[];
+  /** Signed-in user id, so hidden decisions do not leak between accounts. */
+  hiddenScope?: string | undefined;
+  /** Applications the applicant already sent recently; hidden without a click. */
+  appliedGrants?: readonly AppliedGrant[] | undefined;
   showAdvancedCompliance?: boolean;
 }) {
   const userState = stateFromLocation(profile?.location ?? "");
+  const userCity = parseLocation(profile?.location ?? "").city;
   const registryStateCode = stateCodeFromLocation(profile?.location ?? "");
   const statePortal = stateFundingPortals.find((portal) => portal.stateCode === registryStateCode);
   const [keyword, setKeyword] = useState("");
@@ -98,6 +129,7 @@ export function LiveGrantsFeed({
     () =>
       hasProfile
         ? scoutKeywords({
+            projectName: profile?.projectName,
             industry: profileIndustry,
             fundingPurpose: profilePurpose,
             entityType: profileEntityType,
@@ -109,6 +141,7 @@ export function LiveGrantsFeed({
         : [],
     [
       hasProfile,
+      profile?.projectName,
       profileIndustry,
       profilePurpose,
       profileEntityType,
@@ -146,6 +179,19 @@ export function LiveGrantsFeed({
   const [grants, setGrants] = useState<LiveGrant[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [fetchedAt, setFetchedAt] = useState<Date | null>(null);
+  const [provenance, setProvenance] = useState<Map<string, GrantProvenanceSource>>(new Map());
+  const scopeKey = hiddenScope ?? "device";
+  const [hiddenState, setHiddenState] = useState(() => ({
+    scope: scopeKey,
+    entries: loadHiddenGrants({ scope: hiddenScope }),
+  }));
+  const hidden = useMemo(
+    () => (hiddenState.scope === scopeKey ? hiddenState.entries : []),
+    [hiddenState, scopeKey],
+  );
+  const [showAllHidden, setShowAllHidden] = useState(false);
+  const [freshnessNow, setFreshnessNow] = useState(() => new Date());
   const [error, setError] = useState("");
   const [open, setOpen] = useState<LiveGrant | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -187,20 +233,11 @@ export function LiveGrantsFeed({
             setPoolError((prev) => prev || dbError.message);
             return;
           }
-          const targetState = registryStateCode || "IA";
-          const targetStateName = stateFromLocation(profile?.location ?? "") ?? "Iowa";
           setSiteGrants(
             (data ?? [])
               .map(mapSiteGrantToUnified)
-              .filter(
-                (grant) =>
-                  !grant.eligibleStates?.length ||
-                  grant.eligibleStates.some(
-                    (state) =>
-                      ["ALL", "NATIONAL", "US", targetState].includes(state.toUpperCase()) ||
-                      state.toLowerCase() === targetStateName.toLowerCase(),
-                  ),
-              ),
+              .filter((grant) => grantMatchesLocation(grant, profile?.location ?? ""))
+              .filter((grant) => !isOtherCityOnly(grant.title, profile?.location ?? "")),
           );
         },
       );
@@ -213,7 +250,11 @@ export function LiveGrantsFeed({
   useEffect(() => {
     let active = true;
     void getMultiPoolRegistry({
-      data: { state: registryStateCode, lifecycleStage: profile?.lifecycleStage ?? "" },
+      data: {
+        state: registryStateCode,
+        location: profile?.location ?? "",
+        lifecycleStage: profile?.lifecycleStage ?? "",
+      },
     })
       .then((result) => {
         if (!active) return;
@@ -233,7 +274,7 @@ export function LiveGrantsFeed({
     return () => {
       active = false;
     };
-  }, [signedIn, registryStateCode, profile?.lifecycleStage]);
+  }, [signedIn, registryStateCode, profile?.location, profile?.lifecycleStage]);
 
   const run = useCallback(
     async (keywords?: string[]) => {
@@ -258,6 +299,7 @@ export function LiveGrantsFeed({
               eligibility,
               entityType: profileEntityType,
               lifecycleStage: profile?.lifecycleStage ?? "",
+              location: profile?.location ?? "",
               includeFederal,
             },
           }),
@@ -285,6 +327,8 @@ export function LiveGrantsFeed({
         setTotal(r.total);
         setSbirGrants(sbirResult.grants);
         setSbirError(sbirResult.error);
+        setProvenance(buildProvenanceMap(r.grants, sbirResult.grants));
+        setFetchedAt(new Date());
       } catch (e) {
         setError(e instanceof Error ? e.message : "Search failed.");
       } finally {
@@ -299,6 +343,7 @@ export function LiveGrantsFeed({
       profileEntityType,
       profile?.sector,
       profile?.lifecycleStage,
+      profile?.location,
       profileIndustry,
       includeFederal,
     ],
@@ -306,6 +351,23 @@ export function LiveGrantsFeed({
   useEffect(() => {
     void run();
   }, [run]);
+
+  useEffect(() => {
+    if (!fetchedAt) return;
+    setFreshnessNow(new Date());
+    const timer = window.setInterval(() => setFreshnessNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [fetchedAt]);
+
+  useEffect(() => {
+    if (hiddenState.scope !== scopeKey) return;
+    saveHiddenGrants(hiddenState.entries, { scope: hiddenScope });
+  }, [hiddenState, scopeKey, hiddenScope]);
+
+  useEffect(() => {
+    if (hiddenState.scope === scopeKey) return;
+    setHiddenState({ scope: scopeKey, entries: loadHiddenGrants({ scope: hiddenScope }) });
+  }, [hiddenState.scope, scopeKey, hiddenScope]);
 
   const scoreById = useMemo(() => {
     if (!profile) return new Map<string, GrantScore>();
@@ -324,10 +386,24 @@ export function LiveGrantsFeed({
     );
   }, [grants, matchingPoolGrants, profile, evidence]);
 
+  const appliedById = useMemo(
+    () => new Map(appliedGrants.map((grant) => [grant.id, grant] as const)),
+    [appliedGrants],
+  );
+  const suppressedIds = useMemo(
+    () => new Set([...hiddenGrantIds(hidden), ...appliedById.keys()]),
+    [hidden, appliedById],
+  );
+  const manualHidden = useMemo(
+    () => hidden.filter((entry) => !appliedById.has(entry.id)),
+    [hidden, appliedById],
+  );
+
   const shown = useMemo(
     () =>
       grants
         .filter((g) => {
+          if (suppressedIds.has(g.id)) return false;
           if (!scoreById.get(g.id)?.eligible) return false;
           if (tierFilter !== "All" && tierFilter !== "Federal") return false;
           if (lowCompOnly && (scoreById.get(g.id)?.lowCompetitionScore ?? 0) < 70) return false;
@@ -342,7 +418,7 @@ export function LiveGrantsFeed({
           if (
             localOnly &&
             g.geographicRestriction !== "national" &&
-            isOtherStateOnly(g.title, userState)
+            (isOtherStateOnly(g.title, userState) || isOtherCityOnly(g.title, profile?.location))
           ) {
             return false;
           }
@@ -357,7 +433,9 @@ export function LiveGrantsFeed({
       maxAmt,
       localOnly,
       userState,
+      profile?.location,
       scoreById,
+      suppressedIds,
       tierFilter,
       lowCompOnly,
     ],
@@ -365,6 +443,7 @@ export function LiveGrantsFeed({
 
   const eligiblePoolGrants = matchingPoolGrants.filter((grant) => {
     const score = scoreById.get(grant.id);
+    if (suppressedIds.has(grant.id)) return false;
     if (!score?.eligible || grant.directoryOnly || grant.status === "closed") return false;
     if (lowCompOnly && (score.lowCompetitionScore ?? 0) < 70) return false;
     if (tierFilter === "All") return true;
@@ -388,6 +467,7 @@ export function LiveGrantsFeed({
     .filter((grant) => {
       const score = scoreById.get(grant.id);
       return (
+        !suppressedIds.has(grant.id) &&
         !("directoryOnly" in grant && grant.directoryOnly) &&
         !score?.eligible &&
         !score?.hardDisqualifiers.some((reason) =>
@@ -398,7 +478,9 @@ export function LiveGrantsFeed({
     .sort((a, b) => (scoreById.get(b.id)?.fitScore ?? 0) - (scoreById.get(a.id)?.fitScore ?? 0))
     .slice(0, 8);
   const programDirectories = matchingPoolGrants.filter((grant) => grant.directoryOnly);
-  const lastChanceCount = grants.filter((g) => isLastChance(g.daysLeft)).length;
+  const lastChanceCount = grants.filter(
+    (g) => isLastChance(g.daysLeft) && !suppressedIds.has(g.id),
+  ).length;
 
   const openReader = async (g: LiveGrant) => {
     trackLovableEvent("grant_details_opened", { source: "grants_gov" });
@@ -444,14 +526,36 @@ export function LiveGrantsFeed({
     }
   };
 
+  const hideMatch = (grant: { id: string; title: string }, reason: HiddenReason) => {
+    setHiddenState((current) =>
+      current.scope === scopeKey
+        ? { scope: current.scope, entries: hideGrant(current.entries, grant, reason) }
+        : current,
+    );
+    trackLovableEvent("grant_match_hidden", { reason });
+  };
+  const restoreMatch = (id: string) => {
+    setHiddenState((current) =>
+      current.scope === scopeKey
+        ? { scope: current.scope, entries: restoreGrant(current.entries, id) }
+        : current,
+    );
+    trackLovableEvent("grant_match_restored");
+  };
+
   const field = "bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white";
+  const freshness = fetchedAt ? describeFetchTime(fetchedAt, freshnessNow) : null;
+  const openScore = open ? scoreById.get(open.id) : undefined;
+  const openProvenance = open ? provenance.get(open.id) : undefined;
+  const openMatchEvidence = summarizeMatchEvidence(openScore?.qualificationProof);
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
       <div className="space-y-1">
         <h2 className="text-lg font-bold text-white">Matched Grants</h2>
         <p className="text-xs text-slate-400">
           Matched for {profile?.projectName || "your business"}
-          {userState ? ` · ${userState}` : ""}
+          {userCity ? ` · ${userCity}` : ""}
+          {userState ? `, ${userState}` : ""}
         </p>
         <a
           href="/discover-profile"
@@ -459,7 +563,90 @@ export function LiveGrantsFeed({
         >
           Improve matches with Smart Match
         </a>
+        <p className="text-[11px] text-slate-400">
+          Federal opportunities come from Grants.gov, and SBIR/STTR solicitations from SBIR.gov when
+          your profile matches. Curated state, local, corporate and foundation programs are not live
+          feeds and need confirming at the funder&apos;s page.
+        </p>
       </div>
+
+      {(hidden.length > 0 || appliedById.size > 0) && (
+        <details className="rounded-lg border border-slate-800 bg-slate-950 p-3">
+          <summary className="cursor-pointer text-xs font-semibold text-slate-200">
+            Hidden from matches ({suppressedIds.size})
+          </summary>
+          <p className="mt-2 text-[11px] text-slate-400">
+            Hiding never creates or changes a tracker record. Manual hides can be restored here;
+            applications from your tracker return on their own schedule, described below.
+          </p>
+          {manualHidden.length > 0 && (
+            <ul className="mt-2 space-y-2">
+              {(showAllHidden ? manualHidden : manualHidden.slice(0, 10)).map((entry) => (
+                <li
+                  key={entry.id}
+                  className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300"
+                >
+                  <span className="min-w-0 flex-1 truncate" title={entry.title}>
+                    {entry.title}
+                  </span>
+                  <span className="text-[10px] text-slate-500">
+                    {entry.reason === "already_applied" ? "Applied elsewhere" : "Not a fit"} ·{" "}
+                    {entry.at.slice(0, 10)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Restore ${entry.title}`}
+                    onClick={() => restoreMatch(entry.id)}
+                    className="text-[11px] font-semibold text-emerald-300 underline underline-offset-2"
+                  >
+                    Restore
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {manualHidden.length > 10 && (
+            <button
+              type="button"
+              onClick={() => setShowAllHidden((value) => !value)}
+              className="mt-2 text-[11px] font-semibold text-slate-300 underline underline-offset-2"
+            >
+              {showAllHidden ? "Show fewer" : `Show all ${manualHidden.length}`}
+            </button>
+          )}
+          {appliedById.size > 0 && (
+            <div className="mt-3 border-t border-slate-800 pt-2">
+              <p className="text-[11px] font-semibold text-slate-300">
+                Already applied (from your tracker)
+              </p>
+              <ul className="mt-1 space-y-1 text-xs text-slate-400">
+                {[...appliedById.values()].slice(0, 10).map((grant) => (
+                  <li
+                    key={grant.id}
+                    className="flex items-baseline justify-between gap-2"
+                    title={grant.title}
+                  >
+                    <span className="truncate">{grant.title}</span>
+                    <span className="shrink-0 text-[10px] text-slate-500">
+                      {grant.at.slice(0, 10)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {appliedById.size > 10 && (
+                <p className="mt-1 text-[10px] text-slate-500">
+                  +{appliedById.size - 10} more in your tracker
+                </p>
+              )}
+              <p className="mt-1 text-[10px] text-slate-500">
+                Submitted, under-review and awarded applications stay hidden for 12 months. A
+                not-selected result returns so you can reapply. Changing a submitted
+                application&apos;s status in the tracker can bring it back sooner.
+              </p>
+            </div>
+          )}
+        </details>
+      )}
 
       <form
         className="flex gap-2"
@@ -657,6 +844,17 @@ export function LiveGrantsFeed({
         <p className="text-xs text-slate-400">Loading live grant sources…</p>
       ) : (
         <div className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
+          {!error &&
+            suppressedIds.size > 0 &&
+            allEligibleGrants.length === 0 &&
+            closestMatches.length === 0 &&
+            programDirectories.length === 0 && (
+              <p className="text-xs text-slate-400">
+                {manualHidden.length > 0
+                  ? "Every current match is hidden. Restore one above to see it again."
+                  : "All current matches are already in your tracker. Applied grants stay hidden for 12 months."}
+              </p>
+            )}
           {signedIn && programDirectories.length > 0 && (
             <section className="space-y-2 rounded-lg border border-slate-700 bg-slate-950 p-3">
               <div>
@@ -664,27 +862,79 @@ export function LiveGrantsFeed({
                   Program directories ({programDirectories.length})
                 </h3>
                 <p className="text-xs text-slate-400">
-                  These are funder portals, not confirmed open grant opportunities. Check each
-                  official site for current programs, eligibility, and deadlines.
+                  Named programs and funder directories, with the requirements listed in-app. Closed
+                  programs stay listed so you can see what they will ask for; open programs
+                  elsewhere in the feed can be drafted in AutoGrant. The funder&apos;s page is for
+                  confirming the cycle and submitting.
                 </p>
               </div>
-              <div className="max-h-48 space-y-2 overflow-y-auto">
+              <div className="max-h-72 space-y-2 overflow-y-auto">
                 {programDirectories.map((grant) => {
                   const portalUrl =
                     grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl;
+                  const statusLabel =
+                    grant.status === "archived"
+                      ? "Archived"
+                      : grant.status === "closed"
+                        ? "Closed"
+                        : "Check current cycle";
+                  const statusTone =
+                    grant.status === "archived"
+                      ? "border-slate-700 bg-slate-900 text-slate-400"
+                      : grant.status === "closed"
+                        ? "border-red-800 bg-red-950 text-red-300"
+                        : "border-amber-800 bg-amber-950 text-amber-300";
+                  const states =
+                    grant.geographicScope.level === "state_specific"
+                      ? (grant.geographicScope.allowedStates ?? [])
+                      : [];
                   return (
                     <article
                       key={grant.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800 p-2"
+                      className="space-y-1.5 rounded border border-slate-800 p-2"
                     >
-                      <div className="min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-semibold text-slate-200">{grant.title}</p>
-                        <p className="text-[11px] text-slate-400">
-                          {grant.funderName}
-                          {grant.summaryText ? ` · ${grant.summaryText}` : ""}
-                        </p>
+                        <div className="flex flex-wrap gap-1.5 text-[10px]">
+                          <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300">
+                            {grantAmountLabel(grant)}
+                          </span>
+                          <span className={`rounded border px-1.5 py-0.5 ${statusTone}`}>
+                            {statusLabel}
+                          </span>
+                          {states.length > 0 && (
+                            <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300">
+                              {states.length > 3
+                                ? `${states.slice(0, 3).join(", ")} +${states.length - 3}`
+                                : states.join(", ")}{" "}
+                              only
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex shrink-0 gap-3 text-xs">
+                      <p className="text-[11px] text-slate-400">
+                        {grant.funderName}
+                        {grant.summaryText ? ` · ${grant.summaryText}` : ""}
+                      </p>
+                      {grant.prerequisites && grant.prerequisites.length > 0 && (
+                        <details className="text-[11px] text-slate-400">
+                          <summary className="cursor-pointer font-medium text-slate-300">
+                            What this funder requires
+                          </summary>
+                          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                            {grant.prerequisites.slice(0, 6).map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
+                          </ul>
+                          <p className="mt-1 text-slate-500">Deadline: {grant.deadline}</p>
+                          {(grant.status === "closed" || grant.status === "archived") && (
+                            <p className="mt-1 text-slate-500">
+                              No in-app draft until the next cycle opens.
+                            </p>
+                          )}
+                        </details>
+                      )}
+                      <div className="flex gap-3 text-xs">
                         {portalUrl && (
                           <a
                             href={portalUrl}
@@ -693,7 +943,7 @@ export function LiveGrantsFeed({
                             onClick={() => trackLovableEvent("grant_directory_opened")}
                             className="text-emerald-300 underline underline-offset-2"
                           >
-                            Open directory
+                            Official program page
                           </a>
                         )}
                         <a
@@ -809,6 +1059,7 @@ export function LiveGrantsFeed({
           {allEligibleGrants.map((grant) => {
             const isLiveGrant = "agency" in grant;
             const score = scoreById.get(grant.id);
+            const matchEvidence = summarizeMatchEvidence(score?.qualificationProof);
             const tier = isLiveGrant
               ? "Federal"
               : (grant.grantTier ??
@@ -824,10 +1075,12 @@ export function LiveGrantsFeed({
                 ? "Federal — SBIR/STTR"
                 : "Federal — Grants.gov"
               : `${tier} — ${grant.funderName}`;
-            const award = isLiveGrant
-              ? formatMoney(grant.awardCeiling)
-              : formatMoney(grant.awardCeiling || null);
-            const awardLabel = award === "Not listed" ? "Award not listed" : `Up to ${award}`;
+            const awardLabel =
+              "agency" in grant
+                ? grant.awardCeiling && grant.awardCeiling > 0
+                  ? `Up to ${formatMoney(grant.awardCeiling)}`
+                  : "Award not listed"
+                : grantAmountLabel(grant);
             const closing = isLiveGrant
               ? grant.closeDate || "Not listed"
               : grant.directoryOnly
@@ -840,6 +1093,7 @@ export function LiveGrantsFeed({
               : grant.eligibleEntityTypes.map((entity) => entity.replaceAll("_", " ")).join(", ");
             const isClosed = !isLiveGrant && grant.status === "closed";
             const isDirectory = !isLiveGrant && grant.directoryOnly;
+            const recordSource = provenance.get(grant.id) ?? null;
             const directApplyHref = isLiveGrant
               ? grant.url
               : grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl;
@@ -893,12 +1147,50 @@ export function LiveGrantsFeed({
                         : "Vault ready"}
                     </span>
                   )}
+                  {recordSource && freshness && (
+                    <span
+                      title={`Fetched from ${recordSource} at ${freshness.timestamp}`}
+                      className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300"
+                    >
+                      {recordSource} · {freshness.label}
+                    </span>
+                  )}
                   {isLiveGrant && isLastChance(grant.daysLeft) && (
                     <span className="rounded border border-red-800 bg-red-950 px-1.5 py-0.5 text-red-300">
                       Last Chance
                     </span>
                   )}
                 </div>
+                {(matchEvidence.evidence[0] || matchEvidence.caveats[0]) && (
+                  <div className="space-y-0.5 text-[11px]">
+                    <p
+                      className={
+                        matchEvidence.evidence[0]
+                          ? "line-clamp-2 text-emerald-300/90"
+                          : "line-clamp-2 text-amber-300/80"
+                      }
+                    >
+                      <span className="font-semibold">
+                        {matchEvidence.evidence[0] ? "Match evidence:" : "Verify before applying:"}
+                      </span>{" "}
+                      <span className="text-slate-300">
+                        {matchEvidence.evidence[0] ?? matchEvidence.caveats[0]}
+                      </span>
+                    </p>
+                    {matchEvidence.evidence[0] && matchEvidence.caveats[0] && (
+                      <p className="line-clamp-2 text-amber-300/80">
+                        <span className="font-semibold">Verify:</span>{" "}
+                        <span className="text-slate-300">{matchEvidence.caveats[0]}</span>
+                      </p>
+                    )}
+                    {score?.vaultReadiness.missing.length ? (
+                      <p className="line-clamp-2 text-amber-300/80">
+                        <span className="font-semibold">Coverage gaps:</span>{" "}
+                        {score.vaultReadiness.missing.join(", ")} not yet tagged in your Vault.
+                      </p>
+                    ) : null}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {isLiveGrant ? (
                     <Button
@@ -929,6 +1221,23 @@ export function LiveGrantsFeed({
                   >
                     {isDirectory ? "Directory Only" : drafting ? "Drafting…" : "Draft Proposal"}
                   </Button>
+                  <button
+                    type="button"
+                    aria-label={`Hide ${grant.title} — applied elsewhere`}
+                    title="Hide from matches. This does not create a tracker record."
+                    onClick={() => hideMatch(grant, "already_applied")}
+                    className="h-8 rounded-lg border border-slate-700 px-2.5 text-xs text-slate-300 hover:border-slate-500"
+                  >
+                    Applied elsewhere
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Hide ${grant.title} — not a fit`}
+                    onClick={() => hideMatch(grant, "not_a_fit")}
+                    className="h-8 rounded-lg border border-slate-700 px-2.5 text-xs text-slate-300 hover:border-slate-500"
+                  >
+                    Not a fit
+                  </button>
                 </div>
                 <details className="border-t border-slate-800 pt-2">
                   <summary className="cursor-pointer text-xs font-medium text-slate-400">
@@ -936,9 +1245,25 @@ export function LiveGrantsFeed({
                   </summary>
                   <div className="mt-2 space-y-2 text-xs text-slate-400">
                     {!isLiveGrant && grant.summaryText && <p>{grant.summaryText}</p>}
+                    {!isLiveGrant && grant.prerequisites && grant.prerequisites.length > 0 && (
+                      <div>
+                        <strong className="text-slate-300">What they require:</strong>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                          {grant.prerequisites.slice(0, 6).map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                     <p>
                       <strong className="text-slate-300">Eligible applicants:</strong>{" "}
                       {eligibilityText || "See official listing"}
+                    </p>
+                    <p>
+                      <strong className="text-slate-300">Source and freshness:</strong>{" "}
+                      {recordSource
+                        ? liveProvenanceNote(recordSource, freshness?.timestamp)
+                        : CURATED_PROVENANCE_NOTE}
                     </p>
                     {isLiveGrant && grant.matchedKeyword && (
                       <p>
@@ -1010,6 +1335,12 @@ export function LiveGrantsFeed({
                 <p className="text-muted-foreground">
                   {open.agency} · {open.number}
                 </p>
+                {openProvenance && freshness && (
+                  <p className="text-xs text-muted-foreground">
+                    {openProvenance} listing · {freshness.label} · Confirm deadlines and required
+                    forms on the official announcement.
+                  </p>
+                )}
                 <div className="rounded-lg border border-blue-900 bg-blue-950/30 p-3 space-y-1">
                   <p className="text-xs font-semibold">
                     Read the official announcement before applying
@@ -1050,30 +1381,50 @@ export function LiveGrantsFeed({
                           : "Not required"
                       : "…"}
                   </div>
+                  <div className="col-span-2">
+                    <b>Required attachments:</b> Not listed here; confirm forms and file formats in
+                    the official announcement.
+                  </div>
                 </div>
-                {scoreById.get(open.id) && (
+                {openScore && (
                   <section className="rounded-lg border border-emerald-800 bg-emerald-950/30 p-3 text-xs space-y-2">
                     <p>
                       <strong>Grant Type:</strong> Federal ·{" "}
                       <strong>
-                        {scoreById.get(open.id)?.lowCompetitionScore &&
-                        scoreById.get(open.id)!.lowCompetitionScore! >= 70
+                        {openScore.lowCompetitionScore && openScore.lowCompetitionScore >= 70
                           ? "Low Competition"
                           : "Competition Level"}
                       </strong>
                     </p>
                     <p>
-                      <strong>Why You Qualify:</strong>{" "}
-                      {scoreById.get(open.id)?.whyLowCompetition.join(" ")}
+                      <strong>Competition signal (not eligibility):</strong>{" "}
+                      {openScore.whyLowCompetition.join(" ")}
                     </p>
                     <p>
-                      <strong>Qualification proof:</strong>{" "}
-                      {scoreById.get(open.id)?.qualificationProof.slice(0, 3).join(" ")}
+                      <strong>Match evidence:</strong>{" "}
+                      {openMatchEvidence.evidence.slice(0, 3).join(" ") ||
+                        "No positive criterion matched; see the caveats below."}
+                    </p>
+                    {openMatchEvidence.caveats.length > 0 && (
+                      <p>
+                        <strong>Verify before applying:</strong>{" "}
+                        {openMatchEvidence.caveats.slice(0, 3).join(" ")}
+                      </p>
+                    )}
+                    <p>
+                      <strong>Evidence readiness:</strong> {openScore.vaultReadiness.readyDocuments}{" "}
+                      of {openScore.vaultReadiness.totalDocuments} Vault documents ready
+                      {openScore.vaultReadiness.missing.length
+                        ? `; still missing ${openScore.vaultReadiness.missing.join(", ")}.`
+                        : "."}
                     </p>
                   </section>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button onClick={runAudit} disabled={auditing}>
+                  <Button disabled={drafting || !enabled} onClick={() => onDraft(open)}>
+                    {drafting ? "Drafting…" : "Draft Proposal"}
+                  </Button>
+                  <Button variant="outline" onClick={runAudit} disabled={auditing}>
                     {auditing ? "Checking fit…" : "Go / No-Go check"}
                   </Button>
                   <Button variant="outline" onClick={runSummary} disabled={summarizing}>
@@ -1083,13 +1434,6 @@ export function LiveGrantsFeed({
                     <a href={open.url} target="_blank" rel="noreferrer">
                       Open on Grants.gov
                     </a>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={drafting || !enabled}
-                    onClick={() => onDraft(open)}
-                  >
-                    {drafting ? "Drafting…" : "Run Autopilot"}
                   </Button>
                 </div>
                 {fitErr && <p className="text-xs text-red-400">{fitErr}</p>}

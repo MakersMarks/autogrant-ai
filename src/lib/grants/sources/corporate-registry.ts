@@ -8,28 +8,16 @@ function programDirectory(
   demographicSetAsides: UnifiedGrant["demographicSetAsides"],
   funderType: UnifiedGrant["funderType"] = "nonprofit",
 ): UnifiedGrant {
-  return {
+  return namedProgram({
     id,
-    directoryOnly: true,
-    status: "unknown",
-    grantTier: "Foundation",
-    poolTier: "corporate_diversity",
     title,
     funderName,
+    url,
     funderType,
-    awardFloor: 0,
-    awardCeiling: 0,
-    deadline: "Check official portal for current programs",
-    isRolling: false,
-    costSharingRequired: false,
-    eligibleEntityTypes: ["for_profit", "nonprofit_501c3", "individual"],
     demographicSetAsides,
-    geographicScope: { level: "national" },
-    applicationMethod: "online_portal",
-    directApplyUrl: url,
-    isFreeToApply: true,
+    status: "unknown",
     summaryText: `${title} is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.`,
-  };
+  });
 }
 
 const minorityProgramDirectories: UnifiedGrant[] = [
@@ -168,6 +156,183 @@ const minorityProgramDirectories: UnifiedGrant[] = [
   ),
 ];
 
+type NamedProgramInput = {
+  id: string;
+  title: string;
+  funderName: string;
+  url: string;
+  awardFloor?: number;
+  awardCeiling?: number;
+  deadline?: string;
+  summaryText: string;
+  prerequisites?: string[];
+  demographicSetAsides?: UnifiedGrant["demographicSetAsides"];
+  eligibleStates?: string[];
+  status?: "closed" | "archived" | "unknown";
+  funderType?: UnifiedGrant["funderType"];
+};
+
+/**
+ * A named program with enough detail to evaluate it in-app. Open programs are
+ * drafted from the feed; closed and archived ones stay listed with their rules
+ * so users can prepare before the next cycle instead of landing on a bare
+ * funder page.
+ */
+function namedProgram(input: NamedProgramInput): UnifiedGrant {
+  const setAsides = input.demographicSetAsides ?? ["african_diaspora"];
+  const states = input.eligibleStates ?? [];
+  return {
+    id: input.id,
+    directoryOnly: true,
+    status: input.status ?? "closed",
+    grantTier: "Foundation",
+    poolTier: "corporate_diversity",
+    title: input.title,
+    funderName: input.funderName,
+    funderType: input.funderType ?? "nonprofit",
+    awardFloor: input.awardFloor ?? 0,
+    awardCeiling: input.awardCeiling ?? 0,
+    deadline: input.deadline ?? "Check official portal for current programs",
+    isRolling: false,
+    costSharingRequired: false,
+    eligibleEntityTypes: ["for_profit", "nonprofit_501c3", "individual"],
+    demographicSetAsides: setAsides,
+    requiresStrictDemographic: setAsides.length > 0,
+    geographicRestriction: states.length ? "state" : "national",
+    geographicScope: states.length
+      ? { level: "state_specific", allowedStates: states }
+      : { level: "national" },
+    applicationMethod: "online_portal",
+    directApplyUrl: input.url,
+    isFreeToApply: true,
+    summaryText: input.summaryText,
+    prerequisites: input.prerequisites ?? [],
+  };
+}
+
+const naacpPrograms: UnifiedGrant[] = [
+  namedProgram({
+    id: "naacp-powershift-entrepreneur-grant",
+    title: "NAACP Powershift Entrepreneur Grant",
+    funderName: "NAACP",
+    url: "https://naacp.org/find-resources/grants/powershift-entrepreneur-grant",
+    awardFloor: 25000,
+    awardCeiling: 25000,
+    deadline: "Applications closed for the season — confirm the next round on NAACP's page",
+    summaryText:
+      "$25,000 grants plus business resources for rising and established Black entrepreneurs.",
+    prerequisites: [
+      "Black-owned for-profit business",
+      "Rising or established entrepreneur (no revenue minimum stated)",
+      "Business profile, pitch, and use-of-funds budget",
+      "Apply only while the annual window is open",
+    ],
+  }),
+  namedProgram({
+    id: "naacp-leslies-certification-boost",
+    title: "NAACP and Leslie's Certification Boost Grant",
+    funderName: "NAACP / Leslie's",
+    url: "https://naacp.org/find-resources/grants/naacp-and-leslies-inc-certification-boost-grant",
+    awardFloor: 5000,
+    awardCeiling: 5000,
+    deadline: "Applications closed for the season — confirm the next round on NAACP's page",
+    eligibleStates: ["AZ", "CA", "FL", "GA", "TX"],
+    summaryText:
+      "$5,000 toward business certifications for companies led by people of color, women, or people with disabilities, or located in a HUBZone. Limited to Arizona, California, Florida, Georgia, and Texas.",
+    prerequisites: [
+      "Business located in AZ, CA, FL, GA, or TX",
+      "Led by people of color, women, or people with disabilities, or located in a HUBZone",
+      "A certification you are pursuing (cost estimate and issuing body)",
+      "Certificate of formation and EIN",
+    ],
+  }),
+  namedProgram({
+    id: "naacp-keep-it-local-business-fund",
+    title: "Keep It Local Business Fund",
+    funderName: "NAACP / Nextdoor Kind Foundation / Hello Alice",
+    url: "https://naacp.org/find-resources/grants/keep-it-local-business-fund",
+    awardFloor: 5000,
+    awardCeiling: 5000,
+    deadline: "Applications closed for the season — confirm the next round on NAACP's page",
+    summaryText:
+      "$5,000 microgrants to U.S. small business owners of color, administered through Hello Alice.",
+    prerequisites: [
+      "U.S. small business majority-owned by a person of color",
+      "For-profit business in operation",
+      "Short business story and use-of-funds plan",
+      "Hello Alice profile",
+    ],
+  }),
+  namedProgram({
+    id: "naacp-loreal-inclusive-beauty-fund",
+    title: "Inclusive Beauty Fund Grant",
+    funderName: "NAACP / L'Oréal / Deed",
+    url: "https://naacp.org/find-resources/grants/inclusive-beauty-fund-grant",
+    awardFloor: 25000,
+    awardCeiling: 25000,
+    deadline: "Closed April 23, 2026 — confirm the next cycle on NAACP's grants page",
+    summaryText:
+      "Six $25,000 grants to beauty-industry entrepreneurs; applications ran through April 23, 2026.",
+    prerequisites: [
+      "Beauty-industry business",
+      "For-profit business in operation",
+      "Business story, traction, and use-of-funds plan",
+      "Apply only while the annual window is open",
+    ],
+  }),
+  namedProgram({
+    id: "naacp-power-forward-small-business-grant",
+    title: "Power Forward Small Business Grant",
+    funderName: "Vistaprint / Boston Celtics Shamrock Foundation / NAACP",
+    url: "https://naacp.org/find-resources/grants",
+    awardFloor: 25000,
+    awardCeiling: 25000,
+    deadline: "Applications closed for the season — confirm the next round on NAACP's page",
+    eligibleStates: ["CT", "MA", "ME", "NH", "RI", "VT"],
+    summaryText:
+      "$25,000 grants plus marketing and design support for Black-owned small businesses across New England.",
+    prerequisites: [
+      "Black-owned for-profit business",
+      "Located in CT, MA, ME, NH, RI, or VT",
+      "Business story, traction, and marketing plan",
+      "Apply only while the annual window is open",
+    ],
+  }),
+  namedProgram({
+    id: "naacp-bacardi-backing-the-bar",
+    title: "NAACP x Bacardi: Backing the B.A.R.",
+    funderName: "NAACP / Bacardi",
+    url: "https://naacp.org/grants/backing-the-bar",
+    awardFloor: 0,
+    awardCeiling: 0,
+    deadline: "Applications closed for the season — confirm any successor on NAACP's page",
+    status: "closed",
+    summaryText:
+      "Acceleration grants and education for Black-owned bars, restaurants, nightclubs, lounges, and liquor stores; award amounts varied by recipient.",
+    prerequisites: [
+      "Black-owned business in beverage alcohol service, sales, or hospitality",
+      "Liquor license or license application in progress",
+      "Business story, permits, and use-of-funds plan",
+    ],
+  }),
+  namedProgram({
+    id: "naacp-beygood-small-business-impact-fund",
+    title: "NAACP x BeyGOOD: Black Owned Small Business Impact Fund",
+    funderName: "NAACP / BeyGOOD",
+    url: "https://naacp.org/find-resources/grants",
+    awardFloor: 10000,
+    awardCeiling: 10000,
+    deadline: "Archived 2020 program — no current application",
+    status: "archived",
+    summaryText:
+      "$10,000 grants awarded throughout 2020 to Black-owned small businesses; kept for reference only.",
+    prerequisites: [
+      "Black-owned small business (2020 eligibility)",
+      "Business story and use-of-funds plan",
+    ],
+  }),
+];
+
 export const corporateRegistry: UnifiedGrant[] = [
   {
     id: "amber-grant-for-women",
@@ -205,8 +370,16 @@ export const corporateRegistry: UnifiedGrant[] = [
     funderType: "corporate",
     awardFloor: 10000,
     awardCeiling: 10000,
-    deadline: "Rolling through Dec 2026 (decisions by Jan 12, 2027)",
-    isRolling: true,
+    deadline: "Courses/events due Dec 7, 2026; decisions by Jan 12, 2027",
+    isRolling: false,
+    closeDate: "2026-12-07",
+    status: "open",
+    prerequisites: [
+      "Create a free Verizon Small Business Digital Ready account.",
+      "Complete any two free courses or events by December 7, 2026.",
+      "Be a U.S. for-profit business with an owner 18 or older.",
+      "Provide a W-9 and ACH banking details if selected as a finalist.",
+    ],
     costSharingRequired: false,
     eligibleEntityTypes: ["for_profit"],
     demographicSetAsides: [],
@@ -227,8 +400,9 @@ export const corporateRegistry: UnifiedGrant[] = [
     funderType: "corporate",
     awardFloor: 5000,
     awardCeiling: 25000,
-    deadline: "Rolling partner cycles",
-    isRolling: true,
+    deadline: "2026 rounds closed; next cycle not announced",
+    isRolling: false,
+    status: "closed",
     costSharingRequired: false,
     eligibleEntityTypes: ["for_profit"],
     demographicSetAsides: ["minority_owned"],
@@ -249,8 +423,12 @@ export const corporateRegistry: UnifiedGrant[] = [
     funderType: "private_foundation",
     awardFloor: 1000,
     awardCeiling: 1000,
-    deadline: "Monthly (Rolling)",
+    deadline: "Monthly; apply to a chapter near you",
     isRolling: true,
+    status: "open",
+    prerequisites: [
+      "Choose an Awesome Foundation chapter near you; chapter rules and deadlines vary.",
+    ],
     costSharingRequired: false,
     eligibleEntityTypes: ["for_profit", "nonprofit_501c3", "individual"],
     demographicSetAsides: [],
@@ -271,8 +449,14 @@ export const corporateRegistry: UnifiedGrant[] = [
     funderType: "nonprofit",
     awardFloor: 1000,
     awardCeiling: 4000,
-    deadline: "Quarterly (Apr, Jul, Oct, Jan reviews)",
+    deadline: "Rolling; quarterly review (January 2027 next)",
     isRolling: true,
+    status: "open",
+    prerequisites: [
+      "Join NASE before applying; annual members can apply immediately.",
+      "Monthly members must maintain 90 days of membership before review.",
+      "Funds cannot repay existing debt or pay rent or mortgage costs.",
+    ],
     costSharingRequired: false,
     eligibleEntityTypes: ["for_profit", "individual"],
     demographicSetAsides: [],
@@ -395,5 +579,33 @@ export const corporateRegistry: UnifiedGrant[] = [
     summaryText:
       "Funding and service support for veterans, families, and communities (marked directoryOnly above the $25k micro-grant tier).",
   },
+  {
+    id: "skys-the-limit-friends-family-fund",
+    directoryOnly: false,
+    grantTier: "Foundation",
+    poolTier: "foundation",
+    title: "Sky's the Limit Friends & Family Fund",
+    funderName: "Sky's the Limit",
+    funderType: "nonprofit",
+    awardFloor: 2500,
+    awardCeiling: 2500,
+    deadline: "Monthly pitch rounds (rolling)",
+    isRolling: true,
+    costSharingRequired: false,
+    eligibleEntityTypes: ["for_profit", "individual"],
+    demographicSetAsides: [],
+    geographicScope: { level: "national" },
+    applicationMethod: "online_portal",
+    directApplyUrl: "https://www.skysthelimit.org/friends-family-fund",
+    isFreeToApply: true,
+    summaryText:
+      "$2,500 monthly startup grants for early-stage U.S. founders; complete a funding pitch with a budget and short video, then collect community boosts to reach the live pitch round.",
+    prerequisites: [
+      "U.S.-based founder with a completed Sky's the Limit profile",
+      "Early-stage business or idea",
+      "Funding pitch with a line-item budget and 1–2 minute video",
+    ],
+  },
   ...minorityProgramDirectories,
+  ...naacpPrograms,
 ];

@@ -167,7 +167,11 @@ describe("Smart Match quiz profile integration", () => {
     expect(result.current.matchCount).toBe(2);
     expect(result.current.questionCount).toBe(STARTER_QUESTIONS.length);
     expect(mockState.registryRequests).toContainEqual({
-      data: { state: "IA", lifecycleStage: "Established Business" },
+      data: {
+        state: "IA",
+        location: "Des Moines, Iowa",
+        lifecycleStage: "Established Business",
+      },
     });
 
     await act(async () => {

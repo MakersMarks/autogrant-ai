@@ -4,6 +4,7 @@ AutoGrant helps applicants find funding opportunities, review grant requirements
 
 ## Current coverage and limitations
 
+- Supabase project wiring is checked by tests: `.env` (`SUPABASE_URL`, `SUPABASE_PROJECT_ID`, and the `VITE_` copies) and `supabase/config.toml` must name the same project. Retiring a project without updating all of them stops the host from resolving, and a publishable key from a different project is rejected with "Invalid API key"; update the URL, project id, and key together.
 - **Readiness boundary:** This repository's implementation and CI results do not prove that a published deployment is healthy or fully configured. Live production health, deployed database/RLS state, and Lovable/GitHub secrets must be independently checked before describing the service as production-ready. AutoGrant is an application-preparation assistant, not a grant-award guarantee.
 - Federal opportunities are searched through Grants.gov. An SBIR/STTR topic search uses the public SBIR.gov API; that API can return an unavailable (403/503) response, so use its official Topics page when the live request fails.
 - State routing links to economic-development agencies in all 50 states. Other state, local, corporate, and foundation listings are partial directory/curated coverage, not an exhaustive live catalog. There is no verified 25–40-opportunity active seed catalog or universal automated dead-link/closed-status checker; verify each opportunity at its official source before applying.
@@ -50,3 +51,16 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+### Deploying to Cloudflare Workers
+
+`vite build` emits a Cloudflare Worker (Nitro's `cloudflare-module` preset), so the app can run on Workers without a code change:
+
+```sh
+bun x wrangler login   # once per machine
+bun run deploy:cloudflare
+```
+
+The Worker is named `makersmarks-autogrant-ai`; the current deployment is <https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev>. `wrangler.jsonc` at the repository root is the deploy target (its `name` must stay `makersmarks-autogrant-ai`), and Cloudflare Workers Builds uses it with build command `npm run build`, preview command `npx wrangler preview`, and deploy command `npx wrangler deploy`.
+
+Sign-in, the grants feed, the tracker and the Vault use the publishable Supabase key baked into the client build, so they need no Worker secrets. AI calls additionally need `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and one gateway key: `OPENROUTER_API_KEY` (recommended off Lovable) or `LOVABLE_API_KEY`. Through OpenRouter, proposal drafting and scanned-document transcription default to `anthropic/claude-sonnet-5.5` (strongest long-form writing and image understanding) and the tool-calling copilot defaults to `openai/gpt-5.6-terra` (reliable multi-step tool use); override either with `AI_DRAFT_MODEL` / `AI_COPILOT_MODEL`. `LOVABLE_API_KEY` is issued by Lovable and is not available on other hosts, so a Cloudflare deployment needs `OPENROUTER_API_KEY` for AI features. SAM.gov status checks need `SAM_GOV_API_KEY`. Allowlist the deployed origin in Supabase under Authentication → URL Configuration so confirmation, reset and OAuth links return to the Worker.
