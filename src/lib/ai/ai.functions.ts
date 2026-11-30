@@ -791,6 +791,28 @@ If you write a plain text response instead of JSON, that is also fine—just mak
         action: { type: "none" as const },
       };
     }
+    if (action.type === "update_location" && action.city !== undefined && !action.city) {
+      return {
+        reply: "A saved location needs a city, so I have not proposed that change.",
+        action: { type: "none" as const },
+      };
+    }
+    if (action.type === "update_application_status" || action.type === "remove_application") {
+      const application = (applications ?? []).find((item) => item.id === action.applicationId);
+      if (!application) {
+        return {
+          reply:
+            "I could not match that application to your tracker, so I have not proposed a change.",
+          action: { type: "none" as const },
+        };
+      }
+      // The model-supplied title is display-only; use the saved tracker row so
+      // a prompt-injected title cannot disguise which grant is being changed.
+      return {
+        reply: parsed.data.reply,
+        action: { ...action, applicationTitle: application.name },
+      };
+    }
     if (
       action.type === "delete_vault_file" &&
       !documents.data.some((doc) => doc.id === action.documentId)
@@ -962,6 +984,8 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
         throw new Error(
           `Could not load your saved location before editing it: ${profileError.message}`,
         );
+      if (data.city !== undefined && !data.city.trim())
+        throw new Error("A saved location needs a city, so the location was not changed.");
       if (data.stateCode !== undefined && !stateNameFromCode(data.stateCode))
         throw new Error(
           "That two-letter code is not a U.S. state or territory. Use a valid state code such as IA or NY.",
