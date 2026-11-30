@@ -152,7 +152,9 @@ export function CopilotDrawer({
       return;
     if (
       action.type === "remove_application" &&
-      !window.confirm("Remove this application and its saved narrative from your tracker?")
+      !window.confirm(
+        `Remove "${action.applicationTitle ?? action.applicationId}" and its saved narrative from your tracker?`,
+      )
     )
       return;
     if (actionLocks.current.has(index) || messages[index]?.actionStatus?.startsWith("Completed:"))
@@ -237,11 +239,18 @@ export function CopilotDrawer({
           </p>
         )}
         {action.type === "update_location" && (
-          <p>
-            {[action.street, action.city, action.county, action.stateCode, action.postalCode]
-              .filter(Boolean)
-              .join(", ") || "Clear the selected location fields"}
-          </p>
+          <div>
+            <p>
+              {[action.street, action.city, action.county, action.stateCode, action.postalCode]
+                .filter(Boolean)
+                .join(", ") || "Clear the selected location fields"}
+            </p>
+            {action.stateCode && action.county === undefined && (
+              <p className="mt-1 text-amber-800">
+                A state change clears a saved county unless you include a new one.
+              </p>
+            )}
+          </div>
         )}
         {action.type === "save_application" && (
           <div>
@@ -253,11 +262,16 @@ export function CopilotDrawer({
         )}
         {action.type === "update_application_status" && (
           <p>
-            Application status: {action.newStatus}
+            {action.applicationTitle ? `${action.applicationTitle}: ` : "Application status: "}
+            {action.newStatus}
             {action.confirmationReceipt ? ` · receipt: ${action.confirmationReceipt}` : ""}
           </p>
         )}
-        {action.type === "remove_application" && <p>Application: {action.applicationId}</p>}
+        {action.type === "remove_application" && (
+          <p>
+            {action.applicationTitle ?? "Application"} · {action.applicationId}
+          </p>
+        )}
         {action.type === "add_budget_line_item" && (
           <div>
             <p>

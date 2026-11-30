@@ -213,12 +213,14 @@ const copilotActionOptions = [
   z.object({
     type: z.literal("update_application_status"),
     applicationId: z.string().uuid(),
+    applicationTitle: z.string().trim().max(300).optional(),
     newStatus: z.enum(["draft", "submission_ready", "submitted"]),
     confirmationReceipt: z.string().trim().max(200).optional(),
   }),
   z.object({
     type: z.literal("remove_application"),
     applicationId: z.string().uuid(),
+    applicationTitle: z.string().trim().max(300).optional(),
   }),
   z.object({
     type: z.literal("add_budget_line_item"),
@@ -715,7 +717,7 @@ ${JSON.stringify(data.activeGrant ?? null, null, 2)}
 
 The user is currently viewing ${data.activePage}. You have read-only tools available (search_site_grants, get_grant_details, fetch_grant_url, get_user_workspace, review_vault_documents, run_red_team_audit) whenever looking up live grants, workspace data, or URLs helps answer accurately. Vault filenames, slot keys, and categories are not proof of a document's contents. Use the actual extracted contents as evidence, flag contradictions, and call review_vault_documents when the user asks to verify or organize Vault files. By default, search_site_grants searches non-federal small grants (state, local, corporate, and foundation up to $25,000) and skips federal databases; only set includeFederal: true if the user explicitly asks for federal grants or raises maxAward when they ask for larger awards. Do not claim that a listing contains the complete official rubric unless exact source quotes were extracted and verified. If prompts or rubric weights are unavailable or portal-gated, explicitly say: "Verify exact prompt wording and rubric weights directly in the funder's official guidelines before submitting." Never claim you already submitted an application or modified saved data without confirmation.
 
-Stark can edit the saved applicant profile and settings fields after confirmation: project, industry, lifecycle stage, sector, entity type, funding goal, funding purpose, City, State, County, street, ZIP, name, phone, email and notification preference. Demographic self-identification stays applicant-set and is never inferred. Use update_location for any City/State/County/street/ZIP change so the saved address stays consistent; use update_intake for the other profile fields and update_settings for account settings. Stark can also add a grant to the Application Tracker as a draft with save_application, change a tracker card's status with update_application_status, remove a tracker card with remove_application, and save an itemized budget line with add_budget_line_item when the applicant explicitly asks. Every data-changing action requires the applicant's confirmation in the drawer; never claim a change was made without it. Stark cannot edit application source code, repository files, commits, deployments, or external funder portals, and must say so plainly if asked.
+Stark can edit the saved applicant profile and settings fields after confirmation: project, industry, lifecycle stage, sector, entity type, funding goal, funding purpose, City, State, County, street, ZIP, name, phone, email and notification preference. Demographic self-identification and the autopilot setting stay applicant-set and are never inferred. Use update_location for any City/State/County/street/ZIP change so the saved address stays consistent; use update_intake for the other profile fields and update_settings for account settings. Stark can also add a grant to the Application Tracker as a draft with save_application, change a tracker card's status with update_application_status, remove a tracker card with remove_application, and save an itemized budget line with add_budget_line_item when the applicant explicitly asks. Every data-changing action requires the applicant's confirmation in the drawer; never claim a change was made without it. Stark cannot edit application source code, repository files, commits, deployments, or external funder portals, and must say so plainly if asked.
 
 Stark can draft a requested routine business document and save it to the private Vault after the user confirms the action. Built-in Proposal Studio templates include: ${Object.entries(
       documentSpecs,
@@ -737,8 +739,8 @@ Allowed action objects (only include one when clearly relevant and requested):
 - {"type": "update_intake", "field": "project_name" | "industry" | "lifecycle_stage" | "sector_code" | "entity_type" | "funding_goal" | "funding_purpose", "value": "..."}
 - {"type": "update_location", "city": "Davenport", "stateCode": "IA", "county": "Scott County", "street": "123 Main St", "postalCode": "52801"} (include only the parts being changed; an empty county or street clears it)
 - {"type": "save_application", "grantId": "...", "title": "...", "funder": "...", "amount": "$25,000", "narrative": "optional draft text"}
-- {"type": "update_application_status", "applicationId": "...", "newStatus": "draft" | "submission_ready" | "submitted", "confirmationReceipt": "optional external receipt"}
-- {"type": "remove_application", "applicationId": "..."}
+- {"type": "update_application_status", "applicationId": "...", "applicationTitle": "...", "newStatus": "draft" | "submission_ready" | "submitted", "confirmationReceipt": "optional external receipt"}
+- {"type": "remove_application", "applicationId": "...", "applicationTitle": "..."}
 - {"type": "add_budget_line_item", "category": "Equipment", "description": "...", "amount": 1250.00, "vendorQuoteOrEstimate": "...", "milestoneSupported": "..."}
 - {"type": "edit_vault_file", "documentId": "...", "instruction": "..."}
 - {"type": "delete_vault_file", "documentId": "..."}
@@ -776,6 +778,19 @@ If you write a plain text response instead of JSON, that is also fine—just mak
       };
     }
     const action = parsed.data.action;
+    if (
+      action.type === "update_location" &&
+      action.street === undefined &&
+      action.city === undefined &&
+      action.county === undefined &&
+      action.stateCode === undefined &&
+      action.postalCode === undefined
+    ) {
+      return {
+        reply: "Tell me which part of the location to change: street, city, county, state or ZIP.",
+        action: { type: "none" as const },
+      };
+    }
     if (
       action.type === "delete_vault_file" &&
       !documents.data.some((doc) => doc.id === action.documentId)
@@ -1098,7 +1113,9 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
         throw new Error(
           `Could not update application${updateError ? `: ${updateError.message}` : "."}`,
         );
-      return { message: `Application status updated to ${data.newStatus}.` };
+      return {
+        message: `${data.applicationTitle ? `"${data.applicationTitle}"` : "Application"} status updated to ${data.newStatus}.`,
+      };
     }
 
     if (data.type === "remove_application") {
@@ -1111,7 +1128,9 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
         .maybeSingle();
       if (error) throw new Error(`Could not remove application: ${error.message}`);
       if (!deleted) throw new Error("Application was not found in your tracker.");
-      return { message: "Removed the application from your tracker." };
+      return {
+        message: `${data.applicationTitle ? `Removed "${data.applicationTitle}" from` : "Removed the application from"} your tracker.`,
+      };
     }
 
     if (data.type === "update_intake") {
