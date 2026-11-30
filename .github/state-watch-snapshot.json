@@ -5,9 +5,9 @@
     "label": "Amber Grant for Women ($10k-$25k Monthly)",
     "url": "https://ambergrantsforwomen.com/get-an-amber-grant/apply-now/",
     "directApplyUrl": "https://ambergrantsforwomen.com/get-an-amber-grant/apply-now/",
-    "hash": "ffc8da3feebbe73d4622ef55f970ea78a9d9e89ff00df771a997ea9bb137b5d0",
-    "lastChecked": "2026-11-29T05:00:01.655Z",
-    "lastChangedAt": "2026-11-29T05:00:01.656Z",
+    "hash": "f750bf45d1c031a4fb5ae9526872c0843fb42f94cc8cae08d42719a01dfde435",
+    "lastChecked": "2026-11-30T01:09:27.264Z",
+    "lastChangedAt": "2026-11-30T01:09:27.264Z",
     "status": "open"
   },
   "fedex-small-business": {
@@ -16,9 +16,9 @@
     "label": "FedEx Small Business Grant ($30k-$50k)",
     "url": "https://www.fedex.com/en-us/small-business/grants.html",
     "directApplyUrl": "https://www.fedex.com/en-us/small-business/grants.html",
-    "hash": "15792e94feb251c6145dff2d26d27899b3de4548d24898737ff9847746f333f7",
-    "lastChecked": "2026-11-29T05:00:02.115Z",
-    "lastChangedAt": "2026-11-29T05:00:02.115Z",
+    "hash": "e2d8295fc7f908618e6d599da0d1e949f1ef4b24a39604397012606ef57ceb09",
+    "lastChecked": "2026-11-30T01:09:27.542Z",
+    "lastChangedAt": "2026-11-30T01:09:27.542Z",
     "status": "active"
   },
   "verizon-digital-ready": {
@@ -28,7 +28,7 @@
     "url": "https://www.verizon.com/about/responsibility/digital-inclusion/small-business-training",
     "directApplyUrl": "https://www.verizon.com/about/responsibility/digital-inclusion/small-business-training",
     "hash": "df5181c7e65c40da283fdc0acacc824bcea466cac1f1c0de4999e073c92f30cb",
-    "lastChecked": "2026-11-29T05:00:02.969Z",
+    "lastChecked": "2026-11-30T01:09:28.317Z",
     "lastChangedAt": null,
     "status": "active"
   },
@@ -37,7 +37,7 @@
     "url": "https://helloalice.com/grants/",
     "hash": null,
     "lastChangedAt": null,
-    "lastChecked": "2026-11-29T05:00:03.127Z",
+    "lastChecked": "2026-11-30T01:09:28.690Z",
     "status": "error"
   },
   "tn-tda-taep": {
@@ -46,7 +46,7 @@
     "url": "https://www.tn.gov/agriculture/farms/taep.html",
     "hash": null,
     "lastChangedAt": null,
-    "lastChecked": "2026-11-29T05:00:03.280Z",
+    "lastChecked": "2026-11-30T01:09:29.065Z",
     "status": "error"
   },
   "tn-launchtn-matching": {
@@ -55,7 +55,7 @@
     "url": "https://launchtn.org/commercialization/sbir-matching/",
     "hash": null,
     "lastChangedAt": null,
-    "lastChecked": "2026-11-29T05:00:03.460Z",
+    "lastChecked": "2026-11-30T01:09:29.208Z",
     "status": "error"
   },
   "ia-choose-iowa": {
@@ -65,7 +65,7 @@
     "url": "https://www.chooseiowa.com/grants/valueadded",
     "directApplyUrl": "https://www.chooseiowa.com/grants/valueadded",
     "hash": "dc8920026d419dd8600932bdb093dccb289503277b12470d8ab6809cded89e9d",
-    "lastChecked": "2026-11-29T05:00:03.735Z",
+    "lastChecked": "2026-11-30T01:09:29.418Z",
     "lastChangedAt": null,
     "status": "active"
   },
@@ -76,7 +76,7 @@
     "url": "https://www.iowaeda.com/small-business/targeted-small-business/",
     "directApplyUrl": "https://www.iowaeda.com/small-business/targeted-small-business/",
     "hash": "1f07bec497a123b3daa8e6a086b8ba824488d661f75be8f2abfc961a914d51ca",
-    "lastChecked": "2026-11-29T05:00:03.935Z",
+    "lastChecked": "2026-11-30T01:09:29.911Z",
     "lastChangedAt": null,
     "status": "active"
   },
@@ -87,7 +87,7 @@
     "url": "https://gov.texas.gov/business/page/small-business",
     "directApplyUrl": "https://gov.texas.gov/business/page/small-business",
     "hash": "5c764fc6458412876e995d1392af67ea4bdf6f1297c4362e392ffeb632e1c405",
-    "lastChecked": "2026-11-29T05:00:10.127Z",
+    "lastChecked": "2026-11-30T01:09:35.938Z",
     "lastChangedAt": null,
     "status": "active"
   }
