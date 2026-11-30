@@ -4,7 +4,12 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateCopilotWithTools, generateWithGemini } from "./ai.server";
 import { AUTOGRANT_PROJECT_MEMORY } from "./project-memory";
 import { sectorName } from "@/lib/grants";
-import { parseLocation, stateFromLocation } from "@/lib/grants-gov/rules";
+import {
+  parseLocation,
+  recomposeLocation,
+  stateFromLocation,
+  stateNameFromCode,
+} from "@/lib/grants-gov/rules";
 import { getSiteGrantDetails, searchSiteGrantListings } from "@/lib/grants-gov/grants.functions";
 import {
   programGuidanceForProgram,
@@ -188,6 +193,26 @@ const copilotActionSchema = z.discriminatedUnion("type", [
     value: z.string().trim().min(1).max(500),
   }),
   z.object({
+    type: z.literal("update_location"),
+    street: z.string().trim().max(200).optional(),
+    city: z.string().trim().max(100).optional(),
+    county: z.string().trim().max(100).optional(),
+    stateCode: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z]{2}$/u, "Use a two-letter state code.")
+      .optional(),
+    postalCode: z.string().trim().max(10).optional(),
+  }),
+  z.object({
+    type: z.literal("save_application"),
+    grantId: z.string().trim().min(1).max(200),
+    title: z.string().trim().min(1).max(300),
+    funder: z.string().trim().min(1).max(300),
+    amount: z.string().trim().min(1).max(100),
+    narrative: z.string().max(50000).optional(),
+  }),
+  z.object({
     type: z.literal("edit_vault_file"),
     documentId: z.string().uuid(),
     instruction: z.string().trim().min(1).max(1000),
@@ -195,7 +220,7 @@ const copilotActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("delete_vault_file"), documentId: z.string().uuid() }),
   z.object({
     type: z.literal("update_settings"),
-    field: z.enum(["name", "email", "notification_opt_in"]),
+    field: z.enum(["name", "email", "phone", "notification_opt_in"]),
     value: z.union([z.string().max(254), z.boolean()]),
   }),
   z.object({ type: z.literal("search_grants") }),
@@ -235,6 +260,26 @@ const copilotActionInputSchema = z.discriminatedUnion("type", [
     value: z.string().trim().min(1).max(500),
   }),
   z.object({
+    type: z.literal("update_location"),
+    street: z.string().trim().max(200).optional(),
+    city: z.string().trim().max(100).optional(),
+    county: z.string().trim().max(100).optional(),
+    stateCode: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z]{2}$/u, "Use a two-letter state code.")
+      .optional(),
+    postalCode: z.string().trim().max(10).optional(),
+  }),
+  z.object({
+    type: z.literal("save_application"),
+    grantId: z.string().trim().min(1).max(200),
+    title: z.string().trim().min(1).max(300),
+    funder: z.string().trim().min(1).max(300),
+    amount: z.string().trim().min(1).max(100),
+    narrative: z.string().max(50000).optional(),
+  }),
+  z.object({
     type: z.literal("edit_vault_file"),
     documentId: z.string().uuid(),
     instruction: z.string().trim().min(1).max(1000),
@@ -242,7 +287,7 @@ const copilotActionInputSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("delete_vault_file"), documentId: z.string().uuid() }),
   z.object({
     type: z.literal("update_settings"),
-    field: z.enum(["name", "email", "notification_opt_in"]),
+    field: z.enum(["name", "email", "phone", "notification_opt_in"]),
     value: z.union([z.string().max(254), z.boolean()]),
   }),
   z.object({ type: z.literal("search_grants") }),
@@ -911,6 +956,8 @@ ${JSON.stringify(data.activeGrant ?? null, null, 2)}
 
 The user is currently viewing ${data.activePage}. You have tools available (search_site_grants, update_user_memory, get_grant_details, fetch_grant_url, get_user_workspace, review_vault_documents, run_red_team_audit, add_budget_line_item, update_application_status, remove_application) whenever looking up live grants, workspace data, or URLs helps answer accurately. Vault filenames, slot keys, and categories are not proof of a document's contents. Use the actual extracted contents as evidence, flag contradictions, and call review_vault_documents when the user asks to verify or organize Vault files. By default, search_site_grants searches non-federal small grants (state, local, corporate, and foundation up to $25,000) and skips federal databases; only set includeFederal: true if the user explicitly asks for federal grants or raises maxAward when they ask for larger awards. Do not claim that a listing contains the complete official rubric unless exact source quotes were extracted and verified. If prompts or rubric weights are unavailable or portal-gated, explicitly say: "Verify exact prompt wording and rubric weights directly in the funder's official guidelines before submitting." Never claim you already submitted an application or modified saved data without confirmation.
 
+Stark can edit the saved applicant profile and settings fields after confirmation: project, industry, lifecycle stage, sector, entity type, funding goal, funding purpose, City, State, County, street, ZIP, name, phone, email and notification preference. Demographic self-identification stays applicant-set and is never inferred. Use update_location for any City/State/County/street/ZIP change so the saved address stays consistent; use update_intake for the other profile fields and update_settings for account settings. Stark can also add a grant to the Application Tracker as a draft with save_application when the applicant asks to save or track it. Write tools that save immediately (update_user_memory, add_budget_line_item, update_application_status, remove_application) may be used only after the applicant explicitly requests that exact change in this conversation; otherwise describe the change and ask first. Stark cannot edit application source code, repository files, commits, deployments, or external funder portals, and must say so plainly if asked.
+
 Stark can draft a requested routine business document and save it to the private Vault after the user confirms the action. Built-in Proposal Studio templates include: ${Object.entries(
       documentSpecs,
     )
@@ -929,9 +976,11 @@ Allowed action objects (only include one when clearly relevant and requested):
 - {"type": "draft_summary"}
 - {"type": "draft_custom_document", "title": "Plain-language document title", "request": "Specific content and audience"}
 - {"type": "update_intake", "field": "project_name" | "industry" | "lifecycle_stage" | "sector_code" | "entity_type" | "funding_goal" | "location" | "funding_purpose", "value": "..."}
+- {"type": "update_location", "city": "Davenport", "stateCode": "IA", "county": "Scott County", "street": "123 Main St", "postalCode": "52801"} (include only the parts being changed; an empty county or street clears it)
+- {"type": "save_application", "grantId": "...", "title": "...", "funder": "...", "amount": "$25,000", "narrative": "optional draft text"}
 - {"type": "edit_vault_file", "documentId": "...", "instruction": "..."}
 - {"type": "delete_vault_file", "documentId": "..."}
-- {"type": "update_settings", "field": "name" | "email" | "notification_opt_in", "value": "..."}
+- {"type": "update_settings", "field": "name" | "email" | "phone" | "notification_opt_in", "value": "..."}
 
 If you write a plain text response instead of JSON, that is also fine—just make sure your answer is clear and helpful.`;
 
@@ -1116,6 +1165,85 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
       };
     }
 
+    if (data.type === "update_location") {
+      const { data: savedProfile, error: profileError } = await context.supabase
+        .from("profiles")
+        .select("location")
+        .eq("id", context.userId)
+        .maybeSingle();
+      if (profileError)
+        throw new Error(
+          `Could not load your saved location before editing it: ${profileError.message}`,
+        );
+      if (data.stateCode !== undefined && !stateNameFromCode(data.stateCode))
+        throw new Error(
+          "That two-letter code is not a U.S. state or territory. Use a valid state code such as IA or NY.",
+        );
+      if (
+        data.postalCode !== undefined &&
+        data.postalCode.length > 0 &&
+        !/^\d{5}(?:-\d{4})?$/u.test(data.postalCode)
+      )
+        throw new Error("ZIP codes must be 5 digits or ZIP+4, such as 52801 or 52801-1234.");
+      const nextLocation = recomposeLocation(savedProfile?.location ?? "", {
+        ...(data.street === undefined ? {} : { street: data.street }),
+        ...(data.city === undefined ? {} : { city: data.city }),
+        ...(data.county === undefined ? {} : { county: data.county }),
+        ...(data.stateCode === undefined ? {} : { stateCode: data.stateCode.toUpperCase() }),
+        ...(data.postalCode === undefined ? {} : { postalCode: data.postalCode }),
+      });
+      const parsedNext = parseLocation(nextLocation);
+      if (!parsedNext.city || !parsedNext.stateCode)
+        throw new Error("A saved location needs at least a city and a two-letter state code.");
+      if (nextLocation.length > 200)
+        throw new Error(
+          "The combined address is longer than the 200-character profile limit. Shorten it and try again.",
+        );
+      const { error: updateError } = await context.supabase
+        .from("profiles")
+        .update({ location: nextLocation, updated_at: new Date().toISOString() })
+        .eq("id", context.userId);
+      if (updateError) throw new Error(`Could not save your location: ${updateError.message}`);
+      return { message: `Saved your location as ${parsedNext.display}.` };
+    }
+
+    if (data.type === "save_application") {
+      const { data: existing, error: existingError } = await context.supabase
+        .from("applications")
+        .select("id, name")
+        .eq("user_id", context.userId)
+        .eq("grant_id", data.grantId)
+        .maybeSingle();
+      if (existingError)
+        throw new Error(`Could not check your tracker before saving: ${existingError.message}`);
+      if (existing)
+        return {
+          message: `"${existing.name}" is already in your tracker, so I did not create a duplicate.`,
+          applicationId: existing.id,
+        };
+      const { data: created, error: insertError } = await context.supabase
+        .from("applications")
+        .insert({
+          user_id: context.userId,
+          grant_id: data.grantId,
+          name: data.title,
+          funder: data.funder,
+          amount: data.amount,
+          narrative: data.narrative ?? "",
+          status: "draft",
+        })
+        .select("id")
+        .single();
+      if (insertError || !created)
+        throw new Error(
+          `Could not add the grant to your tracker${insertError ? `: ${insertError.message}` : "."}`,
+        );
+      return {
+        message: `Added "${data.title}" to your tracker as a draft. Open the Tracker to review it before you work on the proposal.`,
+        applicationId: created.id,
+      };
+    }
+
     if (data.type === "update_intake") {
       const { data: profile, error } = await context.supabase
         .from("profiles")
@@ -1231,6 +1359,11 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
           if (typeof data.value !== "string") throw new Error("Name must be text.");
           if (data.value.length > 120) throw new Error("Name must be 120 characters or fewer.");
           metadata["name"] = data.value.trim();
+        } else if (data.field === "phone") {
+          if (typeof data.value !== "string") throw new Error("Phone number must be text.");
+          if (data.value.length > 40)
+            throw new Error("Phone number must be 40 characters or fewer.");
+          metadata["phone"] = data.value.trim();
         } else {
           if (typeof data.value !== "boolean")
             throw new Error("Notification preference must be on or off.");

@@ -214,6 +214,8 @@ export function CopilotDrawer({
     if (action.type === "draft_summary") label = "Create executive summary in Vault";
     if (action.type === "draft_custom_document") label = "Create document in Vault";
     if (action.type === "update_intake") label = `Update ${action.field.replaceAll("_", " ")}`;
+    if (action.type === "update_location") label = "Save location";
+    if (action.type === "save_application") label = "Save grant to tracker";
     if (action.type === "edit_vault_file") label = "Revise Vault document";
     if (action.type === "update_settings") label = `Update ${action.field.replaceAll("_", " ")}`;
     if (action.type === "delete_vault_file") label = "Delete Vault file";
@@ -225,6 +227,21 @@ export function CopilotDrawer({
           <p>
             {action.field}: {action.value}
           </p>
+        )}
+        {action.type === "update_location" && (
+          <p>
+            {[action.street, action.city, action.county, action.stateCode, action.postalCode]
+              .filter(Boolean)
+              .join(", ") || "Clear the selected location fields"}
+          </p>
+        )}
+        {action.type === "save_application" && (
+          <div>
+            <p>
+              {action.title} · {action.funder}
+            </p>
+            <p>{action.amount}</p>
+          </div>
         )}
         {action.type === "analyze_guidelines" && (
           <p>
@@ -291,9 +308,10 @@ export function CopilotDrawer({
           <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
             {messages.length === 0 && (
               <p className="text-xs text-slate-500">
-                Ask about your intake, Vault evidence, application tracker, grant eligibility, or
-                request a business-document draft. Generated drafts are saved in your Vault, and
-                changes always require confirmation.
+                Ask about your intake, Vault evidence, application tracker, or grant eligibility;
+                ask Stark to update your profile, settings, or tracker; or request a
+                business-document draft. Generated drafts are saved in your Vault, and changes
+                always require confirmation.
               </p>
             )}
             {messages.map((message, index) => (

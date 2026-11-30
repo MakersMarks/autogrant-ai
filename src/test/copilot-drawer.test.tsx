@@ -11,7 +11,7 @@ vi.mock("@/lib/ai/ai.functions", () => ({
 }));
 
 import { CopilotDrawer } from "@/components/autogrant/CopilotDrawer";
-import { copilotChat } from "@/lib/ai/ai.functions";
+import { copilotChat, executeCopilotAction } from "@/lib/ai/ai.functions";
 
 describe("Copilot drawer access", () => {
   beforeEach(() => {
@@ -113,5 +113,87 @@ describe("Copilot drawer access", () => {
         },
       },
     });
+  });
+
+  it("shows a structured location change and runs it only after confirmation", async () => {
+    vi.mocked(copilotChat).mockResolvedValue({
+      reply: "I can save Davenport, Scott County, Iowa.",
+      action: {
+        type: "update_location",
+        city: "Davenport",
+        county: "Scott County",
+        stateCode: "IA",
+      },
+    });
+    vi.mocked(executeCopilotAction).mockResolvedValue({
+      message: "Saved your location as Davenport, Scott County, Iowa.",
+    });
+    const onActionComplete = vi.fn();
+    render(
+      <CopilotDrawer
+        isAuthenticated
+        onSignIn={vi.fn()}
+        onUploadFile={vi.fn()}
+        onActionComplete={onActionComplete}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    fireEvent.change(screen.getByLabelText("Message Stark"), {
+      target: { value: "Move my saved location to Davenport, Iowa." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await vi.waitFor(() =>
+      expect(screen.getByText("Davenport, Scott County, IA")).toBeInTheDocument(),
+    );
+    expect(executeCopilotAction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Confirm & Save location/ }));
+
+    await vi.waitFor(() => expect(onActionComplete).toHaveBeenCalledOnce());
+    expect(vi.mocked(executeCopilotAction).mock.calls[0]?.[0]).toMatchObject({
+      data: {
+        type: "update_location",
+        city: "Davenport",
+        county: "Scott County",
+        stateCode: "IA",
+      },
+    });
+  });
+
+  it("proposes a tracker draft without saving it until confirmed", async () => {
+    vi.mocked(copilotChat).mockResolvedValue({
+      reply: "I can add this grant to your tracker as a draft.",
+      action: {
+        type: "save_application",
+        grantId: "ia-grant-1",
+        title: "Community Grant",
+        funder: "Iowa Agency",
+        amount: "$10,000",
+      },
+    });
+    render(
+      <CopilotDrawer
+        isAuthenticated
+        onSignIn={vi.fn()}
+        onUploadFile={vi.fn()}
+        onActionComplete={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    fireEvent.change(screen.getByLabelText("Message Stark"), {
+      target: { value: "Track the Community Grant for me." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await vi.waitFor(() =>
+      expect(screen.getByText("Community Grant · Iowa Agency")).toBeInTheDocument(),
+    );
+    expect(screen.getByText("$10,000")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Confirm & Save grant to tracker/ }),
+    ).toBeInTheDocument();
+    expect(executeCopilotAction).not.toHaveBeenCalled();
   });
 });
