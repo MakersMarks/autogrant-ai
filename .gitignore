@@ -35,3 +35,15 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Practice harness scratch: scraped funder text, ad-hoc probes and run artifacts.
+# The harness entry points (practice.config.ts, run.practice.ts) stay tracked.
+practice/*.practice.ts
+practice/cache/
+practice/cache-*/
+practice/output/
+practice/discovery.json
+practice/*.pid
+
+# Local screenshots and page captures produced while checking the app.
+artifacts/

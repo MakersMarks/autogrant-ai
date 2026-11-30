@@ -371,6 +371,26 @@ export function normalizePlaceName(value: string | null | undefined): string {
     .trim();
 }
 
+/**
+ * Whole-name comparison for city and county restrictions. "York" must not
+ * match "New York", while "St. Louis" must match "Saint Louis".
+ */
+export function placeNameMatches(
+  allowed: readonly string[],
+  value: string | null | undefined,
+): boolean {
+  const normalizedValue = normalizePlaceName(value);
+  if (!normalizedValue) return false;
+  return allowed.some((candidate) => {
+    const normalized = normalizePlaceName(candidate);
+    return (
+      normalized === normalizedValue ||
+      normalized.startsWith(`${normalizedValue} `) ||
+      normalizedValue.startsWith(`${normalized} `)
+    );
+  });
+}
+
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 /**
@@ -860,21 +880,8 @@ export function evaluateHonestEligibility(
   );
   const profileCity = normalizePlaceName(profile.city);
   const profileCounty = normalizePlaceName(profile.county);
-  const placeMatches = (allowed: readonly string[], profilePlace: string) =>
-    allowed.some((candidate) => {
-      const normalized = normalizePlaceName(candidate);
-      return (
-        normalized === profilePlace ||
-        normalized.startsWith(`${profilePlace} `) ||
-        profilePlace.startsWith(`${normalized} `)
-      );
-    });
-  const cityOk = grantCities.length
-    ? Boolean(profileCity) && placeMatches(grantCities, profileCity)
-    : null;
-  const countyOk = grantCounties.length
-    ? Boolean(profileCounty) && placeMatches(grantCounties, profileCounty)
-    : null;
+  const cityOk = grantCities.length ? placeNameMatches(grantCities, profile.city) : null;
+  const countyOk = grantCounties.length ? placeNameMatches(grantCounties, profile.county) : null;
 
   if (grantCities.length && grantCounties.length) {
     // City and county are alternative service areas, not cumulative gates.

@@ -1,7 +1,7 @@
 import type { UnifiedGrant } from "@/lib/grants";
 import {
-  normalizePlaceName,
   parseLocation,
+  placeNameMatches,
   stateCodeFromLocation,
   stateFromLocation,
   type ParsedLocation,
@@ -30,20 +30,6 @@ export function grantMatchesState(
   });
 }
 
-function placeMatches(allowed: readonly string[], value: string): boolean {
-  const normalizedValue = normalizePlaceName(value);
-  if (!normalizedValue) return false;
-  return allowed.some((candidate) => {
-    const normalized = normalizePlaceName(candidate);
-    // Compare whole place names, not substrings: "York" must not match "New York".
-    return (
-      normalized === normalizedValue ||
-      normalized.startsWith(`${normalizedValue} `) ||
-      normalizedValue.startsWith(`${normalized} `)
-    );
-  });
-}
-
 /**
  * Full location check for the grant feed: state first, then municipal/county
  * restrictions declared by the program. Unknown city/county never disqualifies
@@ -68,9 +54,10 @@ export function grantMatchesLocation(
   const allowedCounties = scope.allowedCounties ?? [];
   const cityKnown = Boolean(parsed.city);
   const countyKnown = Boolean(parsed.county);
-  const cityOk = !allowedCities.length || (cityKnown && placeMatches(allowedCities, parsed.city));
+  const cityOk =
+    !allowedCities.length || (cityKnown && placeNameMatches(allowedCities, parsed.city));
   const countyOk =
-    !allowedCounties.length || (countyKnown && placeMatches(allowedCounties, parsed.county));
+    !allowedCounties.length || (countyKnown && placeNameMatches(allowedCounties, parsed.county));
 
   if (allowedCities.length && allowedCounties.length) {
     // A city or county match is enough. Only hide when both parts are known and

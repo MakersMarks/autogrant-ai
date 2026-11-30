@@ -141,7 +141,8 @@ describe("application package export", () => {
     });
     const pdf = strFromU8(bytes);
     expect(pdf).toContain("%PDF-1.4");
-    expect(pdf).toMatch(/\/Count [2-9]/);
+    expect(pdf).toMatch(/\/Count 2\b/);
+    expect(pdf).toContain("Page 2 of 2");
     expect(pdf).toContain("/BaseFont /Times-Roman");
     expect(pdf).toContain("1 0 0 1 72 720 Tm");
     expect(pdf).toContain("Page 1 of");
