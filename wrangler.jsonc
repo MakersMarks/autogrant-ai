@@ -12,7 +12,7 @@
   // Runtime variables live on the Worker in the dashboard, not here; without
   // keep_vars, `wrangler deploy` deletes every variable this file does not
   // declare. See "Keep the dashboard and wrangler.jsonc in step" in README.md.
-  "keep_vars": true
+  "keep_vars": true,
   "assets": {
     "binding": "ASSETS",
     "directory": ".output/public"
