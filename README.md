@@ -80,7 +80,7 @@ A build can be green and still never reach the site. Workers Builds overrides th
    | Deploy command    | `npx wrangler deploy`                 |
    | Root directory    | `/` (leave the dashboard field blank) |
 
-   The Worker's script tag is `494ba563d43b4eb388aaaf51dfa96dc3`. Leave preview builds off unless you set their command to `npx wrangler preview`.
+   The Worker's script tag is `494ba563d43b4eb388aaaf51dfa96dc3`. Leave preview builds off unless you set their command to `npx wrangler preview`. Preview builds need the same two build variables as step 3 under their own settings, or every preview serves the configuration page.
 
    To apply the same settings from the API instead, run `npm run connect:builds`. It also sets the two build variables from step 3 when they are in the environment or `.env.local`; without them the connection still works, but the next build serves the configuration page. It changes only the settings that differ, reports what it applied, and leaves preview builds off when it creates the connection without changing them on later runs. It needs a **user-owned** token from <https://dash.cloudflare.com/profile/api-tokens> with _Workers Builds Configuration: Edit_ and _Workers Scripts: Read_, stored as `CLOUDFLARE_API_TOKEN`; the Builds API rejects account-owned tokens with `Invalid token`, and the existing build token is a deploy credential rather than an API credential. Put the token (and both `VITE_SUPABASE_*` values) in `.env.local`, check the request with `npm run connect:builds -- --dry-run`, then run the command without the flag.
 
