@@ -30,9 +30,8 @@ const BUILD_VARIABLES = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"];
 const ENV_FILES = [".env", ".env.local", ".env.production", ".env.production.local"];
 const ASSET_DIR = path.join(".output", "public", "assets");
 const ASSET_REFERENCE = /\/assets\/([A-Za-z0-9._-]+\.(?:js|css))/g;
-// Chunk names this build always emits: `index` is the app entry, `routes` holds
-// the router and the Supabase client.
-const CHUNKS = { entry: "index", client: "routes" };
+// The app entry this build always emits.
+const CHUNKS = { entry: "index" };
 // `index-DtECL7yV.js` -> key `index`; the hash is content-derived and always last.
 const HASHED_NAME = /^(.+)-([A-Za-z0-9_-]{6,})\.(?:js|css)$/;
 // Inlined by the Supabase client when the build has its public values. The bare
@@ -170,20 +169,25 @@ async function findUnservedAssets(names, baseUrl) {
 
 async function liveBundleHasSupabaseConfig(html, baseUrl) {
   const scripts = parseAssetReferences(html).filter((name) => name.endsWith(".js"));
-  // Only the route chunk carries the client; other chunks (index, error reporting)
-  // never contain these values, so checking them would invent a warning.
-  const target = scripts.find((name) => assetKey(name) === CHUNKS.client);
-  if (!target) return null;
-  try {
-    const response = await fetch(new URL(`/assets/${target}`, baseUrl), {
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!response.ok) return null;
-    const bundle = await response.text();
-    return SUPABASE_CONFIGURATION.some((pattern) => pattern.test(bundle));
-  } catch {
-    return null;
+  if (scripts.length === 0) return null;
+  // The Supabase client is code-split into whichever chunk imports it, and that
+  // chunk has changed names between builds (it is not always `routes`), so look
+  // in every script the page loads rather than guessing one.
+  let checked = 0;
+  for (const name of scripts) {
+    try {
+      const response = await fetch(new URL(`/assets/${name}`, baseUrl), {
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!response.ok) continue;
+      const bundle = await response.text();
+      checked += 1;
+      if (SUPABASE_CONFIGURATION.some((pattern) => pattern.test(bundle))) return true;
+    } catch {
+      // Unreachable chunk; a deploy still rolling out is reported elsewhere.
+    }
   }
+  return checked > 0 ? false : null;
 }
 
 function pad(value, width) {
