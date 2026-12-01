@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { searchSiteGrantListings } from "@/lib/grants-gov/grants.functions";
+import { scoreGrantOpportunity, scoringInputFromUnifiedGrant } from "@/lib/grants-gov/scoring";
+import { localRegistry } from "@/lib/grants/sources/local-registry";
 
 /**
  * The product's mission profile: a Black woman founder opening a bakery in
@@ -17,6 +19,74 @@ const feedInput = {
   entityType: "LLC",
   includeFederal: false,
 };
+
+const scoringProfile = {
+  projectName: "Sweet Carolina Bakery",
+  entityType: "LLC",
+  sectorCode: "BC",
+  industry: "Bakery",
+  lifecycleStage: "Idea / Pre-Launch Founder",
+  fundingPurpose: "Open a neighborhood bakery",
+  fundingGoal: "50000",
+  location: "12 Main St, Greenville, SC 29601",
+  demographics: ["black_owned", "women_owned"],
+};
+
+function opportunity() {
+  const grant = localRegistry.find(
+    (item) => item.id === "sc-greenville-opportunity-microenterprise",
+  );
+  if (!grant) throw new Error("Missing the Greenville microenterprise grant");
+  return scoringInputFromUnifiedGrant(grant);
+}
+
+describe("mission: the business facts decide her eligibility", () => {
+  it("keeps her eligible when her team and income fit the program", () => {
+    const result = scoreGrantOpportunity({
+      opportunity: opportunity(),
+      profile: {
+        ...scoringProfile,
+        employeeCount: 3,
+        monthsInBusiness: 2,
+        annualRevenue: 0,
+        incomeBand: "lmi",
+      },
+      evidence: [],
+    });
+
+    expect(result.eligible).toBe(true);
+    expect(result.eligibilityReasons.join(" ")).toMatch(/3 employees/);
+  });
+
+  it("disqualifies her when the team is larger than the program allows", () => {
+    const result = scoreGrantOpportunity({
+      opportunity: opportunity(),
+      profile: { ...scoringProfile, employeeCount: 8, incomeBand: "lmi" },
+      evidence: [],
+    });
+
+    expect(result.eligible).toBe(false);
+    expect(result.hardDisqualifiers.join(" ")).toMatch(/5 or fewer employees/);
+  });
+
+  it("disqualifies income above the limit but only warns when the band is unknown", () => {
+    const above = scoreGrantOpportunity({
+      opportunity: opportunity(),
+      profile: { ...scoringProfile, employeeCount: 2, incomeBand: "above_lmi" },
+      evidence: [],
+    });
+    expect(above.eligible).toBe(false);
+    expect(above.hardDisqualifiers.join(" ")).toMatch(/income above that limit/);
+
+    const unknown = scoreGrantOpportunity({
+      opportunity: opportunity(),
+      profile: { ...scoringProfile, employeeCount: 2 },
+      evidence: [],
+    });
+    expect(unknown.eligible).toBe(true);
+    expect(unknown.eligibilityReasons.join(" ")).toMatch(/low- or moderate-income/);
+  });
+});
 
 describe("mission: Greenville bakery founder seeking $50k", () => {
   it("puts her Greenville and South Carolina programs in the results", async () => {

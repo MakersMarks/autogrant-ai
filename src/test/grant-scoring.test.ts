@@ -323,6 +323,18 @@ describe("grant eligibility and competition scoring", () => {
     expect(result.eligible).toBe(true);
   });
 
+  it("treats a zero tenure on an operating business as unanswered, not as opening day", () => {
+    const result = scoreGrantOpportunity({
+      opportunity: { ...opportunity, minMonthsInBusiness: 18 },
+      profile: { ...profile, monthsInBusiness: 0 },
+      evidence,
+    });
+
+    const reasons = result.hardDisqualifiers.join(" ");
+    expect(reasons).toMatch(/does not confirm the full requirement/);
+    expect(reasons).not.toMatch(/fewer than 18 months/);
+  });
+
   it("does not claim a business meets a tenure requirement the profile cannot verify", () => {
     const result = scoreGrantOpportunity({
       opportunity: { ...opportunity, minMonthsInBusiness: 18 },

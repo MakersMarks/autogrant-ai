@@ -7,11 +7,12 @@ vi.mock("@tanstack/react-start", () => ({
 
 vi.mock("@/lib/ai/ai.functions", () => ({
   saveIntake: vi.fn(),
+  saveEligibilityFacts: vi.fn(),
   generateExecutiveSummary: vi.fn(),
 }));
 
 import { IntakeStudio } from "@/components/autogrant/IntakeStudio";
-import { saveIntake } from "@/lib/ai/ai.functions";
+import { saveEligibilityFacts, saveIntake } from "@/lib/ai/ai.functions";
 
 const initial = {
   project_name: "AutoGrant AI",
@@ -47,5 +48,55 @@ describe("IntakeStudio", () => {
         lifecycle_stage: "Idea / Pre-Launch",
       },
     });
+  });
+
+  it("hides the business facts until the profile row has those columns", () => {
+    render(
+      <IntakeStudio initial={initial} onSaved={vi.fn()} onSummary={vi.fn()} onError={vi.fn()} />,
+    );
+
+    expect(screen.queryByLabelText("Employees")).toBeNull();
+  });
+
+  it("saves the business facts with the intake when the columns exist", async () => {
+    vi.mocked(saveIntake).mockResolvedValue(
+      initial as unknown as Awaited<ReturnType<typeof saveIntake>>,
+    );
+    vi.mocked(saveEligibilityFacts).mockResolvedValue({
+      employeeCount: 4,
+      monthsInBusiness: 10,
+      annualRevenue: 25000,
+      incomeBand: "",
+    });
+    const onFactsSaved = vi.fn();
+    render(
+      <IntakeStudio
+        initial={initial}
+        factsSupported
+        facts={{
+          employeeCount: null,
+          monthsInBusiness: null,
+          annualRevenue: null,
+          incomeBand: "",
+        }}
+        onFactsSaved={onFactsSaved}
+        onSaved={vi.fn()}
+        onSummary={vi.fn()}
+        onError={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Employees"), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Months in business"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Annual revenue (USD)"), {
+      target: { value: "25000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save intake" }));
+
+    await vi.waitFor(() => expect(saveEligibilityFacts).toHaveBeenCalledOnce());
+    expect(vi.mocked(saveEligibilityFacts).mock.calls[0]?.[0]).toMatchObject({
+      data: { employeeCount: 4, monthsInBusiness: 10, annualRevenue: 25000, incomeBand: "" },
+    });
+    await vi.waitFor(() => expect(onFactsSaved).toHaveBeenCalledOnce());
   });
 });

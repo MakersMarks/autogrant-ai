@@ -6,6 +6,12 @@ import { AUTOGRANT_PROJECT_MEMORY } from "./project-memory";
 import { sectorName } from "@/lib/grants";
 import { defaultSearchAwardCeiling } from "@/lib/grants/feed-policy";
 import {
+  eligibilityFactUpdate,
+  eligibilityFactsFromProfile,
+  hasEligibilityFacts,
+  incomeBandLabel,
+} from "@/lib/grants/eligibility-facts";
+import {
   parseLocation,
   recomposeLocation,
   stateFromLocation,
@@ -693,6 +699,7 @@ export const copilotChat = createServerFn({ method: "POST" })
       }),
     };
 
+    const profileFacts = eligibilityFactsFromProfile(profile);
     const profileSummary = profile
       ? [
           `Project: ${profile.project_name || "Not stated"}`,
@@ -702,6 +709,18 @@ export const copilotChat = createServerFn({ method: "POST" })
           `Location: ${profile.location || "Not stated"}`,
           `Funding goal: ${profile.funding_goal || "Not stated"}`,
           `Funding purpose: ${profile.funding_purpose || "Not stated"}`,
+          ...(hasEligibilityFacts(profileFacts)
+            ? [
+                `Employees (self-reported): ${profileFacts.employeeCount ?? "Not stated"}`,
+                `Months in business (self-reported): ${profileFacts.monthsInBusiness ?? "Not stated"}`,
+                `Annual revenue (self-reported): ${
+                  profileFacts.annualRevenue === null
+                    ? "Not stated"
+                    : `$${profileFacts.annualRevenue.toLocaleString("en-US")}`
+                }`,
+                `Income band (self-reported): ${incomeBandLabel(profileFacts.incomeBand)}`,
+              ]
+            : []),
           `Account name: ${accountSettings.name || "Not stated"}`,
           `Account phone: ${accountSettings.phone || "Not stated"}`,
           `Email notifications: ${accountSettings.notificationOptIn ? "On" : "Off"}`,
@@ -1315,6 +1334,53 @@ export const saveIntake = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error("Your intake profile could not be saved.");
     return profile;
+  });
+
+type EligibilityFactsClient = {
+  from(table: "profiles"): {
+    update(values: Record<string, unknown>): {
+      eq(
+        column: "id",
+        value: string,
+      ): {
+        select(columns: string): {
+          maybeSingle(): PromiseLike<{
+            data: object | null;
+            error: { message: string } | null;
+          }>;
+        };
+      };
+    };
+  };
+};
+
+const eligibilityFactsSchema = z.object({
+  employeeCount: z.number().int().min(0).max(1_000_000).nullable(),
+  monthsInBusiness: z.number().int().min(0).max(1_200).nullable(),
+  annualRevenue: z.number().min(0).max(1_000_000_000_000).nullable(),
+  incomeBand: z.enum(["", "lmi", "above_lmi"]),
+});
+
+/**
+ * Writes the four business facts. It is a separate call from saveIntake so that a
+ * database which has not added these columns yet cannot break the intake save;
+ * the client only calls it when the loaded profile row has the columns.
+ */
+export const saveEligibilityFacts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => eligibilityFactsSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    // Newer than the generated database types; the zod schema above is the guard.
+    const client = context.supabase as unknown as EligibilityFactsClient;
+    const { data: saved, error } = await client
+      .from("profiles")
+      .update({ ...eligibilityFactUpdate(data), updated_at: new Date().toISOString() })
+      .eq("id", context.userId)
+      .select("employee_count, months_in_business, annual_revenue, income_band")
+      .maybeSingle();
+    if (error) throw new Error(`Could not save your business details: ${error.message}`);
+    if (!saved) throw new Error("Save your intake profile before adding business details.");
+    return eligibilityFactsFromProfile(saved);
   });
 
 export const draftProposal = createServerFn({ method: "POST" })

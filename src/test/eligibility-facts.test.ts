@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  EMPTY_ELIGIBILITY_FACTS,
+  eligibilityFactUpdate,
+  eligibilityFactsFromProfile,
+  hasEligibilityFacts,
+  incomeBandLabel,
+  profileSupportsEligibilityFacts,
+} from "@/lib/grants/eligibility-facts";
+
+describe("profile eligibility facts", () => {
+  it("reads the saved values and treats a missing one as unknown, not zero", () => {
+    expect(
+      eligibilityFactsFromProfile({
+        employee_count: 3,
+        months_in_business: 8,
+        annual_revenue: 0,
+        income_band: "lmi",
+      }),
+    ).toEqual({ employeeCount: 3, monthsInBusiness: 8, annualRevenue: 0, incomeBand: "lmi" });
+
+    expect(
+      eligibilityFactsFromProfile({ employee_count: null, annual_revenue: "$12,000" }),
+    ).toEqual({
+      employeeCount: null,
+      monthsInBusiness: null,
+      annualRevenue: 12000,
+      incomeBand: "",
+    });
+
+    expect(eligibilityFactsFromProfile(null)).toEqual(EMPTY_ELIGIBILITY_FACTS);
+  });
+
+  it("ignores negative, blank and unrecognized values", () => {
+    expect(
+      eligibilityFactsFromProfile({
+        employee_count: -2,
+        months_in_business: "",
+        annual_revenue: "  ",
+        income_band: "maybe",
+      }),
+    ).toEqual(EMPTY_ELIGIBILITY_FACTS);
+  });
+
+  it("offers the inputs only once the row has all four columns", () => {
+    expect(profileSupportsEligibilityFacts({ id: "1", employee_count: 0 })).toBe(false);
+    expect(
+      profileSupportsEligibilityFacts({
+        employee_count: 0,
+        months_in_business: 0,
+        annual_revenue: 0,
+        income_band: null,
+      }),
+    ).toBe(true);
+    expect(profileSupportsEligibilityFacts(null)).toBe(false);
+  });
+
+  it("clears an unknown fact instead of writing a guess", () => {
+    expect(
+      eligibilityFactUpdate({
+        employeeCount: 0,
+        monthsInBusiness: null,
+        annualRevenue: 0,
+        incomeBand: "",
+      }),
+    ).toEqual({
+      employee_count: 0,
+      months_in_business: null,
+      annual_revenue: 0,
+      income_band: null,
+    });
+  });
+
+  it("describes the income band without implying a certification", () => {
+    expect(incomeBandLabel("lmi")).toMatch(/self-reported/);
+    expect(incomeBandLabel("")).toBe("Not stated");
+    expect(hasEligibilityFacts(EMPTY_ELIGIBILITY_FACTS)).toBe(false);
+    expect(hasEligibilityFacts({ ...EMPTY_ELIGIBILITY_FACTS, incomeBand: "lmi" })).toBe(true);
+  });
+});

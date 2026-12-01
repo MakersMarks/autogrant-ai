@@ -38,6 +38,12 @@ import { saveIntake, updateApplicationStatus } from "@/lib/ai/ai.functions";
 import { IntakeStudio } from "@/components/autogrant/IntakeStudio";
 import { DocumentViewer } from "@/components/autogrant/DocumentViewer";
 import type { Intake } from "@/lib/ai/proposal-policy";
+import {
+  EMPTY_ELIGIBILITY_FACTS,
+  eligibilityFactsFromProfile,
+  profileSupportsEligibilityFacts,
+  type EligibilityFacts,
+} from "@/lib/grants/eligibility-facts";
 import { Button } from "@/components/ui/button";
 import { supabase } from "../integrations/supabase/client";
 import { VaultDocument, ProposalDraft, EntityType } from "../lib/types";
@@ -145,6 +151,9 @@ function IndexComponent() {
   >();
   const activeProject = intake?.project_name || "No project specified";
   const [fundingGoal, setFundingGoal] = useState<number>(0);
+  const [eligibilityFacts, setEligibilityFacts] =
+    useState<EligibilityFacts>(EMPTY_ELIGIBILITY_FACTS);
+  const [eligibilityFactsSupported, setEligibilityFactsSupported] = useState(false);
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState("");
 
@@ -475,6 +484,8 @@ function IndexComponent() {
         setSettingsPostalCode(parsed.postalCode);
       }
       setSettingsFundingGoal(String(profile.funding_goal ?? ""));
+      setEligibilityFacts(eligibilityFactsFromProfile(profile));
+      setEligibilityFactsSupported(profileSupportsEligibilityFacts(profile));
     } else {
       setShowQuestionnaire(true);
       setSettingsProjectName("");
@@ -495,6 +506,8 @@ function IndexComponent() {
         location: "",
         funding_purpose: "",
       });
+      setEligibilityFacts(EMPTY_ELIGIBILITY_FACTS);
+      setEligibilityFactsSupported(false);
     }
     setSettingsName(authData.user?.user_metadata?.["name"] ?? "");
     setSettingsPhone(authData.user?.user_metadata?.["phone"] ?? "");
@@ -1156,6 +1169,8 @@ function IndexComponent() {
               setEntityType(stageOptionForStage(savedStage));
               window.localStorage.setItem("autogrant.businessStage", savedStage);
               setFundingGoal(Number(String(data.funding_goal ?? "").replace(/[^0-9.]/g, "")) || 0);
+              setEligibilityFacts(eligibilityFactsFromProfile(data));
+              setEligibilityFactsSupported(profileSupportsEligibilityFacts(data));
               setShowQuestionnaire(false);
               setStatusMessage("Intake questionnaire completed and saved.");
             }}
@@ -1524,6 +1539,9 @@ function IndexComponent() {
             {intake && intakeStudioInitial && (
               <IntakeStudio
                 initial={intakeStudioInitial}
+                facts={eligibilityFacts}
+                factsSupported={eligibilityFactsSupported}
+                onFactsSaved={setEligibilityFacts}
                 onSaved={(value) => {
                   setIntake(value);
                   const savedPlace = parseLocation(value.location);
@@ -1585,6 +1603,7 @@ function IndexComponent() {
                       fundingPurpose: intake.funding_purpose,
                       fundingGoal: intake.funding_goal,
                       demographics: intake.demographics,
+                      ...eligibilityFacts,
                       problemStatement: [summary, bankContextSummary].filter(Boolean).join(" | "),
                       solutionArchitecture: summary,
                     }

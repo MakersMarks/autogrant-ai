@@ -26,6 +26,8 @@ export type GrantScoringProfile = {
   monthsInBusiness?: number | null;
   demographicTags?: readonly string[] | null;
   annualRevenue?: number | null;
+  employeeCount?: number | null;
+  incomeBand?: string | null;
   samStatus?: string | null;
 };
 
@@ -82,6 +84,10 @@ export type ScoringOpportunity = {
   directoryOnly?: boolean;
   eligibleStates?: readonly string[] | null;
   minMonthsInBusiness?: number | null;
+  /** Inclusive employee cap the funder states (e.g. "five or fewer employees"). */
+  maxEmployees?: number | null;
+  /** Program requires low/moderate-income (HUD) eligibility. */
+  requiresLowIncome?: boolean;
   stageTags?: readonly string[];
   awardFloor?: number | null;
   awardCeiling?: number | null;
@@ -239,15 +245,20 @@ function tenureRange(
   profile: GrantScoringProfile,
 ): { minimum: number; maximum: number | null } | null {
   const explicitMonths = profile.monthsInBusiness;
+  const stage = normalize(profile.lifecycleStage);
+  const preLaunch = /idea|pre launch|not registered/.test(stage);
+  // A saved zero means "opening day" only for a pre-launch applicant. On an
+  // operating stage it is an unanswered default, so the stage heuristic decides
+  // instead of disqualifying her from every tenure-gated program.
   if (
     typeof explicitMonths === "number" &&
     Number.isFinite(explicitMonths) &&
-    explicitMonths >= 0
+    explicitMonths >= 0 &&
+    (explicitMonths > 0 || preLaunch)
   ) {
     return { minimum: explicitMonths, maximum: explicitMonths };
   }
-  const stage = normalize(profile.lifecycleStage);
-  if (/idea|pre launch|not registered/.test(stage)) return { minimum: 0, maximum: 0 };
+  if (preLaunch) return { minimum: 0, maximum: 0 };
   if (/new startup|under 1 year|early stage startup/.test(stage))
     return { minimum: 0, maximum: 11 };
   if (/established|1\+ years|operating business|growth|expansion/.test(stage)) {
@@ -615,6 +626,38 @@ export function scoreGrantOpportunity(input: {
     }
   }
 
+  const maxEmployees = opportunity.maxEmployees;
+  if (typeof maxEmployees === "number" && maxEmployees >= 0) {
+    const employees = profile.employeeCount;
+    if (typeof employees === "number" && Number.isFinite(employees)) {
+      if (employees > maxEmployees) {
+        hardDisqualifiers.push(
+          `This program is limited to businesses with ${maxEmployees} or fewer employees; the profile reports ${employees}.`,
+        );
+      } else {
+        eligibilityReasons.push(
+          `The profile reports ${employees} employees; this program allows up to ${maxEmployees}.`,
+        );
+      }
+    }
+  }
+
+  if (opportunity.requiresLowIncome === true) {
+    if (profile.incomeBand === "above_lmi") {
+      hardDisqualifiers.push(
+        "This program requires low- or moderate-income eligibility, and the profile reports income above that limit.",
+      );
+    } else if (profile.incomeBand === "lmi") {
+      eligibilityReasons.push(
+        "The profile reports low- or moderate-income eligibility; confirm it against the funder's HUD income limits.",
+      );
+    } else {
+      eligibilityReasons.push(
+        "This program requires low- or moderate-income eligibility; add an income band to the profile or verify it with the funder.",
+      );
+    }
+  }
+
   const setAsides = opportunity.demographicSetAsides ?? [];
   const matchingSetAside = setAsides.find((item) => matchesSetAside(item, profile.demographics));
   const profileTags = standardizedDemographicTags([
@@ -931,6 +974,10 @@ export function scoringInputFromUnifiedGrant(grant: UnifiedGrant): ScoringOpport
     ...(grant.eligibleStates !== undefined ? { eligibleStates: grant.eligibleStates } : {}),
     ...(grant.minMonthsInBusiness !== undefined
       ? { minMonthsInBusiness: grant.minMonthsInBusiness }
+      : {}),
+    ...(grant.maxEmployees !== undefined ? { maxEmployees: grant.maxEmployees } : {}),
+    ...(grant.requiresLowIncome !== undefined
+      ? { requiresLowIncome: grant.requiresLowIncome }
       : {}),
     ...(grant.stageTags !== undefined ? { stageTags: grant.stageTags } : {}),
     awardFloor: grant.awardFloor,

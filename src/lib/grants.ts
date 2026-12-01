@@ -52,6 +52,10 @@ export interface UnifiedGrant {
   awardFloor: number;
   awardCeiling: number;
   minMonthsInBusiness?: number | null;
+  /** Inclusive employee cap the funder states, e.g. "five or fewer employees". */
+  maxEmployees?: number | null;
+  /** Program requires low/moderate-income (HUD) eligibility. */
+  requiresLowIncome?: boolean;
   eligibleStates?: string[] | null;
   applicationTimeMinutes?: number | null;
   deadline: string;

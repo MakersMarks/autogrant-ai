@@ -1,33 +1,62 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { generateExecutiveSummary, saveIntake } from "@/lib/ai/ai.functions";
+import { generateExecutiveSummary, saveEligibilityFacts, saveIntake } from "@/lib/ai/ai.functions";
 import { wordCount, type Intake } from "@/lib/ai/proposal-policy";
+import {
+  EMPTY_ELIGIBILITY_FACTS,
+  INCOME_BAND_OPTIONS,
+  type EligibilityFacts,
+  type IncomeBand,
+} from "@/lib/grants/eligibility-facts";
 import { parseLocation, recomposeLocation } from "@/lib/grants-gov/rules";
 import { US_STATE_OPTIONS } from "./Onboarding";
 
+/** A blank field is unknown, never zero. */
+function parseFact(value: string): number | null {
+  if (value.trim() === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : null;
+}
+
 export function IntakeStudio({
   initial,
+  facts = EMPTY_ELIGIBILITY_FACTS,
+  factsSupported = false,
+  onFactsSaved,
   onSaved,
   onSummary,
   onError,
 }: {
   initial: Intake;
+  facts?: EligibilityFacts;
+  /** The profile row has the four fact columns; until it does, the inputs stay hidden. */
+  factsSupported?: boolean;
+  onFactsSaved?: (facts: EligibilityFacts) => void;
   onSaved: (value: Intake) => void;
   onSummary: (text: string) => void;
   onError: (message: string) => void;
 }) {
   const [intake, setIntake] = useState(initial);
+  const [factsDraft, setFactsDraft] = useState(facts);
   const [problem, setProblem] = useState("");
   const [solution, setSolution] = useState("");
   const [busy, setBusy] = useState(false);
   const save = useServerFn(saveIntake);
+  const saveFacts = useServerFn(saveEligibilityFacts);
   const summarize = useServerFn(generateExecutiveSummary);
   useEffect(() => {
     setIntake(initial);
   }, [initial]);
+  useEffect(() => {
+    setFactsDraft(facts);
+  }, [facts]);
   const persist = async () => {
     const value = await save({ data: intake });
+    if (factsSupported) {
+      const savedFacts = await saveFacts({ data: factsDraft });
+      onFactsSaved?.(savedFacts);
+    }
     onSaved(value);
   };
   const inputClass =
@@ -117,6 +146,76 @@ export function IntakeStudio({
           />
         </label>
       </div>
+      {factsSupported && (
+        <div className="space-y-2 border-t border-border pt-4">
+          <h3 className="text-sm font-semibold">Business facts used for eligibility</h3>
+          <p className="text-xs text-muted-foreground">
+            These decide employee-count limits, operating-tenure rules and low/moderate-income
+            programs. Leave a field blank when you do not know the answer.
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Employees
+              <input
+                type="number"
+                min={0}
+                inputMode="numeric"
+                className={inputClass}
+                aria-label="Employees"
+                value={factsDraft.employeeCount ?? ""}
+                onChange={(e) =>
+                  setFactsDraft({ ...factsDraft, employeeCount: parseFact(e.target.value) })
+                }
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Months in business
+              <input
+                type="number"
+                min={0}
+                inputMode="numeric"
+                className={inputClass}
+                aria-label="Months in business"
+                value={factsDraft.monthsInBusiness ?? ""}
+                onChange={(e) =>
+                  setFactsDraft({ ...factsDraft, monthsInBusiness: parseFact(e.target.value) })
+                }
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Annual revenue (USD)
+              <input
+                type="number"
+                min={0}
+                inputMode="numeric"
+                className={inputClass}
+                aria-label="Annual revenue (USD)"
+                value={factsDraft.annualRevenue ?? ""}
+                onChange={(e) =>
+                  setFactsDraft({ ...factsDraft, annualRevenue: parseFact(e.target.value) })
+                }
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Income band
+              <select
+                className={inputClass}
+                aria-label="Income band"
+                value={factsDraft.incomeBand}
+                onChange={(e) =>
+                  setFactsDraft({ ...factsDraft, incomeBand: e.target.value as IncomeBand })
+                }
+              >
+                {INCOME_BAND_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+      )}
       <Button
         variant="outline"
         disabled={busy}
