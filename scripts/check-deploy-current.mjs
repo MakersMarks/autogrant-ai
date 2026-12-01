@@ -171,9 +171,9 @@ async function liveBundleHasSupabaseConfig(html, baseUrl) {
   const scripts = parseAssetReferences(html).filter((name) => name.endsWith(".js"));
   if (scripts.length === 0) return null;
   // The Supabase client is code-split into whichever chunk imports it, and that
-  // chunk has changed names between builds (it is not always `routes`), so look
-  // in every script the page loads rather than guessing one.
-  let checked = 0;
+  // is not always the routes chunk. Find it by its auth options instead of by
+  // name: an unrelated chunk can carry the same literals, and only the chunk
+  // that builds the client proves the values were inlined for it.
   for (const name of scripts) {
     try {
       const response = await fetch(new URL(`/assets/${name}`, baseUrl), {
@@ -181,13 +181,14 @@ async function liveBundleHasSupabaseConfig(html, baseUrl) {
       });
       if (!response.ok) continue;
       const bundle = await response.text();
-      checked += 1;
-      if (SUPABASE_CONFIGURATION.some((pattern) => pattern.test(bundle))) return true;
+      if (!bundle.includes("persistSession")) continue;
+      return SUPABASE_CONFIGURATION.some((pattern) => pattern.test(bundle));
     } catch {
       // Unreachable chunk; a deploy still rolling out is reported elsewhere.
     }
   }
-  return checked > 0 ? false : null;
+  // The client chunk was not among the scripts; do not invent a warning.
+  return null;
 }
 
 function pad(value, width) {
