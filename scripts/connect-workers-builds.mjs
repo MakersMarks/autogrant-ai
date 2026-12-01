@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // Connect makersmarks-autogrant-ai to MakersMarks/autogrant-ai in Cloudflare
 // Workers Builds. This is the API equivalent of the dashboard's
-// Worker > Settings > Builds > Connect form, and it sets the two public
-// Supabase build variables in the same request so the first build is usable.
+// Worker > Settings > Builds > Connect form. It also sets the public Supabase
+// build variables when they are in the environment or .env files, so a build
+// made right after connecting can reach Supabase.
 //
 // It is safe to re-run: when the settings already match it changes nothing and
 // says so, and when they differ it sends only the sections that changed.
 //
 //   npm run connect:builds
 //   npm run connect:builds -- --dry-run
-//   npm run connect:builds -- --build
 //
 // The Workers Builds API needs a *user-owned* Cloudflare API token (My Profile >
 // API Tokens) with "Workers Builds Configuration: Edit" and "Workers Scripts:
@@ -27,9 +27,6 @@ const WORKER = "makersmarks-autogrant-ai";
 const REPOSITORY = "MakersMarks/autogrant-ai";
 const BRANCH = "main";
 const BUILD_TOKEN_NAME = "autogrant-ai build token";
-// The Worker's immutable tag. Used only when the token cannot list scripts,
-// because Workers Scripts: Read is a separate permission from Workers Builds.
-const KNOWN_TAG = "494ba563d43b4eb388aaaf51dfa96dc3";
 const BUILD_COMMAND = "npm run build";
 const DEPLOY_COMMAND = "npx wrangler deploy";
 const ROOT_DIRECTORY = "/";
@@ -37,14 +34,14 @@ const ROOT_DIRECTORY = "/";
 // scripts/check-deploy-current.mjs, which needs the same values to compare hashes.
 const BUILD_VARIABLES = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"];
 // Vite loads these itself; reading them here is only to get the values into the
-// Cloudflare build configuration. Same files the deploy check reads.
+// Cloudflare build configuration. Later files win, as they do in Vite.
 const ENV_FILES = [".env", ".env.local", ".env.production", ".env.production.local"];
 
+// Cloudflare normalizes some repository IDs in responses (a repo ID can come
+// back as the repo name), so identity is checked by the fields it round-trips.
 const MANAGED_FIELDS = [
   ["git_repository.provider_type", "git_repository", "Git provider"],
-  ["git_repository.provider_account_id", "git_repository", "GitHub account ID"],
   ["git_repository.provider_account_name", "git_repository", "GitHub account"],
-  ["git_repository.repo_id", "git_repository", "Repository ID"],
   ["git_repository.repo_name", "git_repository", "Repository"],
   ["git_repository.branch", "git_repository", "Production branch"],
   ["production_settings.build_command", "production_settings", "Build command"],
@@ -65,51 +62,33 @@ function fail(message, exitCode = 1) {
 }
 
 function usage() {
-  console.log(`Usage: npm run connect:builds [-- --dry-run] [-- --build]
+  console.log(`Usage: npm run connect:builds [-- --dry-run]
 
 Connects ${WORKER} to ${REPOSITORY} (branch ${BRANCH}) in Cloudflare Workers
-Builds and sets these build variables from the environment or .env files:
+Builds, and sets the Supabase build variables found in the environment or
+.env files:
   ${BUILD_VARIABLES.join(", ")}
 
-  --dry-run             Check the token and print the request without changing anything.
-  --build               Start a build on ${BRANCH} after connecting.
-  --tag <worker-tag>    Worker tag to configure. Default: ${KNOWN_TAG}
-                        The script checks it against Cloudflare when it can list Workers.
-  --build-token <name>  Build token to use. Default: ${BUILD_TOKEN_NAME}
+Without them the connection still works, but the next build serves the
+"missing Supabase configuration" page.
 
-Needs a user-owned Cloudflare API token with Workers Builds Configuration: Edit
-and Workers Scripts: Read. Account-owned tokens are rejected by the Builds API.
+  --dry-run   Check the token and print the request without changing anything.
+
+Needs a user-owned Cloudflare API token (My Profile > API Tokens) with Workers
+Builds Configuration: Edit and Workers Scripts: Read. Account-owned tokens are
+rejected by the Builds API.
 
 Exit codes: 0 connected or already correct, 1 request failed, 2 local setup
 incomplete.`);
 }
 
 function parseArgs(argv) {
-  const options = {
-    dryRun: false,
-    build: false,
-    tag: KNOWN_TAG,
-    buildTokenName: BUILD_TOKEN_NAME,
-    help: false,
-  };
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index];
+  const options = { dryRun: false, help: false };
+  for (const argument of argv) {
     if (argument === "--help" || argument === "-h") options.help = true;
     else if (argument === "--dry-run") options.dryRun = true;
-    else if (argument === "--build") options.build = true;
-    else if (argument === "--tag") {
-      options.tag = (argv[index + 1] ?? "").trim();
-      index += 1;
-    } else if (argument === "--build-token") {
-      options.buildTokenName = (argv[index + 1] ?? "").trim();
-      index += 1;
-    } else fail(`Unknown argument: ${argument}`, 2);
+    else fail(`Unknown argument: ${argument}`, 2);
   }
-  if (options.help) return options;
-  if (!/^[0-9a-f]{32}$/i.test(options.tag)) {
-    fail("--tag must be the Worker's 32-character tag.", 2);
-  }
-  if (options.buildTokenName === "") fail("--build-token needs a token name.", 2);
   return options;
 }
 
@@ -121,7 +100,7 @@ function readEnvFiles() {
       const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
       if (!match || line.trimStart().startsWith("#")) continue;
       const value = match[2].replace(/^(['"])(.*)\1$/, "$2");
-      if (value !== "") values[match[1]] ??= value;
+      if (value !== "") values[match[1]] = value;
     }
   }
   return values;
@@ -193,24 +172,10 @@ function createApi(token, accountId) {
   };
 }
 
-async function resolveWorkerTag(request, accountId, expectedTag) {
-  let scripts;
-  try {
-    scripts = await request(`/accounts/${accountId}/workers/scripts?per_page=100`);
-  } catch (error) {
-    if (error.status === 403 && expectedTag) {
-      const reason = error.message.split("\n")[0];
-      console.warn(`Warning: cannot list Workers with this token (${reason}).`);
-      console.warn(`Continuing with the tag passed to --tag: ${expectedTag}`);
-      return expectedTag;
-    }
-    throw error;
-  }
+async function resolveWorkerTag(request, accountId) {
+  const scripts = await request(`/accounts/${accountId}/workers/scripts?per_page=100`);
   const worker = (Array.isArray(scripts) ? scripts : []).find((script) => script.id === WORKER);
   if (!worker?.tag) fail(`Worker ${WORKER} is not in account ${accountId}.`, 2);
-  if (expectedTag && worker.tag !== expectedTag) {
-    fail(`Worker ${WORKER} has tag ${worker.tag}, not ${expectedTag}.`, 2);
-  }
   return worker.tag;
 }
 
@@ -220,7 +185,7 @@ async function resolveBuildToken(request, accountId, name) {
   const matches = list.filter((token) => token.build_token_name === name);
   if (matches.length === 1) return matches[0].build_token_uuid;
   if (matches.length > 1) {
-    fail(`More than one build token is named "${name}". Pass --build-token <name>.`, 2);
+    fail(`More than one build token is named "${name}"; rename or remove the duplicates.`, 2);
   }
   const names = list.map((token) => token.build_token_name).filter(Boolean);
   fail(
@@ -289,7 +254,9 @@ export function buildConfiguration({ scriptTag, repository, buildTokenUuid, buil
       deploy_command: DEPLOY_COMMAND,
       root_directory: ROOT_DIRECTORY,
       build_token_uuid: buildTokenUuid,
-      environment_variables: environmentVariables,
+      ...(Object.keys(environmentVariables).length > 0
+        ? { environment_variables: environmentVariables }
+        : {}),
     },
     previews_enabled: false,
   };
@@ -318,9 +285,8 @@ export function configurationChanges(existing, desired) {
     });
   }
   const existingVariables = existing?.production_settings?.environment_variables ?? {};
-  for (const [name, variable] of Object.entries(
-    desired.production_settings.environment_variables,
-  )) {
+  const desiredVariables = desired.production_settings.environment_variables ?? {};
+  for (const [name, variable] of Object.entries(desiredVariables)) {
     const current = existingVariables[name];
     const currentValue = typeof current === "string" ? current : current?.value;
     const masked = typeof currentValue === "string" && /^\*+$/.test(currentValue);
@@ -371,7 +337,7 @@ function pad(value, width) {
   return String(value).padEnd(width);
 }
 
-function printSummary({ accountId, tag, buildTokenName }) {
+function printSummary({ accountId, tag, variableNames }) {
   console.log("");
   console.log(`Cloudflare Workers Builds for ${WORKER}`);
   console.log(`  account    ${accountId}`);
@@ -380,8 +346,14 @@ function printSummary({ accountId, tag, buildTokenName }) {
   console.log(`  build      ${BUILD_COMMAND}`);
   console.log(`  deploy     ${DEPLOY_COMMAND}`);
   console.log(`  root       ${ROOT_DIRECTORY}`);
-  console.log(`  token      ${buildTokenName}`);
-  console.log(`  variables  ${BUILD_VARIABLES.join(", ")} (public, inlined at build time)`);
+  console.log(`  token      ${BUILD_TOKEN_NAME}`);
+  console.log(
+    `  variables  ${
+      variableNames.length > 0
+        ? `${variableNames.join(", ")} (public, inlined at build time)`
+        : "none (the build will show the configuration page)"
+    }`,
+  );
   console.log("  previews   off");
 }
 
@@ -396,46 +368,18 @@ function printChanges(changes) {
   }
 }
 
-function printNextSteps({ startedBuild }) {
+function printNextSteps({ variablesConfigured }) {
   console.log("");
-  if (startedBuild) {
-    console.log(`Started a build on ${BRANCH}: ${startedBuild.build_uuid}`);
-    console.log("Watch it under Workers & Pages > Deployments. When it succeeds, run:");
-    console.log("  npm run check:deploy");
-    return;
-  }
   console.log("Next:");
+  console.log(`  Push any commit to ${BRANCH} to start the first build.`);
+  if (!variablesConfigured) {
+    console.log("  Then add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to .env.local,");
+    console.log("  re-run `npm run connect:builds`, and push again: the current build will");
+    console.log("  serve the missing-configuration page.");
+  }
   console.log(
-    `  Push to ${BRANCH}, or run \`npm run connect:builds -- --build\` to start a build now.`,
+    "  Once the build succeeds, run `npm run check:deploy` to confirm the site is current.",
   );
-  console.log("  Then run `npm run check:deploy` to confirm the site serves that build.");
-}
-
-async function startBuild(request, accountId, tag) {
-  let triggers = null;
-  // A freshly created connection can take a moment to appear.
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    triggers = await request(`/accounts/${accountId}/builds/workers/${tag}/triggers`);
-    if (Array.isArray(triggers) && triggers.length > 0) break;
-    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 1_500));
-  }
-  const list = Array.isArray(triggers) ? triggers : [];
-  const trigger =
-    list.find((item) => (item.branch_includes ?? []).includes(BRANCH)) ??
-    list.find((item) => !item.branch_includes?.length) ??
-    list[0];
-  if (!trigger?.trigger_uuid) {
-    fail(
-      [
-        `Connected, but Cloudflare has no build trigger for ${WORKER} yet.`,
-        `Push to ${BRANCH} to start the first build.`,
-      ].join("\n"),
-    );
-  }
-  return request(`/accounts/${accountId}/builds/triggers/${trigger.trigger_uuid}/builds`, {
-    method: "POST",
-    body: { branch: BRANCH },
-  });
 }
 
 async function readConfiguration(request, accountId, tag) {
@@ -469,20 +413,9 @@ async function main() {
   }
   const { values: buildVariables, missing } = readBuildVariables(env);
   if (missing.length > 0) {
-    fail(
-      [
-        `Missing build variable(s): ${missing.join(", ")}.`,
-        "",
-        "Cloudflare builds the client with these values inlined, so a build without",
-        'them serves the "missing Supabase configuration" page. Put them in .env.local',
-        "or pass them for one run:",
-        `  ${missing.map((name) => `${name}=...`).join(" ")} npm run connect:builds`,
-        "",
-        "The publishable key is public and lives in Supabase under Project Settings >",
-        "API keys; it is the same value the app already ships in its browser bundle.",
-      ].join("\n"),
-      2,
-    );
+    console.warn(`Warning: ${missing.join(" and ")} not found in the environment or .env files.`);
+    console.warn("Continuing without them; a build will serve the missing-configuration page.");
+    console.warn("Add them to .env.local and run this again to set them.");
   }
 
   const request = createApi(token, accountId);
@@ -491,8 +424,8 @@ async function main() {
     fail(`Cloudflare reports the token as ${verification?.status ?? "unusable"}.`);
   }
 
-  const tag = await resolveWorkerTag(request, accountId, options.tag);
-  const buildTokenUuid = await resolveBuildToken(request, options.buildTokenName ?? "");
+  const tag = await resolveWorkerTag(request, accountId);
+  const buildTokenUuid = await resolveBuildToken(request, accountId, BUILD_TOKEN_NAME);
   const repository = await resolveGithubRepository(env);
   const desired = buildConfiguration({
     scriptTag: tag,
@@ -500,20 +433,19 @@ async function main() {
     buildTokenUuid,
     buildVariables,
   });
+  const variableNames = Object.keys(buildVariables);
 
-  printSummary({ accountId, tag, buildTokenName: options.buildTokenName });
+  printSummary({ accountId, tag, variableNames });
 
   const existing = await request(`/accounts/${accountId}/builds/workers/${tag}`, {
     allowNotFound: true,
   });
-  let startedBuild = null;
 
   if (!existing) {
     if (options.dryRun) {
       console.log("");
       console.log("Dry run: the Worker has no build configuration. Cloudflare would receive:");
       console.log(redact(desired));
-      if (options.build) console.log("\nDry run: a build on main would be started afterwards.");
       return 0;
     }
     await request(`/accounts/${accountId}/builds/workers`, { method: "POST", body: desired });
@@ -521,9 +453,8 @@ async function main() {
     console.log(`Connected ${WORKER} to ${REPOSITORY}.`);
     const created = await readConfiguration(request, accountId, tag);
     if (!created) {
-      console.log("");
       console.log("Cloudflare accepted the connection but does not report it back yet.");
-      console.log("Re-run `npm run connect:builds` in a minute to confirm the settings.");
+      console.log("Re-run `npm run connect:builds -- --dry-run` in a minute to confirm.");
       return 0;
     }
     const remaining = configurationChanges(created, desired);
@@ -537,12 +468,7 @@ async function main() {
     if (changes.length === 0) {
       console.log("");
       console.log("Already connected: every setting already matches this request.");
-      if (options.build && !options.dryRun) {
-        startedBuild = await startBuild(request, accountId, tag);
-      } else if (options.build) {
-        console.log("Dry run: a build on main would be started.");
-      }
-      printNextSteps({ startedBuild });
+      printNextSteps({ variablesConfigured: missing.length === 0 });
       return 0;
     }
 
@@ -552,7 +478,6 @@ async function main() {
       console.log("");
       console.log("Dry run: no changes made. Cloudflare would receive:");
       console.log(redact(patch));
-      if (options.build) console.log("\nDry run: a build on main would be started afterwards.");
       return 0;
     }
     await request(`/accounts/${accountId}/builds/workers/${tag}`, { method: "PATCH", body: patch });
@@ -572,10 +497,7 @@ async function main() {
     console.log("Updated: the stored settings now match this request.");
   }
 
-  if (options.build) {
-    startedBuild = await startBuild(request, accountId, tag);
-  }
-  printNextSteps({ startedBuild });
+  printNextSteps({ variablesConfigured: missing.length === 0 });
   return 0;
 }
 
