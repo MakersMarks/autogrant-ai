@@ -20,8 +20,8 @@ export function isActionableGrant(
   return isUnifiedGrantOpen(grant);
 }
 
-/** The Copilot's search starts at the small-grant tier. */
-const SMALL_GRANT_CEILING = 25_000;
+/** The small-grant tier: where the Copilot's search starts and registry search defaults. */
+export const SMALL_GRANT_CEILING = 25_000;
 
 /**
  * The Copilot must never hide a program that fits the applicant's own goal, so its

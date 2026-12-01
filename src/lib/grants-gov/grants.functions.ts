@@ -14,7 +14,7 @@ import {
 } from "./rules";
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
 import { grantMatchesLocation } from "@/lib/grants/geography";
-import { isCurrentOrDirectoryGrant } from "@/lib/grants/feed-policy";
+import { isCurrentOrDirectoryGrant, SMALL_GRANT_CEILING } from "@/lib/grants/feed-policy";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
 import type { UnifiedGrant } from "@/lib/grants";
@@ -306,13 +306,29 @@ type SiteGrantSearch = {
 
 const registryGrants = [...stateRegistry, ...localRegistry, ...corporateRegistry];
 
+const NO_KEYWORD_MATCH_NOTE =
+  "No program in these directories mentions those words; these match the applicant's location and stage, not the keyword.";
+
+function siteGrantSearchText(grant: UnifiedGrant): string {
+  return [
+    grant.title,
+    grant.funderName,
+    grant.summaryText,
+    grant.grantTier ?? "",
+    ...grant.eligibleEntityTypes,
+    ...grant.demographicSetAsides,
+  ]
+    .join(" ")
+    .toLowerCase();
+}
+
 export async function searchSiteGrantListings(input: SiteGrantSearch) {
   const query = input.query.trim();
   const state = input.state?.toUpperCase() ?? "";
   const stage = input.lifecycleStage?.toLowerCase() ?? "";
   const entityType = input.entityType?.toLowerCase() ?? "";
   const includeFederal = input.includeFederal === true;
-  const maxAwardCap = input.maxAward ?? 25000;
+  const maxAwardCap = input.maxAward ?? SMALL_GRANT_CEILING;
   const isFounderOrSmallBiz =
     /small.?business|for.?profit|llc|sole|founder|startup|idea|pre.?launch|new startup/i.test(
       `${entityType} ${stage}`,
@@ -388,60 +404,62 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
     .split(/\s+/u)
     .filter((term) => term.length > 2);
 
-  const regional = registryGrants
-    .filter((grant) => {
-      const regionalText = `${grant.title} ${grant.summaryText} ${grant.eligibleEntityTypes.join(" ")}`;
-      if (
-        isFounderOrSmallBiz &&
-        !explicitlyAskedForAcademic &&
-        academicOnlyPattern.test(regionalText)
-      ) {
-        return false;
-      }
-      if (!isCurrentOrDirectoryGrant(grant)) return false;
-      if (grant.awardFloor > maxAwardCap) return false;
-      if (input.agency && !grant.funderName.toLowerCase().includes(input.agency.toLowerCase())) {
-        return false;
-      }
-      if (!grantMatchesLocation(grant, input.location ?? state)) return false;
-      if (isOtherCityOnly(grant.title, input.location ?? state)) return false;
-      const preLaunch = /idea|pre.?launch/i.test(stage);
-      if (
-        !grant.directoryOnly &&
-        /new startup|idea|pre.?launch|under 1 year/i.test(stage) &&
-        (grant.minMonthsInBusiness ?? 0) > (preLaunch ? 0 : 12)
-      ) {
-        return false;
-      }
-      const searchableText = [
-        grant.title,
-        grant.funderName,
-        grant.summaryText,
-        grant.grantTier ?? "",
-        ...grant.eligibleEntityTypes,
-        ...grant.demographicSetAsides,
-      ]
-        .join(" ")
-        .toLowerCase();
+  const regionalPool = registryGrants.filter((grant) => {
+    const regionalText = `${grant.title} ${grant.summaryText} ${grant.eligibleEntityTypes.join(" ")}`;
+    if (
+      isFounderOrSmallBiz &&
+      !explicitlyAskedForAcademic &&
+      academicOnlyPattern.test(regionalText)
+    ) {
+      return false;
+    }
+    if (!isCurrentOrDirectoryGrant(grant)) return false;
+    if (grant.awardFloor > maxAwardCap) return false;
+    if (input.agency && !grant.funderName.toLowerCase().includes(input.agency.toLowerCase())) {
+      return false;
+    }
+    if (!grantMatchesLocation(grant, input.location ?? state)) return false;
+    if (isOtherCityOnly(grant.title, input.location ?? state)) return false;
+    const preLaunch = /idea|pre.?launch/i.test(stage);
+    if (
+      !grant.directoryOnly &&
+      /new startup|idea|pre.?launch|under 1 year/i.test(stage) &&
+      (grant.minMonthsInBusiness ?? 0) > (preLaunch ? 0 : 12)
+    ) {
+      return false;
+    }
+    return true;
+  });
 
-      return !queryTerms.length || queryTerms.some((term) => searchableText.includes(term));
-    })
-    .map((grant) => ({
-      id: grant.id,
-      source: "AutoGrant program directory",
-      directoryOnly: grant.directoryOnly === true,
-      title: grant.title,
-      funder: grant.funderName,
-      awardFloor: grant.awardFloor || null,
-      awardCeiling: grant.awardCeiling || null,
-      deadline: grant.isRolling ? "Rolling (confirm current cycle)" : grant.deadline,
-      eligibility: grant.eligibleEntityTypes,
-      eligibilitySummary: grant.summaryText,
-      minMonthsInBusiness: grant.minMonthsInBusiness ?? null,
-      url: grant.directApplyUrl,
-      requirementsSource:
-        "Directory entry; confirm current rules, deadline, and amounts with the official funder.",
-    }));
+  const keywordMatches = queryTerms.length
+    ? regionalPool.filter((grant) =>
+        queryTerms.some((term) => siteGrantSearchText(grant).includes(term)),
+      )
+    : regionalPool;
+  // Her own industry words ("bakery", "food") appear in no registry record, so a
+  // literal keyword filter would answer her question with an empty list. Fall back
+  // to the location and stage matches, marked so the Copilot cannot pass them off
+  // as keyword hits.
+  const noKeywordMatch =
+    queryTerms.length > 0 && keywordMatches.length === 0 && regionalPool.length > 0;
+
+  const regional = (noKeywordMatch ? regionalPool : keywordMatches).map((grant) => ({
+    id: grant.id,
+    source: "AutoGrant program directory",
+    directoryOnly: grant.directoryOnly === true,
+    title: grant.title,
+    funder: grant.funderName,
+    awardFloor: grant.awardFloor || null,
+    awardCeiling: grant.awardCeiling || null,
+    deadline: grant.isRolling ? "Rolling (confirm current cycle)" : grant.deadline,
+    eligibility: grant.eligibleEntityTypes,
+    eligibilitySummary: grant.summaryText,
+    minMonthsInBusiness: grant.minMonthsInBusiness ?? null,
+    url: grant.directApplyUrl,
+    requirementsSource:
+      "Directory entry; confirm current rules, deadline, and amounts with the official funder.",
+    ...(noKeywordMatch ? { matchNote: NO_KEYWORD_MATCH_NOTE } : {}),
+  }));
 
   return [...federalResults.filter((grant) => grant !== null), ...rankSiteGrantListings(regional)];
 }
