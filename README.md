@@ -94,6 +94,14 @@ A build can be green and still never reach the site. Workers Builds overrides th
 5. **Build with the variables.** Saved settings apply to the next build, so trigger one now: push any commit to `main`. With nothing to push, send an empty commit: `git commit --allow-empty -m "Trigger Workers build" && git push`. If a build already ran without them, retry it from **Deployments**.
 6. **Verify.** That build shows Build and Deploy succeeded, <https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev> loads the app instead of the configuration error, and `npm run check:deploy` reports `Current`. Put both `VITE_SUPABASE_*` values in `.env.local` first — the same two values you set in step 3 — as the check section explains.
 
+#### Keep the dashboard and `wrangler.jsonc` in step
+
+Workers Builds compares the Worker in the dashboard with `wrangler.jsonc` on every build and, when they differ, warns *Update wrangler.jsonc in your repo to keep settings consistent* and offers a pull request that adds the missing settings. That warning is the reminder to reconcile the two, not a build failure.
+
+This project deliberately keeps its runtime values in the dashboard (step 4) instead of the repository, so `wrangler.jsonc` sets `keep_vars: true`. Without it, `wrangler deploy` deletes every variable that is not in the file before applying its own, so a build would wipe `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` and sign-in, the grants feed and the Vault would fail while the page still loaded. Secrets are never deleted by a deployment, with or without the flag.
+
+When the automatic pull request appears, read its diff before merging: it only carries settings, and every field in it should match the Worker rather than override a deliberate choice here — keeping `name` as `makersmarks-autogrant-ai` and leaving `main`, `assets` and `no_bundle` alone, since those describe Nitro's build output.
+
 AI calls additionally need `SUPABASE_SERVICE_ROLE_KEY` and one gateway key: `OPENROUTER_API_KEY` (recommended off Lovable) or `LOVABLE_API_KEY`. Through OpenRouter, proposal drafting and scanned-document transcription default to `anthropic/claude-sonnet-5.5` (strongest long-form writing and image understanding) and the tool-calling copilot defaults to `openai/gpt-5.6-terra` (reliable multi-step tool use); override either with `AI_DRAFT_MODEL` / `AI_COPILOT_MODEL`. `LOVABLE_API_KEY` is issued by Lovable and is not available on other hosts, so a Cloudflare deployment needs `OPENROUTER_API_KEY` for AI features. SAM.gov status checks need `SAM_GOV_API_KEY`. Set these as Worker secrets (`bun x wrangler secret put <NAME>`) or in the Cloudflare dashboard; GitHub Actions repository secrets are separate and do not configure the Worker. Allowlist the deployed origin in Supabase under Authentication → URL Configuration so confirmation, reset and OAuth links return to the Worker.
 
 #### Check whether the deploy is current

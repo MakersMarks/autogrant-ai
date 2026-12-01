@@ -9,6 +9,14 @@
   "main": ".output/server/index.mjs",
   "compatibility_date": "2026-11-29",
   "compatibility_flags": ["nodejs_compat"],
+  // Runtime variables (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) are set on the
+  // Worker in the Cloudflare dashboard, not here: this repository is public and
+  // they differ per deployment. Without keep_vars, `wrangler deploy` deletes
+  // every variable that is not in this file before applying its own, so each
+  // Workers Build wipe them and sign-in, the grants feed and the Vault stop
+  // working. keep_vars leaves dashboard-configured variables in place; secrets
+  // (OPENROUTER_API_KEY, SUPABASE_SERVICE_ROLE_KEY, SAM_GOV_API_KEY) are never
+  // deleted by a deployment either way.
   "assets": {
     "binding": "ASSETS",
     "directory": ".output/public"
@@ -22,5 +30,6 @@
   ],
   "observability": {
     "enabled": true
-  }
+  },
+  "keep_vars": true
 }
