@@ -5,6 +5,27 @@
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import type { Plugin } from "vite";
+
+// The generated src/integrations/supabase/client.ts reads its public values as
+// `import.meta.env["VITE_SUPABASE_URL"]` and `process.env["SUPABASE_URL"]`.
+// Env replacement in this toolchain only matches dot access, so a bracket
+// lookup is a different expression: nothing is inlined and every production
+// build falls through to undefined, serving the missing-configuration page.
+// Rewrite bracket access to the dot form the toolchain does replace. This only
+// touches build output; the generated file stays as Lovable writes it.
+const BRACKET_ENV_ACCESS = /\b(import\.meta|process)\.env\[\s*(["'])([A-Za-z_][A-Za-z0-9_]*)\2\s*\]/g;
+
+function envBracketAccess(): Plugin {
+  return {
+    name: "autogrant:env-bracket-access",
+    enforce: "pre",
+    transform(code) {
+      if (!code.includes(".env[")) return null;
+      return code.replace(BRACKET_ENV_ACCESS, "$1.env.$3");
+    },
+  };
+}
 
 export default defineConfig({
   tanstackStart: {
@@ -18,5 +39,8 @@ export default defineConfig({
   // wrangler refuses, so keep it off.
   nitro: {
     cloudflare: { deployConfig: false },
+  },
+  vite: {
+    plugins: [envBracketAccess()],
   },
 });
