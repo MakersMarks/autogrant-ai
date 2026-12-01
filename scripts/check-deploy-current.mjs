@@ -182,7 +182,8 @@ async function liveBundleHasSupabaseConfig(html, baseUrl) {
       if (!response.ok) continue;
       const bundle = await response.text();
       if (!bundle.includes("persistSession")) continue;
-      return SUPABASE_CONFIGURATION.some((pattern) => pattern.test(bundle));
+      // Every value is needed: a build with only the URL still throws.
+      return SUPABASE_CONFIGURATION.every((pattern) => pattern.test(bundle));
     } catch {
       // Unreachable chunk; a deploy still rolling out is reported elsewhere.
     }
