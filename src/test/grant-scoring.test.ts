@@ -81,6 +81,32 @@ describe("grant eligibility and competition scoring", () => {
     expect(result.vaultReadiness.missing.length).toBe(result.vaultReadiness.totalDocuments);
   });
 
+  it("reports the grant's own required documents in Vault readiness", () => {
+    const result = scoreGrantOpportunity({
+      opportunity: {
+        ...opportunity,
+        requiredDocuments: [
+          "photo_id",
+          "business_plan",
+          "financial_statement",
+          "personal_financial_statement",
+        ],
+      },
+      profile,
+      evidence: [{ slotKey: "photo_id" }, { slotKey: "business_plan" }],
+    });
+
+    expect(result.eligible).toBe(true);
+    expect(result.vaultReadiness.totalDocuments).toBe(4);
+    expect(result.vaultReadiness.readyDocuments).toBe(2);
+    expect(result.vaultReadiness.score).toBe(50);
+    expect(result.vaultReadiness.missing).toEqual(
+      expect.arrayContaining(["financial_statement", "personal_financial_statement"]),
+    );
+    expect(result.vaultReadiness.reasons.join(" ")).toContain("Financial Statement");
+    expect(result.vaultReadiness.reasons.join(" ")).not.toContain("financial_statement");
+  });
+
   it("uses the four specified fit pillars and returns no points after a strict demographic failure", () => {
     const result = scoreGrantOpportunity({
       opportunity: {

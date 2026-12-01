@@ -265,6 +265,7 @@ export function useSmartYesNoQuiz() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [matchCountError, setMatchCountError] = useState("");
+  const [needsAuth, setNeedsAuth] = useState(false);
   const [profileContext, setProfileContext] = useState({
     state: "",
     location: "",
@@ -280,8 +281,18 @@ export function useSmartYesNoQuiz() {
           data: { user },
           error: authError,
         } = await supabase.auth.getUser();
-        if (authError) throw authError;
-        if (!user) throw new Error("Sign in to use the Smart Match Quiz.");
+        if (authError) {
+          if (/auth session missing|not authenticated/i.test(authError.message)) {
+            setNeedsAuth(true);
+            return;
+          }
+          throw authError;
+        }
+        if (!user) {
+          setNeedsAuth(true);
+          return;
+        }
+        setNeedsAuth(false);
 
         const [{ data: profile, error: profileError }, { data: documents, error: docsError }] =
           await Promise.all([
@@ -328,7 +339,13 @@ export function useSmartYesNoQuiz() {
         }
       } catch (error) {
         if (active) {
-          toast.error(error instanceof Error ? error.message : "Could not load your quiz profile.");
+          const message =
+            error instanceof Error ? error.message : "Could not load your quiz profile.";
+          if (/sign in|auth session missing|not authenticated/i.test(message)) {
+            setNeedsAuth(true);
+          } else {
+            toast.error(message);
+          }
         }
       } finally {
         if (active) setLoading(false);
@@ -430,6 +447,7 @@ export function useSmartYesNoQuiz() {
     loading,
     matchCount,
     matchCountError,
+    needsAuth,
     questionCount: questions.length,
     saving,
   };

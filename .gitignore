@@ -40,6 +40,7 @@ dist-ssr
 # The harness entry points (practice.config.ts, run.practice.ts) stay tracked.
 practice/*.practice.ts
 !practice/run.practice.ts
+!practice/sc-grants.practice.ts
 practice/cache/
 practice/cache-*/
 practice/output/

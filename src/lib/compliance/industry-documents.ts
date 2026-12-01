@@ -16,12 +16,41 @@ export function getIndustryDocumentRequirements(
   if (
     normalized.includes("food") ||
     normalized.includes("restaurant") ||
-    normalized.includes("catering")
+    normalized.includes("catering") ||
+    normalized.includes("bakery") ||
+    normalized.includes("baking") ||
+    normalized.includes("pastry") ||
+    normalized.includes("bread") ||
+    normalized.includes("cake") ||
+    normalized.includes("dessert")
   ) {
     requirements.push(
-      { key: "health_permit", name: "Health Permit", category: "license_permit" },
-      { key: "servsafe", name: "ServSafe Certification", category: "license_permit" },
-      { key: "commissary_agreement", name: "Commissary Agreement", category: "vendor_quote" },
+      {
+        key: "health_permit",
+        name: "Retail Food Establishment / Health Permit",
+        category: "license_permit",
+      },
+      {
+        key: "servsafe",
+        name: "ServSafe Food Protection Certification",
+        category: "license_permit",
+      },
+      { key: "business_license", name: "City Business License", category: "license_permit" },
+      {
+        key: "commissary_agreement",
+        name: "Commissary / Shared Kitchen Agreement (if applicable)",
+        category: "vendor_quote",
+      },
+      {
+        key: "menu_product_list",
+        name: "Menu, Product List & Pricing",
+        category: "vendor_quote",
+      },
+      {
+        key: "insurance_certificate",
+        name: "Food Product Liability Insurance",
+        category: "legal_tax",
+      },
     );
   }
   if (

@@ -1467,7 +1467,10 @@ function IndexComponent() {
                 </p>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
-                <ReadinessItem label="Profile complete" ready={intakeComplete} />
+                <ReadinessItem
+                  label={intakeComplete ? "Profile complete" : "Profile incomplete"}
+                  ready={intakeComplete}
+                />
                 <ReadinessItem
                   label={`Core Vault documents ${coreVaultReadyCount}/${vaultReuse.requiredTotal} required`}
                   ready={coreVaultReadyCount === vaultReuse.requiredTotal}

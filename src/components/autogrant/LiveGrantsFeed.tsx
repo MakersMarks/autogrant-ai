@@ -25,9 +25,10 @@ import {
   matchesAmount,
   type LiveGrant,
 } from "@/lib/grants-gov/rules";
-import { OFFICIAL_SECTORS, type UnifiedGrant } from "@/lib/grants";
+import { OFFICIAL_SECTORS, vaultSlotLabel, type UnifiedGrant } from "@/lib/grants";
 import { grantAmountLabel } from "@/lib/grants/catalog-display";
 import { grantMatchesLocation } from "@/lib/grants/geography";
+import { isActionableGrant, isProgramDirectoryGrant } from "@/lib/grants/feed-policy";
 import { mapSiteGrantToUnified, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 import { stateFundingPortals } from "@/lib/grants/sources/state-portals";
 import { sbirToUnifiedGrant, shouldSearchSbirSolicitations } from "@/lib/grants-gov/sbir";
@@ -444,8 +445,8 @@ export function LiveGrantsFeed({
   const eligiblePoolGrants = matchingPoolGrants.filter((grant) => {
     const score = scoreById.get(grant.id);
     if (suppressedIds.has(grant.id)) return false;
-    if (!score?.eligible || grant.directoryOnly || grant.status === "closed") return false;
-    if (lowCompOnly && (score.lowCompetitionScore ?? 0) < 70) return false;
+    if (!isActionableGrant(grant, score?.eligible === true)) return false;
+    if (lowCompOnly && (score?.lowCompetitionScore ?? 0) < 70) return false;
     if (tierFilter === "All") return true;
     const tier =
       grant.grantTier ??
@@ -477,7 +478,7 @@ export function LiveGrantsFeed({
     })
     .sort((a, b) => (scoreById.get(b.id)?.fitScore ?? 0) - (scoreById.get(a.id)?.fitScore ?? 0))
     .slice(0, 8);
-  const programDirectories = matchingPoolGrants.filter((grant) => grant.directoryOnly);
+  const programDirectories = matchingPoolGrants.filter(isProgramDirectoryGrant);
   const lastChanceCount = grants.filter(
     (g) => isLastChance(g.daysLeft) && !suppressedIds.has(g.id),
   ).length;
@@ -1083,11 +1084,11 @@ export function LiveGrantsFeed({
                 : grantAmountLabel(grant);
             const closing = isLiveGrant
               ? grant.closeDate || "Not listed"
-              : grant.directoryOnly
-                ? "Check current cycle"
+              : grant.deadline.trim() && !/^rolling$/i.test(grant.deadline.trim())
+                ? grant.deadline
                 : grant.isRolling
                   ? "Rolling"
-                  : grant.deadline;
+                  : "Check current cycle";
             const eligibilityText = isLiveGrant
               ? grant.eligibility.join("; ") || "See official listing"
               : grant.eligibleEntityTypes.map((entity) => entity.replaceAll("_", " ")).join(", ");
@@ -1186,7 +1187,8 @@ export function LiveGrantsFeed({
                     {score?.vaultReadiness.missing.length ? (
                       <p className="line-clamp-2 text-amber-300/80">
                         <span className="font-semibold">Coverage gaps:</span>{" "}
-                        {score.vaultReadiness.missing.join(", ")} not yet tagged in your Vault.
+                        {score.vaultReadiness.missing.map(vaultSlotLabel).join(", ")} not yet tagged
+                        in your Vault.
                       </p>
                     ) : null}
                   </div>
@@ -1281,7 +1283,7 @@ export function LiveGrantsFeed({
                       <p>
                         Vault readiness {score.vaultReadiness.readyDocuments}/
                         {score.vaultReadiness.totalDocuments}; missing{" "}
-                        {score.vaultReadiness.missing.join(", ")}.
+                        {score.vaultReadiness.missing.map(vaultSlotLabel).join(", ")}.
                       </p>
                     ) : null}
                     {score?.requiresSamWarning && (
@@ -1415,7 +1417,7 @@ export function LiveGrantsFeed({
                       <strong>Evidence readiness:</strong> {openScore.vaultReadiness.readyDocuments}{" "}
                       of {openScore.vaultReadiness.totalDocuments} Vault documents ready
                       {openScore.vaultReadiness.missing.length
-                        ? `; still missing ${openScore.vaultReadiness.missing.join(", ")}.`
+                        ? `; still missing ${openScore.vaultReadiness.missing.map(vaultSlotLabel).join(", ")}.`
                         : "."}
                     </p>
                   </section>

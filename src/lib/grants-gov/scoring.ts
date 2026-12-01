@@ -1,4 +1,4 @@
-import { coreDocSlots, sectorName, type UnifiedGrant } from "@/lib/grants";
+import { coreDocSlots, sectorName, vaultSlotLabel, type UnifiedGrant } from "@/lib/grants";
 import {
   evaluateHonestEligibility,
   demographicRequirementMatches,
@@ -112,6 +112,7 @@ export type GrantScore = {
     readyDocuments: number;
     totalDocuments: number;
     missing: string[];
+    reasons: string[];
   };
   personalLowCompetitionScore: number | null;
   lowCompetitionScore: number | null;
@@ -283,7 +284,26 @@ function computeVaultReadiness(
       readyDocuments: mandatory.length - missing.length,
       totalDocuments: mandatory.length,
       missing: missing.map((item) => item.evidenceId),
-      reasons: missing.map((item) => `Required Vault evidence is missing: ${item.evidenceId}.`),
+      reasons: missing.map(
+        (item) => `Required Vault evidence is missing: ${vaultSlotLabel(item.evidenceId)}.`,
+      ),
+    };
+  }
+
+  const requiredDocuments = opportunity.requiredDocuments ?? [];
+  if (requiredDocuments.length) {
+    const missing = requiredDocuments.filter((slot) => !matchingEvidence(slot));
+    return {
+      score: Math.round(
+        ((requiredDocuments.length - missing.length) / requiredDocuments.length) * 100,
+      ),
+      readyDocuments: requiredDocuments.length - missing.length,
+      totalDocuments: requiredDocuments.length,
+      missing,
+      reasons: [
+        `${requiredDocuments.length - missing.length} of ${requiredDocuments.length} grant-specific Vault documents are available.`,
+        ...missing.map((slot) => `Required Vault evidence is missing: ${vaultSlotLabel(slot)}.`),
+      ],
     };
   }
 
@@ -819,6 +839,7 @@ export function scoreGrantOpportunity(input: {
       readyDocuments: vault.readyDocuments,
       totalDocuments: vault.totalDocuments,
       missing: vault.missing,
+      reasons: vault.reasons,
     },
     personalLowCompetitionScore,
     lowCompetitionScore,

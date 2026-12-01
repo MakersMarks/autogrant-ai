@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { grantAmountLabel } from "@/lib/grants/catalog-display";
-import { grantMatchesState } from "@/lib/grants/geography";
+import { grantMatchesLocation, grantMatchesState } from "@/lib/grants/geography";
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
@@ -104,6 +104,52 @@ describe("curated grant catalog", () => {
     expect(grantMatchesState(powerForward, "MA")).toBe(true);
     expect(grantMatchesState(national, "IA")).toBe(true);
     expect(grantMatchesState(powerForward, "")).toBe(true);
+  });
+
+  it("covers South Carolina with Greenville and ACRE programs", () => {
+    const ids = [
+      "sc-acre-curriculum",
+      "sc-acre-advanced",
+      "sc-greenville-opportunity-microenterprise",
+      "sc-greenville-local-roots",
+    ];
+
+    for (const id of ids) {
+      const grant = allGrants.find((entry) => entry.id === id);
+      expect(grant, id).toBeDefined();
+      if (!grant) continue;
+      expect(grant.geographicScope.allowedStates, id).toContain("SC");
+      expect(grant.summaryText.length, id).toBeGreaterThan(0);
+      expect(grant.prerequisites?.length, id).toBeGreaterThan(0);
+    }
+
+    const localRoots = allGrants.find((entry) => entry.id === "sc-greenville-local-roots");
+    if (!localRoots) throw new Error("Local Roots fixture is missing.");
+    expect(localRoots.minMonthsInBusiness).toBe(12);
+    expect(localRoots.directoryOnly).toBe(true);
+    expect(localRoots.isRolling).toBe(false);
+    expect(localRoots.awardCeiling).toBe(25000);
+    expect(localRoots.awardFloor).toBe(10000);
+    expect(localRoots.geographicScope.allowedCities).toEqual(["Greenville"]);
+    expect(grantMatchesLocation(localRoots, "Greenville, SC")).toBe(true);
+    expect(grantMatchesLocation(localRoots, "Columbia, SC")).toBe(false);
+
+    const acreCurriculum = allGrants.find((entry) => entry.id === "sc-acre-curriculum");
+    const acreAdvanced = allGrants.find((entry) => entry.id === "sc-acre-advanced");
+    if (!acreCurriculum || !acreAdvanced) throw new Error("ACRE fixtures are missing.");
+    expect(acreCurriculum.directoryOnly).toBe(true);
+    expect(acreCurriculum.isRolling).toBe(false);
+    expect(acreAdvanced.directoryOnly).toBe(true);
+    expect(acreAdvanced.minMonthsInBusiness).toBe(12);
+
+    const opportunity = allGrants.find(
+      (entry) => entry.id === "sc-greenville-opportunity-microenterprise",
+    );
+    if (!opportunity) throw new Error("OpportUnity fixture is missing.");
+    expect(opportunity.awardCeiling).toBe(10000);
+    expect(opportunity.status).toBe("open");
+    expect(opportunity.eligibleEntityTypes).toContain("individual");
+    expect(grantMatchesLocation(opportunity, "Greenville, SC")).toBe(true);
   });
 
   it("lists Iowa's SBIR/STTR match and the corrected POCR terms", () => {

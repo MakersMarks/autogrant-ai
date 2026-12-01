@@ -449,7 +449,7 @@ export const copilotChat = createServerFn({ method: "POST" })
       }),
       get_grant_details: tool({
         description:
-          "Read current data for a grant already listed on AutoGrant. Returns sourced listing details and explicitly identifies when the full solicitation or scoring rubric is unavailable.",
+          "Read current data for a grant already listed on AutoGrant. Returns sourced listing details and explicitly identifies when the full solicitation or scoring rubric is unavailable. If directoryOnly is true, the program is between cycles: describe it as a program directory entry to watch, never as a currently open opportunity.",
         inputSchema: z.object({ grantId: z.string().trim().min(1).max(200) }),
         execute: ({ grantId }) => getSiteGrantDetails(grantId),
       }),

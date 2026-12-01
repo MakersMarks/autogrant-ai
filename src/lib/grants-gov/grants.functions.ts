@@ -14,9 +14,10 @@ import {
 } from "./rules";
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
 import { grantMatchesLocation } from "@/lib/grants/geography";
+import { isCurrentOrDirectoryGrant } from "@/lib/grants/feed-policy";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
-import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
+import type { UnifiedGrant } from "@/lib/grants";
 import { parseSbirSolicitations } from "./sbir";
 import { parseGrantsGovSearchResponse } from "./search-response";
 
@@ -397,14 +398,19 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
       ) {
         return false;
       }
-      if (grant.directoryOnly || !isUnifiedGrantOpen(grant)) return false;
+      if (!isCurrentOrDirectoryGrant(grant)) return false;
       if (grant.awardFloor > maxAwardCap) return false;
       if (input.agency && !grant.funderName.toLowerCase().includes(input.agency.toLowerCase())) {
         return false;
       }
       if (!grantMatchesLocation(grant, input.location ?? state)) return false;
       if (isOtherCityOnly(grant.title, input.location ?? state)) return false;
-      if (/new startup|idea|pre.?launch/i.test(stage) && (grant.minMonthsInBusiness ?? 0) > 12) {
+      const preLaunch = /idea|pre.?launch/i.test(stage);
+      if (
+        !grant.directoryOnly &&
+        /new startup|idea|pre.?launch|under 1 year/i.test(stage) &&
+        (grant.minMonthsInBusiness ?? 0) > (preLaunch ? 0 : 12)
+      ) {
         return false;
       }
       const searchableText = [
@@ -425,6 +431,7 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
     .map((grant) => ({
       id: grant.id,
       source: "AutoGrant program directory",
+      directoryOnly: grant.directoryOnly === true,
       title: grant.title,
       funder: grant.funderName,
       awardFloor: grant.awardFloor || null,
@@ -448,6 +455,8 @@ export async function getSiteGrantDetails(grantId: string) {
       id: listed.id,
       title: listed.title,
       funder: listed.funderName,
+      directoryOnly: listed.directoryOnly === true,
+      status: listed.status ?? (listed.isRolling ? "rolling" : "unknown"),
       awardFloor: listed.awardFloor || null,
       awardCeiling: listed.awardCeiling || null,
       deadline: listed.isRolling ? "Rolling; verify the current cycle" : listed.deadline,
@@ -663,6 +672,65 @@ export const searchSbirSolicitations = createServerFn({ method: "POST" })
     return { solicitations: parseSbirSolicitations(await response.json()) };
   });
 
+export type RegistryPoolInput = {
+  state: string;
+  location: string;
+  lifecycleStage: string;
+  maxAward?: number | undefined;
+};
+
+/** Pure registry selection so location and lifecycle rules can be tested directly. */
+export function selectRegistryPools(data: RegistryPoolInput): Record<string, UnifiedGrant[]> {
+  const isCurrent = (grant: UnifiedGrant) => isCurrentOrDirectoryGrant(grant);
+  const preLaunch = /idea|pre.?launch/i.test(data.lifecycleStage);
+  const earlyStage = preLaunch || /new startup|under 1 year|creator/i.test(data.lifecycleStage);
+  const stageEligible = (grant: UnifiedGrant) =>
+    grant.directoryOnly === true ||
+    !earlyStage ||
+    grant.minMonthsInBusiness == null ||
+    grant.minMonthsInBusiness <= (preLaunch ? 0 : 12);
+  const withinBudget = (grant: UnifiedGrant) =>
+    grant.directoryOnly === true || data.maxAward == null || grant.awardFloor <= data.maxAward;
+
+  const stateMatches = stateRegistry
+    .filter(
+      (grant) =>
+        !data.state ||
+        !grant.geographicScope.allowedStates?.length ||
+        grant.geographicScope.allowedStates.includes(data.state.toUpperCase()),
+    )
+    .filter(stageEligible)
+    .filter(withinBudget);
+
+  const localMatches = localRegistry
+    .filter((grant) => grantMatchesLocation(grant, data.location || data.state))
+    .filter((grant) => !isOtherCityOnly(grant.title, data.location))
+    .filter(stageEligible)
+    .filter(withinBudget);
+
+  return {
+    Federal: [],
+    State: stateMatches.filter(isCurrent),
+    Local: localMatches.filter(isCurrent),
+    Corporate: corporateRegistry
+      .filter((grant) => grantMatchesLocation(grant, data.location || data.state))
+      .filter(
+        (grant) =>
+          grant.poolTier === "corporate_diversity" &&
+          (grant.directoryOnly ||
+            (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
+      ),
+    Foundation: corporateRegistry
+      .filter((grant) => grantMatchesLocation(grant, data.location || data.state))
+      .filter(
+        (grant) =>
+          grant.poolTier === "foundation" &&
+          (grant.directoryOnly ||
+            (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
+      ),
+  };
+}
+
 export const getMultiPoolRegistry = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
     z
@@ -676,61 +744,9 @@ export const getMultiPoolRegistry = createServerFn({ method: "POST" })
       })
       .parse(i),
   )
-  .handler(async ({ data }): Promise<{ pools: Record<string, UnifiedGrant[]> }> => {
-    const isCurrent = (grant: UnifiedGrant) =>
-      grant.directoryOnly === true || isUnifiedGrantOpen(grant);
-    const earlyStage = /idea|pre.?launch|new startup|under 1 year|creator/i.test(
-      data.lifecycleStage,
-    );
-    const stageEligible = (grant: UnifiedGrant) =>
-      !earlyStage || grant.minMonthsInBusiness == null || grant.minMonthsInBusiness <= 12;
-    const withinBudget = (grant: UnifiedGrant) =>
-      data.maxAward == null || grant.awardFloor <= data.maxAward;
-
-    const stateMatches = stateRegistry
-      .filter(
-        (grant) =>
-          grant.directoryOnly === true ||
-          !data.state ||
-          !grant.geographicScope.allowedStates?.length ||
-          grant.geographicScope.allowedStates.includes(data.state.toUpperCase()),
-      )
-      .filter(stageEligible)
-      .filter(withinBudget);
-
-    const localMatches = localRegistry
-      .filter(
-        (grant) =>
-          grant.directoryOnly === true || grantMatchesLocation(grant, data.location || data.state),
-      )
-      .filter((grant) => !isOtherCityOnly(grant.title, data.location))
-      .filter(stageEligible)
-      .filter(withinBudget);
-
-    return {
-      pools: {
-        Federal: [],
-        State: stateMatches.filter((grant) => !grant.directoryOnly && isCurrent(grant)),
-        Local: localMatches.filter((grant) => !grant.directoryOnly && isCurrent(grant)),
-        Corporate: corporateRegistry
-          .filter((grant) => grantMatchesLocation(grant, data.location || data.state))
-          .filter(
-            (grant) =>
-              grant.poolTier === "corporate_diversity" &&
-              (grant.directoryOnly ||
-                (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
-          ),
-        Foundation: corporateRegistry
-          .filter((grant) => grantMatchesLocation(grant, data.location || data.state))
-          .filter(
-            (grant) =>
-              grant.poolTier === "foundation" &&
-              (grant.directoryOnly ||
-                (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
-          ),
-      },
-    };
-  });
+  .handler(async ({ data }): Promise<{ pools: Record<string, UnifiedGrant[]> }> => ({
+    pools: selectRegistryPools(data),
+  }));
 
 export const getGrantDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

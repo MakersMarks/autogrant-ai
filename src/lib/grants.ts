@@ -99,11 +99,13 @@ export interface UnifiedGrant {
 }
 
 export function isUnifiedGrantOpen(
-  grant: Pick<UnifiedGrant, "isRolling" | "closeDate">,
+  grant: Pick<UnifiedGrant, "isRolling" | "closeDate"> & { status?: string | null },
   now = new Date(),
 ): boolean {
+  if (grant.status === "closed" || grant.status === "archived") return false;
   if (grant.isRolling) return true;
-  if (!grant.closeDate) return false;
+  // Curated records often have a descriptive deadline instead of a machine date.
+  if (!grant.closeDate) return grant.status === "open";
 
   const closeDate = new Date(grant.closeDate);
   if (Number.isNaN(closeDate.getTime())) return false;
@@ -151,6 +153,8 @@ export function inferVaultSlotKey(fileName: string): string | undefined {
   if (/tax return|form 1120|form 1040/.test(name)) return "tax_returns";
   if (/formation|articles of organization|incorporation|501c3 letter|entity proof/.test(name))
     return "entity_proof";
+  if (/personal financial|income verification|pay stub|benefit letter/.test(name))
+    return "personal_financial_statement";
   if (/profit.?and.?loss|balance sheet|financial statement|bank statement/.test(name))
     return "financial_statement";
   if (/founder resume|founder bio|curriculum vitae|\bcv\b/.test(name)) return "founder_resume";
@@ -161,8 +165,23 @@ export function inferVaultSlotKey(fileName: string): string | undefined {
   if (/sam.?gov|uei|cage code/.test(name)) return "sam_registration_record";
   if (/pitch deck/.test(name)) return "pitch_deck";
   if (/market research|customer discovery/.test(name)) return "market_research";
+  if (/health permit|food permit|retail food|\bdhec\b/.test(name)) return "health_permit";
+  if (/servsafe|food handler/.test(name)) return "servsafe";
+  if (/commissary|shared kitchen/.test(name)) return "commissary_agreement";
+  if (/business license|city license/.test(name)) return "business_license";
+  if (/lease|rental agreement|tenant agreement/.test(name)) return "lease_agreement";
+  if (/insurance|liability|\bcoi\b/.test(name)) return "insurance_certificate";
+  if (/menu|product list|price list/.test(name)) return "menu_product_list";
+  if (/projection|forecast|pro forma/.test(name)) return "financial_projections";
+  if (/women.?owned|minority.?owned|\bmwbe\b|ownership certification/.test(name))
+    return "ownership_certification";
   if (/\bw.?9\b/.test(name)) return "w9";
-  if (/vendor quote|vendor estimate/.test(name)) return "vendor_quote";
+  if (
+    /vendor quote|vendor estimate|equipment quote|equipment estimate|build.?out|contractor/.test(
+      name,
+    )
+  )
+    return "vendor_quote";
   if (/budget/.test(name)) return "budget";
   return undefined;
 }
@@ -201,7 +220,56 @@ export const CUSTOM_DOC_SLOTS: DocSlot[] = [
     required: false,
   },
   { key: "w9", name: "W-9 (if requested by the funder; sensitive tax details)", required: false },
+  { key: "vendor_quote", name: "Vendor / Equipment Quote or Estimate", required: false },
+  { key: "business_license", name: "Business License / City Registration", required: false },
+  {
+    key: "lease_agreement",
+    name: "Lease, Rental Agreement, or Location Letter of Intent",
+    required: false,
+  },
+  {
+    key: "insurance_certificate",
+    name: "General / Product Liability Insurance Certificate",
+    required: false,
+  },
+  { key: "menu_product_list", name: "Menu, Product List & Pricing", required: false },
+  { key: "budget", name: "Startup Budget & Use of Funds", required: false },
+  {
+    key: "financial_projections",
+    name: "3-Year Financial Projections / Pro Forma",
+    required: false,
+  },
+  {
+    key: "personal_financial_statement",
+    name: "Personal Financial Statement / Income Verification",
+    required: false,
+  },
+  {
+    key: "ownership_certification",
+    name: "Minority / Women-Owned Business Certification",
+    required: false,
+  },
 ];
+
+const CORE_VAULT_SLOT_LABELS: Record<string, string> = {
+  ein: "EIN Confirmation Letter (CP 575)",
+  business_plan: "Business Plan & Executive Summary",
+  photo_id: "Founder Government Photo ID",
+  tax_returns: "Business Tax Returns (Form 1120 / 1040)",
+  good_standing: "Certificate of Good Standing",
+  health_permit: "Retail Food Establishment Permit",
+  servsafe: "ServSafe Food Protection Certification",
+  commissary_agreement: "Commissary / Shared Kitchen Agreement",
+};
+
+/** Human-readable Vault document name for readiness gaps and reasons. */
+export function vaultSlotLabel(key: string): string {
+  return (
+    CUSTOM_DOC_SLOTS.find((slot) => slot.key === key)?.name ??
+    CORE_VAULT_SLOT_LABELS[key] ??
+    key.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())
+  );
+}
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
