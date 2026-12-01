@@ -266,12 +266,30 @@ function valueAt(object, path) {
   return path.split(".").reduce((value, key) => value?.[key], object);
 }
 
+// Cloudflare does not echo every field exactly as it was sent: a blank root
+// directory means "/", and it may normalize GitHub names or omit the token UUID.
+// Only differences that matter should trigger a PATCH or a failed read-back.
+function fieldsMatch(existing, path, current, next) {
+  if (path === "git_repository.provider_account_name" || path === "git_repository.repo_name") {
+    return String(current ?? "").toLowerCase() === String(next ?? "").toLowerCase();
+  }
+  if (path === "production_settings.root_directory") {
+    const root = (value) => (value === undefined || value === null || value === "" ? "/" : value);
+    return root(current) === root(next);
+  }
+  if (path === "production_settings.build_token_uuid" && (current == null || current === "")) {
+    const name = existing?.production_settings?.build_token_name;
+    return !name || String(name) === BUILD_TOKEN_NAME;
+  }
+  return String(current ?? "") === String(next ?? "");
+}
+
 export function configurationChanges(existing, desired) {
   const changes = [];
   for (const [path, section, label] of MANAGED_FIELDS) {
     const current = valueAt(existing, path);
     const next = valueAt(desired, path);
-    if (String(current ?? "") !== String(next ?? "")) {
+    if (!fieldsMatch(existing, path, current, next)) {
       changes.push({ section, label, current, next });
     }
   }
@@ -371,7 +389,7 @@ function printChanges(changes) {
 function printNextSteps({ variablesConfigured }) {
   console.log("");
   console.log("Next:");
-  console.log(`  Push any commit to ${BRANCH} to start the first build.`);
+  console.log(`  Push any commit to ${BRANCH} to start a build.`);
   if (!variablesConfigured) {
     console.log("  Then add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to .env.local,");
     console.log("  re-run `npm run connect:builds`, and push again: the current build will");
@@ -445,7 +463,7 @@ async function main() {
     if (options.dryRun) {
       console.log("");
       console.log("Dry run: the Worker has no build configuration. Cloudflare would receive:");
-      console.log(redact(desired));
+      console.log(JSON.stringify(redact(desired), null, 2));
       return 0;
     }
     await request(`/accounts/${accountId}/builds/workers`, { method: "POST", body: desired });
@@ -477,7 +495,7 @@ async function main() {
     if (options.dryRun) {
       console.log("");
       console.log("Dry run: no changes made. Cloudflare would receive:");
-      console.log(redact(patch));
+      console.log(JSON.stringify(redact(patch), null, 2));
       return 0;
     }
     await request(`/accounts/${accountId}/builds/workers/${tag}`, { method: "PATCH", body: patch });

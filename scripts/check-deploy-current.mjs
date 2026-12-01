@@ -104,7 +104,8 @@ function readEnvFiles() {
       const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
       if (!match || line.trimStart().startsWith("#")) continue;
       const value = match[2].replace(/^(['"])(.*)\1$/, "$2");
-      if (value !== "") values[match[1]] ??= value;
+      // Later files win, matching Vite's own precedence (.env.local over .env).
+      if (value !== "") values[match[1]] = value;
     }
   }
   return values;

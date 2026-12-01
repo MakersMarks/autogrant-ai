@@ -61,7 +61,7 @@ bun x wrangler login   # once per machine
 bun run deploy:cloudflare
 ```
 
-The Worker is named `makersmarks-autogrant-ai`; the current deployment is <https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev>. `wrangler.jsonc` at the repository root is the deploy target (its `name` must stay `makersmarks-autogrant-ai`), and Cloudflare Workers Builds uses it with build command `npm run build`, preview command `npx wrangler preview`, and deploy command `npx wrangler deploy`.
+The Worker is named `makersmarks-autogrant-ai`; the current deployment is <https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev>. `wrangler.jsonc` at the repository root is the deploy target (its `name` must stay `makersmarks-autogrant-ai`), and Cloudflare Workers Builds uses it with build command `npm run build` and deploy command `npx wrangler deploy`.
 
 #### Point Workers Builds at the right Worker
 
@@ -82,7 +82,7 @@ A build can be green and still never reach the site. Workers Builds overrides th
 
    The Worker's script tag is `494ba563d43b4eb388aaaf51dfa96dc3`. Leave preview builds off unless you set their command to `npx wrangler preview`.
 
-   To apply the same settings from the API instead, run `npm run connect:builds`. It also sets the two build variables from step 3 when they are in the environment or `.env.local`; without them the connection still works, but the next build serves the configuration page. It changes only the settings that differ and prints what it changed. It needs a **user-owned** token from <https://dash.cloudflare.com/profile/api-tokens> with _Workers Builds Configuration: Edit_ and _Workers Scripts: Read_, stored as `CLOUDFLARE_API_TOKEN`; the Builds API rejects account-owned tokens with `Invalid token`, and the existing build token is a deploy credential rather than an API credential. Put the token (and both `VITE_SUPABASE_*` values) in `.env.local`, check the request with `npm run connect:builds -- --dry-run`, then run the command without the flag.
+   To apply the same settings from the API instead, run `npm run connect:builds`. It also sets the two build variables from step 3 when they are in the environment or `.env.local`; without them the connection still works, but the next build serves the configuration page. It changes only the settings that differ and reports what it applied. It needs a **user-owned** token from <https://dash.cloudflare.com/profile/api-tokens> with _Workers Builds Configuration: Edit_ and _Workers Scripts: Read_, stored as `CLOUDFLARE_API_TOKEN`; the Builds API rejects account-owned tokens with `Invalid token`, and the existing build token is a deploy credential rather than an API credential. Put the token (and both `VITE_SUPABASE_*` values) in `.env.local`, check the request with `npm run connect:builds -- --dry-run`, then run the command without the flag.
 
 3. **Build variables** (**Settings → Builds → Build variables and secrets**), before the first production build:
    - `VITE_SUPABASE_URL` = `https://amcuaoihfwtffvyjrbuu.supabase.co`
