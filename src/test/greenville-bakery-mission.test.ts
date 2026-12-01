@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { searchSiteGrantListings } from "@/lib/grants-gov/grants.functions";
+import { getSiteGrantDetails, searchSiteGrantListings } from "@/lib/grants-gov/grants.functions";
 import {
   MAX_FIT_SCORE,
   scoreGrantOpportunity,
@@ -224,6 +224,22 @@ describe("mission: Greenville bakery founder seeking $50k", () => {
     for (const id of PRE_LAUNCH_PROGRAMS) {
       expect(byId.get(id)?.directoryOnly, id).toBe(false);
     }
+  });
+
+  it("closes the winter rounds when their dates pass and keeps the rolling ones", async () => {
+    vi.setSystemTime(new Date("2027-02-01T12:00:00Z"));
+    const ids = new Set(
+      (await searchSiteGrantListings(feedInput)).map((grant) => String(grant.id)),
+    );
+
+    expect(ids.has("women-founders-grant")).toBe(false);
+    expect(ids.has("galaxy-grant-women-minority")).toBe(false);
+    expect(ids.has("verizon-digital-ready-grant")).toBe(false);
+    expect(ids.has("amber-grant-for-women")).toBe(true);
+    expect(ids.has("herrise-microgrant")).toBe(true);
+
+    const expired = await getSiteGrantDetails("women-founders-grant");
+    expect(expired.status).toBe("closed");
   });
 
   it("keeps between-cycle directory entries behind the actionable programs", async () => {

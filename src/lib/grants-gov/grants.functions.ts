@@ -17,7 +17,7 @@ import { grantMatchesLocation } from "@/lib/grants/geography";
 import { isCurrentOrDirectoryGrant, SMALL_GRANT_CEILING } from "@/lib/grants/feed-policy";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
-import type { UnifiedGrant } from "@/lib/grants";
+import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
 import { parseSbirSolicitations } from "./sbir";
 import { parseGrantsGovSearchResponse } from "./search-response";
 
@@ -490,7 +490,15 @@ export async function getSiteGrantDetails(grantId: string) {
       title: listed.title,
       funder: listed.funderName,
       directoryOnly: listed.directoryOnly === true,
-      status: listed.status ?? (listed.isRolling ? "rolling" : "unknown"),
+      // Derive the open state from the date filter, so a program whose closeDate
+      // has passed never reports itself as open in its own detail view.
+      status: listed.directoryOnly
+        ? (listed.status ?? "unknown")
+        : isUnifiedGrantOpen(listed)
+          ? listed.isRolling
+            ? "rolling"
+            : "open"
+          : "closed",
       awardFloor: listed.awardFloor || null,
       awardCeiling: listed.awardCeiling || null,
       deadline: listed.isRolling ? "Rolling; verify the current cycle" : listed.deadline,
