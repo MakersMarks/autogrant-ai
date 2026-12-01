@@ -6,6 +6,7 @@ import {
   scoreGrantOpportunity,
   scoringInputFromUnifiedGrant,
 } from "@/lib/grants-gov/scoring";
+import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 
 /**
@@ -157,6 +158,41 @@ describe("mission: the business facts decide her eligibility", () => {
     });
     expect(unknown.eligible).toBe(true);
     expect(unknown.eligibilityReasons.join(" ")).toMatch(/low- or moderate-income/);
+  });
+});
+
+describe("mission: programs a pre-launch bakery can enter now", () => {
+  const preLaunchPrograms = [
+    "women-founders-grant",
+    "galaxy-grant-women-minority",
+    "herrise-microgrant",
+  ];
+
+  it("scores each newly catalogued program as eligible for her", () => {
+    for (const id of preLaunchPrograms) {
+      const grant = corporateRegistry.find((entry) => entry.id === id);
+      if (!grant) throw new Error(`Missing pre-launch program: ${id}`);
+      const result = scoreGrantOpportunity({
+        opportunity: scoringInputFromUnifiedGrant(grant),
+        profile: { ...scoringProfile, employeeCount: 2, incomeBand: "lmi" },
+        evidence: [],
+      });
+      expect(result.eligible, id).toBe(true);
+    }
+  });
+
+  it("surfaces her open national programs in the feed search", async () => {
+    const ids = new Set(
+      (await searchSiteGrantListings(feedInput)).map((grant) => String(grant.id)),
+    );
+
+    for (const id of [
+      "amber-grant-for-women",
+      "verizon-digital-ready-grant",
+      ...preLaunchPrograms,
+    ]) {
+      expect(ids.has(id), id).toBe(true);
+    }
   });
 });
 

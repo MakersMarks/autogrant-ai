@@ -80,6 +80,22 @@ describe("curated grant catalog", () => {
     });
   });
 
+  it("keeps the verified pre-launch women and minority programs actionable", () => {
+    for (const id of [
+      "women-founders-grant",
+      "galaxy-grant-women-minority",
+      "herrise-microgrant",
+    ]) {
+      const grant = corporateRegistry.find((entry) => entry.id === id);
+      expect(grant, id).toBeDefined();
+      if (!grant) continue;
+      expect(grant.directoryOnly, id).toBe(false);
+      expect(grant.status, id).toBe("open");
+      expect(grant.deadline.length, id).toBeGreaterThan(0);
+      expect(grant.summaryText.length, id).toBeGreaterThan(0);
+    }
+  });
+
   it("keeps closed programs separate from archived ones", () => {
     expect(
       corporateRegistry.find((grant) => grant.id === "naacp-bacardi-backing-the-bar")?.status,
