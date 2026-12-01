@@ -58,6 +58,25 @@ describe("mission: the business facts decide her eligibility", () => {
     expect(result.eligibilityReasons.join(" ")).toMatch(/3 employees/);
   });
 
+  it("adds priority when a program is reserved for her confirmed income band", () => {
+    const confirmed = scoreGrantOpportunity({
+      opportunity: opportunity(),
+      profile: { ...scoringProfile, employeeCount: 3, incomeBand: "lmi" },
+      evidence: [],
+    });
+    const unknownBand = scoreGrantOpportunity({
+      opportunity: opportunity(),
+      profile: { ...scoringProfile, employeeCount: 3 },
+      evidence: [],
+    });
+
+    expect(confirmed.eligible).toBe(true);
+    expect(confirmed.fitScore).toBe(unknownBand.fitScore + 5);
+    expect(confirmed.fitBreakdown.demographicAndGeographicPriority).toBe(
+      unknownBand.fitBreakdown.demographicAndGeographicPriority + 5,
+    );
+  });
+
   it("disqualifies her when the team is larger than the program allows", () => {
     const result = scoreGrantOpportunity({
       opportunity: opportunity(),
@@ -67,6 +86,17 @@ describe("mission: the business facts decide her eligibility", () => {
 
     expect(result.eligible).toBe(false);
     expect(result.hardDisqualifiers.join(" ")).toMatch(/5 or fewer employees/);
+  });
+
+  it("does not read an unanswered employee count as a stated headcount", () => {
+    const result = scoreGrantOpportunity({
+      opportunity: opportunity(),
+      profile: { ...scoringProfile, employeeCount: 0 },
+      evidence: [],
+    });
+
+    expect(result.eligible).toBe(true);
+    expect(result.eligibilityReasons.join(" ")).not.toMatch(/reports 0 employees/);
   });
 
   it("disqualifies income above the limit but only warns when the band is unknown", () => {

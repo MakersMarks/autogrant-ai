@@ -78,4 +78,15 @@ describe("profile eligibility facts", () => {
     expect(hasEligibilityFacts(EMPTY_ELIGIBILITY_FACTS)).toBe(false);
     expect(hasEligibilityFacts({ ...EMPTY_ELIGIBILITY_FACTS, incomeBand: "lmi" })).toBe(true);
   });
+
+  it("does not report database default zeros as measured facts", () => {
+    expect(
+      hasEligibilityFacts({
+        employeeCount: 0,
+        monthsInBusiness: 0,
+        annualRevenue: 0,
+        incomeBand: "",
+      }),
+    ).toBe(false);
+  });
 });

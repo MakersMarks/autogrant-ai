@@ -41,7 +41,7 @@ describe("live grant rules", () => {
 
     expect(result.eligible).toBe(false);
     expect(result.disqualifierReasons).toContain(
-      "Requires at least 24 months in business (you entered 12).",
+      "This grant requires at least 24 months in business; the profile confirms at least 12 months but does not confirm the full requirement.",
     );
   });
   it("reports award-scale signals without treating them as competition statistics", () => {
@@ -118,7 +118,7 @@ describe("scout + entity gate", () => {
         "Directory listing only — no direct grant application available.",
       );
       expect(result.disqualifierReasons).toContain(
-        "Requires at least 2 months in business (you entered 0).",
+        "This grant requires at least 2 months in business; the profile stage indicates fewer than 2 months.",
       );
     });
 

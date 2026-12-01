@@ -80,10 +80,12 @@ export function eligibilityFactUpdate(facts: EligibilityFacts): {
 }
 
 export function hasEligibilityFacts(facts: EligibilityFacts): boolean {
+  // The database defaults the numeric columns to 0, which is indistinguishable
+  // from an unanswered field, so only a positive value counts as reported.
   return (
-    facts.employeeCount !== null ||
-    facts.monthsInBusiness !== null ||
-    facts.annualRevenue !== null ||
+    (facts.employeeCount ?? 0) > 0 ||
+    (facts.monthsInBusiness ?? 0) > 0 ||
+    (facts.annualRevenue ?? 0) > 0 ||
     facts.incomeBand !== ""
   );
 }

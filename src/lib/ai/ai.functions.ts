@@ -699,6 +699,10 @@ export const copilotChat = createServerFn({ method: "POST" })
       }),
     };
 
+    // A database default of 0 is indistinguishable from an unanswered field, so
+    // only a positive value is reported as something the applicant stated.
+    const statedFact = (value: number | null) =>
+      value !== null && value > 0 ? value : "Not stated";
     const profileFacts = eligibilityFactsFromProfile(profile);
     const profileSummary = profile
       ? [
@@ -711,12 +715,12 @@ export const copilotChat = createServerFn({ method: "POST" })
           `Funding purpose: ${profile.funding_purpose || "Not stated"}`,
           ...(hasEligibilityFacts(profileFacts)
             ? [
-                `Employees (self-reported): ${profileFacts.employeeCount ?? "Not stated"}`,
-                `Months in business (self-reported): ${profileFacts.monthsInBusiness ?? "Not stated"}`,
+                `Employees (self-reported): ${statedFact(profileFacts.employeeCount)}`,
+                `Months in business (self-reported): ${statedFact(profileFacts.monthsInBusiness)}`,
                 `Annual revenue (self-reported): ${
-                  profileFacts.annualRevenue === null
+                  statedFact(profileFacts.annualRevenue) === "Not stated"
                     ? "Not stated"
-                    : `$${profileFacts.annualRevenue.toLocaleString("en-US")}`
+                    : `$${profileFacts.annualRevenue?.toLocaleString("en-US")}`
                 }`,
                 `Income band (self-reported): ${incomeBandLabel(profileFacts.incomeBand)}`,
               ]

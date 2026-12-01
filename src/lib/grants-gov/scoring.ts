@@ -6,6 +6,7 @@ import {
   isEntityEligible,
   isOtherCityOnly,
   isOtherStateOnly,
+  monthsInBusinessRange,
   parseLocation,
   stateCodeFromLocation,
   stateFromLocation,
@@ -241,30 +242,13 @@ function stateMatches(allowedStates: readonly string[], profileLocation: string)
   });
 }
 
-function tenureRange(
-  profile: GrantScoringProfile,
-): { minimum: number; maximum: number | null } | null {
-  const explicitMonths = profile.monthsInBusiness;
-  const stage = normalize(profile.lifecycleStage);
-  const preLaunch = /idea|pre launch|not registered/.test(stage);
-  // A saved zero means "opening day" only for a pre-launch applicant. On an
-  // operating stage it is an unanswered default, so the stage heuristic decides
-  // instead of disqualifying her from every tenure-gated program.
-  if (
-    typeof explicitMonths === "number" &&
-    Number.isFinite(explicitMonths) &&
-    explicitMonths >= 0 &&
-    (explicitMonths > 0 || preLaunch)
-  ) {
-    return { minimum: explicitMonths, maximum: explicitMonths };
-  }
-  if (preLaunch) return { minimum: 0, maximum: 0 };
-  if (/new startup|under 1 year|early stage startup/.test(stage))
-    return { minimum: 0, maximum: 11 };
-  if (/established|1\+ years|operating business|growth|expansion/.test(stage)) {
-    return { minimum: 12, maximum: null };
-  }
-  return null;
+function tenureRange(profile: GrantScoringProfile) {
+  return monthsInBusinessRange({
+    lifecycle_stage: profile.lifecycleStage,
+    ...(profile.monthsInBusiness === undefined
+      ? {}
+      : { months_in_business: profile.monthsInBusiness }),
+  });
 }
 
 function computeVaultReadiness(
@@ -629,7 +613,7 @@ export function scoreGrantOpportunity(input: {
   const maxEmployees = opportunity.maxEmployees;
   if (typeof maxEmployees === "number" && maxEmployees >= 0) {
     const employees = profile.employeeCount;
-    if (typeof employees === "number" && Number.isFinite(employees)) {
+    if (typeof employees === "number" && Number.isFinite(employees) && employees > 0) {
       if (employees > maxEmployees) {
         hardDisqualifiers.push(
           `This program is limited to businesses with ${maxEmployees} or fewer employees; the profile reports ${employees}.`,
@@ -786,15 +770,23 @@ export function scoreGrantOpportunity(input: {
     if (!hardDisqualifiers.includes(reason)) hardDisqualifiers.push(reason);
   }
   const eligible = hardDisqualifiers.length === 0 && honestFit.eligible;
+  // A program that reserves funding for low/moderate-income founders is a stronger
+  // match for an applicant who has confirmed that band than the generic score says.
+  const lowIncomePriorityBonus =
+    eligible && opportunity.requiresLowIncome === true && profile.incomeBand === "lmi" ? 5 : 0;
   const fitBreakdown = eligible
-    ? honestFit.fitBreakdown
+    ? {
+        ...honestFit.fitBreakdown,
+        demographicAndGeographicPriority:
+          honestFit.fitBreakdown.demographicAndGeographicPriority + lowIncomePriorityBonus,
+      }
     : {
         operatingStage: 0,
         awardAndMatchBurden: 0,
         demographicAndGeographicPriority: 0,
         vaultReadiness: 0,
       };
-  const fitScore = eligible ? honestFit.fitScore : 0;
+  const fitScore = (eligible ? honestFit.fitScore : 0) + lowIncomePriorityBonus;
 
   const competitionComponents = buildCompetitionComponents(opportunity, profile, evidence);
   const legacyComponents = competitionComponents.filter((component) =>

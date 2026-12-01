@@ -873,6 +873,31 @@ export type HonestEligibilityResult = {
   requiresSamWarning: boolean;
 };
 
+export type TenureRange = { minimum: number; maximum: number | null };
+
+/**
+ * Operating tenure as a range, from the saved months and the lifecycle stage. A
+ * saved zero means "opening day" only for a pre-launch applicant; on an operating
+ * stage it is an unanswered database default, so the stage supplies the estimate.
+ * The range distinguishes "known to be too new" from "cannot confirm yet".
+ */
+export function monthsInBusinessRange(profile: {
+  lifecycle_stage?: string | null;
+  months_in_business?: number | null;
+}): TenureRange | null {
+  const stage = (profile.lifecycle_stage ?? "").toLowerCase();
+  const preLaunch = /idea|pre.?launch|not operating|not registered/.test(stage);
+  const explicit = profile.months_in_business;
+  if (typeof explicit === "number" && Number.isFinite(explicit) && explicit >= 0) {
+    if (explicit > 0 || preLaunch) return { minimum: explicit, maximum: explicit };
+  }
+  if (preLaunch) return { minimum: 0, maximum: 0 };
+  if (/early|startup|under 1 year|0.to.12/.test(stage)) return { minimum: 0, maximum: 11 };
+  if (/established|operating|growth|1\+ years|expansion/.test(stage))
+    return { minimum: 12, maximum: null };
+  return null;
+}
+
 export function evaluateHonestEligibility(
   grant: HonestEligibilityGrant,
   profile: HonestEligibilityProfile,
@@ -973,20 +998,23 @@ export function evaluateHonestEligibility(
     reasons.push(`Requires entity type: ${entityTypes.join(", ")}.`);
   }
 
-  const stage = (profile.lifecycle_stage ?? "").toLowerCase();
-  const derivedMonths = /pre.?launch|idea|not operating/.test(stage)
-    ? 0
-    : /early|startup|under 1 year|0.to.12/.test(stage)
-      ? 6
-      : /established|operating|growth/.test(stage)
-        ? 12
-        : null;
-  const monthsInBusiness = profile.months_in_business ?? derivedMonths ?? 0;
+  const tenure = monthsInBusinessRange(profile);
+  const monthsInBusiness = tenure?.minimum ?? 0;
   const minimumMonths = grant.min_months_in_business ?? 0;
-  if (minimumMonths > monthsInBusiness) {
-    reasons.push(
-      `Requires at least ${minimumMonths} months in business (you entered ${monthsInBusiness}).`,
-    );
+  if (minimumMonths > 0) {
+    if (!tenure) {
+      reasons.push(
+        `This grant requires at least ${minimumMonths} months in business; the profile does not specify operating history.`,
+      );
+    } else if (tenure.maximum !== null && minimumMonths > tenure.maximum) {
+      reasons.push(
+        `This grant requires at least ${minimumMonths} months in business; the profile stage indicates fewer than ${minimumMonths} months.`,
+      );
+    } else if (minimumMonths > tenure.minimum) {
+      reasons.push(
+        `This grant requires at least ${minimumMonths} months in business; the profile confirms at least ${tenure.minimum} months but does not confirm the full requirement.`,
+      );
+    }
   }
 
   const profileTags = profile.demographic_tags ?? [];

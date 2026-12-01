@@ -333,6 +333,7 @@ describe("grant eligibility and competition scoring", () => {
     const reasons = result.hardDisqualifiers.join(" ");
     expect(reasons).toMatch(/does not confirm the full requirement/);
     expect(reasons).not.toMatch(/fewer than 18 months/);
+    expect(reasons).not.toMatch(/you entered/);
   });
 
   it("does not claim a business meets a tenure requirement the profile cannot verify", () => {
