@@ -8,6 +8,7 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "deploy:cloudflare": "bash scripts/deploy-cloudflare.sh",
+    "connect:builds": "node scripts/connect-workers-builds.mjs",
     "check:deploy": "node scripts/check-deploy-current.mjs",
     "preview": "vite preview",
     "lint": "eslint .",

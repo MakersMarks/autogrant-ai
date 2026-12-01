@@ -68,14 +68,30 @@ The Worker is named `makersmarks-autogrant-ai`; the current deployment is <https
 A build can be green and still never reach the site. Workers Builds overrides the `name` in `wrangler.jsonc` with the Worker it is connected to (`WRANGLER_CI_OVERRIDE_NAME`), so a project attached to `autogrant-ai` deploys there successfully while `makersmarks-autogrant-ai` keeps serving its last manual deploy. The account is `8fed817453daae3ad2928081e16d01ce`.
 
 1. **Disconnect the wrong Worker.** Open <https://dash.cloudflare.com/8fed817453daae3ad2928081e16d01ce/workers-and-pages>, select `autogrant-ai`, then **Settings → Builds → Disconnect**. Otherwise every push keeps deploying a second, unconfigured copy.
-2. **Connect the right Worker.** Select `makersmarks-autogrant-ai`, then **Settings → Builds → Connect**, and choose GitHub → `MakersMarks/autogrant-ai`, production branch `main`, root directory `/`. Set build command `npm run build`, deploy command `npx wrangler deploy`, and preview command `npx wrangler preview` (used only when preview builds are enabled).
+2. **Connect the right Worker.** Select `makersmarks-autogrant-ai`, then **Settings → Builds → Connect**, and set:
+
+   | Field             | Value                                 |
+   | ----------------- | ------------------------------------- |
+   | Git provider      | GitHub                                |
+   | Repository        | `MakersMarks/autogrant-ai`            |
+   | Production branch | `main`                                |
+   | Build token       | `autogrant-ai build token`            |
+   | Build command     | `npm run build`                       |
+   | Deploy command    | `npx wrangler deploy`                 |
+   | Root directory    | `/` (leave the dashboard field blank) |
+
+   The Worker's script tag is `494ba563d43b4eb388aaaf51dfa96dc3`. Leave preview builds off unless you set their command to `npx wrangler preview`.
+
+   To apply the same settings from the API instead, run `npm run connect:builds`. It also sets the two build variables from step 3 in the same request, changes only the settings that differ, and prints what it changed. It needs a **user-owned** token from <https://dash.cloudflare.com/profile/api-tokens> with _Workers Builds Configuration: Edit_ and _Workers Scripts: Read_, stored as `CLOUDFLARE_API_TOKEN`; the Builds API rejects account-owned tokens with `Invalid token`, and the existing build token is a deploy credential rather than an API credential. Put the token and both `VITE_SUPABASE_*` values in `.env.local`, check the request with `npm run connect:builds -- --dry-run`, then run the command without the flag.
+
 3. **Build variables** (**Settings → Builds → Build variables and secrets**), before the first production build:
    - `VITE_SUPABASE_URL` = `https://amcuaoihfwtffvyjrbuu.supabase.co`
    - `VITE_SUPABASE_PUBLISHABLE_KEY` = the project's publishable key (`sb_publishable_…`, from Supabase → Project Settings → API keys)
 
    Both are public values that get inlined into the browser bundle; a build without them serves the "This deployment is missing its Supabase configuration" page. Marking the key secret only hides it in the dashboard.
+
 4. **Runtime values** (**Settings → Variables & Secrets** on the same Worker): `SUPABASE_URL` (the same URL) and `SUPABASE_PUBLISHABLE_KEY` (the same key). Authenticated server functions read these, so sign-in, the grants feed, the tracker and the Vault fail without them even though the page loads.
-5. **Build with the variables.** Saved settings apply to the next build, so trigger one now: push any commit to `main`, or open **Deployments** and retry the latest build if one already ran without them.
+5. **Build with the variables.** Saved settings apply to the next build, so trigger one now: push any commit to `main`, or run `npm run connect:builds -- --build` to start one from the API. If a build already ran without them, retry it from **Deployments**.
 6. **Verify.** That build shows Build and Deploy succeeded, <https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev> loads the app instead of the configuration error, and `npm run check:deploy` reports `Current`. Put both `VITE_SUPABASE_*` values in `.env.local` first — the same two values you set in step 3 — as the check section explains.
 
 AI calls additionally need `SUPABASE_SERVICE_ROLE_KEY` and one gateway key: `OPENROUTER_API_KEY` (recommended off Lovable) or `LOVABLE_API_KEY`. Through OpenRouter, proposal drafting and scanned-document transcription default to `anthropic/claude-sonnet-5.5` (strongest long-form writing and image understanding) and the tool-calling copilot defaults to `openai/gpt-5.6-terra` (reliable multi-step tool use); override either with `AI_DRAFT_MODEL` / `AI_COPILOT_MODEL`. `LOVABLE_API_KEY` is issued by Lovable and is not available on other hosts, so a Cloudflare deployment needs `OPENROUTER_API_KEY` for AI features. SAM.gov status checks need `SAM_GOV_API_KEY`. Set these as Worker secrets (`bun x wrangler secret put <NAME>`) or in the Cloudflare dashboard; GitHub Actions repository secrets are separate and do not configure the Worker. Allowlist the deployed origin in Supabase under Authentication → URL Configuration so confirmation, reset and OAuth links return to the Worker.
