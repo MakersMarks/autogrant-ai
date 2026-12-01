@@ -31,6 +31,7 @@ import {
   isRestrictedDocumentRequest,
 } from "./proposal-policy";
 import { extractDocumentText } from "./documents.server";
+import { performCopilotVaultDelete } from "./copilot-delete.server";
 import { extractAdministrativeRequirementsReport } from "@/lib/grants/admin-requirements";
 import { extractSectionRequirements } from "@/lib/grants/section-requirements";
 import {
@@ -235,7 +236,11 @@ const copilotActionOptions = [
     documentId: z.string().uuid(),
     instruction: z.string().trim().min(1).max(1000),
   }),
-  z.object({ type: z.literal("delete_vault_file"), documentId: z.string().uuid() }),
+  z.object({
+    type: z.literal("delete_vault_file"),
+    documentId: z.string().uuid(),
+    documentName: z.string().trim().max(300).optional(),
+  }),
   z.object({
     type: z.literal("update_settings"),
     field: z.enum(["name", "email", "phone", "notification_opt_in"]),
@@ -717,7 +722,7 @@ ${JSON.stringify(data.activeGrant ?? null, null, 2)}
 
 The user is currently viewing ${data.activePage}. You have read-only tools available (search_site_grants, get_grant_details, fetch_grant_url, get_user_workspace, review_vault_documents, run_red_team_audit) whenever looking up live grants, workspace data, or URLs helps answer accurately. Vault filenames, slot keys, and categories are not proof of a document's contents. Use the actual extracted contents as evidence, flag contradictions, and call review_vault_documents when the user asks to verify or organize Vault files. By default, search_site_grants searches non-federal small grants (state, local, corporate, and foundation up to $25,000) and skips federal databases; only set includeFederal: true if the user explicitly asks for federal grants or raises maxAward when they ask for larger awards. Do not claim that a listing contains the complete official rubric unless exact source quotes were extracted and verified. If prompts or rubric weights are unavailable or portal-gated, explicitly say: "Verify exact prompt wording and rubric weights directly in the funder's official guidelines before submitting." Never claim you already submitted an application or modified saved data without confirmation.
 
-Stark can edit the saved applicant profile and settings fields after confirmation: project, industry, lifecycle stage, sector, entity type, funding goal, funding purpose, City, State, County, street, ZIP, name, phone, email and notification preference. Demographic self-identification and the autopilot setting stay applicant-set and are never inferred. Use update_location for any City/State/County/street/ZIP change so the saved address stays consistent; use update_intake for the other profile fields and update_settings for account settings. Stark can also add a grant to the Application Tracker as a draft with save_application, change a tracker card's status with update_application_status, remove a tracker card with remove_application, and save an itemized budget line with add_budget_line_item when the applicant explicitly asks. Every data-changing action requires the applicant's confirmation in the drawer; never claim a change was made without it. Stark cannot edit application source code, repository files, commits, deployments, or external funder portals, and must say so plainly if asked.
+Stark can edit the saved applicant profile and settings fields after confirmation: project, industry, lifecycle stage, sector, entity type, funding goal, funding purpose, City, State, County, street, ZIP, name, phone, email and notification preference. Demographic self-identification and the autopilot setting stay applicant-set and are never inferred. Use update_location for any City/State/County/street/ZIP change so the saved address stays consistent; use update_intake for the other profile fields and update_settings for account settings. Stark can also add a grant to the Application Tracker as a draft with save_application, change a tracker card's status with update_application_status, remove a tracker card with remove_application, and save an itemized budget line with add_budget_line_item when the applicant explicitly asks. Stark can delete any Vault file, including uploads, generated drafts, and budget items, with delete_vault_file when the applicant explicitly asks. Every data-changing action requires the applicant's confirmation in the drawer; never claim a change was made without it. Stark cannot edit application source code, repository files, commits, deployments, or external funder portals, and must say so plainly if asked.
 
 Stark can draft a requested routine business document and save it to the private Vault after the user confirms the action. Built-in Proposal Studio templates include: ${Object.entries(
       documentSpecs,
@@ -813,13 +818,19 @@ If you write a plain text response instead of JSON, that is also fine—just mak
         action: { ...action, applicationTitle: application.name },
       };
     }
-    if (
-      action.type === "delete_vault_file" &&
-      !documents.data.some((doc) => doc.id === action.documentId)
-    ) {
+    if (action.type === "delete_vault_file") {
+      const document = documents.data.find((doc) => doc.id === action.documentId);
+      if (!document) {
+        return {
+          reply: "I could not match that file to your Vault, so I have not proposed a deletion.",
+          action: { type: "none" as const },
+        };
+      }
+      // The model-supplied name is display-only; show the saved filename so a
+      // prompt-injected label cannot disguise which file is being deleted.
       return {
-        reply: "I could not match that file to your Vault, so I have not proposed a deletion.",
-        action: { type: "none" as const },
+        reply: parsed.data.reply,
+        action: { ...action, documentName: document.file_name },
       };
     }
     if (
@@ -1287,52 +1298,7 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
       return { message: `Saved ${data.field} in your account settings.` };
     }
 
-    const { data: document, error: lookupError } = await context.supabase
-      .from("vault_documents")
-      .select("id, storage_path, mime_type")
-      .eq("id", data.documentId)
-      .eq("user_id", context.userId)
-      .single();
-    if (lookupError || !document)
-      throw new Error("That document is not available in your private Vault.");
-    if (document.storage_path && !document.storage_path.startsWith(`${context.userId}/`)) {
-      throw new Error("Vault ownership verification failed; the file was not deleted.");
-    }
-    let backup: Blob | null = null;
-    if (document.storage_path) {
-      const download = await context.supabase.storage.from("vault").download(document.storage_path);
-      if (download.error || !download.data)
-        throw new Error("Could not verify the Vault file before deletion.");
-      backup = download.data;
-      const removal = await context.supabase.storage.from("vault").remove([document.storage_path]);
-      if (removal.error)
-        throw new Error(`Could not delete the Vault file: ${removal.error.message}`);
-    }
-    const deletion = await context.supabase
-      .from("vault_documents")
-      .delete()
-      .eq("id", data.documentId)
-      .eq("user_id", context.userId)
-      .select("id")
-      .maybeSingle();
-    if (deletion.error || !deletion.data) {
-      if (document.storage_path && backup) {
-        const rollback = await context.supabase.storage
-          .from("vault")
-          .upload(document.storage_path, backup, {
-            contentType: document.mime_type,
-            upsert: true,
-          });
-        if (rollback.error)
-          throw new Error(
-            `Vault record deletion failed and file restoration failed (${rollback.error.message}). Contact support to repair this document.`,
-          );
-      }
-      throw new Error(
-        `Vault record deletion failed: ${deletion.error?.message ?? "record not found"}`,
-      );
-    }
-    return { message: "Deleted the selected file and its Vault record." };
+    return performCopilotVaultDelete(context.supabase, context.userId, data.documentId);
   });
 
 export const saveIntake = createServerFn({ method: "POST" })

@@ -197,7 +197,7 @@ describe("Copilot drawer access", () => {
     expect(executeCopilotAction).not.toHaveBeenCalled();
   });
 
-  it("asks for a second confirmation before removing a tracker card", async () => {
+  it("runs a tracker removal from the explicit confirmation button without a native dialog", async () => {
     const applicationId = "11111111-1111-4111-8111-111111111111";
     vi.mocked(copilotChat).mockResolvedValue({
       reply: "I can remove that application from your tracker.",
@@ -210,13 +210,14 @@ describe("Copilot drawer access", () => {
     vi.mocked(executeCopilotAction).mockResolvedValue({
       message: "Removed the application from your tracker.",
     });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const confirm = vi.spyOn(window, "confirm");
+    const onActionComplete = vi.fn();
     render(
       <CopilotDrawer
         isAuthenticated
         onSignIn={vi.fn()}
         onUploadFile={vi.fn()}
-        onActionComplete={vi.fn()}
+        onActionComplete={onActionComplete}
       />,
     );
 
@@ -229,13 +230,59 @@ describe("Copilot drawer access", () => {
     await vi.waitFor(() =>
       expect(screen.getByText(/Tracker Removal Test Grant/)).toBeInTheDocument(),
     );
-    fireEvent.click(screen.getByRole("button", { name: /Confirm & Remove application/ }));
-    expect(confirm).toHaveBeenCalledOnce();
     expect(executeCopilotAction).not.toHaveBeenCalled();
-
-    confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: /Confirm & Remove application/ }));
+
     await vi.waitFor(() => expect(executeCopilotAction).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(onActionComplete).toHaveBeenCalledOnce());
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
+  it("runs a Vault deletion from the explicit confirmation card without a native dialog", async () => {
+    const documentId = "22222222-2222-4222-8222-222222222222";
+    vi.mocked(copilotChat).mockResolvedValue({
+      reply: "I can delete that Vault file.",
+      action: { type: "delete_vault_file", documentId, documentName: "old-letter.pdf" },
+    });
+    vi.mocked(executeCopilotAction).mockResolvedValue({
+      message: "Deleted the Vault file.",
+    });
+    const confirm = vi.spyOn(window, "confirm");
+    const onActionComplete = vi.fn();
+    render(
+      <CopilotDrawer
+        isAuthenticated
+        onSignIn={vi.fn()}
+        onUploadFile={vi.fn()}
+        onActionComplete={onActionComplete}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    fireEvent.change(screen.getByLabelText("Message Stark"), {
+      target: { value: "Delete the file I uploaded yesterday." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /Confirm & Delete Vault file/ }),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText("old-letter.pdf")).toBeInTheDocument();
+    expect(executeCopilotAction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Confirm & Delete Vault file/ }));
+
+    await vi.waitFor(() => expect(executeCopilotAction).toHaveBeenCalledOnce());
+    await vi.waitFor(() =>
+      expect(onActionComplete).toHaveBeenCalledWith({
+        type: "delete_vault_file",
+        documentId,
+        documentName: "old-letter.pdf",
+      }),
+    );
+    expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore();
   });
 });

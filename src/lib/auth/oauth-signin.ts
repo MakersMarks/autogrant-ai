@@ -1,3 +1,5 @@
+import { lovable } from "@/integrations/lovable";
+import { isLovablePreviewHost } from "./lovable-host";
 import { getProviderAvailability } from "./provider-availability";
 import { signInWithSupabaseOAuth } from "./supabase-oauth";
 
@@ -10,7 +12,22 @@ export type OAuthSignInOutcome = "redirected" | "disabled" | "unreachable" | "er
 export async function startOAuthSignIn(
   provider: "google" | "apple",
   redirectTo: string,
+  hostname = typeof window === "undefined" ? "" : window.location.hostname,
 ): Promise<OAuthSignInOutcome> {
+  // Lovable previews are framed and their preview URLs can reject a top-level
+  // Supabase callback with a 403. Use Lovable's same-origin broker there; it
+  // opens the provider in a popup and returns tokens to the preview frame.
+  // This must run before any other await so the browser keeps the click's user
+  // activation and does not block the sign-in popup.
+  if (isLovablePreviewHost(hostname)) {
+    try {
+      const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: redirectTo });
+      return result.error ? "error" : "redirected";
+    } catch {
+      return "error";
+    }
+  }
+
   try {
     const availability = await getProviderAvailability(provider);
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { startGoogleSignIn } from "@/lib/auth/google-signin";
 import { startAppleSignIn } from "@/lib/auth/apple-signin";
+import { isLovablePreviewHost } from "@/lib/auth/lovable-host";
 import {
   getProviderAvailability,
   type ProviderAvailability,
@@ -89,7 +90,11 @@ export function AuthScreen({
     } else if (outcome === "unreachable") {
       setError("Couldn't reach the sign-in service — try again.");
     } else if (outcome === "error") {
-      setError(`${label} sign-in failed. Try again, or log in with your email.`);
+      setError(
+        isLovablePreviewHost(window.location.hostname)
+          ? `${label} sign-in could not finish in this preview. Open the published app in a new tab, or log in with your email here.`
+          : `${label} sign-in failed. Try again, or log in with your email.`,
+      );
     }
   };
 

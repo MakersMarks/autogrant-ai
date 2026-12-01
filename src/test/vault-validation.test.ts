@@ -14,6 +14,9 @@ describe("vault upload rules", () => {
     expect(resolveVaultSlotKey("manually-selected-slot", "A different file.pdf")).toBe(
       "manually-selected-slot",
     );
+    expect(resolveVaultSlotKey("financial_statement--a1b2c3d4", "A different file.pdf")).toBe(
+      "financial_statement",
+    );
   });
 
   it("accepts a PDF under 15MB", () =>
@@ -26,12 +29,75 @@ describe("vault upload rules", () => {
         size: 1000,
       }),
     ).toBeNull());
-  it("accepts TXT, JPG, and PNG evidence", () => {
+  it("accepts TXT, MD, CSV, RTF, JPG, and PNG evidence", () => {
     expect(validateVaultFile({ name: "notes.txt", type: "text/plain", size: 1000 })).toBeNull();
+    expect(validateVaultFile({ name: "notes.md", type: "text/markdown", size: 1000 })).toBeNull();
     expect(validateVaultFile({ name: "metrics.csv", type: "text/csv", size: 1000 })).toBeNull();
+    expect(validateVaultFile({ name: "metrics.csv", type: "text/plain", size: 1000 })).toBeNull();
+    expect(
+      validateVaultFile({ name: "notes.rtf", type: "application/rtf", size: 1000 }),
+    ).toBeNull();
     expect(validateVaultFile({ name: "photo.jpg", type: "image/jpeg", size: 1000 })).toBeNull();
     expect(validateVaultFile({ name: "photo.png", type: "image/png", size: 1000 })).toBeNull();
   });
+  it("accepts a supported extension when the browser reports application/octet-stream", () => {
+    expect(
+      validateVaultFile({ name: "scan.pdf", type: "application/octet-stream", size: 1000 }),
+    ).toBeNull();
+    expect(
+      validateVaultFile({ name: "financials.xlsx", type: "application/octet-stream", size: 1000 }),
+    ).toBeNull();
+  });
+  it("accepts ODF and HTML documents", () => {
+    expect(
+      validateVaultFile({
+        name: "narrative.odt",
+        type: "application/vnd.oasis.opendocument.text",
+        size: 1000,
+      }),
+    ).toBeNull();
+    expect(
+      validateVaultFile({
+        name: "financials.ods",
+        type: "application/vnd.oasis.opendocument.spreadsheet",
+        size: 1000,
+      }),
+    ).toBeNull();
+    expect(
+      validateVaultFile({
+        name: "pitch.odp",
+        type: "application/vnd.oasis.opendocument.presentation",
+        size: 1000,
+      }),
+    ).toBeNull();
+    expect(
+      validateVaultFile({ name: "saved-notice.html", type: "text/html", size: 1000 }),
+    ).toBeNull();
+  });
+  it("accepts XLSX and PPTX office documents", () => {
+    expect(
+      validateVaultFile({
+        name: "financials.xlsx",
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        size: 1000,
+      }),
+    ).toBeNull();
+    expect(
+      validateVaultFile({
+        name: "pitch.pptx",
+        type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        size: 1000,
+      }),
+    ).toBeNull();
+  });
+  it("rejects a file whose extension does not match its claimed MIME type", () =>
+    expect(
+      validateVaultFile({
+        name: "financials.xlsx",
+        type: "application/pdf",
+        size: 1000,
+      }),
+    ).toBeTypeOf("string"));
   it("rejects mismatched MIME types", () =>
     expect(validateVaultFile({ name: "a.pdf", type: "image/png", size: 1000 })).toBeTypeOf(
       "string",

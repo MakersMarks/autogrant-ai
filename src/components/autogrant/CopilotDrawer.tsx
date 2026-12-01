@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { copilotChat, executeCopilotAction, type CopilotAction } from "@/lib/ai/ai.functions";
-import type { Grant } from "@/lib/grants";
+import { VAULT_FILE_ACCEPT, type Grant } from "@/lib/grants";
+import type { VaultUploadResult } from "@/lib/vault-intake";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
+import { withTimeout } from "@/lib/async-timeout";
 
 type Message = {
   role: "user" | "assistant";
@@ -46,7 +48,7 @@ export function CopilotDrawer({
   isAuthenticated: boolean;
   onSignIn: () => void;
   activePage?: string;
-  onUploadFile: (file: File) => Promise<boolean>;
+  onUploadFile: (file: File) => Promise<VaultUploadResult>;
   onActionComplete: (action: Exclude<CopilotAction, { type: "none" }>) => void;
   onReplyComplete?: () => void;
   initialQuestion?: { id: number; text: string } | undefined;
@@ -56,6 +58,7 @@ export function CopilotDrawer({
   const runAction = useServerFn(executeCopilotAction);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() => loadStoredMessages());
+  const messagesRef = useRef<Message[]>(messages);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -72,6 +75,7 @@ export function CopilotDrawer({
 
   useEffect(() => {
     if (!isAuthenticated) {
+      messagesRef.current = [];
       setMessages((current) => (current.length ? [] : current));
       setDraft("");
       setError("");
@@ -99,7 +103,10 @@ export function CopilotDrawer({
     }
     setError("");
     setBusy(true);
-    const nextMessages: Message[] = [...messages, { role: "user", content: text }];
+    // Read from the ref so a batch of Spark attachments sends each review with
+    // the earlier replies in context instead of a stale render snapshot.
+    const nextMessages: Message[] = [...messagesRef.current, { role: "user", content: text }];
+    messagesRef.current = nextMessages;
     setMessages(nextMessages);
     setDraft("");
     try {
@@ -130,10 +137,12 @@ export function CopilotDrawer({
             : {}),
         },
       });
-      setMessages([
+      const withReply: Message[] = [
         ...nextMessages,
         { role: "assistant", content: result.reply, action: result.action },
-      ]);
+      ];
+      messagesRef.current = withReply;
+      setMessages(withReply);
       trackLovableEvent("copilot_reply_generated");
       onReplyComplete?.();
     } catch (cause) {
@@ -145,18 +154,9 @@ export function CopilotDrawer({
   };
 
   const confirmAction = async (action: Exclude<CopilotAction, { type: "none" }>, index: number) => {
-    if (
-      action.type === "delete_vault_file" &&
-      !window.confirm("Permanently delete this Vault file and its stored binary?")
-    )
-      return;
-    if (
-      action.type === "remove_application" &&
-      !window.confirm(
-        `Remove "${action.applicationTitle ?? action.applicationId}" and its saved narrative from your tracker?`,
-      )
-    )
-      return;
+    // The action card is already the confirmation step. Native confirm() is
+    // silently ignored in sandboxed preview iframes, which made the button look
+    // broken, so destructive actions rely on this explicit in-app confirmation.
     if (actionLocks.current.has(index) || messages[index]?.actionStatus?.startsWith("Completed:"))
       return;
     actionLocks.current.add(index);
@@ -167,7 +167,11 @@ export function CopilotDrawer({
       ),
     );
     try {
-      const result = await runAction({ data: action });
+      const result = await withTimeout(
+        runAction({ data: action }),
+        30_000,
+        "Stark's action timed out. Refresh the page to check whether it completed.",
+      );
       setMessages((current) =>
         current.map((message, itemIndex) =>
           itemIndex === index
@@ -187,26 +191,40 @@ export function CopilotDrawer({
     }
   };
 
-  const uploadAndReview = async (file: File) => {
+  const uploadAndReview = async (file: File): Promise<boolean> => {
     if (!isAuthenticated) {
       onSignIn();
-      return;
+      return false;
     }
     setError("");
     setBusy(true);
     try {
-      const saved = await onUploadFile(file);
-      if (!saved) {
-        setError("Upload failed. Check the Vault status message and try again.");
-        return;
+      const result = await onUploadFile(file);
+      if (!result.ok) {
+        if (result.reason === "cancelled") return false;
+        setError(result.error ?? "The document was not added to your Vault.");
+        return true;
       }
-      const request = `Please review the Vault file I just uploaded, "${file.name}". Summarize only facts supported by its contents and identify any unreadable or uncertain information.`;
+      const savedName = result.doc?.name ?? file.name;
+      const identification = result.analysis
+        ? ` It was identified as ${result.analysis.documentType} and saved for ${result.analysis.purpose}`
+        : "";
+      const request = `I added "${savedName}" to my Vault.${identification} Please review the Vault file now: summarize only facts supported by its full contents, tell me what it can be used for in a grant application, and identify any unreadable or uncertain information.`;
       setBusy(false);
       await send(request, true);
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The file could not be uploaded.");
+      return true;
     } finally {
       setBusy(false);
+    }
+  };
+
+  const uploadAndReviewMany = async (files: File[]) => {
+    for (const file of files) {
+      const keepGoing = await uploadAndReview(file);
+      if (!keepGoing) break;
     }
   };
 
@@ -286,6 +304,12 @@ export function CopilotDrawer({
           </p>
         )}
         {action.type === "edit_vault_file" && <p>Instruction: {action.instruction}</p>}
+        {action.type === "delete_vault_file" && (
+          <p className="break-words">
+            {action.documentName ?? "Selected Vault file"}{" "}
+            <span className="text-slate-500">(permanent)</span>
+          </p>
+        )}
         {action.type === "draft_custom_document" && (
           <div>
             <p>Document: {action.title}</p>
@@ -381,13 +405,13 @@ export function CopilotDrawer({
                 onSignIn();
                 return;
               }
-              const file = event.dataTransfer.files[0];
-              if (file) void uploadAndReview(file);
+              const files = Array.from(event.dataTransfer.files);
+              if (files.length) void uploadAndReviewMany(files);
             }}
           >
             <p className="text-[10px] text-slate-500">
               {isAuthenticated
-                ? "Drop a document here or attach one to save it to your private Vault."
+                ? "Attach or drop a document. Stark reads it, checks that it belongs in your business/grant work, and saves it to your private Vault only after you confirm."
                 : "Sign in to chat with Stark or upload documents to your private Vault."}
             </p>
             {isAuthenticated ? (
@@ -400,20 +424,21 @@ export function CopilotDrawer({
               >
                 <button
                   type="button"
-                  aria-label="Attach file"
+                  aria-label="Attach a document"
                   onClick={() => fileInput.current?.click()}
                   className="rounded border border-slate-300 px-2 py-2 text-xs"
                 >
-                  Attach
+                  Attach document
                 </button>
                 <input
                   ref={fileInput}
                   type="file"
+                  multiple
                   className="sr-only"
-                  accept=".pdf,.docx,.txt,.csv,.jpg,.jpeg,.png,application/pdf,text/plain,text/csv,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  accept={VAULT_FILE_ACCEPT}
                   onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (file) void uploadAndReview(file);
+                    const files = Array.from(event.target.files ?? []);
+                    if (files.length) void uploadAndReviewMany(files);
                     event.target.value = "";
                   }}
                 />

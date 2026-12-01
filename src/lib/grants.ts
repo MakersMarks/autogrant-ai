@@ -173,7 +173,10 @@ export function resolveVaultSlotKey(storedSlotKey: string | null | undefined, fi
     !storedSlotKey.startsWith("custom-") &&
     !storedSlotKey.startsWith("chat-upload-")
   ) {
-    return storedSlotKey;
+    // Multiple documents can share a Vault type now. The server appends a
+    // short suffix so an upload never replaces an earlier one; readiness and
+    // display still use the base type.
+    return storedSlotKey.split("--")[0] || storedSlotKey;
   }
   return inferVaultSlotKey(fileName) ?? storedSlotKey ?? "";
 }
@@ -202,6 +205,53 @@ export const CUSTOM_DOC_SLOTS: DocSlot[] = [
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
+/** The MIME type we store for each supported Vault extension. */
+export const VAULT_MIME_BY_EXT: Record<string, { mime: string; accept: readonly string[] }> = {
+  ".pdf": { mime: "application/pdf", accept: ["application/pdf"] },
+  ".docx": {
+    mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    accept: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  },
+  ".xlsx": {
+    mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    accept: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  },
+  ".pptx": {
+    mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    accept: ["application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+  },
+  ".odt": {
+    mime: "application/vnd.oasis.opendocument.text",
+    accept: ["application/vnd.oasis.opendocument.text"],
+  },
+  ".ods": {
+    mime: "application/vnd.oasis.opendocument.spreadsheet",
+    accept: ["application/vnd.oasis.opendocument.spreadsheet"],
+  },
+  ".odp": {
+    mime: "application/vnd.oasis.opendocument.presentation",
+    accept: ["application/vnd.oasis.opendocument.presentation"],
+  },
+  ".txt": { mime: "text/plain", accept: ["text/plain"] },
+  ".md": { mime: "text/markdown", accept: ["text/markdown", "text/plain"] },
+  ".csv": { mime: "text/csv", accept: ["text/csv", "text/plain"] },
+  ".html": { mime: "text/html", accept: ["text/html"] },
+  ".htm": { mime: "text/html", accept: ["text/html"] },
+  ".rtf": { mime: "application/rtf", accept: ["application/rtf", "text/rtf"] },
+  ".jpg": { mime: "image/jpeg", accept: ["image/jpeg"] },
+  ".jpeg": { mime: "image/jpeg", accept: ["image/jpeg"] },
+  ".png": { mime: "image/png", accept: ["image/png"] },
+};
+
+export const VAULT_FILE_ACCEPT = Object.keys(VAULT_MIME_BY_EXT).join(",");
+
+/** Resolve the MIME type from the extension, never trusting a spoofed browser type. */
+export function vaultMimeTypeForFileName(fileName: string): string | null {
+  const dot = fileName.lastIndexOf(".");
+  const ext = dot >= 0 ? fileName.slice(dot).toLowerCase() : "";
+  return VAULT_MIME_BY_EXT[ext]?.mime ?? null;
+}
+
 /** Returns an error message, or null when the file is acceptable. */
 export function validateVaultFile(file: {
   name: string;
@@ -210,30 +260,16 @@ export function validateVaultFile(file: {
 }): string | null {
   const dot = file.name.lastIndexOf(".");
   const ext = dot >= 0 ? file.name.slice(dot).toLowerCase() : "";
-  const allowedTypes = [
-    "application/pdf",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "text/plain",
-    "text/csv",
-    "image/jpeg",
-    "image/png",
-  ];
-  const matchingTypes: Record<string, readonly string[]> = {
-    ".pdf": ["application/pdf"],
-    ".docx": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
-    ".txt": ["text/plain"],
-    ".csv": ["text/csv"],
-    ".jpg": ["image/jpeg"],
-    ".jpeg": ["image/jpeg"],
-    ".png": ["image/png"],
-  };
-  const allowedExt = Object.keys(matchingTypes);
-  const typeOk = allowedTypes.includes(file.type);
-  const extOk = allowedExt.includes(ext);
-  const mimeMatchesExt = file.type === "" || matchingTypes[ext]?.includes(file.type);
-  if (!extOk || !typeOk || !mimeMatchesExt) {
-    return `Rejected: "${file.name}" must be a valid PDF, DOCX, TXT, CSV, JPG, or PNG document.`;
+  const rule = VAULT_MIME_BY_EXT[ext];
+  const typeOk = rule?.accept.includes(file.type) ?? false;
+  // Browsers on some Windows setups report an empty type or
+  // application/octet-stream even for a known extension. The extension decides
+  // the server-side content type, so an unknown browser type is safe to accept.
+  const unknownType = file.type === "" || file.type === "application/octet-stream";
+  if (!rule || (!typeOk && !unknownType)) {
+    return `Rejected: "${file.name}" must be a valid PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, TXT, MD, CSV, HTML, RTF, JPG, or PNG document.`;
   }
+  if (file.size <= 0) return `Rejected: "${file.name}" is empty.`;
   if (file.size > MAX_UPLOAD_BYTES) return "Rejected: File exceeds 15MB limit.";
   return null;
 }

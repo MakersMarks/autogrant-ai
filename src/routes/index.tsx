@@ -3,16 +3,30 @@ import React, { useCallback, useState, useEffect, useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ApplicationTracker } from "../components/ApplicationTracker";
 import { AuthModal } from "../components/AuthModal";
-import { deleteVaultDocument, processDocumentUpload } from "../lib/vault";
+import { deleteVaultFile } from "@/lib/vault-delete.functions";
+import { withTimeout } from "@/lib/async-timeout";
+import { VaultDeleteDialog } from "@/components/autogrant/VaultDeleteDialog";
+import { vaultDeleteNotes } from "@/lib/vault-delete-message";
 import {
   coreDocSlots,
   CUSTOM_DOC_SLOTS,
   Grant,
-  inferVaultSlotKey,
   resolveVaultSlotKey,
   sectorName,
+  validateVaultFile,
+  VAULT_FILE_ACCEPT,
   type UnifiedGrant,
 } from "../lib/grants";
+import {
+  DocumentIntakeDialog,
+  type DocumentIntakeRequest,
+} from "@/components/autogrant/DocumentIntakeDialog";
+import type { VaultUploadResult } from "@/lib/vault-intake";
+
+type PendingVaultIntake = DocumentIntakeRequest & {
+  id: string;
+  resolve: (result: VaultUploadResult) => void;
+};
 import { LiveGrantsFeed } from "@/components/autogrant/LiveGrantsFeed";
 import { linkedApplicationTitles } from "@/lib/application-links";
 import { recentlyAppliedGrants } from "@/lib/grants/applied";
@@ -41,6 +55,17 @@ import { RECORDED_AWARDED_LABEL, RECORDED_AWARDED_NOTE, recordedAwardedTotal } f
 import { evaluateAutopilotGate } from "@/lib/grants-gov/scoring";
 import { CopilotDrawer } from "@/components/autogrant/CopilotDrawer";
 import { Onboarding, US_STATE_OPTIONS, type ProfileInput } from "@/components/autogrant/Onboarding";
+import { SupportConsole } from "@/components/autogrant/SupportConsole";
+import { supportAccessReadiness } from "@/lib/support-access.functions";
+import {
+  normalizeSupportEmail,
+  parseSupportStatusRequest,
+  SUPPORT_ACCESS_SCOPE,
+  SUPPORT_EMAIL_METADATA_KEY,
+  SUPPORT_LAST_ACCESS_METADATA_KEY,
+  SUPPORT_STATUS_REQUEST_METADATA_KEY,
+  type SupportStatusRequest,
+} from "@/lib/support-access";
 import type { CopilotAction } from "@/lib/ai/ai.functions";
 
 export interface LinkedBusinessBankAccount {
@@ -147,6 +172,7 @@ function IndexComponent() {
     setStatusMessage("Funding goal saved.");
   };
   const [vaultDocs, setVaultDocs] = useState<VaultDocument[]>([]);
+  const [pendingIntake, setPendingIntake] = useState<PendingVaultIntake | null>(null);
   const [proposals, setProposals] = useState<ProposalDraft[]>([]);
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [cockpitView, setCockpitView] = useState<
@@ -167,6 +193,24 @@ function IndexComponent() {
   const [settingsFundingGoal, setSettingsFundingGoal] = useState("");
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [settingsSaving, setSettingsSaving] = useState(false);
+  const [supportEmail, setSupportEmail] = useState("");
+  const [supportEmailDraft, setSupportEmailDraft] = useState("");
+  const [supportSaving, setSupportSaving] = useState(false);
+  const [supportStatus, setSupportStatus] = useState<{
+    kind: "error" | "ok";
+    text: string;
+  } | null>(null);
+  const [supportReady, setSupportReady] = useState<boolean | null>(null);
+  const [supportUnavailableReason, setSupportUnavailableReason] = useState("");
+  const [supportStatusRequest, setSupportStatusRequest] = useState<SupportStatusRequest | null>(
+    null,
+  );
+  const [supportLastAccessAt, setSupportLastAccessAt] = useState("");
+  const [supportLastAccessBy, setSupportLastAccessBy] = useState("");
+  const [settlingSupportRequest, setSettlingSupportRequest] = useState(false);
+  const [showSupportConsole, setShowSupportConsole] = useState(false);
+  const checkSupportReadiness = useServerFn(supportAccessReadiness);
+  const deleteVaultFileFn = useServerFn(deleteVaultFile);
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
@@ -179,6 +223,7 @@ function IndexComponent() {
   const [gateProjectName, setGateProjectName] = useState("");
   const [savingGateProject, setSavingGateProject] = useState(false);
   const [deletingVaultId, setDeletingVaultId] = useState<string | null>(null);
+  const [pendingVaultDelete, setPendingVaultDelete] = useState<VaultDocument | null>(null);
   const intakePlace = useMemo(() => parseLocation(intake?.location), [intake?.location]);
   const profileMissingFields = intake
     ? [
@@ -454,6 +499,20 @@ function IndexComponent() {
     setSettingsName(authData.user?.user_metadata?.["name"] ?? "");
     setSettingsPhone(authData.user?.user_metadata?.["phone"] ?? "");
     setNotificationsEnabled(authData.user?.user_metadata?.["notification_opt_in"] === true);
+    const savedSupportEmail = authData.user?.user_metadata?.[SUPPORT_EMAIL_METADATA_KEY];
+    const normalizedSupportEmail =
+      typeof savedSupportEmail === "string" ? normalizeSupportEmail(savedSupportEmail) : "";
+    setSupportEmail(normalizedSupportEmail);
+    setSupportEmailDraft(normalizedSupportEmail);
+    setSupportStatusRequest(
+      parseSupportStatusRequest(
+        authData.user?.user_metadata?.[SUPPORT_STATUS_REQUEST_METADATA_KEY],
+      ),
+    );
+    const lastAccess = authData.user?.user_metadata?.[SUPPORT_LAST_ACCESS_METADATA_KEY];
+    setSupportLastAccessAt(typeof lastAccess === "string" ? lastAccess : "");
+    const lastAccessBy = authData.user?.user_metadata?.["support_last_access_by"];
+    setSupportLastAccessBy(typeof lastAccessBy === "string" ? lastAccessBy : "");
     setVaultDocs(
       (documents ?? []).map((d) => ({
         id: d.id,
@@ -492,44 +551,101 @@ function IndexComponent() {
     if (activeUserId) void reloadWorkspace();
   }, [activeUserId, reloadWorkspace]);
 
-  const uploadVaultFile = async (
+  useEffect(() => {
+    if (!activeUserId) {
+      setSupportReady(null);
+      setSupportUnavailableReason("");
+      return;
+    }
+    let cancelled = false;
+    void checkSupportReadiness()
+      .then((result) => {
+        if (cancelled) return;
+        setSupportReady(result.ready);
+        setSupportUnavailableReason(result.ready ? "" : (result.reason ?? ""));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSupportReady(false);
+        setSupportUnavailableReason("The support service could not be reached.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeUserId, checkSupportReadiness]);
+
+  const uploadVaultFile = (
     file: File,
     options: {
       categoryTag?: VaultDocument["categoryTag"];
       slotKey?: string;
-      autoCategorize?: boolean;
+      source?: DocumentIntakeRequest["source"];
     } = {},
-  ) => {
-    try {
-      setStatusMessage(`Uploading ${file.name} (Max 15MB)...`);
-      const categoryTag = options.autoCategorize
-        ? options.categoryTag
-        : (options.categoryTag ?? uploadCategory);
-      const slotKey = (options.slotKey ?? uploadSlotKey) || inferVaultSlotKey(file.name);
-      const doc = await processDocumentUpload(file, {
-        ...(categoryTag ? { categoryTag } : {}),
+  ): Promise<VaultUploadResult> => {
+    const validationError = validateVaultFile(file);
+    if (validationError) {
+      setStatusMessage(validationError);
+      return Promise.resolve({ ok: false, error: validationError });
+    }
+
+    // The Vault's selected type belongs to the Vault form only. Spark,
+    // autopilot, and other sources must be classified from the file itself so a
+    // previously selected type cannot force an unrelated attachment into a slot.
+    const vaultSource = (options.source ?? "vault") === "vault";
+    const requestedSlotKey = options.slotKey ?? (vaultSource ? uploadSlotKey : "");
+    const requestedSlot = requestedSlotKey
+      ? vaultSlotOptions.find((slot) => slot.key === requestedSlotKey)
+      : undefined;
+    const categoryTag =
+      options.categoryTag ?? (vaultSource && requestedSlotKey ? uploadCategory : undefined);
+
+    return new Promise<VaultUploadResult>((resolve) => {
+      setPendingIntake({
+        id: crypto.randomUUID(),
+        file,
+        source: options.source ?? "vault",
+        ...(requestedSlotKey
+          ? {
+              preferredSlotKey: requestedSlotKey,
+              preferredSlotName: requestedSlot?.name ?? requestedSlotKey,
+              lockSlot: true,
+            }
+          : {}),
+        ...(categoryTag ? { preferredCategoryTag: categoryTag } : {}),
         ...(selectedGrant?.id ? { grantId: selectedGrant.id } : {}),
-        ...(slotKey ? { slotKey } : {}),
+        resolve,
       });
-      setVaultDocs((prev) => [doc, ...prev]);
+    });
+  };
+
+  const finishVaultIntake = (result: VaultUploadResult) => {
+    const request = pendingIntake;
+    setPendingIntake(null);
+    request?.resolve(result);
+    const doc = result.doc;
+    if (result.ok && doc) {
+      setVaultDocs((prev) => [doc, ...prev.filter((item) => item.id !== doc.id)]);
       setUploadSlotKey("");
       setStatusMessage(
-        doc.metadataWarning
-          ? `${doc.metadataWarning} Saved: ${doc.name}`
-          : `Saved successfully: ${doc.name}${doc.slotKey ? ` (${doc.slotKey.replaceAll("_", " ")})` : ""}`,
+        `Saved ${doc.name} to your Vault${
+          result.analysis ? ` as ${result.analysis.documentType}` : ""
+        }.`,
       );
-      return true;
-    } catch (err) {
-      setStatusMessage(
-        `Upload error: ${err instanceof Error ? err.message : "Unknown upload error."}`,
-      );
-      return false;
+    } else if (result.error) {
+      setStatusMessage(result.error);
     }
   };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) await uploadVaultFile(file);
+    // Review one file at a time so each gets its own description, relevance
+    // decision and destination confirmation. A cancelled review stops the
+    // queue instead of opening the next file unexpectedly.
+    const files = Array.from(e.target.files ?? []);
     e.target.value = "";
+    for (const file of files) {
+      const result = await uploadVaultFile(file, { source: "vault" });
+      if (!result.ok && (result.reason === "cancelled" || result.reason === "save_timeout")) break;
+    }
   };
 
   const enableAutopilot = async () => {
@@ -657,6 +773,95 @@ function IndexComponent() {
     );
   };
 
+  const saveSupportAccess = async (nextEmail: string) => {
+    if (!userSession) {
+      setSupportStatus({ kind: "error", text: "Sign in to manage support access." });
+      return;
+    }
+    const normalized = normalizeSupportEmail(nextEmail);
+    if (normalized && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(normalized)) {
+      setSupportStatus({
+        kind: "error",
+        text: "Enter the support person's full sign-in email address.",
+      });
+      return;
+    }
+    setSupportSaving(true);
+    setSupportStatus(null);
+    try {
+      const metadataUpdate: Record<string, unknown> = {
+        [SUPPORT_EMAIL_METADATA_KEY]: normalized || null,
+      };
+      // A pending request belongs to the grant that created it. Revoking or
+      // replacing the grant must not leave that request actionable.
+      if (!normalized || normalized !== supportEmail) {
+        metadataUpdate[SUPPORT_STATUS_REQUEST_METADATA_KEY] = null;
+      }
+      const { data, error } = await supabase.auth.updateUser({ data: metadataUpdate });
+      if (error) {
+        setSupportStatus({
+          kind: "error",
+          text: `Support access could not be saved: ${error.message}`,
+        });
+        return;
+      }
+      if (data.user) {
+        setUserSession((current) => (current ? { ...current, user: data.user } : current));
+      }
+      setSupportEmail(normalized);
+      setSupportEmailDraft(normalized);
+      if (!normalized || normalized !== supportEmail) setSupportStatusRequest(null);
+      setSupportStatus({
+        kind: "ok",
+        text: normalized
+          ? `Support grant saved for ${normalized}. They must sign in with that exact email.`
+          : "Support access is off. No one can open your account through this support view.",
+      });
+    } catch (cause) {
+      setSupportStatus({
+        kind: "error",
+        text:
+          cause instanceof Error
+            ? `Support access could not be checked: ${cause.message}`
+            : "Support access could not be checked.",
+      });
+    } finally {
+      setSupportSaving(false);
+    }
+  };
+
+  const settleSupportStatusRequest = async (approve: boolean) => {
+    if (!supportStatusRequest || !userSession) return;
+    setSettlingSupportRequest(true);
+    try {
+      if (approve) {
+        await persistApplicationStatus({
+          data: {
+            applicationId: supportStatusRequest.applicationId,
+            status: supportStatusRequest.nextStatus,
+          },
+        });
+      }
+      const { error } = await supabase.auth.updateUser({
+        data: { [SUPPORT_STATUS_REQUEST_METADATA_KEY]: null },
+      });
+      if (error) throw new Error(`The request could not be cleared: ${error.message}`);
+      setSupportStatusRequest(null);
+      setStatusMessage(
+        approve
+          ? `Support request approved for "${supportStatusRequest.applicationName}".`
+          : "Support status request dismissed.",
+      );
+      void reloadWorkspace();
+    } catch (cause) {
+      setStatusMessage(
+        cause instanceof Error ? cause.message : "The support request could not be settled.",
+      );
+    } finally {
+      setSettlingSupportRequest(false);
+    }
+  };
+
   const savePassword = async () => {
     if (!userSession) {
       setShowAuth(true);
@@ -698,40 +903,26 @@ function IndexComponent() {
   };
 
   const deleteDocument = async (doc: VaultDocument) => {
-    if (!window.confirm(`Permanently delete "${doc.name}" from your Vault?`)) return;
     setDeletingVaultId(doc.id);
     try {
-      await deleteVaultDocument(doc);
+      const result = await withTimeout(
+        deleteVaultFileFn({ data: { documentId: doc.id } }),
+        20_000,
+        "The delete request timed out. Refresh the page to check whether the file was removed.",
+      );
       const remaining = vaultDocs.filter((item) => item.id !== doc.id);
       setVaultDocs(remaining);
       if (viewing?.id === doc.id) setViewing(null);
-      const remainingGate = evaluateAutopilotGate({
-        projectName: intake?.project_name ?? "",
-        evidence: remaining.map((item) => ({ slotKey: item.slotKey ?? "" })),
-      });
-      if (autopilot && !remainingGate.allowed && userSession) {
-        setAutopilot(false);
-        const { error } = await supabase
-          .from("profiles")
-          .update({ autopilot: false })
-          .eq("id", userSession.user.id);
-        if (error)
-          setStatusMessage(
-            `Document deleted, but Autopilot could not be locked in storage: ${error.message}`,
-          );
-        else
-          setStatusMessage(
-            `Deleted ${doc.name}. Autopilot is locked until you restore: ${remainingGate.missing.join(", ")}.`,
-          );
-      } else {
-        setStatusMessage(`Deleted ${doc.name} from your Vault.`);
-      }
+      if (result.autopilotLocked) setAutopilot(false);
+      const notes = vaultDeleteNotes(result);
+      setStatusMessage(`Deleted ${doc.name} from your Vault.${notes ? ` ${notes}` : ""}`);
     } catch (error) {
       setStatusMessage(
         `Could not delete ${doc.name}: ${error instanceof Error ? error.message : "Unknown error."}`,
       );
     } finally {
       setDeletingVaultId(null);
+      setPendingVaultDelete(null);
     }
   };
 
@@ -857,11 +1048,15 @@ function IndexComponent() {
                 <input
                   type="file"
                   className="sr-only"
-                  accept=".pdf,.docx,.txt,.csv,.jpg,.jpeg,.png,application/pdf,text/plain,text/csv,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  accept={VAULT_FILE_ACCEPT}
                   onChange={(event) => {
                     const file = event.target.files?.[0];
                     if (file)
-                      void uploadVaultFile(file, { categoryTag: "legal_tax", slotKey: "photo_id" });
+                      void uploadVaultFile(file, {
+                        categoryTag: "legal_tax",
+                        slotKey: "photo_id",
+                        source: "autopilot",
+                      });
                     event.target.value = "";
                   }}
                 />
@@ -873,10 +1068,10 @@ function IndexComponent() {
                 <input
                   type="file"
                   className="sr-only"
-                  accept=".pdf,.docx,.txt,.csv,.jpg,.jpeg,.png,application/pdf,text/plain,text/csv,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  accept={VAULT_FILE_ACCEPT}
                   onChange={(event) => {
                     const file = event.target.files?.[0];
-                    if (file) void uploadVaultFile(file);
+                    if (file) void uploadVaultFile(file, { source: "autopilot" });
                     event.target.value = "";
                   }}
                 />
@@ -966,6 +1161,16 @@ function IndexComponent() {
             }}
           />
         </div>
+      )}
+
+      {userSession && showQuestionnaire && !showAuth && !showSupportConsole && (
+        <button
+          type="button"
+          onClick={() => setShowSupportConsole(true)}
+          className="fixed bottom-4 right-4 z-[65] rounded-full border border-cyan-700 bg-slate-900/95 px-4 py-2 text-xs font-bold text-cyan-200 shadow-lg hover:bg-cyan-950"
+        >
+          Client support access
+        </button>
       )}
 
       {/* Header & Workspace Bar */}
@@ -1471,7 +1676,8 @@ function IndexComponent() {
                 <div>
                   <h2 className="text-base font-bold">Evidence Vault</h2>
                   <p className="text-xs text-slate-400">
-                    Upload and categorize supporting documents.
+                    Upload and categorize supporting documents. Every file is read, checked for
+                    business or grant relevance, and saved only after you confirm.
                   </p>
                 </div>
                 <span className="text-[10px] font-mono text-blue-300">
@@ -1525,8 +1731,9 @@ function IndexComponent() {
                 Upload file
                 <input
                   type="file"
+                  multiple
                   aria-label="Upload evidence"
-                  accept=".pdf,.docx,.txt,.csv,.jpg,.jpeg,.png,application/pdf,text/plain,text/csv,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  accept={VAULT_FILE_ACCEPT}
                   onChange={handleFileUpload}
                   className="mt-1 block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white"
                 />
@@ -1562,7 +1769,7 @@ function IndexComponent() {
                         type="button"
                         aria-label={`Delete ${doc.name}`}
                         disabled={deletingVaultId === doc.id}
-                        onClick={() => void deleteDocument(doc)}
+                        onClick={() => setPendingVaultDelete(doc)}
                         className="shrink-0 rounded border border-red-900 px-2 py-1 text-[10px] text-red-300 hover:bg-red-950 disabled:opacity-50"
                       >
                         {deletingVaultId === doc.id ? "Deleting…" : "Delete"}
@@ -1931,6 +2138,158 @@ function IndexComponent() {
               </Button>
               {!userSession && <p className="text-xs text-amber-600">Sign in to save settings.</p>}
             </form>
+
+            <section className="max-w-2xl space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-4">
+              <div>
+                <h3 className="text-sm font-bold">Tech support access</h3>
+                <p className="mt-1 text-xs text-slate-400">{SUPPORT_ACCESS_SCOPE}</p>
+              </div>
+              <form
+                className="space-y-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void saveSupportAccess(supportEmailDraft);
+                }}
+              >
+                <label className="block space-y-1 text-xs">
+                  <span>Support person&apos;s sign-in email</span>
+                  <input
+                    type="email"
+                    aria-label="Support person email"
+                    value={supportEmailDraft}
+                    onChange={(event) => setSupportEmailDraft(event.target.value)}
+                    maxLength={254}
+                    placeholder="support@yourcompany.com"
+                    className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                  />
+                </label>
+                <p className="text-[11px] text-slate-400">
+                  They must use this exact email on their own AutoGrant account. If they do not have
+                  one yet, ask them to create it before using this grant. Granting access does not
+                  give them your password or let them see your Vault documents.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={supportSaving || !userSession}
+                    className="rounded bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50"
+                  >
+                    {supportSaving ? "Saving…" : supportEmail ? "Update access" : "Grant access"}
+                  </button>
+                  {supportEmail && (
+                    <button
+                      type="button"
+                      disabled={supportSaving}
+                      onClick={() => void saveSupportAccess("")}
+                      className="rounded border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      Revoke access
+                    </button>
+                  )}
+                </div>
+              </form>
+              <p className="rounded border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs text-slate-300">
+                {supportEmail ? (
+                  <>
+                    <span
+                      className={`font-semibold ${supportReady === false ? "text-amber-300" : "text-emerald-300"}`}
+                    >
+                      {supportReady === false
+                        ? "Grant saved (support service unavailable)"
+                        : "Grant saved"}
+                    </span>{" "}
+                    for <span className="font-mono">{supportEmail}</span>
+                  </>
+                ) : (
+                  "No one currently has support access to this account."
+                )}
+              </p>
+              {supportEmail && supportReady === false && (
+                <p
+                  role="alert"
+                  className="rounded border border-amber-800 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
+                >
+                  The support service is not available on this deployment yet.{" "}
+                  {supportUnavailableReason || "Ask an administrator to configure it."}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {supportLastAccessAt ? (
+                  <p className="text-[11px] text-slate-400">
+                    Last support access: {new Date(supportLastAccessAt).toLocaleString()}
+                    {supportLastAccessBy ? ` by ${supportLastAccessBy}` : ""}.
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  onClick={() => void reloadWorkspace()}
+                  className="rounded border border-slate-700 px-2 py-1 text-[10px] font-semibold text-slate-300 hover:bg-slate-800"
+                >
+                  Refresh support requests
+                </button>
+              </div>
+              {supportStatusRequest && (
+                <div className="space-y-2 rounded border border-amber-800 bg-amber-950/20 p-3">
+                  <p className="text-xs text-amber-100">
+                    Support requested a status change for{" "}
+                    <span className="font-semibold">{supportStatusRequest.applicationName}</span> to{" "}
+                    <span className="capitalize">
+                      {supportStatusRequest.nextStatus.replace(/_/g, " ")}
+                    </span>
+                    . Nothing changes until you approve it.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={settlingSupportRequest}
+                      onClick={() => void settleSupportStatusRequest(true)}
+                      className="rounded bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-50"
+                    >
+                      {settlingSupportRequest ? "Saving…" : "Approve status change"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={settlingSupportRequest}
+                      onClick={() => void settleSupportStatusRequest(false)}
+                      className="rounded border border-slate-600 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-amber-200/70">
+                    The request was sent by {supportStatusRequest.requestedBy} on{" "}
+                    {new Date(supportStatusRequest.requestedAt).toLocaleString()}. Approval still
+                    follows the application&apos;s normal status rules.
+                  </p>
+                </div>
+              )}
+              {supportStatus && (
+                <p
+                  role={supportStatus.kind === "error" ? "alert" : "status"}
+                  className={`rounded border px-3 py-2 text-xs ${supportStatus.kind === "error" ? "border-red-800 text-red-300" : "border-emerald-800 text-emerald-300"}`}
+                >
+                  {supportStatus.text}
+                </p>
+              )}
+              <div className="border-t border-slate-800 pt-4">
+                <h4 className="text-sm font-bold">Helping a client?</h4>
+                <p className="mt-1 text-xs text-slate-400">
+                  Open the non-Vault parts of a client&apos;s account with their permission. You
+                  will need the client&apos;s sign-in email and an active grant from them.
+                </p>
+                <button
+                  type="button"
+                  disabled={!userSession}
+                  onClick={() => setShowSupportConsole(true)}
+                  className="mt-3 rounded border border-cyan-700 bg-cyan-950/40 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-900/50 disabled:opacity-50"
+                >
+                  Open support view
+                </button>
+              </div>
+            </section>
+
             <form
               className="max-w-2xl space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-4"
               onSubmit={(event) => {
@@ -1986,6 +2345,14 @@ function IndexComponent() {
             </form>
           </section>
 
+          {pendingVaultDelete && (
+            <VaultDeleteDialog
+              fileName={pendingVaultDelete.name}
+              deleting={deletingVaultId === pendingVaultDelete.id}
+              onCancel={() => setPendingVaultDelete(null)}
+              onConfirm={() => void deleteDocument(pendingVaultDelete)}
+            />
+          )}
           <DocumentViewer
             doc={viewing}
             onClose={() => setViewing(null)}
@@ -2006,6 +2373,14 @@ function IndexComponent() {
           />
         </div>
       </main>
+      {showSupportConsole && <SupportConsole onClose={() => setShowSupportConsole(false)} />}
+      {pendingIntake && (
+        <DocumentIntakeDialog
+          key={pendingIntake.id}
+          request={pendingIntake}
+          onClose={finishVaultIntake}
+        />
+      )}
       {selectedGrant && (
         <ProposalStudio
           grant={selectedGrant}
@@ -2046,19 +2421,7 @@ function IndexComponent() {
         activePage={cockpitView}
         activeGrant={selectedGrant ?? undefined}
         initialQuestion={copilotQuestion}
-        onUploadFile={(file) => {
-          const name = file.name.toLowerCase();
-          const options = /photo.?id|passport|driver.?license/.test(name)
-            ? { categoryTag: "legal_tax" as const, slotKey: "photo_id" }
-            : /permit|license|inspection/.test(name)
-              ? { categoryTag: "license_permit" as const, slotKey: "license_permit" }
-              : /quote|vendor|estimate/.test(name)
-                ? { categoryTag: "vendor_quote" as const, slotKey: "vendor_quote" }
-                : /financial|statement|tax|balance/.test(name)
-                  ? { categoryTag: "financial" as const, slotKey: "financial" }
-                  : { slotKey: `chat-upload-${crypto.randomUUID()}`, autoCategorize: true };
-          return uploadVaultFile(file, options);
-        }}
+        onUploadFile={(file) => uploadVaultFile(file, { source: "spark" })}
         onReplyComplete={() => void reloadWorkspace()}
         onActionComplete={(action: Exclude<CopilotAction, { type: "none" }>) => {
           if (action.type === "search_grants" || action.type === "analyze_guidelines")
