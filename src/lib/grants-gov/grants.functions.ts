@@ -307,7 +307,7 @@ type SiteGrantSearch = {
 const registryGrants = [...stateRegistry, ...localRegistry, ...corporateRegistry];
 
 const NO_KEYWORD_MATCH_NOTE =
-  "No program in these directories mentions those words; these match the applicant's location and stage, not the keyword.";
+  "No program mentions those words; these match the applicant's location and stage instead.";
 
 function siteGrantSearchText(grant: UnifiedGrant): string {
   return [
