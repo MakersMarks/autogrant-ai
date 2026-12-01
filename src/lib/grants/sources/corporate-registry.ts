@@ -428,7 +428,6 @@ export const corporateRegistry: UnifiedGrant[] = [
     summaryText:
       "$3,500 Galaxy Grant from Hidden Star, a nonprofit that has awarded more than $420,000 to women and minority founders since 2016; free, no-essay application open to idea-stage founders, with the current round closing January 31, 2027 and winners announced the following week.",
     sourceSolicitationUrl: "https://galaxyofstars.org/",
-    publicWinnerHistoryUrl: "https://galaxyofstars.org/",
   },
   {
     id: "herrise-microgrant",

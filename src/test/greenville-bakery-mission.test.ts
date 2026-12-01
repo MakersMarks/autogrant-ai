@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { searchSiteGrantListings } from "@/lib/grants-gov/grants.functions";
 import {
@@ -24,6 +24,23 @@ const feedInput = {
   entityType: "LLC",
   includeFederal: false,
 };
+
+const PRE_LAUNCH_PROGRAMS = [
+  "women-founders-grant",
+  "galaxy-grant-women-minority",
+  "herrise-microgrant",
+];
+
+// Registry open/closed status is date-filtered, so the catalog tests run on the
+// review date instead of breaking when a funder's deadline passes.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const scoringProfile = {
   projectName: "Sweet Carolina Bakery",
@@ -162,14 +179,8 @@ describe("mission: the business facts decide her eligibility", () => {
 });
 
 describe("mission: programs a pre-launch bakery can enter now", () => {
-  const preLaunchPrograms = [
-    "women-founders-grant",
-    "galaxy-grant-women-minority",
-    "herrise-microgrant",
-  ];
-
   it("scores each newly catalogued program as eligible for her", () => {
-    for (const id of preLaunchPrograms) {
+    for (const id of PRE_LAUNCH_PROGRAMS) {
       const grant = corporateRegistry.find((entry) => entry.id === id);
       if (!grant) throw new Error(`Missing pre-launch program: ${id}`);
       const result = scoreGrantOpportunity({
@@ -181,30 +192,38 @@ describe("mission: programs a pre-launch bakery can enter now", () => {
     }
   });
 
-  it("surfaces her open national programs in the feed search", async () => {
-    const ids = new Set(
-      (await searchSiteGrantListings(feedInput)).map((grant) => String(grant.id)),
-    );
-
-    for (const id of [
-      "amber-grant-for-women",
-      "verizon-digital-ready-grant",
-      ...preLaunchPrograms,
-    ]) {
-      expect(ids.has(id), id).toBe(true);
+  it("keeps a women- and minority-only program away from an outside applicant", () => {
+    for (const id of PRE_LAUNCH_PROGRAMS) {
+      const grant = corporateRegistry.find((entry) => entry.id === id);
+      if (!grant) throw new Error(`Missing pre-launch program: ${id}`);
+      const result = scoreGrantOpportunity({
+        opportunity: scoringInputFromUnifiedGrant(grant),
+        profile: { ...scoringProfile, demographics: [] },
+        evidence: [],
+      });
+      expect(result.eligible, id).toBe(false);
     }
   });
 });
 
 describe("mission: Greenville bakery founder seeking $50k", () => {
-  it("puts her Greenville and South Carolina programs in the results", async () => {
-    const ids = (await searchSiteGrantListings(feedInput)).map((grant) => String(grant.id));
+  it("puts her Greenville, South Carolina and pre-launch programs in the results", async () => {
+    const results = await searchSiteGrantListings(feedInput);
+    const ids = results.map((grant) => String(grant.id));
+    const byId = new Map(results.map((grant) => [String(grant.id), grant]));
 
     expect(ids).toEqual(
-      expect.arrayContaining(["sc-greenville-opportunity-microenterprise", "sc-acre-curriculum"]),
+      expect.arrayContaining([
+        "sc-greenville-opportunity-microenterprise",
+        "sc-acre-curriculum",
+        "amber-grant-for-women",
+        "verizon-digital-ready-grant",
+        ...PRE_LAUNCH_PROGRAMS,
+      ]),
     );
-    expect(ids.some((id) => id.includes("amber-grant"))).toBe(true);
-    expect(ids.some((id) => id.includes("verizon"))).toBe(true);
+    for (const id of PRE_LAUNCH_PROGRAMS) {
+      expect(byId.get(id)?.directoryOnly, id).toBe(false);
+    }
   });
 
   it("keeps between-cycle directory entries behind the actionable programs", async () => {
