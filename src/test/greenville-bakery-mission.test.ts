@@ -242,6 +242,11 @@ describe("mission: Greenville bakery founder seeking $50k", () => {
     expect(expired.status).toBe("closed");
   });
 
+  it("does not call a dateless program closed", async () => {
+    expect((await getSiteGrantDetails("tn-taep")).status).toBe("unknown");
+    expect((await getSiteGrantDetails("bob-woodruff-venture")).status).toBe("rolling");
+  });
+
   it("keeps between-cycle directory entries behind the actionable programs", async () => {
     const results = await searchSiteGrantListings(feedInput);
     const directoryFlags = results.map((grant) => grant.directoryOnly === true);

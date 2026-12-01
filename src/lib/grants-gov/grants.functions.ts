@@ -485,19 +485,18 @@ function rankSiteGrantListings<T extends { directoryOnly: boolean }>(grants: T[]
 export async function getSiteGrantDetails(grantId: string) {
   const listed = registryGrants.find((grant) => grant.id === grantId);
   if (listed) {
+    // A program is closed only with evidence: a stored closed/archived status or a
+    // closeDate that has passed. An undated record stays unknown rather than
+    // claiming a closure nobody stated.
+    const staleOpen = Boolean(listed.closeDate) && !isUnifiedGrantOpen(listed);
     return {
       id: listed.id,
       title: listed.title,
       funder: listed.funderName,
       directoryOnly: listed.directoryOnly === true,
-      // Derive the open state from the date filter, so a program whose closeDate
-      // has passed never reports itself as open in its own detail view.
-      status: listed.directoryOnly
-        ? (listed.status ?? "unknown")
-        : isUnifiedGrantOpen(listed)
-          ? listed.isRolling
-            ? "rolling"
-            : "open"
+      status:
+        listed.directoryOnly || !staleOpen
+          ? (listed.status ?? (listed.isRolling ? "rolling" : "unknown"))
           : "closed",
       awardFloor: listed.awardFloor || null,
       awardCeiling: listed.awardCeiling || null,
