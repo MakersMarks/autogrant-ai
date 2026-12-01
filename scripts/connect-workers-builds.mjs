@@ -293,15 +293,8 @@ export function configurationChanges(existing, desired) {
       changes.push({ section, label, current, next });
     }
   }
-  const previewsEnabled = existing?.previews_enabled === true;
-  if (previewsEnabled !== desired.previews_enabled) {
-    changes.push({
-      section: "previews_enabled",
-      label: "Preview builds",
-      current: previewsEnabled ? "on" : "off",
-      next: desired.previews_enabled ? "on" : "off",
-    });
-  }
+  // Preview builds are set only when the connection is created. Leaving them out
+  // here means a later run never turns off previews enabled in the dashboard.
   const existingVariables = existing?.production_settings?.environment_variables ?? {};
   const desiredVariables = desired.production_settings.environment_variables ?? {};
   for (const [name, variable] of Object.entries(desiredVariables)) {
@@ -337,7 +330,6 @@ function buildPatch(changes, desired) {
     settings.environment_variables = desired.production_settings.environment_variables;
   }
   if (Object.keys(settings).length > 0) patch.production_settings = settings;
-  if (sections.has("previews_enabled")) patch.previews_enabled = desired.previews_enabled;
   return patch;
 }
 
@@ -372,7 +364,6 @@ function printSummary({ accountId, tag, variableNames }) {
         : "none (the build will show the configuration page)"
     }`,
   );
-  console.log("  previews   off");
 }
 
 function printChanges(changes) {
@@ -389,7 +380,8 @@ function printChanges(changes) {
 function printNextSteps({ variablesConfigured }) {
   console.log("");
   console.log("Next:");
-  console.log(`  Push any commit to ${BRANCH} to start a build.`);
+  console.log(`  Push any commit to ${BRANCH} to start a build. With nothing to push:`);
+  console.log("    git commit --allow-empty -m 'Trigger Workers build' && git push");
   if (!variablesConfigured) {
     console.log("  Then add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to .env.local,");
     console.log("  re-run `npm run connect:builds`, and push again: the current build will");
