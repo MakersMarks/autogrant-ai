@@ -96,13 +96,11 @@ A build can be green and still never reach the site. Workers Builds overrides th
 
 AI calls additionally need `SUPABASE_SERVICE_ROLE_KEY` and one gateway key: `OPENROUTER_API_KEY` (recommended off Lovable) or `LOVABLE_API_KEY`. Through OpenRouter, proposal drafting and scanned-document transcription default to `anthropic/claude-sonnet-5.5` (strongest long-form writing and image understanding) and the tool-calling copilot defaults to `openai/gpt-5.6-terra` (reliable multi-step tool use); override either with `AI_DRAFT_MODEL` / `AI_COPILOT_MODEL`. `LOVABLE_API_KEY` is issued by Lovable and is not available on other hosts, so a Cloudflare deployment needs `OPENROUTER_API_KEY` for AI features. SAM.gov status checks need `SAM_GOV_API_KEY`. Set these as Worker secrets (`bun x wrangler secret put <NAME>`) or in the Cloudflare dashboard; GitHub Actions repository secrets are separate and do not configure the Worker. Allowlist the deployed origin in Supabase under Authentication → URL Configuration so confirmation, reset and OAuth links return to the Worker.
 
-#### Keep the dashboard and `wrangler.jsonc` in step
+#### Keep dashboard variables in step with `wrangler.jsonc`
 
-Workers Builds compares the Worker's dashboard settings with `wrangler.jsonc` on every build and, when they differ, warns _Update wrangler.jsonc in your repo to keep settings consistent_ and offers a pull request carrying the configuration it detected. The warning does not fail a build, and `keep_vars: true` does not silence it — it clears when the file and the Worker actually agree, either by changing the dashboard setting or by merging that pull request.
+Workers Builds warns _Update wrangler.jsonc in your repo to keep settings consistent_ when the Worker in the dashboard and the file do not agree, and offers a pull request that reconciles them. The warning does not fail a build, and `keep_vars: true` does not silence it: the two have to agree, by changing the dashboard setting, by pasting the snippet the dashboard generates for it, or by merging that pull request after reading its diff.
 
-`keep_vars: true` exists because this project keeps its runtime values in the dashboard (step 4) instead of the repository. `wrangler deploy` otherwise deletes every variable the file does not declare before applying its own, so the next deploy would remove `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` and sign-in, the grants feed and the Vault would fail while the page still loaded. Secrets survive a deployment either way.
-
-If that pull request appears, read the whole diff before merging. It edits configuration files, and it must not change `name`, `main`, `assets` or `no_bundle`, which are what make the deploy target Nitro's build output.
+`keep_vars: true` exists because this project keeps its runtime values in the dashboard (step 4) instead of the repository. `wrangler deploy` otherwise deletes every variable the file does not declare before applying its own, so the next deploy would remove `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` and sign-in, the grants feed and the Vault would fail while the page still loaded. Secrets survive a deployment either way; bindings added only in the dashboard do not.
 
 #### Check whether the deploy is current
 
