@@ -63,10 +63,33 @@ bun run deploy:cloudflare
 
 The Worker is named `makersmarks-autogrant-ai`; the current deployment is <https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev>. `wrangler.jsonc` at the repository root is the deploy target (its `name` must stay `makersmarks-autogrant-ai`), and Cloudflare Workers Builds uses it with build command `npm run build`, preview command `npx wrangler preview`, and deploy command `npx wrangler deploy`.
 
-Configure the deployment in three places:
+#### Point Workers Builds at the right Worker
 
-1. **Workers Builds target:** point the project at `makersmarks-autogrant-ai`. A build connected to a separate service such as `autogrant-ai` deploys successfully, then serves an app with no Supabase configuration.
-2. **Build variables** (Workers Builds → Settings → Build variables): `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Without them the Worker serves the "This deployment is missing its Supabase configuration" error page, even though the build is green. Sign-in, the grants feed, the tracker and the Vault use these public values.
-3. **Runtime values** (Worker secrets): `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, which authenticated server functions read. Both are public values, not credentials.
+A build can be green and still never reach the site. Workers Builds overrides the `name` in `wrangler.jsonc` with the Worker it is connected to (`WRANGLER_CI_OVERRIDE_NAME`), so a project attached to `autogrant-ai` deploys there successfully while `makersmarks-autogrant-ai` keeps serving its last manual deploy. The account is `8fed817453daae3ad2928081e16d01ce`.
+
+1. **Disconnect the wrong Worker.** Open <https://dash.cloudflare.com/8fed817453daae3ad2928081e16d01ce/workers-and-pages>, select `autogrant-ai`, then **Settings → Builds → Disconnect**. Otherwise every push keeps deploying a second, unconfigured copy.
+2. **Connect the right Worker.** Select `makersmarks-autogrant-ai`, then **Settings → Builds → Connect**, and choose GitHub → `MakersMarks/autogrant-ai`, production branch `main`, root directory `/`. Set build command `npm run build`, deploy command `npx wrangler deploy`, and preview command `npx wrangler preview` (used only when preview builds are enabled).
+3. **Build variables** (**Settings → Builds → Build variables and secrets**), before the first production build:
+   - `VITE_SUPABASE_URL` = `https://amcuaoihfwtffvyjrbuu.supabase.co`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY` = the project's publishable key (`sb_publishable_…`, from Supabase → Project Settings → API keys)
+
+   Both are public values that get inlined into the browser bundle; a build without them serves the "This deployment is missing its Supabase configuration" page. Marking the key secret only hides it in the dashboard.
+4. **Runtime values** (**Settings → Variables & Secrets** on the same Worker): `SUPABASE_URL` (the same URL) and `SUPABASE_PUBLISHABLE_KEY` (the same key). Authenticated server functions read these, so sign-in, the grants feed, the tracker and the Vault fail without them even though the page loads.
+5. **Build with the variables.** Saved settings apply to the next build, so trigger one now: push any commit to `main`, or open **Deployments** and retry the latest build if one already ran without them.
+6. **Verify.** That build shows Build and Deploy succeeded, <https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev> loads the app instead of the configuration error, and `npm run check:deploy` reports `Current`. Put both `VITE_SUPABASE_*` values in `.env.local` first — the same two values you set in step 3 — as the check section explains.
 
 AI calls additionally need `SUPABASE_SERVICE_ROLE_KEY` and one gateway key: `OPENROUTER_API_KEY` (recommended off Lovable) or `LOVABLE_API_KEY`. Through OpenRouter, proposal drafting and scanned-document transcription default to `anthropic/claude-sonnet-5.5` (strongest long-form writing and image understanding) and the tool-calling copilot defaults to `openai/gpt-5.6-terra` (reliable multi-step tool use); override either with `AI_DRAFT_MODEL` / `AI_COPILOT_MODEL`. `LOVABLE_API_KEY` is issued by Lovable and is not available on other hosts, so a Cloudflare deployment needs `OPENROUTER_API_KEY` for AI features. SAM.gov status checks need `SAM_GOV_API_KEY`. Set these as Worker secrets (`bun x wrangler secret put <NAME>`) or in the Cloudflare dashboard; GitHub Actions repository secrets are separate and do not configure the Worker. Allowlist the deployed origin in Supabase under Authentication → URL Configuration so confirmation, reset and OAuth links return to the Worker.
+
+#### Check whether the deploy is current
+
+`npm run check:deploy` runs the same `npm run build` Workers Builds runs, then compares the hashed asset filenames the live page requests with the files that build produced. Vite derives each hash from the file's contents, so matching names mean the deployed browser bundle came from this source and these build variables; a mismatch means the live site is an older build. It also requests every asset the page names and fails if one is missing, so HTML that is ahead of its files does not pass. It builds this checkout, so uncommitted or unpushed work is what gets compared, and the output labels it.
+
+Asset names describe the client build only. A server-only change, such as `src/server.ts` or a `*.server.ts` module, does not alter them, so a fully current client can sit on an older Worker; deploy before relying on server-side behaviour.
+
+```sh
+npm run check:deploy                 # build, then compare with the deployed Worker
+npm run check:deploy -- --no-build   # compare the existing .output
+npm run check:deploy -- --url https://autogrant-ai.jeremiahdaniels95.workers.dev
+```
+
+It exits 0 when current, 1 when stale, and 2 when it cannot compare (missing build variables, unreachable site, no assets) or when the live bundle has no Supabase configuration. It needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the environment or `.env.local` because a build without them hashes differently, and it says so rather than reporting a false stale. It also warns when the live bundle contains no Supabase configuration — how a deploy built without the build variables shows up.

@@ -21,3 +21,6 @@ bun run build
 # same config Cloudflare Workers Builds reads, so manual and CI deploys target the
 # same Worker. Keep it there.
 bun x wrangler deploy
+
+# Confirm the live site serves this build (exit 0) rather than an older one (exit 1).
+node scripts/check-deploy-current.mjs --no-build
