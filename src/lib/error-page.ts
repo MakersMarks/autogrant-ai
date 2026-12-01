@@ -1,9 +1,43 @@
-export function renderErrorPage(): string {
+export type LoadErrorCopy = { title: string; message: string };
+
+const GENERIC_ERROR: LoadErrorCopy = {
+  title: "This page didn't load",
+  message: "Something went wrong on our end. You can try refreshing or head back home.",
+};
+
+// A deployment without its public Supabase values cannot sign anyone in or read
+// saved data. Say so: the generic "something went wrong" copy sends whoever
+// deployed it looking for a code bug instead of the missing build variables.
+const MISSING_CONFIG: LoadErrorCopy = {
+  title: "This deployment is missing its Supabase configuration",
+  message:
+    "Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY as build variables and SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY as Worker variables, then redeploy. Until then, sign-in and saved data are unavailable.",
+};
+
+function errorMessage(error: unknown): string {
+  if (typeof error === "string") return error;
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    return typeof message === "string" ? message : "";
+  }
+  return "";
+}
+
+/** The copy a load failure should show. Only these fixed strings ever reach the page. */
+export function describeLoadError(error: unknown): LoadErrorCopy {
+  return /Missing Supabase environment variable/i.test(errorMessage(error))
+    ? MISSING_CONFIG
+    : GENERIC_ERROR;
+}
+
+export function renderErrorPage(error?: unknown): string {
+  const copy = describeLoadError(error);
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>This page didn't load</title>
+    <title>${copy.title}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <style>
       body { font: 15px/1.5 system-ui, -apple-system, sans-serif; background: #fafafa; color: #111; display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
@@ -18,8 +52,8 @@ export function renderErrorPage(): string {
   </head>
   <body>
     <div class="card">
-      <h1>This page didn't load</h1>
-      <p>Something went wrong on our end. You can try refreshing or head back home.</p>
+      <h1>${copy.title}</h1>
+      <p>${copy.message}</p>
       <div class="actions">
         <button class="primary" onclick="location.reload()">Try again</button>
         <a class="secondary" href="/">Go home</a>
