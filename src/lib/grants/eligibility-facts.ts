@@ -79,17 +79,6 @@ export function eligibilityFactUpdate(facts: EligibilityFacts): {
   };
 }
 
-export function hasEligibilityFacts(facts: EligibilityFacts): boolean {
-  // The database defaults the numeric columns to 0, which is indistinguishable
-  // from an unanswered field, so only a positive value counts as reported.
-  return (
-    (facts.employeeCount ?? 0) > 0 ||
-    (facts.monthsInBusiness ?? 0) > 0 ||
-    (facts.annualRevenue ?? 0) > 0 ||
-    facts.incomeBand !== ""
-  );
-}
-
 /** A saved 0 from a column default is not an answer; the form shows it as blank. */
 export function answeredEligibilityFacts(facts: EligibilityFacts): EligibilityFacts {
   return {
@@ -99,6 +88,16 @@ export function answeredEligibilityFacts(facts: EligibilityFacts): EligibilityFa
     annualRevenue: facts.annualRevenue && facts.annualRevenue > 0 ? facts.annualRevenue : null,
     incomeBand: facts.incomeBand,
   };
+}
+
+export function hasEligibilityFacts(facts: EligibilityFacts): boolean {
+  const answered = answeredEligibilityFacts(facts);
+  return (
+    answered.employeeCount !== null ||
+    answered.monthsInBusiness !== null ||
+    answered.annualRevenue !== null ||
+    answered.incomeBand !== ""
+  );
 }
 
 export function incomeBandLabel(band: IncomeBand): string {

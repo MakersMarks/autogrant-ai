@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_FIT_SCORE,
   evaluateAutopilotGate,
   scoreGrantOpportunity,
   scoringInputFromUnifiedGrant,
@@ -365,7 +366,9 @@ describe("grant eligibility and competition scoring", () => {
     });
 
     expect(result.lowCompetitionScore).toBe(40);
-    expect(result.personalLowCompetitionScore).toBe(34);
+    expect(result.personalLowCompetitionScore).toBe(
+      Math.round((40 * result.fitScore) / MAX_FIT_SCORE),
+    );
     expect(result.competitionDataStatus).toBe("mixed");
     expect(result.historicalAwardRatePct).toBe(10);
     expect(result.lowCompetitionTier).toBe("Moderate");

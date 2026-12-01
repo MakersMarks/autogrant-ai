@@ -14,6 +14,9 @@ import {
   type LiveGrant,
 } from "@/lib/grants-gov/rules";
 
+/** The five fit pillars add up to this, and the UI shows it as the denominator. */
+export const MAX_FIT_SCORE = 55;
+
 export type GrantScoringProfile = {
   projectName: string;
   entityType: string;
@@ -812,7 +815,7 @@ export function scoreGrantOpportunity(input: {
       : null;
   const personalLowCompetitionScore =
     eligible && lowCompetitionScore !== null
-      ? Math.round((lowCompetitionScore * fitScore) / 50)
+      ? Math.min(100, Math.round((lowCompetitionScore * fitScore) / MAX_FIT_SCORE))
       : null;
   const awardRate = competitionComponents.find((component) => component.id === "award_rate");
   const historicalAwardRatePct = eligible && awardRate ? awardRate.score : null;

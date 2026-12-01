@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { searchSiteGrantListings } from "@/lib/grants-gov/grants.functions";
-import { scoreGrantOpportunity, scoringInputFromUnifiedGrant } from "@/lib/grants-gov/scoring";
+import {
+  MAX_FIT_SCORE,
+  scoreGrantOpportunity,
+  scoringInputFromUnifiedGrant,
+} from "@/lib/grants-gov/scoring";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 
 /**
@@ -104,6 +108,26 @@ describe("mission: the business facts decide her eligibility", () => {
 
     expect(result.eligible).toBe(true);
     expect(result.eligibilityReasons.join(" ")).not.toMatch(/reports 0 employees/);
+  });
+
+  it("scales the profile-adjusted competition signal to the same maximum as fit", () => {
+    const result = scoreGrantOpportunity({
+      opportunity: opportunity(),
+      profile: {
+        ...scoringProfile,
+        lifecycleStage: "Established business, 3 years",
+        monthsInBusiness: 36,
+        annualRevenue: 85000,
+        employeeCount: 3,
+        incomeBand: "lmi",
+      },
+      evidence: [],
+    });
+
+    expect(result.fitScore).toBeLessThanOrEqual(MAX_FIT_SCORE);
+    expect(result.personalLowCompetitionScore).toBe(
+      Math.round(((result.lowCompetitionScore ?? 0) * result.fitScore) / MAX_FIT_SCORE),
+    );
   });
 
   it("asks her to confirm team size when the cap is stated and the count is unknown", () => {

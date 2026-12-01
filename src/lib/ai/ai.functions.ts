@@ -6,6 +6,7 @@ import { AUTOGRANT_PROJECT_MEMORY } from "./project-memory";
 import { sectorName } from "@/lib/grants";
 import { defaultSearchAwardCeiling } from "@/lib/grants/feed-policy";
 import {
+  answeredEligibilityFacts,
   eligibilityFactUpdate,
   eligibilityFactsFromProfile,
   hasEligibilityFacts,
@@ -699,11 +700,9 @@ export const copilotChat = createServerFn({ method: "POST" })
       }),
     };
 
-    // A database default of 0 is indistinguishable from an unanswered field, so
-    // only a positive value is reported as something the applicant stated.
-    const statedFact = (value: number | null) =>
-      value !== null && value > 0 ? value : "Not stated";
     const profileFacts = eligibilityFactsFromProfile(profile);
+    // A database default of 0 is indistinguishable from an unanswered field.
+    const reportedFacts = answeredEligibilityFacts(profileFacts);
     const profileSummary = profile
       ? [
           `Project: ${profile.project_name || "Not stated"}`,
@@ -715,14 +714,14 @@ export const copilotChat = createServerFn({ method: "POST" })
           `Funding purpose: ${profile.funding_purpose || "Not stated"}`,
           ...(hasEligibilityFacts(profileFacts)
             ? [
-                `Employees (self-reported): ${statedFact(profileFacts.employeeCount)}`,
-                `Months in business (self-reported): ${statedFact(profileFacts.monthsInBusiness)}`,
+                `Employees (self-reported): ${reportedFacts.employeeCount ?? "Not stated"}`,
+                `Months in business (self-reported): ${reportedFacts.monthsInBusiness ?? "Not stated"}`,
                 `Annual revenue (self-reported): ${
-                  statedFact(profileFacts.annualRevenue) === "Not stated"
+                  reportedFacts.annualRevenue === null
                     ? "Not stated"
-                    : `$${profileFacts.annualRevenue?.toLocaleString("en-US")}`
+                    : `$${reportedFacts.annualRevenue.toLocaleString("en-US")}`
                 }`,
-                `Income band (self-reported): ${incomeBandLabel(profileFacts.incomeBand)}`,
+                `Income band (self-reported): ${incomeBandLabel(reportedFacts.incomeBand)}`,
               ]
             : []),
           `Account name: ${accountSettings.name || "Not stated"}`,

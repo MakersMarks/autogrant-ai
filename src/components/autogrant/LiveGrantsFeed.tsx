@@ -36,6 +36,7 @@ import {
   scoreGrantOpportunity,
   scoringInputFromLiveGrant,
   scoringInputFromUnifiedGrant,
+  MAX_FIT_SCORE,
   type GrantScoringEvidence,
   type GrantScoringProfile,
   type GrantScore,
@@ -1138,7 +1139,7 @@ export function LiveGrantsFeed({
                   </span>
                   {score && (
                     <span className="rounded border border-emerald-800 bg-emerald-950 px-1.5 py-0.5 text-emerald-300">
-                      Fit {score.fitScore}/55
+                      Fit {score.fitScore}/{MAX_FIT_SCORE}
                     </span>
                   )}
                   {score && (
@@ -1517,7 +1518,7 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
     <details className="rounded border border-slate-800 bg-slate-900/70 p-2 text-[11px] text-slate-300">
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-semibold text-emerald-300">
-          Small-business fit {score.fitScore}/55
+          Small-business fit {score.fitScore}/{MAX_FIT_SCORE}
         </span>
         <span>
           Low-competition: {score.lowCompetitionScore ?? "Not estimable"}
