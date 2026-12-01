@@ -20,6 +20,22 @@ export function isActionableGrant(
   return isUnifiedGrantOpen(grant);
 }
 
+/**
+ * The advisor must never hide a program that fits the applicant's own goal. Search
+ * defaults to the small-grant tier and is raised to the saved funding goal when
+ * that is larger. Accepts "$50,000", "50k", "50000", and a plain number.
+ */
+export function defaultSearchAwardCeiling(fundingGoal: unknown, minimum = 25_000): number {
+  const text = String(fundingGoal ?? "")
+    .toLowerCase()
+    .replace(/,/gu, "");
+  const match = /(\d+(?:\.\d+)?)\s*(k|m)?/u.exec(text);
+  if (!match) return minimum;
+  const scale = match[2] === "k" ? 1_000 : match[2] === "m" ? 1_000_000 : 1;
+  const value = Number(match[1]) * scale;
+  return Number.isFinite(value) && value > minimum ? value : minimum;
+}
+
 /** Open programs and closed/between-cycle directory entries both belong in the pool. */
 export function isCurrentOrDirectoryGrant(
   grant: Pick<UnifiedGrant, "directoryOnly" | "isRolling" | "closeDate" | "status">,

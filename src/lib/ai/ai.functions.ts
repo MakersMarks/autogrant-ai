@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateCopilotWithTools, generateWithGemini } from "./ai.server";
 import { AUTOGRANT_PROJECT_MEMORY } from "./project-memory";
 import { sectorName } from "@/lib/grants";
+import { defaultSearchAwardCeiling } from "@/lib/grants/feed-policy";
 import {
   parseLocation,
   recomposeLocation,
@@ -419,10 +420,12 @@ export const copilotChat = createServerFn({ method: "POST" })
       throw new Error("The complete conversation must end with the current user message.");
     }
 
+    const defaultAwardCeiling = defaultSearchAwardCeiling(profile?.funding_goal);
+
     const tools = {
       search_site_grants: tool({
         description:
-          "Search non-federal small grants across AutoGrant's state, local, corporate, and foundation registries by default (and optionally include Grants.gov when includeFederal is true). Use before answering questions about available programs, amounts, deadlines, or eligibility.",
+          "Search non-federal small grants across AutoGrant's state, local, corporate, and foundation registries by default (and optionally include Grants.gov when includeFederal is true). Use before answering questions about available programs, amounts, deadlines, or eligibility. By default it searches up to $25,000, or the applicant's saved funding goal when that is higher, so a program at or below what they are trying to raise is never hidden from the answer.",
         inputSchema: z.object({
           query: z.string().trim().max(100).default(""),
           agency: z.string().trim().max(100).optional(),
@@ -442,7 +445,7 @@ export const copilotChat = createServerFn({ method: "POST" })
               ? {}
               : { lifecycleStage: profile.lifecycle_stage }),
             ...(profile?.entity_type === undefined ? {} : { entityType: profile.entity_type }),
-            maxAward: maxAward ?? 25000,
+            maxAward: maxAward ?? defaultAwardCeiling,
             includeFederal: includeFederal ?? false,
           });
         },

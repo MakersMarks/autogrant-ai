@@ -426,8 +426,6 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
 
       return !queryTerms.length || queryTerms.some((term) => searchableText.includes(term));
     })
-    .sort((a, b) => (a.awardCeiling || 0) - (b.awardCeiling || 0))
-    .slice(0, 12)
     .map((grant) => ({
       id: grant.id,
       source: "AutoGrant program directory",
@@ -445,7 +443,27 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
         "Directory entry; confirm current rules, deadline, and amounts with the official funder.",
     }));
 
-  return [...federalResults.filter((grant) => grant !== null), ...regional];
+  return [...federalResults.filter((grant) => grant !== null), ...rankSiteGrantListings(regional)];
+}
+
+/**
+ * Search results are read by the Copilot as ground truth about what the applicant
+ * can apply to. Ranking by award ceiling alone put zero-value directory stubs
+ * first and filled the result window with them, so a Greenville bakery founder
+ * saw the Hispanic Chamber and StartOut while OpportUnity, Local Roots, and the
+ * Amber Grant were truncated away. Real, currently usable programs come first in
+ * registry order; directory entries that describe a program between cycles are
+ * kept only in a small tail so they are visible without crowding out anything
+ * actionable. A query that only matches directory entries still gets a full set.
+ */
+const MAX_DIRECTORY_RESULTS = 3;
+
+function rankSiteGrantListings<T extends { directoryOnly: boolean }>(grants: T[]): T[] {
+  const actionable = grants.filter((grant) => !grant.directoryOnly);
+  const directory = grants
+    .filter((grant) => grant.directoryOnly)
+    .slice(0, actionable.length ? MAX_DIRECTORY_RESULTS : 12);
+  return [...actionable, ...directory].slice(0, 12);
 }
 
 export async function getSiteGrantDetails(grantId: string) {
