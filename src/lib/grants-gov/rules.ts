@@ -834,6 +834,7 @@ export type HonestEligibilityProfile = {
   lifecycle_stage?: string | null;
   months_in_business?: number | null;
   annual_revenue?: number | null;
+  income_band?: string | null;
   funding_goal?: number | string | null;
   demographic_tags?: readonly string[] | null;
   sam_status?: string | null;
@@ -848,6 +849,7 @@ export type HonestEligibilityGrant = {
   counties?: readonly string[] | null;
   eligible_entity_types?: readonly string[] | null;
   min_months_in_business?: number | null;
+  requires_low_income?: boolean | null;
   requires_strict_demographic?: boolean | null;
   demographic_tags?: readonly string[] | null;
   cost_sharing_required?: boolean | null;
@@ -868,6 +870,7 @@ export type HonestEligibilityResult = {
     operatingStage: number;
     awardAndMatchBurden: number;
     demographicAndGeographicPriority: number;
+    eligibilityMatch: number;
     vaultReadiness: number;
   };
   requiresSamWarning: boolean;
@@ -1012,7 +1015,9 @@ export function evaluateHonestEligibility(
       );
     } else if (minimumMonths > tenure.minimum) {
       reasons.push(
-        `This grant requires at least ${minimumMonths} months in business; the profile confirms at least ${tenure.minimum} months but does not confirm the full requirement.`,
+        tenure.minimum > 0
+          ? `This grant requires at least ${minimumMonths} months in business; the profile confirms at least ${tenure.minimum} months but does not confirm the full requirement.`
+          : `This grant requires at least ${minimumMonths} months in business; the profile stage does not confirm that much operating history.`,
       );
     }
   }
@@ -1034,6 +1039,7 @@ export function evaluateHonestEligibility(
         operatingStage: 0,
         awardAndMatchBurden: 0,
         demographicAndGeographicPriority: 0,
+        eligibilityMatch: 0,
         vaultReadiness: 0,
       },
       requiresSamWarning: false,
@@ -1108,6 +1114,11 @@ export function evaluateHonestEligibility(
   const vaultReadiness =
     requiredDocuments.length === 0 ? 10 : Math.round((matched / requiredDocuments.length) * 10);
 
+  // A program reserved for low/moderate-income founders is a stronger match for an
+  // applicant who has confirmed that band than the generic demographic score shows.
+  const eligibilityMatch =
+    grant.requires_low_income === true && profile.income_band === "lmi" ? 5 : 0;
+
   const requiresSamWarning =
     requiredDocuments.includes("sam_gov_registration") ||
     requiredDocuments.includes("uei_number") ||
@@ -1116,12 +1127,17 @@ export function evaluateHonestEligibility(
   return {
     eligible: true,
     fitScore:
-      operatingStage + awardAndMatchBurden + demographicAndGeographicPriority + vaultReadiness,
+      operatingStage +
+      awardAndMatchBurden +
+      demographicAndGeographicPriority +
+      eligibilityMatch +
+      vaultReadiness,
     disqualifierReasons: [],
     fitBreakdown: {
       operatingStage,
       awardAndMatchBurden,
       demographicAndGeographicPriority,
+      eligibilityMatch,
       vaultReadiness,
     },
     requiresSamWarning: requiresSamWarning && profile.sam_status !== "active",

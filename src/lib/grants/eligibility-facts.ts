@@ -90,6 +90,17 @@ export function hasEligibilityFacts(facts: EligibilityFacts): boolean {
   );
 }
 
+/** A saved 0 from a column default is not an answer; the form shows it as blank. */
+export function answeredEligibilityFacts(facts: EligibilityFacts): EligibilityFacts {
+  return {
+    employeeCount: facts.employeeCount && facts.employeeCount > 0 ? facts.employeeCount : null,
+    monthsInBusiness:
+      facts.monthsInBusiness && facts.monthsInBusiness > 0 ? facts.monthsInBusiness : null,
+    annualRevenue: facts.annualRevenue && facts.annualRevenue > 0 ? facts.annualRevenue : null,
+    incomeBand: facts.incomeBand,
+  };
+}
+
 export function incomeBandLabel(band: IncomeBand): string {
   if (band === "lmi") return "Low or moderate income (self-reported)";
   if (band === "above_lmi") return "Above the low/moderate-income limit (self-reported)";

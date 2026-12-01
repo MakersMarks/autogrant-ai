@@ -126,6 +126,7 @@ describe("grant eligibility and competition scoring", () => {
       "operatingStage",
       "awardAndMatchBurden",
       "demographicAndGeographicPriority",
+      "eligibilityMatch",
       "vaultReadiness",
     ]);
   });

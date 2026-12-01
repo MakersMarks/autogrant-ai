@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   EMPTY_ELIGIBILITY_FACTS,
+  answeredEligibilityFacts,
   eligibilityFactUpdate,
   eligibilityFactsFromProfile,
   hasEligibilityFacts,
@@ -88,5 +89,21 @@ describe("profile eligibility facts", () => {
         incomeBand: "",
       }),
     ).toBe(false);
+  });
+
+  it("shows a saved default zero as an unanswered field", () => {
+    expect(
+      answeredEligibilityFacts({
+        employeeCount: 0,
+        monthsInBusiness: 0,
+        annualRevenue: 0,
+        incomeBand: "lmi",
+      }),
+    ).toEqual({
+      employeeCount: null,
+      monthsInBusiness: null,
+      annualRevenue: null,
+      incomeBand: "lmi",
+    });
   });
 });

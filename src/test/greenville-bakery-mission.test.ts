@@ -72,9 +72,16 @@ describe("mission: the business facts decide her eligibility", () => {
 
     expect(confirmed.eligible).toBe(true);
     expect(confirmed.fitScore).toBe(unknownBand.fitScore + 5);
-    expect(confirmed.fitBreakdown.demographicAndGeographicPriority).toBe(
-      unknownBand.fitBreakdown.demographicAndGeographicPriority + 5,
-    );
+    expect(confirmed.fitBreakdown.eligibilityMatch).toBe(5);
+    expect(unknownBand.fitBreakdown.eligibilityMatch).toBe(0);
+    const breakdown = confirmed.fitBreakdown;
+    expect(
+      breakdown.operatingStage +
+        breakdown.awardAndMatchBurden +
+        breakdown.demographicAndGeographicPriority +
+        breakdown.eligibilityMatch +
+        breakdown.vaultReadiness,
+    ).toBe(confirmed.fitScore);
   });
 
   it("disqualifies her when the team is larger than the program allows", () => {
@@ -97,6 +104,17 @@ describe("mission: the business facts decide her eligibility", () => {
 
     expect(result.eligible).toBe(true);
     expect(result.eligibilityReasons.join(" ")).not.toMatch(/reports 0 employees/);
+  });
+
+  it("asks her to confirm team size when the cap is stated and the count is unknown", () => {
+    const result = scoreGrantOpportunity({
+      opportunity: opportunity(),
+      profile: { ...scoringProfile },
+      evidence: [],
+    });
+
+    expect(result.eligible).toBe(true);
+    expect(result.eligibilityReasons.join(" ")).toMatch(/does not state a team size/);
   });
 
   it("disqualifies income above the limit but only warns when the band is unknown", () => {

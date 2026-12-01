@@ -456,6 +456,7 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
     eligibilitySummary: grant.summaryText,
     minMonthsInBusiness: grant.minMonthsInBusiness ?? null,
     maxEmployees: grant.maxEmployees ?? null,
+    requiresLowIncome: grant.requiresLowIncome ?? null,
     url: grant.directApplyUrl,
     requirementsSource:
       "Directory entry; confirm current rules, deadline, and amounts with the official funder.",

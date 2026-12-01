@@ -138,6 +138,7 @@ export type GrantScore = {
     operatingStage: number;
     awardAndMatchBurden: number;
     demographicAndGeographicPriority: number;
+    eligibilityMatch: number;
     vaultReadiness: number;
   };
 };
@@ -590,20 +591,9 @@ export function scoreGrantOpportunity(input: {
 
   const minimumMonths = opportunity.minMonthsInBusiness;
   if (typeof minimumMonths === "number" && minimumMonths > 0) {
+    // The eligibility engine owns the tenure verdict; this adds only the proof line.
     const tenure = tenureRange(profile);
-    if (!tenure) {
-      hardDisqualifiers.push(
-        `This grant requires at least ${minimumMonths} months in business; the profile does not specify operating history.`,
-      );
-    } else if (tenure.maximum !== null && minimumMonths > tenure.maximum) {
-      hardDisqualifiers.push(
-        `This grant requires at least ${minimumMonths} months in business; the profile stage indicates fewer than ${minimumMonths} months.`,
-      );
-    } else if (minimumMonths > tenure.minimum) {
-      hardDisqualifiers.push(
-        `This grant requires at least ${minimumMonths} months in business; the profile confirms at least ${tenure.minimum} months but does not confirm the full requirement.`,
-      );
-    } else {
+    if (tenure && minimumMonths <= tenure.minimum) {
       eligibilityReasons.push(
         `The profile confirms at least ${tenure.minimum} months in business; this grant requires ${minimumMonths}.`,
       );
@@ -623,6 +613,10 @@ export function scoreGrantOpportunity(input: {
           `The profile reports ${employees} employees; this program allows up to ${maxEmployees}.`,
         );
       }
+    } else {
+      eligibilityReasons.push(
+        `This program is limited to businesses with ${maxEmployees} or fewer employees; the profile does not state a team size.`,
+      );
     }
   }
 
@@ -740,6 +734,9 @@ export function scoreGrantOpportunity(input: {
         : {}),
       ...(opportunity.awardFloor !== undefined ? { amount_min: opportunity.awardFloor } : {}),
       ...(opportunity.awardCeiling !== undefined ? { amount_max: opportunity.awardCeiling } : {}),
+      ...(opportunity.requiresLowIncome !== undefined
+        ? { requires_low_income: opportunity.requiresLowIncome }
+        : {}),
       ...(opportunity.stageTags !== undefined ? { stage_tags: opportunity.stageTags } : {}),
       ...(opportunity.requiredDocuments !== undefined
         ? { required_documents: opportunity.requiredDocuments }
@@ -761,6 +758,7 @@ export function scoreGrantOpportunity(input: {
         ? {}
         : { months_in_business: profile.monthsInBusiness }),
       ...(profile.annualRevenue === undefined ? {} : { annual_revenue: profile.annualRevenue }),
+      ...(profile.incomeBand === undefined ? {} : { income_band: profile.incomeBand }),
       funding_goal: profile.fundingGoal,
       ...(profile.samStatus === undefined ? {} : { sam_status: profile.samStatus }),
     },
@@ -770,23 +768,16 @@ export function scoreGrantOpportunity(input: {
     if (!hardDisqualifiers.includes(reason)) hardDisqualifiers.push(reason);
   }
   const eligible = hardDisqualifiers.length === 0 && honestFit.eligible;
-  // A program that reserves funding for low/moderate-income founders is a stronger
-  // match for an applicant who has confirmed that band than the generic score says.
-  const lowIncomePriorityBonus =
-    eligible && opportunity.requiresLowIncome === true && profile.incomeBand === "lmi" ? 5 : 0;
   const fitBreakdown = eligible
-    ? {
-        ...honestFit.fitBreakdown,
-        demographicAndGeographicPriority:
-          honestFit.fitBreakdown.demographicAndGeographicPriority + lowIncomePriorityBonus,
-      }
+    ? honestFit.fitBreakdown
     : {
         operatingStage: 0,
         awardAndMatchBurden: 0,
         demographicAndGeographicPriority: 0,
+        eligibilityMatch: 0,
         vaultReadiness: 0,
       };
-  const fitScore = (eligible ? honestFit.fitScore : 0) + lowIncomePriorityBonus;
+  const fitScore = eligible ? honestFit.fitScore : 0;
 
   const competitionComponents = buildCompetitionComponents(opportunity, profile, evidence);
   const legacyComponents = competitionComponents.filter((component) =>

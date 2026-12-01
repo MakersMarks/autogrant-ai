@@ -1138,7 +1138,7 @@ export function LiveGrantsFeed({
                   </span>
                   {score && (
                     <span className="rounded border border-emerald-800 bg-emerald-950 px-1.5 py-0.5 text-emerald-300">
-                      Fit {score.fitScore}/50
+                      Fit {score.fitScore}/55
                     </span>
                   )}
                   {score && (
@@ -1509,6 +1509,7 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
     ["Operating stage & tenure", score.fitBreakdown.operatingStage, 15],
     ["Award size & match burden", score.fitBreakdown.awardAndMatchBurden, 15],
     ["Demographic & geographic priority", score.fitBreakdown.demographicAndGeographicPriority, 10],
+    ["Income-eligibility match", score.fitBreakdown.eligibilityMatch, 5],
     ["Vault document readiness", score.fitBreakdown.vaultReadiness, 10],
   ] as const;
 
@@ -1516,7 +1517,7 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
     <details className="rounded border border-slate-800 bg-slate-900/70 p-2 text-[11px] text-slate-300">
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-semibold text-emerald-300">
-          Small-business fit {score.fitScore}/50
+          Small-business fit {score.fitScore}/55
         </span>
         <span>
           Low-competition: {score.lowCompetitionScore ?? "Not estimable"}

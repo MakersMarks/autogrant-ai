@@ -6,6 +6,7 @@ import { wordCount, type Intake } from "@/lib/ai/proposal-policy";
 import {
   EMPTY_ELIGIBILITY_FACTS,
   INCOME_BAND_OPTIONS,
+  answeredEligibilityFacts,
   type EligibilityFacts,
   type IncomeBand,
 } from "@/lib/grants/eligibility-facts";
@@ -38,7 +39,7 @@ export function IntakeStudio({
   onError: (message: string) => void;
 }) {
   const [intake, setIntake] = useState(initial);
-  const [factsDraft, setFactsDraft] = useState(facts);
+  const [factsDraft, setFactsDraft] = useState(() => answeredEligibilityFacts(facts));
   const [problem, setProblem] = useState("");
   const [solution, setSolution] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,15 +50,17 @@ export function IntakeStudio({
     setIntake(initial);
   }, [initial]);
   useEffect(() => {
-    setFactsDraft(facts);
+    setFactsDraft(answeredEligibilityFacts(facts));
   }, [facts]);
   const persist = async () => {
     const value = await save({ data: intake });
+    // The intake is committed: report it before the facts call, so a failure there
+    // cannot make a saved intake look unsaved.
+    onSaved(value);
     if (factsSupported) {
       const savedFacts = await saveFacts({ data: factsDraft });
       onFactsSaved?.(savedFacts);
     }
-    onSaved(value);
   };
   const inputClass =
     "w-full rounded-md border border-input bg-background p-2 text-sm text-foreground";
