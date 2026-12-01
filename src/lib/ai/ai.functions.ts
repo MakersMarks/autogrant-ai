@@ -425,7 +425,7 @@ export const copilotChat = createServerFn({ method: "POST" })
     const tools = {
       search_site_grants: tool({
         description:
-          "Search non-federal small grants across AutoGrant's state, local, corporate, and foundation registries by default (and optionally include Grants.gov when includeFederal is true). Use before answering questions about available programs, amounts, deadlines, or eligibility. By default it searches up to $25,000, or the applicant's saved funding goal when that is higher, so a program at or below what they are trying to raise is never hidden from the answer.",
+          "Search non-federal small grants across AutoGrant's state, local, corporate, and foundation registries by default (and optionally include Grants.gov when includeFederal is true). Use before answering questions about available programs, amounts, deadlines, or eligibility.",
         inputSchema: z.object({
           query: z.string().trim().max(100).default(""),
           agency: z.string().trim().max(100).optional(),

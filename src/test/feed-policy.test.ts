@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  defaultSearchAwardCeiling,
   isActionableGrant,
   isCurrentOrDirectoryGrant,
   isProgramDirectoryGrant,
@@ -49,6 +50,15 @@ describe("curated grant feed policy", () => {
 
     expect(isActionableGrant(grant, true)).toBe(true);
     expect(isCurrentOrDirectoryGrant(grant)).toBe(true);
+  });
+
+  it("searches up to the applicant's funding goal, never below the small-grant tier", () => {
+    expect(defaultSearchAwardCeiling("$50,000")).toBe(50_000);
+    expect(defaultSearchAwardCeiling("50000")).toBe(50_000);
+    expect(defaultSearchAwardCeiling("$10,000")).toBe(25_000);
+    expect(defaultSearchAwardCeiling("")).toBe(25_000);
+    expect(defaultSearchAwardCeiling(null)).toBe(25_000);
+    expect(defaultSearchAwardCeiling(undefined)).toBe(25_000);
   });
 
   it("keeps closed status ahead of a future close date", () => {

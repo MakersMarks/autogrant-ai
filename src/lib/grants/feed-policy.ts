@@ -20,20 +20,17 @@ export function isActionableGrant(
   return isUnifiedGrantOpen(grant);
 }
 
+/** The Copilot's search starts at the small-grant tier. */
+const SMALL_GRANT_CEILING = 25_000;
+
 /**
- * The advisor must never hide a program that fits the applicant's own goal. Search
- * defaults to the small-grant tier and is raised to the saved funding goal when
- * that is larger. Accepts "$50,000", "50k", "50000", and a plain number.
+ * The Copilot must never hide a program that fits the applicant's own goal, so its
+ * search ceiling rises to the saved funding goal (stored as text, e.g. "$50,000")
+ * when that is larger than the small-grant tier.
  */
-export function defaultSearchAwardCeiling(fundingGoal: unknown, minimum = 25_000): number {
-  const text = String(fundingGoal ?? "")
-    .toLowerCase()
-    .replace(/,/gu, "");
-  const match = /(\d+(?:\.\d+)?)\s*(k|m)?/u.exec(text);
-  if (!match) return minimum;
-  const scale = match[2] === "k" ? 1_000 : match[2] === "m" ? 1_000_000 : 1;
-  const value = Number(match[1]) * scale;
-  return Number.isFinite(value) && value > minimum ? value : minimum;
+export function defaultSearchAwardCeiling(fundingGoal: string | null | undefined): number {
+  const goal = Number(String(fundingGoal ?? "").replace(/[^0-9.]/g, ""));
+  return Number.isFinite(goal) && goal > SMALL_GRANT_CEILING ? goal : SMALL_GRANT_CEILING;
 }
 
 /** Open programs and closed/between-cycle directory entries both belong in the pool. */
