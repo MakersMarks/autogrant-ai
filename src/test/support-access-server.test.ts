@@ -4,6 +4,7 @@ import {
   loadSupportAccount,
   markSupportAccess,
   requireSupportGrant,
+  saveSupportDraft,
   type SupportAdminClient,
 } from "@/lib/support-access.server";
 import { SUPPORT_ACCESS_DENIED_MESSAGE } from "@/lib/support-access";
@@ -71,6 +72,67 @@ function makeAdmin(input: {
     };
   };
 }
+
+function makeDraftAdmin(input: {
+  existingOnFirst?: boolean;
+  existingOnRetry?: boolean;
+  insertError?: string | null;
+}) {
+  let lookups = 0;
+  const builder = {
+    select: vi.fn(() => builder),
+    eq: vi.fn(() => builder),
+    maybeSingle: vi.fn(async () => {
+      lookups += 1;
+      const exists = lookups === 1 ? input.existingOnFirst : input.existingOnRetry;
+      return { data: exists ? { id: "draft-id" } : null, error: null };
+    }),
+    insert: vi.fn(async () => ({ error: input.insertError ?? null })),
+  };
+  return { from: vi.fn(() => builder), builder } as unknown as SupportAdminClient & {
+    from: ReturnType<typeof vi.fn>;
+    builder: typeof builder;
+  };
+}
+
+describe("support draft idempotency", () => {
+  const draft = {
+    requestId: "11111111-1111-4111-8111-111111111111",
+    name: "Draft grant",
+    funder: "Funder",
+    amount: "$1,000",
+    narrative: "Narrative",
+  };
+
+  it("does not insert when the request id already exists", async () => {
+    const admin = makeDraftAdmin({ existingOnFirst: true });
+    await saveSupportDraft(admin, "owner-id", draft);
+    expect(admin.builder.insert).not.toHaveBeenCalled();
+  });
+
+  it("inserts once with the request id as the row id", async () => {
+    const admin = makeDraftAdmin({});
+    await saveSupportDraft(admin, "owner-id", draft);
+    expect(admin.builder.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ id: draft.requestId, grant_id: `support-${draft.requestId}` }),
+    );
+  });
+
+  it("treats a primary-key collision as an idempotent retry", async () => {
+    const admin = makeDraftAdmin({
+      insertError: "duplicate key value violates unique constraint",
+      existingOnRetry: true,
+    });
+    await expect(saveSupportDraft(admin, "owner-id", draft)).resolves.toBeUndefined();
+  });
+
+  it("reports a real insert failure", async () => {
+    const admin = makeDraftAdmin({ insertError: "database unavailable" });
+    await expect(saveSupportDraft(admin, "owner-id", draft)).rejects.toThrow(
+      "Tracker draft could not be added",
+    );
+  });
+});
 
 describe("support access server boundary", () => {
   it("resolves the owner by sign-in email, never by the profile notification email", async () => {

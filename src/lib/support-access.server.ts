@@ -39,6 +39,53 @@ export async function findSupportOwnerId(
   return null;
 }
 
+export type SupportDraftInput = {
+  requestId: string;
+  name: string;
+  funder: string;
+  amount: string;
+  narrative: string;
+};
+
+/**
+ * Insert a support-created tracker draft once. The request id doubles as the
+ * row id, so a retry after a lost response (or two overlapping requests) can
+ * never create a second draft for the same submit action.
+ */
+export async function saveSupportDraft(
+  admin: SupportAdminClient,
+  ownerId: string,
+  draft: SupportDraftInput,
+): Promise<void> {
+  const findExisting = () =>
+    admin
+      .from("applications")
+      .select("id")
+      .eq("id", draft.requestId)
+      .eq("user_id", ownerId)
+      .maybeSingle();
+
+  const { data: existing, error: existingError } = await findExisting();
+  if (existingError) throw new Error("Could not check the tracker draft.");
+  if (existing) return;
+
+  const { error } = await admin.from("applications").insert({
+    id: draft.requestId,
+    user_id: ownerId,
+    grant_id: `support-${draft.requestId}`,
+    name: draft.name,
+    funder: draft.funder,
+    amount: draft.amount,
+    narrative: draft.narrative,
+    status: "draft",
+  });
+  if (error) {
+    const { data: insertedByRetry } = await findExisting();
+    if (insertedByRetry) return;
+    throw new Error(`Tracker draft could not be added: ${error.message}`);
+  }
+}
+
 /**
  * Verify that the signed-in support person is the exact email the owner
  * granted. Every support read and write goes through this check; the owner id

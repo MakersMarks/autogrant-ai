@@ -12,6 +12,7 @@ import {
   loadSupportAccount,
   markSupportAccess,
   requireSupportGrant,
+  saveSupportDraft,
   type SupportAdminClient,
 } from "./support-access.server";
 import type { TablesUpdate } from "@/integrations/supabase/types";
@@ -229,6 +230,7 @@ export const createSupportApplication = createServerFn({ method: "POST" })
     z
       .object({
         ownerEmail: ownerEmailSchema,
+        requestId: z.string().uuid(),
         name: z.string().trim().min(1).max(300),
         funder: z.string().trim().max(300),
         amount: z.string().trim().max(100),
@@ -240,17 +242,7 @@ export const createSupportApplication = createServerFn({ method: "POST" })
     const admin = await getAdmin();
     const grant = await requireSupportGrant(admin, context.userId, data.ownerEmail);
 
-    const { error } = await admin.from("applications").insert({
-      user_id: grant.ownerId,
-      grant_id: `support-${crypto.randomUUID()}`,
-      name: data.name,
-      funder: data.funder,
-      amount: data.amount,
-      narrative: data.narrative,
-      status: "draft",
-    });
-    if (error) throw new Error(`Tracker draft could not be added: ${error.message}`);
-
+    await saveSupportDraft(admin, grant.ownerId, data);
     return loadSupportAccount(admin, grant.ownerId, grant.ownerEmail);
   });
 

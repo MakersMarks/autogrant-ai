@@ -83,6 +83,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
     amount: "",
     narrative: "",
   });
+  const [newApplicationRequestId, setNewApplicationRequestId] = useState(() => crypto.randomUUID());
   const [loading, setLoading] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingApplicationId, setSavingApplicationId] = useState("");
@@ -95,6 +96,11 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
   );
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const resetDraftForm = () => {
+    setNewApplication({ name: "", funder: "", amount: "", narrative: "" });
+    setNewApplicationRequestId(crypto.randomUUID());
+  };
 
   const supportedEmail = account?.ownerEmail ?? "";
   const applicationCount = account?.applications.length ?? 0;
@@ -116,6 +122,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
         ),
       );
       setRequestStatuses({});
+      resetDraftForm();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The client account could not be opened.");
     } finally {
@@ -207,6 +214,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
         addApplication({
           data: {
             ownerEmail: account.ownerEmail,
+            requestId: newApplicationRequestId,
             name: newApplication.name,
             funder: newApplication.funder,
             amount: newApplication.amount,
@@ -220,7 +228,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
           next.applications.map((application) => [application.id, application.narrative]),
         ),
       );
-      setNewApplication({ name: "", funder: "", amount: "", narrative: "" });
+      resetDraftForm();
       setNotice("Draft tracker record added as a draft. Vault documents were not read.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The tracker draft could not be added.");
@@ -356,6 +364,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                 onClick={() => {
                   setAccount(null);
                   setProfile(null);
+                  resetDraftForm();
                   setNotice("");
                   setError("");
                 }}
