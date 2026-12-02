@@ -148,6 +148,9 @@ describe("SBIR Topics page parsing", () => {
     expect(isSbirTopicsNoResults('<h3 class="margin-top-2 line-height-sans-5">Broken</h3>')).toBe(
       false,
     );
+    expect(isSbirTopicsNoResults('<script>const empty = "No results";</script><p>Topics</p>')).toBe(
+      false,
+    );
   });
 
   it("does not present a closed topic as open", () => {
