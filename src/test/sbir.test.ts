@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isSbirTopicsIndexDown,
   parseSbirSolicitations,
   parseSbirTopicsHtml,
   sbirToUnifiedGrant,
@@ -127,6 +128,14 @@ describe("SBIR Topics page parsing", () => {
 
   it("returns no rows for a genuine empty result page instead of inventing topics", () => {
     expect(parseSbirTopicsHtml("<html><body><p>No results</p></body></html>")).toEqual([]);
+  });
+
+  it("recognizes SBIR.gov's index-regeneration page as a source outage", () => {
+    const shell =
+      '<html><body><div id="edit-header"><span>Index not found, pardon our dust while we regenerate this data.</span></div></body></html>';
+    expect(isSbirTopicsIndexDown(shell)).toBe(true);
+    expect(isSbirTopicsIndexDown(result("13073", "Cloud analytics"))).toBe(false);
+    expect(isSbirTopicsIndexDown("<html><body><p>No results</p></body></html>")).toBe(false);
   });
 
   it("does not present a closed topic as open", () => {

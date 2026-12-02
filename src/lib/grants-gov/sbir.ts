@@ -138,6 +138,15 @@ function isoDay(label: string): string {
 }
 
 /**
+ * SBIR.gov can answer HTTP 200 while its topic search index is rebuilding. The
+ * body then says "Index not found, pardon our dust" and contains no topic rows.
+ * That is a source outage, not a parser failure or an empty search result.
+ */
+export function isSbirTopicsIndexDown(html: string): boolean {
+  return /Index not found,\s*pardon our dust/i.test(html);
+}
+
+/**
  * SBIR.gov's public JSON API is in maintenance (it answers 403), but the official
  * Topics page is server-rendered and lists the same open solicitations. Read the
  * page rather than showing a false empty feed. Each result carries the topic's

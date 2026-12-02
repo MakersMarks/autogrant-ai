@@ -23,7 +23,12 @@ import {
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
 import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
-import { parseSbirSolicitations, parseSbirTopicsHtml, type SbirSolicitation } from "./sbir";
+import {
+  isSbirTopicsIndexDown,
+  parseSbirSolicitations,
+  parseSbirTopicsHtml,
+  type SbirSolicitation,
+} from "./sbir";
 import { parseGrantsGovSearchResponse } from "./search-response";
 
 const GRANTS_GOV_API = "https://api.grants.gov/v1/api";
@@ -762,10 +767,14 @@ export const searchSbirSolicitations = createServerFn({ method: "POST" })
       });
       if (page.ok) {
         const html = await page.text();
-        if (html.includes('<h3 class="margin-top-2 line-height-sans-5">')) {
+        if (isSbirTopicsIndexDown(html)) {
+          pageError =
+            "SBIR.gov is reachable, but its topic search index is temporarily unavailable.";
+        } else if (html.includes('<h3 class="margin-top-2 line-height-sans-5">')) {
           return { solicitations: byAgency(parseSbirTopicsHtml(html)) };
+        } else {
+          pageError = "SBIR.gov returned an unexpected Topics page.";
         }
-        pageError = "SBIR.gov returned an unexpected Topics page.";
       } else {
         pageError = `SBIR.gov's Topics page returned HTTP ${page.status}.`;
       }
