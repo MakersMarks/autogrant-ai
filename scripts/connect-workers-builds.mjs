@@ -415,9 +415,16 @@ async function main() {
 
   const env = { ...readEnvFiles(), ...process.env };
   const accountId = (env.CLOUDFLARE_ACCOUNT_ID ?? "").trim();
-  const token = (env.CLOUDFLARE_API_TOKEN ?? "").trim();
+  // Editing Builds needs an Edit token. Keep the read-only token as a fallback
+  // so --dry-run can still inspect the current configuration on this machine.
+  const token = (env.CLOUDFLARE_API_TOKEN ?? env.CLOUDFLARE_READ_TOKEN ?? "").trim();
   if (accountId === "") fail("CLOUDFLARE_ACCOUNT_ID is not set (environment or .env.local).", 2);
-  if (token === "") fail("CLOUDFLARE_API_TOKEN is not set (environment or .env.local).", 2);
+  if (token === "") {
+    fail(
+      "CLOUDFLARE_API_TOKEN (or CLOUDFLARE_READ_TOKEN) is not set in the environment or .env.local.",
+      2,
+    );
+  }
   if (!/^[0-9a-f]{32}$/i.test(accountId)) {
     fail("CLOUDFLARE_ACCOUNT_ID is not a 32-character account ID.", 2);
   }
