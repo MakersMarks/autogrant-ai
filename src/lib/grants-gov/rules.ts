@@ -349,6 +349,12 @@ export type ParsedLocation = {
   postalCode: string;
   county: string;
   street: string;
+  /** Country name when the location names one outside the U.S., or "United States". */
+  country: string;
+  /** ISO 3166-1 alpha-2 code, or "" when the location does not identify a country. */
+  countryCode: string;
+  /** True only when the location is known to be in the United States. */
+  inUnitedStates: boolean;
   /** Human-readable "City, State ZIP" used in drafts and on the application cover page. */
   display: string;
 };
@@ -394,6 +400,240 @@ export function placeNameMatches(
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 /**
+ * Countries applicants actually type into the single free-text location field.
+ * This is deliberately not a complete gazetteer: it exists so an address like
+ * "Monrovia, Liberia" is read as a city and country instead of a street and a
+ * city named Liberia. A location with no recognized country stays unknown and
+ * never becomes a guessed foreign country.
+ */
+const COUNTRIES: Record<string, string> = {
+  US: "United States",
+  CA: "Canada",
+  MX: "Mexico",
+  GB: "United Kingdom",
+  IE: "Ireland",
+  FR: "France",
+  DE: "Germany",
+  ES: "Spain",
+  PT: "Portugal",
+  IT: "Italy",
+  NL: "Netherlands",
+  BE: "Belgium",
+  CH: "Switzerland",
+  AT: "Austria",
+  SE: "Sweden",
+  NO: "Norway",
+  DK: "Denmark",
+  FI: "Finland",
+  PL: "Poland",
+  CZ: "Czechia",
+  GR: "Greece",
+  UA: "Ukraine",
+  RU: "Russia",
+  TR: "Turkey",
+  IL: "Israel",
+  SA: "Saudi Arabia",
+  AE: "United Arab Emirates",
+  QA: "Qatar",
+  EG: "Egypt",
+  MA: "Morocco",
+  NG: "Nigeria",
+  GH: "Ghana",
+  LR: "Liberia",
+  SL: "Sierra Leone",
+  GN: "Guinea",
+  CI: "Côte d'Ivoire",
+  SN: "Senegal",
+  ML: "Mali",
+  BF: "Burkina Faso",
+  TG: "Togo",
+  BJ: "Benin",
+  CM: "Cameroon",
+  CD: "Democratic Republic of the Congo",
+  CG: "Republic of the Congo",
+  KE: "Kenya",
+  UG: "Uganda",
+  TZ: "Tanzania",
+  RW: "Rwanda",
+  ET: "Ethiopia",
+  SO: "Somalia",
+  ZA: "South Africa",
+  ZW: "Zimbabwe",
+  ZM: "Zambia",
+  BW: "Botswana",
+  NA: "Namibia",
+  MZ: "Mozambique",
+  MG: "Madagascar",
+  IN: "India",
+  PK: "Pakistan",
+  BD: "Bangladesh",
+  LK: "Sri Lanka",
+  NP: "Nepal",
+  CN: "China",
+  JP: "Japan",
+  KR: "South Korea",
+  KP: "North Korea",
+  VN: "Vietnam",
+  TH: "Thailand",
+  PH: "Philippines",
+  ID: "Indonesia",
+  MY: "Malaysia",
+  SG: "Singapore",
+  AU: "Australia",
+  NZ: "New Zealand",
+  BR: "Brazil",
+  AR: "Argentina",
+  CL: "Chile",
+  PE: "Peru",
+  CO: "Colombia",
+  VE: "Venezuela",
+  EC: "Ecuador",
+  BO: "Bolivia",
+  PY: "Paraguay",
+  UY: "Uruguay",
+  GY: "Guyana",
+  SR: "Suriname",
+  PA: "Panama",
+  CR: "Costa Rica",
+  NI: "Nicaragua",
+  HN: "Honduras",
+  GT: "Guatemala",
+  BZ: "Belize",
+  SV: "El Salvador",
+  CU: "Cuba",
+  JM: "Jamaica",
+  HT: "Haiti",
+  DO: "Dominican Republic",
+  TT: "Trinidad and Tobago",
+  BS: "Bahamas",
+  BB: "Barbados",
+};
+
+function normalizeCountrySegment(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+const COUNTRY_ALIASES: Record<string, string> = {
+  "united states": "US",
+  "united states of america": "US",
+  usa: "US",
+  us: "US",
+  "u s": "US",
+  "u s a": "US",
+  "great britain": "GB",
+  uk: "GB",
+  "u k": "GB",
+  england: "GB",
+  scotland: "GB",
+  wales: "GB",
+  "northern ireland": "GB",
+  "ivory coast": "CI",
+  "cote d ivoire": "CI",
+  "cote d'ivoire": "CI",
+  drc: "CD",
+  "dr congo": "CD",
+  "democratic republic of congo": "CD",
+  "democratic republic of the congo": "CD",
+  "republic of congo": "CG",
+  "republic of the congo": "CG",
+  congo: "CG",
+  "south korea": "KR",
+  "republic of korea": "KR",
+  "north korea": "KP",
+  russia: "RU",
+  "russian federation": "RU",
+  uae: "AE",
+  "united arab emirates": "AE",
+  "czech republic": "CZ",
+  czechia: "CZ",
+  burma: "MM",
+  laos: "LA",
+  "viet nam": "VN",
+  syria: "SY",
+  iran: "IR",
+  tanzania: "TZ",
+  moldova: "MD",
+  macedonia: "MK",
+  "north macedonia": "MK",
+  swaziland: "SZ",
+  eswatini: "SZ",
+  "cape verde": "CV",
+  "east timor": "TL",
+  "timor leste": "TL",
+  turkiye: "TR",
+};
+
+const COUNTRY_NAME_TO_CODE = new Map(
+  Object.entries(COUNTRIES).map(([code, name]) => [normalizeCountrySegment(name), code]),
+);
+
+/** Resolve a country from one comma-delimited segment like "Liberia" or "USA". */
+export function countryFromSegment(
+  segment: string | null | undefined,
+): { code: string; name: string } | null {
+  if (typeof segment !== "string") return null;
+  const normalized = normalizeCountrySegment(segment);
+  if (!normalized) return null;
+  const code = COUNTRY_ALIASES[normalized] ?? COUNTRY_NAME_TO_CODE.get(normalized);
+  return code ? { code, name: COUNTRIES[code]! } : null;
+}
+
+/** Resolve the country named by a free-text location, if one is named. */
+export function countryFromLocation(location: string | null | undefined): {
+  code: string;
+  name: string;
+} | null {
+  if (typeof location !== "string") return null;
+  const segments = location
+    .trim()
+    .split(",")
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const country = countryFromSegment(segments[index]);
+    if (country) return country;
+  }
+  return null;
+}
+
+/**
+ * Find a high-signal country name in project or industry text (for example
+ * "Gold mining - Nimba County, Liberia"). Deliberately excludes country names
+ * that are also common U.S. state or given names, and never treats "us" as the
+ * United States in prose.
+ */
+const COUNTRIES_IN_TEXT = Object.entries(COUNTRIES)
+  .filter(([code]) => code !== "US")
+  .flatMap(([, name]) => [name])
+  .sort((a, b) => b.length - a.length);
+
+export function findCountryInText(text: string | null | undefined): {
+  code: string;
+  name: string;
+} | null {
+  if (typeof text !== "string" || !text.trim()) return null;
+  for (const name of COUNTRIES_IN_TEXT) {
+    const pattern = new RegExp(`\\b${escapeRegExp(name)}\\b`, "iu");
+    if (!pattern.test(text)) continue;
+    const code = COUNTRY_NAME_TO_CODE.get(normalizeCountrySegment(name));
+    if (code) return { code, name };
+  }
+  return null;
+}
+
+/** True only when the location is known to be in the United States. */
+export function isUnitedStatesLocation(location: string | null | undefined): boolean {
+  const parsed = parseLocation(location);
+  return parsed.inUnitedStates;
+}
+
+/**
  * Parse one free-text location into the city, state, ZIP, county and street.
  * Profiles store a single `location` string, so every consumer that needs
  * city-level matching (grant filters, scoring, drafts, the ZIP package) uses
@@ -409,6 +649,9 @@ export function parseLocation(location: string | null | undefined): ParsedLocati
       postalCode: "",
       county: "",
       street: "",
+      country: "",
+      countryCode: "",
+      inUnitedStates: false,
       display: "",
     };
   }
@@ -417,11 +660,19 @@ export function parseLocation(location: string | null | undefined): ParsedLocati
   const stateCode = stateName
     ? (Object.entries(STATES).find(([, name]) => name === stateName)?.[0] ?? "")
     : "";
+  // A recognized U.S. state wins over a country name: "Atlanta, Georgia" is the
+  // state, not the country. Without a state, a named country is honored.
+  const country = stateName ? { code: "US", name: COUNTRIES["US"]! } : countryFromLocation(raw);
+  const countryCode = country?.code ?? "";
+  const countryName = country?.name ?? "";
   // Use the trailing ZIP, never an earlier five-digit house number or PO box.
   const postalMatches = [...raw.matchAll(/\b\d{5}(?:-\d{4})?\b/gu)];
   const postalCode = postalMatches.at(-1)?.[0] ?? "";
 
   let working = raw.replace(/\b(?:usa|u\.s\.a\.?|united states(?: of america)?)\b\.?/giu, " ");
+  if (country && country.code !== "US") {
+    working = working.replace(new RegExp(`\\b${escapeRegExp(country.name)}\\b\\.?`, "giu"), " ");
+  }
   if (postalCode) {
     const postalIndex = working.lastIndexOf(postalCode);
     if (postalIndex >= 0) {
@@ -496,8 +747,9 @@ export function parseLocation(location: string | null | undefined): ParsedLocati
     city = parts[0]!;
   }
 
+  const regionName = stateName || (countryCode && countryCode !== "US" ? countryName : "");
   const display =
-    [city, stateName].filter(Boolean).join(", ") + (postalCode ? ` ${postalCode}` : "");
+    [city, regionName].filter(Boolean).join(", ") + (postalCode ? ` ${postalCode}` : "");
 
   return {
     city,
@@ -506,6 +758,9 @@ export function parseLocation(location: string | null | undefined): ParsedLocati
     postalCode,
     county,
     street,
+    country: countryName,
+    countryCode,
+    inUnitedStates: countryCode === "US",
     display: display.trim() || raw,
   };
 }
@@ -526,13 +781,16 @@ export function composeLocation(parts: {
   county?: string | null;
   stateCode?: string | null;
   postalCode?: string | null;
+  country?: string | null;
 }): string {
   const street = (parts.street ?? "").trim();
   const city = (parts.city ?? "").trim();
   const county = (parts.county ?? "").trim();
   const stateName = stateNameFromCode(parts.stateCode);
   const postalCode = (parts.postalCode ?? "").trim();
-  const cityState = [city, county, stateName].filter(Boolean).join(", ");
+  const country = (parts.country ?? "").trim();
+  const regionName = stateName || (country === COUNTRIES["US"] ? "" : country);
+  const cityState = [city, county, regionName].filter(Boolean).join(", ");
   return [street, cityState].filter(Boolean).join(", ") + (postalCode ? ` ${postalCode}` : "");
 }
 
@@ -552,6 +810,7 @@ export function recomposeLocation(
     county?: string | null;
     stateCode?: string | null;
     postalCode?: string | null;
+    country?: string | null;
   },
 ): string {
   const parsed = parseLocation(location);
@@ -561,12 +820,16 @@ export function recomposeLocation(
     (stateCodeFromLocation(nextStateCode) || nextStateCode).toUpperCase() !==
       parsed.stateCode.toUpperCase();
   const county = parts.county !== undefined ? parts.county : stateChanged ? "" : parsed.county;
+  // Changing to a U.S. state drops a previously saved foreign country; otherwise
+  // keep it so editing a city does not erase "Monrovia, Liberia".
+  const country = parts.country !== undefined ? parts.country : nextStateCode ? "" : parsed.country;
   return composeLocation({
     street: parts.street ?? parsed.street,
     city: parts.city ?? parsed.city,
     county,
     stateCode: nextStateCode,
     postalCode: parts.postalCode ?? parsed.postalCode,
+    country,
   });
 }
 
@@ -830,6 +1093,8 @@ export type HonestEligibilityProfile = {
   state?: string | null;
   city?: string | null;
   county?: string | null;
+  /** ISO 3166-1 alpha-2 country code; "" when the location does not identify one. */
+  country_code?: string | null;
   entity_type?: string | null;
   lifecycle_stage?: string | null;
   months_in_business?: number | null;
@@ -843,6 +1108,8 @@ export type HonestEligibilityProfile = {
 export type HonestEligibilityGrant = {
   status?: string | null;
   directory_only?: boolean | null;
+  /** Countries the funder restricts eligibility to, when the record states it. */
+  country_scope?: "US" | "US_CA" | null;
   states?: readonly string[] | null;
   eligible_states?: readonly string[] | null;
   cities?: readonly string[] | null;
@@ -907,6 +1174,26 @@ export function evaluateHonestEligibility(
   uploadedDocumentKeys: readonly string[] = [],
 ): HonestEligibilityResult {
   const reasons: string[] = [];
+
+  // A program that is expressly U.S.-only is not a fit for a known address
+  // outside the U.S., even when the listing never names a state. This closes the
+  // gap that let national U.S.-only prizes appear eligible for foreign applicants.
+  const applicantCountry = (profile.country_code ?? "").trim().toUpperCase();
+  if (grant.country_scope === "US" && applicantCountry && applicantCountry !== "US") {
+    reasons.push(
+      "Limited to U.S.-based applicants; the profile location is outside the United States.",
+    );
+  } else if (
+    grant.country_scope === "US_CA" &&
+    applicantCountry &&
+    applicantCountry !== "US" &&
+    applicantCountry !== "CA"
+  ) {
+    reasons.push(
+      "Limited to applicants based in the United States or Canada; the profile location is outside those countries.",
+    );
+  }
+
   if (grant.status?.toLowerCase() === "closed") {
     reasons.push("This grant is currently closed.");
   }

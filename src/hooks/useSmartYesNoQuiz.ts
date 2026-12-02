@@ -7,6 +7,7 @@ import {
   type YesNoQuestion,
 } from "@/data/yesNoQuestionBank";
 import { getMultiPoolRegistry } from "@/lib/grants-gov/grants.functions";
+import { isNonDilutiveGrant } from "@/lib/grants/feed-policy";
 import {
   demographicRequirementMatches,
   evaluateHonestEligibility,
@@ -19,6 +20,10 @@ import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 type Answer = "yes" | "no" | "skip";
 type SiteGrantRow = {
   id: string;
+  title?: string | null;
+  summary_text?: string | null;
+  requires_repayment?: boolean | null;
+  is_dilutive?: boolean | null;
   states?: string[] | null;
   eligible_states?: string[] | null;
   geographic_scope?: {
@@ -135,9 +140,9 @@ async function loadMatchCount(
   const [siteGrantResult, registryResult] = await Promise.all([
     customTables
       .from("site_grants")
-      .select(
-        "id, states, eligible_states, geographic_scope, eligible_entity_types, min_months_in_business, stage_tags, demographic_tags, demographic_set_asides, requires_strict_demographic, directory_only, status",
-      ),
+      // Select everything: the optional repayment/dilution columns may not exist
+      // on an older site_grants table, and naming a missing column fails the query.
+      .select("*"),
     getMultiPoolRegistry({ data: { state, location, lifecycleStage } }),
   ]);
   if (siteGrantResult.error) throw new Error(siteGrantResult.error.message);
@@ -153,6 +158,16 @@ async function loadMatchCount(
   };
   const matchingIds = new Set<string>();
   for (const grant of siteGrantResult.data ?? []) {
+    if (
+      !isNonDilutiveGrant({
+        id: grant.id,
+        title: grant.title ?? "",
+        summaryText: grant.summary_text ?? "",
+        requiresRepayment: grant.requires_repayment === true,
+        isDilutive: grant.is_dilutive === true,
+      })
+    )
+      continue;
     if (
       matchesSmartMatchProfile(
         {

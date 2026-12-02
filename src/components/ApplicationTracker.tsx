@@ -19,6 +19,8 @@ import {
   type ProposalDraft,
 } from "../lib/autopilot";
 import { trackLovableEvent } from "../lib/lovable-error-reporting";
+import { pipelineCsv, pipelineCsvFileName } from "@/lib/grants/pipeline-csv";
+import { DeadlineCalendar } from "./autogrant/DeadlineCalendar";
 
 const STATUS_LABELS: Record<ProposalDraft["status"], string> = {
   draft: "Draft",
@@ -28,6 +30,15 @@ const STATUS_LABELS: Record<ProposalDraft["status"], string> = {
   awarded: "Awarded",
   not_selected: "Not selected",
 };
+
+const STAGE_ORDER: Array<ProposalDraft["status"]> = [
+  "draft",
+  "submission_ready",
+  "submitted",
+  "under_review",
+  "awarded",
+  "not_selected",
+];
 
 function statusBadgeClass(status: ProposalDraft["status"]) {
   if (status === "awarded") return "bg-emerald-700";
@@ -56,12 +67,15 @@ interface ApplicationTrackerProps {
     details?: StatusDetails,
   ) => Promise<void>;
   onDeleteProposal?: (id: string) => Promise<void>;
+  /** Signed-in user id so the saved-opportunity list matches the grants feed. */
+  savedScope?: string | undefined;
 }
 
 export const ApplicationTracker = ({
   proposals,
   onStatusChange,
   onDeleteProposal,
+  savedScope,
 }: ApplicationTrackerProps) => {
   const [selectedProposal, setSelectedProposal] = useState<ProposalDraft | null>(null);
   const [confirmSubmission, setConfirmSubmission] = useState(false);
@@ -84,6 +98,34 @@ export const ApplicationTracker = ({
     for (const proposal of proposals) next[proposal.id] = readApplicationPlan(proposal.id);
     setPlans(next);
   }, [proposals]);
+
+  const stageCounts = STAGE_ORDER.map((status) => ({
+    status,
+    count: proposals.filter((proposal) => proposal.status === status).length,
+  }));
+
+  const exportPipelineCsv = () => {
+    const rows = proposals.map((proposal) => {
+      const plan = plans[proposal.id];
+      return {
+        title: proposal.grantTitle,
+        funder: proposal.funder,
+        amount: proposal.amount,
+        status: STATUS_LABELS[proposal.status],
+        deadline: plan?.deadline,
+        nextTask: plan ? (nextOpenTask(plan)?.label ?? "") : "",
+        confirmation: proposal.confirmation ?? "",
+      };
+    });
+    const blob = new Blob([pipelineCsv(rows)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = pipelineCsvFileName();
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    trackLovableEvent("pipeline_csv_exported", { count: rows.length });
+  };
 
   const handleExportMarkdown = (proposal: ProposalDraft) => {
     const blob = new Blob([proposal.generatedContent], { type: "text/markdown;charset=utf-8;" });
@@ -180,12 +222,42 @@ export const ApplicationTracker = ({
 
   return (
     <div className="p-4 bg-slate-900 text-white rounded-lg border border-slate-800 font-sans shadow-lg">
-      <h2 className="text-xl font-bold">Application Tracker</h2>
-      <p className="mb-4 mt-1 text-xs text-slate-400">
-        Deadlines and task checklists are saved on this device only, not to your account. Confirm
-        dates in the funder&apos;s official notice; status changes and confirmations are recorded
-        here.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold">Application Tracker</h2>
+          <p className="mt-1 text-xs text-slate-400">
+            Deadlines, task checklists and saved opportunities are stored in this browser only, not
+            to your account. Confirm dates in the funder&apos;s official notice; status changes and
+            confirmations are recorded here.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={exportPipelineCsv}
+          disabled={proposals.length === 0}
+          className="rounded border border-slate-600 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Export pipeline (.csv)
+        </button>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {stageCounts.map(({ status, count }) => (
+          <span
+            key={status}
+            className={`rounded-full border px-2.5 py-1 text-[11px] ${
+              count > 0
+                ? "border-slate-600 bg-slate-800 text-slate-100"
+                : "border-slate-800 bg-slate-950 text-slate-500"
+            }`}
+          >
+            {STATUS_LABELS[status]} <strong className="font-mono">{count}</strong>
+          </span>
+        ))}
+      </div>
+
+      <div className="mt-4">
+        <DeadlineCalendar proposals={proposals} savedScope={savedScope} />
+      </div>
       {proposals.length === 0 ? (
         <p className="text-slate-400 text-sm">
           No drafts or submissions yet. Choose a real opportunity to start a proposal.

@@ -28,8 +28,13 @@ import {
 import { OFFICIAL_SECTORS, vaultSlotLabel, type UnifiedGrant } from "@/lib/grants";
 import { grantAmountLabel } from "@/lib/grants/catalog-display";
 import { grantMatchesLocation } from "@/lib/grants/geography";
-import { isActionableGrant, isProgramDirectoryGrant } from "@/lib/grants/feed-policy";
-import { mapSiteGrantToUnified, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
+import {
+  isActionableGrant,
+  isNonDilutiveGrant,
+  isNonDilutiveListing,
+  isProgramDirectoryGrant,
+} from "@/lib/grants/feed-policy";
+import { mapSiteGrantsForFeed, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 import { stateFundingPortals } from "@/lib/grants/sources/state-portals";
 import { sbirToUnifiedGrant, shouldSearchSbirSolicitations } from "@/lib/grants-gov/sbir";
 import {
@@ -62,6 +67,8 @@ import {
 import type { AppliedGrant } from "@/lib/grants/applied";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { SamRegistrationCheck } from "@/components/autogrant/SamRegistrationCheck";
+import { FunderResearchLinks } from "@/components/autogrant/FunderResearchLinks";
+import { useSavedGrants } from "@/hooks/useSavedGrants";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
@@ -179,7 +186,6 @@ export function LiveGrantsFeed({
   const [lowCompOnly, setLowCompOnly] = useState(false);
   const [showEligibilityReasons, setShowEligibilityReasons] = useState(false);
   const [grants, setGrants] = useState<LiveGrant[]>([]);
-  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [fetchedAt, setFetchedAt] = useState<Date | null>(null);
   const [provenance, setProvenance] = useState<Map<string, GrantProvenanceSource>>(new Map());
@@ -192,6 +198,8 @@ export function LiveGrantsFeed({
     () => (hiddenState.scope === scopeKey ? hiddenState.entries : []),
     [hiddenState, scopeKey],
   );
+  const { saved, savedIds, toggle: toggleSaved, storageBlocked } = useSavedGrants(hiddenScope);
+  const [savedOnly, setSavedOnly] = useState(false);
   const [showAllHidden, setShowAllHidden] = useState(false);
   const [freshnessNow, setFreshnessNow] = useState(() => new Date());
   const [error, setError] = useState("");
@@ -210,6 +218,7 @@ export function LiveGrantsFeed({
     const merged = [...siteGrants, ...poolGrants, ...sbirGrants];
     const seen = new Set<string>();
     return merged.filter((grant) => {
+      if (!isNonDilutiveGrant(grant)) return false;
       if (seen.has(grant.id)) return false;
       seen.add(grant.id);
       return true;
@@ -236,8 +245,7 @@ export function LiveGrantsFeed({
             return;
           }
           setSiteGrants(
-            (data ?? [])
-              .map(mapSiteGrantToUnified)
+            mapSiteGrantsForFeed(data ?? [])
               .filter((grant) => grantMatchesLocation(grant, profile?.location ?? ""))
               .filter((grant) => !isOtherCityOnly(grant.title, profile?.location ?? "")),
           );
@@ -316,7 +324,8 @@ export function LiveGrantsFeed({
                 .then(({ solicitations }) => ({
                   grants: solicitations
                     .map((solicitation) => sbirToUnifiedGrant(solicitation))
-                    .filter((grant): grant is UnifiedGrant => grant !== null),
+                    .filter((grant): grant is UnifiedGrant => grant !== null)
+                    .filter(isNonDilutiveGrant),
                   error: "",
                 }))
                 .catch((cause) => ({
@@ -325,8 +334,16 @@ export function LiveGrantsFeed({
                 }))
             : Promise.resolve({ grants: [], error: "" }),
         ]);
-        setGrants(r.grants);
-        setTotal(r.total);
+        setGrants(
+          r.grants.filter((grant) =>
+            isNonDilutiveListing(
+              grant.title,
+              grant.description,
+              grant.eligibilityNotes,
+              (grant.eligibility ?? []).join(" "),
+            ),
+          ),
+        );
         setSbirGrants(sbirResult.grants);
         setSbirError(sbirResult.error);
         setProvenance(buildProvenanceMap(r.grants, sbirResult.grants));
@@ -371,6 +388,12 @@ export function LiveGrantsFeed({
     setHiddenState({ scope: scopeKey, entries: loadHiddenGrants({ scope: hiddenScope }) });
   }, [hiddenState.scope, scopeKey, hiddenScope]);
 
+  // Removing the last saved item in the tracker cannot leave the feed stuck on
+  // an empty saved-only view with no way back.
+  useEffect(() => {
+    if (savedOnly && saved.length === 0) setSavedOnly(false);
+  }, [savedOnly, saved.length]);
+
   const scoreById = useMemo(() => {
     if (!profile) return new Map<string, GrantScore>();
     const scoringProfile = { ...profile, sectorCode: profile.sector };
@@ -406,6 +429,7 @@ export function LiveGrantsFeed({
       grants
         .filter((g) => {
           if (suppressedIds.has(g.id)) return false;
+          if (savedOnly && !savedIds.has(g.id)) return false;
           if (!scoreById.get(g.id)?.eligible) return false;
           if (tierFilter !== "All" && tierFilter !== "Federal") return false;
           if (lowCompOnly && (scoreById.get(g.id)?.lowCompetitionScore ?? 0) < 70) return false;
@@ -438,6 +462,8 @@ export function LiveGrantsFeed({
       profile?.location,
       scoreById,
       suppressedIds,
+      savedIds,
+      savedOnly,
       tierFilter,
       lowCompOnly,
     ],
@@ -446,6 +472,7 @@ export function LiveGrantsFeed({
   const eligiblePoolGrants = matchingPoolGrants.filter((grant) => {
     const score = scoreById.get(grant.id);
     if (suppressedIds.has(grant.id)) return false;
+    if (savedOnly && !savedIds.has(grant.id)) return false;
     if (!isActionableGrant(grant, score?.eligible === true)) return false;
     if (lowCompOnly && (score?.lowCompetitionScore ?? 0) < 70) return false;
     if (tierFilter === "All") return true;
@@ -467,6 +494,7 @@ export function LiveGrantsFeed({
 
   const closestMatches = [...grants, ...matchingPoolGrants]
     .filter((grant) => {
+      if (savedOnly) return false;
       const score = scoreById.get(grant.id);
       return (
         !suppressedIds.has(grant.id) &&
@@ -479,7 +507,9 @@ export function LiveGrantsFeed({
     })
     .sort((a, b) => (scoreById.get(b.id)?.fitScore ?? 0) - (scoreById.get(a.id)?.fitScore ?? 0))
     .slice(0, 8);
-  const programDirectories = matchingPoolGrants.filter(isProgramDirectoryGrant);
+  const programDirectories = matchingPoolGrants
+    .filter(isProgramDirectoryGrant)
+    .filter((grant) => !savedOnly || savedIds.has(grant.id));
   const lastChanceCount = grants.filter(
     (g) => isLastChance(g.daysLeft) && !suppressedIds.has(g.id),
   ).length;
@@ -545,6 +575,42 @@ export function LiveGrantsFeed({
     trackLovableEvent("grant_match_restored");
   };
 
+  const saveableFromGrant = (grant: LiveGrant | UnifiedGrant) => {
+    if ("agency" in grant) {
+      return {
+        id: grant.id,
+        title: grant.title,
+        funder: grant.agency,
+        deadline: grant.closeDate,
+        amount:
+          (grant.awardCeiling ?? 0) > 0 ? `Up to ${formatMoney(grant.awardCeiling ?? 0)}` : "",
+        url: grant.url,
+        source: "Federal — Grants.gov",
+        summaryText: [grant.description, grant.eligibilityNotes, ...(grant.eligibility ?? [])]
+          .filter(Boolean)
+          .join(" "),
+      };
+    }
+    return {
+      id: grant.id,
+      title: grant.title,
+      funder: grant.funderName,
+      deadline: grant.closeDate || grant.deadline,
+      amount: grantAmountLabel(grant),
+      url: grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl,
+      source: `${grant.grantTier ?? "Program"} — ${grant.funderName}`,
+      summaryText: grant.summaryText,
+      requiresRepayment: grant.requiresRepayment,
+      isDilutive: grant.isDilutive,
+    };
+  };
+
+  const toggleSave = (grant: LiveGrant | UnifiedGrant) => {
+    const willSave = !savedIds.has(grant.id);
+    toggleSaved(saveableFromGrant(grant));
+    trackLovableEvent("grant_saved_toggled", { saved: willSave });
+  };
+
   const field = "bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white";
   const freshness = fetchedAt ? describeFetchTime(fetchedAt, freshnessNow) : null;
   const openScore = open ? scoreById.get(open.id) : undefined;
@@ -570,6 +636,48 @@ export function LiveGrantsFeed({
           your profile matches. Curated state, local, corporate and foundation programs are not live
           feeds and need confirming at the funder&apos;s page.
         </p>
+        <p className="text-[11px] text-emerald-300/90">
+          Non-dilutive grants and prizes only. Loan, guarantee, equity, royalty, and offtake
+          programs are excluded because they must be repaid or dilute ownership.
+        </p>
+      </div>
+
+      {storageBlocked ? (
+        <p role="status" className="text-[11px] text-amber-300">
+          This browser is blocking site storage, so saved-list changes apply to this session only
+          and will not survive a reload.
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2">
+        <p className="text-[11px] text-slate-300">
+          {saved.length > 0 ? (
+            <>
+              <strong>{saved.length}</strong> saved opportunit{saved.length === 1 ? "y" : "ies"} ·
+              deadlines appear on your Tracker calendar. Saved lists stay in this browser; AutoGrant
+              does not send email alerts.
+            </>
+          ) : (
+            <>
+              Save a match to keep it on one shortlist and put its deadline on your Tracker
+              calendar.
+            </>
+          )}
+        </p>
+        {saved.length > 0 && (
+          <button
+            type="button"
+            aria-pressed={savedOnly}
+            onClick={() => setSavedOnly((value) => !value)}
+            className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
+              savedOnly
+                ? "border-emerald-600 bg-emerald-600 text-white"
+                : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500"
+            }`}
+          >
+            {savedOnly ? "Showing saved only" : "Show saved only"}
+          </button>
+        )}
       </div>
 
       {(hidden.length > 0 || appliedById.size > 0) && (
@@ -830,7 +938,7 @@ export function LiveGrantsFeed({
           </p>
         )}
       {error && <p className="text-xs text-red-400">{error}</p>}
-      {signedIn && closestMatches.length > 0 && shown.length > 0 && (
+      {!savedOnly && signedIn && closestMatches.length > 0 && shown.length > 0 && (
         <button
           type="button"
           aria-expanded={showEligibilityReasons}
@@ -857,6 +965,12 @@ export function LiveGrantsFeed({
                   : "All current matches are already in your tracker. Applied grants stay hidden for 12 months."}
               </p>
             )}
+          {!error && savedOnly && allEligibleGrants.length === 0 && (
+            <p className="text-xs text-slate-400">
+              None of your saved opportunities match the current filters. Clear a filter, or choose
+              “Showing saved only” above to see every match again.
+            </p>
+          )}
           {signedIn && programDirectories.length > 0 && (
             <section className="space-y-2 rounded-lg border border-slate-700 bg-slate-950 p-3">
               <div>
@@ -1142,6 +1256,11 @@ export function LiveGrantsFeed({
                       Fit {score.fitScore}/{MAX_FIT_SCORE}
                     </span>
                   )}
+                  {score && score.fitWarnings.length > 0 && (
+                    <span className="rounded border border-amber-700 bg-amber-950 px-1.5 py-0.5 text-amber-300">
+                      Confirm {score.fitWarnings.length}
+                    </span>
+                  )}
                   {score && (
                     <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300">
                       {score.vaultReadiness.missing.length
@@ -1226,6 +1345,23 @@ export function LiveGrantsFeed({
                   </Button>
                   <button
                     type="button"
+                    aria-pressed={savedIds.has(grant.id)}
+                    aria-label={
+                      savedIds.has(grant.id)
+                        ? `Remove ${grant.title} from saved opportunities`
+                        : `Save ${grant.title} for deadline tracking`
+                    }
+                    onClick={() => toggleSave(grant)}
+                    className={`h-8 rounded-lg border px-2.5 text-xs ${
+                      savedIds.has(grant.id)
+                        ? "border-emerald-700 bg-emerald-950 text-emerald-200"
+                        : "border-slate-700 text-slate-300 hover:border-slate-500"
+                    }`}
+                  >
+                    {savedIds.has(grant.id) ? "✓ Saved" : "Save"}
+                  </button>
+                  <button
+                    type="button"
                     aria-label={`Hide ${grant.title} — applied elsewhere`}
                     title="Hide from matches. This does not create a tracker record."
                     onClick={() => hideMatch(grant, "already_applied")}
@@ -1294,6 +1430,11 @@ export function LiveGrantsFeed({
                       </p>
                     )}
                     {score && <ScoreBreakdown score={score} />}
+                    <FunderResearchLinks
+                      funderName={isLiveGrant ? grant.agency : grant.funderName}
+                      funderType={isLiveGrant ? "government" : grant.funderType}
+                      officialUrl={isLiveGrant ? undefined : directApplyHref}
+                    />
                     <div className="flex flex-wrap gap-3 pt-1">
                       {!isLiveGrant && grant.publicWinnerHistoryUrl && (
                         <a
@@ -1547,6 +1688,13 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
           Legal eligibility is evaluated separately. Fit and competition signals are not award
           probabilities; any award rate shown is historical, not a prediction.
         </p>
+        {score.fitWarnings.length > 0 && (
+          <ul className="list-disc space-y-0.5 pl-4 text-amber-300">
+            {score.fitWarnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        )}
         {score.eligibilityReasons.length > 0 && (
           <ul className="list-disc space-y-0.5 pl-4">
             {score.eligibilityReasons.map((reason) => (

@@ -150,86 +150,6 @@ function getStructuredIowaCatalog(): SiteGrantUpsert[] {
   return [
     {
       ...base,
-      id: "ia-ieda-pocr",
-      pool_tier: "state_territory",
-      grant_tier: "State",
-      title: "Proof of Commercial Relevance (POCR)",
-      funder_name: "Iowa Economic Development Authority (IEDA)",
-      funder_type: "government",
-      award_floor: 10000,
-      award_ceiling: 50000,
-      min_months_in_business: 0,
-      application_time_minutes: 180,
-      deadline: "Rolling (TCC Review Cycles)",
-      open_date: null,
-      close_date: null,
-      is_rolling: true,
-      cost_sharing_required: true,
-      cost_sharing_percentage: 50,
-      eligible_entity_types: ["for_profit", "small_business"],
-      demographic_set_asides: [],
-      geographic_restriction: "state",
-      geographic_scope: { level: "state_specific", allowedStates: ["IA"] },
-      application_method: "email_package",
-      direct_apply_url:
-        "https://opportunityiowa.gov/business/financial-assistance/grants-funding/proof-commercial-relevance",
-      official_application_url:
-        "https://opportunityiowa.gov/business/financial-assistance/grants-funding/proof-commercial-relevance",
-      portal_url: "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-      source_solicitation_url:
-        "https://opportunityiowa.gov/business/financial-assistance/grants-funding/proof-commercial-relevance",
-      summary_text:
-        "Supports Iowa-based startups in advanced manufacturing, biosciences, or IT with functional prototypes to validate market potential and commercial feasibility.",
-      prerequisites: [
-        "Iowa-registered business (fewer than 500 employees)",
-        "Functional prototype / proof-of-concept",
-        "1:2 non-state matching funds",
-      ],
-      source_system: "ieda_catalog",
-      source_external_id: "ieda-pocr",
-    },
-    {
-      ...base,
-      id: "ia-ieda-demonstration-fund",
-      pool_tier: "state_territory",
-      grant_tier: "State",
-      title: "Iowa Demonstration Fund",
-      funder_name: "Iowa Economic Development Authority (IEDA)",
-      funder_type: "government",
-      award_floor: 25000,
-      award_ceiling: 100000,
-      min_months_in_business: 0,
-      application_time_minutes: 240,
-      deadline: "Rolling (TCC Review Cycles)",
-      open_date: null,
-      close_date: null,
-      is_rolling: true,
-      cost_sharing_required: true,
-      cost_sharing_percentage: 50,
-      eligible_entity_types: ["for_profit", "small_business"],
-      demographic_set_asides: [],
-      geographic_restriction: "state",
-      geographic_scope: { level: "state_specific", allowedStates: ["IA"] },
-      application_method: "email_package",
-      direct_apply_url:
-        "https://opportunityiowa.gov/business/financial-assistance/grants-funding/demonstration-fund",
-      official_application_url:
-        "https://opportunityiowa.gov/business/financial-assistance/grants-funding/demonstration-fund",
-      portal_url: "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-      source_solicitation_url:
-        "https://opportunityiowa.gov/business/financial-assistance/grants-funding/demonstration-fund",
-      summary_text:
-        "Assists Iowa companies with market-ready innovative technologies in advanced manufacturing, biosciences, or IT for marketing, equipment, and business development.",
-      prerequisites: [
-        "Iowa-based company (fewer than 500 employees)",
-        "Market-ready innovative product",
-        "1:2 non-state matching funds",
-      ],
-      source_system: "ieda_catalog",
-      source_external_id: "ieda-demonstration-fund",
-    },
-    {
-      ...base,
       id: "ia-ieda-sbir-sttr-match",
       pool_tier: "state_territory",
       grant_tier: "State",
@@ -268,44 +188,6 @@ function getStructuredIowaCatalog(): SiteGrantUpsert[] {
     },
     {
       ...base,
-      id: "ia-ieda-innovation-acceleration",
-      pool_tier: "state_territory",
-      grant_tier: "State",
-      title: "Innovation Acceleration Fund",
-      funder_name: "Iowa Economic Development Authority (IEDA)",
-      funder_type: "government",
-      award_floor: 50000,
-      award_ceiling: 150000,
-      min_months_in_business: 0,
-      application_time_minutes: 240,
-      deadline: "Rolling (TCC Review Cycles)",
-      open_date: null,
-      close_date: null,
-      is_rolling: true,
-      cost_sharing_required: true,
-      cost_sharing_percentage: 50,
-      eligible_entity_types: ["for_profit", "small_business"],
-      demographic_set_asides: [],
-      geographic_restriction: "state",
-      geographic_scope: { level: "state_specific", allowedStates: ["IA"] },
-      application_method: "email_package",
-      direct_apply_url: "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-      official_application_url:
-        "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-      portal_url: "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-      source_solicitation_url:
-        "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-      summary_text:
-        "Promotes formation and rapid market expansion of high-growth Iowa technology transfer companies creating skilled jobs and private capital investment.",
-      prerequisites: [
-        "Iowa-based high-growth technology company",
-        "Documented private matching investment",
-      ],
-      source_system: "ieda_catalog",
-      source_external_id: "ieda-innovation-acceleration",
-    },
-    {
-      ...base,
       id: "ia-ieda-manufacturing-4-0",
       pool_tier: "state_territory",
       grant_tier: "State",
@@ -341,49 +223,6 @@ function getStructuredIowaCatalog(): SiteGrantUpsert[] {
       ],
       source_system: "ieda_catalog",
       source_external_id: "ieda-manufacturing-4-0",
-    },
-    {
-      ...base,
-      id: "ia-ieda-targeted-small-business",
-      pool_tier: "state_territory",
-      grant_tier: "State",
-      title: "Iowa Targeted Small Business (TSB) Sole Source & Financing Program",
-      funder_name: "Iowa Economic Development Authority (IEDA)",
-      funder_type: "government",
-      award_floor: 5000,
-      award_ceiling: 50000,
-      min_months_in_business: 0,
-      application_time_minutes: 120,
-      deadline: "Rolling",
-      open_date: null,
-      close_date: null,
-      is_rolling: true,
-      cost_sharing_required: false,
-      cost_sharing_percentage: null,
-      eligible_entity_types: ["for_profit", "small_business"],
-      demographic_set_asides: [
-        "women_owned",
-        "minority_owned",
-        "veteran_owned",
-        "disability_owned",
-      ],
-      geographic_restriction: "state",
-      geographic_scope: { level: "state_specific", allowedStates: ["IA"] },
-      application_method: "online_portal",
-      direct_apply_url: "https://opportunityiowa.gov/business/start-grow/targeted-small-business",
-      official_application_url:
-        "https://opportunityiowa.gov/business/start-grow/targeted-small-business",
-      portal_url: "https://opportunityiowa.gov/business/start-grow/targeted-small-business",
-      source_solicitation_url:
-        "https://opportunityiowa.gov/business/start-grow/targeted-small-business",
-      summary_text:
-        "Supports certified Iowa Targeted Small Businesses (51% or more owned and operated by women, minorities, service-disabled veterans, or people with disabilities).",
-      prerequisites: [
-        "Iowa Targeted Small Business (TSB) certification",
-        "51% or more majority ownership by eligible group",
-      ],
-      source_system: "ieda_catalog",
-      source_external_id: "ieda-tsb",
     },
     {
       ...base,
@@ -552,8 +391,35 @@ serve(async (_req) => {
       Promise.resolve(getStructuredIowaCatalog()),
     ]);
 
+    // These IEDA programs are loans, loan guarantees, or royalty arrangements.
+    // AutoGrant presents non-dilutive grants only, so they are not ingested.
+    const repayableProgramIds = new Set([
+      "ia-ieda-pocr",
+      "ia-ieda-demo",
+      "ia-ieda-demonstration-fund",
+      "ia-ieda-innovation-acceleration",
+      "ia-ieda-innovation-expansion",
+      "ia-ieda-targeted-small-business",
+      "ia-ieda-tsb",
+      "gold-house-ventures",
+      "native-cdfi-network",
+    ]);
+    // Live IowaGrants.gov rows get generated IDs, so classify by title too.
+    // A "loan repayment" grant pays someone else's loan and is allowed.
+    // Keep this in sync with src/lib/grants/feed-policy.ts.
+    const repayableTitle = (title: string) =>
+      !/\b(loan\s+repayment|loan\s+forgiveness)\b/i.test(title) &&
+      (/\b(loans?|revolving|guaranty|guarantees?|guarantor|loan\s+guarantee|guaranteed\s+loan|forgivable\s+loans?|interest[- ]free\s+loans?|financing\s+program|financing\s+facility|credit\s+facility|line\s+of\s+credit|royalt(?:y|ies)|equity\s+(?:investment|financing)|private\s+equity|venture\s+equity|offtake|streaming\s+agreement|convertible\s+note|safe\s+note|warrant\s+coverage|revenue[- ](?:based|share)\s+financing)\b/i.test(
+        title,
+      ) ||
+        /\b(proof\s+of\s+commercial\s+relevance|pocr|(?:iowa\s+)?demonstration\s+fund|(?:iowa\s+)?innovation\s+acceleration\s+fund|(?:iowa\s+)?innovation\s+expansion\s+fund|targeted\s+small\s+business(?:\s*\([^)]*\))?\s+(?:program|loans?|financial\s+assistance))\b/i.test(
+          title,
+        ));
+
     const byId = new Map<string, SiteGrantUpsert>();
     for (const grant of [...structuredCatalog, ...liveIowaGrants]) {
+      if (repayableProgramIds.has(grant.id)) continue;
+      if (repayableTitle(grant.title)) continue;
       byId.set(grant.id, grant);
     }
 
@@ -567,12 +433,21 @@ serve(async (_req) => {
       });
     }
 
+    // Older syncs wrote these rows before they were classified. Remove the known
+    // IDs here as well, so the stored table cannot keep serving a loan even to a
+    // reader that does not apply the client-side guard.
+    const { error: cleanupError } = await supabase
+      .from("site_grants")
+      .delete()
+      .in("id", Array.from(repayableProgramIds));
+
     return new Response(
       JSON.stringify({
         ok: true,
         upsertedCount: records.length,
         liveIowaGrantsCount: liveIowaGrants.length,
         structuredCatalogCount: structuredCatalog.length,
+        ...(cleanupError ? { cleanupError: cleanupError.message } : { removedRepayable: true }),
       }),
       { status: 200, headers: { "Content-Type": "application/json" } },
     );

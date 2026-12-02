@@ -10,6 +10,7 @@ import {
   normalizeGrantRecord,
   parseIowaGrantRow,
 } from "./iowa-grant-normalizer.mjs";
+import { REPAYABLE_PROGRAM_IDS, isRepayableGrant } from "./grant-sync-policy.mjs";
 
 const SNAPSHOT_PATH = path.resolve(process.cwd(), ".github/iowa-grants-snapshot.json");
 const nowIso = new Date().toISOString();
@@ -20,129 +21,6 @@ function recordDatabaseSyncSkipped(skipped) {
 }
 
 const CURATED_IOWA_GRANTS = [
-  {
-    id: "ia-ieda-pocr",
-    pool_tier: "state_territory",
-    grant_tier: "State",
-    title: "Proof of Commercial Relevance (POCR)",
-    funder_name: "Iowa Economic Development Authority (IEDA)",
-    funder_type: "government",
-    award_floor: 10000,
-    award_ceiling: 50000,
-    min_months_in_business: 0,
-    eligible_states: ["IA"],
-    application_time_minutes: 180,
-    deadline: "Rolling (TCC Review Cycles)",
-    open_date: null,
-    close_date: null,
-    is_rolling: true,
-    cost_sharing_required: true,
-    cost_sharing_percentage: 50,
-    eligible_entity_types: ["for_profit", "small_business"],
-    demographic_set_asides: [],
-    geographic_restriction: "state",
-    geographic_scope: { level: "state_specific", allowedStates: ["IA"] },
-    application_method: "email_package",
-    direct_apply_url:
-      "https://opportunityiowa.gov/business/financial-assistance/grants-funding/proof-commercial-relevance",
-    official_application_url:
-      "https://opportunityiowa.gov/business/financial-assistance/grants-funding/proof-commercial-relevance",
-    portal_url:
-      "https://opportunityiowa.gov/business/financial-assistance/grants-funding/proof-commercial-relevance",
-    source_solicitation_url:
-      "https://opportunityiowa.gov/business/financial-assistance/grants-funding/proof-commercial-relevance",
-    is_free_to_apply: true,
-    directory_only: true,
-    summary_text:
-      "Supports Iowa-based startups in advanced manufacturing, biosciences, or IT with functional prototypes to validate market potential and commercial feasibility.",
-    prerequisites: [
-      "Iowa-registered business (fewer than 500 employees)",
-      "Functional prototype / proof-of-concept",
-      "1:2 non-state matching funds",
-    ],
-    source_system: "playwright_script",
-    source_external_id: "ia-ieda-pocr",
-  },
-  {
-    id: "ia-ieda-demonstration-fund",
-    pool_tier: "state_territory",
-    grant_tier: "State",
-    title: "Iowa Demonstration Fund",
-    funder_name: "Iowa Economic Development Authority (IEDA)",
-    funder_type: "government",
-    award_floor: 25000,
-    award_ceiling: 100000,
-    min_months_in_business: 0,
-    eligible_states: ["IA"],
-    application_time_minutes: 240,
-    deadline: "Rolling (TCC Review Cycles)",
-    open_date: null,
-    close_date: null,
-    is_rolling: true,
-    cost_sharing_required: true,
-    cost_sharing_percentage: 50,
-    eligible_entity_types: ["for_profit", "small_business"],
-    demographic_set_asides: [],
-    geographic_restriction: "state",
-    geographic_scope: { level: "state_specific", allowedStates: ["IA"] },
-    application_method: "email_package",
-    direct_apply_url:
-      "https://opportunityiowa.gov/business/financial-assistance/grants-funding/demonstration-fund",
-    official_application_url:
-      "https://opportunityiowa.gov/business/financial-assistance/grants-funding/demonstration-fund",
-    portal_url:
-      "https://opportunityiowa.gov/business/financial-assistance/grants-funding/demonstration-fund",
-    source_solicitation_url:
-      "https://opportunityiowa.gov/business/financial-assistance/grants-funding/demonstration-fund",
-    is_free_to_apply: true,
-    directory_only: false,
-    summary_text:
-      "Assists Iowa companies with market-ready innovative technologies in advanced manufacturing, biosciences, or IT for marketing, equipment, and business development.",
-    prerequisites: [
-      "Iowa-based company (fewer than 500 employees)",
-      "Market-ready innovative product",
-      "1:2 non-state matching funds",
-    ],
-    source_system: "playwright_script",
-    source_external_id: "ia-ieda-demonstration-fund",
-  },
-  {
-    id: "ia-ieda-tsb",
-    pool_tier: "state_territory",
-    grant_tier: "State",
-    title: "Iowa Targeted Small Business (TSB) Program",
-    funder_name: "Iowa Economic Development Authority (IEDA)",
-    funder_type: "government",
-    award_floor: 0,
-    award_ceiling: 0,
-    min_months_in_business: 0,
-    eligible_states: ["IA"],
-    application_time_minutes: 120,
-    deadline: "Check Current Cycle",
-    open_date: null,
-    close_date: null,
-    is_rolling: false,
-    cost_sharing_required: false,
-    cost_sharing_percentage: null,
-    eligible_entity_types: ["for_profit", "small_business"],
-    demographic_set_asides: [],
-    geographic_restriction: "state",
-    geographic_scope: { level: "state_specific", allowedStates: ["IA"] },
-    application_method: "online_portal",
-    direct_apply_url: "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-    official_application_url:
-      "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-    portal_url: "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-    source_solicitation_url:
-      "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-    is_free_to_apply: true,
-    directory_only: true,
-    summary_text:
-      "The previous official program page is unavailable. Verify current program availability, eligibility, and funding terms with IEDA before applying.",
-    prerequisites: ["Contact IEDA to confirm current program eligibility and terms."],
-    source_system: "playwright_script",
-    source_external_id: "ia-ieda-tsb",
-  },
   {
     id: "ia-choose-iowa-value-added",
     pool_tier: "state_territory",
@@ -398,6 +276,7 @@ async function run() {
           { isClosed },
         );
 
+        if (isRepayableGrant({ id: record.id, title: record.title })) continue;
         if (isClosed) inactiveIds.push(record.id);
         upserts.push(record);
       }
@@ -409,6 +288,9 @@ async function run() {
     }
 
     for (const item of CURATED_IOWA_GRANTS) {
+      // Skip before the page check: a loan does not become a grant because its
+      // official page is reachable.
+      if (isRepayableGrant({ id: item.id, title: item.title })) continue;
       try {
         const resp = await page.goto(item.direct_apply_url, {
           waitUntil: "domcontentloaded",
@@ -498,6 +380,17 @@ async function run() {
     if (upsertError) throw new Error(`Supabase upsert failed: ${upsertError.message}`);
   }
 
+  // Older runs wrote these rows before they were classified. Remove the known
+  // IDs here too, so the stored table cannot keep serving a loan to a reader
+  // that does not apply the app guard.
+  const { error: cleanupError } = await supabase
+    .from("site_grants")
+    .delete()
+    .in("id", Array.from(REPAYABLE_PROGRAM_IDS));
+  if (cleanupError) {
+    throw new Error(`Supabase repayable cleanup failed: ${cleanupError.message}`);
+  }
+
   if (inactiveIds.length > 0) {
     const { error: inactiveError } = await supabase
       .from("site_grants")
@@ -515,6 +408,7 @@ async function run() {
       snapshotWritten: SNAPSHOT_PATH,
       upsertedCount: upserts.length,
       inactiveMarkedCount: inactiveIds.length,
+      removedRepayable: true,
     }),
   );
 }

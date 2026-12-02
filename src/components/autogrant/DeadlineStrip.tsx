@@ -1,0 +1,95 @@
+import { deadlineCountdown, formatDeadline } from "@/lib/application-plan";
+import { daysUntil } from "@/lib/grants/deadlines";
+import type { DeadlineOverview } from "@/hooks/useDeadlineOverview";
+
+/**
+ * The dashboard's "you will not miss a close date" strip. Competitors put the
+ * next few deadlines on the landing screen; this does the same without email.
+ */
+export function DeadlineStrip({
+  overview,
+  onOpenTracker,
+}: {
+  overview: DeadlineOverview;
+  onOpenTracker: () => void;
+}) {
+  const { outlook, next, saved } = overview;
+  const dueSoon = outlook.overdue + outlook.thisWeek;
+
+  return (
+    <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="flex flex-wrap items-center gap-2 text-sm font-bold">
+            Deadline watch
+            {dueSoon > 0 ? (
+              <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                {dueSoon} due soon
+              </span>
+            ) : null}
+          </h3>
+          <p className="mt-1 text-xs text-slate-400">
+            Close dates you add to tracker applications and real close dates from opportunities you
+            save from Matched Grants. The month calendar and .ics reminders live in the tracker.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenTracker}
+          className="rounded border border-slate-600 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-400"
+        >
+          Open deadline calendar
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2 text-[11px]">
+        <span
+          className={`rounded-full border px-2.5 py-1 ${
+            outlook.overdue > 0
+              ? "border-red-800 bg-red-950/50 text-red-200"
+              : "border-slate-700 bg-slate-950 text-slate-400"
+          }`}
+        >
+          Past due {outlook.overdue}
+        </span>
+        <span
+          className={`rounded-full border px-2.5 py-1 ${
+            outlook.thisWeek > 0
+              ? "border-amber-700 bg-amber-950/40 text-amber-200"
+              : "border-slate-700 bg-slate-950 text-slate-400"
+          }`}
+        >
+          Next 7 days {outlook.thisWeek}
+        </span>
+        <span className="rounded-full border border-sky-800 bg-sky-950/40 px-2.5 py-1 text-sky-200">
+          Next 30 days {outlook.next30}
+        </span>
+        <span className="rounded-full border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-300">
+          Saved opportunities {saved.length}
+        </span>
+      </div>
+
+      {next ? (
+        <p className="rounded border border-slate-800 bg-slate-950 p-2 text-xs text-slate-300">
+          <span className="font-semibold text-slate-100">Next deadline:</span> {next.title} ·{" "}
+          {formatDeadline(next.date)} ·{" "}
+          <span
+            className={
+              (daysUntil(next.date, overview.today) ?? 99) <= 7
+                ? "font-semibold text-amber-300"
+                : "text-slate-300"
+            }
+          >
+            {deadlineCountdown(next.date)}
+          </span>
+          {next.detail ? ` · ${next.detail}` : ""}
+        </p>
+      ) : (
+        <p className="rounded border border-dashed border-slate-700 bg-slate-950 p-2 text-xs text-slate-400">
+          No dated deadlines yet. Add a close date to a tracker application, or save a match that
+          lists a real close date to put that date here.
+        </p>
+      )}
+    </section>
+  );
+}

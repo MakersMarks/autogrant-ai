@@ -1,4 +1,5 @@
 import type { UnifiedGrant } from "@/lib/grants";
+import { isNonDilutiveGrant } from "@/lib/grants/feed-policy";
 
 export interface SiteGrantRow {
   id: string;
@@ -40,6 +41,9 @@ export interface SiteGrantRow {
   directory_only: boolean | null;
   summary_text: string | null;
   prerequisites: string[] | null;
+  /** Present only if the shared table has been extended with this classification. */
+  requires_repayment?: boolean | null;
+  is_dilutive?: boolean | null;
 }
 
 export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
@@ -116,5 +120,16 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
     directoryOnly: row.directory_only ?? false,
     summaryText: row.summary_text ?? "",
     prerequisites: row.prerequisites ?? [],
+    ...(row.requires_repayment === true ? { requiresRepayment: true } : {}),
+    ...(row.is_dilutive === true ? { isDilutive: true } : {}),
   };
+}
+
+/**
+ * The one ingestion path from the shared site_grants table into the feed. It
+ * filters before the rows can be scored, ranked, directory-listed, or drafted,
+ * so an already-synced loan cannot rely on a client-side filter later.
+ */
+export function mapSiteGrantsForFeed(rows: SiteGrantRow[]): UnifiedGrant[] {
+  return rows.map(mapSiteGrantToUnified).filter(isNonDilutiveGrant);
 }

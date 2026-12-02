@@ -22,6 +22,7 @@ export const stateRegistry: UnifiedGrant[] = [
     isFreeToApply: true,
     summaryText:
       "Tennessee 50% cost-share reimbursement program for eligible agricultural producers (requires Tennessee residency, Schedule F/farm operation, and program master certification; annual application window Oct 1–7).",
+    industryTags: ["agriculture", "farming"],
   },
   {
     id: "tn-launchtn-innovation",
@@ -44,6 +45,7 @@ export const stateRegistry: UnifiedGrant[] = [
     isFreeToApply: true,
     summaryText:
       "Tennessee entrepreneurship, innovation, and SBIR/STTR matching programs; confirm current cycle rules with LaunchTN.",
+    requiresPriorFederalAward: true,
   },
   {
     id: "ia-ieda-pocr",
@@ -67,6 +69,9 @@ export const stateRegistry: UnifiedGrant[] = [
     isFreeToApply: true,
     summaryText:
       "Up to $50,000 in low-interest loans, not a grant, with a 1:2 private-to-public match. Iowa companies in advanced manufacturing, bioscience, or IT need a functional prototype and at least two engaged co-founders/principals. Reviewed on bi-monthly board cycles through VentureNet Iowa.",
+    industryTags: ["advanced manufacturing", "bioscience", "information technology"],
+    requiresPrototype: true,
+    requiresRepayment: true,
     prerequisites: [
       "Legally formed and registered with the Iowa Secretary of State",
       "Functional prototype and demonstrated proof of concept",
@@ -96,6 +101,7 @@ export const stateRegistry: UnifiedGrant[] = [
     isFreeToApply: true,
     summaryText:
       "$50,000 grant on top of a federal SBIR/STTR Phase I award plus $25,000 when a Phase II proposal is submitted, for $75,000 total. IEDA also pays 100% of third-party proposal assistance. Industry agnostic; requires Iowa Secretary of State registration and fewer than 500 employees.",
+    requiresPriorFederalAward: true,
     prerequisites: [
       "Iowa-based company legally formed and registered with the Iowa Secretary of State",
       "Fewer than 500 employees",
@@ -125,6 +131,8 @@ export const stateRegistry: UnifiedGrant[] = [
     isFreeToApply: true,
     summaryText:
       "Up to $100,000, primarily as loans or royalty arrangements, with a 1:2 private-to-public match. For Iowa companies with market-ready innovations in advanced manufacturing, bioscience, or information technology.",
+    industryTags: ["advanced manufacturing", "bioscience", "information technology"],
+    requiresRepayment: true,
     prerequisites: [
       "Iowa-based company with fewer than 500 employees",
       "Market-ready innovative product in a target industry",
@@ -176,6 +184,7 @@ export const stateRegistry: UnifiedGrant[] = [
     isFreeToApply: true,
     summaryText:
       "$5,000–$25,000 state grants for for-profit businesses in designated Main Street Iowa districts (at least 1 year in operation; requires a 25% owner investment).",
+    requiresDesignatedDistrict: true,
   },
   {
     id: "sc-acre-curriculum",

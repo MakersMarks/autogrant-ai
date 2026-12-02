@@ -37,6 +37,7 @@ vi.mock("@tanstack/react-start", () => ({
 import { LiveGrantsFeed } from "@/components/autogrant/LiveGrantsFeed";
 import { mapSiteGrantToUnified } from "@/lib/grants/site-grant-mapping";
 import { HIDDEN_GRANTS_STORAGE_KEY } from "@/lib/grants/hidden";
+import { SAVED_GRANTS_STORAGE_KEY } from "@/lib/grants/watchlist";
 import { createGrantIssueUrl } from "@/lib/grant-feedback";
 import type { UnifiedGrant } from "@/lib/grants";
 
@@ -98,6 +99,110 @@ describe("Live grants feed effects", () => {
     expect(serverFns.searchLiveGrants).toHaveBeenCalledWith({
       data: expect.objectContaining({ includeFederal: true }),
     });
+  });
+
+  it("drops a neutral-titled federal loan from the live results", async () => {
+    serverFns.searchLiveGrants.mockResolvedValueOnce({
+      total: 1,
+      grants: [
+        {
+          id: "fed-rmap",
+          number: "USDA-RMAP-1",
+          title: "Rural Microentrepreneur Assistance Program",
+          agency: "USDA",
+          openDate: "",
+          closeDate: "",
+          daysLeft: 30,
+          awardCeiling: 50_000,
+          awardFloor: 0,
+          numberOfAwards: 1,
+          eligibility: ["small_business"],
+          categories: [],
+          url: "https://example.gov/rmap",
+          grantTier: "Federal",
+          geographicRestriction: "national",
+          costSharePercentage: 0,
+          prerequisites: [],
+          description: "The program provides loans and loan guarantees to rural microenterprises.",
+          eligibilityNotes: "",
+        },
+      ],
+    } as never);
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    await waitFor(() => expect(serverFns.searchLiveGrants).toHaveBeenCalled());
+    expect(
+      screen.queryByText("Rural Microentrepreneur Assistance Program"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("drops a neutral-titled guarantee program from the live results", async () => {
+    serverFns.searchLiveGrants.mockResolvedValueOnce({
+      total: 1,
+      grants: [
+        {
+          id: "fed-guarantee",
+          number: "SBA-GUARANTEE-1",
+          title: "Small Business Guarantee Program",
+          agency: "SBA",
+          openDate: "",
+          closeDate: "",
+          daysLeft: 30,
+          awardCeiling: 50_000,
+          awardFloor: 0,
+          numberOfAwards: 1,
+          eligibility: ["small_business"],
+          categories: [],
+          url: "https://example.gov/guarantee",
+          grantTier: "Federal",
+          geographicRestriction: "national",
+          costSharePercentage: 0,
+          prerequisites: [],
+          description: "The program provides guarantees to participating lenders.",
+          eligibilityNotes: "",
+        },
+      ],
+    } as never);
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    await waitFor(() => expect(serverFns.searchLiveGrants).toHaveBeenCalled());
+    expect(screen.queryByText("Small Business Guarantee Program")).not.toBeInTheDocument();
   });
 
   it("adds saved founder demographics to discovery keywords", async () => {
@@ -171,6 +276,89 @@ describe("Live grants feed effects", () => {
     });
 
     expect(mapped).toMatchObject({ status: "unknown", directoryOnly: true });
+  });
+
+  it("never renders a repayable Iowa program from the shared site-grants table", async () => {
+    const baseRow = {
+      pool_tier: "state_territory" as const,
+      grant_tier: "State" as const,
+      funder_name: "Iowa Economic Development Authority (IEDA)",
+      funder_type: "government" as const,
+      award_floor: 5_000,
+      award_ceiling: 50_000,
+      min_months_in_business: 0,
+      eligible_states: ["IA"],
+      application_time_minutes: 60,
+      deadline: "Rolling",
+      open_date: null,
+      close_date: null,
+      is_rolling: true,
+      cost_sharing_required: false,
+      cost_sharing_percentage: null,
+      eligible_entity_types: ["for_profit"],
+      demographic_set_asides: ["woman_owned", "minority_owned"],
+      geographic_restriction: "state",
+      geographic_scope: { level: "state_specific", allowedStates: ["IA"] },
+      application_method: "online_portal",
+      direct_apply_url: "https://example.org/tsb",
+      official_application_url: "https://example.org/tsb",
+      portal_url: "https://example.org/tsb",
+      source_solicitation_url: null,
+      is_free_to_apply: true,
+      summary_text: "Loans and loan guarantees for women- and minority-owned businesses.",
+      prerequisites: [],
+      status: "open" as const,
+    };
+    serverFns.siteGrantRows = [
+      {
+        ...baseRow,
+        id: "ia-ieda-targeted-small-business",
+        title: "Iowa Targeted Small Business (TSB) Sole Source & Financing Program",
+        directory_only: false,
+      },
+      {
+        ...baseRow,
+        id: "iowagrants-iowa-energy-saving-loans",
+        title: "Iowa Energy Saving Loans",
+        directory_only: false,
+      },
+      {
+        ...baseRow,
+        id: "cedar-rapids-program-directory",
+        title: "Cedar Rapids Program Directory",
+        summary_text: "A directory of Cedar Rapids business programs.",
+        demographic_set_asides: [],
+        award_floor: 0,
+        award_ceiling: 0,
+        directory_only: true,
+        status: "closed",
+      },
+    ];
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Nimba Gold Recovery",
+          sector: "BC",
+          industry: "Gold mining",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "2500000",
+          location: "Cedar Rapids, IA",
+          entityType: "LLC / Corporation",
+          demographics: ["woman_owned", "minority_owned"],
+        }}
+      />,
+    );
+
+    expect(await screen.findByText("Program directories (1)")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Iowa Targeted Small Business \(TSB\) Sole Source/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Iowa Energy Saving Loans")).not.toBeInTheDocument();
   });
 
   it("shows directories as research links, not draftable grant cards", async () => {
@@ -386,6 +574,57 @@ describe("Live grants feed effects", () => {
     expect(
       screen.queryByRole("button", { name: "Restore Applied Test Grant" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("saves a grant for deadline tracking and filters to saved only", async () => {
+    serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
+      pools: { State: [], Local: [], Corporate: [], Foundation: [fixedAwardGrant] },
+    });
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Save Fixed Amount Test Grant for deadline tracking",
+      }),
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Remove Fixed Amount Test Grant from saved opportunities",
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show saved only" }));
+
+    expect(screen.getByRole("button", { name: "Showing saved only" })).toBeInTheDocument();
+    expect(screen.getByText("Fixed Amount Test Grant")).toBeInTheDocument();
+
+    const stored = JSON.parse(
+      window.localStorage.getItem(SAVED_GRANTS_STORAGE_KEY) ?? "[]",
+    ) as Array<{ id: string; title: string }>;
+    expect(stored).toHaveLength(1);
+    expect(stored[0]?.id).toBe("test-fixed-award-grant");
+    expect(stored[0]?.title).toBe("Fixed Amount Test Grant");
   });
 
   it("prefills a GitHub issue with public grant listing details", () => {

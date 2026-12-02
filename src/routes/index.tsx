@@ -54,6 +54,10 @@ import {
 } from "../lib/business-stage";
 import { normalizeLegalEntityType } from "../lib/legal-entity";
 import { ProposalStudio } from "@/components/autogrant/ProposalStudio";
+import { NonDilutiveFundingPanel } from "@/components/autogrant/NonDilutiveFundingPanel";
+import { DeadlineStrip } from "@/components/autogrant/DeadlineStrip";
+import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
+import { grantFromPool } from "@/lib/grants/draft-grant";
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
 import { composeLocation, parseLocation, type LiveGrant } from "@/lib/grants-gov/rules";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
@@ -183,6 +187,7 @@ function IndexComponent() {
   const [vaultDocs, setVaultDocs] = useState<VaultDocument[]>([]);
   const [pendingIntake, setPendingIntake] = useState<PendingVaultIntake | null>(null);
   const [proposals, setProposals] = useState<ProposalDraft[]>([]);
+  const deadlineOverview = useDeadlineOverview(proposals, userSession?.user?.id);
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [cockpitView, setCockpitView] = useState<
     "Dashboard" | "Profile" | "Grants" | "Budget" | "Vault" | "Tracker" | "Studio" | "Settings"
@@ -1332,6 +1337,12 @@ function IndexComponent() {
               className={`shrink-0 md:w-full px-3 py-3 rounded-lg text-left text-xs font-bold transition ${view === "Settings" ? "md:mt-auto" : ""} ${cockpitView === view ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white hover:bg-slate-800"}`}
             >
               {label}
+              {view === "Tracker" &&
+                deadlineOverview.outlook.overdue + deadlineOverview.outlook.thisWeek > 0 && (
+                  <span className="ml-2 rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
+                    {deadlineOverview.outlook.overdue + deadlineOverview.outlook.thisWeek}
+                  </span>
+                )}
             </button>
           ))}
           <a
@@ -1423,6 +1434,11 @@ function IndexComponent() {
               </div>
               <p className="text-[11px] text-slate-400 col-span-full">{RECORDED_AWARDED_NOTE}</p>
             </div>
+
+            <DeadlineStrip
+              overview={deadlineOverview}
+              onOpenTracker={() => setCockpitView("Tracker")}
+            />
 
             <section className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1588,7 +1604,25 @@ function IndexComponent() {
                   </button>
                 )}
               </div>
+              <p className="text-[11px] text-slate-500">
+                AI drafting sends your saved profile and any Vault documents you attach to the
+                configured AI provider. Do not upload SSNs, bank account or routing numbers,
+                passwords, or confidential assay data you are not authorized to share.
+              </p>
             </div>
+            {intake && (
+              <NonDilutiveFundingPanel
+                profile={{
+                  industry: intake.industry ?? "",
+                  fundingGoal: intake.funding_goal,
+                  location: intake.location,
+                  entityType: intake.entity_type,
+                  lifecycleStage: intake.lifecycle_stage,
+                  fundingPurpose: intake.funding_purpose,
+                  projectName: intake.project_name,
+                }}
+              />
+            )}
             <LiveGrantsFeed
               key={intake?.sector_code ?? "none"}
               profile={
@@ -1642,33 +1676,7 @@ function IndexComponent() {
                     guidelinesUrl: federal.url,
                   });
                 } else {
-                  const pool = g as UnifiedGrant;
-                  void handleDraftProposal({
-                    id: pool.id,
-                    title: pool.title,
-                    funder: pool.funderName,
-                    amount: pool.directoryOnly
-                      ? "Check the official program for current award details"
-                      : pool.awardCeiling
-                        ? `$${(pool.awardFloor ?? 0).toLocaleString("en-US")} - $${pool.awardCeiling.toLocaleString("en-US")}`
-                        : "Not listed",
-                    fit: "",
-                    tier: `[${pool.grantTier ?? (pool.poolTier === "state_territory" ? "State" : pool.poolTier === "corporate_diversity" ? "Corporate" : "Foundation")}]`,
-                    categoryCode: selectedSector,
-                    eligibilityReason: `${pool.summaryText} Confirm current eligibility and open funding cycle on the official funder site.`,
-                    deadline: pool.directoryOnly
-                      ? "Check current cycle"
-                      : pool.isRolling
-                        ? "Rolling"
-                        : (pool.deadline ?? "Check current cycle"),
-                    officialUrl: pool.officialApplicationUrl || pool.directApplyUrl,
-                    ...(pool.sourceSolicitationUrl
-                      ? { guidelinesUrl: pool.sourceSolicitationUrl }
-                      : {}),
-                    ...(pool.publicWinnerHistoryUrl
-                      ? { publicWinnerHistoryUrl: pool.publicWinnerHistoryUrl }
-                      : {}),
-                  });
+                  void handleDraftProposal(grantFromPool(g as UnifiedGrant, selectedSector));
                 }
               }}
             />
@@ -1845,6 +1853,7 @@ function IndexComponent() {
             </div>
             <ApplicationTracker
               proposals={proposals}
+              savedScope={userSession?.user.id}
               onStatusChange={async (id, status, details) => {
                 try {
                   await persistApplicationStatus({

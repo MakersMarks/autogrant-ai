@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   parseSbirSolicitations,
+  parseSbirTopicsHtml,
   sbirToUnifiedGrant,
   shouldSearchSbirSolicitations,
 } from "@/lib/grants-gov/sbir";
@@ -75,5 +76,63 @@ describe("SBIR solicitation response parsing", () => {
     expect(shouldSearchSbirSolicitations("ST", "Food service", [])).toBe(true);
     expect(shouldSearchSbirSolicitations("BC", "Catering", ["innovation grants"])).toBe(true);
     expect(shouldSearchSbirSolicitations("BC", "Catering", ["local equipment"])).toBe(false);
+  });
+});
+
+describe("SBIR Topics page parsing", () => {
+  // Shape of one result on https://www.sbir.gov/topics?status=Open: the title
+  // link, a status/date paragraph, then the agency seal, description and tags.
+  const result = (id: string, title: string, extra = "") =>
+    `<h3 class="margin-top-2 line-height-sans-5"><a href="/topics/${id}">${title}</a></h3>` +
+    `<p class="margin-bottom-205"><span class="margin-right-1 padding-x-105 bg-green radius-sm text-white text-no-uppercase margin-top-1 font-sans-sm">Open</span> ` +
+    `<b>Release Date:</b> November 4, 2026&nbsp;&nbsp;<span class="border-left-05 border-primary-lighter">&nbsp;&nbsp;<b>Open Date:</b> December 2, 2026</span>` +
+    `&nbsp;&nbsp;<span class="border-left-05 border-primary-lighter">&nbsp;&nbsp;<b>Close Date:</b> January 6, 2027</span></p>` +
+    `<div class="grid-row padding-bottom-4 margin-bottom-4"><div class="grid-col-12">` +
+    `<img src="sites/all/themes/sbir/dist/img/govt-seals/dod-seal-small.png" alt="Seal of the Agency: DOD"></div>` +
+    `<div class="grid-col-12"><p class="measure-6">${extra || "Official topic description."}</p>` +
+    `<p class="margin-right-1 padding-x-105 bg-base-dark radius-sm text-white text-no-uppercase margin-top-1">SBIR</p>` +
+    `<p class="margin-right-1 padding-x-105 bg-base-dark radius-sm text-white text-no-uppercase margin-top-1">BOTH</p>` +
+    `</div></div>`;
+
+  it("reads live topic rows, dates, agency, tags, and stable topic links", () => {
+    const html =
+      result("13073", "Cloud analytics &amp; security", "The Navy&#8217;s data systems.") +
+      result("13110", "Tunneling Magnetoresistive Magnetometers") +
+      `<h3 class="margin-top-2 line-height-sans-5"><a href="/not-a-topic">Broken row</a></h3>`;
+
+    const parsed = parseSbirTopicsHtml(html);
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0]).toMatchObject({
+      topicId: "13073",
+      title: "Cloud analytics & security",
+      agency: "DOD",
+      program: "SBIR",
+      phase: "",
+      closeDate: "2027-01-06",
+      status: "Open",
+      agencyUrl: "https://www.sbir.gov/topics/13073",
+    });
+    expect(parsed[0]?.topics[0]).toContain("Navy’s data systems");
+
+    const grant = sbirToUnifiedGrant(parsed[0]!, new Date("2026-12-02T00:00:00Z"));
+    expect(grant).toMatchObject({
+      id: "sbir-topic-13073",
+      title: "Cloud analytics & security",
+      deadline: "2027-01-06",
+      closeDate: "2027-01-06",
+      directApplyUrl: "https://www.sbir.gov/topics/13073",
+      funderName: "DOD (SBIR)",
+    });
+  });
+
+  it("returns no rows for a genuine empty result page instead of inventing topics", () => {
+    expect(parseSbirTopicsHtml("<html><body><p>No results</p></body></html>")).toEqual([]);
+  });
+
+  it("does not present a closed topic as open", () => {
+    const closed = result("999", "Closed topic").replace(">Open</span>", ">Closed</span>");
+    const parsed = parseSbirTopicsHtml(closed);
+    expect(parsed[0]?.status).toBe("Closed");
+    expect(sbirToUnifiedGrant(parsed[0]!, new Date("2026-12-02T00:00:00Z"))).toBeNull();
   });
 });

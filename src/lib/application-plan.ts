@@ -1,11 +1,13 @@
+import { daysUntil, isIsoDate } from "@/lib/grants/deadlines";
+
 export type ApplicationTask = { id: string; label: string; done: boolean };
 export type ApplicationPlan = { deadline?: string; tasks: ApplicationTask[] };
 
 const STORAGE_PREFIX = "autogrant.applicationPlan.v1";
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_TASK_ID = 120;
 const MAX_TASK_LABEL = 200;
 export const MAX_APPLICATION_TASKS = 50;
+export const APPLICATION_PLANS_CHANGED_EVENT = "autogrant:application-plans-changed";
 
 export function emptyApplicationPlan(): ApplicationPlan {
   return { tasks: [] };
@@ -13,13 +15,6 @@ export function emptyApplicationPlan(): ApplicationPlan {
 
 export function applicationPlanStorageKey(applicationId: string) {
   return `${STORAGE_PREFIX}.${applicationId}`;
-}
-
-function isValidDate(value: string): boolean {
-  if (!DATE_PATTERN.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(year!, month! - 1, day!);
-  return date.getFullYear() === year && date.getMonth() === month! - 1 && date.getDate() === day;
 }
 
 function isApplicationTask(value: unknown): value is ApplicationTask {
@@ -48,7 +43,7 @@ export function parseApplicationPlan(value: unknown): ApplicationPlan {
     : [];
   const deadlineValue = record["deadline"];
   const deadline =
-    typeof deadlineValue === "string" && isValidDate(deadlineValue) ? deadlineValue : undefined;
+    typeof deadlineValue === "string" && isIsoDate(deadlineValue) ? deadlineValue : undefined;
   return { ...(deadline ? { deadline } : {}), tasks };
 }
 
@@ -72,14 +67,45 @@ export function saveApplicationPlan(applicationId: string, plan: ApplicationPlan
         tasks: plan.tasks.slice(0, MAX_APPLICATION_TASKS),
       }),
     );
+    window.dispatchEvent(new Event(APPLICATION_PLANS_CHANGED_EVENT));
   } catch {
     // A full or blocked storage area must not take the tracker down.
   }
 }
 
+/**
+ * Saves the funder's stated close date onto a new application when the tracker
+ * has no deadline yet. Descriptive deadlines such as "Rolling" are ignored
+ * rather than guessed at.
+ */
+export function seedApplicationDeadline(
+  applicationId: string,
+  rawDeadline: string | null | undefined,
+): boolean {
+  const deadline = rawDeadline?.trim() ?? "";
+  if (!isIsoDate(deadline)) return false;
+  const plan = readApplicationPlan(applicationId);
+  if (plan.deadline) return false;
+  saveApplicationPlan(applicationId, { ...plan, deadline });
+  return true;
+}
+
+/**
+ * Seeds only when the server just created the application. Re-saving an
+ * existing application never restores a deadline the applicant cleared.
+ */
+export function seedDeadlineOnCreate(
+  previousApplicationId: string | null | undefined,
+  newApplicationId: string | null | undefined,
+  rawDeadline: string | null | undefined,
+): boolean {
+  if (previousApplicationId || !newApplicationId) return false;
+  return seedApplicationDeadline(newApplicationId, rawDeadline);
+}
+
 export function withDeadline(plan: ApplicationPlan, value: string): ApplicationPlan {
   const deadline = value.trim();
-  if (!isValidDate(deadline)) {
+  if (!isIsoDate(deadline)) {
     const rest = { ...plan };
     delete rest.deadline;
     return rest;
@@ -128,7 +154,7 @@ const MONTH_NAMES = [
 
 /** Locale-independent so the server and every browser render the same date. */
 export function formatDeadline(deadline: string): string {
-  if (!isValidDate(deadline)) return deadline;
+  if (!isIsoDate(deadline)) return deadline;
   const [year, month, day] = deadline.split("-").map(Number);
   return `${MONTH_NAMES[month! - 1]} ${day}, ${year}`;
 }
@@ -143,10 +169,4 @@ export function deadlineCountdown(deadline: string, now = new Date()): string {
 }
 
 /** Whole calendar days from today until the deadline; negative when it has passed. */
-export function daysUntilDeadline(deadline: string, now = new Date()): number | null {
-  if (!isValidDate(deadline)) return null;
-  const [year, month, day] = deadline.split("-").map(Number);
-  const due = new Date(year!, month! - 1, day!);
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((due.getTime() - today.getTime()) / 86_400_000);
-}
+export const daysUntilDeadline = daysUntil;

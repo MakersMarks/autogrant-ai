@@ -15,6 +15,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Never publish the exact broken bundle this project has produced before: a build
+# without the two public Supabase values serves the configuration-error page.
+node scripts/check-build-vars.mjs
+
 bun run build
 
 # wrangler.jsonc at the repository root points at Nitro's build output and is the

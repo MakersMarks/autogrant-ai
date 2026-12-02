@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getSiteGrantDetails, searchSiteGrantListings } from "@/lib/grants-gov/grants.functions";
+import {
+  getSiteGrantDetails,
+  isNonDilutiveFederalDetail,
+  searchSiteGrantListings,
+} from "@/lib/grants-gov/grants.functions";
 import {
   MAX_FIT_SCORE,
   scoreGrantOpportunity,
@@ -240,6 +244,30 @@ describe("mission: Greenville bakery founder seeking $50k", () => {
 
     const expired = await getSiteGrantDetails("women-founders-grant");
     expect(expired.status).toBe("closed");
+  });
+
+  it("guards a federal detail before it is returned or summarized", () => {
+    expect(
+      isNonDilutiveFederalDetail({
+        title: "Small Business Guarantee Program",
+        description: "The program provides guarantees to participating lenders.",
+        eligibility: [],
+      }),
+    ).toBe(false);
+    expect(
+      isNonDilutiveFederalDetail({
+        title: "Main Street Improvement Grant",
+        description: "A non-dilutive grant; no equity investment is required.",
+        eligibility: [],
+      }),
+    ).toBe(true);
+  });
+
+  it("refuses a repayable program by id at the Copilot tool boundary", async () => {
+    await expect(getSiteGrantDetails("ia-ieda-pocr")).rejects.toThrow(/non-dilutive/i);
+    await expect(getSiteGrantDetails("ia-ieda-demonstration-fund")).rejects.toThrow(
+      /non-dilutive/i,
+    );
   });
 
   it("does not call a dateless program closed", async () => {

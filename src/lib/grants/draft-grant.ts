@@ -1,0 +1,40 @@
+import type { Grant, UnifiedGrant } from "@/lib/grants";
+
+/**
+ * Converts a curated/pooled opportunity into the Grant shape Proposal Studio
+ * receives. A machine `closeDate` wins over descriptive deadline text so the
+ * tracker can seed a real calendar deadline; rolling and directory-only programs
+ * keep their honest wording instead of inventing a date.
+ */
+export function grantFromPool(pool: UnifiedGrant, sectorCode: string): Grant {
+  const tier =
+    pool.grantTier ??
+    (pool.poolTier === "state_territory"
+      ? "State"
+      : pool.poolTier === "corporate_diversity"
+        ? "Corporate"
+        : "Foundation");
+  const closeDate = pool.closeDate?.trim();
+  const deadline = pool.directoryOnly
+    ? "Check current cycle"
+    : closeDate || (pool.isRolling ? "Rolling" : pool.deadline?.trim() || "Check current cycle");
+
+  return {
+    id: pool.id,
+    title: pool.title,
+    funder: pool.funderName,
+    amount: pool.directoryOnly
+      ? "Check the official program for current award details"
+      : pool.awardCeiling
+        ? `$${(pool.awardFloor ?? 0).toLocaleString("en-US")} - $${pool.awardCeiling.toLocaleString("en-US")}`
+        : "Not listed",
+    fit: "",
+    tier: `[${tier}]`,
+    categoryCode: sectorCode,
+    eligibilityReason: `${pool.summaryText} Confirm current eligibility and open funding cycle on the official funder site.`,
+    deadline,
+    officialUrl: pool.officialApplicationUrl || pool.directApplyUrl,
+    ...(pool.sourceSolicitationUrl ? { guidelinesUrl: pool.sourceSolicitationUrl } : {}),
+    ...(pool.publicWinnerHistoryUrl ? { publicWinnerHistoryUrl: pool.publicWinnerHistoryUrl } : {}),
+  };
+}

@@ -56,12 +56,60 @@ export function getIndustryDocumentRequirements(
   if (
     normalized.includes("mining") ||
     normalized.includes("mineral") ||
-    normalized.includes("extraction")
+    normalized.includes("extraction") ||
+    normalized.includes("quarry")
   ) {
+    // Mines are usually owned by a U.S. company and located somewhere else, so
+    // the checklist separates the U.S. entity records from the host country's
+    // mineral, environmental and community approvals. MSHA applies only to a
+    // U.S. mine site; a Liberian site needs Liberia's own safety and mining rules.
     requirements.push(
-      { key: "mineral_license", name: "Mineral Extraction License", category: "license_permit" },
-      { key: "msha_plan", name: "MSHA Safety Plan", category: "license_permit" },
-      { key: "environmental_clearance", name: "Environmental Clearance", category: "legal_tax" },
+      {
+        key: "entity_proof",
+        name: "U.S. Entity Formation / Good Standing",
+        category: "legal_tax",
+      },
+      { key: "ein", name: "EIN Confirmation Letter (CP 575)", category: "legal_tax" },
+      {
+        key: "sam_registration_record",
+        name: "SAM.gov UEI Registration Record",
+        category: "legal_tax",
+      },
+      {
+        key: "mineral_license",
+        name: "Host-Country Mineral Exploration / Exploitation License",
+        category: "license_permit",
+      },
+      {
+        key: "environmental_clearance",
+        name: "Host-Country Environmental Permit / ESIA",
+        category: "legal_tax",
+      },
+      {
+        key: "social_license",
+        name: "Community, Land-Access, or Social-License Agreement",
+        category: "legal_tax",
+      },
+      {
+        key: "mine_safety_plan",
+        name: "Mine Safety & Health Plan (MSHA only for U.S. sites)",
+        category: "license_permit",
+      },
+      {
+        key: "technical_report",
+        name: "Independent Technical Report (S-K 1300 / NI 43-101)",
+        category: "financial",
+      },
+      {
+        key: "offtake_agreement",
+        name: "Offtake or Buyer Letter of Intent",
+        category: "financial",
+      },
+      {
+        key: "export_license",
+        name: "Mineral Export or Transit Permit (if exporting)",
+        category: "license_permit",
+      },
     );
   }
   if (

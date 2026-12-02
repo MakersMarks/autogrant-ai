@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { createClient } = require("@supabase/supabase-js");
 const fs = require("node:fs");
+import { REPAYABLE_PROGRAM_IDS, isRepayableGrant } from "./grant-sync-policy.mjs";
 
 const nowIso = new Date().toISOString();
 function recordDatabaseSyncSkipped(skipped) {
@@ -99,7 +100,7 @@ const PROGRAMS = [
   ],
   [
     "mbda",
-    "MBDA Financial Resources",
+    "MBDA Grants",
     "Minority Business Development Agency",
     "https://www.mbda.gov/financial-resources/grants",
     ["minority_owned"],
@@ -156,7 +157,7 @@ const grants = PROGRAMS.map(([id, title, funder, portalUrl, demographicTags]) =>
   source_system: "minority_national_curated_registry",
   updated_at: nowIso,
   last_synced_at: nowIso,
-}));
+})).filter((grant) => !isRepayableGrant({ id: grant.id, title: grant.title }));
 
 const supabaseUrl = process.env.SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -180,5 +181,14 @@ const supabase = createClient(supabaseUrl, serviceRoleKey, {
 
 const { error } = await supabase.from("site_grants").upsert(grants, { onConflict: "id" });
 if (error) throw new Error(`Supabase upsert failed: ${error.message}`);
+
+const { error: cleanupError } = await supabase
+  .from("site_grants")
+  .delete()
+  .in("id", Array.from(REPAYABLE_PROGRAM_IDS));
+if (cleanupError) {
+  throw new Error(`Supabase repayable cleanup failed: ${cleanupError.message}`);
+}
+
 recordDatabaseSyncSkipped(false);
-console.log(JSON.stringify({ ok: true, upsertedCount: grants.length }));
+console.log(JSON.stringify({ ok: true, upsertedCount: grants.length, removedRepayable: true }));

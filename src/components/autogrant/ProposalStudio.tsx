@@ -29,6 +29,7 @@ import {
 } from "@/lib/grants/sources/winner-research";
 import { BudgetBuilder } from "./BudgetBuilder";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
+import { seedDeadlineOnCreate } from "@/lib/application-plan";
 
 type Section = { title: string; body: string };
 
@@ -257,6 +258,7 @@ export function ProposalStudio({
       });
       setDocs((d) => ({ ...d, [type]: { sections: r.sections, fileName: r.fileName } }));
       setAppId(r.applicationId);
+      seedDeadlineOnCreate(appId, r.applicationId, grant.deadline);
       setDirty(false);
       trackLovableEvent("proposal_document_generated");
       toast.success(`Saved to Vault: ${r.fileName}`);
@@ -472,6 +474,7 @@ export function ProposalStudio({
         },
       });
       setAppId(r.applicationId);
+      seedDeadlineOnCreate(appId, r.applicationId, grant.deadline);
       setDirty(false);
       if (editedSections.current.size > 0) {
         trackLovableEvent("proposal_sections_saved", {

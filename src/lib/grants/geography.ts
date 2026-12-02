@@ -43,6 +43,18 @@ export function grantMatchesLocation(
     typeof location === "object" && location !== null ? location : parseLocation(location);
   const scope = grant.geographicScope;
   const allowedStates = scope.allowedStates ?? [];
+  // A known non-U.S. address cannot qualify for a state-, city- or county-scoped
+  // program, even though it has no U.S. state code to compare.
+  const knownForeign = Boolean(parsed.countryCode) && parsed.countryCode !== "US";
+  if (
+    knownForeign &&
+    (allowedStates.length || scope.allowedCities?.length || scope.allowedCounties?.length)
+  ) {
+    const national = allowedStates.some((state) =>
+      ["ALL", "US", "NATIONAL"].includes(state.trim().toUpperCase()),
+    );
+    if (!national) return false;
+  }
   if (allowedStates.length && parsed.stateCode) {
     const national = allowedStates.some((state) =>
       ["ALL", "US", "NATIONAL"].includes(state.trim().toUpperCase()),

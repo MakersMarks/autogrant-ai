@@ -333,7 +333,7 @@ const naacpPrograms: UnifiedGrant[] = [
   }),
 ];
 
-export const corporateRegistry: UnifiedGrant[] = [
+const corporatePrograms: UnifiedGrant[] = [
   {
     id: "amber-grant-for-women",
     directoryOnly: false,
@@ -749,3 +749,50 @@ export const corporateRegistry: UnifiedGrant[] = [
   ...minorityProgramDirectories,
   ...naacpPrograms,
 ];
+
+/**
+ * Programs whose own rules limit applicants to the U.S. (or the U.S. and
+ * Canada). Keeping the scope explicit, rather than inferring it from marketing
+ * copy, lets scoring fail closed for a known address outside those countries.
+ */
+const COUNTRY_SCOPE_BY_ID: Record<string, "US" | "US_CA"> = {
+  "amber-grant-for-women": "US_CA",
+  "women-founders-grant": "US",
+  "galaxy-grant-women-minority": "US",
+  "herrise-microgrant": "US",
+  "verizon-digital-ready-grant": "US",
+  "hello-alice-growth-fund": "US",
+  "nase-growth-grant": "US",
+  "tory-burch-fellows": "US",
+  "bob-woodruff-venture": "US",
+  "skys-the-limit-friends-family-fund": "US",
+  "freed-fellowship-grant": "US",
+  "naacp-powershift-entrepreneur-grant": "US",
+  "naacp-leslies-certification-boost": "US",
+  "naacp-keep-it-local-business-fund": "US",
+  "naacp-loreal-inclusive-beauty-fund": "US",
+  "naacp-power-forward-small-business-grant": "US",
+  "black-ambition-prize": "US",
+  "black-girl-ventures": "US",
+  "coalition-back-black-business": "US",
+  ushcc: "US",
+  lban: "US",
+  "first-nations": "US",
+  "native-cdfi-network": "US",
+  "bia-ibip": "US",
+  "national-ace": "US",
+  "gold-house-ventures": "US",
+  nglcc: "US",
+  startout: "US",
+  "wes-mariam-assefa": "US_CA",
+  "upwardly-global": "US",
+  mbda: "US",
+  ifundwomen: "US",
+  "usda-rdbg": "US",
+  "grants-gov-small-business": "US",
+};
+
+export const corporateRegistry: UnifiedGrant[] = corporatePrograms.map((grant) => {
+  const countryScope = COUNTRY_SCOPE_BY_ID[grant.id];
+  return countryScope ? { ...grant, countryScope } : grant;
+});

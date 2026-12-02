@@ -38,6 +38,22 @@ export interface UnifiedGrant {
   awardCount?: number;
   historicalApplicantCount?: number;
   prerequisites?: string[];
+  /** Countries the funder restricts eligibility to, when the record states it. */
+  countryScope?: "US" | "US_CA";
+  /** Industries the program targets; empty or absent means industry-agnostic. */
+  industryTags?: string[];
+  /** The program pays only after a federal SBIR/STTR Phase I award. */
+  requiresPriorFederalAward?: boolean;
+  /** The program requires a working prototype. */
+  requiresPrototype?: boolean;
+  /** The program requires a designated district/zone AutoGrant cannot verify. */
+  requiresDesignatedDistrict?: boolean;
+  /** The program is a loan or another instrument that must be repaid. */
+  requiresRepayment?: boolean;
+  /** The program takes equity or ownership. */
+  isDilutive?: boolean;
+  /** Minimum employee count when the funder states one. */
+  minEmployees?: number | null;
   stageTags?: string[];
   demographicTags?: string[];
   requiredDocuments?: string[];
@@ -167,6 +183,16 @@ export function inferVaultSlotKey(fileName: string): string | undefined {
     return "milestone_metric";
   if (/good standing|certificate of status/.test(name)) return "good_standing";
   if (/sam.?gov|uei|cage code/.test(name)) return "sam_registration_record";
+  if (/\bsbir\b|\bsttr\b|phase (?:i|ii|1|2).*(?:award|grant)|federal award letter/.test(name))
+    return "federal_award_letter";
+  if (/technical report|resource report|feasibility study|\bs-k 1300\b|\bni 43-101\b/.test(name))
+    return "technical_report";
+  if (/offtake|off-take|sales agreement|buyer letter|letter of intent.*buyer/.test(name))
+    return "offtake_agreement";
+  if (/social license|community agreement|land access|land-access|resettlement/.test(name))
+    return "social_license";
+  if (/mine safety|msha|safety and health plan/.test(name)) return "mine_safety_plan";
+  if (/export (?:license|permit)|transit permit|mineral export/.test(name)) return "export_license";
   if (/pitch deck/.test(name)) return "pitch_deck";
   if (/market research|customer discovery/.test(name)) return "market_research";
   if (/health permit|food permit|retail food|\bdhec\b/.test(name)) return "health_permit";
@@ -251,6 +277,36 @@ export const CUSTOM_DOC_SLOTS: DocSlot[] = [
   {
     key: "ownership_certification",
     name: "Minority / Women-Owned Business Certification",
+    required: false,
+  },
+  {
+    key: "federal_award_letter",
+    name: "Federal SBIR/STTR Award Letter (Phase I or II)",
+    required: false,
+  },
+  {
+    key: "technical_report",
+    name: "Independent Technical Report (S-K 1300 / NI 43-101)",
+    required: false,
+  },
+  {
+    key: "offtake_agreement",
+    name: "Offtake, Sales, or Buyer Letter of Intent",
+    required: false,
+  },
+  {
+    key: "social_license",
+    name: "Community, Land-Access, or Social-License Agreement",
+    required: false,
+  },
+  {
+    key: "mine_safety_plan",
+    name: "Mine Safety & Health Plan (MSHA for U.S. sites)",
+    required: false,
+  },
+  {
+    key: "export_license",
+    name: "Mineral Export or Transit Permit",
     required: false,
   },
 ];

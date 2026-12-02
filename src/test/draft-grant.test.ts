@@ -1,0 +1,87 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { readApplicationPlan, seedApplicationDeadline } from "@/lib/application-plan";
+import { grantFromPool } from "@/lib/grants/draft-grant";
+import type { UnifiedGrant } from "@/lib/grants";
+
+const pooledGrant: UnifiedGrant = {
+  id: "verizon-small-business-digital-ready",
+  title: "Verizon Small Business Digital Ready Grant",
+  funderName: "Verizon",
+  funderType: "corporate",
+  awardFloor: 10_000,
+  awardCeiling: 10_000,
+  deadline: "Current round closes December 31, 2026",
+  closeDate: "2026-12-31",
+  isRolling: false,
+  costSharingRequired: false,
+  eligibleEntityTypes: ["for_profit"],
+  demographicSetAsides: [],
+  geographicScope: { level: "national" },
+  applicationMethod: "online_portal",
+  directApplyUrl: "https://example.org/apply",
+  isFreeToApply: true,
+  summaryText: "A small-business grant for digital tools.",
+  poolTier: "corporate_diversity",
+  directoryOnly: false,
+  status: "open",
+};
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
+
+describe("grantFromPool", () => {
+  it("prefers a machine close date over descriptive deadline text", () => {
+    const grant = grantFromPool(pooledGrant, "BC");
+
+    expect(grant.deadline).toBe("2026-12-31");
+    expect(grant.tier).toBe("[Corporate]");
+    expect(grant.amount).toBe("$10,000 - $10,000");
+  });
+
+  it("seeds that close date onto the new tracker application", () => {
+    seedApplicationDeadline("app-1", grantFromPool(pooledGrant, "BC").deadline);
+
+    expect(readApplicationPlan("app-1").deadline).toBe("2026-12-31");
+  });
+
+  it("keeps rolling and directory-only programs honest instead of inventing a date", () => {
+    const rollingBase: UnifiedGrant = { ...pooledGrant };
+    delete rollingBase.closeDate;
+    const rolling = grantFromPool({ ...rollingBase, isRolling: true }, "BC");
+    expect(rolling.deadline).toBe("Rolling");
+
+    const directory = grantFromPool(
+      { ...pooledGrant, directoryOnly: true, isRolling: false },
+      "BC",
+    );
+    expect(directory.deadline).toBe("Check current cycle");
+    expect(directory.amount).toBe("Check the official program for current award details");
+  });
+
+  it("prefers a real close date even when the record also says rolling", () => {
+    const grant = grantFromPool({ ...pooledGrant, isRolling: true }, "BC");
+    expect(grant.deadline).toBe("2026-12-31");
+  });
+
+  it("treats a blank close date as absent", () => {
+    const grant = grantFromPool({ ...pooledGrant, closeDate: "  " }, "BC");
+    expect(grant.deadline).toBe("Current round closes December 31, 2026");
+  });
+
+  it("carries source links through for the studio", () => {
+    const grant = grantFromPool(
+      {
+        ...pooledGrant,
+        sourceSolicitationUrl: "https://example.org/nofo",
+        publicWinnerHistoryUrl: "https://example.org/winners",
+      },
+      "BC",
+    );
+
+    expect(grant.guidelinesUrl).toBe("https://example.org/nofo");
+    expect(grant.publicWinnerHistoryUrl).toBe("https://example.org/winners");
+    expect(grant.officialUrl).toBe("https://example.org/apply");
+  });
+});

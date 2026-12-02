@@ -73,6 +73,12 @@ export type ScoringOpportunity = {
   closeDate?: string | null;
   costSharePercentage?: number | null;
   prerequisites?: readonly string[];
+  countryScope?: "US" | "US_CA";
+  industryTags?: readonly string[];
+  requiresPriorFederalAward?: boolean;
+  requiresPrototype?: boolean;
+  requiresDesignatedDistrict?: boolean;
+  minEmployees?: number | null;
   unspentFundsReported?: boolean;
   eligibleEntityTypes?: readonly UnifiedGrant["eligibleEntityTypes"][number][];
   demographicSetAsides?: readonly UnifiedGrant["demographicSetAsides"][number][];
@@ -135,6 +141,8 @@ export type GrantScore = {
   competitionComponents: CompetitionComponent[];
   eligibilityReasons: string[];
   hardDisqualifiers: string[];
+  /** Program requirements the app cannot verify; confirm before spending time on the application. */
+  fitWarnings: string[];
   fitScore: number;
   requiresSamWarning: boolean;
   fitBreakdown: {
@@ -244,6 +252,77 @@ function stateMatches(allowedStates: readonly string[], profileLocation: string)
       allowed.trim().toLowerCase() === stateName?.toLowerCase()
     );
   });
+}
+
+/** Plain-language aliases so an industry tag can meet the words applicants use. */
+const INDUSTRY_TAG_ALIASES: Record<string, readonly string[]> = {
+  technology: [
+    "software",
+    "saas",
+    "artificial intelligence",
+    "ai",
+    "data",
+    "platform",
+    "app",
+    "tech",
+    "information technology",
+  ],
+  "information technology": [
+    "software",
+    "saas",
+    "artificial intelligence",
+    "ai",
+    "data",
+    "platform",
+    "app",
+    "tech",
+  ],
+  "advanced manufacturing": ["manufacturing", "factory", "production", "fabrication"],
+  bioscience: [
+    "biotech",
+    "life sciences",
+    "pharmaceutical",
+    "medical device",
+    "therapeutics",
+    "diagnostics",
+  ],
+  agriculture: ["farm", "farming", "agribusiness", "agricultural", "ranch", "crop", "livestock"],
+  retail: ["store", "shop", "restaurant", "cafe", "bakery", "food service", "hospitality"],
+};
+
+/**
+ * A program that names target industries only fits an applicant whose industry
+ * overlaps one of them. "Advanced manufacturing" is not a gold mine, and a
+ * generic small-business grant with no tags stays open to every industry.
+ */
+function industryTagsMatchProfile(
+  tags: readonly string[],
+  profile: Pick<GrantScoringProfile, "industry" | "sectorCode">,
+): boolean {
+  const profileText = normalize(
+    `${profile.industry} ${profile.sectorCode} ${sectorName(profile.sectorCode)}`,
+  );
+  const profileTokens = new Set(profileText.split(" ").filter(Boolean));
+  return tags.some((tag) => {
+    const normalizedTag = normalize(tag);
+    if (!normalizedTag) return false;
+    if (profileText.includes(normalizedTag)) return true;
+    const tagTokens = normalizedTag.split(" ").filter((token) => token.length > 2);
+    if (tagTokens.length && tagTokens.every((token) => profileTokens.has(token))) return true;
+    return (INDUSTRY_TAG_ALIASES[normalizedTag] ?? []).some((alias) => {
+      const normalizedAlias = normalize(alias);
+      if (!normalizedAlias) return false;
+      if (profileText.includes(normalizedAlias)) return true;
+      const aliasTokens = normalizedAlias.split(" ").filter((token) => token.length > 2);
+      return aliasTokens.length > 0 && aliasTokens.every((token) => profileTokens.has(token));
+    });
+  });
+}
+
+function hasFederalAwardEvidence(evidence: readonly GrantScoringEvidence[]): boolean {
+  return evidence.some((document) =>
+    /sbir|sttr|phase.?i|federal.award/i.test(`${document.slotKey} ${document.categoryTag ?? ""}`),
+  );
 }
 
 function tenureRange(profile: GrantScoringProfile) {
@@ -525,6 +604,7 @@ export function scoreGrantOpportunity(input: {
   const { opportunity, profile, evidence } = input;
   const hardDisqualifiers: string[] = [];
   const eligibilityReasons: string[] = [];
+  const fitWarnings: string[] = [];
   const missingProfile: Array<[keyof GrantScoringProfile, string]> = [
     ["projectName", "Project name"],
     ["entityType", "Entity type"],
@@ -583,6 +663,58 @@ export function scoreGrantOpportunity(input: {
     } else {
       eligibilityReasons.push(`Applicant entity matches the listed type: ${profile.entityType}.`);
     }
+  }
+
+  const profileCountry = parseLocation(profile.location).countryCode;
+  // The hard country verdict belongs to evaluateHonestEligibility, which owns
+  // eligibility and adds the reason at the end. Here we only warn when the
+  // profile does not identify a country at all.
+  if (opportunity.countryScope && !profileCountry) {
+    fitWarnings.push(
+      `This program is limited to applicants based in ${
+        opportunity.countryScope === "US_CA" ? "the United States or Canada" : "the United States"
+      }; add a state or country to the profile to confirm eligibility.`,
+    );
+  }
+
+  const industryTags = opportunity.industryTags ?? [];
+  if (industryTags.length && !industryTagsMatchProfile(industryTags, profile)) {
+    hardDisqualifiers.push(
+      `This program targets ${industryTags.join(", ")}; the profile industry (${
+        profile.industry || "not stated"
+      }) is outside those target industries.`,
+    );
+  } else if (industryTags.length) {
+    eligibilityReasons.push(
+      `The profile industry matches the program's target industries: ${industryTags.join(", ")}.`,
+    );
+  }
+
+  if (opportunity.requiresPriorFederalAward && !hasFederalAwardEvidence(evidence)) {
+    hardDisqualifiers.push(
+      "This program pays only after a federal SBIR/STTR Phase I award; add the federal award letter to the Vault to confirm eligibility.",
+    );
+  }
+  if (opportunity.requiresPrototype) {
+    fitWarnings.push(
+      "The funder requires a working prototype; confirm yours meets its definition before applying.",
+    );
+  }
+  if (opportunity.requiresDesignatedDistrict) {
+    fitWarnings.push(
+      "Only businesses inside the program's designated district or zone qualify; confirm the address with the funder — AutoGrant cannot verify boundaries.",
+    );
+  }
+  if (
+    typeof opportunity.minEmployees === "number" &&
+    opportunity.minEmployees > 0 &&
+    typeof profile.employeeCount === "number" &&
+    profile.employeeCount > 0 &&
+    profile.employeeCount < opportunity.minEmployees
+  ) {
+    hardDisqualifiers.push(
+      `This program requires at least ${opportunity.minEmployees} employees; the profile reports ${profile.employeeCount}.`,
+    );
   }
 
   const allowedStates = opportunity.eligibleStates;
@@ -712,6 +844,9 @@ export function scoreGrantOpportunity(input: {
       ...(opportunity.directoryOnly !== undefined
         ? { directory_only: opportunity.directoryOnly }
         : {}),
+      ...(opportunity.countryScope !== undefined
+        ? { country_scope: opportunity.countryScope }
+        : {}),
       ...(opportunity.eligibleStates !== undefined ? { states: opportunity.eligibleStates } : {}),
       ...(opportunity.geographicScope?.allowedCities !== undefined
         ? { cities: opportunity.geographicScope.allowedCities }
@@ -747,6 +882,7 @@ export function scoreGrantOpportunity(input: {
     } satisfies HonestEligibilityGrant,
     {
       state: stateFromLocation(profile.location) ?? profile.location,
+      country_code: parseLocation(profile.location).countryCode,
       ...(() => {
         const parsed = parseLocation(profile.location);
         return {
@@ -881,6 +1017,7 @@ export function scoreGrantOpportunity(input: {
     competitionComponents,
     eligibilityReasons,
     hardDisqualifiers,
+    fitWarnings: [...new Set(fitWarnings)],
     fitScore,
     requiresSamWarning: honestFit.requiresSamWarning,
     fitBreakdown,
@@ -979,6 +1116,18 @@ export function scoringInputFromUnifiedGrant(grant: UnifiedGrant): ScoringOpport
       ? { costSharePercentage: grant.costSharingPercentage }
       : {}),
     ...(grant.prerequisites ? { prerequisites: grant.prerequisites } : {}),
+    ...(grant.countryScope ? { countryScope: grant.countryScope } : {}),
+    ...(grant.industryTags ? { industryTags: grant.industryTags } : {}),
+    ...(grant.requiresPriorFederalAward !== undefined
+      ? { requiresPriorFederalAward: grant.requiresPriorFederalAward }
+      : {}),
+    ...(grant.requiresPrototype !== undefined
+      ? { requiresPrototype: grant.requiresPrototype }
+      : {}),
+    ...(grant.requiresDesignatedDistrict !== undefined
+      ? { requiresDesignatedDistrict: grant.requiresDesignatedDistrict }
+      : {}),
+    ...(grant.minEmployees !== undefined ? { minEmployees: grant.minEmployees } : {}),
     ...(grant.historicalApplicantCount !== undefined
       ? {
           competitionMetrics: {

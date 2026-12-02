@@ -6,6 +6,10 @@ const mockState = vi.hoisted(() => ({
   documents: [] as { slot_key: string }[],
   grants: [] as {
     id: string;
+    title?: string | null;
+    summary_text?: string | null;
+    requires_repayment?: boolean | null;
+    is_dilutive?: boolean | null;
     states?: string[] | null;
     eligible_states?: string[] | null;
     eligible_entity_types?: string[] | null;
@@ -125,6 +129,14 @@ describe("Smart Match quiz profile integration", () => {
         demographic_tags: [],
         requires_strict_demographic: false,
         eligible_entity_types: ["nonprofit_501c3"],
+      },
+      {
+        id: "site-neutral-title-loan",
+        title: "Heartland Growth Program",
+        summary_text: "Primarily as loans or royalty arrangements.",
+        requires_repayment: true,
+        demographic_tags: [],
+        requires_strict_demographic: false,
       },
     ];
     mockState.pools = [
