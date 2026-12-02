@@ -147,6 +147,17 @@ export function isSbirTopicsIndexDown(html: string): boolean {
 }
 
 /**
+ * A healthy search with no matching topics still returns the Topics shell. When
+ * the shell is absent, accept only an explicit no-results message; anything else
+ * is an unexpected page and must not be presented as a genuine empty search.
+ */
+export function isSbirTopicsNoResults(html: string): boolean {
+  return /\bno\s+(?:matching\s+)?(?:topics?|solicitations?|results?)\s+(?:were\s+)?found\b|\bthere\s+(?:are|were)\s+no\s+(?:matching\s+)?(?:open\s+)?(?:topics?|solicitations?|results?)\b/i.test(
+    html,
+  );
+}
+
+/**
  * SBIR.gov's public JSON API is in maintenance (it answers 403), but the official
  * Topics page is server-rendered and lists the same open solicitations. Read the
  * page rather than showing a false empty feed. Each result carries the topic's

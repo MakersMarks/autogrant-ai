@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isSbirTopicsIndexDown,
+  isSbirTopicsNoResults,
   parseSbirSolicitations,
   parseSbirTopicsHtml,
   sbirToUnifiedGrant,
@@ -136,6 +137,13 @@ describe("SBIR Topics page parsing", () => {
     expect(isSbirTopicsIndexDown(shell)).toBe(true);
     expect(isSbirTopicsIndexDown(result("13073", "Cloud analytics"))).toBe(false);
     expect(isSbirTopicsIndexDown("<html><body><p>No results</p></body></html>")).toBe(false);
+  });
+
+  it("accepts an explicit no-results page without inventing topics", () => {
+    expect(isSbirTopicsNoResults("<p>No results found.</p>")).toBe(true);
+    expect(isSbirTopicsNoResults("<p>There are no matching topics.</p>")).toBe(true);
+    expect(isSbirTopicsNoResults(result("13073", "Cloud analytics"))).toBe(false);
+    expect(isSbirTopicsNoResults("Index not found, pardon our dust")).toBe(false);
   });
 
   it("does not present a closed topic as open", () => {

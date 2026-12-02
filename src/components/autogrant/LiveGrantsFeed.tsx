@@ -907,7 +907,15 @@ export function LiveGrantsFeed({
       )}
       {sbirError && (
         <p role="alert" className="text-xs text-red-400">
-          SBIR.gov: {sbirError}
+          {sbirError}{" "}
+          <a
+            className="underline"
+            href="https://www.sbir.gov/topics?status=Open"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open the official SBIR.gov Topics search
+          </a>
         </p>
       )}
       {statePortal && (
