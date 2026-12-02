@@ -18,6 +18,7 @@
 //
 // Exit codes: 0 current, 1 stale, 2 the check could not run.
 import { execFileSync, execSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -136,25 +137,52 @@ function describeCheckout() {
   return { label: `${branch} @ ${head}`, notes };
 }
 
-function writeBuildProvenance(packageManager) {
-  writeFileSync(
-    BUILD_PROVENANCE,
-    `${JSON.stringify(
-      {
-        packageManager,
-        lockfile: packageManager === "bun" ? "bun.lock" : "package-lock.json",
-        builtAt: new Date().toISOString(),
-      },
-      null,
-      2,
-    )}\n`,
-  );
+function gitText(args) {
+  try {
+    return execFileSync("git", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+  } catch {
+    return "";
+  }
+}
+
+function lockfileFingerprint() {
+  const lockfile = existsSync("bun.lock") ? "bun.lock" : "package-lock.json";
+  return existsSync(lockfile)
+    ? createHash("sha256").update(readFileSync(lockfile)).digest("hex")
+    : "";
+}
+
+// HEAD, the working-tree status and the tracked diff identify the source state
+// a build came from. This also covers uncommitted work, which the check compares.
+function sourceFingerprint() {
+  const state = [
+    gitText(["rev-parse", "HEAD"]).trim(),
+    gitText(["status", "--porcelain=v1"]),
+    gitText(["diff", "HEAD", "--binary"]),
+  ].join("\0");
+  return createHash("sha256").update(state).digest("hex");
+}
+
+function currentBuildStamp(packageManager) {
+  return {
+    packageManager,
+    lockfile: packageManager === "bun" ? "bun.lock" : "package-lock.json",
+    lockHash: lockfileFingerprint(),
+    sourceHash: sourceFingerprint(),
+    builtAt: new Date().toISOString(),
+  };
+}
+
+function writeBuildProvenance(stamp) {
+  writeFileSync(BUILD_PROVENANCE, `${JSON.stringify(stamp, null, 2)}\n`);
 }
 
 function readBuildProvenance() {
   try {
     const value = JSON.parse(readFileSync(BUILD_PROVENANCE, "utf8"));
-    return typeof value?.packageManager === "string" ? value : null;
+    if (!value || !["bun", "npm"].includes(value.packageManager)) return null;
+    if (typeof value.lockHash !== "string" || typeof value.sourceHash !== "string") return null;
+    return value;
   } catch {
     return null;
   }
@@ -258,6 +286,7 @@ async function main() {
   }
 
   const usesBun = existsSync("bun.lock");
+  const stamp = options.build ? currentBuildStamp(usesBun ? "bun" : "npm") : readBuildProvenance();
   if (options.build) {
     // Never let a failed build leave an old stamp that --no-build would trust.
     rmSync(BUILD_PROVENANCE, { force: true });
@@ -271,28 +300,38 @@ async function main() {
       }
       execSync("bun install --frozen-lockfile", { stdio: "inherit" });
       execSync("bun run build", { stdio: "inherit" });
-      writeBuildProvenance("bun");
+      writeBuildProvenance(stamp);
     } else {
       // A shell resolves npm.cmd on Windows; execFileSync on it throws EINVAL there.
       execSync("npm run build", { stdio: "inherit" });
-      writeBuildProvenance("npm");
+      writeBuildProvenance(stamp);
     }
   }
 
-  const provenance = options.build
-    ? { packageManager: usesBun ? "bun" : "npm" }
-    : readBuildProvenance();
-  if (!options.build && usesBun && provenance?.packageManager !== "bun") {
-    console.error(
-      [
-        "",
-        `The existing .output is not a stamped Bun build (${provenance?.packageManager ?? "no provenance"}).`,
-        "This repository deploys from bun.lock; an npm-built .output produces false stale",
-        "results. Run `npm run check:deploy` once without --no-build to rebuild and stamp it.",
-        "",
-      ].join("\n"),
-    );
-    return 2;
+  if (!options.build && usesBun) {
+    const current = currentBuildStamp("bun");
+    const problem = !stamp
+      ? "no provenance"
+      : stamp.packageManager !== "bun"
+        ? `built with ${stamp.packageManager}`
+        : stamp.lockHash !== current.lockHash
+          ? "bun.lock changed after this build"
+          : stamp.sourceHash !== current.sourceHash
+            ? "source or checkout state changed after this build"
+            : "";
+    if (problem) {
+      console.error(
+        [
+          "",
+          `The existing .output cannot be trusted (${problem}).`,
+          "This repository deploys from bun.lock, and a stale build can report a false",
+          "current or stale result. Run `npm run check:deploy` once without --no-build",
+          "to rebuild and stamp it.",
+          "",
+        ].join("\n"),
+      );
+      return 2;
+    }
   }
 
   const builtNames = readBuiltAssets();
@@ -309,8 +348,8 @@ async function main() {
         ? usesBun
           ? "Bun install + build"
           : "npm run build"
-        : provenance
-          ? `existing .output (${provenance.packageManager} build)`
+        : stamp
+          ? `existing .output (${stamp.packageManager} build)`
           : "existing .output"
     }`,
   );
