@@ -152,9 +152,7 @@ export function isSbirTopicsIndexDown(html: string): boolean {
  * is an unexpected page and must not be presented as a genuine empty search.
  */
 export function isSbirTopicsNoResults(html: string): boolean {
-  return /\bno\s+(?:matching\s+)?(?:topics?|solicitations?|results?)\s+(?:were\s+)?found\b|\bthere\s+(?:are|were)\s+no\s+(?:matching\s+)?(?:open\s+)?(?:topics?|solicitations?|results?)\b/i.test(
-    html,
-  );
+  return /\bno\s+(?:matching\s+)?(?:topics?|solicitations?|results?)\b/i.test(htmlText(html));
 }
 
 /**

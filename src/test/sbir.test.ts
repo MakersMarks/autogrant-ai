@@ -139,11 +139,15 @@ describe("SBIR Topics page parsing", () => {
     expect(isSbirTopicsIndexDown("<html><body><p>No results</p></body></html>")).toBe(false);
   });
 
-  it("accepts an explicit no-results page without inventing topics", () => {
-    expect(isSbirTopicsNoResults("<p>No results found.</p>")).toBe(true);
+  it("accepts explicit no-results markup, including the existing empty-page fixture", () => {
+    expect(isSbirTopicsNoResults("<p>No results</p>")).toBe(true);
+    expect(isSbirTopicsNoResults("<strong>No</strong>&nbsp;results found.")).toBe(true);
     expect(isSbirTopicsNoResults("<p>There are no matching topics.</p>")).toBe(true);
     expect(isSbirTopicsNoResults(result("13073", "Cloud analytics"))).toBe(false);
     expect(isSbirTopicsNoResults("Index not found, pardon our dust")).toBe(false);
+    expect(isSbirTopicsNoResults('<h3 class="margin-top-2 line-height-sans-5">Broken</h3>')).toBe(
+      false,
+    );
   });
 
   it("does not present a closed topic as open", () => {

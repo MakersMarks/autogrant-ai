@@ -46,6 +46,42 @@ describe("SBIR.gov Topics/API fallback", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("falls back to the API for an unexpected page and applies the DOW-to-DOD agency filter", async () => {
+    const fetchMock = vi
+      .fn<FetchLike>()
+      .mockResolvedValueOnce(new Response("<p>Maintenance</p>", { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            { solicitation_title: "Navy topic", agency: "DOD", program: "SBIR" },
+            { solicitation_title: "Science topic", agency: "NSF", program: "SBIR" },
+          ]),
+          { status: 200 },
+        ),
+      );
+
+    const result = await fetchSbirSolicitations({ ...input, agency: "DOW" }, fetchMock);
+
+    expect(result.solicitations.map((item) => item.title)).toEqual(["Navy topic"]);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))[1]).toContain("agency=DOW");
+  });
+
+  it("does not treat an unparseable topic shell as an empty result", async () => {
+    const fetchMock = vi
+      .fn<FetchLike>()
+      .mockResolvedValueOnce(
+        new Response(
+          '<h3 class="margin-top-2 line-height-sans-5"><a href="/not-a-topic">Broken</a></h3>',
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response("{}", { status: 403 }));
+
+    await expect(fetchSbirSolicitations(input, fetchMock)).rejects.toThrow(
+      /unexpected Topics page[\s\S]*HTTP 403/,
+    );
+  });
+
   it("returns an empty result for an explicit no-results page without calling the API", async () => {
     const fetchMock = vi
       .fn<FetchLike>()

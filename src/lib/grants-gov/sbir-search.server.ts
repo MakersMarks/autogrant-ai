@@ -52,11 +52,14 @@ export async function fetchSbirSolicitations(
       const html = await page.text();
       if (isSbirTopicsIndexDown(html)) {
         pageError = "SBIR.gov is reachable, but its topic search index is temporarily unavailable.";
-      } else if (html.includes('<h3 class="margin-top-2 line-height-sans-5">')) {
-        return { solicitations: byAgency(parseSbirTopicsHtml(html)) };
-      } else if (isSbirTopicsNoResults(html)) {
-        return { solicitations: [] };
       } else {
+        // Parse before accepting an empty list: a shell with no topics can be a
+        // markup change, not a genuine no-results search.
+        const parsed = html.includes('<h3 class="margin-top-2 line-height-sans-5">')
+          ? parseSbirTopicsHtml(html)
+          : [];
+        if (parsed.length > 0) return { solicitations: byAgency(parsed) };
+        if (isSbirTopicsNoResults(html)) return { solicitations: [] };
         pageError = "SBIR.gov returned an unexpected Topics page.";
       }
     } else {
