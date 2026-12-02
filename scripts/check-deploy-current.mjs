@@ -2,11 +2,13 @@
 // Answers one question: is the live Worker serving the current build of this
 // checkout? (Uncommitted or unpushed work is what gets compared; the output says so.)
 //
-// It builds this checkout the same way Cloudflare Workers Builds does
-// (`npm run build`), then compares the hashed asset filenames in the live page's
-// HTML with the names that build produced. Vite hashes asset names from their
+// It reproduces the deployed bundle from this checkout, then compares the hashed
+// asset filenames in the live page's HTML with the names that build produced.
+// Workers Builds installs dependencies from bun.lock; npm's tree produces
+// different hashes, so the check must install with Bun before building or a
+// healthy deploy is reported as stale. Vite hashes asset names from their
 // contents, so a matching name means the deployed browser bundle was built from
-// the same source and the same Supabase build variables. Asset names do not
+// the same source, dependencies and Supabase build variables. Asset names do not
 // cover server-only code, which leaves them unchanged. Every asset the page names
 // is then requested, so HTML that is ahead of its files does not pass.
 //
@@ -84,11 +86,12 @@ function parseArgs(argv) {
 function usage() {
   console.log(`Usage: npm run check:deploy [-- --url <origin>] [-- --no-build]
 
-Builds this checkout with \`npm run build\` (the Workers Builds command) and
-compares the asset filenames it produces with the ones the live page requests.
+Reproduces the deployed build from bun.lock (\`bun install --frozen-lockfile\`,
+then \`bun run build\`) and compares the asset filenames it produces with the
+ones the live page requests. npm-installed dependencies hash differently.
 
   --url <origin>  Site to check. Default: ${DEFAULT_URL}
-  --no-build      Compare the existing .output instead of building again.
+  --no-build      Compare the existing .output instead of installing/building again.
 
 Exit codes: 0 current, 1 stale, 2 the check could not run.`);
 }
@@ -134,7 +137,9 @@ function describeCheckout() {
 
 function readBuiltAssets() {
   if (!existsSync(ASSET_DIR)) {
-    throw new Error(`No build output at ${ASSET_DIR}. Run \`npm run build\` first.`);
+    throw new Error(
+      `No build output at ${ASSET_DIR}. Run \`bun install --frozen-lockfile && bun run build\` first.`,
+    );
   }
   return readdirSync(ASSET_DIR, { withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.(?:js|css)$/.test(entry.name))
@@ -228,8 +233,20 @@ async function main() {
   }
 
   if (options.build) {
-    // A shell resolves npm.cmd on Windows; execFileSync on it throws EINVAL there.
-    execSync("npm run build", { stdio: "inherit" });
+    if (existsSync("bun.lock")) {
+      try {
+        execSync("bun --version", { stdio: "ignore" });
+      } catch {
+        throw new Error(
+          "This repository builds from bun.lock, but Bun is not on PATH. Install Bun from https://bun.sh, then run the check again.",
+        );
+      }
+      execSync("bun install --frozen-lockfile", { stdio: "inherit" });
+      execSync("bun run build", { stdio: "inherit" });
+    } else {
+      // A shell resolves npm.cmd on Windows; execFileSync on it throws EINVAL there.
+      execSync("npm run build", { stdio: "inherit" });
+    }
   }
 
   const builtNames = readBuiltAssets();
@@ -241,7 +258,7 @@ async function main() {
   console.log(
     `  build  ${checkout ? checkout.label : "this checkout"}${
       checkout?.notes.length ? ` (${checkout.notes.join("; ")})` : ""
-    } via ${options.build ? "npm run build" : "existing .output"}`,
+    } via ${options.build ? "Bun install + build" : "existing .output"}`,
   );
 
   let response;
