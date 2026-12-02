@@ -155,19 +155,39 @@ function lockfileFingerprint() {
 // HEAD, the working-tree status and the tracked diff identify the source state
 // a build came from. This also covers uncommitted work, which the check compares.
 function sourceFingerprint() {
-  const state = [
-    gitText(["rev-parse", "HEAD"]).trim(),
-    gitText(["status", "--porcelain=v1"]),
-    gitText(["diff", "HEAD", "--binary"]),
-  ].join("\0");
-  return createHash("sha256").update(state).digest("hex");
+  const hash = createHash("sha256");
+  hash.update(
+    [
+      gitText(["rev-parse", "HEAD"]).trim(),
+      gitText(["status", "--porcelain=v1"]),
+      gitText(["diff", "HEAD", "--binary"]),
+    ].join("\0"),
+  );
+  // git diff omits untracked files; hash their contents so an edit after the
+  // stamp cannot be hidden by an unchanged path in git status.
+  for (const file of gitText(["ls-files", "-z", "--others", "--exclude-standard"]).split("\0")) {
+    if (!file) continue;
+    hash.update(file);
+    try {
+      hash.update(readFileSync(file));
+    } catch {
+      hash.update("unreadable");
+    }
+  }
+  return hash.digest("hex");
 }
 
-function currentBuildStamp(packageManager) {
+function buildVariablesHash(env) {
+  const values = BUILD_VARIABLES.map((name) => `${name}\0${env[name] ?? ""}`).join("\0");
+  return createHash("sha256").update(values).digest("hex");
+}
+
+function currentBuildStamp(packageManager, env) {
   return {
     packageManager,
     lockfile: packageManager === "bun" ? "bun.lock" : "package-lock.json",
     lockHash: lockfileFingerprint(),
+    envHash: buildVariablesHash(env),
     sourceHash: sourceFingerprint(),
     builtAt: new Date().toISOString(),
   };
@@ -181,7 +201,13 @@ function readBuildProvenance() {
   try {
     const value = JSON.parse(readFileSync(BUILD_PROVENANCE, "utf8"));
     if (!value || !["bun", "npm"].includes(value.packageManager)) return null;
-    if (typeof value.lockHash !== "string" || typeof value.sourceHash !== "string") return null;
+    if (
+      typeof value.lockHash !== "string" ||
+      typeof value.envHash !== "string" ||
+      typeof value.sourceHash !== "string"
+    ) {
+      return null;
+    }
     return value;
   } catch {
     return null;
@@ -263,7 +289,7 @@ async function main() {
 
   const env = { ...readEnvFiles(), ...process.env };
   const missing = BUILD_VARIABLES.filter((name) => !env[name]);
-  if (options.build && missing.length > 0) {
+  if (missing.length > 0) {
     console.error(
       [
         `Missing build variable(s): ${missing.join(", ")}.`,
@@ -286,7 +312,9 @@ async function main() {
   }
 
   const usesBun = existsSync("bun.lock");
-  const stamp = options.build ? currentBuildStamp(usesBun ? "bun" : "npm") : readBuildProvenance();
+  const stamp = options.build
+    ? currentBuildStamp(usesBun ? "bun" : "npm", env)
+    : readBuildProvenance();
   if (options.build) {
     // Never let a failed build leave an old stamp that --no-build would trust.
     rmSync(BUILD_PROVENANCE, { force: true });
@@ -309,16 +337,18 @@ async function main() {
   }
 
   if (!options.build && usesBun) {
-    const current = currentBuildStamp("bun");
+    const current = currentBuildStamp("bun", env);
     const problem = !stamp
       ? "no provenance"
       : stamp.packageManager !== "bun"
         ? `built with ${stamp.packageManager}`
         : stamp.lockHash !== current.lockHash
           ? "bun.lock changed after this build"
-          : stamp.sourceHash !== current.sourceHash
-            ? "source or checkout state changed after this build"
-            : "";
+          : stamp.envHash !== current.envHash
+            ? "VITE_SUPABASE_* build variables changed after this build"
+            : stamp.sourceHash !== current.sourceHash
+              ? "source or checkout state changed after this build"
+              : "";
     if (problem) {
       console.error(
         [
