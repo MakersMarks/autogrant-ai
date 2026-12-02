@@ -35,6 +35,15 @@ describe("nightly grant sync policy", () => {
     expect(isRepayableGrant({ id: "neutral", title: "Heartland Growth Program" })).toBe(false);
   });
 
+  it("keeps the edge-function copy identical to the shared ID set", () => {
+    const source = readFileSync("supabase/functions/sync-iowa-grants/index.ts", "utf8");
+    const start = source.indexOf("const repayableProgramIds = new Set([");
+    expect(start).toBeGreaterThan(-1);
+    const block = source.slice(start, source.indexOf("]);", start));
+    const ids = [...block.matchAll(/"([a-z0-9-]+)"/g)].map((match) => match[1]);
+    expect(new Set(ids)).toEqual(new Set(REPAYABLE_PROGRAM_IDS));
+  });
+
   it("is actually used by both nightly scripts", () => {
     for (const file of [
       "scripts/sync-iowa-grants.mjs",
