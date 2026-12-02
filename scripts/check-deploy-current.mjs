@@ -18,7 +18,7 @@
 //
 // Exit codes: 0 current, 1 stale, 2 the check could not run.
 import { execFileSync, execSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -31,6 +31,7 @@ const DEFAULT_URL = "https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.
 const BUILD_VARIABLES = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"];
 const ENV_FILES = [".env", ".env.local", ".env.production", ".env.production.local"];
 const ASSET_DIR = path.join(".output", "public", "assets");
+const BUILD_PROVENANCE = path.join(".output", "build-provenance.json");
 const ASSET_REFERENCE = /\/assets\/([A-Za-z0-9._-]+\.(?:js|css))/g;
 // The app entry this build always emits.
 const CHUNKS = { entry: "index" };
@@ -135,6 +136,30 @@ function describeCheckout() {
   return { label: `${branch} @ ${head}`, notes };
 }
 
+function writeBuildProvenance(packageManager) {
+  writeFileSync(
+    BUILD_PROVENANCE,
+    `${JSON.stringify(
+      {
+        packageManager,
+        lockfile: packageManager === "bun" ? "bun.lock" : "package-lock.json",
+        builtAt: new Date().toISOString(),
+      },
+      null,
+      2,
+    )}\n`,
+  );
+}
+
+function readBuildProvenance() {
+  try {
+    const value = JSON.parse(readFileSync(BUILD_PROVENANCE, "utf8"));
+    return typeof value?.packageManager === "string" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 function readBuiltAssets() {
   if (!existsSync(ASSET_DIR)) {
     throw new Error(
@@ -232,8 +257,11 @@ async function main() {
     return 2;
   }
 
+  const usesBun = existsSync("bun.lock");
   if (options.build) {
-    if (existsSync("bun.lock")) {
+    // Never let a failed build leave an old stamp that --no-build would trust.
+    rmSync(BUILD_PROVENANCE, { force: true });
+    if (usesBun) {
       try {
         execSync("bun --version", { stdio: "ignore" });
       } catch {
@@ -243,10 +271,28 @@ async function main() {
       }
       execSync("bun install --frozen-lockfile", { stdio: "inherit" });
       execSync("bun run build", { stdio: "inherit" });
+      writeBuildProvenance("bun");
     } else {
       // A shell resolves npm.cmd on Windows; execFileSync on it throws EINVAL there.
       execSync("npm run build", { stdio: "inherit" });
+      writeBuildProvenance("npm");
     }
+  }
+
+  const provenance = options.build
+    ? { packageManager: usesBun ? "bun" : "npm" }
+    : readBuildProvenance();
+  if (!options.build && usesBun && provenance?.packageManager !== "bun") {
+    console.error(
+      [
+        "",
+        `The existing .output is not a stamped Bun build (${provenance?.packageManager ?? "no provenance"}).`,
+        "This repository deploys from bun.lock; an npm-built .output produces false stale",
+        "results. Run `npm run check:deploy` once without --no-build to rebuild and stamp it.",
+        "",
+      ].join("\n"),
+    );
+    return 2;
   }
 
   const builtNames = readBuiltAssets();
@@ -258,7 +304,15 @@ async function main() {
   console.log(
     `  build  ${checkout ? checkout.label : "this checkout"}${
       checkout?.notes.length ? ` (${checkout.notes.join("; ")})` : ""
-    } via ${options.build ? "Bun install + build" : "existing .output"}`,
+    } via ${
+      options.build
+        ? usesBun
+          ? "Bun install + build"
+          : "npm run build"
+        : provenance
+          ? `existing .output (${provenance.packageManager} build)`
+          : "existing .output"
+    }`,
   );
 
   let response;

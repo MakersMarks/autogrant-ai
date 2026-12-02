@@ -113,8 +113,8 @@ Asset names describe the client build only. A server-only change, such as `src/s
 
 ```sh
 npm run check:deploy                 # build, then compare with the deployed Worker
-npm run check:deploy -- --no-build   # compare the existing .output
+npm run check:deploy -- --no-build   # compare the existing Bun-stamped .output
 npm run check:deploy -- --url https://autogrant-ai.jeremiahdaniels95.workers.dev
 ```
 
-It exits 0 when current, 1 when stale, and 2 when it cannot compare (missing build variables, unreachable site, no assets) or when the live bundle has no Supabase configuration. It needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the environment or `.env.local` because a build without them hashes differently, and it says so rather than reporting a false stale. It also needs Bun installed (<https://bun.sh>) and will stop with a clear error rather than report a false stale if Bun is missing. It also warns when the live bundle contains no Supabase configuration — how a deploy built without the build variables shows up.
+It exits 0 when current, 1 when stale, and 2 when it cannot compare (missing build variables, unreachable site, no assets) or when the live bundle has no Supabase configuration. `--no-build` refuses an `.output` that was not stamped by a previous Bun run, rather than reporting a false stale for an npm-built tree; run the full check once after switching install methods. It needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the environment or `.env.local` because a build without them hashes differently, and it says so rather than reporting a false stale. It also needs Bun installed (<https://bun.sh>) and will stop with a clear error rather than report a false stale if Bun is missing. It also warns when the live bundle contains no Supabase configuration — how a deploy built without the build variables shows up.
