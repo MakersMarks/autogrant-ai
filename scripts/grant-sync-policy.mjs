@@ -15,6 +15,9 @@ export const REPAYABLE_PROGRAM_IDS = new Set([
   "ia-ieda-targeted-small-business",
   // TSB certification itself offers no funding; the TSB loan/guarantee program does.
   "ia-ieda-tsb",
+  // Live IowaGrants.gov rows that older runs stored under generated IDs.
+  "iowagrants-426239",
+  "iowagrants-621079",
   // Directory entries that are financial intermediaries, not grant programs:
   // Gold House Ventures is an equity fund; Native CDFIs are loan funds.
   "gold-house-ventures",

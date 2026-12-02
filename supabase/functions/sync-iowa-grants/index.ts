@@ -401,6 +401,8 @@ serve(async (_req) => {
       "ia-ieda-innovation-expansion",
       "ia-ieda-targeted-small-business",
       "ia-ieda-tsb",
+      "iowagrants-426239",
+      "iowagrants-621079",
       "gold-house-ventures",
       "native-cdfi-network",
     ]);

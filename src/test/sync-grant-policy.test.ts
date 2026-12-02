@@ -63,6 +63,10 @@ describe("nightly grant sync policy", () => {
   it("exposes the IDs the sync must delete from older runs", () => {
     expect(REPAYABLE_PROGRAM_IDS.has("ia-ieda-pocr")).toBe(true);
     expect(REPAYABLE_PROGRAM_IDS.has("gold-house-ventures")).toBe(true);
+    // These two were still in the live table after the first cleanup because
+    // they were blocked by title but missing from the delete set.
+    expect(REPAYABLE_PROGRAM_IDS.has("iowagrants-426239")).toBe(true);
+    expect(REPAYABLE_PROGRAM_IDS.has("iowagrants-621079")).toBe(true);
     expect(REPAYABLE_PROGRAM_IDS.has("ia-ieda-manufacturing-4-0")).toBe(false);
   });
 });
