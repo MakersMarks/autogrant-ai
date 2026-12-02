@@ -6,7 +6,7 @@
 // AutoGrant presents non-dilutive funding only. A loan, guarantee, equity,
 // royalty, or offtake program is a real option, but it is not a grant.
 
-export const REPAYABLE_PROGRAM_IDS = new Set([
+const REPAYABLE_PROGRAM_ID_VALUES = Object.freeze([
   "ia-ieda-pocr",
   "ia-ieda-demo",
   "ia-ieda-demonstration-fund",
@@ -25,6 +25,28 @@ export const REPAYABLE_PROGRAM_IDS = new Set([
   "gold-house-ventures",
   "native-cdfi-network",
 ]);
+
+const REPAYABLE_PROGRAM_ID_SET = new Set(REPAYABLE_PROGRAM_ID_VALUES);
+
+/**
+ * A read-only view of the canonical IDs. The backing Set stays private to this
+ * module, so app code, scripts, and the edge function cannot add or delete an
+ * entry at runtime. Freezing a Set itself would not stop `.add()` or `.delete()`.
+ */
+export const REPAYABLE_PROGRAM_IDS = Object.freeze({
+  has: (id) => REPAYABLE_PROGRAM_ID_SET.has(String(id)),
+  get size() {
+    return REPAYABLE_PROGRAM_ID_SET.size;
+  },
+  forEach: (callback, thisArg) =>
+    REPAYABLE_PROGRAM_ID_SET.forEach((value) =>
+      callback.call(thisArg, value, value, REPAYABLE_PROGRAM_IDS),
+    ),
+  values: () => REPAYABLE_PROGRAM_ID_SET.values(),
+  keys: () => REPAYABLE_PROGRAM_ID_SET.keys(),
+  entries: () => REPAYABLE_PROGRAM_ID_SET.entries(),
+  [Symbol.iterator]: () => REPAYABLE_PROGRAM_ID_SET[Symbol.iterator](),
+});
 
 /**
  * A narrow title guard for listings that arrive without repayment flags, such

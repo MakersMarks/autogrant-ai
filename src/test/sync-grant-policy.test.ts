@@ -88,4 +88,26 @@ describe("nightly grant sync policy", () => {
     expect(REPAYABLE_PROGRAM_IDS.has("iowagrants-621079")).toBe(true);
     expect(REPAYABLE_PROGRAM_IDS.has("ia-ieda-manufacturing-4-0")).toBe(false);
   });
+
+  it("exposes the policy as a read-only view so one caller cannot mutate it", () => {
+    expect(Object.isFrozen(REPAYABLE_PROGRAM_IDS)).toBe(true);
+    const mutable = REPAYABLE_PROGRAM_IDS as unknown as {
+      add: (id: string) => void;
+      delete: (id: string) => void;
+    };
+    expect(mutable.add).toBeUndefined();
+    expect(mutable.delete).toBeUndefined();
+    expect(() => mutable.add("drift")).toThrow();
+    expect(() => mutable.delete("ia-ieda-pocr")).toThrow();
+    expect(REPAYABLE_PROGRAM_IDS.has("ia-ieda-pocr")).toBe(true);
+
+    const seen: string[] = [];
+    let source: ReadonlySet<string> | undefined;
+    REPAYABLE_PROGRAM_IDS.forEach((id, _value, set) => {
+      seen.push(id);
+      source = set;
+    });
+    expect(seen).toHaveLength(11);
+    expect(source).toBe(REPAYABLE_PROGRAM_IDS);
+  });
 });
