@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { inferEntityTypes, inferOpportunityColumns, stripHtml } from "./rules.ts";
+import { REPAYABLE_PROGRAM_IDS, isRepayableGrant } from "../_shared/repayable-policy.mjs";
 
 interface SiteGrantUpsert {
   id: string;
@@ -391,37 +392,12 @@ serve(async (_req) => {
       Promise.resolve(getStructuredIowaCatalog()),
     ]);
 
-    // These IEDA programs are loans, loan guarantees, or royalty arrangements.
-    // AutoGrant presents non-dilutive grants only, so they are not ingested.
-    const repayableProgramIds = new Set([
-      "ia-ieda-pocr",
-      "ia-ieda-demo",
-      "ia-ieda-demonstration-fund",
-      "ia-ieda-innovation-acceleration",
-      "ia-ieda-innovation-expansion",
-      "ia-ieda-targeted-small-business",
-      "ia-ieda-tsb",
-      "iowagrants-426239",
-      "iowagrants-621079",
-      "gold-house-ventures",
-      "native-cdfi-network",
-    ]);
-    // Live IowaGrants.gov rows get generated IDs, so classify by title too.
-    // A "loan repayment" grant pays someone else's loan and is allowed.
-    // Keep this in sync with src/lib/grants/feed-policy.ts.
-    const repayableTitle = (title: string) =>
-      !/\b(loan\s+repayment|loan\s+forgiveness)\b/i.test(title) &&
-      (/\b(loans?|revolving|guaranty|guarantees?|guarantor|loan\s+guarantee|guaranteed\s+loan|forgivable\s+loans?|interest[- ]free\s+loans?|financing\s+program|financing\s+facility|credit\s+facility|line\s+of\s+credit|royalt(?:y|ies)|equity\s+(?:investment|financing)|private\s+equity|venture\s+equity|offtake|streaming\s+agreement|convertible\s+note|safe\s+note|warrant\s+coverage|revenue[- ](?:based|share)\s+financing)\b/i.test(
-        title,
-      ) ||
-        /\b(proof\s+of\s+commercial\s+relevance|pocr|(?:iowa\s+)?demonstration\s+fund|(?:iowa\s+)?innovation\s+acceleration\s+fund|(?:iowa\s+)?innovation\s+expansion\s+fund|targeted\s+small\s+business(?:\s*\([^)]*\))?\s+(?:program|loans?|financial\s+assistance))\b/i.test(
-          title,
-        ));
-
+    // One shared policy owns the IDs, title rules, and summary patterns; see
+    // supabase/functions/_shared/repayable-policy.mjs. AutoGrant presents
+    // non-dilutive grants only, so loan/equity programs are not ingested.
     const byId = new Map<string, SiteGrantUpsert>();
     for (const grant of [...structuredCatalog, ...liveIowaGrants]) {
-      if (repayableProgramIds.has(grant.id)) continue;
-      if (repayableTitle(grant.title)) continue;
+      if (isRepayableGrant({ id: grant.id, title: grant.title })) continue;
       byId.set(grant.id, grant);
     }
 
@@ -441,7 +417,7 @@ serve(async (_req) => {
     const { error: cleanupError } = await supabase
       .from("site_grants")
       .delete()
-      .in("id", Array.from(repayableProgramIds));
+      .in("id", Array.from(REPAYABLE_PROGRAM_IDS));
 
     return new Response(
       JSON.stringify({

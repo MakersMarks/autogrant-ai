@@ -10,7 +10,10 @@ import {
   normalizeGrantRecord,
   parseIowaGrantRow,
 } from "./iowa-grant-normalizer.mjs";
-import { REPAYABLE_PROGRAM_IDS, isRepayableGrant } from "./grant-sync-policy.mjs";
+import {
+  REPAYABLE_PROGRAM_IDS,
+  isRepayableGrant,
+} from "../supabase/functions/_shared/repayable-policy.mjs";
 
 const SNAPSHOT_PATH = path.resolve(process.cwd(), ".github/iowa-grants-snapshot.json");
 const nowIso = new Date().toISOString();

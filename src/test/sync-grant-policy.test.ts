@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { REPAYABLE_PROGRAM_IDS, isRepayableGrant } from "../../scripts/grant-sync-policy.mjs";
+import {
+  REPAYABLE_PROGRAM_IDS,
+  isRepayableGrant,
+} from "../../supabase/functions/_shared/repayable-policy.mjs";
 
 describe("nightly grant sync policy", () => {
   it("rejects every repayable row found in the live site_grants table", () => {
@@ -35,13 +38,20 @@ describe("nightly grant sync policy", () => {
     expect(isRepayableGrant({ id: "neutral", title: "Heartland Growth Program" })).toBe(false);
   });
 
-  it("keeps the edge-function copy identical to the shared ID set", () => {
+  it("uses the shared policy in the edge function instead of a copy", () => {
     const source = readFileSync("supabase/functions/sync-iowa-grants/index.ts", "utf8");
-    const start = source.indexOf("const repayableProgramIds = new Set([");
-    expect(start).toBeGreaterThan(-1);
-    const block = source.slice(start, source.indexOf("]);", start));
-    const ids = [...block.matchAll(/"([a-z0-9-]+)"/g)].map((match) => match[1]);
-    expect(new Set(ids)).toEqual(new Set(REPAYABLE_PROGRAM_IDS));
+    expect(source).toContain('from "../_shared/repayable-policy.mjs"');
+    expect(source).toContain("isRepayableGrant");
+    expect(source).toContain("REPAYABLE_PROGRAM_IDS");
+    expect(source).not.toContain("repayableProgramIds");
+    expect(source).not.toContain("const repayableTitle");
+  });
+
+  it("uses the shared policy in the app instead of a copy", () => {
+    const source = readFileSync("src/lib/grants/feed-policy.ts", "utf8");
+    expect(source).toContain('from "../../../supabase/functions/_shared/repayable-policy.mjs"');
+    expect(source).not.toContain("const REPAYABLE_PROGRAM_IDS");
+    expect(source).not.toContain("const REPAYABLE_TEXT_PATTERN");
   });
 
   it("is actually used by both nightly scripts", () => {
@@ -50,7 +60,7 @@ describe("nightly grant sync policy", () => {
       "scripts/sync-minority-and-national-grants.mjs",
     ]) {
       const source = readFileSync(file, "utf8");
-      expect(source, file).toContain('from "./grant-sync-policy.mjs"');
+      expect(source, file).toContain('from "../supabase/functions/_shared/repayable-policy.mjs"');
       expect(source, file).toContain("isRepayableGrant");
       expect(source, file).toContain("REPAYABLE_PROGRAM_IDS");
     }

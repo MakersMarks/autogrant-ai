@@ -3,7 +3,10 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { createClient } = require("@supabase/supabase-js");
 const fs = require("node:fs");
-import { REPAYABLE_PROGRAM_IDS, isRepayableGrant } from "./grant-sync-policy.mjs";
+import {
+  REPAYABLE_PROGRAM_IDS,
+  isRepayableGrant,
+} from "../supabase/functions/_shared/repayable-policy.mjs";
 
 const nowIso = new Date().toISOString();
 function recordDatabaseSyncSkipped(skipped) {
