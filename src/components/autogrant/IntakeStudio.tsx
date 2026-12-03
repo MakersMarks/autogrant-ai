@@ -11,6 +11,7 @@ import {
   type IncomeBand,
 } from "@/lib/grants/eligibility-facts";
 import { parseLocation, recomposeLocation } from "@/lib/grants-gov/rules";
+import { useDeviceLocation } from "@/lib/location/use-device-location";
 import { US_STATE_OPTIONS } from "./Onboarding";
 
 /** A blank field is unknown, never zero. */
@@ -64,24 +65,61 @@ export function IntakeStudio({
   };
   const inputClass =
     "w-full rounded-md border border-input bg-background p-2 text-sm text-foreground";
-  const fields: { key: keyof Omit<Intake, "demographics" | "location">; label: string }[] = [
-    { key: "project_name", label: "Project / venture name" },
-    { key: "industry", label: "Industry" },
-    { key: "funding_goal", label: "Funding goal" },
-    { key: "funding_purpose", label: "Funding purpose" },
+  const fields: {
+    key: keyof Omit<Intake, "demographics" | "location">;
+    label: string;
+    help: string;
+  }[] = [
+    {
+      key: "project_name",
+      label: "Project / venture name",
+      help: "The name the business or project goes by.",
+    },
+    {
+      key: "industry",
+      label: "Industry",
+      help: "A few words, e.g. food truck, SaaS, clean energy.",
+    },
+    { key: "funding_goal", label: "Funding goal", help: "A rough total in dollars is fine." },
+    {
+      key: "funding_purpose",
+      label: "Funding purpose",
+      help: "What the money would pay for, in one line.",
+    },
   ];
   const place = parseLocation(intake.location);
-  const updatePlace = (next: { city?: string; stateCode?: string }) => {
+  const updatePlace = (next: { city?: string; stateCode?: string; county?: string }) => {
     setIntake({
       ...intake,
       location: recomposeLocation(intake.location, next),
     });
   };
+  // Fills an empty location automatically and never replaces a saved one.
+  const {
+    locating,
+    note: locationNote,
+    locate: fillLocationFromDevice,
+  } = useDeviceLocation({
+    city: place.city,
+    stateCode: place.stateCode,
+    hasLocation: Boolean(place.city || place.stateCode),
+    onPlace: (filled) =>
+      updatePlace({
+        city: filled.city,
+        stateCode: filled.stateCode,
+        ...(filled.county ? { county: filled.county } : {}),
+      }),
+  });
   return (
     <section className="space-y-4 border-y border-border py-5 text-foreground">
       <h2 className="text-lg font-semibold">Active intake & executive summary</h2>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        These answers feed grant matching, eligibility checks and every draft. Fields marked * are
+        required.
+      </p>
+      <h3 className="text-sm font-semibold">Business basics</h3>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {fields.map(({ key, label }) => (
+        {fields.map(({ key, label, help }) => (
           <label key={key} className="space-y-1 text-xs text-muted-foreground">
             {label}
             <input
@@ -90,8 +128,30 @@ export function IntakeStudio({
               value={intake[key]}
               onChange={(e) => setIntake({ ...intake, [key]: e.target.value })}
             />
+            <span className="block text-[11px] leading-relaxed">{help}</span>
           </label>
         ))}
+        <div className="sm:col-span-2 space-y-2 rounded-md border border-border p-3">
+          <h3 className="text-sm font-semibold">Where the business is</h3>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            City and state decide which state, county and city programs you match. They fill in
+            automatically when your browser allows it; coordinates go once to the U.S. Census Bureau
+            geocoder and are not stored. You can also type them yourself.
+          </p>
+          <button
+            type="button"
+            onClick={fillLocationFromDevice}
+            disabled={locating}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-semibold text-foreground transition hover:bg-accent disabled:opacity-50 sm:w-auto"
+          >
+            {locating ? "Finding your location…" : "Use my current location"}
+          </button>
+          {locationNote && (
+            <p role="status" className="text-xs leading-relaxed text-muted-foreground">
+              {locationNote}
+            </p>
+          )}
+        </div>
         <label className="space-y-1 text-xs text-muted-foreground">
           City <span className="text-destructive">*</span>
           <input
@@ -108,7 +168,11 @@ export function IntakeStudio({
             aria-label="State"
             className={inputClass}
             value={place.stateCode}
-            onChange={(e) => updatePlace({ stateCode: e.target.value })}
+            onChange={(e) => {
+              const nextState = e.target.value;
+              // Keep a city only with the state it belongs to.
+              if (nextState !== place.stateCode) updatePlace({ city: "", stateCode: nextState });
+            }}
           >
             <option value="">Select a state</option>
             {US_STATE_OPTIONS.map(([code, name]) => (
@@ -136,6 +200,9 @@ export function IntakeStudio({
               <option key={s}>{s}</option>
             ))}
           </select>
+          <span className="block text-[11px] leading-relaxed">
+            How far along the business is. Programs use this to judge who is ready to apply.
+          </span>
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">
           Demographic set-asides
@@ -147,6 +214,9 @@ export function IntakeStudio({
               setIntake({ ...intake, demographics: e.target.value.split(",").map((s) => s.trim()) })
             }
           />
+          <span className="block text-[11px] leading-relaxed">
+            Comma-separated tags, e.g. Woman-Owned, Veteran-Owned.
+          </span>
         </label>
       </div>
       {factsSupported && (

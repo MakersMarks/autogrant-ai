@@ -1,10 +1,20 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@tanstack/react-start", () => ({
+  useServerFn: (serverFn: unknown) => serverFn,
+}));
+
+vi.mock("@/lib/location/location.functions", () => ({
+  reverseGeocodeDevice: vi.fn(),
+}));
+
 import {
   mergeDemographicTags,
   Onboarding,
   type ProfileInput,
 } from "@/components/autogrant/Onboarding";
+import { reverseGeocodeDevice } from "@/lib/location/location.functions";
 
 const initial: ProfileInput = {
   entity_type: "LLC / Corporation",
@@ -16,7 +26,104 @@ const initial: ProfileInput = {
   funding_purpose: "",
 };
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.mocked(reverseGeocodeDevice).mockReset();
+  window.sessionStorage.clear();
+});
+
 describe("Priority 5 onboarding qualifier", () => {
+  it("explains what every answer means next to the option", () => {
+    render(<Onboarding initial={initial} onComplete={vi.fn()} />);
+
+    expect(screen.getByText(/without an LLC, corporation or nonprofit/)).toBeInTheDocument();
+  });
+
+  it("does not pair an old city with a new state when the Census has no city", async () => {
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition: (
+          success: (position: { coords: { latitude: number; longitude: number } }) => void,
+        ) => success({ coords: { latitude: 41.0, longitude: -92.0 } }),
+      },
+    });
+    vi.mocked(reverseGeocodeDevice).mockResolvedValue({
+      city: "",
+      county: "Jefferson County",
+      stateName: "Iowa",
+      stateCode: "IA",
+    });
+
+    render(<Onboarding initial={initial} onComplete={vi.fn()} />);
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use my current location" }));
+
+    await screen.findByText(/Found Jefferson County, Iowa/);
+    expect(screen.getByLabelText("City")).toHaveValue("");
+    expect(screen.getByLabelText("US State")).toHaveValue("IA");
+  });
+
+  it("clears the city when the state is changed by hand", () => {
+    render(<Onboarding initial={initial} onComplete={vi.fn()} />);
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByLabelText("City")).toHaveValue("Nashville");
+    fireEvent.change(screen.getByLabelText("US State"), { target: { value: "IA" } });
+    expect(screen.getByLabelText("City")).toHaveValue("");
+    expect(screen.getByLabelText("US State")).toHaveValue("IA");
+  });
+
+  it("fills city and state from the device location", async () => {
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition: (
+          success: (position: { coords: { latitude: number; longitude: number } }) => void,
+        ) => success({ coords: { latitude: 41.52, longitude: -90.58 } }),
+      },
+    });
+    vi.mocked(reverseGeocodeDevice).mockResolvedValue({
+      city: "Davenport",
+      county: "Scott County",
+      stateName: "Iowa",
+      stateCode: "IA",
+    });
+
+    render(<Onboarding initial={{ ...initial, location: "" }} onComplete={vi.fn()} />);
+    // No click: an empty location fills itself when the browser allows it. The
+    // fields live on the location card, so open it after the lookup ran.
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    await screen.findByText(/Filled in Davenport, Iowa/);
+    expect(screen.getByLabelText("City")).toHaveValue("Davenport");
+    expect(screen.getByLabelText("US State")).toHaveValue("IA");
+  });
+
+  it("does not ask the device for a location that is already saved", async () => {
+    const getCurrentPosition = vi.fn();
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+
+    render(<Onboarding initial={initial} onComplete={vi.fn()} />);
+    await Promise.resolve();
+
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(reverseGeocodeDevice).not.toHaveBeenCalled();
+  });
+
   it("preserves unselected profile tags while replacing selected tags", () => {
     expect(
       mergeDemographicTags(
