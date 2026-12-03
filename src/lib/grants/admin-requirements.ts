@@ -142,6 +142,15 @@ const RULES: Rule[] = [
     label: () => "Margin requirement",
   },
   {
+    // "1-inch margins" puts the measurement first, which is the more common
+    // phrasing than "margins must be 1 inch".
+    id: "margins-value-first",
+    category: "format",
+    pattern:
+      /\b(?:1(?:\.0)?|one|0\.5|half)[-\s]?(?:inch|in\.)[-\s]?(?:margins?|on all sides)\b|\b(?:1(?:\.0)?|one|0\.5|half)[-\s]?inch\b[^.\n]{0,20}\bmargins?\b/giu,
+    label: () => "Margin requirement",
+  },
+  {
     id: "spacing",
     category: "format",
     pattern: /\b(single|double|1\.5|one-and-a-half)[-\s]spaced\b/giu,
@@ -179,6 +188,13 @@ const RULES: Rule[] = [
     pattern:
       /\b(W-?9|SAM\.gov registration|Unique Entity ID|UEI|DUNS|EIN|501\(c\)\(3\) determination letter|IRS determination letter|determination letter|business license|state registration|certificate of good standing|articles of incorporation|bylaws|board of directors list|financial statements?|audited financials?|tax returns?|bank statements?|letters? of (?:support|commitment|recommendation)|memorandum of understanding|resumes?|CVs?|biosketches?|organizational chart|logic model|budget (?:narrative|justification)|indirect cost rate agreement|certificate of insurance|lease agreement|business permits?|transcripts?|photo ID|proof of (?:address|ownership))\b/giu,
     label: (match) => `Required document: ${match[1]}`,
+  },
+  {
+    id: "required-attachment-financial",
+    category: "attachment",
+    pattern:
+      /\b(?:vendor|supplier|contractor)\s+(?:quotes?|estimates?|bids?)\b|\bACH\s+(?:payment\s+)?(?:form|authorization|details|information)\b|\bproof of (?:address|ownership)\b/giu,
+    label: (match) => `Required document: ${match[0]}`,
   },
   {
     id: "matching-funds",
@@ -369,7 +385,27 @@ export function extractAdministrativeRequirementsReport(
       const offset = match.index ?? 0;
       const { quote } = sentenceAround(text, offset, match[0].length);
       if (quote.length < 12) continue;
-      const key = `${rule.category}:${normalizeKey(quote).slice(0, 320)}`;
+      // "Budget Justification: 3 pages" in a limits table states a length rule,
+      // not an attachment to collect. Only a row that is nothing but the label
+      // and the limit is skipped, so a real sentence that both names an
+      // attachment and states its limit still records the attachment.
+      if (
+        rule.category === "attachment" &&
+        /^[^.:\n]{3,90}:\s*\d{1,3}\s*(?:pages?|words?|characters?)\s*$/iu.test(quote.trim())
+      ) {
+        continue;
+      }
+      const baseLabel = rule.label?.(match) ?? categoryLabel(rule.category);
+      const subject =
+        rule.category === "length" || rule.id === "file-size"
+          ? subjectForLimit(quote, match[0])
+          : "";
+      const label = subject ? `${baseLabel} — ${subject}` : baseLabel;
+      // Two different rules can sit in one sentence ("… 11-point font, and
+      // 1-inch margins"). Keying on the quote alone silently dropped the second
+      // one, so the label is part of the identity and identical labels still
+      // collapse.
+      const key = `${rule.category}:${normalizeKey(label)}:${normalizeKey(quote).slice(0, 320)}`;
       if (seen.has(key)) continue;
       const used = perCategory.get(rule.category) ?? 0;
       if (used >= maxPerCategory) {
@@ -378,12 +414,6 @@ export function extractAdministrativeRequirementsReport(
       }
       seen.add(key);
       perCategory.set(rule.category, used + 1);
-      const baseLabel = rule.label?.(match) ?? categoryLabel(rule.category);
-      const subject =
-        rule.category === "length" || rule.id === "file-size"
-          ? subjectForLimit(quote, match[0])
-          : "";
-      const label = subject ? `${baseLabel} — ${subject}` : baseLabel;
       found.push({
         id: `${rule.id}-${found.length + 1}`,
         category: rule.category,

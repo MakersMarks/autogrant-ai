@@ -104,7 +104,7 @@ describe("application package export", () => {
     expect(strFromU8(archive["requirements/compliance-checklist.txt"]!)).toContain(
       "Outcomes receive 30 points.",
     );
-    expect(strFromU8(archive["submission-checklist.txt"]!)).toContain(
+    expect(strFromU8(archive["requirements/compliance-checklist.txt"]!)).toContain(
       "Verify exact prompt wording and rubric weights directly in the funder's official guidelines before submitting.",
     );
     const withinLimit = strFromU8(archive["requirements/formatting-report.txt"]!);
@@ -114,7 +114,9 @@ describe("application package export", () => {
     expect(withinLimit).not.toContain("exceeds the 5-page limit");
     expect(strFromU8(archive["submission-checklist.txt"]!)).toContain("https://example.gov/apply");
     expect(strFromU8(archive["submission-checklist.txt"]!)).toContain("https://example.gov/nofo");
-    expect(strFromU8(archive["README.txt"]!)).toContain("not official SF-424/SF-424A forms");
+    expect(strFromU8(archive["README.txt"]!)).toContain("HOW TO USE THIS PACKAGE");
+    expect(strFromU8(archive["README.txt"]!)).toContain("requirements/action-list.txt");
+    expect(strFromU8(archive["README.txt"]!)).not.toContain("SF-424");
     expect(Array.from(archive["vault/1-EIN verification.pdf"]!)).toEqual([0x25, 0x50, 0x44, 0x46]);
 
     const profile = strFromU8(archive["applicant-profile.txt"]!);
@@ -137,7 +139,149 @@ describe("application package export", () => {
     expect(cover).toContain("Davenport");
     expect(cover).toContain("Iowa");
     expect(cover).toContain("AutoGrant");
-    expect(strFromU8(archive["cover/cover-page.txt"]!)).toContain("Package Contents");
+    const coverText = strFromU8(archive["cover/cover-page.txt"]!);
+    expect(coverText).toContain("Reviewer-facing documents, in filing order");
+    expect(coverText).toContain("cover/cover-letter.pdf");
+    expect(coverText).toContain("cover/cover-sheet.pdf");
+    expect(coverText).toContain("narratives/");
+    expect(coverText).toContain("README.txt");
+    expect(coverText).not.toContain("applicant-reviewed");
+    // The TXT and PDF versions of the contents page must list the same documents.
+    const contentsPdf = strFromU8(archive["cover/cover-page.pdf"]!);
+    for (const path of ["cover/cover-letter.pdf", "cover/cover-sheet.pdf"]) {
+      expect(contentsPdf).toContain(path);
+      expect(coverText).toContain(path);
+    }
+
+    // A professional package opens with a letter and a signature-ready face sheet.
+    const letter = strFromU8(archive["cover/cover-letter.pdf"]!);
+    expect(letter).toContain("Dear Members of the Selection Committee");
+    expect(letter).toContain("Sincerely");
+    expect(letter).toContain("Enclosures:");
+    expect(letter).toContain("Makers Marks LLC");
+    expect(letter).not.toContain("Not provided");
+    expect(archive["cover/cover-letter.docx"]).toBeDefined();
+    const letterDocx = unzipSync(archive["cover/cover-letter.docx"]!);
+    expect(strFromU8(letterDocx["word/document.xml"]!)).toContain("Dear Members");
+    const sheet = strFromU8(archive["cover/cover-sheet.pdf"]!);
+    expect(sheet).toContain("APPLICATION COVER SHEET");
+    expect(sheet).toContain("Signature of authorized representative");
+
+    // Internal review notes live in a separate action list, not in reviewer documents.
+    const actions = strFromU8(archive["requirements/action-list.txt"]!);
+    expect(actions).toContain("APPLICANT ACTION LIST (INTERNAL");
+    expect(actions).toContain("Eligibility and program checks");
+    expect(actions).toContain("Confirm the program is open");
+
+    // Reviewer documents carry a running header and page numbers.
+    expect(letter).toContain("Page 1 of");
+  });
+
+  it("renders markdown tables as real tables and highlights evidence notes in DOCX", () => {
+    const archive = unzipSync(
+      buildApplicationPackage({
+        grantTitle: "Community Grant",
+        funder: "Example Funder",
+        amount: "$5,000",
+        documents: [
+          {
+            fileName: "Work Plan",
+            sections: [
+              {
+                title: "Work plan",
+                body: [
+                  "The project runs for two months.",
+                  "",
+                  "| Month | Activity | Deliverable |",
+                  "| --- | --- | --- |",
+                  "| 1 | Build the prototype | Working build |",
+                  "| 2 | Test with users | Findings report |",
+                  "",
+                  "[Needs evidence: signed vendor quote]",
+                ].join("\n"),
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const pdf = strFromU8(archive["narratives/Work Plan.pdf"]!);
+    expect(pdf).toContain("Month");
+    expect(pdf).toContain("Deliverable");
+    expect(pdf).not.toContain("| Month |");
+    const docx = unzipSync(archive["narratives/Work Plan.docx"]!);
+    const xml = strFromU8(docx["word/document.xml"]!);
+    expect(xml).toContain("<w:tbl>");
+    expect(xml).toContain('<w:highlight w:val="yellow"/>');
+    expect(xml).toContain("Build the prototype");
+    expect(strFromU8(archive["requirements/action-list.txt"]!)).toContain("highlighted");
+  });
+
+  it("presents the budget as an aligned table with a basis of estimate", () => {
+    const input: BudgetInput = {
+      equipment: [],
+      institutional: [
+        {
+          category: "Prototype development",
+          basis: "Planning estimate: 120 hours at $75 per hour",
+          amount: 9000,
+          purpose: "Build the working prototype.",
+          milestone: "Months 1-6.",
+        },
+      ],
+      awardCeiling: 10000,
+      costSharingPercentage: 10,
+    };
+    const archive = unzipSync(
+      buildApplicationPackage({
+        grantTitle: "Community Grant",
+        funder: "Example Funder",
+        amount: "$10,000",
+        documents: [],
+        budget: { input, calculation: calculateBudget(input) },
+        applicant: { name: "Makers Marks LLC", projectName: "AutoGrant" },
+      }),
+    );
+    const pdf = strFromU8(archive["budget/budget.pdf"]!);
+    expect(pdf).toContain("BUDGET AND BUDGET JUSTIFICATION");
+    expect(pdf).toContain("Budget summary");
+    expect(pdf).toContain("basis of estimate");
+    expect(pdf).toContain("Amount requested");
+    expect(pdf).toContain("Applicant cost share");
+    expect(pdf).toContain("10%");
+    expect(pdf).not.toContain("Institutional");
+    const justification = strFromU8(archive["budget/budget-justification.txt"]!);
+    // The justification heading uses the same cost name as the itemized table.
+    expect(justification).toContain("Prototype development — $9,000.00");
+    expect(justification).toContain("120 hours at $75 per hour");
+    expect(justification).not.toContain("Institutional");
+    expect(strFromU8(archive["requirements/action-list.txt"]!)).toContain("planning estimate");
+    const csv = strFromU8(archive["budget/budget.csv"]!);
+    expect(csv).toContain(
+      '"Prototype development","Prototype development","Planning estimate: 120 hours at $75 per hour","1","9000"',
+    );
+    // The plain-text budget keeps paragraph breaks like the PDF and DOCX.
+    expect(strFromU8(archive["budget/budget.txt"]!)).toContain(
+      "\n\nPrototype development — $9,000.00\n\n",
+    );
+  });
+
+  it("does not truncate a document name at a dot inside the name", () => {
+    const archive = unzipSync(
+      buildApplicationPackage({
+        grantTitle: "Community Grant",
+        funder: "Example Funder",
+        amount: "$10,000",
+        documents: [
+          {
+            fileName: "Plan for AutoGrant.ai",
+            sections: [{ title: "Need", body: "A community needs this project." }],
+          },
+        ],
+      }),
+    );
+    expect(archive["narratives/Plan for AutoGrant.ai.pdf"]).toBeDefined();
+    expect(archive["narratives/Plan for AutoGrant.ai.txt"]).toBeDefined();
   });
 
   it("creates a readable, paginated PDF and reports unsupported glyphs rather than dropping them", async () => {
@@ -265,7 +409,7 @@ describe("application package export", () => {
     };
     const calculation = calculateBudget(input);
     const csv = createBudgetCsv(input, calculation);
-    expect(csv).toContain('"Federal cost","Personnel"');
+    expect(csv).toContain('"Direct costs","Personnel"');
     const packageFiles = unzipSync(
       buildApplicationPackage({
         grantTitle: "Federal Grant",
@@ -276,7 +420,7 @@ describe("application package export", () => {
       }),
     );
     expect(strFromU8(packageFiles["budget/budget.pdf"]!)).toContain("%PDF-1.4");
-    expect(strFromU8(packageFiles["budget/budget.csv"]!)).toContain('"Federal cost","Personnel"');
+    expect(strFromU8(packageFiles["budget/budget.csv"]!)).toContain('"Direct costs","Personnel"');
 
     const unsafe: BudgetInput = {
       ...input,
@@ -284,5 +428,75 @@ describe("application package export", () => {
       equipment: [{ vendor: "=IMPORTXML()", quantity: 1, unitCost: 10, freight: 0, tax: 0 }],
     };
     expect(createBudgetCsv(unsafe, calculateBudget(unsafe))).toContain('"\'=IMPORTXML()"');
+  });
+
+  it("omits an unknown award instead of printing it as prose", () => {
+    const files = unzipSync(
+      buildApplicationPackage({
+        grantTitle: "Community Grant",
+        funder: "Example Funder",
+        amount: "Check current cycle",
+        documents: [{ fileName: "Need.txt", sections: [{ title: "Need", body: "Body." }] }],
+      }),
+    );
+    const letter = strFromU8(files["cover/cover-letter.txt"]!);
+    expect(letter).not.toContain("Check current cycle");
+    expect(letter).toContain("requesting support");
+    expect(strFromU8(files["cover/cover-sheet.txt"]!)).not.toContain("Check current cycle");
+    expect(strFromU8(files["README.txt"]!)).not.toContain("Amount requested:");
+  });
+
+  it("builds a package with no applicant details", () => {
+    const files = unzipSync(
+      buildApplicationPackage({
+        grantTitle: "Community Grant",
+        funder: "Example Funder",
+        amount: "$5,000",
+        documents: [],
+      }),
+    );
+    expect(strFromU8(files["cover/cover-sheet.txt"]!)).toContain("Applicant");
+    expect(strFromU8(files["cover/cover-letter.txt"]!)).toContain("$5,000");
+    for (const path of [
+      "README.txt",
+      "submission-checklist.txt",
+      "requirements/action-list.txt",
+      "cover/cover-page.txt",
+    ]) {
+      expect(strFromU8(files[path]!)).not.toContain("highlighted");
+    }
+  });
+
+  it("repeats table headers when a table continues on a new page", async () => {
+    const rows = Array.from(
+      { length: 60 },
+      (_, index) => `| Row ${index + 1} | Detail ${index + 1} |`,
+    );
+    const pdf = createPdf({
+      fileName: "Long Table",
+      sections: [
+        {
+          title: "Work Plan",
+          body: ["| Milestone | Deliverable |", "| --- | --- |", ...rows].join("\n"),
+        },
+      ],
+    });
+    const text = await extractDocumentText(pdf, "application/pdf");
+    expect(text.match(/Deliverable/gu)?.length ?? 0).toBeGreaterThan(1);
+  }, 20_000);
+
+  it("carries review notes into the internal action list", () => {
+    const files = unzipSync(
+      buildApplicationPackage({
+        grantTitle: "Community Grant",
+        funder: "Example Funder",
+        amount: "$5,000",
+        documents: [],
+        reviewNotes: ["Confirm the applicant's legal business name before filing."],
+      }),
+    );
+    expect(strFromU8(files["requirements/action-list.txt"]!)).toContain(
+      "Confirm the applicant's legal business name before filing.",
+    );
   });
 });

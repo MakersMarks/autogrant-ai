@@ -121,6 +121,7 @@ describe("budget calculations", () => {
     expect(justification).toContain("Milestone: Complete the first 20 pilot tests.");
     expect(justification).toContain("Purpose: Pay a project coordinator.");
     expect(justification).toContain("Milestone: Finish community enrollment by month 3.");
+    expect(justification).not.toMatch(/\.\./u);
   });
 
   it("calculates federal category totals separately from small-business quote rows", () => {

@@ -491,6 +491,12 @@ export function extractSectionRequirements(
     if (line.split(" ").length > 14) continue;
     if (/[.:;]$/u.test(line) || /\.\s/u.test(line)) continue;
     if (line.split(" ").length > 9) continue;
+    // A page-limits table row ("Budget Justification: 3 pages") names a limit,
+    // not a heading. The limit statement is attached to the real heading below,
+    // so accepting the row would both invent a section and steal the limit from
+    // the document it governs.
+    if (/[:\u2013-]\s*\d{1,3}\s*(?:pages?|words?|characters?)\b/iu.test(line)) continue;
+    if (/\b\d{1,3}\s*(?:pages?|words?|characters?)\s*$/iu.test(line)) continue;
     // A sentence that happens to mention a component is not a required heading.
     if (
       /^(?:the|your|this|these|those|if|when|to|for|a|an)\b/iu.test(line) &&

@@ -53,6 +53,12 @@ export type BudgetCalculation = {
 const isNonnegativeFinite = (value: number) => Number.isFinite(value) && value >= 0;
 const money = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
+/** Dollar amount as a reviewer reads it, with cents and no rounding surprises. */
+export function formatMoney(value: number) {
+  return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+const withoutFinalPeriod = (value?: string) => (value ?? "").trim().replace(/\.$/u, "");
+
 export function calculateBudget(input: BudgetInput): BudgetCalculation {
   const errors: string[] = [];
   let equipmentTotal = 0;
@@ -157,53 +163,91 @@ export function calculateBudget(input: BudgetInput): BudgetCalculation {
   };
 }
 
+/**
+ * Funder-facing label for a free-text budget category. The worksheet's own
+ * "institutional" bucket is an internal grouping, not a cost name a reviewer
+ * should read, so it and an empty category share the SF-424A wording.
+ */
+export function budgetCategoryLabel(category: string) {
+  const trimmed = category.trim();
+  if (!trimmed || /^institutional$/iu.test(trimmed)) return "Other direct costs";
+  return trimmed;
+}
+
+/**
+ * Write the budget justification the way a grant budget analyst expects it:
+ * a summary paragraph, then one itemized paragraph per cost line with its basis
+ * of estimate, purpose, and the milestone it supports. Never presents internal
+ * worksheet categories (such as "institutional") as funder-facing cost names.
+ */
 export function buildBudgetJustification(
   input: BudgetInput,
   calculation: BudgetCalculation,
 ): string {
-  const formatMoney = (value: number) =>
-    `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const paragraphs: string[] = [];
+
+  const share =
+    input.costSharingPercentage === null
+      ? "No cost-sharing percentage was entered because none was stated in the terms provided; no match is included in this estimate."
+      : `The applicant contributes ${formatMoney(calculation.requiredMatch)} as cost share, calculated at ${input.costSharingPercentage}% of total project costs.`;
+  paragraphs.push(
+    `The total project cost is ${formatMoney(calculation.totalProjectCost)}. The applicant requests ${formatMoney(calculation.grantRequest)}. ${share}${
+      input.awardCeiling === null
+        ? " No award ceiling was stated in the terms provided; verify the request against the official opportunity."
+        : ` The request is within the stated award ceiling of ${formatMoney(input.awardCeiling)}.`
+    }`,
+  );
+
   const equipment = input.equipment
     .map((item) => ({
       ...item,
       total: money(item.quantity * item.unitCost + item.freight + item.tax),
     }))
-    .filter((item) => item.total > 0)
-    .map(
-      (item) =>
-        `${item.vendor}: ${item.quantity} unit(s) at ${formatMoney(item.unitCost)} each, plus ${formatMoney(item.freight)} freight and ${formatMoney(item.tax)} tax; line total ${formatMoney(item.total)}. Purpose: ${item.purpose}. Milestone: ${item.milestone}.`,
-    )
-    .join("; ");
-  const institutional = input.institutional
-    .filter((item) => item.amount > 0)
-    .map(
-      (item) =>
-        `${item.category} (${item.basis}): ${formatMoney(item.amount)}. Purpose: ${item.purpose}. Milestone: ${item.milestone}.`,
-    )
-    .join("; ");
+    .filter((item) => item.total > 0);
+  if (equipment.length) {
+    paragraphs.push(
+      [
+        `Equipment — ${formatMoney(calculation.equipmentTotal)}`,
+        ...equipment.map(
+          (item) =>
+            `${item.vendor}: ${item.quantity} unit(s) at ${formatMoney(item.unitCost)} each, plus ${formatMoney(item.freight)} freight and ${formatMoney(item.tax)} tax; line total ${formatMoney(item.total)}. Purpose: ${withoutFinalPeriod(item.purpose)}. Milestone: ${withoutFinalPeriod(item.milestone)}.`,
+        ),
+      ].join("\n\n"),
+    );
+  }
 
-  const lines = [
-    `The total project budget is ${formatMoney(calculation.totalProjectCost)}.`,
-    equipment
-      ? `Equipment costs total ${formatMoney(calculation.equipmentTotal)} and cover ${equipment}.`
-      : "",
-    input.track === "federal" && input.federalCosts
-      ? `Federal SF-424A planning categories: ${
-          Object.entries(input.federalCosts)
-            .filter(([, amount]) => amount > 0)
-            .map(([category, amount]) => `${category} ${formatMoney(amount)}`)
-            .join("; ") || "no amounts entered"
-        }. This is a planning worksheet, not the official SF-424A form.`
-      : institutional
-        ? `Institutional costs total ${formatMoney(calculation.institutionalTotal)} and cover ${institutional}.`
-        : "",
-    `The grant request is ${formatMoney(calculation.grantRequest)}.`,
-    input.costSharingPercentage === null
-      ? "No cost-sharing percentage was entered because none was stated in the terms provided; no match is included in this estimate."
-      : `The required match is ${formatMoney(calculation.requiredMatch)}, calculated at ${input.costSharingPercentage}% of total project costs.`,
-    input.awardCeiling === null
-      ? "No award ceiling was entered because none was stated in the terms provided; verify the request against the official opportunity."
-      : `The request is within the entered award ceiling of ${formatMoney(input.awardCeiling)}.`,
-  ];
-  return lines.filter(Boolean).join(" ");
+  if (input.track === "federal" && input.federalCosts) {
+    paragraphs.push(
+      `Federal SF-424A planning categories: ${
+        Object.entries(input.federalCosts)
+          .filter(([, amount]) => amount > 0)
+          .map(([category, amount]) => `${category} ${formatMoney(amount)}`)
+          .join("; ") || "no amounts entered"
+      }. This is a planning worksheet, not the official SF-424A form.`,
+    );
+  } else {
+    const items = input.institutional.filter((item) => item.amount > 0);
+    if (items.length) {
+      const labels = [...new Set(items.map((item) => budgetCategoryLabel(item.category)))];
+      // Match the heading to the cost names used in the itemized table.
+      const heading =
+        labels.length === 1
+          ? `${labels[0]} — ${formatMoney(calculation.institutionalTotal)}`
+          : `Other direct costs — ${formatMoney(calculation.institutionalTotal)}`;
+      paragraphs.push(
+        [
+          heading,
+          ...items.map(
+            (item) =>
+              `${budgetCategoryLabel(item.category)} (${item.basis}): ${formatMoney(item.amount)}. Purpose: ${withoutFinalPeriod(item.purpose)}. Milestone: ${withoutFinalPeriod(item.milestone)}.`,
+          ),
+        ].join("\n\n"),
+      );
+    }
+  }
+
+  paragraphs.push(
+    "Every line above is tied to a project milestone. Amounts are rounded to the nearest cent and are presented in the year of expenditure.",
+  );
+  return paragraphs.join("\n\n");
 }
