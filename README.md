@@ -1,6 +1,6 @@
 # AutoGrant AI
 
-AutoGrant helps applicants find funding opportunities, review grant requirements, draft proposal materials, organize Vault evidence, and track applications. AI requests use authenticated server functions and Lovable's AI Gateway; deployed environments need the server-side `LOVABLE_API_KEY` configured in Lovable Secrets.
+AutoGrant helps applicants find funding opportunities, review grant requirements, draft proposal materials, organize Vault evidence, and track applications. AI requests use authenticated server functions and an AI gateway: OpenRouter when `OPENROUTER_API_KEY` is set, otherwise Lovable's gateway with `LOVABLE_API_KEY`. A deployment outside Lovable needs `OPENROUTER_API_KEY`, because Lovable issues its key only to its own projects; both are server-side secrets and never belong in the browser bundle.
 
 ## Current coverage and limitations
 
@@ -93,11 +93,28 @@ A build can be green and still never reach the site. Workers Builds overrides th
 
    Both are public values that get inlined into the browser bundle; a build without them serves the "This deployment is missing its Supabase configuration" page. Marking the key secret only hides it in the dashboard.
 
-4. **Runtime values** (**Settings → Variables & Secrets** on the same Worker): `SUPABASE_URL` (the same URL) and `SUPABASE_PUBLISHABLE_KEY` (the same key). Authenticated server functions read these, so sign-in, the grants feed, the tracker and the Vault fail without them even though the page loads.
+4. **Runtime values** (**Settings → Variables & Secrets** on the same Worker): `SUPABASE_URL` (the same URL) and `SUPABASE_PUBLISHABLE_KEY` (the same key). Authenticated server functions read these, so sign-in, the grants feed, the tracker and the Vault fail without them even though the page loads. Both are public values, so the server also falls back to the `VITE_` pair compiled into the build (`src/lib/supabase-build-env.server.ts`) when the host sets neither; a host that does set them always wins. The fallback is all-or-nothing, so a host that sets only one of the two keeps the explicit missing-variable error instead of mixing one project's URL with another project's key. The service-role and AI keys are never part of that fallback — they must come from the host's secret store.
 5. **Build with the variables.** Saved settings apply to the next build, so trigger one now: push any commit to `main`. With nothing to push, send an empty commit: `git commit --allow-empty -m "Trigger Workers build" && git push`. If a build already ran without them, retry it from **Deployments**.
 6. **Verify.** That build shows Build and Deploy succeeded, <https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev> loads the app instead of the configuration error, and `npm run check:deploy` reports `Current`. Put both `VITE_SUPABASE_*` values in `.env.local` first — the same two values you set in step 3 — as the check section explains.
 
 AI calls additionally need `SUPABASE_SERVICE_ROLE_KEY` and one gateway key: `OPENROUTER_API_KEY` (recommended off Lovable) or `LOVABLE_API_KEY`. Through OpenRouter, proposal drafting and scanned-document transcription default to `anthropic/claude-sonnet-5.5` (strongest long-form writing and image understanding) and the tool-calling copilot defaults to `openai/gpt-5.6-terra` (reliable multi-step tool use); override either with `AI_DRAFT_MODEL` / `AI_COPILOT_MODEL`. `LOVABLE_API_KEY` is issued by Lovable and is not available on other hosts, so a Cloudflare deployment needs `OPENROUTER_API_KEY` for AI features. SAM.gov status checks need `SAM_GOV_API_KEY`. Set these as Worker secrets (`bun x wrangler secret put <NAME>`) or in the Cloudflare dashboard; GitHub Actions repository secrets are separate and do not configure the Worker. Allowlist the deployed origin in Supabase under Authentication → URL Configuration so confirmation, reset and OAuth links return to the Worker.
+
+#### Check the credentials in order
+
+`npm run check:credentials` walks the three credential groups in the order they gate the app and reports whether each value is present, well-formed and accepted by its provider. It reads `.env`, `.env.local` and the environment, never prints a secret value, and exits `0` when nothing failed, `1` when a value is missing or rejected, and `2` for a usage error such as an unknown group or flag.
+
+```sh
+npm run check:credentials                 # OpenRouter, then Lovable, then Supabase
+npm run check:credentials -- supabase     # one group: openrouter | lovable | supabase
+npm run check:credentials -- --live       # also make one minimal model call to prove the AI key
+npm run check:credentials -- --json       # machine-readable, still without secret values
+```
+
+- **OpenRouter** — checks `OPENROUTER_API_KEY` against the authenticated `/api/v1/key` endpoint, and checks the effective `AI_DRAFT_MODEL` / `AI_COPILOT_MODEL` against the public model catalog, so a bad override fails before it spends a credit. Create a key at <https://openrouter.ai/keys>.
+- **Lovable** — the gateway's model list is public, so only a live call proves a `LOVABLE_API_KEY`; without `--live` the key is reported as unverified rather than valid. Both effective models are checked, because an override written for OpenRouter can name an id Lovable does not list (`claude-sonnet-5-5`, not `claude-sonnet-5.5`). The key is issued inside Lovable and cannot be created elsewhere.
+- **Supabase** — checks the build pair (`VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY`) against `/auth/v1/settings`, confirms the runtime pair (`SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY`) that auth-protected server functions read, and proves `SUPABASE_SERVICE_ROLE_KEY` with an admin-only read plus the `ai_gateway_state` table every AI request consults. Values come from Supabase → Project Settings → API Keys. A value saved with a stray leading `.`, a `Bearer ` prefix or a line break is named as such and tested with that artifact removed, because Supabase rejects the whole value with "Invalid API key" and the fix is one character, not a rotated key. A 402 from OpenRouter is reported with the account-credit or key-limit remedy it actually names, and a free-tier key is labeled as having no purchased credits rather than a balance.
+
+AI drafting needs an AI key **and** `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`: the gateway pause check reads `ai_gateway_state` before every request, so a working OpenRouter key alone still stops with a missing-service-role error.
 
 #### Keep dashboard variables in step with `wrangler.jsonc`
 

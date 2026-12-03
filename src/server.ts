@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { withSecurityHeaders } from "./lib/security-headers";
+import { installSupabaseBuildEnvFallback } from "./lib/supabase-build-env.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -46,7 +47,27 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+let supabaseBuildEnvInstalled = false;
+
+// Runs before the first request is handled: the build carries the public
+// Supabase pair, so a host that never set runtime values still gets working
+// server functions instead of "Missing Supabase environment variable(s)".
+function installBuildTimeSupabaseEnvOnce(): void {
+  if (supabaseBuildEnvInstalled) return;
+
+  const applied = installSupabaseBuildEnvFallback();
+  // A read-only env rejected the write; try again on the next request rather
+  // than spending the one attempt on a runtime that may become writable.
+  if (applied === null) return;
+  supabaseBuildEnvInstalled = true;
+
+  if (applied.length > 0) {
+    console.log(`[Supabase] Using build-time values for ${applied.join(", ")}.`);
+  }
+}
+
 async function handleRequest(request: Request, env: unknown, ctx: unknown): Promise<Response> {
+  installBuildTimeSupabaseEnvOnce();
   try {
     const handler = await getServerEntry();
     const response = await handler.fetch(request, env, ctx);

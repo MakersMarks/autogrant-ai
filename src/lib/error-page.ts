@@ -11,7 +11,7 @@ const GENERIC_ERROR: LoadErrorCopy = {
 const MISSING_CONFIG: LoadErrorCopy = {
   title: "This deployment is missing its Supabase configuration",
   message:
-    "Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY as build variables and SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY as Worker variables, then redeploy. On Lovable, connect Supabase in Lovable Cloud instead. Until then, sign-in and saved data are unavailable.",
+    "Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY as build variables, then redeploy; the Worker falls back to those public values when SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are not set. On Lovable, connect Supabase in Lovable Cloud instead. Until then, sign-in and saved data are unavailable.",
 };
 
 function errorMessage(error: unknown): string {
