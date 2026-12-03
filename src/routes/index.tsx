@@ -34,7 +34,8 @@ import { vaultReuseSummary } from "@/lib/grants/vault-reuse";
 import { applicationToProposal } from "../lib/autopilot";
 import { useServerFn } from "@tanstack/react-start";
 import type { Session } from "@supabase/supabase-js";
-import { saveIntake, updateApplicationStatus } from "@/lib/ai/ai.functions";
+import { calibrateVoice, saveIntake, updateApplicationStatus } from "@/lib/ai/ai.functions";
+import { saveOnboardingProfile } from "@/lib/onboarding-save";
 import { IntakeStudio } from "@/components/autogrant/IntakeStudio";
 import { DocumentViewer } from "@/components/autogrant/DocumentViewer";
 import type { Intake } from "@/lib/ai/proposal-policy";
@@ -150,6 +151,7 @@ function IndexComponent() {
   >("legal_tax");
   const [uploadSlotKey, setUploadSlotKey] = useState("");
   const persistIntake = useServerFn(saveIntake);
+  const calibrateProfileVoice = useServerFn(calibrateVoice);
   const persistApplicationStatus = useServerFn(updateApplicationStatus);
   const [copilotQuestion, setCopilotQuestion] = useState<
     { id: number; text: string } | undefined
@@ -1133,25 +1135,14 @@ function IndexComponent() {
               funding_purpose: intake?.funding_purpose ?? "",
             }}
             onComplete={async (profile: ProfileInput) => {
-              const { data, error } = await supabase
-                .from("profiles")
-                .upsert({
-                  id: userSession.user.id,
-                  entity_type: normalizeLegalEntityType(profile.entity_type),
-                  sector_code: profile.sector_code,
-                  industry: profile.industry ?? "",
-                  funding_goal: profile.funding_goal,
-                  demographics: profile.demographics,
-                  lifecycle_stage: profile.lifecycle_stage,
-                  location: profile.location,
-                  funding_purpose: profile.funding_purpose,
-                  project_name: profile.project_name ?? intake?.project_name ?? "",
-                  onboarded: true,
-                  updated_at: new Date().toISOString(),
-                })
-                .select("*")
-                .single();
-              if (error) throw new Error(error.message);
+              const saved = await saveOnboardingProfile({
+                client: supabase,
+                userId: userSession.user.id,
+                profile,
+                ...(intake?.project_name ? { fallbackProjectName: intake.project_name } : {}),
+                calibrate: (sample) => calibrateProfileVoice({ data: { sample } }),
+              });
+              const data = saved.row;
               setIntake({
                 project_name: data.project_name ?? "",
                 industry: data.industry ?? "",
@@ -1178,7 +1169,11 @@ function IndexComponent() {
               setEligibilityFacts(eligibilityFactsFromProfile(data));
               setEligibilityFactsSupported(profileSupportsEligibilityFacts(data));
               setShowQuestionnaire(false);
-              setStatusMessage("Intake questionnaire completed and saved.");
+              setStatusMessage(
+                profile.voice_sample?.trim() && !saved.calibrated
+                  ? "Intake saved. Your voice sample is stored, but it could not be analyzed yet; drafts still mirror the sample."
+                  : "Intake questionnaire completed and saved.",
+              );
             }}
           />
         </div>
