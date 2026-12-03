@@ -35,6 +35,7 @@ import {
   parseDocument,
   documentSpecs,
   voiceDirective,
+  measureFounderVoice,
   documentFileName,
   isRestrictedDocumentRequest,
 } from "./proposal-policy";
@@ -1939,10 +1940,8 @@ export const calibrateVoice = createServerFn({ method: "POST" })
       "You analyze writing style. Respond with 2-3 sentences describing tone, sentence length, vocabulary level and quirks, so another writer can imitate it. No preamble.",
       data.sample,
     );
-    const demo = await generateWithGemini(
-      `Write one 2-sentence grant-proposal opening for a small business, imitating this style: ${profileText}`,
-      "Write the sample now.",
-    );
+    // The raw sample is stored alongside the description so drafting can
+    // measure it directly rather than relying on the description alone.
     const { error } = await context.supabase
       .from("profiles")
       .update({
@@ -1952,7 +1951,7 @@ export const calibrateVoice = createServerFn({ method: "POST" })
       })
       .eq("id", context.userId);
     if (error) throw new Error(error.message);
-    return { profile: profileText, demo };
+    return { profile: profileText, calibration: measureFounderVoice(data.sample) };
   });
 
 const documentRequestSchema = grantSchema.extend({
@@ -2011,7 +2010,7 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
       },
       evidence,
       grantContext,
-      voiceDirective(profile.voice_profile, intakeText),
+      voiceDirective(profile.voice_profile, intakeText, profile.voice_sample),
       requiredSections,
       winnerResearchForProgram(grant.grantId ?? ""),
       programGuidanceForProgram(grant.grantId ?? ""),
