@@ -13,7 +13,8 @@ import { useDeviceLocation } from "./use-device-location";
  *
  * The fields are read back from the saved location, which is also what grant
  * matching and drafts use. A bare city that is exactly a state name ("Washington")
- * therefore parses as that state; choosing the state explicitly keeps the city.
+ * therefore parses as that state and leaves the City field empty; the city has to
+ * be typed again after the intended state is chosen.
  */
 export function useLocationFields(
   location: string,

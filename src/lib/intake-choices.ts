@@ -1,7 +1,10 @@
 import { OFFICIAL_SECTORS } from "@/lib/grants";
 import { LEGAL_ENTITY_OPTIONS } from "@/lib/legal-entity";
 
-/** One answer choice: the stored value, the label, and plain-language help. */
+/**
+ * One answer choice: the stored value and plain-language help, plus a display
+ * label when it differs from the value.
+ */
 export type Choice = {
   value: string;
   /** Display text, when it is not the stored value itself. */

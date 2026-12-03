@@ -124,6 +124,24 @@ describe("IntakeStudio", () => {
     expect(screen.getByLabelText("City")).toHaveValue("");
   });
 
+  it("reads a bare state name typed as a city as that state", () => {
+    // Shared field model: the saved location is the source of truth, so a
+    // city-only entry that matches a state name parses as the state. The city
+    // is typed again after the intended state is chosen.
+    render(
+      <IntakeStudio
+        initial={{ ...initial, location: "" }}
+        onSaved={vi.fn()}
+        onSummary={vi.fn()}
+        onError={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Washington" } });
+    expect(screen.getByLabelText("City")).toHaveValue("");
+    expect(screen.getByLabelText("State")).toHaveValue("WA");
+  });
+
   it("clears a foreign city when a U.S. state is chosen", () => {
     render(
       <IntakeStudio
