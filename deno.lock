@@ -24,7 +24,7 @@
         "npm:@eslint/js@^9.32.0",
         "npm:@hookform/resolvers@^5.2.2",
         "npm:@lovable.dev/cloud-auth-js@^1.1.2",
-        "npm:@lovable.dev/vite-tanstack-config@2.26.5",
+        "npm:@lovable.dev/vite-tanstack-config@2.28.0",
         "npm:@radix-ui/react-accordion@^1.2.12",
         "npm:@radix-ui/react-alert-dialog@^1.1.15",
         "npm:@radix-ui/react-aspect-ratio@^1.1.8",
@@ -101,6 +101,7 @@
         "npm:vite-tsconfig-paths@^6.0.2",
         "npm:vite@8.1.5",
         "npm:vitest@^4.1.10",
+        "npm:wrangler@4.169.0",
         "npm:zod@^3.25.76"
       ],
       "overrides": {
