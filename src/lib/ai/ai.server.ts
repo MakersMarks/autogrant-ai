@@ -6,7 +6,10 @@ import { createLovableAiGatewayProvider, createOpenRouterProvider } from "./gate
 // tuned separately and can change without a deploy via the model overrides.
 const DEFAULT_DRAFT_MODEL = "anthropic/claude-sonnet-5.5";
 const DEFAULT_COPILOT_MODEL = "openai/gpt-5.6-terra";
-const LOVABLE_MODEL = "google/gemini-2.5-flash";
+// Lovable's gateway names models differently from OpenRouter, and google/gemini-2.5-flash
+// is not in its catalog at all. Keep this id in the gateway's own catalog; the
+// credential check fails when it is missing.
+const LOVABLE_MODEL = "google/gemini-3.8-flash";
 
 type AiTask = "draft" | "copilot";
 
@@ -35,20 +38,189 @@ function resolveAiProvider(task: AiTask) {
   throw new Error("AI is not configured yet.");
 }
 
+const AI_FAILURE_FALLBACK = "The AI request failed. Please try again.";
+
+// A provider pause is a circuit breaker, not a permanent lock. A billing pause
+// clears itself as soon as credits are added, so a row left over from a failed
+// attempt must not keep answering requests after the account is healthy again.
+const AI_PAUSE_TTL_MS = 60 * 1000;
+
+export function aiPauseIsActive(
+  row: { reason?: unknown; created_at?: unknown } | null | undefined,
+): boolean {
+  if (!row || typeof row.reason !== "string" || !row.reason.trim()) return false;
+  const created = typeof row.created_at === "string" ? Date.parse(row.created_at) : Number.NaN;
+  // A row with no readable timestamp was written by hand; keep honoring it.
+  if (!Number.isFinite(created)) return true;
+  return Date.now() - created < AI_PAUSE_TTL_MS;
+}
+
+// Providers answer with bodies like {"error":{"message":"Provider returned
+// error"}} when an upstream model refuses, and that sentence tells the
+// applicant nothing. The HTTP status is the dependable signal, so it drives the
+// message; a provider's own wording is used only when it adds real information.
+/**
+ * The provider's own error body, read once: the human-readable reason (skipping
+ * the "Provider returned error" placeholder whose real text is in
+ * metadata.raw) and, for a 402, whether the cap is on the key or the account.
+ */
+function providerFacts(error: APICallError): { detail: string | null; limitSource: string | null } {
+  if (!error.responseBody) return { detail: null, limitSource: null };
+  try {
+    const body = JSON.parse(error.responseBody);
+    const candidates = [body?.message, body?.error?.message, body?.error?.metadata?.raw];
+    let detail: string | null = null;
+    for (const candidate of candidates) {
+      if (typeof candidate !== "string") continue;
+      const text = candidate.trim();
+      if (!text || text.length > 240) continue;
+      if (/^provider returned error$/iu.test(text)) continue;
+      if (text.startsWith("<")) continue;
+      detail = text;
+      break;
+    }
+    const source = body?.error?.metadata?.limit_source ?? body?.metadata?.limit_source;
+    return { detail, limitSource: typeof source === "string" ? source : null };
+  } catch {
+    return { detail: null, limitSource: null };
+  }
+}
+
+/**
+ * One human sentence for an AI failure, plus whether the provider told us to
+ * stop calling it (a rejected account or an empty balance), which the caller
+ * persists as an access pause.
+ */
+export function describeAiFailure(error: unknown): { message: string; pause: boolean } {
+  const status = APICallError.isInstance(error) ? error.statusCode : undefined;
+  if (status === 401) {
+    return {
+      message:
+        "The AI provider rejected the app's API key. Check the AI key in the deployment settings, then try again.",
+      pause: false,
+    };
+  }
+  if (status === 402) {
+    const keyLimit =
+      APICallError.isInstance(error) && providerFacts(error).limitSource === "key_limit";
+    return {
+      message: keyLimit
+        ? "The AI key has hit its spend limit. Raise the key's limit or add credits, then try again in a minute."
+        : "The AI account is out of credits or over its spend limit. Add credits, then try again in a minute.",
+      pause: true,
+    };
+  }
+  if (status === 403) {
+    // 403 covers key permissions, guardrails, moderation and budget limits. A
+    // content block must not pause the model until someone clears a row, and
+    // telling the applicant to check the key would be wrong for a policy block.
+    const detail = APICallError.isInstance(error) ? providerFacts(error).detail : null;
+    if (
+      detail &&
+      /moderation|content policy|policy violation|flagged|guardrail|safety/iu.test(detail)
+    ) {
+      return {
+        message:
+          "The AI provider blocked this request under its content policy. Rephrase the request and try again.",
+        pause: false,
+      };
+    }
+    return {
+      message: detail
+        ? `The AI provider refused this request: ${detail}`
+        : "The AI provider refused this request. Check the AI key and account status, then try again.",
+      pause: false,
+    };
+  }
+  if (status === 404) {
+    return {
+      message: "The selected AI model is not available. Check the AI model setting for this app.",
+      pause: false,
+    };
+  }
+  if (status === 408 || status === 504) {
+    return {
+      message: "The AI provider took too long to answer. Try again in a moment.",
+      pause: false,
+    };
+  }
+  if (status === 429) {
+    return { message: "AI is busy right now. Wait a minute and try again.", pause: false };
+  }
+  if (typeof status === "number" && status >= 500) {
+    return {
+      message: "The AI provider had a temporary problem. Try again in a moment.",
+      pause: false,
+    };
+  }
+  if (APICallError.isInstance(error)) {
+    // The SDK wraps a failed fetch in an APICallError with no status and a
+    // "Cannot connect to API: …" message, so the connection case has to be
+    // recognised here rather than by catching a raw TypeError.
+    if (error.statusCode === undefined && /cannot connect to api/iu.test(error.message)) {
+      return {
+        message: "Could not reach the AI provider. Check your connection and try again.",
+        pause: false,
+      };
+    }
+    const detail = providerFacts(error).detail;
+    // Some upstream rate limits arrive wrapped in a 400. The raw text names the
+    // rate limit, so answer with the same human busy message instead of jargon.
+    if (detail && /rate.?limit/iu.test(detail)) {
+      return { message: "AI is busy right now. Wait a minute and try again.", pause: false };
+    }
+    return detail
+      ? { message: `The AI provider said: ${detail}`, pause: false }
+      : { message: AI_FAILURE_FALLBACK, pause: false };
+  }
+  if (error instanceof TypeError) {
+    return {
+      message: "Could not reach the AI provider. Check your connection and try again.",
+      pause: false,
+    };
+  }
+  return { message: AI_FAILURE_FALLBACK, pause: false };
+}
+
+/**
+ * One failure path for both AI calls: translate, persist an access pause when
+ * the provider says the account itself cannot answer, then throw the human
+ * message. Keeping this in one place means the pause policy cannot drift
+ * between drafting and the copilot.
+ */
+async function failAiRequest(failure: unknown, model: string): Promise<never> {
+  const { message, pause } = describeAiFailure(failure);
+  if (pause) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Refresh created_at so repeated failures extend the breaker window and a
+    // later success starts from a clean slate once the window passes.
+    const { error } = await supabaseAdmin
+      .from("ai_gateway_state")
+      .upsert({ model_id: model, reason: message, created_at: new Date().toISOString() });
+    if (error) console.error("Could not persist AI access pause");
+  }
+  throw new Error(message);
+}
+
+/** The circuit-breaker read, kept in one place for both AI calls. */
+async function assertAiNotPaused(model: string): Promise<void> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: blocked, error } = await supabaseAdmin
+    .from("ai_gateway_state")
+    .select("reason, created_at")
+    .eq("model_id", model)
+    .maybeSingle();
+  if (error) throw new Error("AI access status could not be checked.");
+  if (blocked && aiPauseIsActive(blocked)) throw new Error(blocked.reason);
+}
+
 export async function generateWithGemini(
   system: string,
   prompt: string,
   image?: { data: Uint8Array; mediaType: string },
 ): Promise<string> {
   const { provider, model } = resolveAiProvider("draft");
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: blocked, error: stateError } = await supabaseAdmin
-    .from("ai_gateway_state")
-    .select("reason")
-    .eq("model_id", model)
-    .maybeSingle();
-  if (stateError) throw new Error("AI access status could not be checked.");
-  if (blocked) throw new Error(blocked.reason);
+  await assertAiNotPaused(model);
   let failure: unknown;
   const result = streamText({
     model: provider.chatModel(model),
@@ -77,28 +249,7 @@ export async function generateWithGemini(
   } catch (e) {
     failure ??= e;
   }
-  if (failure) {
-    const status = APICallError.isInstance(failure) ? failure.statusCode : undefined;
-    let message = "The AI request failed. Please try again.";
-    if (APICallError.isInstance(failure) && failure.responseBody) {
-      try {
-        const body = JSON.parse(failure.responseBody);
-        const safe = body.message ?? body.error?.message;
-        if (typeof safe === "string") message = safe;
-      } catch {
-        /* Non-JSON errors must not leak raw HTML. */
-      }
-    }
-    if (status === 402 || status === 403) {
-      const { error } = await supabaseAdmin
-        .from("ai_gateway_state")
-        .upsert({ model_id: model, reason: message });
-      if (error) console.error("Could not persist AI access pause");
-    }
-    if (status === 429 && message === "The AI request failed. Please try again.")
-      message = "AI is busy. Wait before starting a fresh request.";
-    throw new Error(message);
-  }
+  if (failure) await failAiRequest(failure, model);
   if (!text.trim()) throw new Error("The AI returned an empty response.");
   return text.trim();
 }
@@ -109,14 +260,7 @@ export async function generateCopilotWithTools(
   tools: ToolSet,
 ): Promise<string> {
   const { provider, model } = resolveAiProvider("copilot");
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: blocked, error: stateError } = await supabaseAdmin
-    .from("ai_gateway_state")
-    .select("reason")
-    .eq("model_id", model)
-    .maybeSingle();
-  if (stateError) throw new Error("AI access status could not be checked.");
-  if (blocked) throw new Error(blocked.reason);
+  await assertAiNotPaused(model);
 
   let failure: unknown;
   const result = streamText({
@@ -136,29 +280,7 @@ export async function generateCopilotWithTools(
   } catch (error) {
     failure ??= error;
   }
-  if (failure) {
-    const status = APICallError.isInstance(failure) ? failure.statusCode : undefined;
-    let message = "The AI request failed. Please try again.";
-    if (APICallError.isInstance(failure) && failure.responseBody) {
-      try {
-        const body = JSON.parse(failure.responseBody);
-        const safe = body.message ?? body.error?.message;
-        if (typeof safe === "string") message = safe;
-      } catch {
-        // Non-JSON errors must not leak raw HTML.
-      }
-    }
-    if (status === 402 || status === 403) {
-      const { error } = await supabaseAdmin.from("ai_gateway_state").upsert({
-        model_id: model,
-        reason: message,
-      });
-      if (error) console.error("Could not persist AI access pause");
-    }
-    if (status === 429 && message === "The AI request failed. Please try again.")
-      message = "AI is busy. Wait before starting a fresh request.";
-    throw new Error(message);
-  }
+  if (failure) await failAiRequest(failure, model);
   if (!text.trim()) throw new Error("The AI returned an empty response.");
   return text.trim();
 }
