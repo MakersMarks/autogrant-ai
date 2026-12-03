@@ -10,9 +10,8 @@ import {
   type EligibilityFacts,
   type IncomeBand,
 } from "@/lib/grants/eligibility-facts";
-import { parseLocation, recomposeLocation } from "@/lib/grants-gov/rules";
-import { useDeviceLocation } from "@/lib/location/use-device-location";
-import { US_STATE_OPTIONS } from "./Onboarding";
+import { lifecycleStageOptions, US_STATE_OPTIONS } from "@/lib/onboarding-choices";
+import { useLocationFields } from "@/lib/location/use-location-fields";
 
 /** A blank field is unknown, never zero. */
 function parseFact(value: string): number | null {
@@ -87,29 +86,12 @@ export function IntakeStudio({
       help: "What the money would pay for, in one line.",
     },
   ];
-  const place = parseLocation(intake.location);
-  const updatePlace = (next: { city?: string; stateCode?: string; county?: string }) => {
-    setIntake({
-      ...intake,
-      location: recomposeLocation(intake.location, next),
-    });
-  };
-  // Fills an empty location automatically and never replaces a saved one.
-  const {
-    locating,
-    note: locationNote,
-    locate: fillLocationFromDevice,
-  } = useDeviceLocation({
-    city: place.city,
-    stateCode: place.stateCode,
-    hasLocation: Boolean(place.city || place.stateCode),
-    onPlace: (filled) =>
-      updatePlace({
-        city: filled.city,
-        stateCode: filled.stateCode,
-        ...(filled.county ? { county: filled.county } : {}),
-      }),
-  });
+  // Fills an empty location automatically, never replaces a saved one, and
+  // keeps a saved city only with the state it belongs to.
+  const { place, locating, locationNote, fillLocationFromDevice, setCity, setState } =
+    useLocationFields(intake.location, (updater) =>
+      setIntake((current) => ({ ...current, location: updater(current.location) })),
+    );
   return (
     <section className="space-y-4 border-y border-border py-5 text-foreground">
       <h2 className="text-lg font-semibold">Active intake & executive summary</h2>
@@ -158,7 +140,7 @@ export function IntakeStudio({
             className={inputClass}
             aria-label="City"
             value={place.city}
-            onChange={(e) => updatePlace({ city: e.target.value })}
+            onChange={(e) => setCity(e.target.value)}
             placeholder="e.g. Davenport"
           />
         </label>
@@ -168,11 +150,7 @@ export function IntakeStudio({
             aria-label="State"
             className={inputClass}
             value={place.stateCode}
-            onChange={(e) => {
-              const nextState = e.target.value;
-              // Keep a city only with the state it belongs to.
-              if (nextState !== place.stateCode) updatePlace({ city: "", stateCode: nextState });
-            }}
+            onChange={(e) => setState(e.target.value)}
           >
             <option value="">Select a state</option>
             {US_STATE_OPTIONS.map(([code, name]) => (
@@ -191,13 +169,8 @@ export function IntakeStudio({
             onChange={(e) => setIntake({ ...intake, lifecycle_stage: e.target.value })}
           >
             <option value="">Not specified</option>
-            {[
-              "Idea / Pre-Launch",
-              "Early-stage startup",
-              "Operating business",
-              "Growth / Expansion",
-            ].map((s) => (
-              <option key={s}>{s}</option>
+            {lifecycleStageOptions(intake.lifecycle_stage).map((stage) => (
+              <option key={stage}>{stage}</option>
             ))}
           </select>
           <span className="block text-[11px] leading-relaxed">

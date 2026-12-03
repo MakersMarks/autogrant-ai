@@ -1,7 +1,19 @@
 import { useId, useState } from "react";
-import { OFFICIAL_SECTORS, sectorName } from "@/lib/grants";
-import { parseLocation, recomposeLocation, stateCodeFromLocation } from "@/lib/grants-gov/rules";
-import { useDeviceLocation } from "@/lib/location/use-device-location";
+import { sectorName } from "@/lib/grants";
+import {
+  CAPITAL_CHOICES,
+  DEMOGRAPHIC_CHOICES,
+  ENTITY_CHOICES,
+  GEOGRAPHY_CHOICES,
+  SECTOR_CHOICES,
+  STAGE_CHOICES,
+  UNIQUE_CHOICES,
+  US_STATE_OPTIONS,
+  isChoiceTagged,
+  toggleChoiceTag,
+  type Choice,
+} from "@/lib/onboarding-choices";
+import { useLocationFields } from "@/lib/location/use-location-fields";
 
 export type ProfileInput = {
   project_name?: string;
@@ -15,259 +27,6 @@ export type ProfileInput = {
   funding_purpose: string;
   voice_sample?: string;
 };
-
-/** One answer choice: the stored value, the label, and plain-language help. */
-export type Choice = {
-  value: string;
-  label: string;
-  help: string;
-};
-
-export const US_STATE_OPTIONS = [
-  ["AL", "Alabama"],
-  ["AK", "Alaska"],
-  ["AZ", "Arizona"],
-  ["AR", "Arkansas"],
-  ["CA", "California"],
-  ["CO", "Colorado"],
-  ["CT", "Connecticut"],
-  ["DE", "Delaware"],
-  ["FL", "Florida"],
-  ["GA", "Georgia"],
-  ["HI", "Hawaii"],
-  ["ID", "Idaho"],
-  ["IL", "Illinois"],
-  ["IN", "Indiana"],
-  ["IA", "Iowa"],
-  ["KS", "Kansas"],
-  ["KY", "Kentucky"],
-  ["LA", "Louisiana"],
-  ["ME", "Maine"],
-  ["MD", "Maryland"],
-  ["MA", "Massachusetts"],
-  ["MI", "Michigan"],
-  ["MN", "Minnesota"],
-  ["MS", "Mississippi"],
-  ["MO", "Missouri"],
-  ["MT", "Montana"],
-  ["NE", "Nebraska"],
-  ["NV", "Nevada"],
-  ["NH", "New Hampshire"],
-  ["NJ", "New Jersey"],
-  ["NM", "New Mexico"],
-  ["NY", "New York"],
-  ["NC", "North Carolina"],
-  ["ND", "North Dakota"],
-  ["OH", "Ohio"],
-  ["OK", "Oklahoma"],
-  ["OR", "Oregon"],
-  ["PA", "Pennsylvania"],
-  ["RI", "Rhode Island"],
-  ["SC", "South Carolina"],
-  ["SD", "South Dakota"],
-  ["TN", "Tennessee"],
-  ["TX", "Texas"],
-  ["UT", "Utah"],
-  ["VT", "Vermont"],
-  ["VA", "Virginia"],
-  ["WA", "Washington"],
-  ["WV", "West Virginia"],
-  ["WI", "Wisconsin"],
-  ["WY", "Wyoming"],
-  ["DC", "District of Columbia"],
-  ["PR", "Puerto Rico"],
-  ["GU", "Guam"],
-  ["AS", "American Samoa"],
-  ["MP", "Northern Mariana Islands"],
-  ["VI", "U.S. Virgin Islands"],
-] as const;
-
-export const DEMOGRAPHIC_CHOICES: readonly Choice[] = [
-  {
-    value: "Woman-Owned",
-    label: "Woman-Owned",
-    help: "At least 51% of the business is owned by one or more women. Selecting it here is self-reported; some funders later ask for certification.",
-  },
-  {
-    value: "Black/African Diaspora",
-    label: "Black/African Diaspora",
-    help: "The business is majority-owned by a person of Black or African descent.",
-  },
-  {
-    value: "Hispanic/Latino",
-    label: "Hispanic/Latino",
-    help: "The business is majority-owned by a person of Hispanic, Latino or Spanish origin.",
-  },
-  {
-    value: "Native American",
-    label: "Native American",
-    help: "Owned by a Native American, Alaska Native, Native Hawaiian or Pacific Islander person, or by a tribal enterprise.",
-  },
-  {
-    value: "Veteran / Disabled Veteran",
-    label: "Veteran / Disabled Veteran",
-    help: "Owned by a veteran, including a service-disabled veteran.",
-  },
-  {
-    value: "First-Gen American",
-    label: "First-Gen American",
-    help: "You are the first in your family born in the U.S., or you immigrated here yourself.",
-  },
-];
-
-export const GEOGRAPHY_CHOICES: readonly Choice[] = [
-  {
-    value: "Rural County (<50k pop)",
-    label: "Rural area or small town",
-    help: "A county with fewer than 50,000 people — open country or a small town, not a city. If you are not sure, pick this only when your town is clearly small.",
-  },
-  {
-    value: "SBA HUBZone",
-    label: "SBA HUBZone",
-    help: "A historically underutilized business zone. The SBA's HUBZone map shows whether your business address is inside one.",
-  },
-  {
-    value: "Federal Opportunity Zone",
-    label: "Federal Opportunity Zone",
-    help: "A low-income census tract that federal tax rules encourage investors to fund. Your address either is or is not in one.",
-  },
-  {
-    value: "Appalachian/Delta Region",
-    label: "Appalachian or Delta region",
-    help: "Counties in the Appalachian or Mississippi Delta regions, which many funders target specifically.",
-  },
-  {
-    value: "State of Headquarters",
-    label: "Headquartered in my state",
-    help: "Your business is registered and based in the state you entered above, so you can apply as an in-state business.",
-  },
-];
-
-export const ENTITY_CHOICES: readonly Choice[] = [
-  {
-    value: "Not registered yet",
-    label: "Not registered yet",
-    help: "You are testing the idea or selling informally, without an LLC, corporation or nonprofit.",
-  },
-  {
-    value: "LLC / Corp registered",
-    label: "LLC / Corp registered",
-    help: "The business is a registered LLC or corporation with the state.",
-  },
-  {
-    value: "Sole Proprietor / Creator",
-    label: "Sole Proprietor / Creator",
-    help: "You work for yourself and report the income on your personal taxes, with no separate company.",
-  },
-  {
-    value: "501(c)(3) Nonprofit",
-    label: "501(c)(3) Nonprofit",
-    help: "A tax-exempt charity the IRS has recognized under section 501(c)(3).",
-  },
-  {
-    value: "Fiscal Sponsorship",
-    label: "Fiscal Sponsorship",
-    help: "Another nonprofit receives and manages grants on your project's behalf.",
-  },
-  {
-    value: "Faith-Based Church",
-    label: "Faith-Based Church",
-    help: "A church or religious organization, which some funders treat as its own category.",
-  },
-];
-
-export const STAGE_CHOICES: readonly Choice[] = [
-  {
-    value: "Idea / Pre-Launch",
-    label: "Idea / Pre-Launch",
-    help: "Nothing is built or sold yet; you are still testing the idea.",
-  },
-  {
-    value: "New Startup / Creator (Under 1 Year)",
-    label: "New Startup / Creator (Under 1 Year)",
-    help: "You have started selling or operating within the last 12 months.",
-  },
-  {
-    value: "Established Business (1+ Years)",
-    label: "Established Business (1+ Years)",
-    help: "The business has been operating for a year or more.",
-  },
-];
-
-export const CAPITAL_CHOICES: readonly Choice[] = [
-  {
-    value: "Equipment & Machinery",
-    label: "Equipment & Machinery",
-    help: "Buying or repairing tools, machines, vehicles or other durable equipment.",
-  },
-  {
-    value: "Working Capital & Payroll",
-    label: "Working Capital & Payroll",
-    help: "Day-to-day costs: wages, rent, inventory, utilities and bills.",
-  },
-  {
-    value: "Real Estate / Rent",
-    label: "Real Estate / Rent",
-    help: "Buying, building out or leasing space.",
-  },
-  {
-    value: "R&D / Prototype",
-    label: "R&D / Prototype",
-    help: "Testing, designing or building a new product or service.",
-  },
-  {
-    value: "Community Program",
-    label: "Community Program",
-    help: "A program or service delivered to a community rather than a product.",
-  },
-];
-
-export const UNIQUE_CHOICES: readonly Choice[] = [
-  {
-    value: "Neurodivergent/Disabled Founder",
-    label: "Neurodivergent/Disabled Founder",
-    help: "The founder is neurodivergent or has a disability. Some programs set aside funding for this.",
-  },
-  {
-    value: "University Tech Spinout",
-    label: "University Tech Spinout",
-    help: "The technology was developed at a university and licensed to your company.",
-  },
-  {
-    value: "Patent Pending",
-    label: "Patent Pending",
-    help: "You have filed a patent application that has not been granted yet.",
-  },
-  {
-    value: "Former Incarcerated Entrepreneur",
-    label: "Former Incarcerated Entrepreneur",
-    help: "The founder has a past incarceration. Some programs specifically fund returning entrepreneurs.",
-  },
-];
-
-const SECTOR_HELP: Record<string, string> = {
-  BC: "General business funding: operations, equipment, hiring and expansion.",
-  ST: "Science and technology research, including the federal SBIR/STTR programs.",
-  AG: "Farming, food production, processing and agricultural innovation.",
-  HL: "Health, medical and biomedical research and services.",
-  CD: "Community facilities, regional development and public-benefit projects.",
-};
-
-const SECTOR_CHOICES: readonly Choice[] = OFFICIAL_SECTORS.map((sector) => ({
-  value: sector.code,
-  label: sector.name,
-  help: SECTOR_HELP[sector.code] ?? "",
-}));
-
-export function mergeDemographicTags(
-  existing: string[],
-  removals: readonly string[],
-  additions: string[],
-) {
-  const removalSet = new Set(removals);
-  const preserved = existing.filter((tag) => !removalSet.has(tag));
-  return Array.from(new Set([...preserved, ...additions]));
-}
 
 /**
  * One selectable answer. The explanation sits outside the button so the
@@ -323,72 +82,20 @@ export function Onboarding({
     funding_purpose: initial.funding_purpose ?? "",
     voice_sample: initial.voice_sample ?? "",
   });
-  const initialPlace = parseLocation(initial.location);
-  const [city, setCity] = useState(initialPlace.city);
-  const [stateCode, setStateCode] = useState(
-    initialPlace.stateCode || stateCodeFromLocation(initial.location),
-  );
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [qualifierCard, setQualifierCard] = useState(0);
   const [uniqueSelections, setUniqueSelections] = useState<string[]>([]);
 
-  const updateLocation = (nextCity: string, nextStateCode: string, nextCounty?: string) => {
-    setCity(nextCity);
-    setStateCode(nextStateCode);
-    setP((current) => {
-      return {
-        ...current,
-        location: recomposeLocation(current.location, {
-          city: nextCity,
-          stateCode: nextStateCode,
-          ...(nextCounty !== undefined ? { county: nextCounty } : {}),
-        }),
-      };
-    });
-  };
-
   // Runs once, automatically, when the wizard opened without a location. A
   // saved city/state is never replaced by the device's location.
-  const {
-    locating,
-    note: locationNote,
-    locate: fillLocationFromDevice,
-  } = useDeviceLocation({
-    city,
-    stateCode,
-    hasLocation: Boolean(initialPlace.city || initialPlace.stateCode),
-    onPlace: (filled) => updateLocation(filled.city, filled.stateCode, filled.county),
-  });
-
-  const toggleDemographicTag = (option: string) => {
-    const alias =
-      option === "Woman-Owned"
-        ? "Women-Owned"
-        : option === "Veteran / Disabled Veteran"
-          ? "Veteran-Owned"
-          : "";
-    const active =
-      p.demographics.includes(option) || (alias ? p.demographics.includes(alias) : false);
-    const demographics = mergeDemographicTags(
-      p.demographics,
-      [option, ...(alias ? [alias] : [])],
-      active ? [] : [option],
+  const { place, locating, locationNote, fillLocationFromDevice, setCity, setState } =
+    useLocationFields(p.location, (updater) =>
+      setP((current) => ({ ...current, location: updater(current.location) })),
     );
-    setP({ ...p, demographics });
-  };
 
-  const toggleGeographyTag = (option: string) => {
-    const active =
-      p.demographics.includes(option) ||
-      (option === "SBA HUBZone" && p.demographics.includes("HubZone / Low-Income Area"));
-    const legacyHubZone = option === "SBA HUBZone" ? "HubZone / Low-Income Area" : "";
-    const demographics = mergeDemographicTags(
-      p.demographics,
-      [option, ...(legacyHubZone ? [legacyHubZone] : [])],
-      active ? [] : [option],
-    );
-    setP({ ...p, demographics });
+  const toggleTag = (option: string) => {
+    setP({ ...p, demographics: toggleChoiceTag(p.demographics, option) });
   };
 
   const toggleUniqueTag = (option: string) => {
@@ -427,25 +134,14 @@ export function Onboarding({
       subtitle: "Optional. These unlock programs that fund specific founders.",
       content: (
         <div className="space-y-2">
-          {DEMOGRAPHIC_CHOICES.map((choice) => {
-            const alias =
-              choice.value === "Woman-Owned"
-                ? "Women-Owned"
-                : choice.value === "Veteran / Disabled Veteran"
-                  ? "Veteran-Owned"
-                  : "";
-            const active =
-              p.demographics.includes(choice.value) ||
-              (alias ? p.demographics.includes(alias) : false);
-            return (
-              <ChoiceRow
-                key={choice.value}
-                choice={choice}
-                active={active}
-                onSelect={() => toggleDemographicTag(choice.value)}
-              />
-            );
-          })}
+          {DEMOGRAPHIC_CHOICES.map((choice) => (
+            <ChoiceRow
+              key={choice.value}
+              choice={choice}
+              active={isChoiceTagged(p.demographics, choice.value)}
+              onSelect={() => toggleTag(choice.value)}
+            />
+          ))}
         </div>
       ),
     },
@@ -484,9 +180,9 @@ export function Onboarding({
               City <span className="text-destructive">*</span>
               <input
                 aria-label="City"
-                value={city}
+                value={place.city}
                 maxLength={100}
-                onChange={(e) => updateLocation(e.target.value, stateCode)}
+                onChange={(e) => setCity(e.target.value)}
                 placeholder="e.g. Davenport"
                 className="w-full p-3 rounded-xl border border-border bg-background text-foreground"
               />
@@ -495,13 +191,8 @@ export function Onboarding({
               State <span className="text-destructive">*</span>
               <select
                 aria-label="US State"
-                value={stateCode}
-                onChange={(e) => {
-                  const nextState = e.target.value;
-                  // A city from the previous state must not travel with the new
-                  // one: changing TN to IA would otherwise save "Nashville, Iowa".
-                  if (nextState !== stateCode) updateLocation("", nextState);
-                }}
+                value={place.stateCode}
+                onChange={(e) => setState(e.target.value)}
                 className="w-full p-3 rounded-xl border border-border bg-background text-foreground"
               >
                 <option value="">Select a state</option>
@@ -520,20 +211,14 @@ export function Onboarding({
             </p>
           </div>
           <div className="space-y-2">
-            {GEOGRAPHY_CHOICES.map((choice) => {
-              const active =
-                p.demographics.includes(choice.value) ||
-                (choice.value === "SBA HUBZone" &&
-                  p.demographics.includes("HubZone / Low-Income Area"));
-              return (
-                <ChoiceRow
-                  key={choice.value}
-                  choice={choice}
-                  active={active}
-                  onSelect={() => toggleGeographyTag(choice.value)}
-                />
-              );
-            })}
+            {GEOGRAPHY_CHOICES.map((choice) => (
+              <ChoiceRow
+                key={choice.value}
+                choice={choice}
+                active={isChoiceTagged(p.demographics, choice.value)}
+                onSelect={() => toggleTag(choice.value)}
+              />
+            ))}
           </div>
         </div>
       ),
@@ -767,11 +452,10 @@ export function Onboarding({
                 <strong>Lifecycle:</strong> {p.lifecycle_stage || "Not specified"}
               </p>
               <p>
-                <strong>City:</strong> {city || "Not specified"}
+                <strong>City:</strong> {place.city || "Not specified"}
               </p>
               <p>
-                <strong>State:</strong>{" "}
-                {US_STATE_OPTIONS.find(([code]) => code === stateCode)?.[1] || "Not specified"}
+                <strong>State:</strong> {place.stateName || "Not specified"}
               </p>
               <p>
                 <strong>Capital Need:</strong> {p.funding_purpose || "Not specified"}
@@ -797,7 +481,7 @@ export function Onboarding({
             disabled={saving}
             onClick={async () => {
               if (step < 5) return setStep(step + 1);
-              if (!city.trim() || !stateCode) {
+              if (!place.city.trim() || !place.stateCode) {
                 setSaveError(
                   "Add your city and state so grant matching and drafted documents can use your location.",
                 );

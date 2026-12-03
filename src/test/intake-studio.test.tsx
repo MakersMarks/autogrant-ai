@@ -103,6 +103,26 @@ describe("IntakeStudio", () => {
     expect(screen.getByLabelText("State")).toHaveValue("TN");
   });
 
+  it("keeps a city typed before any state was chosen", () => {
+    render(
+      <IntakeStudio
+        initial={{ ...initial, location: "" }}
+        onSaved={vi.fn()}
+        onSummary={vi.fn()}
+        onError={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Ames" } });
+    fireEvent.change(screen.getByLabelText("State"), { target: { value: "IA" } });
+    expect(screen.getByLabelText("City")).toHaveValue("Ames");
+    expect(screen.getByLabelText("State")).toHaveValue("IA");
+
+    // Once a state is saved, moving to another one still drops its city.
+    fireEvent.change(screen.getByLabelText("State"), { target: { value: "IL" } });
+    expect(screen.getByLabelText("City")).toHaveValue("");
+  });
+
   it("hides the business facts until the profile row has those columns", () => {
     render(
       <IntakeStudio initial={initial} onSaved={vi.fn()} onSummary={vi.fn()} onError={vi.fn()} />,

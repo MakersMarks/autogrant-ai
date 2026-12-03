@@ -9,11 +9,7 @@ vi.mock("@/lib/location/location.functions", () => ({
   reverseGeocodeDevice: vi.fn(),
 }));
 
-import {
-  mergeDemographicTags,
-  Onboarding,
-  type ProfileInput,
-} from "@/components/autogrant/Onboarding";
+import { Onboarding, type ProfileInput } from "@/components/autogrant/Onboarding";
 import { reverseGeocodeDevice } from "@/lib/location/location.functions";
 
 const initial: ProfileInput = {
@@ -122,16 +118,6 @@ describe("Priority 5 onboarding qualifier", () => {
 
     expect(getCurrentPosition).not.toHaveBeenCalled();
     expect(reverseGeocodeDevice).not.toHaveBeenCalled();
-  });
-
-  it("preserves unselected profile tags while replacing selected tags", () => {
-    expect(
-      mergeDemographicTags(
-        ["Existing Certification", "Women-Owned"],
-        ["Women-Owned"],
-        ["Woman-Owned"],
-      ),
-    ).toEqual(["Existing Certification", "Woman-Owned"]);
   });
 
   it("renders all six sliding cards and clearly notes the unsaved card", () => {

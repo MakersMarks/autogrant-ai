@@ -66,7 +66,8 @@ import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-docum
 import { RECORDED_AWARDED_LABEL, RECORDED_AWARDED_NOTE, recordedAwardedTotal } from "@/lib/funding";
 import { evaluateAutopilotGate } from "@/lib/grants-gov/scoring";
 import { CopilotDrawer } from "@/components/autogrant/CopilotDrawer";
-import { Onboarding, US_STATE_OPTIONS, type ProfileInput } from "@/components/autogrant/Onboarding";
+import { Onboarding, type ProfileInput } from "@/components/autogrant/Onboarding";
+import { US_STATE_OPTIONS } from "@/lib/onboarding-choices";
 import { SupportConsole } from "@/components/autogrant/SupportConsole";
 import { supportAccessReadiness } from "@/lib/support-access.functions";
 import {
