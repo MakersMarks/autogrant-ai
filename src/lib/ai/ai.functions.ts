@@ -41,6 +41,7 @@ import {
 } from "./proposal-policy";
 import { extractDocumentText } from "./documents.server";
 import { performCopilotVaultDelete } from "./copilot-delete.server";
+import { stateChangeWithoutCity } from "@/lib/location/location-edit";
 import { extractAdministrativeRequirementsReport } from "@/lib/grants/admin-requirements";
 import { extractSectionRequirements } from "@/lib/grants/section-requirements";
 import {
@@ -1028,6 +1029,10 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
       if (data.stateCode !== undefined && !stateNameFromCode(data.stateCode))
         throw new Error(
           "That two-letter code is not a U.S. state or territory. Use a valid state code such as IA or NY.",
+        );
+      if (stateChangeWithoutCity(savedProfile?.location, data))
+        throw new Error(
+          "Changing the state also needs the new city, so the saved city is not carried into another state. Tell me the city and state together.",
         );
       if (
         data.postalCode !== undefined &&
