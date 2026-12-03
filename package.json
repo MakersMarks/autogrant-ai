@@ -10,6 +10,7 @@
     "deploy:cloudflare": "bash scripts/deploy-cloudflare.sh",
     "connect:builds": "node scripts/connect-workers-builds.mjs",
     "check:deploy": "node scripts/check-deploy-current.mjs",
+    "check:credentials": "node scripts/check-credentials.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
