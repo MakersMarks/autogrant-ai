@@ -5,8 +5,23 @@
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { loadEnv } from "vite";
+import { publicSupabaseDefines } from "./build/supabase-public-config";
 
 export default defineConfig({
+  vite: {
+    plugins: [
+      {
+        name: "autogrant-public-supabase-config",
+        config: (_config, { mode }) => ({
+          define: publicSupabaseDefines({
+            ...loadEnv(mode, process.cwd(), "VITE_"),
+            ...Object.fromEntries(Object.entries(process.env).filter(([, value]) => !!value)),
+          }),
+        }),
+      },
+    ],
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

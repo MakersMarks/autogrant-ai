@@ -15,6 +15,15 @@ export interface VaultDocument {
   slotKey?: string;
 }
 
+export function vaultCategoryMetadata(value: unknown): Pick<VaultDocument, "categoryTag"> {
+  return value === "legal_tax" ||
+    value === "license_permit" ||
+    value === "vendor_quote" ||
+    value === "financial"
+    ? { categoryTag: value }
+    : {};
+}
+
 export function validateVaultFile(file: File): { valid: boolean; error?: string } {
   const error = validateVaultFileRule(file);
   return error ? { valid: false, error } : { valid: true };

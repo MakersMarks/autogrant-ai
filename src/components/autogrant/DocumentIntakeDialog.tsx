@@ -9,6 +9,7 @@ import {
 } from "@/lib/vault-intake";
 import type { IntakeAnalysis, VaultCategoryTag } from "@/lib/ai/intake-classification";
 import { withTimeout } from "@/lib/async-timeout";
+import { vaultCategoryMetadata } from "@/lib/vault";
 
 export type DocumentIntakeRequest = {
   file: File;
@@ -144,7 +145,8 @@ export function DocumentIntakeDialog({
     try {
       const doc = await withTimeout(saveRequest, 60_000, VAULT_INTAKE_SAVE_TIMEOUT_MESSAGE);
       setStaged(null);
-      onClose({ ok: true, doc, analysis });
+      const { categoryTag, ...savedDoc } = doc;
+      onClose({ ok: true, doc: { ...savedDoc, ...vaultCategoryMetadata(categoryTag) }, analysis });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "The document could not be saved.";
       if (cause instanceof Error && cause.message === VAULT_INTAKE_SAVE_TIMEOUT_MESSAGE) {

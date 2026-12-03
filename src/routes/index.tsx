@@ -47,6 +47,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { supabase } from "../integrations/supabase/client";
 import { VaultDocument, ProposalDraft, EntityType } from "../lib/types";
+import { vaultCategoryMetadata } from "@/lib/vault";
 import {
   businessStageFromLifecycle,
   isStageOptionValue,
@@ -540,7 +541,7 @@ function IndexComponent() {
         uploadedAt: d.created_at,
         storagePath: d.storage_path,
         slotKey: resolveVaultSlotKey(d.slot_key, d.file_name),
-        ...(d.category_tag ? { categoryTag: d.category_tag } : {}),
+        ...vaultCategoryMetadata(d.category_tag),
         ...(d.grant_id ? { grantId: d.grant_id } : {}),
       })),
     );
