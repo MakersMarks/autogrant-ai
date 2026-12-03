@@ -34,6 +34,7 @@ const initial = {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.clearAllMocks();
   vi.mocked(reverseGeocodeDevice).mockReset();
   window.sessionStorage.clear();
 });
@@ -121,6 +122,41 @@ describe("IntakeStudio", () => {
     // Once a state is saved, moving to another one still drops its city.
     fireEvent.change(screen.getByLabelText("State"), { target: { value: "IL" } });
     expect(screen.getByLabelText("City")).toHaveValue("");
+  });
+
+  it("clears a foreign city when a U.S. state is chosen", () => {
+    render(
+      <IntakeStudio
+        initial={{ ...initial, location: "Monrovia, Liberia" }}
+        onSaved={vi.fn()}
+        onSummary={vi.fn()}
+        onError={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText("City")).toHaveValue("Monrovia");
+    fireEvent.change(screen.getByLabelText("State"), { target: { value: "IA" } });
+    expect(screen.getByLabelText("City")).toHaveValue("");
+    expect(screen.getByLabelText("State")).toHaveValue("IA");
+  });
+
+  it("keeps a lifecycle value saved by the older list and saves it unchanged", async () => {
+    const legacy = { ...initial, lifecycle_stage: "Operating business" };
+    vi.mocked(saveIntake).mockResolvedValue(
+      legacy as unknown as Awaited<ReturnType<typeof saveIntake>>,
+    );
+    render(
+      <IntakeStudio initial={legacy} onSaved={vi.fn()} onSummary={vi.fn()} onError={vi.fn()} />,
+    );
+
+    expect(screen.getByLabelText("Lifecycle stage")).toHaveValue("Operating business");
+    expect(screen.getByRole("option", { name: "Established Business (1+ Years)" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Save intake" }));
+
+    await vi.waitFor(() => expect(saveIntake).toHaveBeenCalledOnce());
+    expect(vi.mocked(saveIntake).mock.calls[0]?.[0]).toMatchObject({
+      data: { lifecycle_stage: "Operating business" },
+    });
   });
 
   it("hides the business facts until the profile row has those columns", () => {

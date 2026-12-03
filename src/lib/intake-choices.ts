@@ -4,7 +4,8 @@ import { LEGAL_ENTITY_OPTIONS } from "@/lib/legal-entity";
 /** One answer choice: the stored value, the label, and plain-language help. */
 export type Choice = {
   value: string;
-  label: string;
+  /** Display text, when it is not the stored value itself. */
+  label?: string;
   help: string;
 };
 
@@ -70,32 +71,26 @@ export const US_STATE_OPTIONS = [
 export const DEMOGRAPHIC_CHOICES: readonly Choice[] = [
   {
     value: "Woman-Owned",
-    label: "Woman-Owned",
     help: "At least 51% of the business is owned by one or more women. Selecting it here is self-reported; some funders later ask for certification.",
   },
   {
     value: "Black/African Diaspora",
-    label: "Black/African Diaspora",
     help: "The business is majority-owned by a person of Black or African descent.",
   },
   {
     value: "Hispanic/Latino",
-    label: "Hispanic/Latino",
     help: "The business is majority-owned by a person of Hispanic, Latino or Spanish origin.",
   },
   {
     value: "Native American",
-    label: "Native American",
     help: "Owned by a Native American, Alaska Native, Native Hawaiian or Pacific Islander person, or by a tribal enterprise.",
   },
   {
     value: "Veteran / Disabled Veteran",
-    label: "Veteran / Disabled Veteran",
     help: "Owned by a veteran, including a service-disabled veteran.",
   },
   {
     value: "First-Gen American",
-    label: "First-Gen American",
     help: "You are the first in your family born in the U.S., or you immigrated here yourself.",
   },
 ];
@@ -108,12 +103,10 @@ export const GEOGRAPHY_CHOICES: readonly Choice[] = [
   },
   {
     value: "SBA HUBZone",
-    label: "SBA HUBZone",
     help: "A historically underutilized business zone. The SBA's HUBZone map shows whether your business address is inside one.",
   },
   {
     value: "Federal Opportunity Zone",
-    label: "Federal Opportunity Zone",
     help: "A low-income census tract that federal tax rules encourage investors to fund. Your address either is or is not in one.",
   },
   {
@@ -143,24 +136,20 @@ const ENTITY_HELP: Record<(typeof LEGAL_ENTITY_OPTIONS)[number], string> = {
 /** The legal entity catalog comes from the normalizer so both stay one list. */
 export const ENTITY_CHOICES: readonly Choice[] = LEGAL_ENTITY_OPTIONS.map((value) => ({
   value,
-  label: value,
   help: ENTITY_HELP[value],
 }));
 
 export const STAGE_CHOICES: readonly Choice[] = [
   {
     value: "Idea / Pre-Launch",
-    label: "Idea / Pre-Launch",
     help: "Nothing is built or sold yet; you are still testing the idea.",
   },
   {
     value: "New Startup / Creator (Under 1 Year)",
-    label: "New Startup / Creator (Under 1 Year)",
     help: "You have started selling or operating within the last 12 months.",
   },
   {
     value: "Established Business (1+ Years)",
-    label: "Established Business (1+ Years)",
     help: "The business has been operating for a year or more.",
   },
 ];
@@ -168,27 +157,22 @@ export const STAGE_CHOICES: readonly Choice[] = [
 export const CAPITAL_CHOICES: readonly Choice[] = [
   {
     value: "Equipment & Machinery",
-    label: "Equipment & Machinery",
     help: "Buying or repairing tools, machines, vehicles or other durable equipment.",
   },
   {
     value: "Working Capital & Payroll",
-    label: "Working Capital & Payroll",
     help: "Day-to-day costs: wages, rent, inventory, utilities and bills.",
   },
   {
     value: "Real Estate / Rent",
-    label: "Real Estate / Rent",
     help: "Buying, building out or leasing space.",
   },
   {
     value: "R&D / Prototype",
-    label: "R&D / Prototype",
     help: "Testing, designing or building a new product or service.",
   },
   {
     value: "Community Program",
-    label: "Community Program",
     help: "A program or service delivered to a community rather than a product.",
   },
 ];
@@ -196,22 +180,18 @@ export const CAPITAL_CHOICES: readonly Choice[] = [
 export const UNIQUE_CHOICES: readonly Choice[] = [
   {
     value: "Neurodivergent/Disabled Founder",
-    label: "Neurodivergent/Disabled Founder",
     help: "The founder is neurodivergent or has a disability. Some programs set aside funding for this.",
   },
   {
     value: "University Tech Spinout",
-    label: "University Tech Spinout",
     help: "The technology was developed at a university and licensed to your company.",
   },
   {
     value: "Patent Pending",
-    label: "Patent Pending",
     help: "You have filed a patent application that has not been granted yet.",
   },
   {
     value: "Former Incarcerated Entrepreneur",
-    label: "Former Incarcerated Entrepreneur",
     help: "The founder has a past incarceration. Some programs specifically fund returning entrepreneurs.",
   },
 ];

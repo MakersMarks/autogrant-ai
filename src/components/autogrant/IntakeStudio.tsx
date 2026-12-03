@@ -10,7 +10,7 @@ import {
   type EligibilityFacts,
   type IncomeBand,
 } from "@/lib/grants/eligibility-facts";
-import { lifecycleStageOptions, US_STATE_OPTIONS } from "@/lib/onboarding-choices";
+import { lifecycleStageOptions, US_STATE_OPTIONS } from "@/lib/intake-choices";
 import { useLocationFields } from "@/lib/location/use-location-fields";
 
 /** A blank field is unknown, never zero. */

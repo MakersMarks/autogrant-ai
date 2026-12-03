@@ -10,6 +10,10 @@ import { useDeviceLocation } from "./use-device-location";
  *   was never a real place;
  * - the automatic lookup runs only for an empty location, and a failed one
  *   leaves the fields editable.
+ *
+ * The fields are read back from the saved location, which is also what grant
+ * matching and drafts use. A bare city that is exactly a state name ("Washington")
+ * therefore parses as that state; choosing the state explicitly keeps the city.
  */
 export function useLocationFields(
   location: string,
@@ -22,13 +26,18 @@ export function useLocationFields(
 
   const setState = (stateCode: string) =>
     updateLocation((current) => {
+      const saved = parseLocation(current);
       // A city that belongs to a different, already-saved state must not travel
-      // with the new one. A city typed before any state was chosen is the
-      // applicant's own entry for this state, so it is kept.
-      const savedState = parseLocation(current).stateCode;
+      // with the new one: "Nashville, Iowa" was never a real place. The same is
+      // true of a foreign city ("Monrovia, Iowa"), while a city typed before any
+      // state was chosen is the applicant's own entry and is kept.
       const stateChanged =
-        Boolean(savedState) && savedState.toUpperCase() !== stateCode.toUpperCase();
-      return recomposeLocation(current, stateChanged ? { city: "", stateCode } : { stateCode });
+        Boolean(saved.stateCode) && saved.stateCode.toUpperCase() !== stateCode.toUpperCase();
+      const foreignCity = Boolean(saved.countryCode) && saved.countryCode !== "US";
+      return recomposeLocation(
+        current,
+        stateChanged || foreignCity ? { city: "", stateCode } : { stateCode },
+      );
     });
 
   const {

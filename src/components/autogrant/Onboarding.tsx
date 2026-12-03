@@ -12,7 +12,7 @@ import {
   isChoiceTagged,
   toggleChoiceTag,
   type Choice,
-} from "@/lib/onboarding-choices";
+} from "@/lib/intake-choices";
 import { useLocationFields } from "@/lib/location/use-location-fields";
 
 export type ProfileInput = {
@@ -56,7 +56,7 @@ function ChoiceRow({
         onClick={onSelect}
         className={`w-full p-4 text-left font-semibold transition ${active ? "text-primary" : ""}`}
       >
-        {choice.label}
+        {choice.label ?? choice.value}
         {active ? <span aria-hidden="true"> ✓</span> : null}
       </button>
       <p id={helpId} className="-mt-1 px-4 pb-3 text-xs leading-relaxed text-muted-foreground">

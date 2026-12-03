@@ -67,7 +67,7 @@ import { RECORDED_AWARDED_LABEL, RECORDED_AWARDED_NOTE, recordedAwardedTotal } f
 import { evaluateAutopilotGate } from "@/lib/grants-gov/scoring";
 import { CopilotDrawer } from "@/components/autogrant/CopilotDrawer";
 import { Onboarding, type ProfileInput } from "@/components/autogrant/Onboarding";
-import { US_STATE_OPTIONS } from "@/lib/onboarding-choices";
+import { US_STATE_OPTIONS } from "@/lib/intake-choices";
 import { SupportConsole } from "@/components/autogrant/SupportConsole";
 import { supportAccessReadiness } from "@/lib/support-access.functions";
 import {
