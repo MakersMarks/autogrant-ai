@@ -40,9 +40,19 @@ export function useDeviceLocation({
   const latest = useRef({ city, stateCode });
   const place = useRef(onPlace);
   const autoStarted = useRef(false);
+  const applied = useRef<{ city: string; stateCode: string } | null>(null);
 
   useEffect(() => {
     latest.current = { city, stateCode };
+    // Editing after a fill clears the note, so it cannot describe a place that
+    // is no longer in the form.
+    if (
+      applied.current &&
+      (applied.current.city !== city || applied.current.stateCode !== stateCode)
+    ) {
+      applied.current = null;
+      setNote("");
+    }
   }, [city, stateCode]);
 
   useEffect(() => {
@@ -50,11 +60,19 @@ export function useDeviceLocation({
   }, [onPlace]);
 
   const locate = useCallback(async (): Promise<DeviceLocationFillResult | null> => {
+    const started = { ...latest.current };
     setLocating(true);
     setNote("");
     try {
       const found = await locateDevice((coordinates) => reverseGeocode({ data: coordinates }));
-      const filled = deviceLocationFill(found, latest.current);
+      // The applicant may have typed while the permission prompt or lookup was
+      // open. Their entry wins; never replace it with the detected place.
+      if (latest.current.city !== started.city || latest.current.stateCode !== started.stateCode) {
+        setNote("Kept the location you entered while we were looking.");
+        return null;
+      }
+      const filled = deviceLocationFill(found, started);
+      applied.current = { city: filled.city, stateCode: filled.stateCode };
       place.current(filled);
       setNote(filled.note);
       return filled;
@@ -66,9 +84,12 @@ export function useDeviceLocation({
     }
   }, [reverseGeocode]);
 
+  // The automatic lookup is mount-only: a saved location, or one the applicant
+  // deliberately clears later, must not start a new detection.
   useEffect(() => {
-    if (hasLocation || autoStarted.current) return;
+    if (autoStarted.current) return;
     autoStarted.current = true;
+    if (hasLocation) return;
     try {
       // One automatic prompt per tab. A manual click still retries after a
       // denial or timeout.
