@@ -1,0 +1,1994 @@
+{
+  "syncedAt": "2026-12-04T23:47:09.873Z",
+  "states": {
+    "TN": {
+      "state": "Tennessee",
+      "portal": "Tennessee Arts Commission",
+      "count": 20,
+      "grants": [
+        {
+          "id": "tn-arts-arts-build-communities-grant",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Arts Build Communities",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Closed / Inactive",
+          "open_date": null,
+          "close_date": "2026-07-01T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/arts-build-communities-grant/",
+          "official_application_url": "https://tnartscommission.org/grants/arts-build-communities-grant/",
+          "portal_url": "https://tnartscommission.org/grants/arts-build-communities-grant/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/arts-build-communities-grant/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "The Arts Build Communities (ABC) grant program is designed to provide support for arts projects that broaden access to arts experiences, address community quality of life issues through the arts, [&hellip;] Who may apply: Eligibility Requirements",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-arts-build-communities-grant",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "closed"
+        },
+        {
+          "id": "tn-arts-arts-education-community-impact",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Arts Education Community Impact",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Closed / Inactive",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/arts-education-community-impact/",
+          "official_application_url": "https://tnartscommission.org/grants/arts-education-community-impact/",
+          "portal_url": "https://tnartscommission.org/grants/arts-education-community-impact/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/arts-education-community-impact/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "CLOSED. AE-CI applications are not being accepted for new projects in FY28. These FY27 AE-CI grant guidelines are for reference only. The Arts Education Community Impact Grant supports cross-sector partnerships [&hellip;] Who may apply: Eligibility",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-arts-education-community-impact",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "closed"
+        },
+        {
+          "id": "tn-arts-arts-education-mini-grant-2027",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Arts Education Mini-Grant",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 3000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Rolling",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": true,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/arts-education-mini-grant-2027/",
+          "official_application_url": "https://tnartscommission.org/grants/arts-education-mini-grant-2027/",
+          "portal_url": "https://tnartscommission.org/grants/arts-education-mini-grant-2027/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/arts-education-mini-grant-2027/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "The FY27 AE-MG application is now closed as of 9/8/2026. The guidelines here are for reference only. The Arts Education Mini-Grant supports small-scale arts learning projects including one-day workshops, single events with meaningful [&hellip;] Who may apply: Eligibility",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-arts-education-mini-grant-2027",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 3000,
+          "stage_tags": [
+            "rolling",
+            "microgrant"
+          ],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-arts-education-project-support",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Arts Education Project Support",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-01-08",
+          "open_date": null,
+          "close_date": "2027-01-08T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/arts-education-project-support/",
+          "official_application_url": "https://tnartscommission.org/grants/arts-education-project-support/",
+          "portal_url": "https://tnartscommission.org/grants/arts-education-project-support/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/arts-education-project-support/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Arts Education Project Support is a single grant category that consolidates the former Arts Education Community Learning, Arts Education Teacher Training, and Arts Pathways for Youth Success grant programs. This [&hellip;] Who may apply: Eligibility",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-arts-education-project-support",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-arts-for-all",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Arts for All",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 18000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-01-08",
+          "open_date": null,
+          "close_date": "2027-01-08T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/arts-for-all/",
+          "official_application_url": "https://tnartscommission.org/grants/arts-for-all/",
+          "portal_url": "https://tnartscommission.org/grants/arts-for-all/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/arts-for-all/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Engaging in the arts can serve as a powerful tool to improve many aspects of a person’s life including health and well-being, social connectedness, positive aging, increased learning and self-improvement, [&hellip;] Who may apply: Eligibility Requirements",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-arts-for-all",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 18000,
+          "stage_tags": [
+            "microgrant"
+          ],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-arts-project-support",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Arts Project Support",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 18000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-01-08",
+          "open_date": null,
+          "close_date": "2027-01-08T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/arts-project-support/",
+          "official_application_url": "https://tnartscommission.org/grants/arts-project-support/",
+          "portal_url": "https://tnartscommission.org/grants/arts-project-support/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/arts-project-support/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Funding will depend upon an organization’s rating in the review process and upon the total amount of funds available to the Commission for grant allocation. This grant program is competitive, [&hellip;] Who may apply: Eligibility",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-arts-project-support",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 18000,
+          "stage_tags": [
+            "microgrant"
+          ],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-creative-aging-tennessee-iv",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Creative Aging Tennessee IV",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 4000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Closed / Inactive",
+          "open_date": null,
+          "close_date": "2026-07-01T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/creative-aging-tennessee-iv/",
+          "official_application_url": "https://tnartscommission.org/grants/creative-aging-tennessee-iv/",
+          "portal_url": "https://tnartscommission.org/grants/creative-aging-tennessee-iv/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/creative-aging-tennessee-iv/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Description Building on the successes of Creative Aging Tennessee I, II, and III initiatives, the Tennessee Arts Commission (TAC) continues to expand arts learning opportunities for older adults through its [&hellip;] Who may apply: Eligibility Requirements",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-creative-aging-tennessee-iv",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 4000,
+          "stage_tags": [
+            "microgrant"
+          ],
+          "status": "closed"
+        },
+        {
+          "id": "tn-arts-creative-placemaking",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Creative Placemaking",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 30000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-01-08",
+          "open_date": null,
+          "close_date": "2027-01-08T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/creative-placemaking/",
+          "official_application_url": "https://tnartscommission.org/grants/creative-placemaking/",
+          "portal_url": "https://tnartscommission.org/grants/creative-placemaking/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/creative-placemaking/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "In Creative Placemaking, partners from public, private, nonprofit and community sectors strategically shape the physical and social character of their neighborhood, town, city, or region around arts and cultural activities [&hellip;] Who may apply: Eligibility Requirements",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-creative-placemaking",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 30000,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-individual",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Individual Artist Fellowship",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-01-15",
+          "open_date": null,
+          "close_date": "2027-01-15T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "individual"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/individual/",
+          "official_application_url": "https://tnartscommission.org/grants/individual/",
+          "portal_url": "https://tnartscommission.org/grants/individual/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/individual/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Fellowships provide those individuals who by education, experience, or natural talent engage in a particular art form or discipline, and live and work in Tennessee. To qualify, an artist must [&hellip;] Who may apply: Eligibility",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-individual",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-major-cultural-institutions",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Major Cultural Institutions",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 200000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Rolling",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": true,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/major-cultural-institutions/",
+          "official_application_url": "https://tnartscommission.org/grants/major-cultural-institutions/",
+          "portal_url": "https://tnartscommission.org/grants/major-cultural-institutions/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/major-cultural-institutions/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Organizations chartered in Tennessee that represent the highest level of quality programming and administration are eligible. Funding will depend upon an organization’s rating in the review process and upon the [&hellip;] Who may apply: Eligibility Requirements",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-major-cultural-institutions",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 200000,
+          "stage_tags": [
+            "rolling"
+          ],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-partnership-support",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Partnership Support",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 100000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2026-12-18",
+          "open_date": null,
+          "close_date": "2026-12-18T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/partnership-support/",
+          "official_application_url": "https://tnartscommission.org/grants/partnership-support/",
+          "portal_url": "https://tnartscommission.org/grants/partnership-support/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/partnership-support/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Organizations chartered and headquartered in Tennessee that meet additional eligibility may apply. Funding will depend upon an organization’s rating in the review process and upon the total amount of funds [&hellip;] Who may apply: Eligibility Requirements",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-partnership-support",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 100000,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-rural-arts-facilities-fund",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Rural Arts Facilities Fund",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 200000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-01-08",
+          "open_date": null,
+          "close_date": "2027-01-08T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/rural-arts-facilities-fund/",
+          "official_application_url": "https://tnartscommission.org/grants/rural-arts-facilities-fund/",
+          "portal_url": "https://tnartscommission.org/grants/rural-arts-facilities-fund/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/rural-arts-facilities-fund/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Rural Arts Facilities Fund (RAFF) grants are designed to help rural communities carry out initiatives that build, renovate, or expand arts and cultural facilities. Project applications must demonstrate a history [&hellip;] Who may apply: Eligibility Requirements",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-rural-arts-facilities-fund",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 200000,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-rural-arts-project-support",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Rural Arts Project Support",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 25000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-01-08",
+          "open_date": null,
+          "close_date": "2027-01-08T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/rural-arts-project-support/",
+          "official_application_url": "https://tnartscommission.org/grants/rural-arts-project-support/",
+          "portal_url": "https://tnartscommission.org/grants/rural-arts-project-support/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/rural-arts-project-support/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Funding will depend upon an organization’s rating in the review process and upon the total amount of funds available to the Commission for grant allocation. This grant program is competitive, [&hellip;] Who may apply: Eligibility",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-rural-arts-project-support",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 25000,
+          "stage_tags": [
+            "microgrant"
+          ],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-srps",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Small Rural Partnership Support",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 50000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2026-12-18",
+          "open_date": null,
+          "close_date": "2026-12-18T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/srps/",
+          "official_application_url": "https://tnartscommission.org/grants/srps/",
+          "portal_url": "https://tnartscommission.org/grants/srps/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/srps/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Funding will depend upon an organization’s rating in the review process and upon the total amount of funds available to the Commission for grant allocation. This grant program is competitive, [&hellip;] Who may apply: Eligibility Requirements",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-srps",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 50000,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-sups",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Small Urban Partnership Support",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 45000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2026-12-18",
+          "open_date": null,
+          "close_date": "2026-12-18T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/sups/",
+          "official_application_url": "https://tnartscommission.org/grants/sups/",
+          "portal_url": "https://tnartscommission.org/grants/sups/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/sups/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Funding will depend upon an organization’s rating in the review process and upon the total amount of funds available to the Commission for grant allocation. This grant program is competitive, [&hellip;] Who may apply: Eligibility Requirements",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-sups",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 45000,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-special-opportunities",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Special Opportunities – Arts Forward",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 5000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Closed / Inactive",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/special-opportunities/",
+          "official_application_url": "https://tnartscommission.org/grants/special-opportunities/",
+          "portal_url": "https://tnartscommission.org/grants/special-opportunities/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/special-opportunities/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "As of 9/4/2026, the Special Opportunities grant application is closed. Non-matching Special Opportunities: Arts Forward grants (up to $5,000) are available to Tennessee arts organizations and local governments. Designed for [&hellip;] Who may apply: Eligibility",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-special-opportunities",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 5000,
+          "stage_tags": [
+            "microgrant"
+          ],
+          "status": "closed"
+        },
+        {
+          "id": "tn-arts-student-ticket-subsidy-sts",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Student Ticket Subsidy",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 3000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Check the Tennessee Arts Commission page",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "individual"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/student-ticket-subsidy-sts/",
+          "official_application_url": "https://tnartscommission.org/grants/student-ticket-subsidy-sts/",
+          "portal_url": "https://tnartscommission.org/grants/student-ticket-subsidy-sts/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/student-ticket-subsidy-sts/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "The following counties are still open for STS application as of 10/27/26: Clay, Crockett, Dyer, Giles, Grundy, Hardin, Johnson, Lauderdale, Lewis, Meigs, Moore, Perry, Pickett, Sequatchie, Stewart, Tipton, Trousdale, Van [&hellip;] Who may apply: Eligible Applicants",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-student-ticket-subsidy-sts",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 3000,
+          "stage_tags": [
+            "microgrant"
+          ],
+          "status": "unknown"
+        },
+        {
+          "id": "tn-arts-targeted-arts-development-initiative-tadi",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Targeted Arts Development Initiative",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Check the Tennessee Arts Commission page",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3",
+            "individual"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/targeted-arts-development-initiative-tadi/",
+          "official_application_url": "https://tnartscommission.org/grants/targeted-arts-development-initiative-tadi/",
+          "portal_url": "https://tnartscommission.org/grants/targeted-arts-development-initiative-tadi/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/targeted-arts-development-initiative-tadi/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "The Targeted Arts Development Initiative (TADI) is a strategy developed to reach counties identified by the Tennessee Arts Commission as under-represented in Commission investments. TADI is designed to build capacity [&hellip;] Who may apply: Eligibility Requirements",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-targeted-arts-development-initiative-tadi",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "unknown"
+        },
+        {
+          "id": "tn-arts-tennessee-arts-rural-health-initiative",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Tennessee Arts & Rural Health Initiative",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 15000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-06-15",
+          "open_date": null,
+          "close_date": "2027-06-15T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "nonprofit_501c3",
+            "individual"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/tennessee-arts-rural-health-initiative/",
+          "official_application_url": "https://tnartscommission.org/grants/tennessee-arts-rural-health-initiative/",
+          "portal_url": "https://tnartscommission.org/grants/tennessee-arts-rural-health-initiative/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/tennessee-arts-rural-health-initiative/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Project Announcement The Tennessee Arts Commission (TAC) was awarded $50,000 by the National Endowment for the Arts (NEA) in conjunction with State of Tennessee funding in the amount of $125,000 [&hellip;] Who may apply: Eligibility",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-tennessee-arts-rural-health-initiative",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 15000,
+          "stage_tags": [
+            "microgrant"
+          ],
+          "status": "open"
+        },
+        {
+          "id": "tn-arts-traditional-arts-apprenticeship-program",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Traditional Arts Apprenticeship Program",
+          "funder_name": "Tennessee Arts Commission",
+          "funder": "Tennessee Arts Commission",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Rolling",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": true,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "individual"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "TN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://tnartscommission.org/grants/traditional-arts-apprenticeship-program/",
+          "official_application_url": "https://tnartscommission.org/grants/traditional-arts-apprenticeship-program/",
+          "portal_url": "https://tnartscommission.org/grants/traditional-arts-apprenticeship-program/",
+          "source_solicitation_url": "https://tnartscommission.org/grants/traditional-arts-apprenticeship-program/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Funding is awarded to eligible master artists and apprentices committed to preserving, typically through one-on-one, in-person instruction, a folklife tradition or traditional art form deeply rooted in their community and [&hellip;]",
+          "prerequisites": [
+            "Tennessee eligibility rules apply",
+            "Confirm the current cycle on Tennessee Arts Commission"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "TN:arts-traditional-arts-apprenticeship-program",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [
+            "rolling"
+          ],
+          "status": "open"
+        }
+      ]
+    },
+    "MN": {
+      "state": "Minnesota",
+      "portal": "Minnesota Pollution Control Agency and Minnesota Department of Health grant pages",
+      "count": 9,
+      "grants": [
+        {
+          "id": "mn-pca-csfs-statewide-food-to-livestock-grants",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "CSFS: Statewide food-to-livestock grants",
+          "funder_name": "Minnesota Pollution Control Agency",
+          "funder": "Minnesota Pollution Control Agency",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "MN"
+          ],
+          "states": [
+            "MN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-02-16",
+          "open_date": null,
+          "close_date": "2027-02-16T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "MN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-statewide-food-to-livestock-grants",
+          "official_application_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-statewide-food-to-livestock-grants",
+          "portal_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-statewide-food-to-livestock-grants",
+          "source_solicitation_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-statewide-food-to-livestock-grants",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "The MPCA has approximately $428,000 available to support projects across the state that will result in a measurable diversion of wasted food, food scraps, or other food material to food-to-livestock operations.",
+          "prerequisites": [
+            "Minnesota eligibility rules apply",
+            "Confirm the current cycle on Minnesota Pollution Control Agency and Minnesota Department of Health grant pages"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "MN:pca-csfs-statewide-food-to-livestock-grants",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "mn-pca-csfs-industrial-innovation-in-food-systems-implementation",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "CSFS: Industrial innovation in food systems - implementation",
+          "funder_name": "Minnesota Pollution Control Agency",
+          "funder": "Minnesota Pollution Control Agency",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "MN"
+          ],
+          "states": [
+            "MN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-01-04",
+          "open_date": null,
+          "close_date": "2027-01-04T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "MN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-industrial-innovation-in-food-systems-implementation",
+          "official_application_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-industrial-innovation-in-food-systems-implementation",
+          "portal_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-industrial-innovation-in-food-systems-implementation",
+          "source_solicitation_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-industrial-innovation-in-food-systems-implementation",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Through this Minnesota climate smart food systems (CSFS) grant, the MPCA is soliciting proposals to distribute $40 million in grant funding to support industrial food and beverage manufacturers and food system organic waste processors across Minnesota through capital expenditure projects that will improve operationa…",
+          "prerequisites": [
+            "Minnesota eligibility rules apply",
+            "Confirm the current cycle on Minnesota Pollution Control Agency and Minnesota Department of Health grant pages"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "MN:pca-csfs-industrial-innovation-in-food-systems-implementation",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "mn-pca-csfs-industrial-innovation-in-food-systems-tap",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "CSFS: Industrial innovation in food systems - technical assistance and planning (TAP)",
+          "funder_name": "Minnesota Pollution Control Agency",
+          "funder": "Minnesota Pollution Control Agency",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "MN"
+          ],
+          "states": [
+            "MN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-01-04",
+          "open_date": null,
+          "close_date": "2027-01-04T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "MN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-industrial-innovation-in-food-systems-tap",
+          "official_application_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-industrial-innovation-in-food-systems-tap",
+          "portal_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-industrial-innovation-in-food-systems-tap",
+          "source_solicitation_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-industrial-innovation-in-food-systems-tap",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Through this Minnesota climate smart food systems (CSFS) grant, the MPCA is soliciting proposals to distribute $7.2 million in grant funding for technical assistance and planning services to food and beverage manufacturers and organic waste processors across Minnesota.",
+          "prerequisites": [
+            "Minnesota eligibility rules apply",
+            "Confirm the current cycle on Minnesota Pollution Control Agency and Minnesota Department of Health grant pages"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "MN:pca-csfs-industrial-innovation-in-food-systems-tap",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "mn-pca-treatment-technology-test-on-pfas-landfill-liquid-waste",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Treatment technology test on PFAS landfill liquid waste",
+          "funder_name": "Minnesota Pollution Control Agency",
+          "funder": "Minnesota Pollution Control Agency",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "MN"
+          ],
+          "states": [
+            "MN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-04-30",
+          "open_date": null,
+          "close_date": "2027-04-30T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "MN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.pca.state.mn.us/grants-and-loans/treatment-technology-test-on-pfas-landfill-liquid-waste",
+          "official_application_url": "https://www.pca.state.mn.us/grants-and-loans/treatment-technology-test-on-pfas-landfill-liquid-waste",
+          "portal_url": "https://www.pca.state.mn.us/grants-and-loans/treatment-technology-test-on-pfas-landfill-liquid-waste",
+          "source_solicitation_url": "https://www.pca.state.mn.us/grants-and-loans/treatment-technology-test-on-pfas-landfill-liquid-waste",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "This RFP provides a mechanism for interested parties to acquire a limited volume of PFAS concentrate for PFAS treatment technology testing purposes.",
+          "prerequisites": [
+            "Minnesota eligibility rules apply",
+            "Confirm the current cycle on Minnesota Pollution Control Agency and Minnesota Department of Health grant pages"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "MN:pca-treatment-technology-test-on-pfas-landfill-liquid-waste",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "mn-pca-csfs-natural-refrigerants-in-retail-food-refrigeration-and-c",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "CSFS: Natural refrigerants in retail food refrigeration and cold storage",
+          "funder_name": "Minnesota Pollution Control Agency",
+          "funder": "Minnesota Pollution Control Agency",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "MN"
+          ],
+          "states": [
+            "MN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-05-27",
+          "open_date": null,
+          "close_date": "2027-05-27T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "MN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-natural-refrigerants-in-retail-food-refrigeration-and-cold-storage",
+          "official_application_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-natural-refrigerants-in-retail-food-refrigeration-and-cold-storage",
+          "portal_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-natural-refrigerants-in-retail-food-refrigeration-and-cold-storage",
+          "source_solicitation_url": "https://www.pca.state.mn.us/grants-and-loans/csfs-natural-refrigerants-in-retail-food-refrigeration-and-cold-storage",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Through this Minnesota climate smart food systems (CSFS) grant, the MPCA is accepting applications for grants to reduce refrigerant emissions in retail food refrigeration, cold storage, and food assistance programs in Minnesota. Refrigeration projects must include replacing existing equipment to use a natural refrig…",
+          "prerequisites": [
+            "Minnesota eligibility rules apply",
+            "Confirm the current cycle on Minnesota Pollution Control Agency and Minnesota Department of Health grant pages"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "MN:pca-csfs-natural-refrigerants-in-retail-food-refrigeration-and-cold-storage",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "mn-pca-get-the-lead-out-lead-free-fishing-tackle-rebate-program",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Get the Lead Out - Lead-free fishing tackle rebate program",
+          "funder_name": "Minnesota Pollution Control Agency",
+          "funder": "Minnesota Pollution Control Agency",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "MN"
+          ],
+          "states": [
+            "MN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-03-31",
+          "open_date": null,
+          "close_date": "2027-03-31T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "MN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.pca.state.mn.us/grants-and-loans/get-the-lead-out-lead-free-fishing-tackle-rebate-program",
+          "official_application_url": "https://www.pca.state.mn.us/grants-and-loans/get-the-lead-out-lead-free-fishing-tackle-rebate-program",
+          "portal_url": "https://www.pca.state.mn.us/grants-and-loans/get-the-lead-out-lead-free-fishing-tackle-rebate-program",
+          "source_solicitation_url": "https://www.pca.state.mn.us/grants-and-loans/get-the-lead-out-lead-free-fishing-tackle-rebate-program",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Retail establishments can receive a 45% rebate on purchases of lead-free tackle for resale.",
+          "prerequisites": [
+            "Minnesota eligibility rules apply",
+            "Confirm the current cycle on Minnesota Pollution Control Agency and Minnesota Department of Health grant pages"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "MN:pca-get-the-lead-out-lead-free-fishing-tackle-rebate-program",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "mn-pca-funding-for-brownfield-investigation",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Funding for brownfield investigation",
+          "funder_name": "Minnesota Pollution Control Agency",
+          "funder": "Minnesota Pollution Control Agency",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "MN"
+          ],
+          "states": [
+            "MN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Check the Minnesota Pollution Control Agency and Minnesota Department of Health grant pages page",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "MN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.pca.state.mn.us/grants-and-loans/funding-for-brownfield-investigation",
+          "official_application_url": "https://www.pca.state.mn.us/grants-and-loans/funding-for-brownfield-investigation",
+          "portal_url": "https://www.pca.state.mn.us/grants-and-loans/funding-for-brownfield-investigation",
+          "source_solicitation_url": "https://www.pca.state.mn.us/grants-and-loans/funding-for-brownfield-investigation",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Apply for funds to help assess sites with known or suspected contamination and develop remediation plans.",
+          "prerequisites": [
+            "Minnesota eligibility rules apply",
+            "Confirm the current cycle on Minnesota Pollution Control Agency and Minnesota Department of Health grant pages"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "MN:pca-funding-for-brownfield-investigation",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "unknown"
+        },
+        {
+          "id": "mn-mdh-the-long-covid-and-related-conditions-network-and-capacity-b",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "The Long COVID and Related Conditions: Network and Capacity Building Grant",
+          "funder_name": "Minnesota Department of Health",
+          "funder": "Minnesota Department of Health",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "MN"
+          ],
+          "states": [
+            "MN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-01-28",
+          "open_date": null,
+          "close_date": "2027-01-28T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "MN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.health.mn.gov/diseases/longcovid/funding/2027grants/index.html",
+          "official_application_url": "https://www.health.mn.gov/diseases/longcovid/funding/2027grants/index.html",
+          "portal_url": "https://www.health.mn.gov/diseases/longcovid/funding/2027grants/index.html",
+          "source_solicitation_url": "https://www.health.mn.gov/diseases/longcovid/funding/2027grants/index.html",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Nonprofit and For-profit Organizations",
+          "prerequisites": [
+            "Minnesota eligibility rules apply",
+            "Confirm the current cycle on Minnesota Pollution Control Agency and Minnesota Department of Health grant pages"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "MN:mdh-the-long-covid-and-related-conditions-network-and-capacity-building-grant",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "open"
+        },
+        {
+          "id": "mn-mdh-community-solutions-for-healthy-child-development",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Community Solutions for Healthy Child Development",
+          "funder_name": "Minnesota Department of Health",
+          "funder": "Minnesota Department of Health",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "MN"
+          ],
+          "states": [
+            "MN"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "2027-01-21",
+          "open_date": null,
+          "close_date": "2027-01-21T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "MN"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.health.mn.gov/communities/equity/funding/csf/rfp2026/index.html",
+          "official_application_url": "https://www.health.mn.gov/communities/equity/funding/csf/rfp2026/index.html",
+          "portal_url": "https://www.health.mn.gov/communities/equity/funding/csf/rfp2026/index.html",
+          "source_solicitation_url": "https://www.health.mn.gov/communities/equity/funding/csf/rfp2026/index.html",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Community-based Organizations or Entities",
+          "prerequisites": [
+            "Minnesota eligibility rules apply",
+            "Confirm the current cycle on Minnesota Pollution Control Agency and Minnesota Department of Health grant pages"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "MN:mdh-community-solutions-for-healthy-child-development",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "open"
+        }
+      ]
+    },
+    "SC": {
+      "state": "South Carolina",
+      "portal": "SC Department of Commerce, SC Department of Agriculture and SC ACRE",
+      "count": 5,
+      "grants": [
+        {
+          "id": "sc-sc-fraunhofer-usa-alliance-grant-program",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "SC Fraunhofer USA Alliance Grant Program",
+          "funder_name": "SC Department of Commerce",
+          "funder": "SC Department of Commerce",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "SC"
+          ],
+          "states": [
+            "SC"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Rolling",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": true,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "SC"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.sccommerce.com/incentives-grants/grants/sc-fraunhofer-usa-alliance-grant-program",
+          "official_application_url": "https://www.sccommerce.com/incentives-grants/grants/sc-fraunhofer-usa-alliance-grant-program",
+          "portal_url": "https://www.sccommerce.com/incentives-grants/grants/sc-fraunhofer-usa-alliance-grant-program",
+          "source_solicitation_url": "https://www.sccommerce.com/incentives-grants/grants/sc-fraunhofer-usa-alliance-grant-program",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "SC Fraunhofer USA Alliance Grant Program | South Carolina Department of Commerce",
+          "prerequisites": [
+            "South Carolina eligibility rules apply",
+            "Confirm the current cycle on SC Department of Commerce, SC Department of Agriculture and SC ACRE"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "SC:sc-fraunhofer-usa-alliance-grant-program",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [
+            "rolling"
+          ],
+          "status": "open"
+        },
+        {
+          "id": "sc-sc-increased-processing-capacity-and-efficiency-grant-program",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Increased Processing Capacity and Efficiency Grant Program",
+          "funder_name": "SC Department of Agriculture",
+          "funder": "SC Department of Agriculture",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "SC"
+          ],
+          "states": [
+            "SC"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Closed / Inactive",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "SC"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://agriculture.sc.gov/increased-processing-capacity-and-efficiency-grant-program",
+          "official_application_url": "https://agriculture.sc.gov/increased-processing-capacity-and-efficiency-grant-program",
+          "portal_url": "https://agriculture.sc.gov/increased-processing-capacity-and-efficiency-grant-program",
+          "source_solicitation_url": "https://agriculture.sc.gov/increased-processing-capacity-and-efficiency-grant-program",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Increased Processing Capacity and Efficiency Grant Program | South Carolina Department of Agriculture",
+          "prerequisites": [
+            "South Carolina eligibility rules apply",
+            "Confirm the current cycle on SC Department of Commerce, SC Department of Agriculture and SC ACRE"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "SC:sc-increased-processing-capacity-and-efficiency-grant-program",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "closed"
+        },
+        {
+          "id": "sc-sc-helene",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "South Carolina Disaster Relief Block Grant for Helene",
+          "funder_name": "SC Department of Agriculture",
+          "funder": "SC Department of Agriculture",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "SC"
+          ],
+          "states": [
+            "SC"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Closed / Inactive",
+          "open_date": null,
+          "close_date": "2026-07-11T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "SC"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://agriculture.sc.gov/helene",
+          "official_application_url": "https://agriculture.sc.gov/helene",
+          "portal_url": "https://agriculture.sc.gov/helene",
+          "source_solicitation_url": "https://agriculture.sc.gov/helene",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "South Carolina Disaster Relief Block Grant for Helene | South Carolina Department of Agriculture",
+          "prerequisites": [
+            "South Carolina eligibility rules apply",
+            "Confirm the current cycle on SC Department of Commerce, SC Department of Agriculture and SC ACRE"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "SC:sc-helene",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "closed"
+        },
+        {
+          "id": "sc-sc-acre-advanced-entrepreneurship",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "SC ACRE Advanced Entrepreneurship Program",
+          "funder_name": "SC ACRE (South Carolina Department of Agriculture)",
+          "funder": "SC ACRE (South Carolina Department of Agriculture)",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 25000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "SC"
+          ],
+          "states": [
+            "SC"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Check the SC Department of Commerce, SC Department of Agriculture and SC ACRE page",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "SC"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://acre-sc.com/programs/",
+          "official_application_url": "https://acre-sc.com/programs/",
+          "portal_url": "https://acre-sc.com/programs/",
+          "source_solicitation_url": "https://acre-sc.com/programs/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "Our advanced entrepreneurship program, held each year in the late spring, is ACRE’s flagship program that seeks to invest in agricultural entrepreneurship in South Carolina. This competitive program is suited towards agribusinesses of all types that seek funding and mentorship in order to grow or expand their market.",
+          "prerequisites": [
+            "South Carolina eligibility rules apply",
+            "Confirm the current cycle on SC Department of Commerce, SC Department of Agriculture and SC ACRE"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "SC:sc-acre-advanced-entrepreneurship",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 25000,
+          "stage_tags": [
+            "microgrant"
+          ],
+          "status": "unknown"
+        },
+        {
+          "id": "sc-sc-acre-agribusiness-planning",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "SC ACRE Agribusiness Planning Curriculum",
+          "funder_name": "SC ACRE (South Carolina Department of Agriculture)",
+          "funder": "SC ACRE (South Carolina Department of Agriculture)",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "SC"
+          ],
+          "states": [
+            "SC"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Check the SC Department of Commerce, SC Department of Agriculture and SC ACRE page",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit",
+            "small_business",
+            "nonprofit_501c3"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "SC"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://acre-sc.com/programs/",
+          "official_application_url": "https://acre-sc.com/programs/",
+          "portal_url": "https://acre-sc.com/programs/",
+          "source_solicitation_url": "https://acre-sc.com/programs/",
+          "is_free_to_apply": true,
+          "directory_only": false,
+          "summary_text": "ACRE’s fall agribusiness planning curriculum is open to a variety of people: new farmers who are having business issues, existing farmers who need help on the business side of their operation, farmers looking to expand or grow their business, and prospective agricultural entrepreneurs who don’t know where to start. The curriculum takes place in Columbia and is taught by the Clemson Agribusiness Extension Program Team.",
+          "prerequisites": [
+            "South Carolina eligibility rules apply",
+            "Confirm the current cycle on SC Department of Commerce, SC Department of Agriculture and SC ACRE"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "SC:sc-acre-agribusiness-planning",
+          "last_synced_at": "2026-12-04T23:47:09.873Z",
+          "updated_at": "2026-12-04T23:47:09.873Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "unknown"
+        }
+      ]
+    }
+  },
+  "counts": {
+    "TN": 20,
+    "MN": 9,
+    "SC": 5
+  },
+  "errors": []
+}

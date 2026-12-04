@@ -2,8 +2,9 @@ name: Monitor TN and IA Grant Pages
 
 on:
   schedule:
-    - cron: "0 0 * * *"
-    - cron: "0 4 * * *"
+    # Four crawls a day: the state lists change without warning, and a stale
+    # deadline is worse than a slightly old one.
+    - cron: "0 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -12,7 +13,7 @@ permissions:
 jobs:
   check-pages:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -51,6 +52,15 @@ jobs:
           NODE_PATH: /tmp/grant-runner/node_modules
         run: node scripts/sync-iowa-grants.mjs
 
+      - name: Run Tennessee, Minnesota and South Carolina portal crawlers
+        id: states-sync
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NODE_PATH: /tmp/grant-runner/node_modules
+        run: node scripts/sync-state-parsers.mjs
+
       - name: Sync minority and national grant directory
         id: national-sync
         env:
@@ -63,7 +73,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for snapshot in .github/state-watch-snapshot.json .github/iowa-grants-snapshot.json; do
+          for snapshot in .github/state-watch-snapshot.json .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json; do
             if [ -f "$snapshot" ]; then git add "$snapshot"; fi
           done
           if ! git diff --staged --quiet; then
@@ -78,8 +88,17 @@ jobs:
           IOWA_SKIPPED: ${{ steps.iowa-sync.outputs.db_sync_skipped }}
           NATIONAL_OUTCOME: ${{ steps.national-sync.outcome }}
           NATIONAL_SKIPPED: ${{ steps.national-sync.outputs.db_sync_skipped }}
+          STATES_OUTCOME: ${{ steps.states-sync.outcome }}
+          STATES_SKIPPED: ${{ steps.states-sync.outputs.db_sync_skipped }}
         run: |
           failed=0
+          if [ "$STATES_OUTCOME" != "success" ]; then
+            echo "::error::Tennessee/Minnesota/South Carolina crawl or database sync failed (outcome: $STATES_OUTCOME). A state whose parser failed keeps its previous rows; the log names the state."
+            failed=1
+          elif [ "$STATES_SKIPPED" = "true" ]; then
+            echo "::error::State portal rows were crawled, but the database write was skipped. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as GitHub Actions secrets."
+            failed=1
+          fi
           if [ "$IOWA_OUTCOME" != "success" ]; then
             echo "::error::Iowa crawl or database sync failed (outcome: $IOWA_OUTCOME). The log above says which: a crawl that parsed zero opportunities, or the Supabase write."
             failed=1
