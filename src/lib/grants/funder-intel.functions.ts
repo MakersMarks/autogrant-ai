@@ -75,12 +75,18 @@ export const lookupFunderIntel = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }): Promise<FunderIntelResult> => {
     let searched = false;
+    let refused: string | null = null;
     for (const query of funderQueryVariants(data.name)) {
       let search: unknown;
       try {
         search = await getJsonWithRetry(`${API}/search.json?q=${encodeURIComponent(query)}`);
       } catch (error) {
-        if (error instanceof NotFound) continue;
+        if (error instanceof NotFound) {
+          // A 404 for every spelling means the API refused the request itself,
+          // not that this funder has no record, so it must not read as a match failure.
+          refused = "404";
+          continue;
+        }
         console.error(
           "Funder 990 search failed",
           query,
@@ -105,10 +111,15 @@ export const lookupFunderIntel = createServerFn({ method: "GET" })
         return { status: "unavailable", reason: funderUnavailableReason(error) };
       }
     }
+    if (searched) {
+      return {
+        status: "none",
+        reason:
+          "No matching tax-exempt organization was found for this funder. Businesses and government agencies do not file these returns.",
+      };
+    }
     return {
-      status: "none",
-      reason: searched
-        ? "No matching tax-exempt organization was found for this funder. Businesses and government agencies do not file these returns."
-        : "This funder name is too short to look up in the public filings.",
+      status: "unavailable",
+      reason: `ProPublica's filing search answered ${refused ?? "no response"} for this funder, so its record could not be read. The ProPublica link below still opens the search directly.`,
     };
   });
