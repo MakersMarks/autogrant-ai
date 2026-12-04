@@ -1,7 +1,7 @@
 import type { Grant, UnifiedGrant } from "@/lib/grants";
 
 /**
- * Converts a curated/pooled opportunity into the Grant shape Proposal Studio
+ * Converts a curated/pooled opportunity into the Grant shape the proposal studio
  * receives. A machine `closeDate` wins over descriptive deadline text so the
  * tracker can seed a real calendar deadline; rolling and directory-only programs
  * keep their honest wording instead of inventing a date.

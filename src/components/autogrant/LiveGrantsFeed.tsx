@@ -661,13 +661,13 @@ export function LiveGrantsFeed({
           {saved.length > 0 ? (
             <>
               <strong>{saved.length}</strong> saved opportunit{saved.length === 1 ? "y" : "ies"} ·
-              deadlines appear on your Tracker calendar. Saved lists stay in this browser; AutoGrant
-              does not send email alerts.
+              deadlines appear on your application tracker calendar. Saved lists stay in this
+              browser; AutoGrant does not send email alerts.
             </>
           ) : (
             <>
-              Save a match to keep it on one shortlist and put its deadline on your Tracker
-              calendar.
+              Save a match to keep it on one shortlist and put its deadline on your application
+              tracker calendar.
             </>
           )}
         </p>

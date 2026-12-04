@@ -64,7 +64,7 @@ export function SmartMatchQuiz() {
       <div className="mx-auto max-w-xl space-y-5">
         <header className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-emerald-300">Smart Match Quiz</p>
+            <p className="text-xs uppercase tracking-[0.2em] text-emerald-300">Smart match quiz</p>
             <h1 className="mt-1 text-2xl font-bold">Discover grants that fit you</h1>
             <p className="mt-1 text-xs text-slate-400">
               This count covers current non-federal listings. Live Grants.gov opportunities are

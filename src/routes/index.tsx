@@ -691,6 +691,14 @@ function IndexComponent() {
   };
 
   const enableAutopilot = async () => {
+    // Signed-out visitors keep the preference for this session. The readiness gate
+    // saves to a profile, so opening it for a visitor who is not signed in is a dead
+    // end where every action is disabled.
+    if (!userSession) {
+      await writeAutopilotPreference(true);
+      setStatusMessage("Autopilot preference is on for this session; sign in to keep it.");
+      return;
+    }
     if (!autopilotGate.allowed) {
       setGateProjectName(intake?.project_name ?? "");
       setShowAutopilotGate(true);
@@ -698,7 +706,7 @@ function IndexComponent() {
     }
     if (!(await writeAutopilotPreference(true))) return;
     setStatusMessage(
-      "Autopilot preference enabled. Applications still require your review and portal submission.",
+      "Autopilot preference is on. Applications still require your review and portal submission.",
     );
   };
 
@@ -1033,7 +1041,8 @@ function IndexComponent() {
                   Autopilot readiness
                 </h2>
                 <p className="mt-1 text-xs text-slate-400">
-                  Before enabling, add a Project Name, Photo ID, and at least one Vault document.
+                  Autopilot needs a project name, a Vault item tagged Photo ID, and at least one
+                  Vault document. Add the missing items here, then turn it on.
                 </p>
               </div>
               <button

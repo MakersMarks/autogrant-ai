@@ -35,9 +35,12 @@ describe("workspace view names", () => {
     expect(viewLabel(DEFAULT_WORKSPACE_VIEW)).toBe("Overview");
   });
 
-  it("returns the same name a heading and the copilot receive", () => {
+  it("returns the registered label for every page key", () => {
+    for (const view of WORKSPACE_VIEWS) {
+      expect(viewLabel(view.key)).toBe(view.label);
+    }
+
     expect(viewLabel("Grants")).toBe("Find grants");
     expect(viewLabel("Tracker")).toBe("Application tracker");
-    expect(viewLabel("Vault")).toBe("Vault");
   });
 });

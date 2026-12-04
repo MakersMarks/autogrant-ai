@@ -14,8 +14,9 @@ export function NextStepMode({ autopilot, onEnable, onDisable }: NextStepModePro
       <div>
         <h3 className="text-sm font-bold">Next-step mode</h3>
         <p className="text-xs text-slate-400">
-          Manual is the default and leaves every next step to you. Auto only saves a preference that
-          highlights suggested next steps; it never submits an application, signs anything, or
+          Manual is the default and leaves every next step to you. Turning Autopilot on needs a
+          project name, a Vault item tagged Photo ID, and at least one Vault document; it then
+          highlights suggested next steps. It never submits an application, signs anything, or
           contacts a funder.
         </p>
       </div>
@@ -34,10 +35,10 @@ export function NextStepMode({ autopilot, onEnable, onDisable }: NextStepModePro
           onClick={onEnable}
           className={`px-2.5 py-1.5 rounded text-xs font-bold ${autopilot ? "bg-emerald-600 text-white" : "text-slate-400"}`}
         >
-          Auto
+          Autopilot
         </button>
         <span className="text-[11px] text-slate-400">
-          {autopilot ? "Auto preference is on." : "Manual mode is on."}
+          {autopilot ? "Autopilot preference is on." : "Manual mode is on."}
         </span>
       </div>
     </section>

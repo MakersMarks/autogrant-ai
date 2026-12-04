@@ -47,10 +47,11 @@ describe("WorkspaceRail", () => {
 });
 
 describe("NextStepMode", () => {
-  it("says what Auto does and never claims it submits", () => {
+  it("says what Autopilot needs and never claims it submits", () => {
     render(<NextStepMode autopilot={false} onEnable={() => {}} onDisable={() => {}} />);
 
     expect(screen.getByText(/never submits an application/)).toBeInTheDocument();
+    expect(screen.getByText(/a project name, a Vault item tagged Photo ID/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Manual" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Manual mode is on.")).toBeInTheDocument();
   });
@@ -63,8 +64,8 @@ describe("NextStepMode", () => {
     fireEvent.click(screen.getByRole("button", { name: "Manual" }));
     expect(onDisable).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Auto" }));
+    fireEvent.click(screen.getByRole("button", { name: "Autopilot" }));
     expect(onEnable).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Auto preference is on.")).toBeInTheDocument();
+    expect(screen.getByText("Autopilot preference is on.")).toBeInTheDocument();
   });
 });

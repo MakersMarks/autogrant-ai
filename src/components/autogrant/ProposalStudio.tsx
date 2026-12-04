@@ -1420,7 +1420,7 @@ export function ProposalStudio({
               onClick={saveEdits}
               className="px-4 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40"
             >
-              {busy ? "Saving…" : "Save Budget to Application Tracker"}
+              {busy ? "Saving…" : "Save budget to the application tracker"}
             </button>
           </div>
         )}

@@ -191,7 +191,7 @@ export const ApplicationTracker = ({
       setStatusError("Application deletion is unavailable.");
       return;
     }
-    if (!window.confirm(`Delete "${proposal.grantTitle}" from your Application Tracker?`)) {
+    if (!window.confirm(`Delete "${proposal.grantTitle}" from your application tracker?`)) {
       return;
     }
     setDeletingId(proposal.id);
@@ -224,8 +224,7 @@ export const ApplicationTracker = ({
     <div className="p-4 bg-slate-900 text-white rounded-lg border border-slate-800 font-sans shadow-lg">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl font-bold">Application Tracker</h2>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="text-xs text-slate-400">
             Deadlines, task checklists and saved opportunities are stored in this browser only, not
             to your account. Confirm dates in the funder&apos;s official notice; status changes and
             confirmations are recorded here.

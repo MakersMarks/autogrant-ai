@@ -5,6 +5,7 @@ import { VAULT_FILE_ACCEPT, type Grant } from "@/lib/grants";
 import type { VaultUploadResult } from "@/lib/vault-intake";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { withTimeout } from "@/lib/async-timeout";
+import { DEFAULT_WORKSPACE_VIEW, viewLabel } from "@/lib/workspace-views";
 
 type Message = {
   role: "user" | "assistant";
@@ -38,7 +39,7 @@ function loadStoredMessages(): Message[] {
 export function CopilotDrawer({
   isAuthenticated,
   onSignIn,
-  activePage = "Dashboard",
+  activePage = viewLabel(DEFAULT_WORKSPACE_VIEW),
   onUploadFile,
   onActionComplete,
   onReplyComplete,
