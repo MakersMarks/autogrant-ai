@@ -18,6 +18,22 @@ type Message = {
 };
 
 const COPILOT_STORAGE_KEY = "autogrant.copilot.messages.v1";
+// A tool-assisted answer can take a while, but a request that never settles
+// leaves the drawer spinning forever; this turns that into a readable error.
+const COPILOT_TIMEOUT_MS = 120_000;
+type CopilotReply = Awaited<ReturnType<typeof copilotChat>>;
+
+/**
+ * A dropped or cut-off server-function response resolves without a body, and
+ * reading `.reply` on it threw a raw TypeError at the applicant. Treat any
+ * value without usable reply text as a missing answer so it can be retried.
+ */
+function readCopilotReply(value: unknown): CopilotReply | null {
+  if (typeof value !== "object" || value === null) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record["reply"] !== "string" || !record["reply"].trim()) return null;
+  return value as CopilotReply;
+}
 
 function loadStoredMessages(): Message[] {
   if (typeof window === "undefined") return [];
@@ -126,45 +142,65 @@ export function CopilotDrawer({
     messagesRef.current = nextMessages;
     setMessages(nextMessages);
     setDraft("");
+    const requestReply = () =>
+      withTimeout(
+        askCopilot({
+          data: {
+            message: text,
+            messages: nextMessages.map(({ role, content }) => ({ role, content })),
+            activePage,
+            ...(activeGrant
+              ? {
+                  activeGrant: {
+                    id: activeGrant.id,
+                    title: activeGrant.title,
+                    funder: activeGrant.funder,
+                    amount: activeGrant.amount,
+                    deadline: activeGrant.deadline,
+                    ...(activeGrant.summaryText ? { summaryText: activeGrant.summaryText } : {}),
+                    ...(activeGrant.prerequisites
+                      ? { prerequisites: activeGrant.prerequisites }
+                      : {}),
+                    ...(activeGrant.portalUrl ? { portalUrl: activeGrant.portalUrl } : {}),
+                    ...(activeGrant.guidelinesUrl
+                      ? { guidelinesUrl: activeGrant.guidelinesUrl }
+                      : {}),
+                    ...(activeGrant.officialUrl ? { officialUrl: activeGrant.officialUrl } : {}),
+                  },
+                }
+              : {}),
+          },
+        }),
+        COPILOT_TIMEOUT_MS,
+        "Stark took too long to answer. Send that again in a moment.",
+      );
     try {
-      const result = await askCopilot({
-        data: {
-          message: text,
-          messages: nextMessages.map(({ role, content }) => ({ role, content })),
-          activePage,
-          ...(activeGrant
-            ? {
-                activeGrant: {
-                  id: activeGrant.id,
-                  title: activeGrant.title,
-                  funder: activeGrant.funder,
-                  amount: activeGrant.amount,
-                  deadline: activeGrant.deadline,
-                  ...(activeGrant.summaryText ? { summaryText: activeGrant.summaryText } : {}),
-                  ...(activeGrant.prerequisites
-                    ? { prerequisites: activeGrant.prerequisites }
-                    : {}),
-                  ...(activeGrant.portalUrl ? { portalUrl: activeGrant.portalUrl } : {}),
-                  ...(activeGrant.guidelinesUrl
-                    ? { guidelinesUrl: activeGrant.guidelinesUrl }
-                    : {}),
-                  ...(activeGrant.officialUrl ? { officialUrl: activeGrant.officialUrl } : {}),
-                },
-              }
-            : {}),
-        },
-      });
+      // One clean retry recovers a response that was cut off in transit instead
+      // of showing the applicant a transport error for a request Stark can answer.
+      let reply = readCopilotReply(await requestReply());
+      if (!reply) reply = readCopilotReply(await requestReply());
+      if (!reply)
+        throw new Error(
+          "Stark's reply didn't come through. Send that again — your message is still in the box.",
+        );
       const withReply: Message[] = [
         ...nextMessages,
-        { role: "assistant", content: result.reply, action: result.action },
+        { role: "assistant", content: reply.reply, action: reply.action },
       ];
       messagesRef.current = withReply;
       setMessages(withReply);
       trackLovableEvent("copilot_reply_generated");
       onReplyComplete?.();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Grant could not respond.");
+      setError(
+        cause instanceof Error && cause.message.trim()
+          ? cause.message
+          : "Stark could not answer that. Try again in a moment.",
+      );
       setMessages(nextMessages);
+      // Give the text back so a failed send is one click to retry, but never
+      // overwrite something the applicant started typing while waiting.
+      if (!fromUpload) setDraft((current) => (current.trim() ? current : text));
     } finally {
       setBusy(false);
     }

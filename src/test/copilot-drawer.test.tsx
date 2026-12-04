@@ -285,4 +285,54 @@ describe("Copilot drawer access", () => {
     expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore();
   });
+
+  it("retries once when the first reply is empty and keeps the answer", async () => {
+    vi.mocked(copilotChat)
+      .mockResolvedValueOnce(undefined as never)
+      .mockResolvedValueOnce({ reply: "Here is your shortlist.", action: { type: "none" } });
+    render(
+      <CopilotDrawer
+        isAuthenticated
+        onSignIn={vi.fn()}
+        onUploadFile={vi.fn()}
+        onActionComplete={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    fireEvent.change(screen.getByLabelText("Message Stark"), {
+      target: { value: "Find grants I actually qualify for" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await vi.waitFor(() => expect(screen.getByText("Here is your shortlist.")).toBeInTheDocument());
+    expect(copilotChat).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("explains a missing reply instead of exposing a TypeError and restores the message", async () => {
+    vi.mocked(copilotChat).mockResolvedValue(undefined as never);
+    render(
+      <CopilotDrawer
+        isAuthenticated
+        onSignIn={vi.fn()}
+        onUploadFile={vi.fn()}
+        onActionComplete={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    fireEvent.change(screen.getByLabelText("Message Stark"), {
+      target: { value: "Find grants I actually qualify for" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await vi.waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(/didn't come through/i),
+    );
+    expect(copilotChat).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText("Message Stark")).toHaveValue(
+      "Find grants I actually qualify for",
+    );
+  });
 });
