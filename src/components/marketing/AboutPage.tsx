@@ -3,25 +3,30 @@ import {
   ArrowRight,
   BadgeCheck,
   FileCheck2,
-  Landmark,
+  FlaskConical,
+  HeartHandshake,
   ListChecks,
   Lock,
   Search,
   ShieldCheck,
+  Store,
   Users,
 } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 
 const audiences = [
   {
+    icon: Store,
     title: "Small businesses and pre-launch founders",
     body: "State, local, corporate, foundation, and federal programs — including SBIR/STTR topics — matched to your location, stage, and funding goal.",
   },
   {
+    icon: FlaskConical,
     title: "Researchers and project teams",
     body: "Research and project-preparation grants, with budgets, milestones, and supporting evidence kept in one place.",
   },
   {
+    icon: HeartHandshake,
     title: "Nonprofits and community organizations",
     body: "Program, equipment, and capacity-building funding, tracked from the first search to the funder's portal.",
   },
@@ -138,12 +143,12 @@ export function AboutPage() {
             Built for the people doing the work, not the people selling to them.
           </h2>
           <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {audiences.map(({ title, body }) => (
+            {audiences.map(({ icon: Icon, title, body }) => (
               <div
                 key={title}
                 className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
               >
-                <Landmark className="h-5 w-5 text-teal-700" aria-hidden />
+                <Icon className="h-5 w-5 text-teal-700" aria-hidden />
                 <h3 className="mt-4 font-display text-lg font-bold">{title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">{body}</p>
               </div>
