@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { ArrowUp, Paperclip, Sparkles, X } from "lucide-react";
+import { StarkMarkdown } from "@/components/autogrant/StarkMarkdown";
+import { cn } from "@/lib/utils";
 import { copilotChat, executeCopilotAction, type CopilotAction } from "@/lib/ai/ai.functions";
 import { VAULT_FILE_ACCEPT, type Grant } from "@/lib/grants";
 import type { VaultUploadResult } from "@/lib/vault-intake";
@@ -66,6 +69,19 @@ export function CopilotDrawer({
   const fileInput = useRef<HTMLInputElement>(null);
   const messageInput = useRef<HTMLTextAreaElement>(null);
   const actionLocks = useRef(new Set<number>());
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    const focus = window.requestAnimationFrame(() => messageInput.current?.focus());
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      window.cancelAnimationFrame(focus);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!initialQuestion) return;
@@ -250,7 +266,7 @@ export function CopilotDrawer({
     if (action.type === "delete_vault_file") label = "Delete Vault file";
     if (action.type === "search_grants") label = "Open grant discovery";
     return (
-      <div className="mt-2 rounded border border-emerald-300 bg-emerald-50 p-2 text-xs text-slate-800">
+      <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
         <p className="font-semibold">Proposed action · confirmation required</p>
         {action.type === "update_intake" && (
           <p>
@@ -265,7 +281,7 @@ export function CopilotDrawer({
                 .join(", ") || "Clear the selected location fields"}
             </p>
             {action.stateCode && action.county === undefined && (
-              <p className="mt-1 text-amber-800">
+              <p className="mt-1 text-warning">
                 A state change clears a saved county unless you include a new one.
               </p>
             )}
@@ -315,7 +331,7 @@ export function CopilotDrawer({
           <div>
             <p>Document: {action.title}</p>
             <p>Request: {action.request}</p>
-            <p className="mt-1 text-amber-800">
+            <p className="mt-1 text-warning">
               This will be an editable draft for your review, not a legal or certified filing.
             </p>
           </div>
@@ -329,7 +345,7 @@ export function CopilotDrawer({
           type="button"
           disabled={running || completed}
           onClick={() => void confirmAction(action, index)}
-          className="mt-2 rounded bg-emerald-700 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+          className="mt-2 rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground disabled:opacity-50"
         >
           {completed
             ? "Action confirmed"
@@ -350,55 +366,120 @@ export function CopilotDrawer({
     <>
       {open && (
         <section
-          className="fixed bottom-20 right-4 z-40 flex h-[min(72vh,720px)] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow-2xl"
+          className="fixed bottom-24 right-4 z-40 flex h-[min(76vh,740px)] w-[min(440px,calc(100vw-2rem))] animate-in flex-col overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.85)] backdrop-blur-xl"
           aria-label="Stark AI assistant"
         >
-          <header className="flex items-center justify-between border-b border-slate-200 bg-slate-900 px-4 py-3 text-white">
-            <div>
-              <h2 className="text-sm font-bold">Stark</h2>
-              <p className="text-[11px] text-slate-300">Private profile, tracker & Vault context</p>
+          <header className="relative flex items-center gap-3 border-b border-border px-4 py-3.5">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-primary/15 to-transparent" />
+            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary font-display text-lg font-bold text-primary-foreground shadow-[0_0_24px_-4px_oklch(0.8_0.14_210/0.65)]">
+              S
+            </div>
+            <div className="relative min-w-0 flex-1">
+              <h2 className="font-display text-base font-bold leading-tight text-foreground">
+                Stark
+              </h2>
+              <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                Grant strategist · your workspace
+              </p>
             </div>
             <button
               type="button"
               aria-label="Close Stark"
               onClick={() => setOpen(false)}
-              className="rounded border border-slate-600 px-2 py-1 text-xs"
+              className="relative rounded-lg border border-border p-1.5 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
             >
-              Close
+              <X className="h-4 w-4" />
             </button>
           </header>
-          <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
+          <div className="flex-1 space-y-4 overflow-y-auto px-3 py-4" aria-live="polite">
             {messages.length === 0 && (
-              <p className="text-xs text-slate-500">
-                Ask about your intake, Vault evidence, application tracker, or grant eligibility;
-                ask Stark to update your profile, settings, or tracker; or request a
-                business-document draft. Generated drafts are saved in your Vault, and changes
-                always require confirmation.
-              </p>
+              <div className="flex h-full flex-col justify-center gap-5 px-1">
+                <div>
+                  <p className="font-display text-xl font-bold text-foreground">
+                    Let’s get you funded.
+                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                    Grants, strategy, your Vault, a document you need drafted — ask me anything.
+                    You’ll get a straight answer, not a sales pitch.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    "Find grants I actually qualify for",
+                    "What’s my biggest application gap?",
+                    "Review my Vault",
+                    "Draft my project summary",
+                  ].map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => {
+                        if (!isAuthenticated) {
+                          onSignIn();
+                          return;
+                        }
+                        void send(suggestion);
+                      }}
+                      className="rounded-full border border-border bg-secondary/50 px-3 py-1.5 text-left text-[11px] text-secondary-foreground transition hover:border-primary/50 hover:bg-primary/10 hover:text-foreground"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] leading-relaxed text-muted-foreground">
+                  Every change to your profile, tracker or Vault asks for your confirmation first.
+                </p>
+              </div>
             )}
-            {messages.map((message, index) => (
-              <article
-                key={`${index}-${message.role}`}
-                className={`max-w-[95%] rounded border p-2 text-xs ${message.role === "user" ? "ml-auto border-slate-200 bg-slate-50 text-slate-800" : "border-emerald-200 bg-white text-slate-800"}`}
-              >
-                <p className="whitespace-pre-wrap">{message.content}</p>
-                {message.role === "assistant" &&
-                  message.action &&
-                  acceptAction(message.action, index)}
-              </article>
-            ))}
-            {busy && <p className="text-xs text-slate-500">Stark is working…</p>}
+            {messages.map((message, index) =>
+              message.role === "user" ? (
+                <div key={`${index}-user`} className="flex justify-end">
+                  <article className="max-w-[85%] rounded-2xl rounded-tr-sm border border-primary/30 bg-primary/15 px-3 py-2 text-xs leading-relaxed text-foreground">
+                    <p className="whitespace-pre-wrap">{message.content}</p>
+                  </article>
+                </div>
+              ) : (
+                <div key={`${index}-assistant`} className="flex gap-2">
+                  <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary/15 font-display text-[11px] font-bold text-primary">
+                    S
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <article className="rounded-2xl rounded-tl-sm border border-border bg-secondary/50 px-3 py-2 text-xs leading-relaxed text-secondary-foreground">
+                      <StarkMarkdown text={message.content} />
+                    </article>
+                    {message.action && acceptAction(message.action, index)}
+                  </div>
+                </div>
+              ),
+            )}
+            {busy && (
+              <div className="flex items-center gap-2" role="status" aria-label="Stark is working">
+                <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/15 font-display text-[11px] font-bold text-primary">
+                  S
+                </div>
+                <div className="flex items-center gap-1 rounded-2xl rounded-tl-sm border border-border bg-secondary/50 px-3 py-3">
+                  {[0, 1, 2].map((dot) => (
+                    <span
+                      key={dot}
+                      className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary"
+                      style={{ animationDelay: `${dot * 140}ms` }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
             {error && (
               <p
                 role="alert"
-                className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-700"
+                className="rounded-xl border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive"
               >
                 {error}
               </p>
             )}
           </div>
           <div
-            className="space-y-2 border-t border-slate-200 p-3"
+            className="border-t border-border bg-card/80 p-3"
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
               event.preventDefault();
@@ -410,72 +491,75 @@ export function CopilotDrawer({
               if (files.length) void uploadAndReviewMany(files);
             }}
           >
-            <p className="text-[10px] text-slate-500">
-              {isAuthenticated
-                ? "Attach or drop a document. Stark reads it, checks that it belongs in your business/grant work, and saves it to your private Vault only after you confirm."
-                : "Sign in to chat with Stark or upload documents to your private Vault."}
-            </p>
-            {isAuthenticated ? (
-              <form
-                className="flex items-end gap-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void send(draft);
-                }}
-              >
+            <div className="rounded-2xl border border-border bg-background/60 p-1.5 transition focus-within:border-primary/50 focus-within:shadow-[0_0_0_3px_oklch(0.8_0.14_210/0.12)]">
+              {isAuthenticated ? (
+                <form
+                  className="flex items-end gap-1.5"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void send(draft);
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-label="Attach a document"
+                    onClick={() => fileInput.current?.click()}
+                    className="rounded-xl p-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+                  >
+                    <Paperclip className="h-4 w-4" />
+                  </button>
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    multiple
+                    className="sr-only"
+                    accept={VAULT_FILE_ACCEPT}
+                    onChange={(event) => {
+                      const files = Array.from(event.target.files ?? []);
+                      if (files.length) void uploadAndReviewMany(files);
+                      event.target.value = "";
+                    }}
+                  />
+                  <textarea
+                    ref={messageInput}
+                    aria-label="Message Stark"
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        void send(draft);
+                      }
+                    }}
+                    rows={1}
+                    maxLength={4000}
+                    className="max-h-28 min-w-0 flex-1 resize-none bg-transparent py-2 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
+                    placeholder="Ask Stark anything…"
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Send"
+                    disabled={busy || !draft.trim()}
+                    className="rounded-xl bg-primary p-2 text-primary-foreground transition hover:brightness-110 disabled:opacity-40"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                </form>
+              ) : (
                 <button
                   type="button"
-                  aria-label="Attach a document"
-                  onClick={() => fileInput.current?.click()}
-                  className="rounded border border-slate-300 px-2 py-2 text-xs"
+                  onClick={onSignIn}
+                  className="w-full rounded-xl bg-primary px-3 py-2.5 text-xs font-semibold text-primary-foreground"
                 >
-                  Attach document
+                  Sign in to chat or upload
                 </button>
-                <input
-                  ref={fileInput}
-                  type="file"
-                  multiple
-                  className="sr-only"
-                  accept={VAULT_FILE_ACCEPT}
-                  onChange={(event) => {
-                    const files = Array.from(event.target.files ?? []);
-                    if (files.length) void uploadAndReviewMany(files);
-                    event.target.value = "";
-                  }}
-                />
-                <textarea
-                  ref={messageInput}
-                  aria-label="Message Stark"
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault();
-                      void send(draft);
-                    }
-                  }}
-                  rows={2}
-                  maxLength={4000}
-                  className="min-w-0 flex-1 resize-none rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"
-                  placeholder="Ask Stark…"
-                />
-                <button
-                  type="submit"
-                  disabled={busy || !draft.trim()}
-                  className="rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
-                >
-                  Send
-                </button>
-              </form>
-            ) : (
-              <button
-                type="button"
-                onClick={onSignIn}
-                className="w-full rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white"
-              >
-                Sign in to chat or upload
-              </button>
-            )}
+              )}
+            </div>
+            <p className="mt-2 px-1 text-[10px] leading-relaxed text-muted-foreground">
+              {isAuthenticated
+                ? "Enter to send · Shift+Enter for a new line · drop a file and Stark reviews it before saving to your Vault"
+                : "Sign in to chat with Stark or upload documents to your private Vault."}
+            </p>
           </div>
         </section>
       )}
@@ -483,8 +567,9 @@ export function CopilotDrawer({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="fixed bottom-4 right-4 z-40 rounded bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-lg"
+        className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-3 font-display text-sm font-bold text-primary-foreground shadow-[0_12px_40px_-10px_oklch(0.8_0.14_210/0.8)] transition hover:brightness-110"
       >
+        {open ? <X className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
         {open ? "Close Stark" : "Chat with Stark"}
       </button>
     </>
