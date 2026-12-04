@@ -20,18 +20,16 @@ export function AuthModal({
       ref={containerRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Sign in to AutoGrant"
+      aria-label="Sign in or create an account"
       tabIndex={-1}
       className="fixed inset-0 z-[70] bg-background/80 backdrop-blur-sm overflow-y-auto"
     >
-      {onClose && (
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 z-10 text-xs px-3 py-1.5 rounded bg-card border border-border"
-        >
-          Close
-        </button>
-      )}
+      <button
+        onClick={onClose}
+        className="absolute top-4 right-4 z-10 text-xs px-3 py-1.5 rounded bg-card border border-border"
+      >
+        Close
+      </button>
       <AuthScreen initialRecovery={recovery} onRecovered={onClose} />
     </div>
   );

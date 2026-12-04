@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { useDialogFocus } from "@/hooks/useDialogFocus";
@@ -31,6 +31,29 @@ describe("useDialogFocus", () => {
     fireEvent.keyDown(document, { key: "Escape" });
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns focus to the control that opened it", () => {
+    function Opener() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open
+          </button>
+          <Dialog open={open} onClose={() => setOpen(false)} />
+        </>
+      );
+    }
+
+    render(<Opener />);
+    const opener = screen.getByRole("button", { name: "Open" });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(screen.getByRole("dialog")).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(opener).toHaveFocus();
   });
 
   it("keeps Tab inside the dialog", () => {

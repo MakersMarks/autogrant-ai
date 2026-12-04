@@ -14,7 +14,9 @@ export function useDialogFocus(
   onClose: () => void,
 ) {
   const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -47,7 +49,8 @@ export function useDialogFocus(
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      previous?.focus();
+      // A caller that closes by navigating away has already detached the opener.
+      if (previous?.isConnected) previous.focus();
     };
   }, [containerRef, open]);
 }

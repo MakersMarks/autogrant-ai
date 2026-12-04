@@ -1029,11 +1029,11 @@ export function evaluateAutopilotGate(input: {
   projectName: string;
   evidence: readonly GrantScoringEvidence[];
 }): { allowed: boolean; missing: string[] } {
-  const [projectNameLabel, photoIdLabel, vaultDocumentLabel] = AUTOPILOT_REQUIREMENTS;
   const missing: string[] = [];
-  if (!input.projectName.trim()) missing.push(projectNameLabel);
-  if (!input.evidence.some((doc) => doc.slotKey === "photo_id")) missing.push(photoIdLabel);
-  if (!input.evidence.length) missing.push(vaultDocumentLabel);
+  if (!input.projectName.trim()) missing.push(AUTOPILOT_REQUIREMENTS.projectName);
+  if (!input.evidence.some((doc) => doc.slotKey === "photo_id"))
+    missing.push(AUTOPILOT_REQUIREMENTS.photoId);
+  if (!input.evidence.length) missing.push(AUTOPILOT_REQUIREMENTS.vaultDocument);
   return { allowed: missing.length === 0, missing };
 }
 

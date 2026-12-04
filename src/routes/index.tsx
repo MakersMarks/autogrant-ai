@@ -1034,16 +1034,14 @@ function IndexComponent() {
       )}
       {showAutopilotGate && (
         <div
+          ref={autopilotGateRef}
+          tabIndex={-1}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="autopilot-gate-title"
         >
-          <section
-            ref={autopilotGateRef}
-            tabIndex={-1}
-            className="w-full max-w-lg space-y-4 rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-xl"
-          >
+          <section className="w-full max-w-lg space-y-4 rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="autopilot-gate-title" className="text-lg font-bold">
@@ -1064,7 +1062,7 @@ function IndexComponent() {
               </button>
             </div>
             <ul className="space-y-1 text-xs">
-              {AUTOPILOT_REQUIREMENTS.map((item) => {
+              {Object.values(AUTOPILOT_REQUIREMENTS).map((item) => {
                 const missing = autopilotGate.missing.includes(item);
                 return (
                   <li key={item} className={missing ? "text-amber-300" : "text-emerald-300"}>
