@@ -35,6 +35,9 @@ import { applicationToProposal } from "../lib/autopilot";
 import { DEFAULT_WORKSPACE_VIEW, viewLabel, type WorkspaceView } from "@/lib/workspace-views";
 import { AUTOPILOT_REQUIREMENTS, AUTOPILOT_REQUIREMENTS_SENTENCE } from "@/lib/autopilot-readiness";
 import { WorkspaceRail } from "@/components/autogrant/WorkspaceRail";
+import { StartHere } from "@/components/autogrant/StartHere";
+import { ContinueStrip } from "@/components/autogrant/ContinueStrip";
+import { ReviewPrompt } from "@/components/autogrant/ReviewPrompt";
 import { NextStepMode } from "@/components/autogrant/NextStepMode";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useServerFn } from "@tanstack/react-start";
@@ -1004,6 +1007,10 @@ function IndexComponent() {
   };
 
   const totalAwarded = useMemo(() => recordedAwardedTotal(bankDeposits), [bankDeposits]);
+  const latestProposal = useMemo(
+    () => [...proposals].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null,
+    [proposals],
+  );
   // Keep the intake form's initial object stable across unrelated parent
   // renders; otherwise its sync effect can discard unsaved edits.
   const intakeStudioInitial = useMemo(
@@ -1324,176 +1331,203 @@ function IndexComponent() {
 
           <section className={cockpitView === "Dashboard" ? "space-y-4" : "hidden"}>
             <h2 className="text-lg font-bold">{viewLabel("Dashboard")}</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-                <p className="text-[11px] font-mono text-slate-400 uppercase">
-                  Active funding project
-                </p>
-                <p className="text-sm font-bold text-blue-400 truncate">{activeProject}</p>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-                <p className="text-[11px] font-mono text-slate-400 uppercase">
-                  {RECORDED_AWARDED_LABEL}
-                </p>
-                <p className="text-lg font-mono font-bold text-emerald-400">
-                  ${totalAwarded.toLocaleString()}
-                </p>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-                <p className="text-[11px] font-mono text-slate-400 uppercase">Remaining needed</p>
-                <p className="text-lg font-mono font-bold text-slate-100">
-                  ${remainingNeeded.toLocaleString()}
-                </p>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-                <p className="text-[11px] font-mono text-slate-400 uppercase">Funding goal</p>
-                {editingGoal ? (
-                  <form
-                    className="flex gap-1"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void saveGoal();
-                    }}
-                  >
-                    <input
-                      autoFocus
-                      aria-label="Funding goal"
-                      inputMode="numeric"
-                      className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm font-mono text-white"
-                      value={goalDraft}
-                      onChange={(e) => setGoalDraft(e.target.value.replace(/\D/g, ""))}
-                      onBlur={() => void saveGoal()}
-                    />
-                  </form>
-                ) : (
-                  <button
-                    type="button"
-                    title="Click to edit"
-                    onClick={() => {
-                      setGoalDraft(String(fundingGoal || ""));
-                      setEditingGoal(true);
-                    }}
-                    className="text-lg font-mono font-bold text-white hover:underline decoration-dotted"
-                  >
-                    ${fundingGoal.toLocaleString()}{" "}
-                    <span className="text-[10px] text-slate-400 font-sans">edit</span>
-                  </button>
-                )}
-              </div>
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-                <p className="text-[11px] font-mono text-slate-400 uppercase">
-                  Goal progress ({fundingProgress}%)
-                </p>
-                <div className="w-full bg-slate-950 rounded-full h-2 mt-2 border border-slate-800 overflow-hidden">
-                  <div
-                    className="bg-emerald-500 h-full transition-all duration-500"
-                    style={{ width: `${fundingProgress}%` }}
-                  />
+            {intakeComplete ? null : (
+              <StartHere
+                signedIn={!!userSession}
+                onStart={() => {
+                  if (!userSession) {
+                    setStatusMessage(
+                      "Sign in to save your business profile; it takes about five minutes.",
+                    );
+                    setShowAuth(true);
+                    return;
+                  }
+                  setShowQuestionnaire(true);
+                }}
+                onBrowse={() => setCockpitView("Grants")}
+              />
+            )}
+            <div className={intakeComplete ? "space-y-4" : "hidden"}>
+              {latestProposal ? (
+                <ContinueStrip
+                  title={latestProposal.grantTitle}
+                  status={latestProposal.status}
+                  onOpen={() => setCockpitView("Tracker")}
+                />
+              ) : null}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+                  <p className="text-[11px] font-mono text-slate-400 uppercase">
+                    Active funding project
+                  </p>
+                  <p className="text-sm font-bold text-blue-400 truncate">{activeProject}</p>
                 </div>
-              </div>
-              <p className="text-[11px] text-slate-400 col-span-full">{RECORDED_AWARDED_NOTE}</p>
-            </div>
-
-            <DeadlineStrip
-              overview={deadlineOverview}
-              onOpenTracker={() => setCockpitView("Tracker")}
-            />
-
-            <section className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-bold text-sm">Business bank details (manual)</h3>
-                  <p className="text-xs text-slate-400">
-                    {bankAccount.connected
-                      ? `${bankAccount.institutionName} (${bankAccount.accountType} ••••${bankAccount.mask}) — details you entered for reference${bankAccount.lastSyncedAt ? `, saved ${new Date(bankAccount.lastSyncedAt).toLocaleString()}` : ""}. No bank connection is active.`
-                      : "No bank details saved. Enter them in Settings or record a grant deposit below. AutoGrant does not connect to your bank."}
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+                  <p className="text-[11px] font-mono text-slate-400 uppercase">
+                    {RECORDED_AWARDED_LABEL}
+                  </p>
+                  <p className="text-lg font-mono font-bold text-emerald-400">
+                    ${totalAwarded.toLocaleString()}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={syncingBank}
-                  onClick={() => void syncBankDeposits()}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold disabled:opacity-50"
-                >
-                  {syncingBank ? "Refreshing…" : "Refresh workspace"}
-                </button>
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+                  <p className="text-[11px] font-mono text-slate-400 uppercase">Remaining needed</p>
+                  <p className="text-lg font-mono font-bold text-slate-100">
+                    ${remainingNeeded.toLocaleString()}
+                  </p>
+                </div>
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+                  <p className="text-[11px] font-mono text-slate-400 uppercase">Funding goal</p>
+                  {editingGoal ? (
+                    <form
+                      className="flex gap-1"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void saveGoal();
+                      }}
+                    >
+                      <input
+                        autoFocus
+                        aria-label="Funding goal"
+                        inputMode="numeric"
+                        className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm font-mono text-white"
+                        value={goalDraft}
+                        onChange={(e) => setGoalDraft(e.target.value.replace(/\D/g, ""))}
+                        onBlur={() => void saveGoal()}
+                      />
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      title="Click to edit"
+                      onClick={() => {
+                        setGoalDraft(String(fundingGoal || ""));
+                        setEditingGoal(true);
+                      }}
+                      className="text-lg font-mono font-bold text-white hover:underline decoration-dotted"
+                    >
+                      ${fundingGoal.toLocaleString()}{" "}
+                      <span className="text-[10px] text-slate-400 font-sans">edit</span>
+                    </button>
+                  )}
+                </div>
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+                  <p className="text-[11px] font-mono text-slate-400 uppercase">
+                    Goal progress ({fundingProgress}%)
+                  </p>
+                  <div className="w-full bg-slate-950 rounded-full h-2 mt-2 border border-slate-800 overflow-hidden">
+                    <div
+                      className="bg-emerald-500 h-full transition-all duration-500"
+                      style={{ width: `${fundingProgress}%` }}
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-400 col-span-full">{RECORDED_AWARDED_NOTE}</p>
               </div>
-              {bankDeposits.length > 0 && (
-                <ul className="space-y-1 text-xs text-slate-300 border-t border-slate-800 pt-2">
-                  {bankDeposits.map((deposit) => (
-                    <li key={deposit.id} className="flex justify-between gap-2">
-                      <span>
-                        {deposit.sourceLabel} ({new Date(deposit.postedAt).toLocaleDateString()})
-                      </span>
-                      <span className="font-mono text-emerald-400">
-                        +${deposit.amount.toLocaleString()}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
 
-            {!intakeComplete && (
-              <section
-                role="alert"
-                className="border border-amber-700 bg-amber-950/40 rounded-xl p-4 text-xs text-amber-200"
-              >
-                Complete these profile fields before drafting: {profileMissingFields.join(", ")}.
+              <DeadlineStrip
+                overview={deadlineOverview}
+                onOpenTracker={() => setCockpitView("Tracker")}
+              />
+
+              <section className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-bold text-sm">Business bank details (manual)</h3>
+                    <p className="text-xs text-slate-400">
+                      {bankAccount.connected
+                        ? `${bankAccount.institutionName} (${bankAccount.accountType} ••••${bankAccount.mask}) — details you entered for reference${bankAccount.lastSyncedAt ? `, saved ${new Date(bankAccount.lastSyncedAt).toLocaleString()}` : ""}. No bank connection is active.`
+                        : "No bank details saved. Enter them in Settings or record a grant deposit below. AutoGrant does not connect to your bank."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={syncingBank}
+                    onClick={() => void syncBankDeposits()}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold disabled:opacity-50"
+                  >
+                    {syncingBank ? "Refreshing…" : "Refresh workspace"}
+                  </button>
+                </div>
+                {bankDeposits.length > 0 && (
+                  <ul className="space-y-1 text-xs text-slate-300 border-t border-slate-800 pt-2">
+                    {bankDeposits.map((deposit) => (
+                      <li key={deposit.id} className="flex justify-between gap-2">
+                        <span>
+                          {deposit.sourceLabel} ({new Date(deposit.postedAt).toLocaleDateString()})
+                        </span>
+                        <span className="font-mono text-emerald-400">
+                          +${deposit.amount.toLocaleString()}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              {!intakeComplete && (
+                <section
+                  role="alert"
+                  className="border border-amber-700 bg-amber-950/40 rounded-xl p-4 text-xs text-amber-200"
+                >
+                  Complete these profile fields before drafting: {profileMissingFields.join(", ")}.
+                  <button
+                    type="button"
+                    onClick={() => setCockpitView("Profile")}
+                    className="ml-2 underline"
+                  >
+                    Open profile
+                  </button>
+                </section>
+              )}
+              <section className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
+                <div>
+                  <h3 className="font-bold">Grant readiness</h3>
+                  <p className="text-xs text-slate-400">
+                    Profile and evidence currently in your workspace.
+                  </p>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <ReadinessItem
+                    label={intakeComplete ? "Profile complete" : "Profile incomplete"}
+                    ready={intakeComplete}
+                  />
+                  <ReadinessItem
+                    label={`Core Vault documents ${coreVaultReadyCount}/${vaultReuse.requiredTotal} required`}
+                    ready={coreVaultReadyCount === vaultReuse.requiredTotal}
+                  />
+                  <ReadinessItem
+                    label="Vendor quotes"
+                    ready={vaultDocs.some((doc) => doc.categoryTag === "vendor_quote")}
+                  />
+                  <ReadinessItem label="Active proposal" ready={!!selectedGrant} />
+                </div>
+                {intake &&
+                  getIndustryDocumentRequirements(intake.industry, intake.entity_type).length >
+                    0 && (
+                    <div className="border-t border-slate-800 pt-3 space-y-2 text-xs">
+                      <p className="text-slate-400">Industry evidence checklist</p>
+                      {getIndustryDocumentRequirements(intake.industry, intake.entity_type).map(
+                        (requirement) => (
+                          <ReadinessItem
+                            key={requirement.key}
+                            label={requirement.name}
+                            ready={vaultDocs.some((doc) => doc.slotKey === requirement.key)}
+                          />
+                        ),
+                      )}
+                    </div>
+                  )}
                 <button
                   type="button"
-                  onClick={() => setCockpitView("Profile")}
-                  className="ml-2 underline"
+                  onClick={() => setCockpitView("Grants")}
+                  className="px-4 py-2 rounded-lg bg-blue-600 text-xs font-bold"
                 >
-                  Open profile
+                  Find grants
                 </button>
               </section>
-            )}
-            <section className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
-              <div>
-                <h3 className="font-bold">Grant readiness</h3>
-                <p className="text-xs text-slate-400">
-                  Profile and evidence currently in your workspace.
-                </p>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <ReadinessItem
-                  label={intakeComplete ? "Profile complete" : "Profile incomplete"}
-                  ready={intakeComplete}
-                />
-                <ReadinessItem
-                  label={`Core Vault documents ${coreVaultReadyCount}/${vaultReuse.requiredTotal} required`}
-                  ready={coreVaultReadyCount === vaultReuse.requiredTotal}
-                />
-                <ReadinessItem
-                  label="Vendor quotes"
-                  ready={vaultDocs.some((doc) => doc.categoryTag === "vendor_quote")}
-                />
-                <ReadinessItem label="Active proposal" ready={!!selectedGrant} />
-              </div>
-              {intake &&
-                getIndustryDocumentRequirements(intake.industry, intake.entity_type).length > 0 && (
-                  <div className="border-t border-slate-800 pt-3 space-y-2 text-xs">
-                    <p className="text-slate-400">Industry evidence checklist</p>
-                    {getIndustryDocumentRequirements(intake.industry, intake.entity_type).map(
-                      (requirement) => (
-                        <ReadinessItem
-                          key={requirement.key}
-                          label={requirement.name}
-                          ready={vaultDocs.some((doc) => doc.slotKey === requirement.key)}
-                        />
-                      ),
-                    )}
-                  </div>
-                )}
-              <button
-                type="button"
-                onClick={() => setCockpitView("Grants")}
-                className="px-4 py-2 rounded-lg bg-blue-600 text-xs font-bold"
-              >
-                Find grants
-              </button>
-            </section>
+              <ReviewPrompt page={viewLabel("Dashboard")} />
+            </div>
           </section>
 
           <section className={cockpitView === "Profile" ? "space-y-4" : "hidden"}>
