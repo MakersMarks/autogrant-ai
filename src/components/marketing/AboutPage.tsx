@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   Building2,
@@ -58,13 +57,13 @@ export function AboutPage() {
             </p>
           </div>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              to="/"
+            <a
+              href="/?signin=1"
               className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 transition hover:bg-amber-200"
             >
               Start Your Free Grant Package
               <ArrowRight className="h-4 w-4" />
-            </Link>
+            </a>
             <a
               href="#how-we-help"
               className="inline-flex items-center rounded-full border border-teal-300/40 px-6 py-3 text-sm font-semibold text-white transition hover:bg-teal-400/10"
@@ -211,13 +210,13 @@ export function AboutPage() {
               Start your free grant package — no card, no paywall.
             </p>
           </div>
-          <Link
-            to="/"
+          <a
+            href="/?signin=1"
             className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 transition hover:bg-amber-200"
           >
             Start Your Free Grant Package
             <ArrowRight className="h-4 w-4" />
-          </Link>
+          </a>
         </div>
       </section>
 

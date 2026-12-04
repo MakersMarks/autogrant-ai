@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { ArrowRight, FileText, Landmark, Lock, Search, ShieldCheck, Trophy } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 
@@ -29,10 +29,33 @@ const steps = [
   },
 ];
 
-export function LandingPage() {
+function StartAction({
+  onStart,
+  className,
+  children,
+}: {
+  onStart?: (() => void) | undefined;
+  className: string;
+  children: ReactNode;
+}) {
+  if (onStart) {
+    return (
+      <button type="button" onClick={onStart} className={className}>
+        {children}
+      </button>
+    );
+  }
+  return (
+    <a href="/?signin=1" className={className}>
+      {children}
+    </a>
+  );
+}
+
+export function LandingPage({ onStart }: { onStart?: (() => void) | undefined }) {
   return (
     <div className="min-h-screen bg-white text-slate-900">
-      <MarketingHeader />
+      <MarketingHeader onStart={onStart} />
 
       <section className="bg-[#062e2f] text-white">
         <div className="mx-auto grid max-w-[90rem] lg:grid-cols-[1.05fr_0.95fr]">
@@ -51,19 +74,19 @@ export function LandingPage() {
               workspace. Grants and prizes — never loans or equity.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link
-                to="/"
+              <StartAction
+                onStart={onStart}
                 className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 shadow-lg shadow-amber-900/20 transition hover:bg-amber-200"
               >
                 Explore Grants
                 <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                to="/"
+              </StartAction>
+              <StartAction
+                onStart={onStart}
                 className="inline-flex items-center gap-2 rounded-full bg-teal-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-teal-400"
               >
                 Get Started
-              </Link>
+              </StartAction>
             </div>
             <p className="mt-8 text-xs text-teal-100/55">
               Free to use · Save your profile once and reuse it on every application

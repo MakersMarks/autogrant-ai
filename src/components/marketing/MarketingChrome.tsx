@@ -1,8 +1,38 @@
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 
 export const MARKETING_TEAL = "#062e2f";
 
-export function MarketingHeader({ active }: { active?: "about" }) {
+function HeaderCta({
+  onStart,
+  className,
+  children,
+}: {
+  onStart?: (() => void) | undefined;
+  className: string;
+  children: ReactNode;
+}) {
+  if (onStart) {
+    return (
+      <button type="button" onClick={onStart} className={className}>
+        {children}
+      </button>
+    );
+  }
+  return (
+    <a href="/?signin=1" className={className}>
+      {children}
+    </a>
+  );
+}
+
+export function MarketingHeader({
+  active,
+  onStart,
+}: {
+  active?: "about";
+  onStart?: (() => void) | undefined;
+}) {
   const onLanding = active !== "about";
   const trustHref = onLanding ? "#trust" : "/landing#trust";
   const howHref = onLanding ? "#how" : "/landing#how";
@@ -10,7 +40,7 @@ export function MarketingHeader({ active }: { active?: "about" }) {
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <Link to="/landing" className="font-display text-base font-bold tracking-tight sm:text-lg">
+        <Link to="/" className="font-display text-base font-bold tracking-tight sm:text-lg">
           AutoGrant <span className="text-teal-700">AI</span>
         </Link>
         <nav className="flex items-center gap-2 text-[11px] font-medium text-slate-600 sm:gap-4 sm:text-sm md:gap-8">
@@ -30,16 +60,15 @@ export function MarketingHeader({ active }: { active?: "about" }) {
           <a href={howHref} className="hidden transition hover:text-slate-900 md:inline">
             How it works
           </a>
-          <Link to="/" className="transition hover:text-slate-900">
+          <a href="/?signin=1" className="transition hover:text-slate-900">
             Login
-          </Link>
-          <Link
-            to="/"
+          </a>
+          <HeaderCta
+            onStart={onStart}
             className="rounded-full px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:brightness-110 sm:px-5 sm:py-2.5 sm:text-sm"
-            style={{ backgroundColor: MARKETING_TEAL }}
           >
             Get Started
-          </Link>
+          </HeaderCta>
         </nav>
       </div>
     </header>
@@ -58,9 +87,9 @@ export function MarketingFooter() {
           <a href="/landing#trust" className="transition hover:text-white">
             Trust
           </a>
-          <Link to="/" className="transition hover:text-white">
+          <a href="/?signin=1" className="transition hover:text-white">
             Login
-          </Link>
+          </a>
         </nav>
       </div>
     </footer>

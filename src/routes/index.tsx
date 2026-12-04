@@ -3,6 +3,7 @@ import React, { useCallback, useState, useEffect, useMemo, useRef } from "react"
 import { createFileRoute } from "@tanstack/react-router";
 import { ApplicationTracker } from "../components/ApplicationTracker";
 import { AuthModal } from "../components/AuthModal";
+import { LandingPage } from "@/components/marketing/LandingPage";
 import { deleteVaultFile } from "@/lib/vault-delete.functions";
 import { withTimeout } from "@/lib/async-timeout";
 import { VaultDeleteDialog } from "@/components/autogrant/VaultDeleteDialog";
@@ -119,23 +120,68 @@ export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "AutoGrant AI — Proposal Workspace" },
+      { title: "AutoGrant AI — The Funding Catalyst" },
       {
         name: "description",
         content:
-          "Create profile-aware executive summaries and grant proposals with private Vault evidence.",
+          "AI-powered grant discovery and proposal generation for small businesses. Find non-dilutive funding and prepare submission-ready applications in one workspace.",
       },
-      { property: "og:title", content: "AutoGrant AI — Proposal Workspace" },
+      { property: "og:title", content: "AutoGrant AI — The Funding Catalyst" },
       {
         property: "og:description",
-        content: "Institutional proposal drafting from your active intake and private documents.",
+        content:
+          "Grant discovery and proposal preparation for small businesses. Non-dilutive funding only.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: IndexComponent,
+  component: RootGate,
 });
+
+// Marketing is the first thing a signed-out visitor sees. Signed-in users go
+// straight to the workspace. /?signin=1 opens the sign-in dialog over the
+// marketing page so the CTAs on /landing and /about have somewhere to land.
+function RootGate() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [showAuth, setShowAuth] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("signin") === "1") {
+      setShowAuth(true);
+    }
+    supabase.auth.getSession().then(({ data: { session: current } }) => {
+      setSession(current);
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, current) => {
+      setSession(current);
+      if (current) setShowAuth(false);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    document.title =
+      session === null
+        ? "AutoGrant AI — The Funding Catalyst"
+        : "AutoGrant AI — Proposal Workspace";
+  }, [session]);
+
+  if (session === undefined) {
+    return <div className="min-h-screen bg-[#062e2f]" aria-busy="true" />;
+  }
+
+  if (session) return <IndexComponent />;
+
+  return (
+    <>
+      <LandingPage onStart={() => setShowAuth(true)} />
+      {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
+    </>
+  );
+}
 
 function IndexComponent() {
   const [userSession, setUserSession] = useState<Session | null>(null);
