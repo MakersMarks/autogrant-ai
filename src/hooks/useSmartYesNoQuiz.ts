@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -281,6 +281,7 @@ export function useSmartYesNoQuiz() {
   const [saving, setSaving] = useState(false);
   const [matchCountError, setMatchCountError] = useState("");
   const [needsAuth, setNeedsAuth] = useState(false);
+  const needsAuthRef = useRef(false);
   const [profileContext, setProfileContext] = useState({
     state: "",
     location: "",
@@ -288,84 +289,85 @@ export function useSmartYesNoQuiz() {
     entityType: "",
   });
 
-  useEffect(() => {
-    let active = true;
-    const loadProfileAndVault = async () => {
-      try {
-        const {
-          data: { user },
-          error: authError,
-        } = await supabase.auth.getUser();
-        if (authError) {
-          if (/auth session missing|not authenticated/i.test(authError.message)) {
-            setNeedsAuth(true);
-            return;
-          }
-          throw authError;
-        }
-        if (!user) {
-          setNeedsAuth(true);
+  const markNeedsAuth = useCallback((value: boolean) => {
+    needsAuthRef.current = value;
+    setNeedsAuth(value);
+  }, []);
+
+  const loadProfileAndVault = useCallback(async () => {
+    try {
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
+      if (authError) {
+        if (/auth session missing|not authenticated/i.test(authError.message)) {
+          markNeedsAuth(true);
           return;
         }
-        setNeedsAuth(false);
-
-        const [{ data: profile, error: profileError }, { data: documents, error: docsError }] =
-          await Promise.all([
-            supabase
-              .from("profiles")
-              .select("demographics, location, lifecycle_stage, entity_type")
-              .eq("id", user.id)
-              .maybeSingle(),
-            supabase.from("vault_documents").select("slot_key").eq("user_id", user.id),
-          ]);
-        if (profileError) throw profileError;
-        if (docsError) throw docsError;
-        if (!active) return;
-
-        const nextDocumentKeys = (documents ?? []).map((document) => document.slot_key);
-        const docSatisfiedTags = STARTER_QUESTIONS.filter((question) =>
-          (question.satisfiedByDocument ?? []).some((key) => nextDocumentKeys.includes(key)),
-        ).map((question) => question.tag);
-        const profileTags = profile?.demographics ?? [];
-        const context = {
-          state: stateCodeFromLocation(profile?.location ?? "") ?? "",
-          location: profile?.location ?? "",
-          lifecycleStage: profile?.lifecycle_stage ?? "",
-          entityType: profile?.entity_type ?? "",
-        };
-        setTags([...new Set([...profileTags, ...docSatisfiedTags])]);
-        setDocumentKeys(nextDocumentKeys);
-        setProfileContext(context);
-        try {
-          setMatchCount(
-            await loadMatchCount(
-              [...profileTags, ...docSatisfiedTags],
-              context.state,
-              context.location,
-              context.lifecycleStage,
-              context.entityType,
-            ),
-          );
-          setMatchCountError("");
-        } catch (error) {
-          setMatchCountError(
-            `Could not calculate the match count: ${error instanceof Error ? error.message : "Grant sources are unavailable."}`,
-          );
-        }
-      } catch (error) {
-        if (active) {
-          const message =
-            error instanceof Error ? error.message : "Could not load your quiz profile.";
-          if (/sign in|auth session missing|not authenticated/i.test(message)) {
-            setNeedsAuth(true);
-          } else {
-            toast.error(message);
-          }
-        }
-      } finally {
-        if (active) setLoading(false);
+        throw authError;
       }
-    };
+      if (!user) {
+        markNeedsAuth(true);
+        return;
+      }
+      markNeedsAuth(false);
+
+      const [{ data: profile, error: profileError }, { data: documents, error: docsError }] =
+        await Promise.all([
+          supabase
+            .from("profiles")
+            .select("demographics, location, lifecycle_stage, entity_type")
+            .eq("id", user.id)
+            .maybeSingle(),
+          supabase.from("vault_documents").select("slot_key").eq("user_id", user.id),
+        ]);
+      if (profileError) throw profileError;
+      if (docsError) throw docsError;
+
+      const nextDocumentKeys = (documents ?? []).map((document) => document.slot_key);
+      const docSatisfiedTags = STARTER_QUESTIONS.filter((question) =>
+        (question.satisfiedByDocument ?? []).some((key) => nextDocumentKeys.includes(key)),
+      ).map((question) => question.tag);
+      const profileTags = profile?.demographics ?? [];
+      const context = {
+        state: stateCodeFromLocation(profile?.location ?? "") ?? "",
+        location: profile?.location ?? "",
+        lifecycleStage: profile?.lifecycle_stage ?? "",
+        entityType: profile?.entity_type ?? "",
+      };
+      setTags([...new Set([...profileTags, ...docSatisfiedTags])]);
+      setDocumentKeys(nextDocumentKeys);
+      setProfileContext(context);
+      try {
+        setMatchCount(
+          await loadMatchCount(
+            [...profileTags, ...docSatisfiedTags],
+            context.state,
+            context.location,
+            context.lifecycleStage,
+            context.entityType,
+          ),
+        );
+        setMatchCountError("");
+      } catch (error) {
+        setMatchCountError(
+          `Could not calculate the match count: ${error instanceof Error ? error.message : "Grant sources are unavailable."}`,
+        );
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not load your quiz profile.";
+      if (/sign in|auth session missing|not authenticated/i.test(message)) {
+        markNeedsAuth(true);
+      } else {
+        toast.error(message);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [markNeedsAuth]);
+
+  useEffect(() => {
     void loadProfileAndVault();
     const refreshOnFocus = () => void loadProfileAndVault();
     const refreshWhenVisible = () => {
@@ -373,12 +375,22 @@ export function useSmartYesNoQuiz() {
     };
     window.addEventListener("focus", refreshOnFocus);
     document.addEventListener("visibilitychange", refreshWhenVisible);
+
+    // Supabase emits SIGNED_IN while restoring an existing session, not only
+    // after a fresh login. Reloading the page on it looped forever, so refresh
+    // the quiz's own data instead, and only when the quiz was waiting to sign in.
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session && needsAuthRef.current) {
+        void loadProfileAndVault();
+      }
+    });
+
     return () => {
-      active = false;
       window.removeEventListener("focus", refreshOnFocus);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
+      data.subscription.unsubscribe();
     };
-  }, []);
+  }, [loadProfileAndVault]);
 
   const questions = useMemo(
     () => buildQuestionSequence(new Set(tags), new Set(documentKeys), answers),

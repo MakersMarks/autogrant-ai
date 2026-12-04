@@ -48,6 +48,9 @@ vi.mock("@/integrations/supabase/client", () => ({
         data: { user: { id: "user-1" } },
         error: null,
       })),
+      onAuthStateChange: vi.fn(() => ({
+        data: { subscription: { unsubscribe: vi.fn() } },
+      })),
     },
     from: (table: string) => {
       if (table === "profiles") {

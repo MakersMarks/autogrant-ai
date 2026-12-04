@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AuthScreen } from "./AuthScreen";
 import { useSmartYesNoQuiz } from "@/hooks/useSmartYesNoQuiz";
-import { supabase } from "@/integrations/supabase/client";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 
 export function SmartMatchQuiz() {
@@ -26,13 +25,6 @@ export function SmartMatchQuiz() {
     trackedStart.current = true;
     trackLovableEvent("smart_match_quiz_started");
   }, [loading]);
-
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN") window.location.reload();
-    });
-    return () => data.subscription.unsubscribe();
-  }, []);
 
   const stamp = useMemo(() => {
     if (dragX > 20) return "YES";
