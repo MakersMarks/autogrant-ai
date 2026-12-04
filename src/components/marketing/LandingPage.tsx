@@ -59,19 +59,24 @@ export function LandingPage() {
               Get Started
             </Link>
           </nav>
-          <Link
-            to="/"
-            className="rounded-full px-4 py-2 text-sm font-semibold text-white md:hidden"
-            style={{ backgroundColor: HERO_TEAL }}
-          >
-            Get Started
-          </Link>
+          <div className="flex items-center gap-4 md:hidden">
+            <Link to="/" className="text-sm font-medium text-slate-600">
+              Login
+            </Link>
+            <Link
+              to="/"
+              className="rounded-full px-4 py-2 text-sm font-semibold text-white"
+              style={{ backgroundColor: HERO_TEAL }}
+            >
+              Get Started
+            </Link>
+          </div>
         </div>
       </header>
 
       <section className="bg-[#062e2f] text-white">
-        <div className="mx-auto grid max-w-6xl lg:grid-cols-[1.05fr_0.95fr]">
-          <div className="px-6 py-16 sm:py-20 lg:py-24 lg:pr-14">
+        <div className="mx-auto grid max-w-[90rem] lg:grid-cols-[1.05fr_0.95fr]">
+          <div className="px-6 py-16 sm:py-20 lg:py-24 lg:pl-[max(1.5rem,calc((100vw-72rem)/2+1.5rem))] lg:pr-14">
             <span className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-teal-200">
               Non-dilutive funding only
             </span>
@@ -121,8 +126,8 @@ export function LandingPage() {
             <Landmark className="mt-0.5 h-5 w-5 shrink-0 text-teal-700" aria-hidden />
             <p className="max-w-xl text-sm leading-relaxed text-slate-600">
               <span className="font-semibold text-slate-900">Powered by official federal data</span>{" "}
-              — live opportunities from Grants.gov, with SAM.gov entity checks when an agency
-              requires an active registration.
+              — live opportunities from Grants.gov, plus SAM.gov entity checks when that optional
+              integration is enabled.
             </p>
           </div>
           <ul className="flex flex-wrap gap-2">
