@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, FileText, Landmark, Lock, Search, ShieldCheck, Trophy } from "lucide-react";
-
-const HERO_TEAL = "#062e2f";
+import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 
 const trustBadges = [
   { icon: ShieldCheck, label: "Grants only — no loans" },
@@ -33,46 +32,7 @@ const steps = [
 export function LandingPage() {
   return (
     <div className="min-h-screen bg-white text-slate-900">
-      <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
-          <Link to="/landing" className="font-display text-lg font-bold tracking-tight">
-            AutoGrant <span className="text-teal-700">AI</span>
-          </Link>
-          <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
-            <a href="#about" className="transition hover:text-slate-900">
-              About
-            </a>
-            <a href="#trust" className="transition hover:text-slate-900">
-              Trust
-            </a>
-            <a href="#how" className="transition hover:text-slate-900">
-              How it works
-            </a>
-            <Link to="/" className="transition hover:text-slate-900">
-              Login
-            </Link>
-            <Link
-              to="/"
-              className="rounded-full px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110"
-              style={{ backgroundColor: HERO_TEAL }}
-            >
-              Get Started
-            </Link>
-          </nav>
-          <div className="flex items-center gap-4 md:hidden">
-            <Link to="/" className="text-sm font-medium text-slate-600">
-              Login
-            </Link>
-            <Link
-              to="/"
-              className="rounded-full px-4 py-2 text-sm font-semibold text-white"
-              style={{ backgroundColor: HERO_TEAL }}
-            >
-              Get Started
-            </Link>
-          </div>
-        </div>
-      </header>
+      <MarketingHeader />
 
       <section className="bg-[#062e2f] text-white">
         <div className="mx-auto grid max-w-[90rem] lg:grid-cols-[1.05fr_0.95fr]">
@@ -144,7 +104,7 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section id="about" className="scroll-mt-20 bg-white py-20 sm:py-24">
+      <section id="how" className="scroll-mt-20 bg-white py-20 sm:py-24">
         <div className="mx-auto max-w-6xl px-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
             How it works
@@ -158,7 +118,7 @@ export function LandingPage() {
             everything you write once becomes a reusable block on the next application.
           </p>
 
-          <div id="how" className="mt-14 grid gap-10 md:grid-cols-3">
+          <div className="mt-14 grid gap-10 md:grid-cols-3">
             {steps.map(({ icon: Icon, title, body, detail }) => (
               <div key={title} className="border-t-2 border-slate-900/90 pt-6">
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-700 ring-1 ring-teal-700/10">
@@ -197,22 +157,7 @@ export function LandingPage() {
         </div>
       </section>
 
-      <footer className="bg-[#062e2f] py-6 text-teal-50/60">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-6 text-xs sm:flex-row">
-          <p>© 2026 AutoGrant AI · Non-dilutive funding only.</p>
-          <nav className="flex items-center gap-6">
-            <a href="#about" className="transition hover:text-white">
-              About
-            </a>
-            <a href="#trust" className="transition hover:text-white">
-              Trust
-            </a>
-            <Link to="/" className="transition hover:text-white">
-              Login
-            </Link>
-          </nav>
-        </div>
-      </footer>
+      <MarketingFooter />
     </div>
   );
 }
