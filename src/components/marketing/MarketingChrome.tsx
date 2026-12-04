@@ -50,7 +50,7 @@ export function MarketingFooter() {
   return (
     <footer className="bg-[#062e2f] py-6 text-teal-50/60">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-6 text-xs sm:flex-row">
-        <p>© 2026 AutoGrant AI · Built by MakersMarks · Non-dilutive funding only.</p>
+        <p>© 2026 AutoGrant AI · Built by Magonee · Non-dilutive funding only.</p>
         <nav className="flex items-center gap-6">
           <Link to="/about" className="transition hover:text-white">
             About
