@@ -71,7 +71,7 @@ export function LandingPage() {
           </div>
           <div className="relative min-h-[300px] lg:min-h-[600px]">
             <img
-              src="/images/landing-team.jpg"
+              src="/images/landing-team.jpg?v=2"
               alt="A small team collaborating around a table in a bright office"
               className="h-full w-full object-cover"
             />
