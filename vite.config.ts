@@ -7,12 +7,10 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { loadEnv } from "vite";
 import { publicSupabaseDefines } from "./build/supabase-public-config";
-import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 
 export default defineConfig({
   vite: {
     plugins: [
-      mcpPlugin(),
       {
         name: "autogrant-public-supabase-config",
         config: (_config, { mode }) => ({
