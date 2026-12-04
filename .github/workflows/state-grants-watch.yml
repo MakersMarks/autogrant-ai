@@ -53,7 +53,6 @@ jobs:
 
       - name: Sync minority and national grant directory
         id: national-sync
-        continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -82,14 +81,14 @@ jobs:
         run: |
           failed=0
           if [ "$IOWA_OUTCOME" != "success" ]; then
-            echo "::error::Iowa grant database sync failed (outcome: $IOWA_OUTCOME)."
+            echo "::error::Iowa crawl or database sync failed (outcome: $IOWA_OUTCOME). The log above says which: a crawl that parsed zero opportunities, or the Supabase write."
             failed=1
           elif [ "$IOWA_SKIPPED" = "true" ]; then
             echo "::error::Iowa snapshot was crawled, but database sync was skipped. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as GitHub Actions secrets."
             failed=1
           fi
           if [ "$NATIONAL_OUTCOME" != "success" ]; then
-            echo "::error::National grant directory sync failed (outcome: $NATIONAL_OUTCOME)."
+            echo "::error::National grant directory sync failed (outcome: $NATIONAL_OUTCOME). See the step log above."
             failed=1
           elif [ "$NATIONAL_SKIPPED" = "true" ]; then
             echo "::error::National grant database sync was skipped. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as GitHub Actions secrets."

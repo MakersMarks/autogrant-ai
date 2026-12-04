@@ -3,13 +3,20 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 const require = createRequire(import.meta.url);
-const { chromium } = require("playwright");
 const { createClient } = require("@supabase/supabase-js");
 import {
   deadlineHasPassed,
   normalizeGrantRecord,
   parseIowaGrantRow,
 } from "./iowa-grant-normalizer.mjs";
+import {
+  IOWA_LIST_URL,
+  fetchWithRetry,
+  htmlToLines,
+  isUsableStorefrontRow,
+  parseAwardAmountRange,
+  parseStorefrontList,
+} from "./state-portal-crawlers.mjs";
 import {
   REPAYABLE_PROGRAM_IDS,
   isRepayableGrant,
@@ -184,46 +191,70 @@ const CURATED_IOWA_GRANTS = [
   },
 ];
 
+/**
+ * Playwright is only needed to read the rendered text of curated program pages.
+ * It is loaded optionally so a failed browser install can no longer take the
+ * whole crawl down with it: the plain-HTTP path still checks the same pages.
+ */
+async function openBrowser() {
+  try {
+    const { chromium } = require("playwright");
+    const browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext({
+      userAgent:
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    });
+    return { browser, page: await context.newPage() };
+  } catch (error) {
+    console.warn(
+      "Playwright unavailable; curated page checks fall back to plain HTTP:",
+      error instanceof Error ? error.message : String(error),
+    );
+    return { browser: null, page: null };
+  }
+}
+
+function pageText(html) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 4000);
+}
+
+async function checkCuratedPage(page, url) {
+  if (page) {
+    const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 25000 });
+    const bodyText = await page.evaluate(() => (document.body?.innerText ?? "").slice(0, 4000));
+    return { status: resp ? resp.status() : 0, bodyText };
+  }
+  const response = await fetchWithRetry(url, { attempts: 2, timeout: 20000 });
+  return { status: response.status, bodyText: pageText(await response.text()) };
+}
+
 async function run() {
-  const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({
-    userAgent:
-      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-  });
+  const { browser, page } = await openBrowser();
 
   const upserts = [];
   const inactiveIds = [];
+  let crawlFailure = null;
 
   try {
-    const page = await context.newPage();
-
     try {
-      await page.goto("https://www.iowagrants.gov/storefrontFOList.do", {
-        waitUntil: "domcontentloaded",
-        timeout: 25000,
-      });
-      await page.waitForTimeout(1500);
-      const rows = await page.evaluate(() => {
-        return Array.from(document.querySelectorAll("tr"))
-          .map((tr) => {
-            const table = tr.closest("table");
-            const headerRow = table?.querySelector("tr:has(th)");
-            const headers = Array.from(headerRow?.querySelectorAll("th") ?? []).map((th) =>
-              (th.textContent ?? "").replace(/\s+/g, " ").trim(),
-            );
-            const cells = Array.from(tr.querySelectorAll("td")).map((td) =>
-              (td.textContent ?? "").replace(/\s+/g, " ").trim(),
-            );
-            const anchor = tr.querySelector("a[href]");
-            return {
-              cells,
-              headers,
-              href: anchor ? anchor.getAttribute("href") : null,
-              linkText: anchor ? (anchor.textContent ?? "").replace(/\s+/g, " ").trim() : "",
-            };
-          })
-          .filter((r) => r.cells.length >= 4);
-      });
+      const listResponse = await fetchWithRetry(IOWA_LIST_URL, { attempts: 3, timeout: 30000 });
+      if (!listResponse.ok) {
+        throw new Error(`IowaGrants.gov list returned HTTP ${listResponse.status}`);
+      }
+      const { rows: rawRows } = parseStorefrontList(await listResponse.text());
+      const rows = rawRows.filter(isUsableStorefrontRow);
+      console.log(
+        `IowaGrants.gov list: ${rows.length} usable rows (${rawRows.length - rows.length} skipped).`,
+      );
+      if (rows.length === 0) {
+        throw new Error("IowaGrants.gov list page contained no usable opportunity rows.");
+      }
 
       for (const row of rows) {
         const parsedRow = parseIowaGrantRow(row);
@@ -239,6 +270,18 @@ async function run() {
           slug,
         } = parsedRow;
 
+        // The list page has no amounts; the detail page states a range in prose.
+        // A missing or unreadable amount leaves zeros rather than a guess.
+        let award = null;
+        try {
+          const detail = await fetchWithRetry(applyUrl, { attempts: 2, timeout: 20000 });
+          if (detail.ok) {
+            award = parseAwardAmountRange(htmlToLines(await detail.text()).join("\n"));
+          }
+        } catch {
+          award = null;
+        }
+
         const record = normalizeGrantRecord(
           {
             id: `iowagrants-${slug}`,
@@ -247,8 +290,8 @@ async function run() {
             title,
             funder_name: agency,
             funder_type: "government",
-            award_floor: 0,
-            award_ceiling: 0,
+            award_floor: award?.floor ?? 0,
+            award_ceiling: award?.ceiling ?? 0,
             min_months_in_business: null,
             eligible_states: ["IA"],
             application_time_minutes: 120,
@@ -284,10 +327,13 @@ async function run() {
         upserts.push(record);
       }
     } catch (err) {
-      console.warn(
-        "IowaGrants.gov crawl warning:",
-        err instanceof Error ? err.message : String(err),
+      crawlFailure = err instanceof Error ? err.message : String(err);
+      console.error(
+        "::error::IowaGrants.gov crawl failed:",
+        crawlFailure,
+        "— curated Iowa programs are still synced, and the previous crawled rows are kept.",
       );
+      process.exitCode = 1;
     }
 
     for (const item of CURATED_IOWA_GRANTS) {
@@ -295,18 +341,13 @@ async function run() {
       // official page is reachable.
       if (isRepayableGrant({ id: item.id, title: item.title })) continue;
       try {
-        const resp = await page.goto(item.direct_apply_url, {
-          waitUntil: "domcontentloaded",
-          timeout: 20000,
-        });
-        const status = resp ? resp.status() : 0;
+        const { status, bodyText } = await checkCuratedPage(page, item.direct_apply_url);
         if (status >= 500 || status === 0 || (status >= 400 && status !== 404 && status !== 410)) {
           console.warn(
             `Skipping ${item.id}: official page returned HTTP ${status || "no response"}.`,
           );
           continue;
         }
-        const bodyText = await page.evaluate(() => (document.body?.innerText ?? "").slice(0, 4000));
         const unavailable = status === 404 || status === 410;
         const explicitlyClosed =
           deadlineHasPassed(item.deadline) ||
@@ -337,7 +378,37 @@ async function run() {
       }
     }
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
+  }
+
+  const crawledCount = upserts.filter((grant) => String(grant.id).startsWith("iowagrants-")).length;
+
+  // A failed crawl must not erase a good one. Keep the previous crawled rows so
+  // the directory does not shrink to only the curated list overnight.
+  if (crawlFailure && crawledCount === 0 && fs.existsSync(SNAPSHOT_PATH)) {
+    try {
+      const previous = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, "utf8"));
+      const previousCrawled = (previous?.grants ?? []).filter((grant) =>
+        String(grant?.id).startsWith("iowagrants-"),
+      );
+      const known = new Set(upserts.map((grant) => grant.id));
+      let restored = 0;
+      for (const row of previousCrawled) {
+        if (known.has(row.id)) continue;
+        upserts.push(row);
+        restored += 1;
+      }
+      if (restored > 0) {
+        console.warn(
+          `Keeping ${restored} crawled Iowa rows from the previous snapshot because this run's crawl failed.`,
+        );
+      }
+    } catch (error) {
+      console.warn(
+        "Could not read the previous snapshot:",
+        error instanceof Error ? error.message : String(error),
+      );
+    }
   }
 
   fs.mkdirSync(path.dirname(SNAPSHOT_PATH), { recursive: true });
@@ -347,6 +418,7 @@ async function run() {
       {
         syncedAt: nowIso,
         count: upserts.length,
+        crawledCount,
         inactiveCount: inactiveIds.length,
         grants: upserts,
       },
@@ -364,7 +436,8 @@ async function run() {
       JSON.stringify({
         ok: true,
         snapshotWritten: SNAPSHOT_PATH,
-        crawledCount: upserts.length,
+        crawledCount,
+        upsertedCount: upserts.length,
         inactiveMarkedCount: inactiveIds.length,
         dbSyncSkipped: "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set",
       }),
@@ -409,8 +482,10 @@ async function run() {
     JSON.stringify({
       ok: true,
       snapshotWritten: SNAPSHOT_PATH,
+      crawledCount,
       upsertedCount: upserts.length,
       inactiveMarkedCount: inactiveIds.length,
+      crawlFailure,
       removedRepayable: true,
     }),
   );

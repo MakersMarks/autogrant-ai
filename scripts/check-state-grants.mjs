@@ -28,6 +28,35 @@ function sha256(text) {
   return crypto.createHash("sha256").update(text).digest("hex");
 }
 
+const BROWSER_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * One page can drop a connection or answer 429 without meaning the program is
+ * gone. Retry those, and keep a 4xx as the page's own answer.
+ */
+async function fetchPage(url, { attempts = 3, timeout = 20000 } = {}) {
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(timeout),
+        headers: { "User-Agent": BROWSER_USER_AGENT },
+      });
+      if (res.status === 429 || res.status >= 500) throw new Error(`HTTP ${res.status}`);
+      return res;
+    } catch (error) {
+      lastError = error;
+      if (attempt < attempts) await sleep(1500 * attempt);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
 async function run() {
   const tsSource = fs.readFileSync(TARGETS_PATH, "utf8");
   const targets = extractTargetsFromTs(tsSource);
@@ -44,13 +73,7 @@ async function run() {
   for (const target of targets) {
     const prevEntry = previous[target.id] ?? null;
     try {
-      const res = await fetch(target.url, {
-        signal: AbortSignal.timeout(15000),
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-        },
-      });
+      const res = await fetchPage(target.url);
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
@@ -111,13 +134,22 @@ async function run() {
   fs.writeFileSync(SNAPSHOT_PATH, `${JSON.stringify(next, null, 2)}\n`, "utf8");
 
   console.log(
-    `Checked ${targets.length} TN/IA targets. Changed: ${changed.length}, Errors: ${errors.length}`,
+    `Checked ${targets.length} program pages. Changed: ${changed.length}, Errors: ${errors.length}`,
   );
   for (const item of changed) {
-    console.log(`CHANGED [${item.state}] ${item.label}: ${item.url}`);
+    console.log(`CHANGED [${item.state ?? "National"}] ${item.label}: ${item.url}`);
   }
   for (const item of errors) {
-    console.log(`ERROR [${item.target.state}] ${item.target.label}: ${item.message}`);
+    console.log(`ERROR [${item.target.state ?? "National"}] ${item.target.label}: ${item.message}`);
+  }
+
+  // A few unreachable pages are normal. Every page failing means the monitor
+  // learned nothing and should say so instead of reporting a clean run.
+  if (targets.length > 0 && errors.length === targets.length) {
+    console.error(
+      "::error::Every monitored grant page failed to load; the change monitor did not run.",
+    );
+    process.exitCode = 1;
   }
 }
 
