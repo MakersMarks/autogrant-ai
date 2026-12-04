@@ -1074,7 +1074,7 @@ function IndexComponent() {
     fundingGoal > 0 ? Math.min(Math.round((totalAwarded / fundingGoal) * 100), 100) : 0;
 
   return (
-    <div className="operator-workspace min-h-screen bg-slate-950 text-white p-4 sm:p-6 font-sans space-y-6">
+    <div className="operator-workspace min-h-screen bg-[#f5f8f7] text-slate-900 p-4 sm:p-6 font-sans space-y-5">
       {showAuth && (
         <AuthModal
           recovery={showRecovery}
@@ -1272,22 +1272,29 @@ function IndexComponent() {
       )}
 
       {/* Header & Workspace Bar */}
-      <header className="border-b border-slate-800 pb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
-            AutoGrant AI{" "}
-            <span className="text-xs font-mono bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded border border-emerald-800">
-              Applicant Workspace
-            </span>
-          </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            {businessStage === "pre_launch"
-              ? "Pre-Launch · prototype, seed, local innovation, and foundational setup"
-              : "Established · scale-up, equipment, matching, compliance, and capital allocation"}
-          </p>
+      <header className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:flex-row md:items-center">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#062e2f] font-display text-sm font-bold text-[#fcd34d] shadow-sm">
+            AG
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-xl font-bold tracking-tight text-slate-900">
+                AutoGrant AI
+              </h1>
+              <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-800 ring-1 ring-teal-700/10">
+                Applicant Workspace
+              </span>
+            </div>
+            <p className="mt-0.5 truncate text-xs text-slate-500">
+              {businessStage === "pre_launch"
+                ? "Pre-Launch · prototype, seed, local innovation, and foundational setup"
+                : "Established · scale-up, equipment, matching, compliance, and capital allocation"}
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={entityType}
             onChange={(e) => {
@@ -1303,7 +1310,7 @@ function IndexComponent() {
                   .catch(() => undefined);
               }
             }}
-            className="bg-slate-900 border border-slate-700 text-xs text-slate-200 py-1.5 px-3 rounded focus:outline-none"
+            className="rounded-full border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
           >
             <option value="Idea / Pre-Launch Founder">Pre-Launch Founder</option>
             <option value="Established Operating Business">Established Operating Business</option>
@@ -1319,7 +1326,7 @@ function IndexComponent() {
                 setShowAuth(true);
               }
             }}
-            className="text-xs font-mono bg-slate-900 hover:bg-slate-800 border border-slate-700 text-emerald-400 px-3 py-1.5 rounded transition"
+            className="max-w-[16rem] truncate rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-800"
           >
             {userSession ? `Sign out · ${userSession.user.email}` : "Sign in"}
           </button>
@@ -1330,35 +1337,53 @@ function IndexComponent() {
           rather than a starting point; the Start here panel owns that state. */}
       {intakeComplete ? (
         <div
-          className="grid grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-900 p-3 sm:grid-cols-5"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"
           aria-label="Funding summary"
         >
-          <div>
-            <p className="text-[10px] uppercase text-slate-400">Stage</p>
-            <p className="text-xs font-bold">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              Stage
+            </p>
+            <p className="mt-1 text-sm font-bold text-slate-900">
               {businessStage === "pre_launch" ? "Pre-Launch" : "Established"}
             </p>
           </div>
-          <div>
-            <p className="text-[10px] uppercase text-slate-400">Funding Goal</p>
-            <p className="text-xs font-bold">${fundingGoal.toLocaleString()}</p>
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              Funding Goal
+            </p>
+            <p className="mt-1 text-sm font-bold text-slate-900">${fundingGoal.toLocaleString()}</p>
           </div>
-          <div>
-            <p className="text-[10px] uppercase text-slate-400">Recorded awarded</p>
-            <p className="text-xs font-bold">${totalAwarded.toLocaleString()}</p>
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              Recorded awarded
+            </p>
+            <p className="mt-1 text-sm font-bold text-teal-700">${totalAwarded.toLocaleString()}</p>
           </div>
-          <div>
-            <p className="text-[10px] uppercase text-slate-400">Remaining</p>
-            <p className="text-xs font-bold">${remainingNeeded.toLocaleString()}</p>
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              Remaining
+            </p>
+            <p className="mt-1 text-sm font-bold text-slate-900">
+              ${remainingNeeded.toLocaleString()}
+            </p>
           </div>
-          <div>
-            <p className="text-[10px] uppercase text-slate-400">Progress</p>
-            <p className="text-xs font-bold">{fundingProgress}%</p>
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              Progress
+            </p>
+            <p className="mt-1 text-sm font-bold text-slate-900">{fundingProgress}%</p>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-teal-600 transition-all duration-500"
+                style={{ width: `${fundingProgress}%` }}
+              />
+            </div>
           </div>
         </div>
       ) : null}
 
-      <main className="grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-4 items-start">
+      <main className="grid grid-cols-1 items-start gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
         <WorkspaceRail
           current={cockpitView}
           deadlineCount={deadlineOverview.outlook.overdue + deadlineOverview.outlook.thisWeek}
@@ -1379,7 +1404,17 @@ function IndexComponent() {
           )}
 
           <section className={cockpitView === "Dashboard" ? "space-y-4" : "hidden"}>
-            <h2 className="text-lg font-bold">{viewLabel("Dashboard")}</h2>
+            <div className="flex flex-wrap items-end justify-between gap-2 pb-1">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-700">
+                  Dashboard
+                </p>
+                <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-900">
+                  {viewLabel("Dashboard")}
+                </h2>
+              </div>
+              <p className="text-xs text-slate-500">Your non-dilutive funding snapshot</p>
+            </div>
             {intakeComplete ? null : (
               <StartHere
                 signedIn={!!userSession}
@@ -1405,28 +1440,32 @@ function IndexComponent() {
                 />
               ) : null}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-                  <p className="text-[11px] font-mono text-slate-400 uppercase">
+                <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Active funding project
                   </p>
-                  <p className="text-sm font-bold text-blue-400 truncate">{activeProject}</p>
+                  <p className="truncate text-sm font-bold text-slate-900">{activeProject}</p>
                 </div>
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-                  <p className="text-[11px] font-mono text-slate-400 uppercase">
+                <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                     {RECORDED_AWARDED_LABEL}
                   </p>
-                  <p className="text-lg font-mono font-bold text-emerald-400">
+                  <p className="text-xl font-bold tracking-tight text-teal-700">
                     ${totalAwarded.toLocaleString()}
                   </p>
                 </div>
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-                  <p className="text-[11px] font-mono text-slate-400 uppercase">Remaining needed</p>
-                  <p className="text-lg font-mono font-bold text-slate-100">
+                <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                    Remaining needed
+                  </p>
+                  <p className="text-xl font-bold tracking-tight text-slate-900">
                     ${remainingNeeded.toLocaleString()}
                   </p>
                 </div>
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-                  <p className="text-[11px] font-mono text-slate-400 uppercase">Funding goal</p>
+                <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                    Funding goal
+                  </p>
                   {editingGoal ? (
                     <form
                       className="flex gap-1"
@@ -1453,66 +1492,73 @@ function IndexComponent() {
                         setGoalDraft(String(fundingGoal || ""));
                         setEditingGoal(true);
                       }}
-                      className="text-lg font-mono font-bold text-white hover:underline decoration-dotted"
+                      className="text-xl font-bold tracking-tight text-slate-900 hover:underline decoration-dotted"
                     >
                       ${fundingGoal.toLocaleString()}{" "}
                       <span className="text-[10px] text-slate-400 font-sans">edit</span>
                     </button>
                   )}
                 </div>
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-                  <p className="text-[11px] font-mono text-slate-400 uppercase">
+                <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Goal progress ({fundingProgress}%)
                   </p>
-                  <div className="w-full bg-slate-950 rounded-full h-2 mt-2 border border-slate-800 overflow-hidden">
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
                     <div
-                      className="bg-emerald-500 h-full transition-all duration-500"
+                      className="h-full rounded-full bg-teal-600 transition-all duration-500"
                       style={{ width: `${fundingProgress}%` }}
                     />
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-400 col-span-full">{RECORDED_AWARDED_NOTE}</p>
+                <p className="col-span-full text-[11px] leading-relaxed text-slate-500">
+                  {RECORDED_AWARDED_NOTE}
+                </p>
               </div>
 
-              <DeadlineStrip
-                overview={deadlineOverview}
-                onOpenTracker={() => setCockpitView("Tracker")}
-              />
+              <div className="grid gap-4 xl:grid-cols-2">
+                <DeadlineStrip
+                  overview={deadlineOverview}
+                  onOpenTracker={() => setCockpitView("Tracker")}
+                />
 
-              <section className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-bold text-sm">Business bank details (manual)</h3>
-                    <p className="text-xs text-slate-400">
-                      {bankAccount.connected
-                        ? `${bankAccount.institutionName} (${bankAccount.accountType} ••••${bankAccount.mask}) — details you entered for reference${bankAccount.lastSyncedAt ? `, saved ${new Date(bankAccount.lastSyncedAt).toLocaleString()}` : ""}. No bank connection is active.`
-                        : "No bank details saved. Enter them in Settings or record a grant deposit below. AutoGrant does not connect to your bank."}
-                    </p>
+                <section className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-base font-bold text-slate-900">
+                        Business bank details (manual)
+                      </h3>
+                      <p className="text-xs leading-relaxed text-slate-500">
+                        {bankAccount.connected
+                          ? `${bankAccount.institutionName} (${bankAccount.accountType} ••••${bankAccount.mask}) — details you entered for reference${bankAccount.lastSyncedAt ? `, saved ${new Date(bankAccount.lastSyncedAt).toLocaleString()}` : ""}. No bank connection is active.`
+                          : "No bank details saved. Enter them in Settings or record a grant deposit below. AutoGrant does not connect to your bank."}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={syncingBank}
+                      onClick={() => void syncBankDeposits()}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold disabled:opacity-50"
+                    >
+                      {syncingBank ? "Refreshing…" : "Refresh workspace"}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    disabled={syncingBank}
-                    onClick={() => void syncBankDeposits()}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold disabled:opacity-50"
-                  >
-                    {syncingBank ? "Refreshing…" : "Refresh workspace"}
-                  </button>
-                </div>
-                {bankDeposits.length > 0 && (
-                  <ul className="space-y-1 text-xs text-slate-300 border-t border-slate-800 pt-2">
-                    {bankDeposits.map((deposit) => (
-                      <li key={deposit.id} className="flex justify-between gap-2">
-                        <span>
-                          {deposit.sourceLabel} ({new Date(deposit.postedAt).toLocaleDateString()})
-                        </span>
-                        <span className="font-mono text-emerald-400">
-                          +${deposit.amount.toLocaleString()}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+                  {bankDeposits.length > 0 && (
+                    <ul className="space-y-1 text-xs text-slate-300 border-t border-slate-800 pt-2">
+                      {bankDeposits.map((deposit) => (
+                        <li key={deposit.id} className="flex justify-between gap-2">
+                          <span>
+                            {deposit.sourceLabel} ({new Date(deposit.postedAt).toLocaleDateString()}
+                            )
+                          </span>
+                          <span className="font-semibold text-teal-700">
+                            +${deposit.amount.toLocaleString()}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </div>
 
               {!intakeComplete && (
                 <section
@@ -1529,10 +1575,12 @@ function IndexComponent() {
                   </button>
                 </section>
               )}
-              <section className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
+              <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
                 <div>
-                  <h3 className="font-bold">Grant readiness</h3>
-                  <p className="text-xs text-slate-400">
+                  <h3 className="font-display text-base font-bold text-slate-900">
+                    Grant readiness
+                  </h3>
+                  <p className="text-xs text-slate-500">
                     Profile and evidence currently in your workspace.
                   </p>
                 </div>

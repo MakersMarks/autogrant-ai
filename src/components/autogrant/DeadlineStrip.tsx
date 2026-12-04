@@ -17,10 +17,10 @@ export function DeadlineStrip({
   const dueSoon = outlook.overdue + outlook.thisWeek;
 
   return (
-    <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <section className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="flex flex-wrap items-center gap-2 text-sm font-bold">
+          <h3 className="flex flex-wrap items-center gap-2 font-display text-base font-bold text-slate-900">
             Deadline watch
             {dueSoon > 0 ? (
               <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-slate-950">
@@ -28,7 +28,7 @@ export function DeadlineStrip({
               </span>
             ) : null}
           </h3>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 max-w-prose text-xs leading-relaxed text-slate-500">
             Close dates you add to tracker applications and real close dates from opportunities you
             save from Matched Grants. The month calendar and .ics reminders live in the tracker.
           </p>
@@ -36,7 +36,7 @@ export function DeadlineStrip({
         <button
           type="button"
           onClick={onOpenTracker}
-          className="rounded border border-slate-600 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-400"
+          className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-teal-400 hover:text-teal-800"
         >
           Open deadline calendar
         </button>

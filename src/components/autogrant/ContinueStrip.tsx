@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import type { ProposalDraft } from "@/lib/autopilot";
 
 const STATUS_LABELS: Record<ProposalDraft["status"], string> = {
@@ -23,26 +24,37 @@ export function ContinueStrip({ title, status, onOpen }: ContinueStripProps) {
   return (
     <section
       aria-labelledby="continue-title"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-900 bg-emerald-950/30 p-4"
+      className="relative overflow-hidden rounded-2xl bg-[#062e2f] p-5 text-[#f2fbf8] shadow-[0_10px_30px_-18px_rgba(6,46,47,0.8)] sm:p-6"
     >
-      <div className="min-w-0">
-        <p id="continue-title" className="text-[11px] font-mono uppercase text-emerald-300">
-          Continue where you left off
-        </p>
-        <p className="truncate text-sm font-bold" title={title}>
-          {title}
-        </p>
-        <p className="text-xs text-slate-400">
-          {STATUS_LABELS[status]} · your drafts and budget stay with this application.
-        </p>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-teal-400/15 blur-2xl"
+      />
+      <div className="relative flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0 space-y-1.5">
+          <p
+            id="continue-title"
+            className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200/90"
+          >
+            Continue where you left off
+          </p>
+          <p className="truncate font-display text-lg font-bold tracking-tight" title={title}>
+            {title}
+          </p>
+          <p className="text-xs text-[#a9c8c1]">
+            <span className="font-semibold text-[#fcd34d]">{STATUS_LABELS[status]}</span>{" · "}
+            your drafts and budget stay with this application.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpen}
+          className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-5 py-2.5 text-xs font-bold text-[#062e2f] transition hover:bg-amber-200"
+        >
+          Open application tracker
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold hover:bg-emerald-500"
-      >
-        Open application tracker
-      </button>
     </section>
   );
 }
