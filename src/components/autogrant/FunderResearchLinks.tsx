@@ -43,7 +43,10 @@ export function FunderResearchLinks({
         ))}
       </ul>
       {(funderType ?? "").toLowerCase() !== "government" && (
-        <FunderIntelPanel funderName={funderName} />
+        <FunderIntelPanel
+          funderName={funderName}
+          autoLoad={["nonprofit", "private_foundation"].includes((funderType ?? "").toLowerCase())}
+        />
       )}
     </div>
   );

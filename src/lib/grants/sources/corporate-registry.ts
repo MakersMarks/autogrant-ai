@@ -170,6 +170,8 @@ type NamedProgramInput = {
   eligibleStates?: string[];
   status?: "closed" | "archived" | "unknown";
   funderType?: UnifiedGrant["funderType"];
+  poolTier?: UnifiedGrant["poolTier"];
+  isRolling?: boolean;
 };
 
 /**
@@ -186,14 +188,14 @@ function namedProgram(input: NamedProgramInput): UnifiedGrant {
     directoryOnly: true,
     status: input.status ?? "closed",
     grantTier: "Foundation",
-    poolTier: "corporate_diversity",
+    poolTier: input.poolTier ?? "corporate_diversity",
     title: input.title,
     funderName: input.funderName,
     funderType: input.funderType ?? "nonprofit",
     awardFloor: input.awardFloor ?? 0,
     awardCeiling: input.awardCeiling ?? 0,
     deadline: input.deadline ?? "Check official portal for current programs",
-    isRolling: false,
+    isRolling: input.isRolling ?? false,
     costSharingRequired: false,
     eligibleEntityTypes: ["for_profit", "nonprofit_501c3", "individual"],
     demographicSetAsides: setAsides,
@@ -209,6 +211,550 @@ function namedProgram(input: NamedProgramInput): UnifiedGrant {
     prerequisites: input.prerequisites ?? [],
   };
 }
+
+/**
+ * Nationally available microgrants and sponsor programs. Every entry was
+ * checked against the funder's own page; where a cycle is between rounds the
+ * entry says so instead of carrying an invented deadline.
+ */
+const nationalMicrogrants: UnifiedGrant[] = [
+  namedProgram({
+    id: "hiring-our-heroes-small-business-grant",
+    title: "Hiring Our Heroes Small Business Grant",
+    funderName: "U.S. Chamber of Commerce Foundation (Hiring Our Heroes)",
+    funderType: "nonprofit",
+    url: "https://www.hiringourheroes.org/small-business-grant/",
+    awardFloor: 10000,
+    awardCeiling: 25000,
+    deadline: "Applications must be submitted by December 15, 2026",
+    status: "unknown",
+    demographicSetAsides: ["veteran_owned"],
+    summaryText:
+      "Four $10,000 grants and one $25,000 grant to for-profit businesses at least 51% owned by a veteran or military spouse, funded by the FedEx Founder's Fund through the U.S. Chamber of Commerce Foundation.",
+    prerequisites: [
+      "Business at least 51% owned by an honorably discharged veteran, Guard/Reserve member, or military spouse",
+      "3 to 20 employees including owners and 1099 contractors",
+      "Annual revenue under $5 million",
+      "Owner lives in the contiguous 48 states, Alaska, or Hawaii",
+    ],
+  }),
+  namedProgram({
+    id: "hey-helen-grant",
+    title: "Hey Helen Grant",
+    funderName: "Visionaries Media",
+    funderType: "corporate",
+    url: "https://visionaries.co/helen-grant",
+    awardFloor: 10000,
+    awardCeiling: 10000,
+    deadline: "Monthly rounds; the next deadline is December 31, 2026",
+    isRolling: true,
+    demographicSetAsides: ["women_owned"],
+    summaryText:
+      "$10,000 in unrestricted cash each month to one woman-founded U.S. business under $1 million in revenue; one application stays eligible for twelve monthly rounds and a $15 administrative fee applies.",
+    prerequisites: [
+      "Woman or nonbinary founder holding at least 50% of the business",
+      "For-profit business legally registered in the United States",
+      "Under $1 million in annual revenue; pre-revenue businesses may apply",
+      "U.S. business bank account and a $15 administrative fee",
+    ],
+  }),
+  namedProgram({
+    id: "hustlers-microgrant",
+    title: "Hustler's MicroGrant",
+    funderName: "HerSuiteSpot",
+    funderType: "nonprofit",
+    url: "https://www.hersuitespot.com/hustlersgrant/",
+    awardFloor: 1000,
+    awardCeiling: 1000,
+    deadline: "Applications open monthly — confirm the current month's deadline on the grant page",
+    isRolling: true,
+    summaryText:
+      "$1,000 awarded monthly to one U.S. small business owner who describes a specific plan for the money; a $15 non-refundable administrative fee applies and only the winner is contacted.",
+    prerequisites: [
+      "U.S. small business owner with a specific use for the funds",
+      "$15 non-refundable administrative fee",
+    ],
+  }),
+  namedProgram({
+    id: "seated-together-small-business-microgrant",
+    title: "Seated Together Small Business Microgrant",
+    funderName: "Seated Together",
+    funderType: "nonprofit",
+    url: "https://www.seatedtogether.com/microgrant",
+    deadline: "The program page publishes no deadline or award amount",
+    status: "unknown",
+    summaryText:
+      "Microgrant for for-profit small businesses from a veteran-owned organization; the page states a $5 non-refundable processing fee but does not publish an award amount or cycle date, so confirm both before applying.",
+    prerequisites: ["For-profit small business", "$5 non-refundable processing fee"],
+  }),
+  namedProgram({
+    id: "founders-first-kitty-fund",
+    title: "Kitty Fund Mompreneur Business Grant",
+    funderName: "Founders First CDC",
+    funderType: "nonprofit",
+    url: "https://foundersfirstcdc.org/kitty-fund",
+    awardFloor: 1000,
+    awardCeiling: 1000,
+    deadline: "2027 applications open March 9 and close April 13, 2027",
+    status: "closed",
+    demographicSetAsides: ["women_owned"],
+    summaryText:
+      "Twenty $1,000 grants plus free program access each year to U.S. businesses owned by mothers; the next application window opens April 13, 2027.",
+    prerequisites: [
+      "Business owned by a mother",
+      "In business at least one year with 2 to 100 employees",
+      "Annual revenue up to $5 million",
+      "Applicant is the CEO or owner",
+    ],
+  }),
+  namedProgram({
+    id: "founders-first-lgbtqia-business-grant",
+    title: "LGBTQIA+ National Business Grant",
+    funderName: "Founders First CDC",
+    funderType: "nonprofit",
+    url: "https://foundersfirstcdc.org/pride-grant",
+    awardFloor: 1000,
+    awardCeiling: 1000,
+    deadline: "Pre-registration opens January 1, 2027; applications April 27 to June 1, 2027",
+    status: "closed",
+    demographicSetAsides: ["lgbtq"],
+    summaryText:
+      "$1,000 micro-grants plus free program access for LGBTQIA+-owned U.S. businesses; pre-registration opens January 1, 2027 and applications run April 27 through June 1, 2027.",
+    prerequisites: [
+      "LGBTQIA+ owner, CEO, or president",
+      "Active U.S. business at least one year old",
+      "2 to 100 staff and revenue up to $5 million",
+    ],
+  }),
+  namedProgram({
+    id: "founders-first-tadlock-veteran-grant",
+    title: "Stephen L. Tadlock Veteran Business Grant",
+    funderName: "Founders First CDC",
+    funderType: "nonprofit",
+    url: "https://foundersfirstcdc.org/stephen-tadlock",
+    awardFloor: 1000,
+    awardCeiling: 1000,
+    deadline: "2026 cycle closed October 22, 2026; the next cycle is posted on the program page",
+    status: "closed",
+    demographicSetAsides: ["veteran_owned"],
+    summaryText:
+      "A $25,000 fund paying $1,000 plus free program access to 25 veteran- and military-spouse-owned businesses each year.",
+    prerequisites: [
+      "U.S. military veteran or military spouse",
+      "CEO, president, or owner of an active U.S. business",
+      "Annual revenue does not exceed $5 million",
+    ],
+  }),
+  namedProgram({
+    id: "ifundwomen-startup-accelerator-grant",
+    title: "IFundWomen Startup Accelerator Grant",
+    funderName: "IFundWomen",
+    funderType: "nonprofit",
+    url: "https://www.ifundwomen.com/grants/apply-for-grants",
+    awardFloor: 0,
+    awardCeiling: 0,
+    deadline: "Confirm the current round and award amount on the iFundWomen grants page",
+    status: "closed",
+    demographicSetAsides: ["women_owned"],
+    summaryText:
+      "A grant for woman-owned businesses administered through iFundWomen; the current round's award amount, dates, and any application fee are posted on the grants page.",
+    prerequisites: [
+      "U.S.-based owner aged 18 or older holding at least half the business",
+      "Business at any stage, including idea stage and pre-revenue",
+      "$5 application fee",
+    ],
+  }),
+  namedProgram({
+    id: "honeycomb-celebration-grant",
+    title: "Honeycomb Celebration Grant",
+    funderName: "Honeycomb Credit via IFundWomen",
+    funderType: "corporate",
+    url: "https://www.ifundwomen.com/grants/apply-for-grants",
+    awardFloor: 0,
+    awardCeiling: 0,
+    deadline: "Confirm the current round and award amount on the iFundWomen grants page",
+    summaryText:
+      "One unrestricted grant for a U.S. small business, administered through iFundWomen; the current round's amount, dates, and any application fee are posted on the grants page.",
+    prerequisites: [
+      "U.S.-based owner aged 18 or older owning at least 50% of the business",
+      "Business in any industry and at any stage",
+      "$5 application fee",
+    ],
+  }),
+  namedProgram({
+    id: "etsy-disaster-relief-fund",
+    title: "Etsy Disaster Relief Fund",
+    funderName: "Etsy",
+    funderType: "corporate",
+    url: "https://www.etsy.com/seller-handbook/article/etsy-disaster-relief-fund/966622224149",
+    awardFloor: 0,
+    awardCeiling: 0,
+    deadline: "Rolling — confirm current availability on Etsy's seller page",
+    isRolling: true,
+    summaryText:
+      "Relief grants to eligible Etsy sellers recovering from a disaster or emergency, for equipment, inventory, or workspace repairs; the seller handbook page lists the current amount and how to apply.",
+    prerequisites: [
+      "Active Etsy seller whose shop was affected by a disaster or emergency",
+      "Application through the seller handbook page",
+    ],
+  }),
+  namedProgram({
+    id: "doordash-local-business-disaster-relief-fund",
+    title: "DoorDash Local Business Disaster Relief Fund",
+    funderName: "DoorDash",
+    funderType: "corporate",
+    url: "https://merchants.doordash.com/en-us/about/disaster-relief-fund",
+    deadline: "Rounds open through Hello Alice when a disaster is declared",
+    status: "unknown",
+    summaryText:
+      "Relief grants for local restaurants and food businesses affected by a declared disaster; the fund page links to the current round when one is open and does not publish a standing award amount.",
+    prerequisites: [
+      "Local restaurant or food business in an area covered by a declared disaster",
+      "Hello Alice account for the current round",
+    ],
+  }),
+  namedProgram({
+    id: "stacys-rise-project",
+    title: "Stacy's Rise Project",
+    funderName: "Stacy's (PepsiCo Foods)",
+    funderType: "corporate",
+    url: "https://www.stacyssnacks.com/riseproject",
+    deadline: "Cycle dates and award sizes are posted on the program page",
+    status: "unknown",
+    demographicSetAsides: ["women_owned"],
+    summaryText:
+      "Grants and mentorship for women-founded consumer businesses from the Stacy's snack brand; the program page carries the current round's award sizes and dates.",
+    prerequisites: ["Woman-founded business", "Consumer product or service with a U.S. presence"],
+  }),
+  namedProgram({
+    id: "sheamoisture-community-commerce-fund",
+    title: "SheaMoisture Community Commerce Fund",
+    funderName: "SheaMoisture",
+    funderType: "corporate",
+    url: "https://www.sheamoisture.com/pages/community-commerce-fund",
+    deadline: "Cycle dates and award sizes are posted on the fund page",
+    status: "unknown",
+    demographicSetAsides: ["african_diaspora"],
+    summaryText:
+      "Grants and business support for Black-owned and Black-led businesses from SheaMoisture's community fund; the fund page carries the current round's rules and amounts.",
+    prerequisites: ["Black-owned or Black-led business", "U.S.-based for-profit business"],
+  }),
+  namedProgram({
+    id: "hrblock-fund-her-future",
+    title: "Fund Her Future Grant",
+    funderName: "H&R Block",
+    funderType: "corporate",
+    url: "https://www.hrblock.com/tax-center/community/fund-her-future/",
+    awardFloor: 45000,
+    awardCeiling: 45000,
+    deadline: "Confirm the current Fund Her Future round on the program page",
+    status: "unknown",
+    demographicSetAsides: ["women_owned"],
+    summaryText:
+      "Four $45,000 grants to woman-owned small businesses; the 2026 recipients are announced and the page has not posted the next application window.",
+    prerequisites: ["Woman-owned small business", "U.S.-based for-profit business"],
+  }),
+  namedProgram({
+    id: "cartier-womens-initiative-awards",
+    title: "Cartier Women's Initiative Awards",
+    funderName: "Cartier Women's Initiative",
+    funderType: "corporate",
+    url: "https://www.cartierwomensinitiative.com/awards",
+    deadline: "2027 applications closed; the next cycle is posted on the awards page",
+    status: "closed",
+    demographicSetAsides: ["women_owned"],
+    summaryText:
+      "Non-dilutive awards and fellowship support for women-run, impact-driven for-profit businesses worldwide; award amounts vary by ranking and region and are listed on the awards page.",
+    prerequisites: [
+      "Woman founder or co-founder leading the business",
+      "Revenue-generating for-profit with a social or environmental mission",
+      "Business at least one year old",
+    ],
+  }),
+  namedProgram({
+    id: "entreprenista-evolve-grant",
+    title: "Entreprenista Evolve Grant",
+    funderName: "Entreprenista",
+    funderType: "corporate",
+    url: "https://www.entreprenista.com/evolve-tc",
+    awardFloor: 5000,
+    awardCeiling: 5000,
+    deadline: "The current window is posted on the program page",
+    status: "unknown",
+    demographicSetAsides: ["women_owned"],
+    summaryText:
+      "$5,000 quarterly grants for women founders with proven revenue who are funding their next stage of growth; the page posts each window without a standing deadline.",
+    prerequisites: ["Woman founder", "Business already generating revenue"],
+  }),
+  namedProgram({
+    id: "shophand-small-business-boost-grant",
+    title: "Shophand $5K Small Business Boost Grant",
+    funderName: "Shophand",
+    funderType: "corporate",
+    url: "https://www.shophand.com/small-business-boost-grant",
+    awardFloor: 2500,
+    awardCeiling: 5000,
+    deadline: "Two rounds a year: December 1–May 31 and June 1–November 30",
+    status: "unknown",
+    summaryText:
+      "$2,500 in unrestricted cash plus $2,500 in Shophand services, awarded twice a year to small businesses working on a specific growth challenge; the cash half is paid without conditions.",
+    prerequisites: [
+      "U.S. for-profit business with under 50 employees and under $5 million in revenue",
+      "Actively operating business",
+      "Free application through the grant page",
+    ],
+  }),
+  namedProgram({
+    id: "nc-idea-seed",
+    title: "NC IDEA SEED Grant",
+    funderName: "NC IDEA",
+    funderType: "nonprofit",
+    url: "https://ncidea.org/nc-idea-seed/",
+    awardFloor: 50000,
+    awardCeiling: 50000,
+    deadline:
+      "Applications open in late January and close in late February — confirm the year on the NC IDEA page",
+    status: "unknown",
+    eligibleStates: ["NC"],
+    summaryText:
+      "$50,000 in milestone-based grant funding for North Carolina startups with a proven concept; the Spring 2027 round opens January 25, 2027.",
+    prerequisites: [
+      "Startup headquartered in North Carolina",
+      "Founder working full time on the business",
+      "Proof of concept; revenue above $250,000 is less likely to be selected",
+    ],
+  }),
+  namedProgram({
+    id: "small-business-readiness-for-resiliency",
+    title: "Small Business Readiness for Resiliency Program",
+    funderName: "U.S. Chamber of Commerce Foundation",
+    funderType: "nonprofit",
+    url: "https://www.uschamberfoundation.org/solutions/disaster-response-and-resiliency/small-business-readiness-for-resiliency",
+    awardFloor: 5000,
+    awardCeiling: 5000,
+    deadline: "Opens after a qualifying disaster",
+    status: "unknown",
+    summaryText:
+      "$5,000 to small businesses after a qualifying disaster, for repairs and recovery costs that insurance did not cover.",
+    prerequisites: [
+      "U.S. for-profit with an EIN and up to 500 employees",
+      "Registered before the disaster",
+      "At least $5,000 in uninsured losses",
+    ],
+  }),
+  namedProgram({
+    id: "comcast-rise",
+    title: "Comcast RISE Grant Package",
+    funderName: "Comcast",
+    funderType: "corporate",
+    url: "https://corporate.comcast.com/company/impact/project-up",
+    awardFloor: 0,
+    awardCeiling: 0,
+    deadline:
+      "The program page lists no current round — confirm whether Comcast RISE is accepting applications",
+    status: "unknown",
+    summaryText:
+      "Comcast RISE supported small businesses in past rounds; the program page lists no current round, so confirm availability before planning an application.",
+    prerequisites: [
+      "For-profit small business in a region Comcast selects for the round",
+      "Applications only while a round is open",
+    ],
+  }),
+  namedProgram({
+    id: "veterans-business-battle",
+    title: "Veterans Business Battle",
+    funderName: "Rice University Jones Graduate School of Business",
+    funderType: "nonprofit",
+    url: "https://business.rice.edu/veterans-business-battle",
+    awardFloor: 0,
+    awardCeiling: 0,
+    deadline: "Confirm the next application window on the program page",
+    status: "unknown",
+    demographicSetAsides: ["veteran_owned"],
+    summaryText:
+      "A veteran pitch competition at Rice University; prize amounts and the application window are posted on the program page.",
+    prerequisites: [
+      "A founding member is a U.S. military veteran or currently serving",
+      "Founder helps manage the company and can attend the competition in Houston",
+    ],
+  }),
+  namedProgram({
+    id: "warrior-rising-veteran-grants",
+    title: "Warrior Rising Business Showers",
+    funderName: "Warrior Rising",
+    funderType: "nonprofit",
+    url: "https://warriorrising.org/programs/",
+    deadline: "Program dates and formats vary — see the programs page",
+    status: "unknown",
+    demographicSetAsides: ["veteran_owned"],
+    summaryText:
+      "Pitch competitions and mentorship for veteran-owned businesses, where selected companies may receive non-dilutive grant funding based on merit and readiness; participation is by invitation after joining the program.",
+    prerequisites: [
+      "Veteran-owned business",
+      "Join the Warrior Rising program before pitch events",
+    ],
+  }),
+  namedProgram({
+    id: "veterans-shark-tank",
+    title: "Veterans Shark Tank",
+    funderName: "Veterans Shark Tank",
+    funderType: "nonprofit",
+    url: "https://veteransharktank.com/",
+    awardFloor: 50000,
+    awardCeiling: 50000,
+    deadline: "13th annual event December 7, 2026; the next cycle is posted on the site",
+    status: "closed",
+    demographicSetAsides: ["veteran_owned"],
+    summaryText:
+      "Five veteran entrepreneurs pitch for $50,000 at the annual Veterans Shark Tank event; the 2026 event is December 7 and the next application window is announced on the site.",
+    prerequisites: [
+      "Veteran entrepreneur with an operating business",
+      "Selected to pitch at the annual event",
+    ],
+  }),
+  namedProgram({
+    id: "halstead-grant",
+    title: "Halstead Grant",
+    funderName: "Halstead",
+    funderType: "corporate",
+    url: "https://www.halsteadbead.com/articles/jewelry-business-grants",
+    awardFloor: 7500,
+    awardCeiling: 7500,
+    deadline:
+      "The call for entry opens each summer and the page says applications are currently accepted — confirm the deadline on the grant page",
+    status: "unknown",
+    summaryText:
+      "$7,500 in cash plus a $1,000 merchandise credit for a new jewelry business working mainly in silver and aiming to sell nationally.",
+    prerequisites: [
+      "Jewelry business founded within the last five years",
+      "Works mainly in silver and intends to sell nationally",
+      "U.S. resident or permanent resident",
+    ],
+  }),
+  namedProgram({
+    id: "fruitguys-community-fund",
+    title: "The FruitGuys Community Fund",
+    funderName: "The FruitGuys Community Fund",
+    funderType: "nonprofit",
+    poolTier: "foundation",
+    url: "https://fruitguyscommunityfund.org/apply/",
+    awardFloor: 0,
+    awardCeiling: 5000,
+    deadline: "2027 applications open December 14, 2026 and close January 31, 2027",
+    status: "unknown",
+    demographicSetAsides: ["rural"],
+    summaryText:
+      "Grants up to $5,000 (requests of $2,000 to $4,000 are encouraged) for sustainability projects on small U.S. farms of 250 acres or less; the 2027 window runs December 14, 2026 through January 31, 2027.",
+    prerequisites: [
+      "Small U.S. farm of 250 acres or less",
+      "Farm owner/operator, or long-term legal land access with a landowner support letter",
+      "For-profit farms active at least two years; 501(c)(3) agricultural nonprofits at least three years",
+      "Farms that received this grant before are not eligible",
+    ],
+  }),
+  namedProgram({
+    id: "boundless-futures-empowher-grant",
+    title: "EmpowHer Grant",
+    funderName: "Boundless Futures Foundation",
+    funderType: "private_foundation",
+    poolTier: "foundation",
+    url: "https://boundlessfutures.org/empowher-marketplace/",
+    deadline: "Award sizes and dates are posted on the program page",
+    status: "unknown",
+    demographicSetAsides: ["women_owned"],
+    summaryText:
+      "Grants for woman-owned early-stage businesses tackling a social or environmental problem; past rounds have been large, and the program page carries the current round's amount and dates.",
+    prerequisites: [
+      "Woman founder aged 22 or older",
+      "U.S. for-profit business over 50% woman-owned, generating revenue",
+      "Business under five years old with a clear social or environmental impact",
+      "Winners must pass a credit check",
+    ],
+  }),
+  namedProgram({
+    id: "giving-joy-microgrant",
+    title: "Giving Joy Microgrant",
+    funderName: "Giving Joy",
+    funderType: "nonprofit",
+    poolTier: "foundation",
+    url: "https://givingjoygrants.org/grant-application",
+    awardFloor: 500,
+    awardCeiling: 500,
+    deadline: "Next round opens April 1, 2027",
+    status: "closed",
+    demographicSetAsides: ["women_owned"],
+    summaryText:
+      "$500 microgrants for women starting or growing a business, nonprofit, or community project that serves women, girls, or families; the next round opens April 1, 2027.",
+    prerequisites: [
+      "Woman aged 18 or older, anywhere in the world",
+      "Business, nonprofit, or project serving women, girls, or families",
+    ],
+  }),
+  namedProgram({
+    id: "sogal-black-founder-startup-grant",
+    title: "SoGal Black Founder Startup Grant",
+    funderName: "SoGal Foundation",
+    funderType: "nonprofit",
+    poolTier: "foundation",
+    url: "https://sogal.foundation/black-founder-startup-grant",
+    deadline: "Award amounts and cycle dates are posted on the grant page",
+    status: "unknown",
+    demographicSetAsides: ["african_diaspora"],
+    summaryText:
+      "Unrestricted grants to Black founders from the SoGal Foundation, paired with visibility and mentoring; the grant page carries the current award amounts and application window.",
+    prerequisites: [
+      "Black founder",
+      "U.S.-based for-profit business",
+      "Early-stage company or idea",
+    ],
+  }),
+  namedProgram({
+    id: "binc-foundation-grants",
+    title: "BINC Foundation Grants",
+    funderName: "Book Industry Charitable Foundation",
+    funderType: "nonprofit",
+    poolTier: "foundation",
+    url: "https://www.bincfoundation.org/",
+    deadline:
+      "Emergency and program grants; the current programs are posted on the foundation's site",
+    status: "unknown",
+    summaryText:
+      "Grants for booksellers and bookstore owners facing a financial emergency, plus matching and scholarship programs for the book industry; the foundation's site lists the current programs.",
+    prerequisites: [
+      "Bookseller or bookstore owner in the U.S.",
+      "A documented financial emergency or an open program",
+    ],
+  }),
+];
+
+/**
+ * Real grant-makers whose own sites are the index of their current cycles. They
+ * are listed as directories, not as open programs, because none publishes a
+ * standing deadline.
+ */
+const moreGrantDirectories: UnifiedGrant[] = [
+  programDirectory(
+    "founders-first-cdc-grants",
+    "Founders First CDC Grant Programs",
+    "Founders First CDC",
+    "https://foundersfirstcdc.org/",
+    [],
+  ),
+  programDirectory(
+    "digitalundivided-programs",
+    "digitalundivided Programs",
+    "digitalundivided",
+    "https://digitalundivided.com/programs",
+    ["african_diaspora", "women_owned"],
+  ),
+  programDirectory(
+    "us-chamber-foundation-programs",
+    "U.S. Chamber of Commerce Foundation Small Business Programs",
+    "U.S. Chamber of Commerce Foundation",
+    "https://www.uschamberfoundation.org/",
+    [],
+  ),
+];
 
 const naacpPrograms: UnifiedGrant[] = [
   namedProgram({
@@ -746,6 +1292,8 @@ const corporatePrograms: UnifiedGrant[] = [
       "Apply by the last day of the month for that month's review",
     ],
   },
+  ...nationalMicrogrants,
+  ...moreGrantDirectories,
   ...minorityProgramDirectories,
   ...naacpPrograms,
 ];
@@ -790,6 +1338,36 @@ const COUNTRY_SCOPE_BY_ID: Record<string, "US" | "US_CA"> = {
   ifundwomen: "US",
   "usda-rdbg": "US",
   "grants-gov-small-business": "US",
+  "hiring-our-heroes-small-business-grant": "US",
+  "hey-helen-grant": "US",
+  "hustlers-microgrant": "US",
+  "seated-together-small-business-microgrant": "US",
+  "founders-first-kitty-fund": "US",
+  "founders-first-lgbtqia-business-grant": "US",
+  "founders-first-tadlock-veteran-grant": "US",
+  "ifundwomen-startup-accelerator-grant": "US",
+  "honeycomb-celebration-grant": "US",
+  "etsy-disaster-relief-fund": "US",
+  "doordash-local-business-disaster-relief-fund": "US",
+  "stacys-rise-project": "US",
+  "sheamoisture-community-commerce-fund": "US",
+  "hrblock-fund-her-future": "US",
+  "entreprenista-evolve-grant": "US",
+  "shophand-small-business-boost-grant": "US",
+  "nc-idea-seed": "US",
+  "small-business-readiness-for-resiliency": "US",
+  "comcast-rise": "US",
+  "veterans-business-battle": "US",
+  "warrior-rising-veteran-grants": "US",
+  "veterans-shark-tank": "US",
+  "halstead-grant": "US",
+  "fruitguys-community-fund": "US",
+  "boundless-futures-empowher-grant": "US",
+  "sogal-black-founder-startup-grant": "US",
+  "binc-foundation-grants": "US",
+  "founders-first-cdc-grants": "US",
+  "digitalundivided-programs": "US",
+  "us-chamber-foundation-programs": "US",
 };
 
 export const corporateRegistry: UnifiedGrant[] = corporatePrograms.map((grant) => {

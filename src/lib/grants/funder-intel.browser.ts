@@ -21,6 +21,19 @@ const NO_MATCH_REASON =
 
 const cache = new Map<string, FunderIntelLookup>();
 
+/**
+ * One lookup at a time. Opening several funder cards in a row would otherwise
+ * spend the relay's per-minute allowance in a burst and make the later cards
+ * look unavailable when they are merely queued.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+
+function inQueue<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
 async function relayJson(url: string): Promise<unknown> {
   const response = await fetch(`${RELAY}${url}`, {
     headers: { accept: "text/plain" },
@@ -37,7 +50,7 @@ export async function fetchFunderIntelInBrowser(name: string): Promise<FunderInt
 
   let result: FunderIntelLookup;
   try {
-    result = await lookup(name);
+    result = await inQueue(() => lookup(name));
   } catch (error) {
     result = { status: "unavailable", reason: funderUnavailableReason(error) };
   }

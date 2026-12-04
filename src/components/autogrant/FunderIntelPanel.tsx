@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { lookupFunderIntel, type FunderIntelResult } from "@/lib/grants/funder-intel.functions";
 import { fetchFunderIntelInBrowser } from "@/lib/grants/funder-intel.browser";
@@ -9,17 +9,35 @@ const money = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 0,
 });
 
+function normalize(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, " ")
+    .trim();
+}
+
 /**
- * On-demand view of a funder's public IRS record. Nothing loads until the
- * applicant asks, because most funder names are businesses or agencies that file
- * no such return, and a lookup costs a round trip to ProPublica.
+ * Public IRS record for a funder, shown inside the grant's own details.
+ *
+ * Foundations load it themselves the first time the section is opened, because
+ * the filing is the fastest way to tell whether a "foundation" is a real
+ * grantmaker and how large it is. Company and agency programs keep the button,
+ * since most of them file no such return and an automatic empty answer is noise.
  */
-export function FunderIntelPanel({ funderName }: { funderName: string }) {
+export function FunderIntelPanel({
+  funderName,
+  autoLoad = false,
+}: {
+  funderName: string;
+  autoLoad?: boolean;
+}) {
   const lookup = useServerFn(lookupFunderIntel);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const startedRef = useRef(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<FunderIntelResult | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       // The server path is tried first; when it cannot reach the filing source
@@ -42,24 +60,48 @@ export function FunderIntelPanel({ funderName }: { funderName: string }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [funderName, lookup]);
+
+  useEffect(() => {
+    if (!autoLoad) return;
+    const details = containerRef.current?.closest("details");
+    if (!details || details.open) {
+      startedRef.current = true;
+      void load();
+      return;
+    }
+    // The section is closed: wait until it is actually opened, so a page full of
+    // cards does not fire a lookup per card at once.
+    const onToggle = () => {
+      if (!details.open || startedRef.current) return;
+      startedRef.current = true;
+      void load();
+    };
+    details.addEventListener("toggle", onToggle);
+    return () => details.removeEventListener("toggle", onToggle);
+  }, [autoLoad, load]);
 
   const intel = result?.status === "ok" ? result.intel : null;
+  const isExactMatch = intel !== null && normalize(intel.name) === normalize(funderName);
+  const showButton = !intel && !loading && !(autoLoad && result !== null);
 
   return (
-    <div className="space-y-1.5 rounded border border-slate-800 bg-slate-900/60 p-2">
+    <div
+      ref={containerRef}
+      className="space-y-1.5 rounded border border-slate-800 bg-slate-900/60 p-2"
+    >
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold text-slate-200">Foundation finances (IRS 990)</p>
-        {!intel && (
+        {showButton && (
           <button
             type="button"
-            onClick={load}
-            disabled={loading}
+            onClick={() => void load()}
             className="rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-300 hover:border-slate-500 disabled:opacity-50"
           >
-            {loading ? "Looking up…" : "Look up"}
+            Look up
           </button>
         )}
+        {loading && <span className="text-[10px] text-slate-400">Looking up…</span>}
       </div>
 
       {result?.status !== "ok" && result !== null && (
@@ -69,7 +111,9 @@ export function FunderIntelPanel({ funderName }: { funderName: string }) {
       {intel && (
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px]">
           <div className="col-span-2">
-            <dt className="text-slate-500">Filing organization</dt>
+            <dt className="text-slate-500">
+              {isExactMatch ? "Filing organization" : "Closest IRS match"}
+            </dt>
             <dd className="text-slate-300">
               {intel.name} · EIN {intel.ein}
             </dd>
