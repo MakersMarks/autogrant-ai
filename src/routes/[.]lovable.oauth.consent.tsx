@@ -30,7 +30,7 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
   ] }),
   pendingComponent: () => <main className="p-6 text-foreground" role="status">Checking connection request…</main>,
   errorComponent: ({ error, reset }) => <main className="min-h-screen bg-background text-foreground p-6 flex items-center justify-center">
-    <div className="max-w-lg space-y-4"><h1 className="text-2xl font-semibold">Connection unavailable</h1><p role="alert">{error.message}</p><Button variant="outline" onClick={reset}>Try again</Button></div>
+    <div className="max-w-lg space-y-4"><h1 className="text-2xl font-semibold">Connection unavailable</h1><p role="alert">{error instanceof Error ? error.message : "The connection request could not be loaded."}</p><Button variant="outline" onClick={reset}>Try again</Button></div>
   </main>,
   component: Consent,
 });
