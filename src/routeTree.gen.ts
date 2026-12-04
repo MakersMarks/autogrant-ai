@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DiscoverProfileRouteImport } from './routes/discover-profile'
+import { Route as LandingRouteImport } from './routes/landing'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +23,40 @@ const DiscoverProfileRoute = DiscoverProfileRouteImport.update({
   path: '/discover-profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LandingRoute = LandingRouteImport.update({
+  id: '/landing',
+  path: '/landing',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/discover-profile': typeof DiscoverProfileRoute
+  '/landing': typeof LandingRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/discover-profile': typeof DiscoverProfileRoute
+  '/landing': typeof LandingRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/discover-profile': typeof DiscoverProfileRoute
+  '/landing': typeof LandingRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/discover-profile'
+  fullPaths: '/' | '/discover-profile' | '/landing'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/discover-profile'
-  id: '__root__' | '/' | '/discover-profile'
+  to: '/' | '/discover-profile' | '/landing'
+  id: '__root__' | '/' | '/discover-profile' | '/landing'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DiscoverProfileRoute: typeof DiscoverProfileRoute
+  LandingRoute: typeof LandingRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DiscoverProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/landing': {
+      id: '/landing'
+      path: '/landing'
+      fullPath: '/landing'
+      preLoaderRoute: typeof LandingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DiscoverProfileRoute: DiscoverProfileRoute,
+  LandingRoute: LandingRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
