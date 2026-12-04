@@ -7,6 +7,7 @@ import { LandingPage } from "@/components/marketing/LandingPage";
 import { deleteVaultFile } from "@/lib/vault-delete.functions";
 import { withTimeout } from "@/lib/async-timeout";
 import { VaultDeleteDialog } from "@/components/autogrant/VaultDeleteDialog";
+import { DeleteAccountPanel } from "@/components/autogrant/DeleteAccountPanel";
 import { vaultDeleteNotes } from "@/lib/vault-delete-message";
 import {
   coreDocSlots,
@@ -2458,6 +2459,8 @@ function IndexComponent() {
                 <p className="text-xs text-amber-600">Sign in to change your password.</p>
               )}
             </form>
+
+            <DeleteAccountPanel email={userSession?.user.email ?? undefined} />
           </section>
 
           {pendingVaultDelete && (

@@ -65,7 +65,7 @@ export function MarketingHeader({
           </a>
           <HeaderCta
             onStart={onStart}
-            className="rounded-full px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:brightness-110 sm:px-5 sm:py-2.5 sm:text-sm"
+            className="rounded-full bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-teal-600 sm:px-5 sm:py-2.5 sm:text-sm"
           >
             Get Started
           </HeaderCta>
