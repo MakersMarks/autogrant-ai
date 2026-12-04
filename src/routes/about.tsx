@@ -4,13 +4,13 @@ import { AboutPage } from "@/components/marketing/AboutPage";
 export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
-      { title: "About AutoGrant AI — Funding without the paywall" },
+      { title: "About AutoGrant AI — Built for small businesses" },
       {
         name: "description",
         content:
           "AutoGrant AI, built by Iowa-based Magonee, helps small businesses find non-dilutive grants and prepare submission-ready applications. Free during open beta.",
       },
-      { property: "og:title", content: "About AutoGrant AI — Funding without the paywall" },
+      { property: "og:title", content: "About AutoGrant AI — Built for small businesses" },
       {
         property: "og:description",
         content:

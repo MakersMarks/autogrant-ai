@@ -158,28 +158,6 @@ export function LandingPage({ onStart }: { onStart?: (() => void) | undefined })
         </div>
       </section>
 
-      <section className="bg-slate-50 py-16 sm:py-20">
-        <div className="mx-auto max-w-4xl px-6">
-          <figure className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10">
-            <blockquote className="font-display text-xl leading-relaxed text-slate-800 sm:text-2xl">
-              “I stopped rebuilding the same answers from scratch. My profile, evidence, and budget
-              live in one place, so the second application took a fraction of the time.”
-            </blockquote>
-            <figcaption className="mt-6 flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-700 text-sm font-bold text-white">
-                DM
-              </span>
-              <span>
-                <span className="block text-sm font-semibold text-slate-900">Dana M.</span>
-                <span className="block text-xs text-slate-500">
-                  Early-access applicant · Davenport, Iowa
-                </span>
-              </span>
-            </figcaption>
-          </figure>
-        </div>
-      </section>
-
       <MarketingFooter />
     </div>
   );

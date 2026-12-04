@@ -117,7 +117,6 @@ const DEFAULT_BANK_ACCOUNT: LinkedBusinessBankAccount = {
 };
 
 export const Route = createFileRoute("/")({
-  ssr: false,
   head: () => ({
     meta: [
       { title: "AutoGrant AI — The Funding Catalyst" },
@@ -163,14 +162,14 @@ function RootGate() {
   }, []);
 
   useEffect(() => {
-    document.title =
-      session === null
-        ? "AutoGrant AI — The Funding Catalyst"
-        : "AutoGrant AI — Proposal Workspace";
+    if (session) document.title = "AutoGrant AI — Proposal Workspace";
   }, [session]);
 
   if (session === undefined) {
-    return <div className="min-h-screen bg-[#062e2f]" aria-busy="true" />;
+    // Server render and first client render are the marketing page so signed-out
+    // visitors get real HTML; the session check then swaps in the workspace for
+    // users who are signed in.
+    return <LandingPage onStart={() => setShowAuth(true)} />;
   }
 
   if (session) return <IndexComponent />;

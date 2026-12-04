@@ -41,19 +41,18 @@ export function AboutPage() {
             About AutoGrant AI
           </span>
           <h1 className="mt-6 max-w-4xl font-display text-4xl font-bold leading-[1.02] tracking-tight sm:text-5xl lg:text-6xl">
-            Funding shouldn&rsquo;t be locked behind a $10,000 paywall.
+            Funding shouldn&rsquo;t be locked behind the cost of a grant writer.
           </h1>
           <div className="mt-6 max-w-2xl space-y-4 text-base leading-relaxed text-teal-50/75">
             <p>
-              Every year, billions of dollars in grant funding go unclaimed — not because small
-              businesses lack great ideas, but because the application process is overwhelming.
-              Hiring a professional grant writer costs $5,000 to $10,000, and tackling it yourself
-              takes 20+ hours of research, formatting, and paperwork. Worst of all, most
-              applications are rejected over avoidable administrative errors or missing files.
+              Grant writing is slow, expensive, and easy to get wrong. Professional help can cost
+              thousands of dollars, and doing it yourself means hours of research, formatting, and
+              paperwork. Administrative mistakes and missing files can sink an otherwise strong
+              application.
             </p>
             <p>
-              We built AutoGrant AI to level the playing field — turning a 20-hour, $10,000 headache
-              into a 5-minute, $0 process.
+              We built AutoGrant AI to make that work faster, more organized, and free to start —
+              without pretending it guarantees an award.
             </p>
           </div>
           <div className="mt-8 flex flex-wrap gap-3">
