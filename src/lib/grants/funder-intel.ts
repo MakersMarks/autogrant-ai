@@ -168,11 +168,12 @@ export function funderQueryVariants(name: string): string[] {
     .split(/\s+/u)
     .filter(Boolean)
     .filter((word) => !/^(the|of|and|for|a|an)$/iu.test(word));
-  const variants = [name];
-  for (const length of [4, 3, 2]) {
+  // "The Awesome Foundation" matches nothing; "Awesome Foundation" matches it.
+  const variants = [name, words.join(" ")];
+  for (const length of [3, 2]) {
     if (words.length > length) variants.push(words.slice(0, length).join(" "));
   }
-  return [...new Set(variants)].slice(0, 4);
+  return [...new Set(variants.filter(Boolean))].slice(0, 4);
 }
 
 /**

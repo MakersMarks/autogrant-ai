@@ -114,9 +114,15 @@ describe("pickBestFunderMatch", () => {
   it("shrinks a long funder name until the search can find the organization", () => {
     const variants = funderQueryVariants("Community Foundation of Greater Des Moines");
     expect(variants[0]).toBe("Community Foundation of Greater Des Moines");
-    expect(variants).toContain("Community Foundation Greater Des");
+    expect(variants).toContain("Community Foundation Greater Des Moines");
+    expect(variants).toContain("Community Foundation Greater");
     expect(variants.length).toBeLessThanOrEqual(4);
     expect(funderQueryVariants("Iowa Community Foundation")).toContain("Iowa Community");
+  });
+
+  it("drops a leading article, which the filing search does not match", () => {
+    expect(funderQueryVariants("The Awesome Foundation")).toContain("Awesome Foundation");
+    expect(funderQueryVariants("The Awesome Foundation")[0]).toBe("The Awesome Foundation");
   });
 
   it("reports the provider status so a block is not mistaken for busy", () => {
