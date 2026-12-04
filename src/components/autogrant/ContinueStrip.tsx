@@ -41,9 +41,8 @@ export function ContinueStrip({ title, status, onOpen }: ContinueStripProps) {
           <p className="truncate font-display text-lg font-bold tracking-tight" title={title}>
             {title}
           </p>
-          <p className="text-xs text-[#a9c8c1]">
-            <span className="font-semibold text-[#fcd34d]">{STATUS_LABELS[status]}</span>{" · "}
-            your drafts and budget stay with this application.
+          <p className="text-xs text-[#cfe3de]">
+            {STATUS_LABELS[status]} · your drafts and budget stay with this application.
           </p>
         </div>
         <button
