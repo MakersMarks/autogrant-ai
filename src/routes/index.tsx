@@ -32,6 +32,9 @@ import { linkedApplicationTitles } from "@/lib/application-links";
 import { recentlyAppliedGrants } from "@/lib/grants/applied";
 import { vaultReuseSummary } from "@/lib/grants/vault-reuse";
 import { applicationToProposal } from "../lib/autopilot";
+import { DEFAULT_WORKSPACE_VIEW, viewLabel, type WorkspaceView } from "@/lib/workspace-views";
+import { WorkspaceRail } from "@/components/autogrant/WorkspaceRail";
+import { NextStepMode } from "@/components/autogrant/NextStepMode";
 import { useServerFn } from "@tanstack/react-start";
 import type { Session } from "@supabase/supabase-js";
 import { calibrateVoice, saveIntake, updateApplicationStatus } from "@/lib/ai/ai.functions";
@@ -193,9 +196,7 @@ function IndexComponent() {
   const [proposals, setProposals] = useState<ProposalDraft[]>([]);
   const deadlineOverview = useDeadlineOverview(proposals, userSession?.user?.id);
   const [statusMessage, setStatusMessage] = useState<string>("");
-  const [cockpitView, setCockpitView] = useState<
-    "Dashboard" | "Profile" | "Grants" | "Budget" | "Vault" | "Tracker" | "Studio" | "Settings"
-  >("Dashboard");
+  const [cockpitView, setCockpitView] = useState<WorkspaceView>(DEFAULT_WORKSPACE_VIEW);
   const [showQuestionnaire, setShowQuestionnaire] = useState(false);
   const [settingsName, setSettingsName] = useState("");
   const [settingsEmail, setSettingsEmail] = useState("");
@@ -670,28 +671,40 @@ function IndexComponent() {
     }
   };
 
+  const writeAutopilotPreference = async (enabled: boolean): Promise<boolean> => {
+    // Signed-out visitors keep the choice for this session, as the header control
+    // used to, instead of being sent to sign in for a display preference.
+    if (!userSession) {
+      setAutopilot(enabled);
+      return true;
+    }
+    const { error } = await supabase
+      .from("profiles")
+      .update({ autopilot: enabled })
+      .eq("id", userSession.user.id);
+    if (error) {
+      setStatusMessage(`Could not save Autopilot: ${error.message}`);
+      return false;
+    }
+    setAutopilot(enabled);
+    return true;
+  };
+
   const enableAutopilot = async () => {
     if (!autopilotGate.allowed) {
       setGateProjectName(intake?.project_name ?? "");
       setShowAutopilotGate(true);
       return;
     }
-    if (!userSession) {
-      setShowAuth(true);
-      return;
-    }
-    const { error } = await supabase
-      .from("profiles")
-      .update({ autopilot: true })
-      .eq("id", userSession.user.id);
-    if (error) {
-      setStatusMessage(`Could not enable Autopilot: ${error.message}`);
-      return;
-    }
-    setAutopilot(true);
+    if (!(await writeAutopilotPreference(true))) return;
     setStatusMessage(
       "Autopilot preference enabled. Applications still require your review and portal submission.",
     );
+  };
+
+  const disableAutopilot = async () => {
+    if (!(await writeAutopilotPreference(false))) return;
+    setStatusMessage("Manual mode: each next step stays your choice.");
   };
 
   const saveGateProjectName = async () => {
@@ -955,7 +968,7 @@ function IndexComponent() {
     }
     if (!intakeComplete) {
       setStatusMessage(
-        "Complete the mission-critical profile fields before opening Proposal Studio.",
+        "Complete the mission-critical profile fields before opening the proposal studio.",
       );
       return;
     }
@@ -969,9 +982,9 @@ function IndexComponent() {
         },
       });
       setSelectedGrant(grant);
-      setStatusMessage(`Proposal Studio opened for ${grant.title}.`);
+      setStatusMessage(`Proposal studio opened for ${grant.title}.`);
     } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : "Could not open Proposal Studio.");
+      setStatusMessage(err instanceof Error ? err.message : "Could not open the proposal studio.");
     } finally {
       setDrafting(false);
     }
@@ -1207,39 +1220,6 @@ function IndexComponent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-lg p-1">
-            <button
-              type="button"
-              aria-pressed={!autopilot}
-              onClick={async () => {
-                if (userSession) {
-                  const { error } = await supabase
-                    .from("profiles")
-                    .update({ autopilot: false })
-                    .eq("id", userSession.user.id);
-                  if (error) {
-                    setStatusMessage(`Could not disable Autopilot: ${error.message}`);
-                    return;
-                  }
-                }
-                setAutopilot(false);
-              }}
-              className={`px-2.5 py-1.5 rounded text-xs font-bold ${!autopilot ? "bg-slate-700 text-white" : "text-slate-400"}`}
-            >
-              Manual
-            </button>
-            <button
-              type="button"
-              aria-pressed={autopilot}
-              onClick={() => void enableAutopilot()}
-              className={`px-2.5 py-1.5 rounded text-xs font-bold ${autopilot ? "bg-emerald-600 text-white" : "text-slate-400"}`}
-            >
-              Auto
-            </button>
-          </div>
-          <span className="hidden text-[10px] text-slate-400 xl:inline">
-            Auto mode is a saved preference; applications are never submitted automatically.
-          </span>
           <select
             value={entityType}
             onChange={(e) => {
@@ -1307,48 +1287,14 @@ function IndexComponent() {
       </div>
 
       <main className="grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-4 items-start">
-        <nav
-          aria-label="Workspace pages"
-          className="operator-rail md:sticky md:top-4 flex md:min-h-[calc(100vh-3rem)] md:flex-col gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 shadow-sm"
-        >
-          {(
-            [
-              ["Dashboard", "Overview & Grants"],
-              ["Profile", "Intake"],
-              ["Grants", "Grants"],
-              ["Budget", "Budget Builder"],
-              ["Vault", "Smart Vault"],
-              ["Tracker", "Proposals"],
-              ["Studio", "Tippie Studio"],
-              ["Settings", "Settings"],
-            ] as const
-          ).map(([view, label]) => (
-            <button
-              key={view}
-              type="button"
-              aria-current={cockpitView === view ? "page" : undefined}
-              onClick={() => {
-                setStatusMessage("");
-                setCockpitView(view);
-              }}
-              className={`shrink-0 md:w-full px-3 py-3 rounded-lg text-left text-xs font-bold transition ${view === "Settings" ? "md:mt-auto" : ""} ${cockpitView === view ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white hover:bg-slate-800"}`}
-            >
-              {label}
-              {view === "Tracker" &&
-                deadlineOverview.outlook.overdue + deadlineOverview.outlook.thisWeek > 0 && (
-                  <span className="ml-2 rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
-                    {deadlineOverview.outlook.overdue + deadlineOverview.outlook.thisWeek}
-                  </span>
-                )}
-            </button>
-          ))}
-          <a
-            href="/discover-profile"
-            className="rounded-lg px-3 py-2 text-left text-xs font-bold text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
-          >
-            Smart Match Quiz
-          </a>
-        </nav>
+        <WorkspaceRail
+          current={cockpitView}
+          deadlineCount={deadlineOverview.outlook.overdue + deadlineOverview.outlook.thisWeek}
+          onSelect={(view) => {
+            setStatusMessage("");
+            setCockpitView(view);
+          }}
+        />
 
         <div className="min-w-0 space-y-4">
           {statusMessage && (
@@ -1361,7 +1307,7 @@ function IndexComponent() {
           )}
 
           <section className={cockpitView === "Dashboard" ? "space-y-4" : "hidden"}>
-            <h2 className="text-lg font-bold">Dashboard</h2>
+            <h2 className="text-lg font-bold">{viewLabel("Dashboard")}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
               <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
                 <p className="text-[11px] font-mono text-slate-400 uppercase">
@@ -1536,7 +1482,7 @@ function IndexComponent() {
 
           <section className={cockpitView === "Profile" ? "space-y-4" : "hidden"}>
             <div>
-              <h2 className="text-lg font-bold">Profile & intake</h2>
+              <h2 className="text-lg font-bold">{viewLabel("Profile")}</h2>
               <p className="text-xs text-slate-400">
                 Update your applicant details; these guide grant matching and AI drafts.
               </p>
@@ -1583,23 +1529,20 @@ function IndexComponent() {
           </section>
 
           <section className={cockpitView === "Grants" ? "space-y-4 min-w-0" : "hidden"}>
+            <div>
+              <h2 className="text-lg font-bold">{viewLabel("Grants")}</h2>
+              <p className="text-xs text-slate-400">
+                Live federal listings and curated state, local, corporate and foundation programs.
+              </p>
+            </div>
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold">Proposal workspace</h2>
-                  <p className="text-xs text-slate-400">
-                    {selectedGrant ? selectedGrant.title : "Choose a grant below to start a draft."}
-                  </p>
-                </div>
-                {selectedGrant && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedGrant(selectedGrant)}
-                    className="px-3 py-2 rounded-lg bg-blue-600 text-xs font-bold"
-                  >
-                    Open editor
-                  </button>
-                )}
+              <div>
+                <h2 className="text-base font-bold">Selected grant</h2>
+                <p className="text-xs text-slate-400">
+                  {selectedGrant
+                    ? selectedGrant.title
+                    : "Choose a grant below to start a proposal."}
+                </p>
               </div>
               <p className="text-[11px] text-slate-500">
                 AI drafting sends your saved profile and any Vault documents you attach to the
@@ -1681,7 +1624,7 @@ function IndexComponent() {
 
           <section className={cockpitView === "Budget" ? "space-y-4" : "hidden"}>
             <div>
-              <h2 className="text-lg font-bold">Budget Builder</h2>
+              <h2 className="text-lg font-bold">{viewLabel("Budget")}</h2>
               <p className="text-xs text-slate-400">
                 Build and review an equipment or operational budget before attaching it to a
                 proposal.
@@ -1701,7 +1644,7 @@ function IndexComponent() {
             <section className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
               <div className="flex justify-between items-center">
                 <div>
-                  <h2 className="text-base font-bold">Evidence Vault</h2>
+                  <h2 className="text-base font-bold">{viewLabel("Vault")}</h2>
                   <p className="text-xs text-slate-400">
                     Upload and categorize supporting documents. Every file is read, checked for
                     business or grant relevance, and saved only after you confirm.
@@ -1810,39 +1753,30 @@ function IndexComponent() {
 
           <section className={cockpitView === "Studio" ? "space-y-4" : "hidden"}>
             <div>
-              <h2 className="text-lg font-bold">Tippie Studio</h2>
+              <h2 className="text-lg font-bold">{viewLabel("Studio")}</h2>
               <p className="text-xs text-slate-500">
                 Prepare, review, export, and hand off proposal materials.
               </p>
             </div>
-            {selectedGrant ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4">
-                <div>
-                  <p className="text-sm font-bold text-slate-900">{selectedGrant.title}</p>
-                  <p className="mt-1 text-xs text-slate-500">{selectedGrant.funder}</p>
-                </div>
-                <Button onClick={() => setSelectedGrant(selectedGrant)}>
-                  Open Proposal Studio
-                </Button>
-              </div>
-            ) : (
-              <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center">
-                <p className="text-sm font-semibold text-slate-800">
-                  Choose a qualifying grant first
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Then return here to generate and review its proposal package.
-                </p>
-                <Button className="mt-4" onClick={() => setCockpitView("Grants")}>
-                  Browse Grants
-                </Button>
-              </div>
-            )}
+            {/* While a grant is selected the proposal editor covers this page, so the
+                only state ever visible here is the one that explains how to start. */}
+            <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center">
+              <p className="text-sm font-semibold text-slate-800">
+                Choose a qualifying grant first
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Starting a proposal opens its editor with the documents, budget and audit for that
+                grant. Track what you started under {viewLabel("Tracker")}.
+              </p>
+              <Button className="mt-4" onClick={() => setCockpitView("Grants")}>
+                {viewLabel("Grants")}
+              </Button>
+            </div>
           </section>
 
           <section className={cockpitView === "Tracker" ? "space-y-4 min-w-0" : "hidden"}>
             <div>
-              <h2 className="text-lg font-bold">Application tracker</h2>
+              <h2 className="text-lg font-bold">{viewLabel("Tracker")}</h2>
               <p className="text-xs text-slate-400">
                 Track drafts and record external submissions; AutoGrant does not submit to funder
                 portals.
@@ -1902,11 +1836,16 @@ function IndexComponent() {
 
           <section className={cockpitView === "Settings" ? "space-y-4" : "hidden"}>
             <div>
-              <h2 className="text-lg font-bold">Settings</h2>
+              <h2 className="text-lg font-bold">{viewLabel("Settings")}</h2>
               <p className="text-xs text-slate-400">
                 Save your display name and the email address to use for future notifications.
               </p>
             </div>
+            <NextStepMode
+              autopilot={autopilot}
+              onEnable={() => void enableAutopilot()}
+              onDisable={() => void disableAutopilot()}
+            />
             <form
               className="max-w-2xl space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-4"
               onSubmit={(event) => {
@@ -2446,7 +2385,7 @@ function IndexComponent() {
       <CopilotDrawer
         isAuthenticated={!!userSession}
         onSignIn={() => setShowAuth(true)}
-        activePage={cockpitView}
+        activePage={viewLabel(cockpitView)}
         activeGrant={selectedGrant ?? undefined}
         initialQuestion={copilotQuestion}
         onUploadFile={(file) => uploadVaultFile(file, { source: "spark" })}

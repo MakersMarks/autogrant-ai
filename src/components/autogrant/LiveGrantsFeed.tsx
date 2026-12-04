@@ -605,6 +605,13 @@ export function LiveGrantsFeed({
     };
   };
 
+  // Says why the single next step is unavailable, next to the control itself.
+  const profileGateHint = !enabled ? (
+    <span className="self-center text-[11px] text-amber-300">
+      Complete your profile to start a proposal.
+    </span>
+  ) : null;
+
   const toggleSave = (grant: LiveGrant | UnifiedGrant) => {
     const willSave = !savedIds.has(grant.id);
     toggleSaved(saveableFromGrant(grant));
@@ -1349,8 +1356,9 @@ export function LiveGrantsFeed({
                     }}
                     className="text-xs h-8"
                   >
-                    {isDirectory ? "Directory Only" : drafting ? "Drafting…" : "Draft Proposal"}
+                    {isDirectory ? "Directory Only" : drafting ? "Opening…" : "Start proposal"}
                   </Button>
+                  {isDirectory ? null : profileGateHint}
                   <button
                     type="button"
                     aria-pressed={savedIds.has(grant.id)}
@@ -1574,8 +1582,9 @@ export function LiveGrantsFeed({
                 )}
                 <div className="flex flex-wrap gap-2">
                   <Button disabled={drafting || !enabled} onClick={() => onDraft(open)}>
-                    {drafting ? "Drafting…" : "Draft Proposal"}
+                    {drafting ? "Opening…" : "Start proposal"}
                   </Button>
+                  {profileGateHint}
                   <Button variant="outline" onClick={runAudit} disabled={auditing}>
                     {auditing ? "Checking fit…" : "Go / No-Go check"}
                   </Button>

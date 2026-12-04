@@ -561,7 +561,7 @@ export function ProposalStudio({
       <div className="bg-card border border-border rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl">
         <div className="flex justify-between items-start border-b border-border p-5 gap-4">
           <div>
-            <h3 className="text-lg font-display font-bold">Proposal Studio</h3>
+            <h3 className="text-lg font-display font-bold">Proposal studio</h3>
             <p className="text-xs text-muted-foreground">
               {grant.title} · {grant.funder}
             </p>
@@ -596,7 +596,7 @@ export function ProposalStudio({
             onClick={() => setView("budget")}
             className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "budget" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
           >
-            Budget Builder
+            Budget
           </button>
           <button
             onClick={() => setView("audit")}
@@ -1089,7 +1089,7 @@ export function ProposalStudio({
                   ],
                   [
                     "Finish every draft",
-                    "Generate and edit the required documents, complete the Budget Builder, and resolve critical Audit findings.",
+                    "Generate and edit the required documents, complete the budget, and resolve critical Audit findings.",
                   ],
                   [
                     "Export or copy the package",

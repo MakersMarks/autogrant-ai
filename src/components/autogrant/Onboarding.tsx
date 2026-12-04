@@ -130,22 +130,6 @@ export function Onboarding({
 
   const qualifierCards = [
     {
-      title: "Demographics & Heritage",
-      subtitle: "Optional. These unlock programs that fund specific founders.",
-      content: (
-        <div className="space-y-2">
-          {DEMOGRAPHIC_CHOICES.map((choice) => (
-            <ChoiceRow
-              key={choice.value}
-              choice={choice}
-              active={isChoiceTagged(p.demographics, choice.value)}
-              onSelect={() => toggleTag(choice.value)}
-            />
-          ))}
-        </div>
-      ),
-    },
-    {
       title: "Location & Geography",
       subtitle:
         "Your city and state decide which state, county and city programs you match, and they anchor the local need and cover page in every draft.",
@@ -318,6 +302,24 @@ export function Onboarding({
             Not saved: the current profile schema has no safe dedicated field for these identifiers.
             Existing profile values are never replaced to approximate this category.
           </p>
+        </div>
+      ),
+    },
+    {
+      // Optional self-identification comes last: it never blocks a required answer.
+      title: "Demographics & Heritage",
+      subtitle:
+        "Optional, and the last card. These unlock programs that fund specific founders; press Continue if none apply.",
+      content: (
+        <div className="space-y-2">
+          {DEMOGRAPHIC_CHOICES.map((choice) => (
+            <ChoiceRow
+              key={choice.value}
+              choice={choice}
+              active={isChoiceTagged(p.demographics, choice.value)}
+              onSelect={() => toggleTag(choice.value)}
+            />
+          ))}
         </div>
       ),
     },

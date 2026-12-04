@@ -582,7 +582,7 @@ export const ApplicationTracker = ({
                   checked={auditReviewed}
                   onChange={(event) => setAuditReviewed(event.target.checked)}
                 />
-                I reviewed the Proposal Studio self-check and resolved critical findings.
+                I reviewed the proposal studio self-check and resolved critical findings.
               </label>
               <label className="flex gap-2 text-xs">
                 <input

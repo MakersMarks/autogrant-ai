@@ -150,7 +150,7 @@ export function BudgetBuilder({
   return (
     <div className="space-y-5 text-slate-100">
       <div>
-        <h4 className="text-base font-bold">Budget Builder</h4>
+        <h4 className="text-base font-bold">Budget</h4>
         <p className="text-sm text-slate-300 mt-1">
           Enter costs from quotes or documented estimates and terms from the official grant notice.
           This worksheet calculates the project total, grant request, and required match; it will

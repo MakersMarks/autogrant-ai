@@ -694,7 +694,7 @@ export const copilotChat = createServerFn({ method: "POST" })
               ? {
                   textTruncatedForChatAt: chatLimit,
                   fullCharacters: page.text.length,
-                  note: "The full document was downloaded, but this chat view is shortened. Run the requirements extractor in Proposal Studio to analyze every page.",
+                  note: "The full document was downloaded, but this chat view is shortened. Run the requirements extractor in the proposal studio to analyze every page.",
                 }
               : {}),
           };

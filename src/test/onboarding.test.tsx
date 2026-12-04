@@ -56,7 +56,6 @@ describe("Priority 5 onboarding qualifier", () => {
     for (let i = 0; i < 3; i += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     }
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(screen.getByRole("button", { name: "Use my current location" }));
 
     await screen.findByText(/Found Jefferson County, Iowa/);
@@ -69,7 +68,6 @@ describe("Priority 5 onboarding qualifier", () => {
     for (let i = 0; i < 3; i += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     }
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     expect(screen.getByLabelText("City")).toHaveValue("Nashville");
     fireEvent.change(screen.getByLabelText("US State"), { target: { value: "IA" } });
@@ -99,7 +97,6 @@ describe("Priority 5 onboarding qualifier", () => {
     for (let i = 0; i < 3; i += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     }
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     await screen.findByText(/Filled in Davenport, Iowa/);
     expect(screen.getByLabelText("City")).toHaveValue("Davenport");
@@ -127,11 +124,17 @@ describe("Priority 5 onboarding qualifier", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(screen.getByText("Card 1 of 6")).toBeInTheDocument();
-    for (let i = 0; i < 5; i += 1) {
+    // Matching depends on where the business is, so location opens the cards and
+    // self-identification is the optional last one.
+    expect(screen.getByText("Location & Geography")).toBeInTheDocument();
+    for (let i = 0; i < 4; i += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
     }
     expect(screen.getByText("Unique Identifiers")).toBeInTheDocument();
     expect(screen.getByText(/Not saved: the current profile schema/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Demographics & Heritage")).toBeInTheDocument();
+    expect(screen.getByText(/Optional, and the last card/)).toBeInTheDocument();
   }, 15_000);
 
   it("offers legal entity types on step 1, not lifecycle stages", () => {

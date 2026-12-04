@@ -425,7 +425,7 @@ describe("Live grants feed effects", () => {
     expect(screen.getByText("What this funder requires")).toBeInTheDocument();
     expect(screen.getByText("Be a for-profit business.")).toBeInTheDocument();
     expect(screen.getByText("No in-app draft until the next cycle opens.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Draft Proposal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start proposal" })).not.toBeInTheDocument();
   });
 
   it("shows exact fixed awards and in-app requirements on an open catalog card", async () => {
@@ -457,6 +457,9 @@ describe("Live grants feed effects", () => {
     expect(screen.queryByText("Up to $2,500")).not.toBeInTheDocument();
     expect(screen.getByText("What they require:")).toBeInTheDocument();
     expect(screen.getByText("Complete the profile.")).toBeInTheDocument();
+    // The card's single next step is starting the proposal, not guessing which of
+    // save / draft / track applies.
+    expect(screen.getByRole("button", { name: "Start proposal" })).toBeEnabled();
     expect(screen.getAllByText(/Match evidence:|Verify before applying:/).length).toBeGreaterThan(
       0,
     );
