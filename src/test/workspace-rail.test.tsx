@@ -48,7 +48,7 @@ describe("WorkspaceRail", () => {
 
 describe("NextStepMode", () => {
   it("says what Autopilot needs and never claims it submits", () => {
-    render(<NextStepMode autopilot={false} onEnable={() => {}} onDisable={() => {}} />);
+    render(<NextStepMode autopilot={false} signedIn onEnable={() => {}} onDisable={() => {}} />);
 
     expect(screen.getByText(/never submits an application/)).toBeInTheDocument();
     expect(screen.getByText(/a project name, a Vault item tagged Photo ID/)).toBeInTheDocument();
@@ -67,7 +67,7 @@ describe("NextStepMode", () => {
   it("calls the handler that matches the mode the applicant picks", () => {
     const onEnable = vi.fn();
     const onDisable = vi.fn();
-    render(<NextStepMode autopilot={true} onEnable={onEnable} onDisable={onDisable} />);
+    render(<NextStepMode autopilot signedIn onEnable={onEnable} onDisable={onDisable} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Manual" }));
     expect(onDisable).toHaveBeenCalledTimes(1);

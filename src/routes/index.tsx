@@ -36,6 +36,7 @@ import { DEFAULT_WORKSPACE_VIEW, viewLabel, type WorkspaceView } from "@/lib/wor
 import { AUTOPILOT_REQUIREMENTS, AUTOPILOT_REQUIREMENTS_SENTENCE } from "@/lib/autopilot-readiness";
 import { WorkspaceRail } from "@/components/autogrant/WorkspaceRail";
 import { NextStepMode } from "@/components/autogrant/NextStepMode";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useServerFn } from "@tanstack/react-start";
 import type { Session } from "@supabase/supabase-js";
 import { calibrateVoice, saveIntake, updateApplicationStatus } from "@/lib/ai/ai.functions";
@@ -691,42 +692,8 @@ function IndexComponent() {
     return true;
   };
 
-  // The gate dialog claims aria-modal, so give it focus on open, keep Tab inside it,
-  // close on Escape, and put focus back on the control that opened it.
   const autopilotGateRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!showAutopilotGate) return;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    autopilotGateRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setShowAutopilotGate(false);
-        return;
-      }
-      if (event.key !== "Tab" || !autopilotGateRef.current) return;
-      const items = Array.from(
-        autopilotGateRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((element) => element.offsetParent !== null);
-      if (items.length === 0) return;
-      const first = items[0]!;
-      const last = items[items.length - 1]!;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      previous?.focus();
-    };
-  }, [showAutopilotGate]);
+  useDialogFocus(autopilotGateRef, showAutopilotGate, () => setShowAutopilotGate(false));
 
   const enableAutopilot = async () => {
     // Turning it on saves the preference to the profile the readiness gate reads,

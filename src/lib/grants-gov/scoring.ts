@@ -1,4 +1,5 @@
 import { coreDocSlots, sectorName, vaultSlotLabel, type UnifiedGrant } from "@/lib/grants";
+import { AUTOPILOT_REQUIREMENTS } from "@/lib/autopilot-readiness";
 import {
   evaluateHonestEligibility,
   demographicRequirementMatches,
@@ -1028,10 +1029,11 @@ export function evaluateAutopilotGate(input: {
   projectName: string;
   evidence: readonly GrantScoringEvidence[];
 }): { allowed: boolean; missing: string[] } {
+  const [projectNameLabel, photoIdLabel, vaultDocumentLabel] = AUTOPILOT_REQUIREMENTS;
   const missing: string[] = [];
-  if (!input.projectName.trim()) missing.push("Project Name");
-  if (!input.evidence.some((doc) => doc.slotKey === "photo_id")) missing.push("Photo ID");
-  if (!input.evidence.length) missing.push("Vault document");
+  if (!input.projectName.trim()) missing.push(projectNameLabel);
+  if (!input.evidence.some((doc) => doc.slotKey === "photo_id")) missing.push(photoIdLabel);
+  if (!input.evidence.length) missing.push(vaultDocumentLabel);
   return { allowed: missing.length === 0, missing };
 }
 

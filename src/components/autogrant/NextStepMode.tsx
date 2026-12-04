@@ -2,7 +2,7 @@ import { AUTOPILOT_REQUIREMENTS_SENTENCE } from "@/lib/autopilot-readiness";
 
 type NextStepModeProps = {
   autopilot: boolean;
-  signedIn?: boolean;
+  signedIn: boolean;
   onEnable: () => void;
   onDisable: () => void;
 };
@@ -11,12 +11,7 @@ type NextStepModeProps = {
  * The Manual/Autopilot preference, which lives in Settings rather than the global
  * header: it only saves a preference and never acts on the applicant's behalf.
  */
-export function NextStepMode({
-  autopilot,
-  signedIn = true,
-  onEnable,
-  onDisable,
-}: NextStepModeProps) {
+export function NextStepMode({ autopilot, signedIn, onEnable, onDisable }: NextStepModeProps) {
   return (
     <section className="max-w-2xl space-y-3 rounded-lg border border-slate-800 bg-slate-900 p-4">
       <div>
