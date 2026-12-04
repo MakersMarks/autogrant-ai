@@ -1281,33 +1281,37 @@ function IndexComponent() {
         </div>
       </header>
 
-      <div
-        className="grid grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-900 p-3 sm:grid-cols-5"
-        aria-label="Funding summary"
-      >
-        <div>
-          <p className="text-[10px] uppercase text-slate-400">Stage</p>
-          <p className="text-xs font-bold">
-            {businessStage === "pre_launch" ? "Pre-Launch" : "Established"}
-          </p>
+      {/* Before a profile exists every figure here is zero, which reads as failure
+          rather than a starting point; the Start here panel owns that state. */}
+      {intakeComplete ? (
+        <div
+          className="grid grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-900 p-3 sm:grid-cols-5"
+          aria-label="Funding summary"
+        >
+          <div>
+            <p className="text-[10px] uppercase text-slate-400">Stage</p>
+            <p className="text-xs font-bold">
+              {businessStage === "pre_launch" ? "Pre-Launch" : "Established"}
+            </p>
+          </div>
+          <div>
+            <p className="text-[10px] uppercase text-slate-400">Funding Goal</p>
+            <p className="text-xs font-bold">${fundingGoal.toLocaleString()}</p>
+          </div>
+          <div>
+            <p className="text-[10px] uppercase text-slate-400">Recorded awarded</p>
+            <p className="text-xs font-bold">${totalAwarded.toLocaleString()}</p>
+          </div>
+          <div>
+            <p className="text-[10px] uppercase text-slate-400">Remaining</p>
+            <p className="text-xs font-bold">${remainingNeeded.toLocaleString()}</p>
+          </div>
+          <div>
+            <p className="text-[10px] uppercase text-slate-400">Progress</p>
+            <p className="text-xs font-bold">{fundingProgress}%</p>
+          </div>
         </div>
-        <div>
-          <p className="text-[10px] uppercase text-slate-400">Funding Goal</p>
-          <p className="text-xs font-bold">${fundingGoal.toLocaleString()}</p>
-        </div>
-        <div>
-          <p className="text-[10px] uppercase text-slate-400">Recorded awarded</p>
-          <p className="text-xs font-bold">${totalAwarded.toLocaleString()}</p>
-        </div>
-        <div>
-          <p className="text-[10px] uppercase text-slate-400">Remaining</p>
-          <p className="text-xs font-bold">${remainingNeeded.toLocaleString()}</p>
-        </div>
-        <div>
-          <p className="text-[10px] uppercase text-slate-400">Progress</p>
-          <p className="text-xs font-bold">{fundingProgress}%</p>
-        </div>
-      </div>
+      ) : null}
 
       <main className="grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-4 items-start">
         <WorkspaceRail
