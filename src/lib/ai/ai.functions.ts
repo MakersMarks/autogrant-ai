@@ -2335,3 +2335,32 @@ export const updateApplicationStatus = createServerFn({ method: "POST" })
       );
     return { status };
   });
+
+/**
+ * Records what the browser actually received when a copilot reply came back
+ * empty. The drawer already logs this in the browser; this copy lands in the
+ * Worker's logs so the transport cause can be found from the server side.
+ * Only response metadata and a short non-JSON preview are accepted, never chat
+ * text, so no applicant content is logged.
+ */
+export const reportCopilotDiagnostic = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        stage: z.enum(["first", "retry"]),
+        valueKind: z.string().max(40),
+        keys: z.array(z.string().max(60)).max(20),
+        status: z.number().int().min(0).max(999).nullable(),
+        contentType: z.string().max(160).nullable(),
+        serialized: z.boolean().nullable(),
+        bytes: z.number().int().min(0).max(5_000_000).nullable(),
+        preview: z.string().max(200),
+        userAgent: z.string().max(300),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    console.error("[stark-empty-reply]", JSON.stringify({ ...data, userId: context.userId }));
+    return { recorded: true };
+  });

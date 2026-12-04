@@ -1363,18 +1363,9 @@ function IndexComponent() {
                   : "Intake questionnaire completed and saved.",
               );
             }}
+            onRequestSupport={() => setShowSupportConsole(true)}
           />
         </div>
-      )}
-
-      {userSession && showQuestionnaire && !showAuth && !showSupportConsole && (
-        <button
-          type="button"
-          onClick={() => setShowSupportConsole(true)}
-          className="fixed bottom-4 right-4 z-[65] rounded-full border border-cyan-700 bg-slate-900/95 px-4 py-2 text-xs font-bold text-cyan-200 shadow-lg hover:bg-cyan-950"
-        >
-          Client support access
-        </button>
       )}
 
       {/* Header & Workspace Bar */}

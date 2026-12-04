@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (serverFn: unknown) => serverFn,
@@ -8,14 +8,20 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/lib/ai/ai.functions", () => ({
   copilotChat: vi.fn(),
   executeCopilotAction: vi.fn(),
+  reportCopilotDiagnostic: vi.fn(),
 }));
 
 import { CopilotDrawer } from "@/components/autogrant/CopilotDrawer";
-import { copilotChat, executeCopilotAction } from "@/lib/ai/ai.functions";
+import { copilotChat, executeCopilotAction, reportCopilotDiagnostic } from "@/lib/ai/ai.functions";
 
 describe("Copilot drawer access", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(reportCopilotDiagnostic).mockResolvedValue({ recorded: true });
+  });
+
+  afterEach(() => {
+    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
   });
 
   it("prompts visitors to sign in before chatting or uploading", () => {
@@ -307,7 +313,65 @@ describe("Copilot drawer access", () => {
 
     await vi.waitFor(() => expect(screen.getByText("Here is your shortlist.")).toBeInTheDocument());
     expect(copilotChat).toHaveBeenCalledTimes(2);
+    expect(reportCopilotDiagnostic).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("dictates spoken words into the composer", async () => {
+    class FakeRecognition {
+      static last: FakeRecognition | null = null;
+      continuous = false;
+      interimResults = false;
+      lang = "";
+      onresult: ((event: unknown) => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      start = vi.fn();
+      stop = vi.fn();
+      abort = vi.fn();
+      constructor() {
+        FakeRecognition.last = this;
+      }
+    }
+    Object.defineProperty(window, "SpeechRecognition", {
+      value: FakeRecognition,
+      configurable: true,
+    });
+    vi.mocked(copilotChat).mockResolvedValue({ reply: "Got it.", action: { type: "none" } });
+    render(
+      <CopilotDrawer
+        isAuthenticated
+        onSignIn={vi.fn()}
+        onUploadFile={vi.fn()}
+        onActionComplete={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    const mic = screen.getByRole("button", { name: "Speak to Stark" });
+    fireEvent.click(mic);
+
+    const recognition = FakeRecognition.last;
+    expect(recognition).not.toBeNull();
+    expect(recognition?.start).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Stop dictation" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await act(async () => {
+      recognition?.onresult?.({
+        resultIndex: 0,
+        results: {
+          length: 1,
+          0: { isFinal: false, 0: { transcript: "find grants in Iowa" } },
+        },
+      });
+    });
+    expect(screen.getByLabelText("Message Stark")).toHaveValue("find grants in Iowa");
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop dictation" }));
+    expect(recognition?.stop).toHaveBeenCalledOnce();
   });
 
   it("explains a missing reply instead of exposing a TypeError and restores the message", async () => {
@@ -331,6 +395,10 @@ describe("Copilot drawer access", () => {
       expect(screen.getByRole("alert")).toHaveTextContent(/didn't come through/i),
     );
     expect(copilotChat).toHaveBeenCalledTimes(2);
+    expect(reportCopilotDiagnostic).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(reportCopilotDiagnostic).mock.calls[0]?.[0]).toMatchObject({
+      data: { stage: "first", valueKind: "undefined" },
+    });
     expect(screen.getByLabelText("Message Stark")).toHaveValue(
       "Find grants I actually qualify for",
     );

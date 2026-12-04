@@ -69,9 +69,11 @@ function ChoiceRow({
 export function Onboarding({
   initial,
   onComplete,
+  onRequestSupport,
 }: {
   initial: ProfileInput;
   onComplete: (p: ProfileInput) => Promise<void>;
+  onRequestSupport?: () => void;
 }) {
   const [step, setStep] = useState(1);
   const [p, setP] = useState<ProfileInput>({
@@ -328,9 +330,20 @@ export function Onboarding({
   return (
     <div className="min-h-screen flex items-center justify-center p-6 bg-background">
       <div className="bg-card border border-border p-8 rounded-2xl max-w-lg w-full space-y-6 shadow-2xl">
-        <div className="flex justify-between text-xs text-muted-foreground border-b border-border pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground border-b border-border pb-3">
           <span className="font-bold text-primary uppercase tracking-wider">Step {step} of 5</span>
-          <span>Setup Wizard</span>
+          <div className="flex items-center gap-2">
+            <span>Setup Wizard</span>
+            {onRequestSupport && (
+              <button
+                type="button"
+                onClick={onRequestSupport}
+                className="whitespace-nowrap rounded-full border border-border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-primary transition hover:bg-primary/10"
+              >
+                Client support access
+              </button>
+            )}
+          </div>
         </div>
         {step === 1 && (
           <div className="space-y-4">

@@ -1,14 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Paperclip, Sparkles, X } from "lucide-react";
+import { ArrowUp, Mic, Paperclip, Sparkles, X } from "lucide-react";
 import { StarkMarkdown } from "@/components/autogrant/StarkMarkdown";
 import { cn } from "@/lib/utils";
-import { copilotChat, executeCopilotAction, type CopilotAction } from "@/lib/ai/ai.functions";
+import {
+  copilotChat,
+  executeCopilotAction,
+  reportCopilotDiagnostic,
+  type CopilotAction,
+} from "@/lib/ai/ai.functions";
 import { VAULT_FILE_ACCEPT, type Grant } from "@/lib/grants";
 import type { VaultUploadResult } from "@/lib/vault-intake";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { withTimeout } from "@/lib/async-timeout";
 import { DEFAULT_WORKSPACE_VIEW, viewLabel } from "@/lib/workspace-views";
+import {
+  createDictationRecognition,
+  dictationErrorMessage,
+  dictationIsSupported,
+  transcriptsFromEvent,
+  type DictationRecognition,
+} from "@/lib/speech-dictation";
 
 type Message = {
   role: "user" | "assistant";
@@ -33,6 +45,37 @@ function readCopilotReply(value: unknown): CopilotReply | null {
   const record = value as Record<string, unknown>;
   if (typeof record["reply"] !== "string" || !record["reply"].trim()) return null;
   return value as CopilotReply;
+}
+
+/** What the transport actually returned, kept so an empty reply can be explained. */
+type CopilotResponseFacts = {
+  status: number | null;
+  contentType: string | null;
+  serialized: boolean | null;
+  bytes: number | null;
+  preview: string;
+};
+
+async function describeCopilotResponse(response: Response): Promise<CopilotResponseFacts> {
+  let bytes: number | null = null;
+  let preview = "";
+  try {
+    const body = await response.clone().text();
+    bytes = body.length;
+    // A non-JSON body is a proxy or error page, not a copilot answer; keep its
+    // opening words as the clue. JSON payloads may hold chat text, so they are
+    // never copied into a log.
+    if (!body.trimStart().startsWith("{")) preview = body.replace(/\s+/gu, " ").slice(0, 160);
+  } catch {
+    // A consumed or locked body still leaves the status and headers to log.
+  }
+  return {
+    status: response.status,
+    contentType: response.headers.get("content-type"),
+    serialized: response.headers.get("x-tss-serialized") === "true",
+    bytes,
+    preview,
+  };
 }
 
 function loadStoredMessages(): Message[] {
@@ -76,6 +119,7 @@ export function CopilotDrawer({
 }) {
   const askCopilot = useServerFn(copilotChat);
   const runAction = useServerFn(executeCopilotAction);
+  const reportDiagnostic = useServerFn(reportCopilotDiagnostic);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() => loadStoredMessages());
   const messagesRef = useRef<Message[]>(messages);
@@ -85,6 +129,12 @@ export function CopilotDrawer({
   const fileInput = useRef<HTMLInputElement>(null);
   const messageInput = useRef<HTMLTextAreaElement>(null);
   const actionLocks = useRef(new Set<number>());
+  const [dictationSupported] = useState(() => dictationIsSupported());
+  const [listening, setListening] = useState(false);
+  const recognition = useRef<DictationRecognition | null>(null);
+  const dictationBase = useRef("");
+  const dictationFinal = useRef("");
+  const lastResponse = useRef<CopilotResponseFacts | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -105,6 +155,16 @@ export function CopilotDrawer({
     setDraft(initialQuestion.text);
     window.requestAnimationFrame(() => messageInput.current?.focus());
   }, [initialQuestion]);
+
+  // Closing the drawer must release the microphone, and so must unmounting.
+  useEffect(() => {
+    if (open) return;
+    recognition.current?.abort();
+    recognition.current = null;
+    setListening(false);
+  }, [open]);
+
+  useEffect(() => () => recognition.current?.abort(), []);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -127,6 +187,52 @@ export function CopilotDrawer({
     }
   }, [isAuthenticated, messages]);
 
+  const stopDictation = () => {
+    recognition.current?.stop();
+    recognition.current = null;
+    setListening(false);
+  };
+
+  const toggleDictation = () => {
+    if (recognition.current) {
+      stopDictation();
+      return;
+    }
+    const next = createDictationRecognition();
+    if (!next) {
+      setError("This browser cannot take dictation. Type your message instead.");
+      return;
+    }
+    setError("");
+    // Keep whatever was already typed and append the spoken words to it.
+    dictationBase.current = draft.trim() ? `${draft.trimEnd()} ` : "";
+    dictationFinal.current = "";
+    next.continuous = true;
+    next.interimResults = true;
+    next.lang = navigator.language || "en-US";
+    next.onresult = (event) => {
+      const { final, interim } = transcriptsFromEvent(event);
+      dictationFinal.current += final;
+      setDraft(`${dictationBase.current}${dictationFinal.current}${interim}`.slice(0, 4000));
+    };
+    next.onerror = (event) => {
+      if (event.error === "aborted") return;
+      setError(dictationErrorMessage(event.error));
+    };
+    next.onend = () => {
+      recognition.current = null;
+      setListening(false);
+    };
+    recognition.current = next;
+    try {
+      next.start();
+      setListening(true);
+    } catch {
+      recognition.current = null;
+      setError("Dictation could not start. Type your message instead.");
+    }
+  };
+
   const send = async (message: string, fromUpload = false) => {
     const text = message.trim();
     if (!text || (busy && !fromUpload)) return;
@@ -134,6 +240,7 @@ export function CopilotDrawer({
       onSignIn();
       return;
     }
+    if (recognition.current) stopDictation();
     setError("");
     setBusy(true);
     // Read from the ref so a batch of Spark attachments sends each review with
@@ -142,43 +249,89 @@ export function CopilotDrawer({
     messagesRef.current = nextMessages;
     setMessages(nextMessages);
     setDraft("");
-    const requestReply = () =>
-      withTimeout(
-        askCopilot({
-          data: {
-            message: text,
-            messages: nextMessages.map(({ role, content }) => ({ role, content })),
-            activePage,
-            ...(activeGrant
-              ? {
-                  activeGrant: {
-                    id: activeGrant.id,
-                    title: activeGrant.title,
-                    funder: activeGrant.funder,
-                    amount: activeGrant.amount,
-                    deadline: activeGrant.deadline,
-                    ...(activeGrant.summaryText ? { summaryText: activeGrant.summaryText } : {}),
-                    ...(activeGrant.prerequisites
-                      ? { prerequisites: activeGrant.prerequisites }
-                      : {}),
-                    ...(activeGrant.portalUrl ? { portalUrl: activeGrant.portalUrl } : {}),
-                    ...(activeGrant.guidelinesUrl
-                      ? { guidelinesUrl: activeGrant.guidelinesUrl }
-                      : {}),
-                    ...(activeGrant.officialUrl ? { officialUrl: activeGrant.officialUrl } : {}),
-                  },
-                }
-              : {}),
-          },
-        }),
-        COPILOT_TIMEOUT_MS,
-        "Stark took too long to answer. Send that again in a moment.",
-      );
+    const requestReply = async () => {
+      const controller = new AbortController();
+      try {
+        const value = await withTimeout(
+          askCopilot({
+            data: {
+              message: text,
+              messages: nextMessages.map(({ role, content }) => ({ role, content })),
+              activePage,
+              ...(activeGrant
+                ? {
+                    activeGrant: {
+                      id: activeGrant.id,
+                      title: activeGrant.title,
+                      funder: activeGrant.funder,
+                      amount: activeGrant.amount,
+                      deadline: activeGrant.deadline,
+                      ...(activeGrant.summaryText ? { summaryText: activeGrant.summaryText } : {}),
+                      ...(activeGrant.prerequisites
+                        ? { prerequisites: activeGrant.prerequisites }
+                        : {}),
+                      ...(activeGrant.portalUrl ? { portalUrl: activeGrant.portalUrl } : {}),
+                      ...(activeGrant.guidelinesUrl
+                        ? { guidelinesUrl: activeGrant.guidelinesUrl }
+                        : {}),
+                      ...(activeGrant.officialUrl ? { officialUrl: activeGrant.officialUrl } : {}),
+                    },
+                  }
+                : {}),
+            },
+            signal: controller.signal,
+            // Record the real HTTP response so an empty answer can be explained
+            // instead of guessed at.
+            fetch: async (input, init) => {
+              const response = await fetch(input, init);
+              lastResponse.current = await describeCopilotResponse(response);
+              return response;
+            },
+          }),
+          COPILOT_TIMEOUT_MS,
+          "Stark took too long to answer. Send that again in a moment.",
+        );
+        return { value, controller };
+      } catch (cause) {
+        // A timed-out or failed request must not keep working in the background.
+        controller.abort();
+        throw cause;
+      }
+    };
+
+    const logEmptyReply = (stage: "first" | "retry", value: unknown) => {
+      const facts = lastResponse.current;
+      const record = {
+        stage,
+        valueKind: value === null ? "null" : typeof value,
+        keys: typeof value === "object" && value !== null ? Object.keys(value).slice(0, 20) : [],
+        status: facts?.status ?? null,
+        contentType: facts?.contentType ?? null,
+        serialized: facts?.serialized ?? null,
+        bytes: facts?.bytes ?? null,
+        preview: facts?.preview ?? "",
+        userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent.slice(0, 250),
+      };
+      // The browser copy is immediate; the server copy lands in the Worker's
+      // logs so the transport cause can be found without the applicant's console.
+      console.error("[stark] empty copilot reply", record);
+      void reportDiagnostic({ data: record }).catch(() => undefined);
+    };
+
     try {
       // One clean retry recovers a response that was cut off in transit instead
       // of showing the applicant a transport error for a request Stark can answer.
-      let reply = readCopilotReply(await requestReply());
-      if (!reply) reply = readCopilotReply(await requestReply());
+      const first = await requestReply();
+      let reply = readCopilotReply(first.value);
+      if (!reply) {
+        logEmptyReply("first", first.value);
+        // Cancel the abandoned attempt before asking again, so nothing is left
+        // running (or streaming) behind the retry.
+        first.controller.abort();
+        const retry = await requestReply();
+        reply = readCopilotReply(retry.value);
+        if (!reply) logEmptyReply("retry", retry.value);
+      }
       if (!reply)
         throw new Error(
           "Stark's reply didn't come through. Send that again — your message is still in the box.",
@@ -556,6 +709,22 @@ export function CopilotDrawer({
                       event.target.value = "";
                     }}
                   />
+                  {dictationSupported && (
+                    <button
+                      type="button"
+                      aria-label={listening ? "Stop dictation" : "Speak to Stark"}
+                      aria-pressed={listening}
+                      onClick={toggleDictation}
+                      className={cn(
+                        "rounded-xl p-2 transition",
+                        listening
+                          ? "bg-destructive/15 text-destructive"
+                          : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                      )}
+                    >
+                      <Mic className="h-4 w-4" />
+                    </button>
+                  )}
                   <textarea
                     ref={messageInput}
                     aria-label="Message Stark"

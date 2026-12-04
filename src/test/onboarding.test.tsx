@@ -174,4 +174,14 @@ describe("Priority 5 onboarding qualifier", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Save failed");
   });
+
+  it("offers client support access inside the wizard instead of over the page", () => {
+    const onRequestSupport = vi.fn();
+    render(
+      <Onboarding initial={initial} onComplete={vi.fn()} onRequestSupport={onRequestSupport} />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Client support access" }));
+    expect(onRequestSupport).toHaveBeenCalledOnce();
+  });
 });

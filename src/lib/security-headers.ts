@@ -7,7 +7,8 @@
 // time in public/_headers; security-headers.test.ts fails if the two drift.
 export const SECURITY_HEADERS: Record<string, string> = {
   "cross-origin-opener-policy": "same-origin",
-  "permissions-policy": "camera=(), geolocation=(), microphone=(), payment=()",
+  // Microphone stays same-origin only: Stark's dictation is the sole user.
+  "permissions-policy": "camera=(), geolocation=(), microphone=(self), payment=()",
   "referrer-policy": "strict-origin-when-cross-origin",
   "strict-transport-security": "max-age=31536000; includeSubDomains",
   "x-content-type-options": "nosniff",
