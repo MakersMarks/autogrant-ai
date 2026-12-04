@@ -72,7 +72,7 @@ export function LandingPage() {
           <div className="relative min-h-[300px] lg:min-h-[600px]">
             <img
               src="/images/landing-team.jpg?v=2"
-              alt="A small team collaborating around a table in a bright office"
+              alt="Colleagues of different ages and backgrounds collaborating around a laptop in a bright office"
               className="h-full w-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#062e2f]/45 via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#062e2f]/55 lg:via-[#062e2f]/10 lg:to-transparent" />
