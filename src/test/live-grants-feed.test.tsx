@@ -27,6 +27,12 @@ vi.mock("@/components/autogrant/SamRegistrationCheck", () => ({
   SamRegistrationCheck: () => null,
 }));
 
+// The 990 panel calls an auth-protected server function; its own behaviour is
+// covered in funder-intel.test.ts, so the feed test only needs it to render.
+vi.mock("@/components/autogrant/FunderIntelPanel", () => ({
+  FunderIntelPanel: () => null,
+}));
+
 vi.mock("@tanstack/react-start", () => ({
   useServerFn:
     (serverFn: (...args: unknown[]) => unknown) =>

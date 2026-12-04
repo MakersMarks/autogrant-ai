@@ -1,4 +1,5 @@
 import { funderResearchLinks } from "@/lib/grants/funder-research";
+import { FunderIntelPanel } from "./FunderIntelPanel";
 
 /**
  * Public-record research shortcuts for a funder. This is the free counterpart to
@@ -41,6 +42,9 @@ export function FunderResearchLinks({
           </li>
         ))}
       </ul>
+      {(funderType ?? "").toLowerCase() !== "government" && (
+        <FunderIntelPanel funderName={funderName} />
+      )}
     </div>
   );
 }
