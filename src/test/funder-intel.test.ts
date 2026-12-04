@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseFunderIntel, pickBestFunderMatch } from "@/lib/grants/funder-intel";
+import { funderQueryVariants, funderUnavailableReason } from "@/lib/grants/funder-intel.functions";
 
 const fordDetail = {
   organization: {
@@ -102,6 +103,19 @@ describe("pickBestFunderMatch", () => {
     expect(pickBestFunderMatch(search, "Community Foundation of Greater Des Moines")?.ein).toBe(
       "333333333",
     );
+  });
+
+  it("shrinks a long funder name until the search can find the organization", () => {
+    const variants = funderQueryVariants("Community Foundation of Greater Des Moines");
+    expect(variants[0]).toBe("Community Foundation of Greater Des Moines");
+    expect(variants).toContain("Community Foundation Greater Des");
+    expect(variants.length).toBeLessThanOrEqual(4);
+    expect(funderQueryVariants("Iowa Community Foundation")).toContain("Iowa Community");
+  });
+
+  it("reports the provider status so a block is not mistaken for busy", () => {
+    expect(funderUnavailableReason(new Error("ProPublica answered 403"))).toContain("403");
+    expect(funderUnavailableReason(new Error("Timeout"))).not.toContain("answered");
   });
 
   it("returns nothing when no organization resembles the funder", () => {
