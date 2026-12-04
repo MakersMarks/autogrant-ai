@@ -17,5 +17,8 @@ export function publicSupabaseDefines(env: Record<string, string | undefined>) {
   return {
     "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(url),
     "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(key),
+    "import.meta.env.VITE_SUPABASE_PROJECT_ID": JSON.stringify(
+      env["VITE_SUPABASE_PROJECT_ID"] || new URL(url).hostname.split(".")[0],
+    ),
   };
 }

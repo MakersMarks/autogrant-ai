@@ -30,6 +30,8 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
+- Agent integrations use SDK-generated TanStack MCP routes, Supabase OAuth client-claim verification, and caller-scoped RLS reads with explicit owner filters; browser-local tools remain in their visible workspace owner and never expose consequential actions.
+- OAuth consent uses a dedicated client-only consent/login flow with canonical same-origin return paths, preserving authorization through password, signup, and social sign-in.
 - Resolve public Supabase build defaults in the Vite configuration, preserving explicit environment overrides as a pair; this keeps publishes working without tracked env files or edits to generated clients.
 - AutoGrant UI lives in `src/components/autogrant/`; `/` renders it client-only (`ssr: false`) because the session is in localStorage.
 - AI calls go through `src/lib/ai/ai.functions.ts` (auth-protected server fns) → `ai.server.ts`, which prefers OpenRouter when `OPENROUTER_API_KEY` is set and falls back to the Lovable AI Gateway. Drafting/OCR defaults to `anthropic/claude-sonnet-5.5`, the copilot to `openai/gpt-5.6-terra` (override with `AI_DRAFT_MODEL` / `AI_COPILOT_MODEL`); never ship provider keys to the browser.

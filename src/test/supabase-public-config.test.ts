@@ -10,7 +10,8 @@ describe("public Supabase build configuration", () => {
     expect(JSON.parse(values["import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY"])).toMatch(
       /^sb_publishable_/,
     );
-    expect(Object.keys(values)).toHaveLength(2);
+    expect(JSON.parse(values["import.meta.env.VITE_SUPABASE_PROJECT_ID"])).toBe("amcuaoihfwtffvyjrbuu");
+    expect(Object.keys(values)).toHaveLength(3);
   });
 
   it("preserves explicitly configured Cloudflare public values", () => {
@@ -41,6 +42,7 @@ describe("public Supabase build configuration", () => {
     ).toEqual([
       "import.meta.env.VITE_SUPABASE_URL",
       "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY",
+      "import.meta.env.VITE_SUPABASE_PROJECT_ID",
     ]);
   });
 });

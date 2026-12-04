@@ -35,10 +35,13 @@ export function AuthScreen({
   initialRecovery = false,
   initialError = "",
   onRecovered,
+  nextPath = "/",
 }: {
   initialRecovery?: boolean;
   initialError?: string;
   onRecovered?: (() => void) | undefined;
+  /** Canonical same-origin return path validated by the login route. */
+  nextPath?: string;
 } = {}) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
@@ -85,8 +88,8 @@ export function AuthScreen({
     setPendingProvider(provider);
     const outcome =
       provider === "google"
-        ? await startGoogleSignIn(window.location.origin)
-        : await startAppleSignIn(window.location.origin);
+        ? await startGoogleSignIn(new URL(nextPath, window.location.origin).href)
+        : await startAppleSignIn(new URL(nextPath, window.location.origin).href);
     setPendingProvider(null);
 
     const label = provider === "google" ? "Google" : "Apple";
@@ -114,7 +117,7 @@ export function AuthScreen({
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo: new URL(nextPath, window.location.origin).href },
         });
         if (error) {
           setError(
@@ -125,10 +128,12 @@ export function AuthScreen({
         } else {
           trackLovableEvent("sign_up_completed");
           if (!data.session) setInfo("Check your email to confirm your account, then log in.");
+          else if (nextPath !== "/") window.location.assign(nextPath);
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) setError(error.message);
+        else if (nextPath !== "/") window.location.assign(nextPath);
       }
     } catch {
       setError("Couldn't reach the sign-in service. Check your connection and try again.");
@@ -147,7 +152,7 @@ export function AuthScreen({
     setBusy(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: window.location.origin,
+        redirectTo: new URL(nextPath, window.location.origin).href,
       });
       if (error) {
         setError(
