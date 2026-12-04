@@ -83,6 +83,7 @@ import { evaluateAutopilotGate } from "@/lib/grants-gov/scoring";
 import { CopilotDrawer } from "@/components/autogrant/CopilotDrawer";
 import { Onboarding, type ProfileInput } from "@/components/autogrant/Onboarding";
 import { US_STATE_OPTIONS } from "@/lib/intake-choices";
+import { AgentConnections } from "@/components/autogrant/AgentConnections";
 import { SupportConsole } from "@/components/autogrant/SupportConsole";
 import { supportAccessReadiness } from "@/lib/support-access.functions";
 import {
@@ -329,29 +330,60 @@ function IndexComponent() {
   }
   useWebMCP({
     name: "read_workspace_view",
-    description: "Read the currently open AutoGrant page; on Vault or Application tracker, include the visible saved item labels. Does not read hidden pages or file contents.",
+    description:
+      "Read the currently open AutoGrant page; on Vault or Application tracker, include the visible saved item labels. Does not read hidden pages or file contents.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     enabled: Boolean(userSession),
-    execute: () => runWebMCPTool("read_workspace_view", () => {
-      if (!userSession) throw new Error("Sign in before reading the workspace.");
-      if (!intake) return "Workspace information is still loading.";
-      const heading = `Current page: ${viewLabel(cockpitView)}.`;
-      if (cockpitView === "Vault") return heading + "\n" + (vaultDocs.length ? vaultDocs.map((doc) => `${doc.id}: ${doc.name}`).join("\n") : "No saved Vault documents.");
-      if (cockpitView === "Tracker") return heading + "\n" + (proposals.length ? proposals.map((proposal) => `${proposal.id}: ${proposal.grantTitle} — ${proposal.status}`).join("\n") : "No saved applications.");
-      return heading;
-    }),
+    execute: () =>
+      runWebMCPTool("read_workspace_view", () => {
+        if (!userSession) throw new Error("Sign in before reading the workspace.");
+        if (!intake) return "Workspace information is still loading.";
+        const heading = `Current page: ${viewLabel(cockpitView)}.`;
+        if (cockpitView === "Vault")
+          return (
+            heading +
+            "\n" +
+            (vaultDocs.length
+              ? vaultDocs.map((doc) => `${doc.id}: ${doc.name}`).join("\n")
+              : "No saved Vault documents.")
+          );
+        if (cockpitView === "Tracker")
+          return (
+            heading +
+            "\n" +
+            (proposals.length
+              ? proposals
+                  .map((proposal) => `${proposal.id}: ${proposal.grantTitle} — ${proposal.status}`)
+                  .join("\n")
+              : "No saved applications.")
+          );
+        return heading;
+      }),
   });
   useWebMCP({
     name: "open_workspace_page",
-    description: "Open an AutoGrant workspace page using the same navigation as the applicant. Does not change saved data.",
-    inputSchema: { type: "object", properties: { page: { type: "string", enum: WORKSPACE_VIEWS.map((item) => item.key), description: "Workspace page to open." } }, required: ["page"], additionalProperties: false },
+    description:
+      "Open an AutoGrant workspace page using the same navigation as the applicant. Does not change saved data.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        page: {
+          type: "string",
+          enum: WORKSPACE_VIEWS.map((item) => item.key),
+          description: "Workspace page to open.",
+        },
+      },
+      required: ["page"],
+      additionalProperties: false,
+    },
     enabled: Boolean(userSession),
-    execute: ({ page }: { page: string }) => runWebMCPTool("open_workspace_page", () => {
-      if (!userSession) throw new Error("Sign in before opening a workspace page.");
-      changeWorkspaceView(page);
-      return "Workspace page opened.";
-    }),
+    execute: ({ page }: { page: string }) =>
+      runWebMCPTool("open_workspace_page", () => {
+        if (!userSession) throw new Error("Sign in before opening a workspace page.");
+        changeWorkspaceView(page);
+        return "Workspace page opened.";
+      }),
   });
   const [showQuestionnaire, setShowQuestionnaire] = useState(false);
   const [settingsName, setSettingsName] = useState("");
@@ -2347,6 +2379,8 @@ function IndexComponent() {
               </Button>
               {!userSession && <p className="text-xs text-amber-600">Sign in to save settings.</p>}
             </form>
+
+            <AgentConnections signedIn={!!userSession} />
 
             <section className="max-w-2xl space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-4">
               <div>
