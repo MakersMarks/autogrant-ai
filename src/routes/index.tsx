@@ -692,7 +692,7 @@ function IndexComponent() {
     return true;
   };
 
-  const autopilotGateRef = useRef<HTMLElement | null>(null);
+  const autopilotGateRef = useRef<HTMLDivElement | null>(null);
   useDialogFocus(autopilotGateRef, showAutopilotGate, () => setShowAutopilotGate(false));
 
   const enableAutopilot = async () => {
