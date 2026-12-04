@@ -6,9 +6,11 @@ import { AuthScreen } from "./autogrant/AuthScreen";
 export function AuthModal({
   onClose,
   recovery = false,
+  initialError = "",
 }: {
   onClose: () => void;
   recovery?: boolean;
+  initialError?: string;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   useDialogFocus(containerRef, true, onClose);
@@ -30,7 +32,7 @@ export function AuthModal({
       >
         Close
       </button>
-      <AuthScreen initialRecovery={recovery} onRecovered={onClose} />
+      <AuthScreen initialRecovery={recovery} initialError={initialError} onRecovered={onClose} />
     </div>
   );
 }

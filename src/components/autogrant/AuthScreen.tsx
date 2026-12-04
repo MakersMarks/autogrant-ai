@@ -33,13 +33,18 @@ const GOOGLE_G = (
 
 export function AuthScreen({
   initialRecovery = false,
+  initialError = "",
   onRecovered,
-}: { initialRecovery?: boolean; onRecovered?: (() => void) | undefined } = {}) {
+}: {
+  initialRecovery?: boolean;
+  initialError?: string;
+  onRecovered?: (() => void) | undefined;
+} = {}) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingProvider, setPendingProvider] = useState<"google" | "apple" | null>(null);

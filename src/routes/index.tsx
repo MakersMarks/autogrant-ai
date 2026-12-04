@@ -5,6 +5,11 @@ import { ApplicationTracker } from "../components/ApplicationTracker";
 import { AuthModal } from "../components/AuthModal";
 import { LandingPage } from "@/components/marketing/LandingPage";
 import { deleteVaultFile } from "@/lib/vault-delete.functions";
+import {
+  authCallbackMessage,
+  clearAuthCallbackFromUrl,
+  parseAuthCallback,
+} from "@/lib/auth/callback";
 import { withTimeout } from "@/lib/async-timeout";
 import { VaultDeleteDialog } from "@/components/autogrant/VaultDeleteDialog";
 import { DeleteAccountPanel } from "@/components/autogrant/DeleteAccountPanel";
@@ -145,8 +150,47 @@ export const Route = createFileRoute("/")({
 function RootGate() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [showAuth, setShowAuth] = useState(false);
+  const [authError, setAuthError] = useState("");
 
   useEffect(() => {
+    let active = true;
+
+    // Supabase normally consumes its own OAuth return, but its errors are easy
+    // to drop: the provider sends the browser back to the site URL with an
+    // `error` parameter and no session, which used to look like the sign-in
+    // button simply doing nothing. Finish the callback explicitly instead.
+    const callback = parseAuthCallback(window.location.search, window.location.hash);
+    if (callback.kind === "error") {
+      setAuthError(authCallbackMessage(callback.code, callback.description));
+      setShowAuth(true);
+      clearAuthCallbackFromUrl();
+    } else if (callback.kind === "session") {
+      void supabase.auth
+        .setSession({
+          access_token: callback.accessToken,
+          refresh_token: callback.refreshToken,
+        })
+        .then(({ error }) => {
+          clearAuthCallbackFromUrl();
+          if (error && active) {
+            setAuthError(authCallbackMessage("", error.message));
+            setShowAuth(true);
+          }
+        })
+        .catch(() => clearAuthCallbackFromUrl());
+    } else if (callback.kind === "code") {
+      void supabase.auth
+        .exchangeCodeForSession(callback.code)
+        .then(({ error }) => {
+          clearAuthCallbackFromUrl();
+          if (error && active) {
+            setAuthError(authCallbackMessage("", error.message));
+            setShowAuth(true);
+          }
+        })
+        .catch(() => clearAuthCallbackFromUrl());
+    }
+
     if (new URLSearchParams(window.location.search).get("signin") === "1") {
       setShowAuth(true);
     }
@@ -157,9 +201,15 @@ function RootGate() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, current) => {
       setSession(current);
-      if (current) setShowAuth(false);
+      if (current) {
+        setShowAuth(false);
+        setAuthError("");
+      }
     });
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -170,15 +220,35 @@ function RootGate() {
     // Server render and first client render are the marketing page so signed-out
     // visitors get real HTML; the session check then swaps in the workspace for
     // users who are signed in.
-    return <LandingPage onStart={() => setShowAuth(true)} />;
+    return (
+      <LandingPage
+        onStart={() => {
+          setAuthError("");
+          setShowAuth(true);
+        }}
+      />
+    );
   }
 
   if (session) return <IndexComponent />;
 
   return (
     <>
-      <LandingPage onStart={() => setShowAuth(true)} />
-      {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
+      <LandingPage
+        onStart={() => {
+          setAuthError("");
+          setShowAuth(true);
+        }}
+      />
+      {showAuth && (
+        <AuthModal
+          initialError={authError}
+          onClose={() => {
+            setShowAuth(false);
+            setAuthError("");
+          }}
+        />
+      )}
     </>
   );
 }
