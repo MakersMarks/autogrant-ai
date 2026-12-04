@@ -129,7 +129,7 @@ describe("support draft idempotency", () => {
   it("reports a real insert failure", async () => {
     const admin = makeDraftAdmin({ insertError: "database unavailable" });
     await expect(saveSupportDraft(admin, "owner-id", draft)).rejects.toThrow(
-      "Tracker draft could not be added",
+      "Application tracker draft could not be added",
     );
   });
 });

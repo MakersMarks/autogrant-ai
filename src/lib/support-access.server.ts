@@ -82,7 +82,7 @@ export async function saveSupportDraft(
   if (error) {
     const { data: insertedByRetry } = await findExisting();
     if (insertedByRetry) return;
-    throw new Error(`Tracker draft could not be added: ${error.message}`);
+    throw new Error(`Application tracker draft could not be added: ${error.message}`);
   }
 }
 

@@ -56,6 +56,14 @@ describe("NextStepMode", () => {
     expect(screen.getByText("Manual mode is on.")).toBeInTheDocument();
   });
 
+  it("tells a signed-out visitor the preference needs a profile", () => {
+    render(
+      <NextStepMode autopilot={false} signedIn={false} onEnable={() => {}} onDisable={() => {}} />,
+    );
+
+    expect(screen.getByText(/Sign in to turn Autopilot on/)).toBeInTheDocument();
+  });
+
   it("calls the handler that matches the mode the applicant picks", () => {
     const onEnable = vi.fn();
     const onDisable = vi.fn();

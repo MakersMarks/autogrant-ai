@@ -267,7 +267,7 @@ export const deleteSupportApplication = createServerFn({ method: "POST" })
       .eq("user_id", grant.ownerId)
       .select("id")
       .maybeSingle();
-    if (error) throw new Error(`Tracker draft could not be removed: ${error.message}`);
+    if (error) throw new Error(`Application tracker draft could not be removed: ${error.message}`);
     if (!deleted) throw new Error("That application is not part of this client account.");
 
     return loadSupportAccount(admin, grant.ownerId, grant.ownerEmail);

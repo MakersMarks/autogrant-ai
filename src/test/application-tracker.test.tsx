@@ -55,6 +55,14 @@ describe("ApplicationTracker", () => {
     expect(screen.getByText("No tasks yet.")).toBeTruthy();
   });
 
+  it("leaves the page title to the workspace heading", () => {
+    render(<ApplicationTracker proposals={[proposal]} />);
+
+    // The workspace renders "Application tracker" as the page heading; a second
+    // title here is what made the page read as two different places.
+    expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
+  });
+
   it("surfaces a recorded submission confirmation in the list", () => {
     render(
       <ApplicationTracker

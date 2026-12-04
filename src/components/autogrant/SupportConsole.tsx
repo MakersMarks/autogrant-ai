@@ -284,7 +284,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
           ]),
         ),
       );
-      setNotice("Tracker record removed. Vault documents were not read or changed.");
+      setNotice("Application tracker record removed. Vault documents were not read or changed.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The tracker record could not be removed.");
     } finally {

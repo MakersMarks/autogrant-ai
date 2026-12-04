@@ -636,7 +636,7 @@ export function LiveGrantsFeed({
           href="/discover-profile"
           className="inline-flex text-xs font-semibold text-emerald-300 underline underline-offset-2"
         >
-          Improve matches with Smart Match
+          Improve matches with the smart match quiz
         </a>
         <p className="text-[11px] text-slate-400">
           Federal opportunities come from Grants.gov, and SBIR/STTR solicitations from SBIR.gov when
@@ -1381,7 +1381,7 @@ export function LiveGrantsFeed({
                     aria-label={`Hide ${grant.title} — applied elsewhere`}
                     title="Hide from matches. This does not create a tracker record."
                     onClick={() => hideMatch(grant, "already_applied")}
-                    className="h-8 rounded-lg border border-slate-700 px-2.5 text-xs text-slate-300 hover:border-slate-500"
+                    className="h-8 px-2 text-xs text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline"
                   >
                     Applied elsewhere
                   </button>
@@ -1389,7 +1389,7 @@ export function LiveGrantsFeed({
                     type="button"
                     aria-label={`Hide ${grant.title} — not a fit`}
                     onClick={() => hideMatch(grant, "not_a_fit")}
-                    className="h-8 rounded-lg border border-slate-700 px-2.5 text-xs text-slate-300 hover:border-slate-500"
+                    className="h-8 px-2 text-xs text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline"
                   >
                     Not a fit
                   </button>

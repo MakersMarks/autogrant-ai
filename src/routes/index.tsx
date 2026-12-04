@@ -1,5 +1,5 @@
 // src/routes/index.tsx
-import React, { useCallback, useState, useEffect, useMemo } from "react";
+import React, { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ApplicationTracker } from "../components/ApplicationTracker";
 import { AuthModal } from "../components/AuthModal";
@@ -33,6 +33,7 @@ import { recentlyAppliedGrants } from "@/lib/grants/applied";
 import { vaultReuseSummary } from "@/lib/grants/vault-reuse";
 import { applicationToProposal } from "../lib/autopilot";
 import { DEFAULT_WORKSPACE_VIEW, viewLabel, type WorkspaceView } from "@/lib/workspace-views";
+import { AUTOPILOT_REQUIREMENTS, AUTOPILOT_REQUIREMENTS_SENTENCE } from "@/lib/autopilot-readiness";
 import { WorkspaceRail } from "@/components/autogrant/WorkspaceRail";
 import { NextStepMode } from "@/components/autogrant/NextStepMode";
 import { useServerFn } from "@tanstack/react-start";
@@ -672,8 +673,8 @@ function IndexComponent() {
   };
 
   const writeAutopilotPreference = async (enabled: boolean): Promise<boolean> => {
-    // Signed-out visitors keep the choice for this session, as the header control
-    // used to, instead of being sent to sign in for a display preference.
+    // Only turning it off can happen signed out (turning it on asks for sign-in),
+    // so this keeps the control in step without pretending anything was saved.
     if (!userSession) {
       setAutopilot(enabled);
       return true;
@@ -690,13 +691,50 @@ function IndexComponent() {
     return true;
   };
 
+  // The gate dialog claims aria-modal, so give it focus on open, keep Tab inside it,
+  // close on Escape, and put focus back on the control that opened it.
+  const autopilotGateRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!showAutopilotGate) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    autopilotGateRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setShowAutopilotGate(false);
+        return;
+      }
+      if (event.key !== "Tab" || !autopilotGateRef.current) return;
+      const items = Array.from(
+        autopilotGateRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.offsetParent !== null);
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      previous?.focus();
+    };
+  }, [showAutopilotGate]);
+
   const enableAutopilot = async () => {
-    // Signed-out visitors keep the preference for this session. The readiness gate
-    // saves to a profile, so opening it for a visitor who is not signed in is a dead
-    // end where every action is disabled.
+    // Turning it on saves the preference to the profile the readiness gate reads,
+    // so a signed-out visitor is asked to sign in rather than shown a dialog whose
+    // every action is disabled.
     if (!userSession) {
-      await writeAutopilotPreference(true);
-      setStatusMessage("Autopilot preference is on for this session; sign in to keep it.");
+      setStatusMessage("Sign in to turn Autopilot on; the preference is saved to your profile.");
+      setShowAuth(true);
       return;
     }
     if (!autopilotGate.allowed) {
@@ -1034,15 +1072,19 @@ function IndexComponent() {
           aria-modal="true"
           aria-labelledby="autopilot-gate-title"
         >
-          <section className="w-full max-w-lg space-y-4 rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-xl">
+          <section
+            ref={autopilotGateRef}
+            tabIndex={-1}
+            className="w-full max-w-lg space-y-4 rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-xl"
+          >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="autopilot-gate-title" className="text-lg font-bold">
                   Autopilot readiness
                 </h2>
                 <p className="mt-1 text-xs text-slate-400">
-                  Autopilot needs a project name, a Vault item tagged Photo ID, and at least one
-                  Vault document. Add the missing items here, then turn it on.
+                  Autopilot needs {AUTOPILOT_REQUIREMENTS_SENTENCE}. Add the missing items here,
+                  then turn it on.
                 </p>
               </div>
               <button
@@ -1055,7 +1097,7 @@ function IndexComponent() {
               </button>
             </div>
             <ul className="space-y-1 text-xs">
-              {["Project Name", "Photo ID", "Vault document"].map((item) => {
+              {AUTOPILOT_REQUIREMENTS.map((item) => {
                 const missing = autopilotGate.missing.includes(item);
                 return (
                   <li key={item} className={missing ? "text-amber-300" : "text-emerald-300"}>
@@ -1852,6 +1894,7 @@ function IndexComponent() {
             </div>
             <NextStepMode
               autopilot={autopilot}
+              signedIn={!!userSession}
               onEnable={() => void enableAutopilot()}
               onDisable={() => void disableAutopilot()}
             />
