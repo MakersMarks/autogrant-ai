@@ -8,6 +8,8 @@
  * filing itself rather than in this summary.
  */
 
+export const PROPUBLICA_API = "https://projects.propublica.org/nonprofits/api/v2";
+
 export type FunderFiling = {
   year: number;
   formType: string;
@@ -29,6 +31,11 @@ export type FunderIntel = {
   /** What this record cannot tell the applicant. Shown with the numbers. */
   note: string;
 };
+
+export type FunderIntelLookup =
+  | { status: "ok"; intel: FunderIntel }
+  | { status: "none"; reason: string }
+  | { status: "unavailable"; reason: string };
 
 const FORM_LABELS: Record<number, string> = {
   0: "Form 990",
@@ -135,6 +142,49 @@ export function parseFunderIntel(payload: unknown): FunderIntel | null {
       ? "An IRS filing is a historical return: it shows what this funder held and paid out in that year, not what it is accepting today. The recipients it funded are listed inside the filing itself."
       : "ProPublica has no financial filing indexed for this organization yet, so there is nothing to summarize. The official page remains the source of truth.",
   };
+}
+
+/**
+ * ProPublica answers JSON directly, but the reader relay wraps the same bytes in
+ * a short Markdown envelope ("Title:", "URL Source:", "Markdown Content:").
+ */
+export function parseFunderPayload(text: string): unknown {
+  const trimmed = text.trim();
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) return JSON.parse(trimmed);
+  const start = trimmed.indexOf("{");
+  const end = trimmed.lastIndexOf("}");
+  if (start === -1 || end <= start) throw new Error("No JSON payload in the response");
+  return JSON.parse(trimmed.slice(start, end + 1));
+}
+
+/**
+ * ProPublica's search is word-based and returns nothing for a long, exact name,
+ * while a shorter phrase finds the organization. Try the full name first, then
+ * progressively less specific versions of it.
+ */
+export function funderQueryVariants(name: string): string[] {
+  const words = name
+    .replace(/[^\p{L}\p{N}\s&'-]/gu, " ")
+    .split(/\s+/u)
+    .filter(Boolean)
+    .filter((word) => !/^(the|of|and|for|a|an)$/iu.test(word));
+  const variants = [name];
+  for (const length of [4, 3, 2]) {
+    if (words.length > length) variants.push(words.slice(0, length).join(" "));
+  }
+  return [...new Set(variants)].slice(0, 4);
+}
+
+/**
+ * A plain sentence for a failed lookup. The provider's HTTP status is included
+ * because it is the difference between "busy" and "blocked", and neither the
+ * applicant nor support can tell those apart from a generic message.
+ */
+export function funderUnavailableReason(error: unknown): string {
+  const status = /answered (\d{3})/u.exec(error instanceof Error ? error.message : "")?.[1];
+  return status
+    ? `Public filing data is unavailable right now (the filing source answered ${status}). The ProPublica link below still opens the filings directly.`
+    : "Public filing data is unavailable right now. The ProPublica link below still opens the filings directly.";
 }
 
 /** Rank search hits so an exact name beats a longer organization that contains it. */

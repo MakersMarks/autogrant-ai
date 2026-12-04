@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { lookupFunderIntel, type FunderIntelResult } from "@/lib/grants/funder-intel.functions";
+import { fetchFunderIntelInBrowser } from "@/lib/grants/funder-intel.browser";
 
 const money = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -21,7 +22,18 @@ export function FunderIntelPanel({ funderName }: { funderName: string }) {
   async function load() {
     setLoading(true);
     try {
-      setResult(await lookup({ data: { name: funderName } }));
+      // The server path is tried first; when it cannot reach the filing source
+      // the browser asks a reader relay for the same public record.
+      try {
+        const server = await lookup({ data: { name: funderName } });
+        if (server.status !== "unavailable") {
+          setResult(server);
+          return;
+        }
+      } catch {
+        // fall through to the browser path
+      }
+      setResult(await fetchFunderIntelInBrowser(funderName));
     } catch {
       setResult({
         status: "unavailable",

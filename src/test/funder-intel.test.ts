@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { parseFunderIntel, pickBestFunderMatch } from "@/lib/grants/funder-intel";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   funderQueryVariants,
   funderUnavailableReason,
+  parseFunderIntel,
   parseFunderPayload,
-} from "@/lib/grants/funder-intel.functions";
+  pickBestFunderMatch,
+} from "@/lib/grants/funder-intel";
+import { fetchFunderIntelInBrowser } from "@/lib/grants/funder-intel.browser";
 
 const fordDetail = {
   organization: {
@@ -134,5 +136,39 @@ describe("pickBestFunderMatch", () => {
     expect(pickBestFunderMatch(search, "Acme Industrial Supply LLC")).toBeNull();
     expect(pickBestFunderMatch({ organizations: [] }, "Anything")).toBeNull();
     expect(pickBestFunderMatch(null, "Anything")).toBeNull();
+  });
+});
+
+describe("fetchFunderIntelInBrowser", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reads the relayed search and detail into the same summary", async () => {
+    const envelope = (payload: unknown) =>
+      `Title: \n\nURL Source: https://projects.propublica.org/x\n\nMarkdown Content:\n${JSON.stringify(payload)}`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const body = url.includes("search.json")
+          ? envelope({ organizations: [{ ein: 131684331, name: "Ford Foundation" }] })
+          : envelope(fordDetail);
+        return new Response(body, { status: 200 });
+      }),
+    );
+
+    const result = await fetchFunderIntelInBrowser("Ford Foundation");
+    expect(result.status).toBe("ok");
+    if (result.status !== "ok") return;
+    expect(result.intel.ein).toBe("131684331");
+    expect(result.intel.latest?.year).toBe(2024);
+  });
+
+  it("says the source refused when the relay does too", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("blocked", { status: 403 })),
+    );
+    const result = await fetchFunderIntelInBrowser("Cedar Valley Widget Fund");
+    expect(result.status).toBe("unavailable");
+    if (result.status === "unavailable") expect(result.reason).toContain("403");
   });
 });
