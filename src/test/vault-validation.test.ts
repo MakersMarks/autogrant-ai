@@ -110,6 +110,10 @@ describe("vault upload rules", () => {
     expect(validateVaultFile({ name: "a.pdf", type: PDF, size: 15 * 1024 * 1024 + 1 })).toMatch(
       /15MB/,
     ));
+  it("rejects an empty file instead of storing an unreadable document", () => {
+    expect(validateVaultFile({ name: "CP_575_G.pdf", type: PDF, size: 0 })).toMatch(/empty/i);
+    expect(validateUpload({ name: "CP_575_G.pdf", type: PDF, size: 0 } as File).valid).toBe(false);
+  });
 });
 import { validateVaultFile as validateUpload } from "@/lib/vault";
 describe("main vault uploader", () => {
