@@ -11,6 +11,13 @@ const DEFAULT_COPILOT_MODEL = "openai/gpt-5.6-terra";
 // credential check fails when it is missing.
 const LOVABLE_MODEL = "google/gemini-3.8-flash";
 
+// This deployment runs on an OpenRouter account without purchased credits, so
+// the paid models answer 402 on every request. OpenRouter's `:free` catalogue
+// speaks the same API at no cost with a daily cap, so drafting falls back to one
+// of those before it gives up. Override with AI_FREE_MODEL; "" disables it.
+const DEFAULT_FREE_MODEL = "google/gemma-4-31b-it:free";
+const FREE_MODEL = process.env["AI_FREE_MODEL"]?.trim() ?? DEFAULT_FREE_MODEL;
+
 type AiTask = "draft" | "copilot";
 
 // OpenRouter is preferred because one key reaches the strongest models for each
@@ -24,6 +31,9 @@ function resolveAiProvider(task: AiTask) {
     return {
       provider: createOpenRouterProvider(openRouterKey),
       model: modelOverride || (task === "draft" ? DEFAULT_DRAFT_MODEL : DEFAULT_COPILOT_MODEL),
+      // Lovable's gateway catalogue has no free tier, so only OpenRouter gets a
+      // fallback model.
+      freeModel: FREE_MODEL || null,
     };
   }
   const lovableKey = process.env["LOVABLE_API_KEY"]?.trim();
@@ -33,6 +43,7 @@ function resolveAiProvider(task: AiTask) {
         baseURL: "https://ai.gateway.lovable.dev",
       }),
       model: modelOverride || LOVABLE_MODEL,
+      freeModel: null,
     };
   }
   throw new Error("AI is not configured yet.");
@@ -86,6 +97,15 @@ function providerFacts(error: APICallError): { detail: string | null; limitSourc
   }
 }
 
+/** True when the paid model refused for billing or quota reasons, so the free model is worth trying. */
+function shouldFallBackToFree(error: unknown): boolean {
+  if (!APICallError.isInstance(error)) return false;
+  if (error.statusCode === 402) return true;
+  if (error.statusCode !== 429) return false;
+  const detail = providerFacts(error).detail ?? "";
+  return /free-models-per-day|insufficient credits|free model/iu.test(detail);
+}
+
 /**
  * One human sentence for an AI failure, plus whether the provider told us to
  * stop calling it (a rejected account or an empty balance), which the caller
@@ -101,14 +121,26 @@ export function describeAiFailure(error: unknown): { message: string; pause: boo
     };
   }
   if (status === 402) {
-    const keyLimit =
-      APICallError.isInstance(error) && providerFacts(error).limitSource === "key_limit";
     return {
-      message: keyLimit
-        ? "The AI key has hit its spend limit. Raise the key's limit or add credits, then try again in a minute."
-        : "The AI account is out of credits or over its spend limit. Add credits, then try again in a minute.",
+      // Reached when there is no free fallback, or when the free model also
+      // refused. The applicant cannot add credit, so do not instruct them to.
+      message:
+        "AI drafting is paused: the AI account has no credit and the free fallback could not answer. Nothing was charged, and saved data is unaffected.",
       pause: true,
     };
+  }
+  if (status === 429) {
+    if (APICallError.isInstance(error)) {
+      const detail = providerFacts(error).detail ?? "";
+      if (/free-models-per-day|free model/iu.test(detail)) {
+        return {
+          message:
+            "AI drafting has reached today's free-model limit. It resets at midnight UTC and nothing was charged in the meantime.",
+          pause: true,
+        };
+      }
+    }
+    return { message: "AI is busy right now. Wait a minute and try again.", pause: false };
   }
   if (status === 403) {
     // 403 covers key permissions, guardrails, moderation and budget limits. A
@@ -143,9 +175,6 @@ export function describeAiFailure(error: unknown): { message: string; pause: boo
       message: "The AI provider took too long to answer. Try again in a moment.",
       pause: false,
     };
-  }
-  if (status === 429) {
-    return { message: "AI is busy right now. Wait a minute and try again.", pause: false };
   }
   if (typeof status === "number" && status >= 500) {
     return {
@@ -202,8 +231,12 @@ async function failAiRequest(failure: unknown, model: string): Promise<never> {
   throw new Error(message);
 }
 
-/** The circuit-breaker read, kept in one place for both AI calls. */
-async function assertAiNotPaused(model: string): Promise<void> {
+/**
+ * The circuit-breaker read, kept in one place for both AI calls. Returns the
+ * stored reason while a pause is active, so a caller can fall back instead of
+ * failing outright.
+ */
+async function pausedReason(model: string): Promise<string | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: blocked, error } = await supabaseAdmin
     .from("ai_gateway_state")
@@ -211,7 +244,39 @@ async function assertAiNotPaused(model: string): Promise<void> {
     .eq("model_id", model)
     .maybeSingle();
   if (error) throw new Error("AI access status could not be checked.");
-  if (blocked && aiPauseIsActive(blocked)) throw new Error(blocked.reason);
+  return blocked && aiPauseIsActive(blocked) ? String(blocked.reason) : null;
+}
+
+type AiProvider = ReturnType<typeof resolveAiProvider>["provider"];
+
+/**
+ * Run one request against the configured model, then against the free fallback
+ * when the configured model refuses for billing or quota reasons. A 402 from the
+ * paid model is not something an applicant can fix, so it must not end the
+ * request while a zero-cost model can still answer.
+ */
+async function runWithFreeFallback(
+  task: AiTask,
+  run: (provider: AiProvider, model: string) => Promise<string>,
+): Promise<string> {
+  const { provider, model, freeModel } = resolveAiProvider(task);
+  const primaryPaused = await pausedReason(model);
+  if (!primaryPaused) {
+    try {
+      return await run(provider, model);
+    } catch (error) {
+      if (!freeModel || !shouldFallBackToFree(error)) await failAiRequest(error, model);
+    }
+  }
+  if (!freeModel) throw new Error(primaryPaused ?? "AI is unavailable right now.");
+  const freePaused = await pausedReason(freeModel);
+  if (freePaused) throw new Error(freePaused);
+  try {
+    return await run(provider, freeModel);
+  } catch (error) {
+    await failAiRequest(error, freeModel);
+  }
+  throw new Error("AI is unavailable right now.");
 }
 
 export async function generateWithGemini(
@@ -219,37 +284,38 @@ export async function generateWithGemini(
   prompt: string,
   image?: { data: Uint8Array; mediaType: string },
 ): Promise<string> {
-  const { provider, model } = resolveAiProvider("draft");
-  await assertAiNotPaused(model);
-  let failure: unknown;
-  const result = streamText({
-    model: provider.chatModel(model),
-    system,
-    ...(image
-      ? {
-          messages: [
-            {
-              role: "user" as const,
-              content: [
-                { type: "text" as const, text: prompt },
-                { type: "image" as const, image: image.data, mediaType: image.mediaType },
-              ],
-            },
-          ],
-        }
-      : { prompt }),
-    maxRetries: 0,
-    onError: ({ error }) => {
-      failure = error;
-    },
+  const text = await runWithFreeFallback("draft", async (provider, model) => {
+    let failure: unknown;
+    const result = streamText({
+      model: provider.chatModel(model),
+      system,
+      ...(image
+        ? {
+            messages: [
+              {
+                role: "user" as const,
+                content: [
+                  { type: "text" as const, text: prompt },
+                  { type: "image" as const, image: image.data, mediaType: image.mediaType },
+                ],
+              },
+            ],
+          }
+        : { prompt }),
+      maxRetries: 0,
+      onError: ({ error }) => {
+        failure = error;
+      },
+    });
+    let output = "";
+    try {
+      output = await result.text;
+    } catch (e) {
+      failure ??= e;
+    }
+    if (failure) throw failure;
+    return output;
   });
-  let text = "";
-  try {
-    text = await result.text;
-  } catch (e) {
-    failure ??= e;
-  }
-  if (failure) await failAiRequest(failure, model);
   if (!text.trim()) throw new Error("The AI returned an empty response.");
   return text.trim();
 }
@@ -259,28 +325,28 @@ export async function generateCopilotWithTools(
   messages: Array<{ role: "user" | "assistant"; content: string }>,
   tools: ToolSet,
 ): Promise<string> {
-  const { provider, model } = resolveAiProvider("copilot");
-  await assertAiNotPaused(model);
-
-  let failure: unknown;
-  const result = streamText({
-    model: provider.chatModel(model),
-    system,
-    messages,
-    tools,
-    stopWhen: stepCountIs(5),
-    maxRetries: 0,
-    onError: ({ error }) => {
-      failure = error;
-    },
+  const text = await runWithFreeFallback("copilot", async (provider, model) => {
+    let failure: unknown;
+    const result = streamText({
+      model: provider.chatModel(model),
+      system,
+      messages,
+      tools,
+      stopWhen: stepCountIs(5),
+      maxRetries: 0,
+      onError: ({ error }) => {
+        failure = error;
+      },
+    });
+    let output = "";
+    try {
+      output = await result.text;
+    } catch (error) {
+      failure ??= error;
+    }
+    if (failure) throw failure;
+    return output;
   });
-  let text = "";
-  try {
-    text = await result.text;
-  } catch (error) {
-    failure ??= error;
-  }
-  if (failure) await failAiRequest(failure, model);
   if (!text.trim()) throw new Error("The AI returned an empty response.");
   return text.trim();
 }

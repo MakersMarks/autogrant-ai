@@ -4,7 +4,7 @@
 # appends its own /assets/* cache rule to this file, so caching is not repeated.
 /*
   cross-origin-opener-policy: same-origin
-  permissions-policy: camera=(), geolocation=(), microphone=(self), payment=()
+  permissions-policy: camera=(), geolocation=(self), microphone=(self), payment=()
   referrer-policy: strict-origin-when-cross-origin
   strict-transport-security: max-age=31536000; includeSubDomains
   x-content-type-options: nosniff

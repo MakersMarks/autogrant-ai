@@ -22,6 +22,13 @@ const initial: ProfileInput = {
   funding_purpose: "",
 };
 
+// The wizard must not certify a profile without a stage and a capital need, so
+// tests that exercise the later guards start from an answered profile.
+const answeredStageAndNeed: Pick<ProfileInput, "lifecycle_stage" | "funding_purpose"> = {
+  lifecycle_stage: "Established Business (1+ Years)",
+  funding_purpose: "Equipment & Machinery",
+};
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -152,9 +159,26 @@ describe("Priority 5 onboarding qualifier", () => {
     );
   });
 
+  it("requires a business stage and a capital need before saving the profile", async () => {
+    const onComplete = vi.fn();
+    render(<Onboarding initial={initial} onComplete={onComplete} />);
+    for (let i = 0; i < 4; i += 1) {
+      fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Launch Web Platform" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Pick a business stage");
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
   it("requires a city and state before saving the profile", async () => {
     const onComplete = vi.fn();
-    render(<Onboarding initial={{ ...initial, location: "TN" }} onComplete={onComplete} />);
+    render(
+      <Onboarding
+        initial={{ ...initial, location: "TN", ...answeredStageAndNeed }}
+        onComplete={onComplete}
+      />,
+    );
     for (let i = 0; i < 4; i += 1) {
       fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
     }
@@ -166,7 +190,9 @@ describe("Priority 5 onboarding qualifier", () => {
 
   it("submits an error without falsely completing and reports save failures", async () => {
     const onComplete = vi.fn().mockRejectedValue(new Error("Save failed"));
-    render(<Onboarding initial={initial} onComplete={onComplete} />);
+    render(
+      <Onboarding initial={{ ...initial, ...answeredStageAndNeed }} onComplete={onComplete} />,
+    );
     for (let i = 0; i < 4; i += 1) {
       fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
     }

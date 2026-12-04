@@ -496,6 +496,15 @@ export function Onboarding({
             disabled={saving}
             onClick={async () => {
               if (step < 5) return setStep(step + 1);
+              // Without these two the dashboard cannot leave its empty state and
+              // grant scoring refuses to run, so the wizard must not certify a
+              // profile that is missing them.
+              if (!p.lifecycle_stage.trim() || !p.funding_purpose.trim()) {
+                setSaveError(
+                  "Pick a business stage and a primary capital need before launching — grant matching and every draft use them. Use Back to reach them.",
+                );
+                return;
+              }
               if (!place.city.trim() || !place.stateCode) {
                 setSaveError(
                   "Add your city and state so grant matching and drafted documents can use your location.",

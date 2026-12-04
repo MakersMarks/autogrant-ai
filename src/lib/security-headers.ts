@@ -8,7 +8,10 @@
 export const SECURITY_HEADERS: Record<string, string> = {
   "cross-origin-opener-policy": "same-origin",
   // Microphone stays same-origin only: Stark's dictation is the sole user.
-  "permissions-policy": "camera=(), geolocation=(), microphone=(self), payment=()",
+  // geolocation=(self): the onboarding and intake cards offer "Use my current
+  // location". The header used to block it outright, so the browser refused
+  // before it could ever prompt and the card blamed the user's settings.
+  "permissions-policy": "camera=(), geolocation=(self), microphone=(self), payment=()",
   "referrer-policy": "strict-origin-when-cross-origin",
   "strict-transport-security": "max-age=31536000; includeSubDomains",
   "x-content-type-options": "nosniff",

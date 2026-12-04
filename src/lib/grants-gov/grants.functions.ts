@@ -7,6 +7,8 @@ import {
   isEntityEligible,
   isInstitutionOnlyTitle,
   isOtherCityOnly,
+  isOtherStateOnly,
+  stateFromLocation,
   entityMode,
   interleaveUniqueSearchResults,
   parseLocation,
@@ -706,6 +708,10 @@ export const searchLiveGrants = createServerFn({ method: "POST" })
           (g.eligibility ?? []).join(" "),
         ) &&
         !isOtherCityOnly(g.title, data.location) &&
+        // A federal title that names another state is not a match for an
+        // applicant here: an Iowa fabricator was being shown an Alaska marine
+        // education program because only the city was checked.
+        !isOtherStateOnly(g.title, stateFromLocation(data.location)) &&
         (!data.entityType ||
           (isEntityEligible(g.eligibility, mode) && !isInstitutionOnlyTitle(g.title, mode))) &&
         !(

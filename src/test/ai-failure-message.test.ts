@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   failure: null as unknown,
+  // Failure used only when the request runs on a `:free` model, so the paid-model
+  // fallback can be tested without a live provider.
+  freeFailure: null as unknown,
   pauseRow: null as Record<string, unknown> | null,
+  // Per-model pause rows, so a paused paid model can be tested while the free
+  // fallback stays available.
+  pauseRows: {} as Record<string, Record<string, unknown>>,
   upserts: [] as Array<Record<string, unknown>>,
 }));
 
@@ -11,9 +17,11 @@ vi.mock("ai", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ai")>();
   return {
     ...actual,
-    streamText: () => ({
-      text: state.failure ? Promise.reject(state.failure) : Promise.resolve("ok"),
-    }),
+    streamText: (options: { model?: unknown }) => {
+      const isFree = JSON.stringify(options?.model ?? "").includes(":free");
+      const failure = isFree ? state.freeFailure : state.failure;
+      return { text: failure ? Promise.reject(failure) : Promise.resolve("ok") };
+    },
   };
 });
 
@@ -21,8 +29,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from: () => ({
       select: () => ({
-        eq: () => ({
-          maybeSingle: async () => ({ data: state.pauseRow, error: null }),
+        eq: (_column: string, model: string) => ({
+          maybeSingle: async () => ({
+            data: state.pauseRows[model] ?? state.pauseRow,
+            error: null,
+          }),
         }),
       }),
       upsert: async (row: Record<string, unknown>) => {
@@ -63,24 +74,31 @@ describe("describeAiFailure", () => {
     expect(result.pause).toBe(false);
   });
 
-  it("explains an empty balance and asks to pause calls", () => {
+  it("explains an empty balance without telling the applicant to buy credit", () => {
     const result = describeAiFailure(
       apiError(402, {
         error: { message: "Insufficient credits. This account never purchased credits." },
       }),
     );
-    expect(result.message).toContain("out of credits or over its spend limit");
-    expect(result.message).toContain("in a minute");
+    expect(result.message).toContain("no credit");
+    expect(result.message).toContain("free fallback");
+    expect(result.message).not.toContain("Add credits");
     expect(result.pause).toBe(true);
   });
 
-  it("blames the key's spend limit when OpenRouter says that is the cause", () => {
-    const keyLimit = describeAiFailure(
-      apiError(402, { error: { code: 402, metadata: { limit_source: "key_limit" } } }),
+  it("names today's free-model limit instead of a generic busy message", () => {
+    const result = describeAiFailure(
+      apiError(429, {
+        error: {
+          message:
+            "Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day",
+        },
+      }),
     );
-    expect(keyLimit.message).toContain("key has hit its spend limit");
-    expect(keyLimit.message).toContain("Raise the key's limit");
-    expect(keyLimit.pause).toBe(true);
+    expect(result.message).toContain("free-model limit");
+    expect(result.message).toContain("midnight UTC");
+    expect(result.message).toContain("nothing was charged");
+    expect(result.pause).toBe(true);
   });
 
   it("explains a rejected key", () => {
@@ -179,7 +197,9 @@ describe("describeAiFailure", () => {
 describe("generateWithGemini failure wiring", () => {
   beforeEach(() => {
     state.failure = null;
+    state.freeFailure = null;
     state.pauseRow = null;
+    state.pauseRows = {};
     state.upserts = [];
     vi.stubEnv("OPENROUTER_API_KEY", `sk-or-v1-${"a".repeat(40)}`);
   });
@@ -196,15 +216,22 @@ describe("generateWithGemini failure wiring", () => {
     expect(state.upserts).toHaveLength(0);
   });
 
-  it("stores the human reason when the provider pauses the account", async () => {
+  it("answers on the free model when the paid model has no credit", async () => {
     state.failure = apiError(402, { error: { message: "Insufficient credits" } });
-    await expect(generateWithGemini("system", "prompt")).rejects.toThrow(
-      "The AI account is out of credits or over its spend limit. Add credits, then try again in a minute.",
-    );
+    await expect(generateWithGemini("system", "prompt")).resolves.toBe("ok");
+    expect(state.upserts).toHaveLength(0);
+  });
+
+  it("stores the free-model limit when the fallback is exhausted too", async () => {
+    state.failure = apiError(402, { error: { message: "Insufficient credits" } });
+    state.freeFailure = apiError(429, {
+      error: { message: "Rate limit exceeded: free-models-per-day" },
+    });
+    await expect(generateWithGemini("system", "prompt")).rejects.toThrow("free-model limit");
     expect(state.upserts).toHaveLength(1);
     const stored = state.upserts[0];
-    expect(stored?.["reason"]).toContain("out of credits");
-    expect(stored?.["reason"]).not.toContain("Insufficient credits");
+    expect(stored?.["model_id"]).toContain(":free");
+    expect(stored?.["reason"]).toContain("free-model limit");
     expect(typeof stored?.["created_at"]).toBe("string");
   });
 
@@ -216,16 +243,23 @@ describe("generateWithGemini failure wiring", () => {
     await expect(generateWithGemini("system", "prompt")).resolves.toBe("ok");
   });
 
-  it("keeps blocking while a recent pause is active", async () => {
+  it("routes a recently paused paid model straight to the free fallback", async () => {
+    state.pauseRows = {
+      "anthropic/claude-sonnet-5.5": {
+        reason: "AI drafting is paused: the AI account has no credit.",
+        created_at: new Date().toISOString(),
+      },
+    };
+    await expect(generateWithGemini("system", "prompt")).resolves.toBe("ok");
+    expect(state.upserts).toHaveLength(0);
+  });
+
+  it("surfaces the stored pause when no model is available", async () => {
     state.pauseRow = {
-      reason:
-        "The AI account is out of credits or over its spend limit. Add credits, then try again in a minute.",
+      reason: "AI drafting has reached today's free-model limit.",
       created_at: new Date().toISOString(),
     };
-    await expect(generateWithGemini("system", "prompt")).rejects.toThrow(
-      "The AI account is out of credits",
-    );
-    expect(state.upserts).toHaveLength(0);
+    await expect(generateWithGemini("system", "prompt")).rejects.toThrow("free-model limit");
   });
 
   it("does not pause calls for a busy or unauthorized provider", async () => {
@@ -263,7 +297,9 @@ describe("aiPauseIsActive", () => {
 describe("generateCopilotWithTools failure wiring", () => {
   beforeEach(() => {
     state.failure = null;
+    state.freeFailure = null;
     state.pauseRow = null;
+    state.pauseRows = {};
     state.upserts = [];
     vi.stubEnv("OPENROUTER_API_KEY", `sk-or-v1-${"a".repeat(40)}`);
   });
@@ -280,13 +316,20 @@ describe("generateCopilotWithTools failure wiring", () => {
     expect(state.upserts).toHaveLength(0);
   });
 
-  it("pauses the copilot model only when the account cannot answer", async () => {
+  it("falls back to the free model instead of failing on an empty balance", async () => {
     state.failure = apiError(402, { error: { message: "Insufficient credits" } });
-    await expect(generateCopilotWithTools("system", [], {})).rejects.toThrow(
-      "The AI account is out of credits or over its spend limit. Add credits, then try again in a minute.",
-    );
+    await expect(generateCopilotWithTools("system", [], {})).resolves.toBe("ok");
+    expect(state.upserts).toHaveLength(0);
+  });
+
+  it("pauses only the free model when its daily limit is reached", async () => {
+    state.failure = apiError(402, { error: { message: "Insufficient credits" } });
+    state.freeFailure = apiError(429, {
+      error: { message: "Rate limit exceeded: free-models-per-day" },
+    });
+    await expect(generateCopilotWithTools("system", [], {})).rejects.toThrow("free-model limit");
     expect(state.upserts).toHaveLength(1);
-    expect(state.upserts[0]?.["model_id"]).toBe("openai/gpt-5.6-terra");
+    expect(state.upserts[0]?.["model_id"]).toContain(":free");
     expect(state.upserts[0]?.["reason"]).not.toContain("Insufficient credits");
   });
 });
