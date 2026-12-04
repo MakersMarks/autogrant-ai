@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parseFunderIntel, pickBestFunderMatch } from "@/lib/grants/funder-intel";
-import { funderQueryVariants, funderUnavailableReason } from "@/lib/grants/funder-intel.functions";
+import {
+  funderQueryVariants,
+  funderUnavailableReason,
+  parseFunderPayload,
+} from "@/lib/grants/funder-intel.functions";
 
 const fordDetail = {
   organization: {
@@ -116,6 +120,14 @@ describe("pickBestFunderMatch", () => {
   it("reports the provider status so a block is not mistaken for busy", () => {
     expect(funderUnavailableReason(new Error("ProPublica answered 403"))).toContain("403");
     expect(funderUnavailableReason(new Error("Timeout"))).not.toContain("answered");
+  });
+
+  it("reads the same payload directly or through the reader relay's envelope", () => {
+    const direct = JSON.stringify(fordDetail);
+    expect(parseFunderPayload(direct)).toEqual(fordDetail);
+    const relayed = `Title: \n\nURL Source: https://projects.propublica.org/nonprofits/api/v2/organizations/131684331.json\n\nMarkdown Content:\n${direct}\n`;
+    expect(parseFunderPayload(relayed)).toEqual(fordDetail);
+    expect(() => parseFunderPayload("Title: \n\nMarkdown Content:\nrate limited")).toThrow();
   });
 
   it("returns nothing when no organization resembles the funder", () => {

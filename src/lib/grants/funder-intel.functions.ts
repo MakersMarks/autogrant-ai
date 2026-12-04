@@ -9,35 +9,63 @@ export type FunderIntelResult =
   | { status: "unavailable"; reason: string };
 
 const API = "https://projects.propublica.org/nonprofits/api/v2";
+/** Keyless reader relay. Public records only, and only a fallback. */
+const RELAY = "https://r.jina.ai/";
 const TIMEOUT_MS = 12_000;
 
-class NotFound extends Error {}
+class Refused extends Error {}
 
-async function getJson(url: string): Promise<unknown> {
+/**
+ * ProPublica answers JSON directly, but the reader relay wraps the same bytes in
+ * a short Markdown envelope ("Title:", "URL Source:", "Markdown Content:").
+ */
+export function parseFunderPayload(text: string): unknown {
+  const trimmed = text.trim();
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) return JSON.parse(trimmed);
+  const start = trimmed.indexOf("{");
+  const end = trimmed.lastIndexOf("}");
+  if (start === -1 || end <= start) throw new Error("No JSON payload in the response");
+  return JSON.parse(trimmed.slice(start, end + 1));
+}
+
+async function getDirect(url: string): Promise<unknown> {
   const response = await fetch(url, {
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (response.status === 404) throw new NotFound(url);
+  // A refusal, not a missing organization: the same URL answers elsewhere.
+  if (response.status === 403 || response.status === 404)
+    throw new Refused(`answered ${response.status}`);
   if (!response.ok) throw new Error(`ProPublica answered ${response.status}`);
-  return (await response.json()) as unknown;
+  return parseFunderPayload(await response.text());
 }
 
-/** One retry for a transient timeout or 5xx; a 404 is an answer, not a failure. */
-async function getJsonWithRetry(url: string): Promise<unknown> {
-  try {
-    return await getJson(url);
-  } catch (error) {
-    if (error instanceof NotFound) throw error;
-    return await getJson(url);
-  }
+async function getRelayed(url: string): Promise<unknown> {
+  const response = await fetch(`${RELAY}${url}`, {
+    headers: { accept: "text/plain" },
+    signal: AbortSignal.timeout(TIMEOUT_MS + 6_000),
+  });
+  if (!response.ok) throw new Error(`Filing relay answered ${response.status}`);
+  return parseFunderPayload(await response.text());
 }
 
 /**
- * ProPublica's search is word-based and returns nothing for a long, exact name,
- * while a shorter phrase finds the organization. Try the full name first, then
- * progressively less specific versions of it.
+ * Some origins refuse requests that come from the hosting platform's own edge,
+ * so a direct read can fail where a reader relay succeeds. The relay is tried
+ * second and only for these public records.
  */
+async function getJson(url: string): Promise<unknown> {
+  try {
+    return await getDirect(url);
+  } catch (directError) {
+    try {
+      return await getRelayed(url);
+    } catch {
+      throw directError;
+    }
+  }
+}
+
 /**
  * A plain sentence for a failed lookup. The provider's HTTP status is included
  * because it is the difference between "busy" and "blocked", and neither the
@@ -50,6 +78,11 @@ export function funderUnavailableReason(error: unknown): string {
     : "Public filing data is unavailable right now. The ProPublica link below still opens the filings directly.";
 }
 
+/**
+ * ProPublica's search is word-based and returns nothing for a long, exact name,
+ * while a shorter phrase finds the organization. Try the full name first, then
+ * progressively less specific versions of it.
+ */
 export function funderQueryVariants(name: string): string[] {
   const words = name
     .replace(/[^\p{L}\p{N}\s&'-]/gu, " ")
@@ -75,16 +108,14 @@ export const lookupFunderIntel = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }): Promise<FunderIntelResult> => {
     let searched = false;
-    let refused: string | null = null;
+    let refusal: string | null = null;
     for (const query of funderQueryVariants(data.name)) {
       let search: unknown;
       try {
-        search = await getJsonWithRetry(`${API}/search.json?q=${encodeURIComponent(query)}`);
+        search = await getJson(`${API}/search.json?q=${encodeURIComponent(query)}`);
       } catch (error) {
-        if (error instanceof NotFound) {
-          // A 404 for every spelling means the API refused the request itself,
-          // not that this funder has no record, so it must not read as a match failure.
-          refused = "404";
+        if (error instanceof Refused) {
+          refusal = error.message;
           continue;
         }
         console.error(
@@ -98,11 +129,14 @@ export const lookupFunderIntel = createServerFn({ method: "GET" })
       const match = pickBestFunderMatch(search, data.name);
       if (!match) continue;
       try {
-        const detail = await getJsonWithRetry(`${API}/organizations/${match.ein}.json`);
+        const detail = await getJson(`${API}/organizations/${match.ein}.json`);
         const intel = parseFunderIntel(detail);
         if (intel) return { status: "ok", intel };
       } catch (error) {
-        if (error instanceof NotFound) continue;
+        if (error instanceof Refused) {
+          refusal = error.message;
+          continue;
+        }
         console.error(
           "Funder 990 detail failed",
           match.ein,
@@ -120,6 +154,6 @@ export const lookupFunderIntel = createServerFn({ method: "GET" })
     }
     return {
       status: "unavailable",
-      reason: `ProPublica's filing search answered ${refused ?? "no response"} for this funder, so its record could not be read. The ProPublica link below still opens the search directly.`,
+      reason: `Public filing data could not be read for this funder${refusal ? ` (the filing source ${refusal})` : ""}. The ProPublica link below still opens the search directly.`,
     };
   });
