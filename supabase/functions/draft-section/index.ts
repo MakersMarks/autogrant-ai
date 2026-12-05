@@ -4293,7 +4293,11 @@ var FALLBACK_MODELS = [
   "nvidia/nemotron-3.5-super-vl:free",
   "baidu/ernie-5.5-flash-preview:free",
   "google/gemma-4-26b-a4b-it:free",
-  "google/gemma-4-31b-it:free"
+  "google/gemma-4-31b-it:free",
+  // Reasoning models: at a small token budget they spend it thinking and return
+  // nothing, so they sit last, after the models measured to write prose.
+  "nvidia/nemotron-3.5-lightning:free",
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
 ];
 function modelChain(env) {
   const configured = [env("AI_DRAFT_MODEL")?.trim(), env("AI_FREE_MODEL")?.trim()];
