@@ -168,6 +168,33 @@ describe("curated grant catalog", () => {
     expect(grantMatchesLocation(opportunity, "Greenville, SC")).toBe(true);
   });
 
+  it("adds Iowa start-up programs that a founder in the case study can use", () => {
+    const ddp = localRegistry.find((grant) => grant.id === "ia-ddp-entrepreneur-grant");
+    if (!ddp) throw new Error("Downtown Davenport Entrepreneur Grant is missing.");
+    expect(grantMatchesLocation(ddp, "Davenport, IA")).toBe(true);
+    expect(ddp.eligibleEntityTypes).toContain("for_profit");
+    expect(ddp.costSharingRequired).toBe(false);
+    expect(ddp.directApplyUrl).toMatch(/^https:\/\/www\.downtowndavenport\.com\//);
+
+    const invest = localRegistry.find((grant) => grant.id === "ia-invest-dsm-commercial-grant");
+    if (!invest) throw new Error("Invest DSM Commercial Grant is missing.");
+    expect(grantMatchesLocation(invest, "Des Moines, IA")).toBe(true);
+    expect(grantMatchesLocation(invest, "Davenport, IA")).toBe(false);
+    // A match requirement is disclosed, not hidden, and it is still a grant.
+    expect(invest.costSharingRequired).toBe(true);
+
+    const choose = stateRegistry.find((grant) => grant.id === "ia-choose-iowa-value-added");
+    if (!choose) throw new Error("Choose Iowa Value-Added Grant is missing.");
+    expect(grantMatchesLocation(choose, "Davenport, IA")).toBe(true);
+    expect(choose.deadline).toMatch(/December 1, 2026/);
+    expect(choose.summaryText).toMatch(/one-to-one match/);
+
+    const manufacturing = stateRegistry.find((grant) => grant.id === "ia-manufacturing-4-0");
+    if (!manufacturing) throw new Error("Manufacturing 4.0 is missing.");
+    expect(manufacturing.prerequisites?.length).toBe(3);
+    expect(manufacturing.deadline).toMatch(/January 29, 2027/);
+  });
+
   it("lists Iowa's SBIR/STTR match and the corrected POCR terms", () => {
     const seedFund = stateRegistry.find((grant) => grant.id === "ia-americas-seed-fund");
     const pocr = stateRegistry.find((grant) => grant.id === "ia-ieda-pocr");

@@ -2,6 +2,60 @@ import type { UnifiedGrant } from "../../grants";
 
 export const stateRegistry: UnifiedGrant[] = [
   {
+    // Reopened December 1, 2026 with $500,000 available. The 1:1 match is the
+    // real constraint, so the summary states it rather than hiding it.
+    id: "ia-choose-iowa-value-added",
+    grantTier: "State",
+    directoryOnly: false,
+    poolTier: "state_territory",
+    title: "Choose Iowa Value-Added Grant",
+    funderName: "Iowa Department of Agriculture and Land Stewardship",
+    funderType: "government",
+    awardFloor: 1000,
+    awardCeiling: 25000,
+    deadline: "Opened December 1, 2026 — confirm the close date with Choose Iowa",
+    isRolling: false,
+    costSharingRequired: true,
+    eligibleEntityTypes: ["for_profit", "nonprofit_501c3", "individual"],
+    demographicSetAsides: [],
+    geographicScope: { level: "state_specific", allowedStates: ["IA"] },
+    applicationMethod: "online_portal",
+    directApplyUrl: "https://www.chooseiowa.com/grants/valueadded",
+    isFreeToApply: true,
+    summaryText:
+      "Cost-share grants up to $25,000 to increase production capacity or market access for Iowa-grown, Iowa-made and Iowa-raised food, beverages and agricultural products, with a required one-to-one match from private sources and reimbursement after project completion.",
+  },
+  {
+    // Not open yet: it opens January 4, 2027. Listed so a manufacturer can plan,
+    // with the opening stated instead of a fake deadline.
+    id: "ia-manufacturing-4-0",
+    grantTier: "State",
+    directoryOnly: false,
+    poolTier: "state_territory",
+    title: "Iowa Manufacturing 4.0 Technology Investment",
+    funderName: "Iowa Economic Development Authority",
+    funderType: "government",
+    awardFloor: 10000,
+    awardCeiling: 75000,
+    deadline: "Applications open January 4 and close January 29, 2027 on IowaGrants.gov",
+    isRolling: false,
+    costSharingRequired: false,
+    eligibleEntityTypes: ["for_profit"],
+    demographicSetAsides: [],
+    geographicScope: { level: "state_specific", allowedStates: ["IA"] },
+    applicationMethod: "online_portal",
+    directApplyUrl:
+      "https://opportunityiowa.gov/business/financial-assistance/manufacturing-40-technology-investment",
+    isFreeToApply: true,
+    prerequisites: [
+      "3 or more and fewer than 125 full-time employees",
+      "NAICS code in 31-33 and at least 51% of revenue from manufactured goods",
+      "Operating for at least three years",
+    ],
+    summaryText:
+      "Grants for Iowa manufacturers adopting Industry 4.0 technology — automation, robotics, IIoT sensors and specialized equipment — for firms with 3 to 124 employees, at least three years operating, and majority manufacturing revenue.",
+  },
+  {
     id: "tn-taep",
     grantTier: "State",
     directoryOnly: false,

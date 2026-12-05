@@ -2,6 +2,62 @@ import type { UnifiedGrant } from "../../grants";
 
 export const localRegistry: UnifiedGrant[] = [
   {
+    // Start-up friendly: a $3,000 grant for a new business in Downtown
+    // Davenport, including minority-owned founders, with no match required.
+    id: "ia-ddp-entrepreneur-grant",
+    grantTier: "Local",
+    directoryOnly: false,
+    poolTier: "state_territory",
+    title: "Downtown Davenport Entrepreneur Grant",
+    funderName: "Downtown Davenport Partnership",
+    funderType: "nonprofit",
+    awardFloor: 500,
+    awardCeiling: 3000,
+    deadline: "Contact the Downtown Davenport Partnership for the current round",
+    isRolling: true,
+    costSharingRequired: false,
+    eligibleEntityTypes: ["for_profit", "individual"],
+    demographicSetAsides: [],
+    geographicScope: {
+      level: "local_county",
+      allowedStates: ["IA"],
+      allowedCities: ["Davenport"],
+    },
+    applicationMethod: "online_portal",
+    directApplyUrl: "https://www.downtowndavenport.com/business/business-services-and-incentives",
+    isFreeToApply: true,
+    summaryText:
+      "Up to $3,000 for relocation, operating or capital start-up costs for a new or expanding business inside Downtown Davenport's SSMID, with a stated priority for minority-owned businesses.",
+  },
+  {
+    // Des Moines storefront improvement money; a 1:1 match, so it is a grant,
+    // not a loan, but the applicant must have cash to pair with it.
+    id: "ia-invest-dsm-commercial-grant",
+    grantTier: "Local",
+    directoryOnly: false,
+    poolTier: "state_territory",
+    title: "Invest DSM Commercial Grant",
+    funderName: "Invest DSM",
+    funderType: "nonprofit",
+    awardFloor: 1000,
+    awardCeiling: 50000,
+    deadline: "Check Invest DSM for the current round and district map",
+    isRolling: false,
+    costSharingRequired: true,
+    eligibleEntityTypes: ["for_profit", "nonprofit_501c3"],
+    demographicSetAsides: [],
+    geographicScope: {
+      level: "local_county",
+      allowedStates: ["IA"],
+      allowedCities: ["Des Moines"],
+    },
+    applicationMethod: "online_portal",
+    directApplyUrl: "https://www.investdsm.org/",
+    isFreeToApply: true,
+    summaryText:
+      "Dollar-for-dollar matching grants up to $50,000 per retail bay for deferred maintenance, repairs, code upgrades and facade work by owners or tenants in an Invest DSM Special Investment District, plus up to $10,000 for pre-development costs.",
+  },
+  {
     id: "metro-arts-nashville-microgrant",
     grantTier: "Local",
     directoryOnly: false,
