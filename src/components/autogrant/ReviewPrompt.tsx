@@ -1,6 +1,11 @@
 import { useState } from "react";
 
-import { createReviewIssueUrl } from "@/lib/grant-feedback";
+import {
+  countReviewWords,
+  createReviewIssueUrl,
+  limitReviewWords,
+  REVIEW_NOTE_MAX_WORDS,
+} from "@/lib/grant-feedback";
 
 const RATING_LABELS: Record<number, string> = {
   1: "Confusing",
@@ -15,14 +20,19 @@ type ReviewPromptProps = {
 };
 
 /**
- * Asks for an ease-of-use rating and turns it into a prefilled GitHub issue.
- * Nothing is sent from the page: the applicant reads and edits the issue before
- * posting it, so a review never leaves the browser on its own.
+ * Asks for an ease-of-use rating and up to 300 words of written feedback, then
+ * turns it into a prefilled GitHub issue. Nothing is sent from the page: the
+ * applicant reads and edits the issue before posting, so a review never leaves
+ * the browser on its own.
  */
 export function ReviewPrompt({ page }: ReviewPromptProps) {
   const [rating, setRating] = useState<number | null>(null);
+  const [note, setNote] = useState("");
   const [sent, setSent] = useState(false);
-  const href = rating ? createReviewIssueUrl({ rating, page }) : undefined;
+  const words = countReviewWords(note);
+  const tooLong = words >= REVIEW_NOTE_MAX_WORDS;
+  const canSend = rating !== null || note.trim().length > 0;
+  const href = canSend ? createReviewIssueUrl({ rating, note, page }) : undefined;
 
   return (
     <section
@@ -34,8 +44,8 @@ export function ReviewPrompt({ page }: ReviewPromptProps) {
           How is AutoGrant working for you?
         </h3>
         <p className="mt-1 text-xs text-slate-400">
-          Rate how easy this workspace is to use. Reviews decide what we simplify next; sending one
-          opens a prefilled GitHub issue you can edit before posting.
+          Rate how easy this workspace is to use, and tell us what is going on in 300 words or less.
+          Sending one opens a prefilled GitHub issue you can edit before posting.
         </p>
       </div>
       <div
@@ -65,6 +75,30 @@ export function ReviewPrompt({ page }: ReviewPromptProps) {
           {rating ? `${rating} of 5 — ${RATING_LABELS[rating]}` : "1 = confusing · 5 = clear"}
         </span>
       </div>
+      <div className="space-y-1">
+        <label htmlFor="review-prompt-note" className="text-xs font-semibold text-slate-200">
+          Tell us what&apos;s going on (300 words or less)
+        </label>
+        <textarea
+          id="review-prompt-note"
+          value={note}
+          rows={4}
+          placeholder="What worked, what got in the way, and what you expected to happen instead."
+          onChange={(event) => {
+            setNote(limitReviewWords(event.target.value));
+            setSent(false);
+          }}
+          className="w-full resize-y rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+        />
+        <p
+          role="status"
+          aria-live="polite"
+          className={`text-[11px] ${tooLong ? "text-amber-300" : "text-slate-400"}`}
+        >
+          {words} / {REVIEW_NOTE_MAX_WORDS} words
+          {tooLong ? " — the limit; extra words were not kept." : ""}
+        </p>
+      </div>
       {sent ? (
         <p role="status" className="text-xs text-emerald-300">
           Thanks — finish posting the issue in the tab that just opened.
@@ -74,16 +108,16 @@ export function ReviewPrompt({ page }: ReviewPromptProps) {
           href={href}
           target="_blank"
           rel="noreferrer"
-          aria-disabled={!rating}
+          aria-disabled={!canSend}
           onClick={(event) => {
-            if (!rating) {
+            if (!canSend) {
               event.preventDefault();
               return;
             }
             setSent(true);
           }}
           className={`inline-flex rounded-lg px-3 py-2 text-xs font-bold ${
-            rating
+            canSend
               ? "bg-blue-600 text-white hover:bg-blue-500"
               : "cursor-not-allowed border border-slate-700 text-slate-500"
           }`}

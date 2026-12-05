@@ -46,7 +46,12 @@ describe("ContinueStrip", () => {
 });
 
 describe("ReviewPrompt", () => {
-  it("does not offer a review link until a rating is chosen", () => {
+  function hrefOf(link: HTMLElement) {
+    // URLSearchParams writes spaces as "+"; decode both forms for readability.
+    return decodeURIComponent((link.getAttribute("href") ?? "").replace(/\+/g, " "));
+  }
+
+  it("does not offer a review link until a rating or a note is written", () => {
     render(<ReviewPrompt page="Overview" />);
 
     const action = screen.getByText("Send my review");
@@ -54,20 +59,48 @@ describe("ReviewPrompt", () => {
     expect(action).not.toHaveAttribute("href");
   });
 
-  it("prefills a review issue with the rating and the page", () => {
+  it("prefills a review issue with the rating, the page and the written note", () => {
     render(<ReviewPrompt page="Overview" />);
 
     fireEvent.click(screen.getByRole("button", { name: "4" }));
     expect(screen.getByText("4 of 5 — Easy")).toBeInTheDocument();
 
-    const link = screen.getByRole("link", { name: "Send my review" });
-    // URLSearchParams writes spaces as "+"; decode both forms for readability.
-    const href = decodeURIComponent((link.getAttribute("href") ?? "").replace(/\+/g, " "));
+    fireEvent.change(screen.getByLabelText(/Tell us what's going on/), {
+      target: { value: "The budget screen lost my vendor quote twice." },
+    });
+
+    const href = hrefOf(screen.getByRole("link", { name: "Send my review" }));
     expect(href).toContain("github.com/MakersMarks/autogrant-ai/issues/new");
     expect(href).toContain("Ease-of-use rating: 4/5");
     expect(href).toContain("Page: Overview");
+    expect(href).toContain("The budget screen lost my vendor quote twice.");
+  });
+
+  it("sends a written review without a rating", () => {
+    render(<ReviewPrompt page="Overview" />);
+
+    fireEvent.change(screen.getByLabelText(/Tell us what's going on/), {
+      target: { value: "Search kept hiding grants I had saved." },
+    });
+
+    const link = screen.getByRole("link", { name: "Send my review" });
+    const href = hrefOf(link);
+    expect(href).toContain("Ease-of-use rating: not given");
+    expect(href).toContain("Search kept hiding grants I had saved.");
 
     fireEvent.click(link);
-    expect(screen.getByRole("status")).toHaveTextContent(/Thanks/);
+    expect(screen.getByText(/Thanks/)).toBeInTheDocument();
+  });
+
+  it("keeps pasted feedback to 300 words", () => {
+    render(<ReviewPrompt page="Overview" />);
+
+    const field = screen.getByLabelText(/Tell us what's going on/);
+    const pasted = Array.from({ length: 320 }, (_, i) => `word${i + 1}`).join(" ");
+    fireEvent.change(field, { target: { value: pasted } });
+
+    expect(field).toHaveValue(Array.from({ length: 300 }, (_, i) => `word${i + 1}`).join(" "));
+    expect(screen.getByText(/300 \/ 300 words/)).toBeInTheDocument();
+    expect(hrefOf(screen.getByRole("link", { name: "Send my review" }))).not.toContain("word301");
   });
 });
