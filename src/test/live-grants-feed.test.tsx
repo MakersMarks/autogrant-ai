@@ -367,7 +367,7 @@ describe("Live grants feed effects", () => {
     expect(screen.queryByText("Iowa Energy Saving Loans")).not.toBeInTheDocument();
   });
 
-  it("shows directories as research links, not draftable grant cards", async () => {
+  it("lets a between-cycle directory entry start a proposal", async () => {
     serverFns.siteGrantRows = [
       {
         id: "program-directory",
@@ -430,8 +430,10 @@ describe("Live grants feed effects", () => {
     );
     expect(screen.getByText("What this funder requires")).toBeInTheDocument();
     expect(screen.getByText("Be a for-profit business.")).toBeInTheDocument();
-    expect(screen.getByText("No in-app draft until the next cycle opens.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Start proposal" })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Between cycles — draft now, then confirm the next deadline/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start proposal" })).toBeEnabled();
   });
 
   it("shows exact fixed awards and in-app requirements on an open catalog card", async () => {

@@ -28,6 +28,7 @@ import {
 import { OFFICIAL_SECTORS, vaultSlotLabel, type UnifiedGrant } from "@/lib/grants";
 import { grantAmountLabel } from "@/lib/grants/catalog-display";
 import { grantMatchesLocation } from "@/lib/grants/geography";
+import { isDraftableGrant } from "@/lib/grants/draftable";
 import {
   isActionableGrant,
   isNonDilutiveGrant,
@@ -215,7 +216,10 @@ export function LiveGrantsFeed({
   const [poolError, setPoolError] = useState("");
 
   const matchingPoolGrants = useMemo(() => {
-    const merged = [...siteGrants, ...poolGrants, ...sbirGrants];
+    // Directory rows and registry programs are only listed when AutoGrant can
+    // carry them from listing to a packaged application.
+    const curated = [...siteGrants, ...poolGrants].filter(isDraftableGrant);
+    const merged = [...curated, ...sbirGrants];
     const seen = new Set<string>();
     return merged.filter((grant) => {
       if (!isNonDilutiveGrant(grant)) return false;
@@ -993,10 +997,10 @@ export function LiveGrantsFeed({
                   Program directories ({programDirectories.length})
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Named programs and funder directories, with the requirements listed in-app. Closed
-                  programs stay listed so you can see what they will ask for; open programs
-                  elsewhere in the feed can be drafted in AutoGrant. The funder&apos;s page is for
-                  confirming the cycle and submitting.
+                  Named programs and funder directories, with the requirements listed in-app. Every
+                  program here opens in the proposal studio, including closed ones, so you can
+                  prepare now. The funder&apos;s page is for confirming the next cycle and
+                  submitting.
                 </p>
               </div>
               <div className="max-h-72 space-y-2 overflow-y-auto">
@@ -1060,7 +1064,8 @@ export function LiveGrantsFeed({
                           <p className="mt-1 text-slate-500">Deadline: {grant.deadline}</p>
                           {(grant.status === "closed" || grant.status === "archived") && (
                             <p className="mt-1 text-slate-500">
-                              No in-app draft until the next cycle opens.
+                              Between cycles — draft now, then confirm the next deadline before
+                              filing.
                             </p>
                           )}
                         </details>
@@ -1077,6 +1082,16 @@ export function LiveGrantsFeed({
                             Official program page
                           </a>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            trackLovableEvent("grant_proposal_started");
+                            onDraft(grant);
+                          }}
+                          className="text-emerald-300 underline underline-offset-2"
+                        >
+                          Start proposal
+                        </button>
                         <a
                           href={createGrantIssueUrl({
                             id: grant.id,
@@ -1349,16 +1364,22 @@ export function LiveGrantsFeed({
                     </a>
                   </Button>
                   <Button
-                    disabled={drafting || !enabled || isDirectory}
+                    disabled={drafting || !enabled}
                     onClick={() => {
                       trackLovableEvent("grant_proposal_started");
                       onDraft(grant);
                     }}
                     className="text-xs h-8"
                   >
-                    {isDirectory ? "Directory Only" : drafting ? "Opening…" : "Start proposal"}
+                    {drafting ? "Opening…" : "Start proposal"}
                   </Button>
-                  {isDirectory ? null : profileGateHint}
+                  {isDirectory ? (
+                    <span className="w-full text-[11px] text-amber-700">
+                      Between cycles — draft now, then confirm the next deadline before filing.
+                    </span>
+                  ) : (
+                    profileGateHint
+                  )}
                   <button
                     type="button"
                     aria-pressed={savedIds.has(grant.id)}

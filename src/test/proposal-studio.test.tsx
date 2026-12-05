@@ -1,0 +1,146 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const serverFns = vi.hoisted(() => ({
+  analyzeGrantRequirements: vi.fn(),
+  generateGrantDocument: vi.fn(),
+  saveProposalDraft: vi.fn(),
+}));
+
+vi.mock("@tanstack/react-start", () => ({
+  useServerFn:
+    (serverFn: (...args: unknown[]) => unknown) =>
+    (...args: unknown[]) =>
+      serverFn(...args),
+}));
+
+vi.mock("@/lib/ai/ai.functions", () => serverFns);
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() },
+}));
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: { getUser: vi.fn(async () => ({ data: { user: null }, error: null })) },
+    storage: { from: vi.fn() },
+  },
+}));
+
+vi.mock("@/components/autogrant/BudgetBuilder", () => ({
+  BudgetBuilder: () => null,
+}));
+
+vi.mock("@/lib/lovable-error-reporting", () => ({ trackLovableEvent: vi.fn() }));
+
+import { ProposalStudio } from "@/components/autogrant/ProposalStudio";
+import type { Grant } from "@/lib/grants";
+
+const grant: Grant = {
+  id: "test-grant",
+  title: "Community Small Business Grant",
+  funder: "Example Foundation",
+  amount: "$25,000",
+  fit: "Strong",
+  tier: "[Foundation]",
+  categoryCode: "BC",
+  eligibilityReason: "For-profit small businesses in Iowa.",
+  deadline: "2027-03-01",
+  summaryText: "A non-dilutive grant for small businesses.",
+  officialUrl: "https://example.org/program",
+};
+
+const noticeBom = {
+  grantId: grant.id,
+  grantTitle: grant.title,
+  guidelinesUrl: "https://example.org/program",
+  extractionStatus: "partial" as const,
+  formatting: { submissionMedium: "pdf_upload" as const },
+  aiDraftableDocuments: [
+    {
+      documentType: "statement_of_need" as const,
+      requiredHeadings: [
+        "Community & Market Need",
+        "Target Population & Local Geography",
+        "Evidence & Data",
+        "Consequences of Inaction",
+      ],
+      evidenceQuote: "Submit a statement of need with these four sections.",
+    },
+    {
+      documentType: "project_narrative" as const,
+      requiredHeadings: ["Statement of Need", "Approach"],
+      evidenceQuote: "Submit a project narrative covering the need and approach.",
+    },
+  ],
+  userRequiredEvidence: [],
+  coverage: {
+    documents: 1,
+    characters: 4_200,
+    sections: 8,
+    chunks: 1,
+    aiChunks: 1,
+    fullyRead: true,
+    truncatedCharacters: 0,
+    notes: [],
+  },
+};
+
+const body = (label: string) =>
+  Array.from({ length: 40 }, (_, index) => `${label}${index}`).join(" ");
+
+describe("Proposal studio document selection", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    serverFns.analyzeGrantRequirements.mockResolvedValue(noticeBom);
+    serverFns.generateGrantDocument.mockImplementation(
+      async ({ data }: { data: { type: string } }) => {
+        const requirements = noticeBom.aiDraftableDocuments;
+        const document =
+          data.type === "statement_of_need"
+            ? requirements[0]!
+            : (requirements[1] ?? requirements[0]!);
+        return {
+          applicationId: "app-1",
+          fileName: data.type === "statement_of_need" ? "Statement of Need" : "Project Narrative",
+          sections: document.requiredHeadings.map((title) => ({ title, body: body(title) })),
+        };
+      },
+    );
+    serverFns.saveProposalDraft.mockResolvedValue({ applicationId: "app-1" });
+  });
+
+  it("turns the notice into the required document set without asking the applicant to choose", async () => {
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+
+    expect(await screen.findByText("Required documents")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Statement of Need" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Open Institutional Proposal (Kiritz 8-Part)" }),
+    ).toBeInTheDocument();
+    // The studio picked the set; the applicant only starts the drafting.
+    expect(screen.getByText(/0 of 2 drafted/)).toBeInTheDocument();
+    expect(screen.getByText(/Draft all required \(2 left\)/)).toBeInTheDocument();
+  });
+
+  it("drafts every required document and reports the standards result", async () => {
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+
+    fireEvent.click(screen.getByRole("button", { name: /Draft all required \(2 left\)/ }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /Draft all required \(0 left\)/ }),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getAllByText("Passes check")).toHaveLength(2);
+    expect(serverFns.generateGrantDocument).toHaveBeenCalledTimes(2);
+  });
+});

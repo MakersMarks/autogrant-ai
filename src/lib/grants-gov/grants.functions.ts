@@ -15,6 +15,7 @@ import {
   type LiveGrant,
 } from "./rules";
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
+import { isDraftableGrant } from "@/lib/grants/draftable";
 import { grantMatchesLocation } from "@/lib/grants/geography";
 import {
   isCurrentOrDirectoryGrant,
@@ -422,6 +423,7 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
     }
     if (!isCurrentOrDirectoryGrant(grant)) return false;
     if (!isNonDilutiveGrant(grant)) return false;
+    if (!isDraftableGrant(grant)) return false;
     if (grant.awardFloor > maxAwardCap) return false;
     if (input.agency && !grant.funderName.toLowerCase().includes(input.agency.toLowerCase())) {
       return false;
@@ -777,12 +779,14 @@ export function selectRegistryPools(data: RegistryPoolInput): Record<string, Uni
     .filter(withinBudget);
 
   const nonDilutive = (grants: UnifiedGrant[]) => grants.filter(isNonDilutiveGrant);
+  // A held program must be one AutoGrant can draft and package end to end.
+  const usable = (grants: UnifiedGrant[]) => nonDilutive(grants).filter(isDraftableGrant);
 
   return {
     Federal: [],
-    State: nonDilutive(stateMatches.filter(isCurrent)),
-    Local: nonDilutive(localMatches.filter(isCurrent)),
-    Corporate: nonDilutive(
+    State: usable(stateMatches.filter(isCurrent)),
+    Local: usable(localMatches.filter(isCurrent)),
+    Corporate: usable(
       corporateRegistry
         .filter((grant) => grantMatchesLocation(grant, data.location || data.state))
         .filter(
@@ -792,7 +796,7 @@ export function selectRegistryPools(data: RegistryPoolInput): Record<string, Uni
               (isCurrent(grant) && stageEligible(grant) && withinBudget(grant))),
         ),
     ),
-    Foundation: nonDilutive(
+    Foundation: usable(
       corporateRegistry
         .filter((grant) => grantMatchesLocation(grant, data.location || data.state))
         .filter(

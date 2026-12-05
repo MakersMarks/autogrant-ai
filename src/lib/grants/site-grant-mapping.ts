@@ -1,5 +1,6 @@
 import type { UnifiedGrant } from "@/lib/grants";
 import { isNonDilutiveGrant } from "@/lib/grants/feed-policy";
+import { isDraftableGrant } from "@/lib/grants/draftable";
 
 export interface SiteGrantRow {
   id: string;
@@ -131,5 +132,5 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
  * so an already-synced loan cannot rely on a client-side filter later.
  */
 export function mapSiteGrantsForFeed(rows: SiteGrantRow[]): UnifiedGrant[] {
-  return rows.map(mapSiteGrantToUnified).filter(isNonDilutiveGrant);
+  return rows.map(mapSiteGrantToUnified).filter(isNonDilutiveGrant).filter(isDraftableGrant);
 }

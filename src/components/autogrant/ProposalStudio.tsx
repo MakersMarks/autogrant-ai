@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,6 +23,11 @@ import type { Grant } from "@/lib/grants";
 import { evaluateProposalRedTeam } from "@/lib/ai/red-team";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
 import { buildBudgetJustification, type BudgetInput, BudgetCalculation } from "@/lib/budget";
+import {
+  checkDocument,
+  checkPackage,
+  requiredDocumentsFromNotice,
+} from "@/lib/ai/document-standards";
 import {
   programGuidanceForProgram,
   winnerResearchForProgram,
@@ -164,6 +169,20 @@ export function ProposalStudio({
   const [dirty, setDirty] = useState(false);
   const editedSections = useRef(new Set<string>());
   const current = docs[type];
+  const requiredDocuments = useMemo(
+    () => requiredDocumentsFromNotice(parsedBOM, defaultDocumentType(grant)),
+    [parsedBOM, grant],
+  );
+  const readiness = useMemo(
+    () =>
+      checkPackage({
+        documents: docs,
+        required: requiredDocuments,
+        bom: parsedBOM,
+        hasValidBudget: Boolean(budgetInput && budgetCalculation?.valid),
+      }),
+    [docs, requiredDocuments, parsedBOM, budgetInput, budgetCalculation],
+  );
   const winnerResearch = winnerResearchForProgram(grant.id);
   const publicProgramGuidance = programGuidanceForProgram(grant.id);
   const chooseRequirementDocument = (documentType: string) => {
@@ -218,10 +237,15 @@ export function ProposalStudio({
         },
       });
       setParsedBOM(result);
+      const identified = requiredDocumentsFromNotice(result, defaultDocumentType(grant));
+      if (identified[0]) {
+        setType(identified[0].type);
+        setView("documents");
+      }
       toast.success(
         result.extractionStatus === "portal_only"
           ? "Public instructions were unavailable; verify the exact prompts and rubric in the funder portal."
-          : `Read ${(result.coverage?.characters ?? 0).toLocaleString()} characters. Review every extracted item and its source quote against the official notice.`,
+          : `Read ${(result.coverage?.characters ?? 0).toLocaleString()} characters. ${identified.length} required document${identified.length === 1 ? "" : "s"} identified. Review every extracted item and its source quote against the official notice.`,
       );
     } catch (e) {
       const message = e instanceof Error ? e.message : "Could not analyze the solicitation.";
@@ -232,41 +256,106 @@ export function ProposalStudio({
     }
   };
 
+  const generateInput = (docType: DocumentType, applicationId?: string) => ({
+    data: {
+      type: docType,
+      title: grant.title,
+      funder: grant.funder,
+      amount: grant.amount,
+      eligibilityReason: grant.eligibilityReason,
+      grantId: grant.id,
+      summaryText: grant.summaryText ?? "",
+      prerequisites: grant.prerequisites ?? [],
+      ...((grant.portalUrl ?? grant.officialUrl)
+        ? { portalUrl: grant.portalUrl ?? grant.officialUrl }
+        : {}),
+      ...(guidelinesUrl.trim() ? { guidelinesUrl: guidelinesUrl.trim() } : {}),
+      ...(applicationId ? { applicationId } : {}),
+      requirements: parsedBOM ?? undefined,
+      ...(budgetInput && budgetCalculation?.valid
+        ? { budgetJustificationText: buildBudgetJustification(budgetInput, budgetCalculation) }
+        : {}),
+    },
+  });
+
   const run = async () => {
     setBusy(true);
     try {
-      const r = await gen({
-        data: {
-          type,
-          title: grant.title,
-          funder: grant.funder,
-          amount: grant.amount,
-          eligibilityReason: grant.eligibilityReason,
-          grantId: grant.id,
-          summaryText: grant.summaryText ?? "",
-          prerequisites: grant.prerequisites ?? [],
-          ...((grant.portalUrl ?? grant.officialUrl)
-            ? { portalUrl: grant.portalUrl ?? grant.officialUrl }
-            : {}),
-          ...(guidelinesUrl.trim() ? { guidelinesUrl: guidelinesUrl.trim() } : {}),
-          applicationId: appId,
-          requirements: parsedBOM ?? undefined,
-          ...(budgetInput && budgetCalculation?.valid
-            ? { budgetJustificationText: buildBudgetJustification(budgetInput, budgetCalculation) }
-            : {}),
-        },
-      });
+      const r = await gen(generateInput(type, appId));
       setDocs((d) => ({ ...d, [type]: { sections: r.sections, fileName: r.fileName } }));
       setAppId(r.applicationId);
       seedDeadlineOnCreate(appId, r.applicationId, grant.deadline);
       setDirty(false);
       trackLovableEvent("proposal_document_generated");
-      toast.success(`Saved to Vault: ${r.fileName}`);
       onSaved();
+      const check = checkDocument({
+        type,
+        sections: r.sections,
+        required: requiredDocuments.find((document) => document.type === type),
+        bom: parsedBOM,
+      });
+      const blocking = check.issues.filter((issue) => issue.severity === "blocking");
+      if (blocking.length) {
+        toast.error(
+          `Saved to Vault: ${r.fileName}. Standards check found ${blocking.length} fix${blocking.length === 1 ? "" : "es"}: ${blocking[0]?.message}${blocking.length > 1 ? ` (+${blocking.length - 1} more)` : ""}`,
+        );
+      } else {
+        toast.success(`Saved to Vault: ${r.fileName} · standards check passed`);
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Generation failed");
     }
     setBusy(false);
+  };
+
+  /** Drafts every document the notice requires. The applicant never picks the set. */
+  const draftRequired = async () => {
+    const pending = requiredDocuments.filter((document) => !docs[document.type]);
+    if (!pending.length) {
+      toast.success("Every required document is already drafted.");
+      return;
+    }
+    setBusy(true);
+    const drafts = { ...docs };
+    const failures: string[] = [];
+    let applicationId = appId;
+    setType(pending[0]!.type);
+    for (const document of pending) {
+      try {
+        const r = await gen(generateInput(document.type, applicationId));
+        drafts[document.type] = { sections: r.sections, fileName: r.fileName };
+        applicationId = r.applicationId;
+      } catch (e) {
+        failures.push(`${document.label}: ${e instanceof Error ? e.message : "generation failed"}`);
+      }
+    }
+    setDocs(drafts);
+    if (applicationId) {
+      setAppId(applicationId);
+      seedDeadlineOnCreate(appId, applicationId, grant.deadline);
+    }
+    setDirty(false);
+    setBusy(false);
+    onSaved();
+    const check = checkPackage({
+      documents: drafts,
+      required: requiredDocuments,
+      bom: parsedBOM,
+      hasValidBudget: Boolean(budgetInput && budgetCalculation?.valid),
+    });
+    if (failures.length) {
+      toast.error(
+        `${failures.length} document${failures.length === 1 ? "" : "s"} could not be drafted. ${failures[0]}`,
+      );
+    } else if (!check.ready) {
+      toast.error(
+        `Drafted ${pending.length} document${pending.length === 1 ? "" : "s"}. Standards check still blocks the package: ${check.blocking[0]}`,
+      );
+    } else {
+      toast.success(
+        `Drafted ${pending.length} required document${pending.length === 1 ? "" : "s"}; standards check passed.`,
+      );
+    }
   };
 
   const plain = (s: Section[]) => s.map((x) => `${x.title}\n\n${toCleanText(x.body)}`).join("\n\n");
@@ -340,6 +429,13 @@ export function ProposalStudio({
         : undefined;
     if (!documents.length && !budget) {
       toast.error("Generate a proposal document or a valid budget before exporting.");
+      return;
+    }
+    if (!readiness.ready) {
+      toast.error(
+        `Package blocked: ${readiness.blocking.slice(0, 3).join(" ")}${readiness.blocking.length > 3 ? ` (+${readiness.blocking.length - 3} more)` : ""}`,
+      );
+      setView("documents");
       return;
     }
 
@@ -624,17 +720,27 @@ export function ProposalStudio({
               Winner Research
             </button>
           )}
-          {view === "documents" &&
-            documentTypes.map((t) => (
-              <button
-                key={t}
-                onClick={() => setType(t)}
-                className={`px-3 py-2 rounded-lg text-xs font-semibold border ${t === type ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-              >
-                {documentSpecs[t].label}
-                {docs[t] ? " ✓" : ""}
-              </button>
-            ))}
+          {view === "documents" && (
+            <details className="w-full">
+              <summary className="cursor-pointer text-xs text-muted-foreground">
+                Add a document the notice did not require
+              </summary>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {documentTypes
+                  .filter((t) => !requiredDocuments.some((document) => document.type === t))
+                  .map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => setType(t)}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold border ${t === type ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+                    >
+                      {documentSpecs[t].label}
+                      {docs[t] ? " ✓" : ""}
+                    </button>
+                  ))}
+              </div>
+            </details>
+          )}
         </div>
         <div className="flex-1 overflow-y-auto p-5 space-y-3">
           <div className={view === "budget" ? "" : "hidden"}>
@@ -646,6 +752,125 @@ export function ProposalStudio({
               }}
             />
           </div>
+          {view === "documents" && (
+            <section className="rounded-xl border border-primary/30 bg-background p-4 space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <h4 className="font-bold text-sm">Required documents</h4>
+                  <p className="text-xs text-muted-foreground">
+                    {parsedBOM
+                      ? "Set by the notice AutoGrant read. You do not pick the document set."
+                      : "No notice read yet, so this is the usual document for this program type. Read the notice and AutoGrant replaces it with what the funder actually requires."}
+                  </p>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {requiredDocuments.filter((document) => docs[document.type]).length} of{" "}
+                  {requiredDocuments.length} drafted
+                </span>
+              </div>
+              <ul className="space-y-2">
+                {requiredDocuments.map((document) => {
+                  const drafted = docs[document.type];
+                  const check = readiness.documents.find((item) => item.type === document.type);
+                  const blocking =
+                    check?.issues.filter((issue) => issue.severity === "blocking") ?? [];
+                  return (
+                    <li
+                      key={document.type}
+                      className="rounded-lg border border-border p-3 space-y-1"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-semibold">
+                          {document.noticeTitle ?? document.label}
+                        </p>
+                        <span
+                          className={`text-[11px] px-2 py-0.5 rounded-full border ${drafted ? (blocking.length ? "border-amber-600 text-amber-700" : "border-success/40 text-success") : "border-border text-muted-foreground"}`}
+                        >
+                          {drafted
+                            ? blocking.length
+                              ? `${blocking.length} fix${blocking.length === 1 ? "" : "es"} needed`
+                              : "Passes check"
+                            : "Not drafted"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {document.headings.slice(0, 6).join(" · ")}
+                        {document.headings.length > 6 ? ` · +${document.headings.length - 6}` : ""}
+                      </p>
+                      {document.fileFormats.length > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          Funder file format: {document.fileFormats.join(", ")}
+                        </p>
+                      )}
+                      {blocking.slice(0, 2).map((issue) => (
+                        <p key={issue.code + issue.message} className="text-xs text-amber-700">
+                          {issue.message}
+                        </p>
+                      ))}
+                      <p className="text-[11px] text-muted-foreground">
+                        {document.assumed
+                          ? "Assumed from the program type until the notice is read."
+                          : "Required by the notice."}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="flex flex-wrap gap-2">
+                {!parsedBOM && (
+                  <button
+                    type="button"
+                    disabled={parseBusy}
+                    onClick={() => {
+                      setView("requirements");
+                      void parseSolicitation();
+                    }}
+                    className="px-3 py-2 rounded-lg border border-primary/50 text-primary text-xs font-semibold disabled:opacity-40"
+                  >
+                    {parseBusy ? "Reading the notice…" : "Read the official notice"}
+                  </button>
+                )}
+                <button
+                  disabled={busy}
+                  onClick={() => void draftRequired()}
+                  className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-40"
+                >
+                  {busy
+                    ? "Drafting…"
+                    : `Draft all required (${requiredDocuments.filter((document) => !docs[document.type]).length} left)`}
+                </button>
+                {requiredDocuments.map((document) => (
+                  <button
+                    key={document.type}
+                    type="button"
+                    onClick={() => {
+                      setType(document.type);
+                      setView("documents");
+                    }}
+                    className="px-3 py-2 rounded-lg border border-border text-xs font-semibold"
+                  >
+                    Open {document.label}
+                  </button>
+                ))}
+              </div>
+              {bom.userRequiredEvidence.some((item) => item.isMandatory) && (
+                <div className="rounded-lg border border-border p-3 space-y-1">
+                  <p className="text-xs font-semibold">You must supply</p>
+                  {bom.userRequiredEvidence
+                    .filter((item) => item.isMandatory)
+                    .map((item) => (
+                      <p key={item.evidenceId} className="text-xs text-muted-foreground">
+                        {availableEvidenceIds.includes(item.evidenceId) ||
+                        availableEvidenceIds.includes(item.autoMatchVaultTag)
+                          ? "✓"
+                          : "!"}{" "}
+                        {item.name}
+                      </p>
+                    ))}
+                </div>
+              )}
+            </section>
+          )}
           {view === "requirements" ? (
             <div className="space-y-5">
               <section className="space-y-3">
@@ -1081,6 +1306,26 @@ export function ProposalStudio({
                   attestations under your control.
                 </p>
               </div>
+              <div
+                className={`rounded-xl border bg-background p-4 space-y-2 ${readiness.ready ? "border-success/40" : "border-amber-600/40"}`}
+              >
+                <p className="text-sm font-bold">
+                  {readiness.ready
+                    ? "Standards check passed"
+                    : `${readiness.blocking.length} item${readiness.blocking.length === 1 ? "" : "s"} block the package`}
+                </p>
+                {readiness.blocking.slice(0, 6).map((item) => (
+                  <p key={item} className="text-xs text-amber-700">
+                    • {item}
+                  </p>
+                ))}
+                {readiness.ready && (
+                  <p className="text-xs text-muted-foreground">
+                    Every required document is drafted and within the notice's limits. Confirm the
+                    portal's own fields, signatures and fees.
+                  </p>
+                )}
+              </div>
               <ol className="space-y-3">
                 {[
                   [
@@ -1411,6 +1656,11 @@ export function ProposalStudio({
             >
               {packageBusy ? "Preparing package…" : "Export Application Package (.zip)"}
             </button>
+            {!readiness.ready && (
+              <p className="w-full text-[11px] text-amber-700">
+                Export is blocked until: {readiness.blocking[0]}
+              </p>
+            )}
           </div>
         )}
         {view === "budget" && (
