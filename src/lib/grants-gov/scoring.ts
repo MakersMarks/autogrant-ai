@@ -615,9 +615,11 @@ export function scoreGrantOpportunity(input: {
     ["fundingPurpose", "Funding purpose"],
     ["fundingGoal", "Funding goal"],
   ];
+  // A blank intake field is a reason to finish the profile, not proof that the
+  // applicant is ineligible. Treating it as a hard stop made every grant vanish
+  // for anyone who accepted onboarding's optional fields as-is.
   for (const [key, label] of missingProfile) {
-    if (!String(profile[key]).trim())
-      hardDisqualifiers.push(`Complete the intake field: ${label}.`);
+    if (!String(profile[key]).trim()) fitWarnings.push(`Complete the intake field: ${label}.`);
   }
 
   if (opportunity.status === "closed" || opportunity.directoryOnly) {
