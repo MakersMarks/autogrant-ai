@@ -50,6 +50,8 @@ function json(status: number, body: unknown): Response {
  * busy upstream into a failed application, not a slow one.
  */
 const FALLBACK_MODELS = [
+  "particle-ai/particle-1:free",
+  "nvidia/nemotron-3.5-super-vl:free",
   "baidu/ernie-5.5-flash-preview:free",
   "google/gemma-4-26b-a4b-it:free",
   "google/gemma-4-31b-it:free",
@@ -83,45 +85,58 @@ async function generateSection(system: string, prompt: string) {
   const models = modelChain((name) => Deno.env.get(name));
 
   let lastError = "The AI provider did not answer.";
-  for (const model of models) {
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: prompt },
-        ],
-        max_tokens: 4000,
-      }),
-    });
-    if (response.ok) {
-      const payload = (await response.json()) as {
-        choices?: Array<{ message?: { content?: unknown }; finish_reason?: unknown }>;
-      };
-      const choice = payload.choices?.[0];
-      const text = choice?.message?.content;
-      // A length-capped section is incomplete prose. Saving it as complete would
-      // put a cut-off paragraph in the application with no retry, so fail it and
-      // let another model (or the same one, later) write it whole.
-      if (choice?.finish_reason === "length") {
-        lastError = "The AI response was cut off before the section finished.";
+  let onlyRateLimits = true;
+  // Two passes: a busy free model often clears within seconds, and the whole
+  // catalogue rarely fails at once. Only then is the applicant told to wait.
+  for (let pass = 0; pass < 2; pass += 1) {
+    if (pass > 0) await new Promise((resolve) => setTimeout(resolve, 3000));
+    for (const model of models) {
+      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: prompt },
+          ],
+          max_tokens: 4000,
+        }),
+      });
+      if (response.ok) {
+        const payload = (await response.json()) as {
+          choices?: Array<{ message?: { content?: unknown }; finish_reason?: unknown }>;
+        };
+        const choice = payload.choices?.[0];
+        const text = choice?.message?.content;
+        // A length-capped section is incomplete prose. Saving it as complete would
+        // put a cut-off paragraph in the application with no retry, so fail it and
+        // let another model (or the same one, later) write it whole.
+        if (choice?.finish_reason === "length") {
+          lastError = "The AI response was cut off before the section finished.";
+          onlyRateLimits = false;
+          continue;
+        }
+        if (typeof text === "string" && text.trim()) return { text: text.trim(), model };
+        lastError = "The AI provider returned an empty response.";
+        onlyRateLimits = false;
         continue;
       }
-      if (typeof text === "string" && text.trim()) return { text: text.trim(), model };
-      lastError = "The AI provider returned an empty response.";
-      continue;
+      const detail = providerMessage(await response.json().catch(() => null));
+      lastError = detail
+        ? `The AI provider answered ${response.status}: ${detail}`
+        : `The AI provider answered ${response.status}.`;
+      // A rejected key or blocked account will refuse every model, so stop early.
+      if (response.status === 401 || response.status === 403) throw new Error(lastError);
+      if (response.status !== 429) onlyRateLimits = false;
     }
-    const detail = providerMessage(await response.json().catch(() => null));
-    lastError = detail
-      ? `The AI provider answered ${response.status}: ${detail}`
-      : `The AI provider answered ${response.status}.`;
-    // A rejected key or blocked account will refuse every model, so stop early.
-    if (response.status === 401 || response.status === 403) break;
-    // A busy provider clears in seconds; give the next model a better chance.
-    if (response.status === 429) await new Promise((resolve) => setTimeout(resolve, 1200));
   }
+  // Nobody wrote the section because every free model was busy. Say that plainly
+  // instead of leaking a provider status code the applicant cannot act on.
+  if (onlyRateLimits)
+    throw new Error(
+      "Every free AI model is busy right now. Nothing was saved, so try again in a minute.",
+    );
   throw new Error(lastError);
 }
 

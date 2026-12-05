@@ -4289,6 +4289,8 @@ function json(status, body) {
   });
 }
 var FALLBACK_MODELS = [
+  "particle-ai/particle-1:free",
+  "nvidia/nemotron-3.5-super-vl:free",
   "baidu/ernie-5.5-flash-preview:free",
   "google/gemma-4-26b-a4b-it:free",
   "google/gemma-4-31b-it:free"
@@ -4312,36 +4314,46 @@ async function generateSection(system, prompt) {
   if (!key) throw new Error("OPENROUTER_API_KEY is not set for this function.");
   const models = modelChain((name) => Deno.env.get(name));
   let lastError = "The AI provider did not answer.";
-  for (const model of models) {
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: prompt }
-        ],
-        max_tokens: 4e3
-      })
-    });
-    if (response.ok) {
-      const payload = await response.json();
-      const choice = payload.choices?.[0];
-      const text2 = choice?.message?.content;
-      if (choice?.finish_reason === "length") {
-        lastError = "The AI response was cut off before the section finished.";
+  let onlyRateLimits = true;
+  for (let pass = 0; pass < 2; pass += 1) {
+    if (pass > 0) await new Promise((resolve) => setTimeout(resolve, 3e3));
+    for (const model of models) {
+      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: prompt }
+          ],
+          max_tokens: 4e3
+        })
+      });
+      if (response.ok) {
+        const payload = await response.json();
+        const choice = payload.choices?.[0];
+        const text2 = choice?.message?.content;
+        if (choice?.finish_reason === "length") {
+          lastError = "The AI response was cut off before the section finished.";
+          onlyRateLimits = false;
+          continue;
+        }
+        if (typeof text2 === "string" && text2.trim()) return { text: text2.trim(), model };
+        lastError = "The AI provider returned an empty response.";
+        onlyRateLimits = false;
         continue;
       }
-      if (typeof text2 === "string" && text2.trim()) return { text: text2.trim(), model };
-      lastError = "The AI provider returned an empty response.";
-      continue;
+      const detail = providerMessage(await response.json().catch(() => null));
+      lastError = detail ? `The AI provider answered ${response.status}: ${detail}` : `The AI provider answered ${response.status}.`;
+      if (response.status === 401 || response.status === 403) throw new Error(lastError);
+      if (response.status !== 429) onlyRateLimits = false;
     }
-    const detail = providerMessage(await response.json().catch(() => null));
-    lastError = detail ? `The AI provider answered ${response.status}: ${detail}` : `The AI provider answered ${response.status}.`;
-    if (response.status === 401 || response.status === 403) break;
-    if (response.status === 429) await new Promise((resolve) => setTimeout(resolve, 1200));
   }
+  if (onlyRateLimits)
+    throw new Error(
+      "Every free AI model is busy right now. Nothing was saved, so try again in a minute."
+    );
   throw new Error(lastError);
 }
 Deno.serve(async (request) => {
