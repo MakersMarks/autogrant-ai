@@ -35,6 +35,7 @@ import {
   isNonDilutiveListing,
   isProgramDirectoryGrant,
 } from "@/lib/grants/feed-policy";
+import { filterProgramDirectories } from "@/lib/grants/directory-filter";
 import { mapSiteGrantsForFeed, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 import { stateFundingPortals } from "@/lib/grants/sources/state-portals";
 import { sbirToUnifiedGrant, shouldSearchSbirSolicitations } from "@/lib/grants-gov/sbir";
@@ -511,9 +512,12 @@ export function LiveGrantsFeed({
     })
     .sort((a, b) => (scoreById.get(b.id)?.fitScore ?? 0) - (scoreById.get(a.id)?.fitScore ?? 0))
     .slice(0, 8);
-  const programDirectories = matchingPoolGrants
-    .filter(isProgramDirectoryGrant)
-    .filter((grant) => !savedOnly || savedIds.has(grant.id));
+  const programDirectories = filterProgramDirectories(
+    matchingPoolGrants
+      .filter(isProgramDirectoryGrant)
+      .filter((grant) => !savedOnly || savedIds.has(grant.id)),
+    { query: keyword, tier: tierFilter },
+  );
   const lastChanceCount = grants.filter(
     (g) => isLastChance(g.daysLeft) && !suppressedIds.has(g.id),
   ).length;

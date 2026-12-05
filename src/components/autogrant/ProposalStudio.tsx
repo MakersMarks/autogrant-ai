@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { withTimeout } from "@/lib/async-timeout";
 import {
   buildApplicationPackage,
   createPdf,
@@ -161,6 +162,7 @@ export function ProposalStudio({
   const [parsedBOM, setParsedBOM] = useState<GrantRequirementBOM | null>(null);
   const [parseBusy, setParseBusy] = useState(false);
   const [parseError, setParseError] = useState("");
+  const [draftError, setDraftError] = useState("");
   const [includeVaultEvidence, setIncludeVaultEvidence] = useState(false);
   const [packageBusy, setPackageBusy] = useState(false);
   const gen = useServerFn(generateGrantDocument);
@@ -291,8 +293,13 @@ export function ProposalStudio({
 
   const run = async () => {
     setBusy(true);
+    setDraftError("");
     try {
-      const r = await gen(generateInput(type, appId));
+      const r = await withTimeout(
+        gen(generateInput(type, appId)),
+        100_000,
+        "The drafting service did not answer within 100 seconds.",
+      );
       setDocs((d) => ({ ...d, [type]: { sections: r.sections, fileName: r.fileName } }));
       setAppId(r.applicationId);
       seedDeadlineOnCreate(appId, r.applicationId, grant.deadline);
@@ -314,7 +321,9 @@ export function ProposalStudio({
         toast.success(`Saved to Vault: ${r.fileName} · standards check passed`);
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Generation failed");
+      const message = e instanceof Error ? e.message : "Generation failed";
+      setDraftError(message);
+      toast.error(message);
     }
     setBusy(false);
   };
@@ -327,13 +336,18 @@ export function ProposalStudio({
       return;
     }
     setBusy(true);
+    setDraftError("");
     const drafts = { ...docs };
     const failures: string[] = [];
     let applicationId = appId;
     setType(pending[0]!.type);
     for (const document of pending) {
       try {
-        const r = await gen(generateInput(document.type, applicationId));
+        const r = await withTimeout(
+          gen(generateInput(document.type, applicationId)),
+          100_000,
+          "The drafting service did not answer within 100 seconds.",
+        );
         drafts[document.type] = { sections: r.sections, fileName: r.fileName };
         applicationId = r.applicationId;
       } catch (e) {
@@ -355,6 +369,9 @@ export function ProposalStudio({
       hasValidBudget: Boolean(budgetInput && budgetCalculation?.valid),
     });
     if (failures.length) {
+      setDraftError(
+        `${failures.length} document${failures.length === 1 ? "" : "s"} could not be drafted. ${failures[0]}`,
+      );
       toast.error(
         `${failures.length} document${failures.length === 1 ? "" : "s"} could not be drafted. ${failures[0]}`,
       );
@@ -1675,6 +1692,15 @@ export function ProposalStudio({
             >
               {packageBusy ? "Preparing package…" : "Export Application Package (.zip)"}
             </button>
+            {draftError && (
+              <p
+                role="alert"
+                className="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800"
+              >
+                {draftError} Nothing was saved, so your selection and edits are still here. Try
+                again; if it keeps failing, the deployment's AI worker is refusing the request.
+              </p>
+            )}
             {!readiness.ready && (
               <p className="w-full text-[11px] text-amber-700">
                 Export is blocked until: {readiness.blocking[0]}
