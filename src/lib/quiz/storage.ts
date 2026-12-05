@@ -4,23 +4,68 @@ import type { QuizAnswers } from "./types";
  * Quiz answers and derived notes live in localStorage so returning to the
  * wizard does not re-ask what was already answered, and the drafting studio can
  * state the same self-reported facts without a schema change.
+ *
+ * They are scoped to the signed-in account: two applicants sharing a browser
+ * must never inherit each other's answers.
  */
 const ANSWERS_KEY = "autogrant.quizAnswers";
 const NOTES_KEY = "autogrant.quizNotes";
 
-function read(key: string): string | null {
+let scope: string | null = null;
+
+/** The exact keys used for one account, so callers and tests can name them. */
+export function quizStorageKeys(userId: string) {
+  return {
+    answers: `${ANSWERS_KEY}:${userId}`,
+    notes: `${NOTES_KEY}:${userId}`,
+  };
+}
+
+function storage(): Storage | null {
   if (typeof window === "undefined") return null;
   try {
-    return window.localStorage.getItem(key);
+    return window.localStorage;
   } catch {
     return null;
   }
 }
 
-function write(key: string, value: string) {
-  if (typeof window === "undefined") return;
+/**
+ * Binds quiz storage to the signed-in account. `null` means signed out: nothing
+ * is read or written, so a shared browser cannot show the last user's answers.
+ */
+export function scopeQuizStorage(userId: string | null | undefined) {
+  const next = (userId ?? "").trim() || null;
+  if (next === scope) return;
+  scope = next;
+  const store = storage();
+  if (!store || !next) return;
+  // Answers saved before this scoping existed have no owner. Adopting them
+  // would hand one applicant's answers to whoever signs in next, so drop them.
+  for (const legacy of [ANSWERS_KEY, NOTES_KEY]) {
+    try {
+      store.removeItem(legacy);
+    } catch {
+      // A blocked store must not break sign-in.
+    }
+  }
+}
+
+function read(base: string): string | null {
+  const store = storage();
+  if (!store || !scope) return null;
   try {
-    window.localStorage.setItem(key, value);
+    return store.getItem(`${base}:${scope}`);
+  } catch {
+    return null;
+  }
+}
+
+function write(base: string, value: string) {
+  const store = storage();
+  if (!store || !scope) return;
+  try {
+    store.setItem(`${base}:${scope}`, value);
   } catch {
     // A blocked or full store must not break onboarding.
   }

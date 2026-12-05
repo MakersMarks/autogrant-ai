@@ -1,5 +1,6 @@
 // src/routes/index.tsx
 import { loadSelectedGrant, saveSelectedGrant } from "@/lib/selected-grant";
+import { scopeQuizStorage } from "@/lib/quiz/storage";
 import React, { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ApplicationTracker } from "../components/ApplicationTracker";
@@ -222,6 +223,11 @@ function RootGate() {
 
   useEffect(() => {
     if (session) document.title = "AutoGrant AI — Proposal Workspace";
+  }, [session]);
+
+  // Quiz answers are browser storage, so they follow the account, not the tab.
+  useEffect(() => {
+    scopeQuizStorage(session?.user.id ?? null);
   }, [session]);
 
   if (session === undefined) {
