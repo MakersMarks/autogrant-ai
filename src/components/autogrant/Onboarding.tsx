@@ -89,7 +89,6 @@ export function Onboarding({
   });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const [qualifierCard, setQualifierCard] = useState(0);
   const [uniqueSelections, setUniqueSelections] = useState<string[]>([]);
   const [quizAnswers, setQuizAnswers] = useState<QuizAnswers>(() => loadQuizAnswers());
 
@@ -354,7 +353,7 @@ export function Onboarding({
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6 bg-background">
-      <div className="bg-card border border-border p-8 rounded-2xl max-w-lg w-full space-y-6 shadow-2xl">
+      <div className="bg-card border border-border p-8 rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-6 shadow-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground border-b border-border pb-3">
           <span className="font-bold text-primary uppercase tracking-wider">Step {step} of 6</span>
           <div className="flex items-center gap-2">
@@ -433,43 +432,27 @@ export function Onboarding({
         )}
         {step === 4 && <QuizStep answers={quizAnswers} onChange={applyQuiz} />}
         {step === 5 && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="space-y-5">
+            <div>
               <h2 className="text-xl font-display font-bold">
-                {qualifierCards[qualifierCard]!.title}
+                Requirements that decide your matches
               </h2>
-              <span className="text-xs text-muted-foreground">
-                Card {qualifierCard + 1} of {qualifierCards.length}
-              </span>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                Every section below stays on the page. Nothing is hidden behind a next button, so a
+                required answer cannot be missed.
+              </p>
             </div>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {qualifierCards[qualifierCard]!.subtitle}
-            </p>
-            <div
-              role="group"
-              aria-label={`Qualifier card ${qualifierCard + 1} of ${qualifierCards.length}: ${qualifierCards[qualifierCard]!.title}`}
-              className="max-h-[420px] overflow-y-auto pr-1"
-            >
-              {qualifierCards[qualifierCard]!.content}
-            </div>
-            <div className="flex gap-2" aria-label="Qualifier card navigation">
-              <button
-                type="button"
-                disabled={qualifierCard === 0}
-                onClick={() => setQualifierCard((i) => i - 1)}
-                className="px-4 py-2 rounded-lg border border-border disabled:opacity-40"
+            {qualifierCards.map((card, index) => (
+              <section
+                key={card.title}
+                aria-label={`Section ${index + 1} of ${qualifierCards.length}: ${card.title}`}
+                className="space-y-2 border-t border-border pt-4 first:border-0 first:pt-0"
               >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={qualifierCard >= qualifierCards.length - 1}
-                onClick={() => setQualifierCard((i) => i + 1)}
-                className="flex-1 px-4 py-2 rounded-lg border border-primary text-primary disabled:opacity-40"
-              >
-                Next
-              </button>
-            </div>
+                <h3 className="text-base font-semibold">{card.title}</h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">{card.subtitle}</p>
+                {card.content}
+              </section>
+            ))}
           </div>
         )}
         {step === 6 && (

@@ -6,6 +6,9 @@ import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
 
+import { isActionableGrant } from "@/lib/grants/feed-policy";
+import { scoreGrantOpportunity, scoringInputFromUnifiedGrant } from "@/lib/grants-gov/scoring";
+
 const allGrants = [...stateRegistry, ...localRegistry, ...corporateRegistry];
 
 describe("curated grant catalog", () => {
@@ -206,5 +209,38 @@ describe("curated grant catalog", () => {
     expect(pocr?.awardCeiling).toBe(50000);
     expect(pocr?.costSharingRequired).toBe(true);
     expect(pocr?.prerequisites?.join(" ")).toMatch(/two actively engaged co-founders/);
+  });
+});
+
+describe("A bartender who is a single mother", () => {
+  // The complaint that started this: a 40-year-old single mother tending bar
+  // should not see an empty match list. She is a sole proprietor in Des Moines,
+  // pre-launch, needs working capital, and is a woman — nothing exotic.
+  const profile = {
+    projectName: "Corner Bar",
+    entityType: "Sole Proprietor / Creator",
+    sectorCode: "RT",
+    industry: "Bar and beverage service",
+    lifecycleStage: "Pre-launch",
+    fundingPurpose: "Working capital",
+    fundingGoal: "15000",
+    location: "Des Moines, IA",
+    demographics: ["Woman-Owned"],
+  };
+
+  it("finds at least three actionable non-dilutive matches in the curated catalogue", () => {
+    const matches = corporateRegistry.filter((grant) => {
+      const score = scoreGrantOpportunity({
+        opportunity: scoringInputFromUnifiedGrant(grant),
+        profile,
+        evidence: [],
+      });
+      return isActionableGrant(grant, score.eligible);
+    });
+
+    expect(matches.map((grant) => grant.id)).toEqual(
+      expect.arrayContaining(["herrise-microgrant", "awesome-foundation-microgrant"]),
+    );
+    expect(matches.length).toBeGreaterThanOrEqual(3);
   });
 });

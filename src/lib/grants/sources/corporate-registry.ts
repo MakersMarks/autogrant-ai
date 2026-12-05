@@ -170,7 +170,8 @@ type NamedProgramInput = {
   prerequisites?: string[];
   demographicSetAsides?: UnifiedGrant["demographicSetAsides"];
   eligibleStates?: string[];
-  status?: "closed" | "archived" | "unknown";
+  status?: "closed" | "archived" | "unknown" | "open";
+  directoryOnly?: boolean;
   funderType?: UnifiedGrant["funderType"];
   poolTier?: UnifiedGrant["poolTier"];
   isRolling?: boolean;
@@ -183,11 +184,15 @@ type NamedProgramInput = {
  * funder page.
  */
 function namedProgram(input: NamedProgramInput): UnifiedGrant {
+  // A program that the registry marks open is a real application the applicant
+  // can start now; only closed and unverified programs stay directory records.
+  // Hardcoding directoryOnly made every open corporate microgrant unmatchable.
+  const open = input.status === "open";
   const setAsides = input.demographicSetAsides ?? ["african_diaspora"];
   const states = input.eligibleStates ?? [];
   return {
     id: input.id,
-    directoryOnly: true,
+    directoryOnly: input.directoryOnly ?? !open,
     status: input.status ?? "closed",
     grantTier: "Foundation",
     poolTier: input.poolTier ?? "corporate_diversity",

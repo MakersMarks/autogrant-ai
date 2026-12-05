@@ -145,15 +145,14 @@ describe("Priority 5 onboarding qualifier", () => {
     fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    // The demographics card is gone: the adaptive intake asks the 51% ownership
-    // question once instead of asking about every group.
-    expect(screen.getByText("Card 1 of 5")).toBeInTheDocument();
+    // Step 5 is linear: every qualifier section renders on one scrollable page,
+    // so a required answer cannot be hidden behind a card the founder skipped.
+    expect(screen.queryByText(/^Card \d of 5$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
     expect(screen.getByText("Location & Geography")).toBeInTheDocument();
-    for (let i = 0; i < 4; i += 1) {
-      fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    }
     expect(screen.getByText("Unique Identifiers")).toBeInTheDocument();
     expect(screen.getByText(/Not saved: the current profile schema/)).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/^Section \d of 5:/)).toHaveLength(5);
   }, 15_000);
 
   it("offers legal entity types on step 1, not lifecycle stages", () => {
