@@ -37,6 +37,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
       - name: Bundle the function from source.ts
         run: npm run build:draft-function
 
