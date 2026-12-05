@@ -70,8 +70,15 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
         ? "unknown"
         : statusValue || (row.is_rolling ? "open" : "unknown");
 
+  // A state SBIR/STTR matching grant pays only after a federal award, so it can
+  // never fit a business that has not won one. The table has no column for that
+  // fact, and the program name states it unambiguously.
+  const requiresPriorFederalAward =
+    /SBIR\s*\/?\s*STTR/iu.test(row.title) && /match/iu.test(row.title);
+
   return {
     id: row.id,
+    ...(requiresPriorFederalAward ? { requiresPriorFederalAward: true } : {}),
     poolTier: row.pool_tier ?? "state_territory",
     grantTier: row.grant_tier ?? "State",
     title: row.title,

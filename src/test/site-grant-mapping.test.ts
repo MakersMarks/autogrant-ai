@@ -2,6 +2,22 @@ import { describe, expect, it } from "vitest";
 
 import { mapSiteGrantsForFeed, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 
+describe("site grant mapping", () => {
+  it("marks a state SBIR/STTR matching grant as needing a prior federal award", () => {
+    const mapped = mapSiteGrantsForFeed([
+      row({ id: "sbir-match", title: "Iowa SBIR / STTR State Matching Grant" }),
+      row({ id: "plain", title: "Iowa Business Grant" }),
+      row({ id: "sbir-solicitation", title: "SBIR Phase I Solicitation" }),
+    ]);
+
+    expect(mapped.find((grant) => grant.id === "sbir-match")?.requiresPriorFederalAward).toBe(true);
+    expect(mapped.find((grant) => grant.id === "plain")?.requiresPriorFederalAward).toBeUndefined();
+    expect(
+      mapped.find((grant) => grant.id === "sbir-solicitation")?.requiresPriorFederalAward,
+    ).toBeUndefined();
+  });
+});
+
 function row(overrides: Partial<SiteGrantRow>): SiteGrantRow {
   return {
     id: "test-site-grant",
