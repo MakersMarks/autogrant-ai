@@ -7,49 +7,15 @@
  * open, and a usable page — keeps the payload small enough to score in memory
  * while returning the same programs the in-memory filter would have kept.
  *
- * Only columns that every sync writes are named here: the optional repayment,
- * dilution, stage and demographic-tag columns are not guaranteed to exist on an
- * older table, and naming a missing column fails the whole query.
+ * The row is selected whole. Naming columns was a trap: the optional
+ * requires_repayment / is_dilutive / status / demographic-tag columns are
+ * exactly the ones the safety rules read, and omitting them made every loan row
+ * look clean. `*` also survives an older table that lacks those columns.
  */
 
 export const PAGE_SIZE = 200;
 
-export const SITE_GRANT_COLUMNS = [
-  "id",
-  "pool_tier",
-  "grant_tier",
-  "title",
-  "funder_name",
-  "funder_type",
-  "award_floor",
-  "award_ceiling",
-  "min_months_in_business",
-  "eligible_states",
-  "application_time_minutes",
-  "deadline",
-  "open_date",
-  "close_date",
-  "is_rolling",
-  "cost_sharing_required",
-  "cost_sharing_percentage",
-  "eligible_entity_types",
-  "demographic_set_asides",
-  "geographic_restriction",
-  "geographic_scope",
-  "application_method",
-  "direct_apply_url",
-  "official_application_url",
-  "portal_url",
-  "source_solicitation_url",
-  "is_free_to_apply",
-  "directory_only",
-  "summary_text",
-  "prerequisites",
-  "source_system",
-  "source_external_id",
-  "last_synced_at",
-  "updated_at",
-].join(", ");
+export const SITE_GRANT_COLUMNS = "*";
 
 export type SiteGrantFilter = {
   /** Two-letter state code the applicant operates in. */
@@ -68,7 +34,7 @@ export type SiteGrantQueryPlan = {
     | { op: "contains"; column: string; value: string[] }
     | { op: "or"; value: string }
     | { op: "gte"; column: string; value: string }
-    | { op: "order"; column: string; ascending: boolean }
+    | { op: "order"; column: string; ascending: boolean; nullsFirst?: boolean }
     | { op: "range"; from: number; to: number }
   >;
   limit: number;
@@ -83,7 +49,8 @@ export function stateCode(value: string | undefined): string {
 /** A state program or a national one: an empty eligible_states means everywhere. */
 export function stateOrFilter(state: string | undefined): string | null {
   const code = stateCode(state);
-  return code ? `eligible_states.cs.{${code}},eligible_states.eq.{}` : null;
+  // A row with a NULL state list is a national program too, not a miss.
+  return code ? `eligible_states.cs.{${code}},eligible_states.eq.{},eligible_states.is.null` : null;
 }
 
 /** Rolling and undated programs stay; dated ones must not have already closed. */
@@ -110,7 +77,12 @@ export function buildSiteGrantPlan(filter: SiteGrantFilter = {}): SiteGrantQuery
   const openFilter = filter.today ? openNowOrFilter(filter.today) : null;
   if (openFilter) predicates.push({ op: "or", value: openFilter });
 
-  predicates.push({ op: "order", column: "close_date", ascending: true });
+  // Rolling programs have no close date. Sorting NULLs first keeps them in the
+  // page at all; with a cap, NULLs-last would hide every one of them behind the
+  // dated federal rows. The id tie-break keeps offset paging stable when several
+  // programs share a close date.
+  predicates.push({ op: "order", column: "close_date", ascending: true, nullsFirst: true });
+  predicates.push({ op: "order", column: "id", ascending: true });
   predicates.push({ op: "range", from: offset, to: offset + limit - 1 });
 
   return { columns: SITE_GRANT_COLUMNS, predicates, limit, offset };
@@ -122,7 +94,7 @@ type Filterable = {
   contains(column: string, value: string[]): Filterable;
   or(filter: string): Filterable;
   gte(column: string, value: string): Filterable;
-  order(column: string, ascending: boolean): Filterable;
+  order(column: string, options?: { ascending?: boolean; nullsFirst?: boolean }): Filterable;
   range(from: number, to: number): Filterable;
 };
 
@@ -144,7 +116,10 @@ export function applySiteGrantPlan(query: Filterable, plan: SiteGrantQueryPlan):
         next = next.gte(predicate.column, predicate.value);
         break;
       case "order":
-        next = next.order(predicate.column, predicate.ascending);
+        next = next.order(predicate.column, {
+          ascending: predicate.ascending,
+          ...(predicate.nullsFirst === undefined ? {} : { nullsFirst: predicate.nullsFirst }),
+        });
         break;
       case "range":
         next = next.range(predicate.from, predicate.to);

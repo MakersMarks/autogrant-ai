@@ -28,16 +28,19 @@ const BASE = "https://prod-grants-gov-chatbot.s3.amazonaws.com/extracts";
 const RECORD_OPEN = /<(OpportunitySynopsisDetail_1_0|OpportunityForecastDetail_1_0)>/u;
 const RECORD_CLOSE = /<\/(OpportunitySynopsisDetail_1_0|OpportunityForecastDetail_1_0)>/u;
 
-/** Grants.gov eligible-applicant codes this product can serve. */
+/**
+ * Grants.gov eligible-applicant codes this product can serve: nonprofits and
+ * businesses that apply for themselves. Government, tribal and higher-education
+ * codes are excluded even though they are legitimate funders of other work, and
+ * "unrestricted" (99) is excluded too: it is dominated by research and
+ * institutional programs that a small business cannot win, and keeping it turned
+ * a 55% pass rate into a directory that looked full and matched nobody.
+ */
 const ELIGIBLE_CODES = new Map([
-  ["07", "tribal"],
-  ["08", "government"],
   ["11", "nonprofit"],
   ["12", "nonprofit"],
   ["13", "for_profit"],
-  ["20", "nonprofit"],
   ["22", "for_profit"],
-  ["99", "for_profit"],
 ]);
 
 /** Contracts are procurement, not grants. */
@@ -123,7 +126,7 @@ export function isSmallBusinessOpportunity(record, today = new Date().toISOStrin
   if (!ALLOWED_INSTRUMENTS.has((record.instrument || "G").toUpperCase())) return false;
   if (record.closingDate && record.closingDate < today) return false;
   if (record.archiveDate && record.archiveDate < today) return false;
-  const codes = record.eligibleCodes.length ? record.eligibleCodes : ["99"];
+  const codes = record.eligibleCodes;
   if (!codes.some((code) => ELIGIBLE_CODES.has(code))) return false;
   const text = `${record.title} ${record.summary}`;
   if (LOAN_SIGNAL.test(text) && !NEGATED_LOAN.test(text)) return false;
@@ -250,7 +253,7 @@ export async function run({ env = process.env, now = new Date() } = {}) {
     if (!xmlName) throw new Error("The extract contained no XML file.");
     console.log(`[grants-gov-bulk] downloaded ${url} and read ${xmlName}`);
 
-        let parsed = 0;
+    let parsed = 0;
     // The extract carries an opportunity twice when it has both a synopsis and a
     // forecast block. PostgREST refuses an upsert batch that touches the same id
     // twice, so keep one row per opportunity (the later block wins).

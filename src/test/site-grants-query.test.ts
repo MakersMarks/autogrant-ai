@@ -17,7 +17,9 @@ function rangeStart(plan: SiteGrantQueryPlan): number {
 
 describe("site_grants SQL prefilter", () => {
   it("keeps national programs by matching a state or an empty state list", () => {
-    expect(stateOrFilter("ia")).toBe("eligible_states.cs.{IA},eligible_states.eq.{}");
+    expect(stateOrFilter("ia")).toBe(
+      "eligible_states.cs.{IA},eligible_states.eq.{},eligible_states.is.null",
+    );
     expect(stateOrFilter("")).toBeNull();
     expect(stateOrFilter("Iowa")).toBeNull();
   });
@@ -29,9 +31,15 @@ describe("site_grants SQL prefilter", () => {
     expect(openNowOrFilter("not-a-date")).toBeNull();
   });
 
-  it("orders by close date and pages with an inclusive range", () => {
+  it("orders rolling programs first, ties by id, and pages with an inclusive range", () => {
     const plan = buildSiteGrantPlan({ state: "IA", today: "2026-12-05", limit: 50, offset: 100 });
-    expect(plan.predicates).toContainEqual({ op: "order", column: "close_date", ascending: true });
+    expect(plan.predicates).toContainEqual({
+      op: "order",
+      column: "close_date",
+      ascending: true,
+      nullsFirst: true,
+    });
+    expect(plan.predicates).toContainEqual({ op: "order", column: "id", ascending: true });
     expect(plan.predicates).toContainEqual({ op: "range", from: 100, to: 149 });
     expect(plan.limit).toBe(50);
   });
@@ -43,12 +51,10 @@ describe("site_grants SQL prefilter", () => {
     expect(buildSiteGrantPlan().limit).toBe(PAGE_SIZE);
   });
 
-  it("names only columns every sync writes", () => {
-    const plan = buildSiteGrantPlan();
-    expect(plan.columns).toContain("eligible_states");
-    // Optional columns are not guaranteed on older tables; naming one fails the query.
-    expect(plan.columns).not.toContain("requires_repayment");
-    expect(plan.columns).not.toContain("is_dilutive");
+  it("selects the whole row so the repayment and dilution rules keep their columns", () => {
+    // Naming columns dropped requires_repayment/is_dilutive from the result, which
+    // made every loan row look clean to the non-dilutive guard.
+    expect(buildSiteGrantPlan().columns).toBe("*");
   });
 
   it("stops paging at a short page and reports when the budget was hit", async () => {
