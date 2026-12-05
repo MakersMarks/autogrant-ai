@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchSiteGrantRows, siteGrantsQuery, todayIso } from "@/lib/grants/site-grants-query";
 import {
   searchLiveGrants,
   searchSbirSolicitations,
@@ -232,30 +233,36 @@ export function LiveGrantsFeed({
 
   useEffect(() => {
     let active = true;
-    void siteGrantsClient
-      .from("site_grants")
-      .select("*")
-      .then(
-        ({
-          data,
-          error: dbError,
-        }: {
-          data: SiteGrantRow[] | null;
-          error: { message: string } | null;
-        }) => {
-          if (!active) return;
-          if (dbError) {
-            setSiteGrants([]);
-            setPoolError((prev) => prev || dbError.message);
-            return;
-          }
-          setSiteGrants(
-            mapSiteGrantsForFeed(data ?? [])
-              .filter((grant) => grantMatchesLocation(grant, profile?.location ?? ""))
-              .filter((grant) => !isOtherCityOnly(grant.title, profile?.location ?? "")),
+    // Narrow in Postgres first: the applicant's state plus national programs,
+    // and only programs that have not already closed. Scoring still happens in
+    // memory, but over a page instead of the whole directory.
+    void fetchSiteGrantRows<SiteGrantRow>(
+      (plan) => siteGrantsQuery<SiteGrantRow>(siteGrantsClient, plan),
+      { state: registryStateCode, today: todayIso() },
+    )
+      .then(({ rows, truncated }) => {
+        if (!active) return;
+        setSiteGrants(
+          mapSiteGrantsForFeed(rows)
+            .filter((grant) => grantMatchesLocation(grant, profile?.location ?? ""))
+            .filter((grant) => !isOtherCityOnly(grant.title, profile?.location ?? "")),
+        );
+        if (truncated)
+          setPoolError(
+            (prev) =>
+              prev ||
+              "Showing the first 2,000 state and national programs. Narrow the filters to see the rest.",
           );
-        },
-      );
+      })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        setSiteGrants([]);
+        setPoolError(
+          (prev) =>
+            prev ||
+            (cause instanceof Error ? cause.message : "Could not load the program directory."),
+        );
+      });
 
     return () => {
       active = false;

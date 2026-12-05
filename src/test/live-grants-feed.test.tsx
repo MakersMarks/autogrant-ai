@@ -13,13 +13,16 @@ const serverFns = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: {
-    from: vi.fn(() => ({
-      select: vi.fn(async () => ({ data: serverFns.siteGrantRows, error: null })),
-    })),
-  },
-}));
+vi.mock("@/integrations/supabase/client", () => {
+  // The feed now prefilter in SQL, so the mock has to answer the whole chain
+  // (select/eq/or/order/range) and resolve as a thenable like PostgREST does.
+  const page = () => ({ data: serverFns.siteGrantRows, error: null });
+  const chain: Record<string, unknown> = {};
+  for (const method of ["select", "eq", "contains", "or", "gte", "order", "range"])
+    chain[method] = () => chain;
+  chain["then"] = (resolve: (value: unknown) => unknown) => Promise.resolve(page()).then(resolve);
+  return { supabase: { from: vi.fn(() => chain) } };
+});
 
 vi.mock("@/lib/grants-gov/grants.functions", () => serverFns);
 

@@ -1,0 +1,298 @@
+#!/usr/bin/env node
+/**
+ * Daily Grants.gov bulk ingest.
+ *
+ * Grants.gov publishes GrantsDBExtractYYYYMMDDv2.zip once a day (~04:40 US
+ * Eastern) containing every posted opportunity. Reading the full extract once is
+ * cheaper and more complete than querying the search API per user, and it gives
+ * amounts, close dates and eligible-applicant codes in one pass.
+ *
+ * Only opportunities a small business or nonprofit can actually apply to are
+ * kept: an eligibility code for small businesses, other for-profits, nonprofits,
+ * tribal entities, or unrestricted. Procurement contracts and loan-like wording
+ * are dropped, matching the app's non-dilutive rule.
+ *
+ * The extract uncompresses to hundreds of megabytes, so it is read line by line
+ * and written in batches; loading it as one string would exceed Node's limit.
+ *
+ * A zero-row run is a failure, never a quiet success: an empty crawl means the
+ * upstream format or the download broke, and the workflow must go red.
+ */
+import { execFileSync } from "node:child_process";
+import { createReadStream, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createInterface } from "node:readline";
+
+const BASE = "https://prod-grants-gov-chatbot.s3.amazonaws.com/extracts";
+const RECORD_OPEN = /<(OpportunitySynopsisDetail_1_0|OpportunityForecastDetail_1_0)>/u;
+const RECORD_CLOSE = /<\/(OpportunitySynopsisDetail_1_0|OpportunityForecastDetail_1_0)>/u;
+
+/** Grants.gov eligible-applicant codes this product can serve. */
+const ELIGIBLE_CODES = new Map([
+  ["07", "tribal"],
+  ["08", "government"],
+  ["11", "nonprofit"],
+  ["12", "nonprofit"],
+  ["13", "for_profit"],
+  ["20", "nonprofit"],
+  ["22", "for_profit"],
+  ["99", "for_profit"],
+]);
+
+/** Contracts are procurement, not grants. */
+const ALLOWED_INSTRUMENTS = new Set(["G", "CA", "O"]);
+
+const LOAN_SIGNAL =
+  /\b(loan|revolving|guarantee|guaranty|guarantor|royalt|equity investment|venture debt|recoverable grant|repayable)\b/iu;
+const NEGATED_LOAN =
+  /\b(no|not|never|without|cannot|may not|does not)\b[^.]{0,40}\b(loan|equity|repayable|royalt)/iu;
+
+function decode(value) {
+  return value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gu, "$1")
+    .replace(/&lt;/gu, "<")
+    .replace(/&gt;/gu, ">")
+    .replace(/&quot;/gu, '"')
+    .replace(/&#39;|&apos;/gu, "'")
+    .replace(/&amp;/gu, "&")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+function tag(block, name) {
+  const match = block.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, "u"));
+  return match ? decode(match[1]) : "";
+}
+
+function tags(block, name) {
+  return [...block.matchAll(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, "gu"))].map((match) =>
+    decode(match[1]),
+  );
+}
+
+function money(value) {
+  const number = Number(String(value).replace(/[^0-9.]/gu, ""));
+  return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+function isoDate(value) {
+  const text = (value ?? "").trim();
+  const match = text.match(/^(\d{4}-\d{2}-\d{2})/u);
+  if (match) return match[1];
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : "";
+}
+
+/** One <Opportunity…> block into a plain record. */
+export function parseRecord(block) {
+  const id = tag(block, "OpportunityID");
+  const title = tag(block, "OpportunityTitle");
+  if (!id || !title) return null;
+  return {
+    id,
+    title,
+    number: tag(block, "OpportunityNumber"),
+    agency: tag(block, "AgencyName") || tag(block, "AgencyCode"),
+    agencyCode: tag(block, "AgencyCode"),
+    summary: tag(block, "Description") || tag(block, "Synopsis"),
+    postingDate: isoDate(tag(block, "PostingDate")),
+    closingDate: isoDate(tag(block, "ClosingDate")) || isoDate(tag(block, "ResponseDate")),
+    archiveDate: isoDate(tag(block, "ArchiveDate")),
+    awardFloor: money(tag(block, "AwardFloor")),
+    awardCeiling: money(tag(block, "AwardCeiling")),
+    instrument: tag(block, "FundingInstrumentType"),
+    eligibleCodes: [...new Set(tags(block, "EligibleApplicants"))],
+    categories: [...new Set(tags(block, "CategoryOfFundingActivity"))],
+  };
+}
+
+/** Convenience for tests and small inputs; the ingest itself streams. */
+export function parseBulkXml(xml) {
+  const records = [];
+  for (const match of xml.matchAll(
+    /<(OpportunitySynopsisDetail_1_0|OpportunityForecastDetail_1_0)>([\s\S]*?)<\/\1>/gu,
+  )) {
+    const record = parseRecord(match[2] ?? "");
+    if (record) records.push(record);
+  }
+  return records;
+}
+
+export function isSmallBusinessOpportunity(record, today = new Date().toISOString().slice(0, 10)) {
+  if (!ALLOWED_INSTRUMENTS.has((record.instrument || "G").toUpperCase())) return false;
+  if (record.closingDate && record.closingDate < today) return false;
+  if (record.archiveDate && record.archiveDate < today) return false;
+  const codes = record.eligibleCodes.length ? record.eligibleCodes : ["99"];
+  if (!codes.some((code) => ELIGIBLE_CODES.has(code))) return false;
+  const text = `${record.title} ${record.summary}`;
+  if (LOAN_SIGNAL.test(text) && !NEGATED_LOAN.test(text)) return false;
+  return true;
+}
+
+export function toSiteGrant(record, now = new Date().toISOString()) {
+  const entityTypes = [
+    ...new Set(record.eligibleCodes.flatMap((code) => ELIGIBLE_CODES.get(code) ?? [])),
+  ];
+  const detail = `https://www.grants.gov/search-results-detail/${encodeURIComponent(record.id)}`;
+  return {
+    id: `grantsgov-${record.id}`,
+    pool_tier: "federal",
+    grant_tier: "Federal",
+    title: record.title,
+    funder_name: record.agency || "U.S. federal agency",
+    funder_type: "government",
+    award_floor: record.awardFloor,
+    award_ceiling: record.awardCeiling,
+    min_months_in_business: null,
+    eligible_states: [],
+    application_time_minutes: 240,
+    deadline: record.closingDate || "Check Grants.gov",
+    open_date: record.postingDate || null,
+    close_date: record.closingDate || null,
+    is_rolling: !record.closingDate,
+    cost_sharing_required: false,
+    cost_sharing_percentage: null,
+    eligible_entity_types: entityTypes.length ? entityTypes : ["for_profit"],
+    demographic_set_asides: [],
+    geographic_restriction: "national",
+    geographic_scope: { level: "national", allowedStates: [] },
+    application_method: "online_portal",
+    direct_apply_url: detail,
+    official_application_url: detail,
+    portal_url: "https://www.grants.gov",
+    source_solicitation_url: detail,
+    is_free_to_apply: true,
+    directory_only: false,
+    summary_text: record.summary.slice(0, 4000),
+    prerequisites: [],
+    source_system: "grants.gov-bulk",
+    source_external_id: record.id,
+    last_synced_at: now,
+    updated_at: now,
+  };
+}
+
+async function downloadLatest(directory) {
+  const candidates = [];
+  for (let dayOffset = 0; dayOffset < 4; dayOffset += 1) {
+    const stamp = new Date(Date.now() - dayOffset * 86_400_000)
+      .toISOString()
+      .slice(0, 10)
+      .replace(/-/gu, "");
+    candidates.push(`${BASE}/GrantsDBExtract${stamp}v2.zip`);
+  }
+  for (const url of candidates) {
+    const response = await fetch(url);
+    if (!response.ok) {
+      console.warn(`[grants-gov-bulk] ${url} answered ${response.status}`);
+      continue;
+    }
+    const file = path.join(directory, "extract.zip");
+    writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+    return { url, file };
+  }
+  throw new Error("No Grants.gov extract was available for today or the previous three days.");
+}
+
+async function streamRecords(xmlFile, onRecord) {
+  let block = [];
+  let inside = false;
+  const lines = createInterface({ input: createReadStream(xmlFile), crlfDelay: Infinity });
+  for await (const line of lines) {
+    if (!inside && RECORD_OPEN.test(line)) {
+      inside = true;
+      block = [];
+    }
+    if (!inside) continue;
+    block.push(line);
+    if (RECORD_CLOSE.test(line)) {
+      inside = false;
+      const record = parseRecord(block.join("\n"));
+      if (record) await onRecord(record);
+      block = [];
+    }
+  }
+}
+
+async function upsert(rows, env) {
+  const url = env["SUPABASE_URL"];
+  const key = env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!url || !key)
+    throw new Error(
+      "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required to write the directory.",
+    );
+  for (let index = 0; index < rows.length; index += 200) {
+    const response = await fetch(`${url}/rest/v1/site_grants?on_conflict=id`, {
+      method: "POST",
+      headers: {
+        apikey: key,
+        authorization: `Bearer ${key}`,
+        "content-type": "application/json",
+        prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify(rows.slice(index, index + 200)),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`Upsert failed at row ${index}: ${response.status} ${detail.slice(0, 300)}`);
+    }
+  }
+}
+
+export async function run({ env = process.env, now = new Date() } = {}) {
+  const today = now.toISOString().slice(0, 10);
+  const directory = mkdtempSync(path.join(tmpdir(), "grantsgov-"));
+  try {
+    const { url, file } = await downloadLatest(directory);
+    execFileSync("unzip", ["-o", "-q", file, "-d", directory]);
+    const xmlName = readdirSync(directory).find((name) => name.toLowerCase().endsWith(".xml"));
+    if (!xmlName) throw new Error("The extract contained no XML file.");
+    console.log(`[grants-gov-bulk] downloaded ${url} and read ${xmlName}`);
+
+        let parsed = 0;
+    // The extract carries an opportunity twice when it has both a synopsis and a
+    // forecast block. PostgREST refuses an upsert batch that touches the same id
+    // twice, so keep one row per opportunity (the later block wins).
+    const byId = new Map();
+    await streamRecords(path.join(directory, xmlName), (record) => {
+      parsed += 1;
+      if (isSmallBusinessOpportunity(record, today))
+        byId.set(record.id, toSiteGrant(record, now.toISOString()));
+    });
+    const rows = [...byId.values()];
+    console.log(
+      `[grants-gov-bulk] parsed ${parsed} opportunities, kept ${rows.length} for small business and nonprofit applicants`,
+    );
+
+    // Loud failures: an empty parse means the format changed; an empty keep means
+    // the filter or the upstream data broke. Neither may overwrite the directory.
+    if (parsed === 0)
+      throw new Error(
+        "Parsed zero opportunities from the extract; the upstream format may have changed.",
+      );
+    if (rows.length === 0)
+      throw new Error("Kept zero opportunities; refusing to write an empty federal directory.");
+
+    if (env["DRY_RUN"] === "1") {
+      console.log("[grants-gov-bulk] DRY_RUN=1, not writing to Supabase");
+      return { parsed, kept: rows.length, written: 0 };
+    }
+
+    await upsert(rows, env);
+    console.log(`[grants-gov-bulk] upserted ${rows.length} federal opportunities`);
+    return { parsed, kept: rows.length, written: rows.length };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+const invokedDirectly = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+if (invokedDirectly) {
+  run()
+    .then((result) => console.log(`[grants-gov-bulk] done ${JSON.stringify(result)}`))
+    .catch((error) => {
+      console.error(`[grants-gov-bulk] FAILED: ${error instanceof Error ? error.message : error}`);
+      process.exit(1);
+    });
+}

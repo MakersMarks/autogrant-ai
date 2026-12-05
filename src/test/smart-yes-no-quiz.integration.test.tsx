@@ -84,7 +84,14 @@ vi.mock("@/integrations/supabase/client", () => ({
         };
       }
       if (table === "site_grants") {
-        return { select: async () => ({ data: mockState.grants, error: null }) };
+        // Chainable thenable: the count now prefilters in SQL before scoring.
+        const page = { data: mockState.grants, error: null };
+        const chain: Record<string, unknown> = {};
+        for (const method of ["select", "eq", "contains", "or", "gte", "order", "range"])
+          chain[method] = () => chain;
+        chain["then"] = (resolve: (value: unknown) => unknown) =>
+          Promise.resolve(page).then(resolve);
+        return chain;
       }
       throw new Error(`Unexpected table: ${table}`);
     },

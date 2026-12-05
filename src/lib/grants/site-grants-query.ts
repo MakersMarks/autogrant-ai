@@ -1,0 +1,206 @@
+/**
+ * SQL-side prefilter for `site_grants`.
+ *
+ * The feed and the Smart Match count used to pull every row and score it in
+ * JavaScript, which works for a few hundred rows and collapses at directory
+ * scale. Narrowing in Postgres first — the applicant's state, programs still
+ * open, and a usable page — keeps the payload small enough to score in memory
+ * while returning the same programs the in-memory filter would have kept.
+ *
+ * Only columns that every sync writes are named here: the optional repayment,
+ * dilution, stage and demographic-tag columns are not guaranteed to exist on an
+ * older table, and naming a missing column fails the whole query.
+ */
+
+export const PAGE_SIZE = 200;
+
+export const SITE_GRANT_COLUMNS = [
+  "id",
+  "pool_tier",
+  "grant_tier",
+  "title",
+  "funder_name",
+  "funder_type",
+  "award_floor",
+  "award_ceiling",
+  "min_months_in_business",
+  "eligible_states",
+  "application_time_minutes",
+  "deadline",
+  "open_date",
+  "close_date",
+  "is_rolling",
+  "cost_sharing_required",
+  "cost_sharing_percentage",
+  "eligible_entity_types",
+  "demographic_set_asides",
+  "geographic_restriction",
+  "geographic_scope",
+  "application_method",
+  "direct_apply_url",
+  "official_application_url",
+  "portal_url",
+  "source_solicitation_url",
+  "is_free_to_apply",
+  "directory_only",
+  "summary_text",
+  "prerequisites",
+  "source_system",
+  "source_external_id",
+  "last_synced_at",
+  "updated_at",
+].join(", ");
+
+export type SiteGrantFilter = {
+  /** Two-letter state code the applicant operates in. */
+  state?: string;
+  /** "YYYY-MM-DD"; rows closing before this are dropped. */
+  today?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type SiteGrantQueryPlan = {
+  columns: string;
+  /** PostgREST predicates applied in order; `or` carries one comma-joined group. */
+  predicates: Array<
+    | { op: "eq"; column: string; value: string | number | boolean }
+    | { op: "contains"; column: string; value: string[] }
+    | { op: "or"; value: string }
+    | { op: "gte"; column: string; value: string }
+    | { op: "order"; column: string; ascending: boolean }
+    | { op: "range"; from: number; to: number }
+  >;
+  limit: number;
+  offset: number;
+};
+
+export function stateCode(value: string | undefined): string {
+  const code = (value ?? "").trim().toUpperCase();
+  return /^[A-Z]{2}$/u.test(code) ? code : "";
+}
+
+/** A state program or a national one: an empty eligible_states means everywhere. */
+export function stateOrFilter(state: string | undefined): string | null {
+  const code = stateCode(state);
+  return code ? `eligible_states.cs.{${code}},eligible_states.eq.{}` : null;
+}
+
+/** Rolling and undated programs stay; dated ones must not have already closed. */
+export function openNowOrFilter(today: string): string | null {
+  return /^\d{4}-\d{2}-\d{2}$/u.test(today)
+    ? `is_rolling.eq.true,close_date.gte.${today},close_date.is.null`
+    : null;
+}
+
+/**
+ * A program applies when it lists the applicant's state or lists no state at
+ * all (national), so the state filter has to keep empty arrays rather than
+ * requiring membership.
+ */
+export function buildSiteGrantPlan(filter: SiteGrantFilter = {}): SiteGrantQueryPlan {
+  const limit = Math.min(Math.max(filter.limit ?? PAGE_SIZE, 1), 1000);
+  const offset = Math.max(filter.offset ?? 0, 0);
+  const predicates: SiteGrantQueryPlan["predicates"] = [];
+
+  const stateFilter = stateOrFilter(filter.state);
+  if (stateFilter) predicates.push({ op: "or", value: stateFilter });
+
+  // Rolling programs have no close date; an open date in the past is fine.
+  const openFilter = filter.today ? openNowOrFilter(filter.today) : null;
+  if (openFilter) predicates.push({ op: "or", value: openFilter });
+
+  predicates.push({ op: "order", column: "close_date", ascending: true });
+  predicates.push({ op: "range", from: offset, to: offset + limit - 1 });
+
+  return { columns: SITE_GRANT_COLUMNS, predicates, limit, offset };
+}
+
+type Filterable = {
+  select(columns: string, options?: { count?: "exact" }): Filterable;
+  eq(column: string, value: string | number | boolean): Filterable;
+  contains(column: string, value: string[]): Filterable;
+  or(filter: string): Filterable;
+  gte(column: string, value: string): Filterable;
+  order(column: string, ascending: boolean): Filterable;
+  range(from: number, to: number): Filterable;
+};
+
+/** Apply a plan to a Supabase query builder, in the order the plan declares. */
+export function applySiteGrantPlan(query: Filterable, plan: SiteGrantQueryPlan): Filterable {
+  let next = query.select(plan.columns);
+  for (const predicate of plan.predicates) {
+    switch (predicate.op) {
+      case "eq":
+        next = next.eq(predicate.column, predicate.value);
+        break;
+      case "contains":
+        next = next.contains(predicate.column, predicate.value);
+        break;
+      case "or":
+        next = next.or(predicate.value);
+        break;
+      case "gte":
+        next = next.gte(predicate.column, predicate.value);
+        break;
+      case "order":
+        next = next.order(predicate.column, predicate.ascending);
+        break;
+      case "range":
+        next = next.range(predicate.from, predicate.to);
+        break;
+    }
+  }
+  return next;
+}
+
+export function todayIso(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+/**
+ * Build the page query for a Supabase client without naming its builder type:
+ * the client's generated types describe the table, and the plan owns the shape.
+ */
+export function siteGrantsQuery<T>(
+  client: { from(table: string): unknown },
+  plan: SiteGrantQueryPlan,
+): PromiseLike<{ data: T[] | null; error: { message: string } | null }> {
+  const table = client.from("site_grants") as unknown as Filterable;
+  return applySiteGrantPlan(table, plan) as unknown as PromiseLike<{
+    data: T[] | null;
+    error: { message: string } | null;
+  }>;
+}
+
+export type SiteGrantPage<T> = { rows: T[]; hasMore: boolean };
+
+/**
+ * Fetch pages until the caller's budget is reached. A hard cap keeps a runaway
+ * directory from turning one page view into hundreds of requests; the caller
+ * must tell the user when the cap was hit rather than imply it saw everything.
+ */
+export async function fetchSiteGrantRows<T>(
+  build: (
+    plan: SiteGrantQueryPlan,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  filter: SiteGrantFilter,
+  maxRows = 2000,
+): Promise<{ rows: T[]; truncated: boolean }> {
+  const rows: T[] = [];
+  let offset = filter.offset ?? 0;
+  while (rows.length < maxRows) {
+    const plan = buildSiteGrantPlan({
+      ...filter,
+      limit: Math.min(PAGE_SIZE, maxRows - rows.length),
+      offset,
+    });
+    const { data, error } = await build(plan);
+    if (error) throw new Error(error.message);
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < plan.limit) return { rows, truncated: false };
+    offset += page.length;
+  }
+  return { rows, truncated: true };
+}

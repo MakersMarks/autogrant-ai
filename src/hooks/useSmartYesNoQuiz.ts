@@ -8,6 +8,31 @@ import {
 } from "@/data/yesNoQuestionBank";
 import { getMultiPoolRegistry } from "@/lib/grants-gov/grants.functions";
 import { isNonDilutiveGrant } from "@/lib/grants/feed-policy";
+import { fetchSiteGrantRows, siteGrantsQuery, todayIso } from "@/lib/grants/site-grants-query";
+
+/**
+ * Only the columns the count reads. The optional repayment, stage and
+ * demographic-tag columns are absent on older tables, so they stay optional and
+ * are read defensively rather than named in the SELECT.
+ */
+type SiteGrantRowLoose = {
+  id: string;
+  title?: string;
+  summary_text?: string;
+  requires_repayment?: boolean;
+  is_dilutive?: boolean;
+  status?: string;
+  directory_only?: boolean;
+  states?: string[];
+  eligible_states?: string[];
+  geographic_scope?: { allowedCities?: string[]; allowedCounties?: string[] };
+  eligible_entity_types?: string[];
+  min_months_in_business?: number | null;
+  stage_tags?: string[];
+  demographic_tags?: string[];
+  demographic_set_asides?: string[];
+  requires_strict_demographic?: boolean;
+};
 import {
   demographicRequirementMatches,
   evaluateHonestEligibility,
@@ -138,14 +163,15 @@ async function loadMatchCount(
   entityType: string,
 ): Promise<number> {
   const [siteGrantResult, registryResult] = await Promise.all([
-    customTables
-      .from("site_grants")
-      // Select everything: the optional repayment/dilution columns may not exist
-      // on an older site_grants table, and naming a missing column fails the query.
-      .select("*"),
+    // Prefilter in SQL (the applicant's state plus national, still-open rows) so
+    // the count does not download every state's directory to score in memory.
+    fetchSiteGrantRows<SiteGrantRowLoose>(
+      (plan) => siteGrantsQuery<SiteGrantRowLoose>(customTables, plan),
+      { state, today: todayIso(), limit: 1000 },
+      1000,
+    ),
     getMultiPoolRegistry({ data: { state, location, lifecycleStage } }),
   ]);
-  if (siteGrantResult.error) throw new Error(siteGrantResult.error.message);
 
   const place = parseLocation(location);
   const profile = {
@@ -157,7 +183,7 @@ async function loadMatchCount(
     demographics,
   };
   const matchingIds = new Set<string>();
-  for (const grant of siteGrantResult.data ?? []) {
+  for (const grant of siteGrantResult.rows) {
     if (
       !isNonDilutiveGrant({
         id: grant.id,
