@@ -18,6 +18,7 @@ const initial: ProfileInput = {
   funding_goal: "General Working Capital",
   demographics: ["Existing Certification", "Women-Owned"],
   lifecycle_stage: "Established >2 yrs",
+  industry: "Business services",
   location: "Nashville, TN",
   funding_purpose: "",
 };
@@ -150,7 +151,7 @@ describe("Priority 5 onboarding qualifier", () => {
     expect(screen.queryByText(/^Card \d of 5$/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
     expect(screen.getByText("Location & Geography")).toBeInTheDocument();
-    expect(screen.getByText("Unique Identifiers")).toBeInTheDocument();
+    expect(screen.getByText(/Unique Identifiers/)).toBeInTheDocument();
     expect(screen.getByText(/Not saved: the current profile schema/)).toBeInTheDocument();
     expect(screen.getAllByLabelText(/^Section \d of 5:/)).toHaveLength(5);
   }, 15_000);
@@ -170,19 +171,38 @@ describe("Priority 5 onboarding qualifier", () => {
     );
   });
 
-  it("requires a business stage and a capital need before saving the profile", async () => {
+  it("blocks the step that collects a stage and a capital need", async () => {
     const onComplete = vi.fn();
     render(<Onboarding initial={initial} onComplete={onComplete} />);
     for (let i = 0; i < 3; i += 1) {
       fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
     }
     fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
-    for (let i = 0; i < 2; i += 1) {
-      fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
-    }
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Launch Web Platform" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Pick a business stage");
+    expect(await screen.findByRole("alert")).toHaveTextContent("primary capital need");
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("blocks the step that collects an industry", async () => {
+    const onComplete = vi.fn();
+    render(
+      <Onboarding
+        initial={{ ...initial, industry: "", ...answeredStageAndNeed }}
+        onComplete={onComplete}
+      />,
+    );
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Launch Web Platform" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/industry/);
     expect(onComplete).not.toHaveBeenCalled();
   });
 
@@ -198,9 +218,8 @@ describe("Priority 5 onboarding qualifier", () => {
       fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
     }
     fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
-    for (let i = 0; i < 2; i += 1) {
-      fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
-    }
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Launch Web Platform" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Add your city and state");
@@ -216,9 +235,8 @@ describe("Priority 5 onboarding qualifier", () => {
       fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
     }
     fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
-    for (let i = 0; i < 2; i += 1) {
-      fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
-    }
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Launch Web Platform" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Save failed");

@@ -244,7 +244,7 @@ describe("A bartender who is a single mother", () => {
     expect(matches.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("still matches when an intake field like industry was left blank", () => {
+  it("does not score a grant until the intake is complete", () => {
     const score = scoreGrantOpportunity({
       opportunity: scoringInputFromUnifiedGrant(
         corporateRegistry.find((grant) => grant.id === "awesome-foundation-microgrant")!,
@@ -253,9 +253,9 @@ describe("A bartender who is a single mother", () => {
       evidence: [],
     });
 
-    // Missing profile detail used to hard-disqualify every grant, which is how a
-    // finished onboarding produced an empty match list.
-    expect(score.eligible).toBe(true);
-    expect(score.fitWarnings.join(" ")).toMatch(/Complete the intake field: Industry/);
+    // An incomplete intake must not produce matches, and onboarding will not
+    // save one; otherwise a founder lands on an empty list with no explanation.
+    expect(score.eligible).toBe(false);
+    expect(score.hardDisqualifiers.join(" ")).toMatch(/Complete the intake field: Industry/);
   });
 });

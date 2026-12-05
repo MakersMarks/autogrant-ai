@@ -300,8 +300,9 @@ export function Onboarding({
       ),
     },
     {
-      title: "Unique Identifiers",
-      subtitle: "Optional details that unlock a few specialized programs.",
+      title: "Industry & Unique Identifiers",
+      subtitle:
+        "Industry is required for matching; the identifiers below are optional and unlock a few specialized programs.",
       content: (
         <div className="space-y-3">
           <label className="block space-y-1 text-xs text-muted-foreground">
@@ -510,9 +511,17 @@ export function Onboarding({
               // Without these two the dashboard cannot leave its empty state and
               // grant scoring refuses to run, so the wizard must not certify a
               // profile that is missing them.
-              if (!p.lifecycle_stage.trim() || !p.funding_purpose.trim()) {
+              const missingIntake = [
+                !p.entity_type.trim() && "business entity type",
+                !p.sector_code.trim() && "sector",
+                !p.industry?.trim() && "industry",
+                !p.lifecycle_stage.trim() && "business stage",
+                !p.funding_purpose.trim() && "primary capital need",
+                !p.funding_goal.trim() && "funding goal",
+              ].filter(Boolean) as string[];
+              if (missingIntake.length) {
                 setSaveError(
-                  "Pick a business stage and a primary capital need before launching — grant matching and every draft use them. Use Back to reach them.",
+                  `Grant matching needs a complete intake. Add: ${missingIntake.join(", ")}. Use Back to reach them.`,
                 );
                 return;
               }
