@@ -47,14 +47,16 @@ const minorityProgramDirectories: UnifiedGrant[] = [
     "U.S. Hispanic Chamber of Commerce Programs",
     "U.S. Hispanic Chamber of Commerce",
     "https://www.ushcc.com",
-    ["minority_owned"],
+    // A Hispanic chamber serves Hispanic founders specifically; tagging it
+    // "minority_owned" showed it to every minority applicant.
+    ["hispanic_owned"],
   ),
   programDirectory(
     "lban",
     "Latino Business Action Network Programs",
     "Latino Business Action Network",
     "https://lbaf.org",
-    ["minority_owned"],
+    ["hispanic_owned"],
   ),
   programDirectory(
     "first-nations",
@@ -83,14 +85,14 @@ const minorityProgramDirectories: UnifiedGrant[] = [
     "National ACE Programs",
     "National Asian/Pacific Islander American Chamber of Commerce and Entrepreneurship",
     "https://www.nationalace.org",
-    ["minority_owned"],
+    ["asian_owned"],
   ),
   programDirectory(
     "gold-house-ventures",
     "Gold House Ventures",
     "Gold House",
     "https://goldhouse.org",
-    ["minority_owned"],
+    ["asian_owned"],
   ),
   programDirectory(
     "nglcc",
