@@ -1,0 +1,1 @@
+REVOKE ALL ON TABLE public.draft_jobs, public.draft_sections FROM anon, PUBLIC;

@@ -43,3 +43,4 @@ use the editor.
 - Keep src/lib/ai/project-memory.ts synchronized with durable product architecture, capabilities, and limitations; Stark receives this context on every copilot request.
 - Any future Stark repository-editing integration must use a server-side least-privilege GitHub App and isolated branch/PR workflow; do not expose arbitrary shell access or direct writes to the connected main branch.
 - Keep the product's core values and the approval boundary for any proposed daily code-audit automation current in src/lib/ai/project-memory.ts.
+- Resumable drafting storage uses profile-owned `draft_jobs` and parent-owned `draft_sections`; enforce ownership for both reads and writes in RLS, with no guest access, so section reassignment cannot bypass tenant isolation.
