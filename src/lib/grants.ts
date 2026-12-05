@@ -99,6 +99,8 @@ export interface UnifiedGrant {
     | "disability_owned"
     | "hubzone_or_low_income"
     | "student_founder"
+    /** Reentry and second-chance programs open to justice-impacted founders. */
+    | "justice_impacted"
   >;
   geographicScope: {
     level: "national" | "state_specific" | "local_county" | "international";

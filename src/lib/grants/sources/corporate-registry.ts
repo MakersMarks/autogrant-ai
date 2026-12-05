@@ -20,6 +20,85 @@ function programDirectory(
   });
 }
 
+/**
+ * Reentry and second-chance programs for justice-impacted founders.
+ *
+ * The quiz asks about justice-system involvement, so the directory has to hold
+ * something those answers can reach. Each entry was read on the funder's own
+ * page; where the funder does not publish an amount or a live cycle, the entry
+ * says so instead of carrying an invented one. They are directory records, not
+ * open applications, until the funder opens a round.
+ */
+const justiceProgramDirectories: UnifiedGrant[] = [
+  namedProgram({
+    id: "redemption-ventures",
+    title: "Redemption Ventures Grants",
+    funderName: "Redemption Ventures",
+    url: "https://redemptionventures.org/apply/",
+    funderType: "nonprofit",
+    demographicSetAsides: ["justice_impacted"],
+    awardFloor: 5000,
+    awardCeiling: 30000,
+    status: "unknown",
+    isRolling: true,
+    deadline: "Next application window not announced; check the official site",
+    summaryText:
+      "Nonextractive grants of $5,000 to $30,000 plus a year of mentorship for U.S.-based founders who were formerly incarcerated. The funder's apply page says the next application process is not open yet.",
+    prerequisites: [
+      "Founder was formerly incarcerated",
+      "U.S.-based business, idea stage or operating",
+      "Apply through the funder's own form when a window opens",
+    ],
+  }),
+  namedProgram({
+    id: "defy-ventures-programs",
+    title: "Defy Ventures Programs",
+    funderName: "Defy Ventures",
+    url: "https://defyventures.org/for-eits",
+    funderType: "nonprofit",
+    demographicSetAsides: ["justice_impacted"],
+    status: "unknown",
+    deadline: "Cohort dates vary by location; check the official site",
+    summaryText:
+      "Entrepreneurship training, mentorship and graduate services for currently and formerly incarcerated people. The funder's site lists in-prison and post-release programs and points applicants to its current EIT (entrepreneur in training) path; no award amount is published.",
+    prerequisites: [
+      "Currently or formerly incarcerated",
+      "Complete the funder's EIT intake for the current cohort",
+    ],
+  }),
+  namedProgram({
+    id: "inmates-to-entrepreneurs-programs",
+    title: "Inmates to Entrepreneurs Programs",
+    funderName: "Inmates to Entrepreneurs",
+    url: "https://inmatestoentrepreneurs.org/programs",
+    funderType: "nonprofit",
+    demographicSetAsides: ["justice_impacted"],
+    status: "unknown",
+    deadline: "Courses run on a rolling schedule; check the official site",
+    summaryText:
+      "Free entrepreneurship courses for people with criminal backgrounds: an eight-week live course, the self-paced Starter U course, and workshops inside correctional facilities. No funding is paid by the program itself.",
+    prerequisites: ["Criminal background", "Complete the free course before applying for funding elsewhere"],
+  }),
+  namedProgram({
+    id: "dc-aspire-entrepreneurship",
+    title: "Aspire to Entrepreneurship",
+    funderName: "DC Department of Small and Local Business Development",
+    url: "https://dslbd.dc.gov/page/aspire-entrepreneurship",
+    funderType: "government",
+    demographicSetAsides: ["justice_impacted"],
+    eligibleStates: ["DC"],
+    status: "unknown",
+    deadline: "Annual cycle; check the agency page for the current round",
+    summaryText:
+      "Annual program and grant support from the District of Columbia for returning-citizen-led small businesses and entrepreneurs building businesses in the District. Amounts and dates change each round and are not published on this page.",
+    prerequisites: [
+      "Justice-involved founder",
+      "Business located in the District of Columbia",
+      "Apply in the agency's current annual round",
+    ],
+  }),
+];
+
 const minorityProgramDirectories: UnifiedGrant[] = [
   programDirectory(
     "naacp-grants",
@@ -1302,6 +1381,7 @@ const corporatePrograms: UnifiedGrant[] = [
   ...nationalMicrogrants,
   ...moreGrantDirectories,
   ...minorityProgramDirectories,
+  ...justiceProgramDirectories,
   ...naacpPrograms,
 ];
 
@@ -1375,6 +1455,10 @@ const COUNTRY_SCOPE_BY_ID: Record<string, "US" | "US_CA"> = {
   "founders-first-cdc-grants": "US",
   "digitalundivided-programs": "US",
   "us-chamber-foundation-programs": "US",
+  "redemption-ventures": "US",
+  "defy-ventures-programs": "US",
+  "inmates-to-entrepreneurs-programs": "US",
+  "dc-aspire-entrepreneurship": "US",
 };
 
 export const corporateRegistry: UnifiedGrant[] = corporatePrograms.map((grant) => {
