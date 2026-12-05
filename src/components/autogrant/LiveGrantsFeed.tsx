@@ -526,7 +526,9 @@ export function LiveGrantsFeed({
   // this work. Ranking by fit alone put coral-reef and drug-research NOFOs
   // beside software programs at the same score.
   const allEligibleGrants = rankByTopicalRelevance([...shown, ...eligiblePoolGrants], {
-    profileText: `${profileIndustry} ${profilePurpose}`,
+    // Industry carries the ranking; purpose words like "credits" and "hosting"
+    // would otherwise pull in any listing that happens to use them.
+    profileText: profileIndustry.trim() || profilePurpose,
     target: (grant) => {
       const extra = grant as {
         categories?: readonly string[] | null;
