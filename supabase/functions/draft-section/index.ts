@@ -4314,30 +4314,106 @@ function providerMessage(payload) {
   return "";
 }
 var GEMINI_MODELS = [
-  "gemini-2.5-flash-lite",
+  // Measured by the diagnose probe: these answer on this key and each carries its
+  // own daily allowance, so one exhausted model does not stop the others.
+  "gemini-flash-lite-latest",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemma-4-31b-it",
+  "gemma-4-26b-a4b-it",
+  // Best prose, smallest allowance: worth the last call of the day.
   "gemini-flash-latest",
-  "gemini-2.5-flash",
-  "gemini-2.0-flash"
+  "gemini-2.5-flash"
 ];
-async function generateWithGemini(system, prompt, key) {
-  const preferred = Deno.env.get("GEMINI_MODEL")?.trim();
-  const models = [...preferred ? [preferred] : [], ...GEMINI_MODELS];
-  for (const model of models) {
+var GEMINI_PROBE_ORDER = [
+  "gemma-4-31b-it",
+  "gemma-4-26b-a4b-it",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-lite-latest",
+  "gemini-2.5-flash-lite",
+  "gemini-flash-latest"
+];
+function geminiKeyFromEnv() {
+  return Deno.env.get("GEMINI_API_KEY")?.trim() || Deno.env.get("GOOGLE_AI_API_KEY")?.trim() || Deno.env.get("GOOGLE_API_KEY")?.trim() || "";
+}
+async function diagnoseGemini(key, probe) {
+  const listed = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(key)}`,
+    { method: "GET" }
+  );
+  if (!listed.ok) {
+    const detail = await listed.text().catch(() => "");
+    return { ok: false, status: listed.status, error: detail.slice(0, 300) };
+  }
+  const payload = await listed.json();
+  const models = (payload.models ?? []).map((model) => {
+    const methods = Array.isArray(model.supportedGenerationMethods) ? model.supportedGenerationMethods : [];
+    return {
+      name: String(model.name ?? "").replace(/^models\//u, ""),
+      displayName: typeof model.displayName === "string" ? model.displayName : "",
+      inputTokenLimit: typeof model.inputTokenLimit === "number" ? model.inputTokenLimit : null,
+      writes: methods.includes("generateContent")
+    };
+  });
+  const writable = models.filter((model) => model.writes).map((model) => model.name);
+  const result = {
+    ok: true,
+    listed: models.length,
+    writable,
+    gemma: writable.filter((name) => name.startsWith("gemma")),
+    chain: GEMINI_MODELS.map((model) => ({ model, listed: writable.includes(model) }))
+  };
+  if (!probe) return result;
+  const tested = [];
+  for (const model of GEMINI_PROBE_ORDER.filter((name) => writable.includes(name))) {
+    const started = Date.now();
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
       {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          system_instruction: { parts: [{ text: system }] },
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          contents: [{ role: "user", parts: [{ text: "Reply with the single word ok." }] }],
+          generationConfig: { maxOutputTokens: 8 }
+        })
+      }
+    );
+    const detail = await response.text().catch(() => "");
+    tested.push({
+      model,
+      status: response.status,
+      ms: Date.now() - started,
+      ...response.ok ? { answer: detail.slice(0, 80) } : { error: detail.slice(0, 160) }
+    });
+    if (response.status === 429) break;
+  }
+  result["probe"] = tested;
+  return result;
+}
+async function generateWithGemini(system, prompt, key) {
+  const preferred = Deno.env.get("GEMINI_MODEL")?.trim();
+  const models = [...preferred ? [preferred] : [], ...GEMINI_MODELS];
+  for (const model of models) {
+    const gemma = model.startsWith("gemma");
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          ...gemma ? {} : { system_instruction: { parts: [{ text: system }] } },
+          contents: [
+            { role: "user", parts: [{ text: gemma ? `${system}
+
+${prompt}` : prompt }] }
+          ],
           generationConfig: { maxOutputTokens: 4e3 }
         })
       }
     );
     if (!response.ok) {
-      const body = await response.text().catch(() => "");
-      if (/quota|rate limit|exceeded/i.test(body)) return null;
+      await response.text().catch(() => "");
       continue;
     }
     const payload = await response.json();
@@ -4349,7 +4425,7 @@ async function generateWithGemini(system, prompt, key) {
   return null;
 }
 async function generateSection(system, prompt) {
-  const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim() || Deno.env.get("GOOGLE_AI_API_KEY")?.trim() || Deno.env.get("GOOGLE_API_KEY")?.trim();
+  const geminiKey = geminiKeyFromEnv();
   if (geminiKey) {
     const written = await generateWithGemini(system, prompt, geminiKey);
     if (written) return written;
@@ -4424,6 +4500,11 @@ Deno.serve(async (request) => {
   );
   if (userError || !userData.user) return json(401, { error: "Sign in again to continue." });
   const body = await request.json().catch(() => null);
+  if (body?.action === "diagnose") {
+    const key = geminiKeyFromEnv();
+    if (!key) return json(500, { error: "No Gemini key is set for this function." });
+    return json(200, await diagnoseGemini(key, body.probe === true));
+  }
   const jobId = typeof body?.jobId === "string" ? body.jobId : "";
   if (!jobId) return json(400, { error: "jobId is required." });
   const manifest = await readJobManifest(client, jobId);

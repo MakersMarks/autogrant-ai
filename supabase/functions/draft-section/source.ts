@@ -89,11 +89,115 @@ function providerMessage(payload: unknown): string {
  * 404 and the next candidate is tried.
  */
 const GEMINI_MODELS = [
-  "gemini-2.5-flash-lite",
+  // Measured by the diagnose probe: these answer on this key and each carries its
+  // own daily allowance, so one exhausted model does not stop the others.
+  "gemini-flash-lite-latest",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemma-4-31b-it",
+  "gemma-4-26b-a4b-it",
+  // Best prose, smallest allowance: worth the last call of the day.
   "gemini-flash-latest",
   "gemini-2.5-flash",
-  "gemini-2.0-flash",
 ];
+
+/**
+ * Models worth testing in this order when the allowance has only one request in
+ * it: the high-quota candidates that would change capacity, then the one we know
+ * answers today.
+ */
+const GEMINI_PROBE_ORDER = [
+  "gemma-4-31b-it",
+  "gemma-4-26b-a4b-it",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-lite-latest",
+  "gemini-2.5-flash-lite",
+  "gemini-flash-latest",
+];
+
+function geminiKeyFromEnv(): string {
+  return (
+    Deno.env.get("GEMINI_API_KEY")?.trim() ||
+    Deno.env.get("GOOGLE_AI_API_KEY")?.trim() ||
+    Deno.env.get("GOOGLE_API_KEY")?.trim() ||
+    ""
+  );
+}
+
+/**
+ * What this key can call, and — with `probe` — what actually answers. Listing
+ * models costs no tokens and no daily requests, so it stays useful after the
+ * allowance is spent, which is exactly when the question matters. The probe is
+ * one tiny generation per candidate, in the order that would change capacity,
+ * and it stops at the first 429 rather than spending a whole allowance on
+ * questions already answered.
+ */
+async function diagnoseGemini(key: string, probe: boolean) {
+  const listed = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(key)}`,
+    { method: "GET" },
+  );
+  if (!listed.ok) {
+    const detail = await listed.text().catch(() => "");
+    return { ok: false, status: listed.status, error: detail.slice(0, 300) };
+  }
+  const payload = (await listed.json()) as {
+    models?: Array<{
+      name?: unknown;
+      displayName?: unknown;
+      inputTokenLimit?: unknown;
+      supportedGenerationMethods?: unknown;
+    }>;
+  };
+  const models = (payload.models ?? []).map((model) => {
+    const methods = Array.isArray(model.supportedGenerationMethods)
+      ? model.supportedGenerationMethods
+      : [];
+    return {
+      name: String(model.name ?? "").replace(/^models\//u, ""),
+      displayName: typeof model.displayName === "string" ? model.displayName : "",
+      inputTokenLimit: typeof model.inputTokenLimit === "number" ? model.inputTokenLimit : null,
+      writes: methods.includes("generateContent"),
+    };
+  });
+  const writable = models.filter((model) => model.writes).map((model) => model.name);
+  const result: Record<string, unknown> = {
+    ok: true,
+    listed: models.length,
+    writable,
+    gemma: writable.filter((name) => name.startsWith("gemma")),
+    chain: GEMINI_MODELS.map((model) => ({ model, listed: writable.includes(model) })),
+  };
+  if (!probe) return result;
+  const tested: Array<Record<string, unknown>> = [];
+  for (const model of GEMINI_PROBE_ORDER.filter((name) => writable.includes(name))) {
+    const started = Date.now();
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: "Reply with the single word ok." }] }],
+          generationConfig: { maxOutputTokens: 8 },
+        }),
+      },
+    );
+    const detail = await response.text().catch(() => "");
+    tested.push({
+      model,
+      status: response.status,
+      ms: Date.now() - started,
+      ...(response.ok ? { answer: detail.slice(0, 80) } : { error: detail.slice(0, 160) }),
+    });
+    // A spent allowance refuses every model, so stop instead of burning the
+    // probe on the rest of the list.
+    if (response.status === 429) break;
+  }
+  result["probe"] = tested;
+  return result;
+}
 
 async function generateWithGemini(
   system: string,
@@ -103,21 +207,28 @@ async function generateWithGemini(
   const preferred = Deno.env.get("GEMINI_MODEL")?.trim();
   const models = [...(preferred ? [preferred] : []), ...GEMINI_MODELS];
   for (const model of models) {
+    // Gemma models on this endpoint reject a separate system instruction, so the
+    // same words go in front of the user turn instead of being dropped.
+    const gemma = model.startsWith("gemma");
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
       {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          system_instruction: { parts: [{ text: system }] },
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          ...(gemma ? {} : { system_instruction: { parts: [{ text: system }] } }),
+          contents: [
+            { role: "user", parts: [{ text: gemma ? `${system}\n\n${prompt}` : prompt }] },
+          ],
           generationConfig: { maxOutputTokens: 4000 },
         }),
       },
     );
     if (!response.ok) {
-      const body = await response.text().catch(() => "");
-      if (/quota|rate limit|exceeded/i.test(body)) return null;
+      // A 429 means this one model's allowance is spent, not the whole provider's:
+      // the next candidate has a separate quota, and a 503 here is a demand spike
+      // that clears on its own. Both are worth stepping past.
+      await response.text().catch(() => "");
       continue;
     }
     const payload = (await response.json()) as {
@@ -140,10 +251,7 @@ async function generateWithGemini(
 async function generateSection(system: string, prompt: string) {
   // Accept the common aliases: a key saved under a different name looks exactly
   // like a missing key, and the draft fails for a reason nobody can see.
-  const geminiKey =
-    Deno.env.get("GEMINI_API_KEY")?.trim() ||
-    Deno.env.get("GOOGLE_AI_API_KEY")?.trim() ||
-    Deno.env.get("GOOGLE_API_KEY")?.trim();
+  const geminiKey = geminiKeyFromEnv();
   if (geminiKey) {
     const written = await generateWithGemini(system, prompt, geminiKey);
     if (written) return written;
@@ -239,7 +347,19 @@ Deno.serve(async (request) => {
   );
   if (userError || !userData.user) return json(401, { error: "Sign in again to continue." });
 
-  const body = (await request.json().catch(() => null)) as { jobId?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as {
+    jobId?: unknown;
+    action?: unknown;
+    probe?: unknown;
+  } | null;
+  // A read-only capability check for the key this function holds. Model names
+  // are not secret and the listing costs nothing, so the answer is safe to
+  // return to anyone signed in.
+  if (body?.action === "diagnose") {
+    const key = geminiKeyFromEnv();
+    if (!key) return json(500, { error: "No Gemini key is set for this function." });
+    return json(200, await diagnoseGemini(key, body.probe === true));
+  }
   const jobId = typeof body?.jobId === "string" ? body.jobId : "";
   if (!jobId) return json(400, { error: "jobId is required." });
 

@@ -33,6 +33,7 @@ import {
 } from "@/lib/grants/sources/winner-research";
 
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   intakeSchema,
   summarySchema,
@@ -2056,10 +2057,17 @@ const documentRequestSchema = grantSchema.extend({
   selfReportedFacts: z.array(z.string().max(300)).max(40).optional(),
 });
 
-export const generateGrantDocument = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input) => documentRequestSchema.parse(input))
-  .handler(async ({ data, context }) => {
+type DraftContext = { supabase: SupabaseClient; userId: string };
+
+/**
+ * Everything a draft needs before the first word is written: the evidence, the
+ * frozen prompt and the job that holds the sections. `ensureDraftJob` is keyed
+ * on the applicant and the program, so calling this again for the same document
+ * finds the job it already started instead of beginning a second one. That is
+ * what lets the browser ask for one section at a time and still resume after a
+ * closed tab.
+ */
+async function openDraftJob(context: DraftContext, data: z.infer<typeof documentRequestSchema>) {
     const { profile, evidence } = await loadEvidence(context.supabase, context.userId);
     const {
       type,
@@ -2151,15 +2159,30 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
       plan,
       program: grantContext as Record<string, unknown>,
     });
-    const authorization = getRequest()?.headers?.get("authorization") ?? "";
-    if (!authorization) throw new Error("Sign in again to draft.");
-    await draftJobOnEdge({
+    return {
       jobId: job.jobId,
-      authorization,
-      supabaseUrl: process.env["SUPABASE_URL"] ?? "",
-      publishableKey: process.env["SUPABASE_PUBLISHABLE_KEY"] ?? "",
-    });
-    const rows = await readJobSections(ledgerDb, job.jobId);
+      plan,
+      type,
+      grant,
+      applicationId,
+      requirementDocument,
+      projectName: profile.project_name,
+      voiceProfile: profile.voice_profile,
+    };
+}
+
+/** The caller's own token is forwarded to the Edge function, so it keeps the user's RLS. */
+type DraftSetup = Awaited<ReturnType<typeof openDraftJob>> & { authorization: string };
+
+/**
+ * Save a job whose sections are all written: one file in the Vault and one row
+ * in the tracker. Called only once every planned section is complete, so a
+ * half-written document is never presented as a finished one.
+ */
+async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
+  const { jobId, plan, type, grant, applicationId, requirementDocument, projectName, voiceProfile } =
+    setup;
+    const rows = await readJobSections(context.supabase as unknown as LedgerDatabase, jobId);
     const sections = rows
       .filter((section) => section.status === "complete" && (section.content ?? "").trim())
       .sort((left, right) => left.idx - right.idx)
@@ -2176,12 +2199,7 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
       .upload(path, bytes, { contentType: "text/plain" });
     if (uploadError)
       throw new Error("Document generated but could not be saved in your private Vault.");
-    const fileName = documentFileName(
-      type,
-      profile.project_name,
-      grant.title,
-      requirementDocument?.documentTitle,
-    );
+    const fileName = documentFileName(type, projectName, grant.title, requirementDocument?.documentTitle);
     const { data: document, error } = await context.supabase
       .from("vault_documents")
       .insert({
@@ -2227,11 +2245,78 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
       if (insErr || !app) throw new Error("Saved to Vault, but the tracker could not be updated.");
       appId = app.id;
     }
-    return {
+  return {
       sections,
       fileName: document.file_name,
       applicationId: appId,
-      voiceSource: profile.voice_profile ? "calibrated" : "intake",
+      voiceSource: voiceProfile ? "calibrated" : "intake",
+    };
+}
+
+export const generateGrantDocument = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => documentRequestSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    // Read inside the handler: the bundler only resolves this server-only import
+    // where it can see the server function around it.
+    const authorization = getRequest()?.headers?.get("authorization") ?? "";
+    if (!authorization) throw new Error("Sign in again to draft.");
+    const setup = { ...(await openDraftJob(context as unknown as DraftContext, data)), authorization };
+    await draftJobOnEdge({
+      jobId: setup.jobId,
+      authorization,
+      supabaseUrl: process.env["SUPABASE_URL"] ?? "",
+      publishableKey: process.env["SUPABASE_PUBLISHABLE_KEY"] ?? "",
+    });
+    return finishDraftJob(context as unknown as DraftContext, setup);
+  });
+
+/**
+ * One click, one section. The browser asks for a single Edge call, so no request
+ * has to hold a whole document inside a wall-clock limit, and every finished
+ * section is already committed when the next click arrives. When the last one
+ * lands, the same call writes the Vault file and the tracker row, so the moment
+ * a document is finished it is also saved.
+ */
+export const draftDocumentStep = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => documentRequestSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const authorization = getRequest()?.headers?.get("authorization") ?? "";
+    if (!authorization) throw new Error("Sign in again to draft.");
+    const setup = { ...(await openDraftJob(context as unknown as DraftContext, data)), authorization };
+    const outcome = await draftJobOnEdge({
+      jobId: setup.jobId,
+      authorization,
+      supabaseUrl: process.env["SUPABASE_URL"] ?? "",
+      publishableKey: process.env["SUPABASE_PUBLISHABLE_KEY"] ?? "",
+      maxCalls: 1,
+    });
+    const rows = await readJobSections(
+      context.supabase as unknown as LedgerDatabase,
+      setup.jobId,
+    );
+    const drafted = rows
+      .filter((section) => section.status === "complete" && (section.content ?? "").trim())
+      .sort((left, right) => left.idx - right.idx)
+      .map((section) => ({ title: section.heading, body: (section.content ?? "").trim() }));
+    const total = setup.plan.length;
+    if (outcome.status === "complete" && drafted.length === total) {
+      const finished = await finishDraftJob(context as unknown as DraftContext, setup);
+      return {
+        done: true as const,
+        total,
+        drafted: finished.sections,
+        fileName: finished.fileName,
+        applicationId: finished.applicationId,
+      };
+    }
+    return {
+      done: false as const,
+      total,
+      drafted,
+      fileName: null,
+      applicationId: setup.applicationId ?? null,
     };
   });
 

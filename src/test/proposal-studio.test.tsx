@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const serverFns = vi.hoisted(() => ({
   analyzeGrantRequirements: vi.fn(),
+  draftDocumentStep: vi.fn(),
   generateGrantDocument: vi.fn(),
   saveProposalDraft: vi.fn(),
 }));
@@ -93,17 +94,22 @@ describe("Proposal studio document selection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     serverFns.analyzeGrantRequirements.mockResolvedValue(noticeBom);
-    serverFns.generateGrantDocument.mockImplementation(
+    // The studio now asks for one section per call; finishing on the first call
+    // keeps these tests about document selection rather than pacing.
+    serverFns.draftDocumentStep.mockImplementation(
       async ({ data }: { data: { type: string } }) => {
         const requirements = noticeBom.aiDraftableDocuments;
         const document =
           data.type === "statement_of_need"
             ? requirements[0]!
             : (requirements[1] ?? requirements[0]!);
+        const sections = document.requiredHeadings.map((title) => ({ title, body: body(title) }));
         return {
+          done: true,
+          total: sections.length,
+          drafted: sections,
           applicationId: "app-1",
           fileName: data.type === "statement_of_need" ? "Statement of Need" : "Project Narrative",
-          sections: document.requiredHeadings.map((title) => ({ title, body: body(title) })),
         };
       },
     );
@@ -141,6 +147,6 @@ describe("Proposal studio document selection", () => {
       ).toBeInTheDocument(),
     );
     expect(screen.getAllByText("Passes check")).toHaveLength(2);
-    expect(serverFns.generateGrantDocument).toHaveBeenCalledTimes(2);
+    expect(serverFns.draftDocumentStep).toHaveBeenCalledTimes(2);
   });
 });

@@ -10,7 +10,7 @@ import {
 } from "@/lib/application-package";
 import {
   analyzeGrantRequirements,
-  generateGrantDocument,
+  draftDocumentStep,
   saveProposalDraft,
 } from "@/lib/ai/ai.functions";
 import { loadQuizNotes } from "@/lib/quiz/storage";
@@ -164,9 +164,16 @@ export function ProposalStudio({
   const [parseBusy, setParseBusy] = useState(false);
   const [parseError, setParseError] = useState("");
   const [draftError, setDraftError] = useState("");
+  /** Progress of a document being written one section at a time. */
+  const [progress, setProgress] = useState<{
+    type: DocumentType;
+    done: number;
+    total: number;
+    sections: Section[];
+  } | null>(null);
   const [includeVaultEvidence, setIncludeVaultEvidence] = useState(false);
   const [packageBusy, setPackageBusy] = useState(false);
-  const gen = useServerFn(generateGrantDocument);
+  const genStep = useServerFn(draftDocumentStep);
   const parseRequirements = useServerFn(analyzeGrantRequirements);
   const saveDraft = useServerFn(saveProposalDraft);
   const [dirty, setDirty] = useState(false);
@@ -295,34 +302,50 @@ export function ProposalStudio({
     },
   });
 
+  /**
+   * One click, one section. Each call writes a single section and returns the
+   * ones already finished, so a slow model or a lost connection costs one
+   * section rather than the whole document, and the click never has to outlive
+   * a five-minute request. The last section saves the document to the Vault.
+   */
   const run = async () => {
     setBusy(true);
     setDraftError("");
     try {
       const r = await withTimeout(
-        gen(generateInput(type, appId)),
-        300_000,
-        "The drafting service did not answer within five minutes.",
+        genStep(generateInput(type, appId)),
+        180_000,
+        "That section took too long to write. Nothing was lost — click again to continue.",
       );
-      setDocs((d) => ({ ...d, [type]: { sections: r.sections, fileName: r.fileName } }));
-      setAppId(r.applicationId);
-      seedDeadlineOnCreate(appId, r.applicationId, grant.deadline);
-      setDirty(false);
-      trackLovableEvent("proposal_document_generated");
-      onSaved();
-      const check = checkDocument({
-        type,
-        sections: r.sections,
-        required: requiredDocuments.find((document) => document.type === type),
-        bom: parsedBOM,
-      });
-      const blocking = check.issues.filter((issue) => issue.severity === "blocking");
-      if (blocking.length) {
-        toast.error(
-          `Saved to Vault: ${r.fileName}. Standards check found ${blocking.length} fix${blocking.length === 1 ? "" : "es"}: ${blocking[0]?.message}${blocking.length > 1 ? ` (+${blocking.length - 1} more)` : ""}`,
+      if (!r.done) {
+        setProgress({ type, done: r.drafted.length, total: r.total, sections: r.drafted });
+        toast.success(
+          `${r.drafted.length} of ${r.total} sections drafted · ${r.total - r.drafted.length} left`,
         );
       } else {
-        toast.success(`Saved to Vault: ${r.fileName} · standards check passed`);
+        setProgress(null);
+        const sections = r.drafted;
+        const fileName = r.fileName ?? documentSpecs[type].fileLabel;
+        setDocs((d) => ({ ...d, [type]: { sections, fileName } }));
+        if (r.applicationId) setAppId(r.applicationId);
+        seedDeadlineOnCreate(appId, r.applicationId ?? undefined, grant.deadline);
+        setDirty(false);
+        trackLovableEvent("proposal_document_generated");
+        onSaved();
+        const check = checkDocument({
+          type,
+          sections,
+          required: requiredDocuments.find((document) => document.type === type),
+          bom: parsedBOM,
+        });
+        const blocking = check.issues.filter((issue) => issue.severity === "blocking");
+        if (blocking.length) {
+          toast.error(
+            `Saved to Vault: ${fileName}. Standards check found ${blocking.length} fix${blocking.length === 1 ? "" : "es"}: ${blocking[0]?.message}${blocking.length > 1 ? ` (+${blocking.length - 1} more)` : ""}`,
+          );
+        } else {
+          toast.success(`Saved to Vault: ${fileName} · standards check passed`);
+        }
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : "Generation failed";
@@ -347,13 +370,23 @@ export function ProposalStudio({
     setType(pending[0]!.type);
     for (const document of pending) {
       try {
-        const r = await withTimeout(
-          gen(generateInput(document.type, applicationId)),
-          300_000,
-          "The drafting service did not answer within five minutes.",
-        );
-        drafts[document.type] = { sections: r.sections, fileName: r.fileName };
-        applicationId = r.applicationId;
+        // Same one-section-per-call path as a manual click, so a package draft
+        // can never sit behind a single request that outlives the function.
+        for (let step = 0; step < 12; step += 1) {
+          const r = await withTimeout(
+            genStep(generateInput(document.type, applicationId)),
+            180_000,
+            "That section took too long to write. Nothing was lost — run it again to continue.",
+          );
+          if (!r.done) continue;
+          drafts[document.type] = {
+            sections: r.drafted,
+            fileName: r.fileName ?? documentSpecs[document.type].fileLabel,
+          };
+          applicationId = r.applicationId ?? applicationId;
+          break;
+        }
+        if (!drafts[document.type]) throw new Error("it stopped before the last section");
       } catch (e) {
         failures.push(`${document.label}: ${e instanceof Error ? e.message : "generation failed"}`);
       }
@@ -1644,6 +1677,17 @@ export function ProposalStudio({
             </div>
           ) : null}
         </div>
+        {view === "documents" && progress?.type === type && (
+          <div className="border-t border-border px-5 py-3 space-y-1">
+            <p className="text-xs font-semibold">
+              {progress.done} of {progress.total} sections drafted. Click below to write the next
+              one; everything already written is saved.
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {progress.sections.map((section) => section.title).join(" · ")}
+            </p>
+          </div>
+        )}
         {view === "documents" && (
           <div className="flex gap-3 border-t border-border p-5 flex-wrap">
             <button
@@ -1651,7 +1695,9 @@ export function ProposalStudio({
               onClick={run}
               className="flex-1 py-2.5 bg-primary text-primary-foreground font-bold rounded-lg text-sm disabled:opacity-40"
             >
-              {current ? "Regenerate" : "Generate"} {documentSpecs[type].label}
+              {progress?.type === type && !current
+                ? `Continue — section ${Math.min(progress.done + 1, progress.total)} of ${progress.total}`
+                : `${current ? "Regenerate" : "Generate"} ${documentSpecs[type].label}`}
             </button>
             <button
               disabled={!current || busy}
