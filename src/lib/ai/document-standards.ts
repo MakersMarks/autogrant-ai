@@ -42,6 +42,23 @@ const NOTICE_TO_DOCUMENT: Record<NoticeDocument["documentType"], DocumentType> =
 };
 
 const GENERATED_FORMATS = new Set(["pdf", "docx", "doc", "txt", "md"]);
+/** Funder wording for a file type, mapped to the extension it means. */
+const FORMAT_ALIASES: Record<string, string> = {
+  excel: "xlsx",
+  xls: "xlsx",
+  spreadsheet: "xlsx",
+  word: "docx",
+  "word document": "docx",
+  "microsoft word": "docx",
+  pdf: "pdf",
+  "adobe pdf": "pdf",
+  txt: "txt",
+  text: "txt",
+  docx: "docx",
+  xlsx: "xlsx",
+};
+const formatExtension = (format: string) =>
+  FORMAT_ALIASES[format.trim().toLowerCase()] ?? format.trim().toLowerCase().replace(/^\./u, "");
 const PLACEHOLDER = /\[(?:needs?|tbd|insert|confirm|todo)\b[^\]]*\]|\b(?:TODO|TBD)\b/iu;
 const MARKDOWN = /\*\*|^#{1,6}\s|\|/mu;
 const STOP_WORDS = new Set([
@@ -121,6 +138,26 @@ const headingMatches = (sectionTitle: string, requiredHeading: string) => {
   return words.length > 0 && words.every((word) => section.includes(word));
 };
 
+const FORM_FIELD_LABEL =
+  /^(?:project title|company name|contact|full name|email|phone|address|start date|end date|amount|budget total|date|name|title|signature)\b/iu;
+
+/** A prompt the applicant writes an answer to, not a form field or an attestation. */
+const isNarrativePrompt = (question: string) => {
+  const text = question.trim();
+  if (text.length < 40) return false;
+  if (FORM_FIELD_LABEL.test(text)) return false;
+  if (
+    /^(?:i\s+(?:certify|attest|agree|confirm|understand|acknowledge)\b|are you\b|is your\b|do you\b|does your\b|have you\b)/iu.test(
+      text,
+    )
+  )
+    return false;
+  if (/\?$/u.test(text)) return true;
+  return /^(?:describe|explain|provide|discuss|identify|outline|summarize|summarise|propose|justify|detail|list|include|state|tell us)\b/iu.test(
+    text,
+  );
+};
+
 const templateLimit = (type: DocumentType, sectionTitle: string) =>
   documentSpecs[type].sections.find(
     (section) =>
@@ -140,6 +177,10 @@ export function requiredDocumentsFromNotice(
   for (const item of bom?.aiDraftableDocuments ?? []) {
     const type = NOTICE_TO_DOCUMENT[item.documentType];
     if (!type) continue;
+    // A notice item with no headings is an attachment or form the funder wants
+    // ("Excel project budget"), not a narrative. Drafting it would invent a
+    // document; checkPackage warns that the applicant must create it instead.
+    if (item.requiredHeadings.length === 0 && type === "funder_requested") continue;
     // Every package already contains a tailored cover letter and cover sheet.
     // Drafting another one would put two cover letters in the same zip.
     if (type === "cover_letter") continue;
@@ -164,6 +205,37 @@ export function requiredDocumentsFromNotice(
     });
   }
   if (byType.size > 0) return [...byType.values()];
+  // Some notices list the questions to answer without naming a document. Those
+  // questions are the document: draft the funder's own prompts instead of
+  // inventing a document type the program never asked for. Only written-response
+  // prompts count — portal field labels, yes/no eligibility questions and
+  // attestations are form fields the applicant fills, not narrative sections.
+  const prompts = (bom?.extractedPrompts ?? []).filter((prompt) =>
+    isNarrativePrompt(prompt.question),
+  );
+  if (prompts.length >= 2) {
+    const type: DocumentType =
+      bom?.formatting.submissionMedium === "portal_text_fields"
+        ? "portal_answers"
+        : "funder_requested";
+    const headings = prompts.slice(0, 8).map((prompt) => prompt.question.trim().slice(0, 220));
+    const wordLimits: Record<string, number> = {};
+    prompts.slice(0, 8).forEach((prompt, index) => {
+      if (prompt.maxWords !== undefined) wordLimits[headings[index]!] = prompt.maxWords;
+    });
+    return [
+      {
+        type,
+        label: documentSpecs[type].label,
+        noticeTitle: "Application questions from the notice",
+        headings,
+        wordLimits,
+        pageLimits: {},
+        fileFormats: [],
+        assumed: false,
+      },
+    ];
+  }
   const spec = documentSpecs[fallbackType];
   return [
     {
@@ -271,12 +343,13 @@ export function checkDocument(input: {
   }
 
   for (const format of required?.fileFormats ?? []) {
-    const clean = format.toLowerCase().replace(/^\./u, "").trim();
+    const clean = formatExtension(format);
     if (clean && !GENERATED_FORMATS.has(clean)) {
+      const documentName = (required?.noticeTitle ?? spec.label).trim();
       issues.push({
         code: "unsupported-format",
-        message: `The notice requires a ${clean} file; AutoGrant exports PDF, DOCX and TXT only. Produce that file in the funder's system.`,
-        severity: "blocking",
+        message: `The notice requires a ${clean} file for ${documentName}. Create "${documentName.replace(/[\\/:*?"<>|]+/gu, "-")}.${clean}" in the funder's system (or with an approved tool); AutoGrant exports PDF, DOCX and TXT only.`,
+        severity: "warning",
       });
     }
   }
@@ -357,9 +430,23 @@ export function checkPackage(input: {
     }
   }
 
-  if (!input.bom || input.required.every((document) => document.assumed)) {
+  for (const item of input.bom?.aiDraftableDocuments ?? []) {
+    if (item.requiredHeadings.length > 0) continue;
+    const name = item.documentTitle?.trim();
+    if (!name) continue;
+    const formats = (item.fileFormats ?? []).map(formatExtension).filter(Boolean);
+    warnings.push(
+      `The notice also lists ${name}${formats.length ? ` (${formats.join(", ")})` : ""}. Create that file yourself; AutoGrant drafts narratives, not attachment forms.`,
+    );
+  }
+
+  if (!input.bom) {
     warnings.push(
       "The official notice has not been read, so the required document set is the usual one for this program type. Read the notice before filing.",
+    );
+  } else if (input.required.every((document) => document.assumed)) {
+    warnings.push(
+      "The notice stated no application document or question that could be verified, so the usual document for this program type is drafted. Confirm the required documents in the funder's portal.",
     );
   }
 

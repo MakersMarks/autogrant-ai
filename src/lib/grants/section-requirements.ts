@@ -86,6 +86,18 @@ const PROGRAM_FAQ =
 const BUDGET_ONLY_INSTRUCTION =
   /^(?:(?:include|provide|allocate|request)\b[^.]{0,90}\b(?:budget|costs?|personnel|salary|travel|equipment|subcontract|consultant|tuition|fees?)\b|(?:your|the)\s+(?:budget|cost)\s+(?:narrative|justification|detail|worksheet)\b)/iu;
 
+/**
+ * Program marketing copy answers questions about the funder (what it funds, where
+ * it is, why the state is a good place to do business). Those are not fields the
+ * applicant writes, so they must never become drafting tasks.
+ */
+const PROGRAM_INFO_QUESTION =
+  /^(?:what (?:kinds?|types?) of (?:projects?|businesses|organizations?|applicants?) (?:are|is|do|does)|what (?:can|could) we\b|what (?:incentives|industries|benefits|resources|services|programs?) (?:are|is|do|does)|what are the (?:benefits|industries|largest)\b|are you (?:a|an)\b[^?]{0,120}\b(?:organization|business|company|entity|located|based|eligible)\b)/iu;
+
+/** Signatures, certifications and attestations are paperwork, not narrative. */
+const ATTESTATION =
+  /^(?:i\s+(?:certify|attest|agree|confirm|understand|acknowledge|verify)\b|(?:please\s+)?(?:provide|attach|submit|upload|sign|complete|include)\s+(?:the\s+|a\s+|an\s+|your\s+)?(?:required\s+)?(?:certification|attestation|signature|authorization|assurance|consent)\b)/iu;
+
 const QUESTION_START =
   /^(?:how|what|why|who|when|where|which|in what ways?|to what extent|is there|are there|does (?:your|the)|do (?:you|your)|will (?:your|the)|can (?:you|your))\b/iu;
 
@@ -228,12 +240,19 @@ function looksLikePrompt(value: string) {
   if (ADMINISTRATIVE_SIGNAL.test(sentence)) return false;
   if (NOT_A_PROMPT.test(sentence)) return false;
   if (PROGRAM_FAQ.test(sentence)) return false;
+  if (PROGRAM_INFO_QUESTION.test(sentence)) return false;
+  if (ATTESTATION.test(sentence)) return false;
   if (BUDGET_ONLY_INSTRUCTION.test(sentence) && !/\?$/u.test(sentence)) return false;
   // Headings and table labels are not prompts.
   if (/^(?:page|table|figure|appendix|attachment|section)\s+\d/iu.test(sentence)) return false;
   const endsWithQuestion = /\?$/u.test(sentence);
-  if (endsWithQuestion && QUESTION_START.test(sentence)) return true;
-  if (endsWithQuestion && sentence.length >= 40) return true;
+  if (endsWithQuestion) {
+    // A response prompt asks the applicant about their own work; a program FAQ
+    // asks about the funder. Without second-person address, it is reference copy.
+    if (!/\b(?:you|your|yours)\b/iu.test(sentence)) return false;
+    if (QUESTION_START.test(sentence)) return true;
+    return sentence.length >= 40;
+  }
   return IMPERATIVE_START.test(sentence);
 }
 

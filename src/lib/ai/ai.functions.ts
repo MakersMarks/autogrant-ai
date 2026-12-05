@@ -828,7 +828,10 @@ If you write a plain text response instead of JSON, that is also fine—just mak
     const history = data.messages
       .slice(0, -1)
       .slice(-20)
-      .map((m) => `${m.role === "assistant" ? "Stark (as recorded by the browser)" : "Founder"}: ${m.content.slice(0, 4000)}`)
+      .map(
+        (m) =>
+          `${m.role === "assistant" ? "Stark (as recorded by the browser)" : "Founder"}: ${m.content.slice(0, 4000)}`,
+      )
       .join("\n\n");
     const copilotMessages: Array<{ role: "user"; content: string }> = [
       {
@@ -1522,7 +1525,7 @@ async function mapWithConcurrency<T, R>(
  * - The AI pass reads prioritized sections and is quote-verified per section.
  * - Coverage is reported so nothing is silently dropped.
  */
-async function extractGrantRequirements(input: {
+export async function extractGrantRequirements(input: {
   grantId: string;
   grantTitle: string;
   sources: readonly ExtractionSource[];
@@ -2019,6 +2022,22 @@ const documentRequestSchema = grantSchema.extend({
   type: z.enum(documentTypes),
   applicationId: z.string().uuid().optional(),
   requirements: grantRequirementBOMSchema.optional(),
+  /**
+   * The headings the notice requires, chosen by the studio. They are sent
+   * explicitly because a document can come from the notice's questions rather
+   * than from an aiDraftableDocuments entry (a prompt-only notice), and the
+   * draft must use those exact headings.
+   */
+  requiredSections: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(300),
+        maxWords: z.number().int().positive().optional(),
+        maxPages: z.number().int().positive().optional(),
+      }),
+    )
+    .max(40)
+    .optional(),
   /** Deterministic budget worksheet narrative, so the AI can defend every line. */
   budgetJustificationText: z.string().max(30_000).optional(),
 });
@@ -2028,7 +2047,13 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
   .inputValidator((input) => documentRequestSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { profile, evidence } = await loadEvidence(context.supabase, context.userId);
-    const { type, applicationId, budgetJustificationText, ...grant } = data;
+    const {
+      type,
+      applicationId,
+      budgetJustificationText,
+      requiredSections: requestedSections,
+      ...grant
+    } = data;
     const grantContext = {
       ...grant,
       ...(budgetJustificationText ? { budgetJustificationText } : {}),
@@ -2042,22 +2067,32 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
     if (
       type === "funder_requested" &&
       isRestrictedDocumentRequest(
-        [grant.title, ...(requirementDocument?.requiredHeadings ?? [])].join("\n"),
+        [
+          grant.title,
+          ...(requirementDocument?.requiredHeadings ?? []),
+          ...(requestedSections?.map((section) => section.title) ?? []),
+        ].join("\n"),
       )
     ) {
       throw new Error(
         "That request is for a binding, certification, or signature document. AutoGrant drafts narrative and narrative-adjacent documents only; complete the official form or agreement yourself.",
       );
     }
-    const requiredSections = requirementDocument?.requiredHeadings.map((title) => {
-      const maxWords = requirementDocument.wordLimitsPerSection?.[title];
-      const maxPages = requirementDocument.pageLimitsPerSection?.[title];
-      return {
-        title,
-        ...(maxWords === undefined ? {} : { maxWords }),
-        ...(maxPages === undefined ? {} : { maxPages }),
-      };
-    });
+    const requiredSections = requestedSections?.length
+      ? requestedSections.map((section) => ({
+          title: section.title,
+          ...(section.maxWords === undefined ? {} : { maxWords: section.maxWords }),
+          ...(section.maxPages === undefined ? {} : { maxPages: section.maxPages }),
+        }))
+      : requirementDocument?.requiredHeadings.map((title) => {
+          const maxWords = requirementDocument.wordLimitsPerSection?.[title];
+          const maxPages = requirementDocument.pageLimitsPerSection?.[title];
+          return {
+            title,
+            ...(maxWords === undefined ? {} : { maxWords }),
+            ...(maxPages === undefined ? {} : { maxPages }),
+          };
+        });
     const intakeText = [profile.project_name, profile.funding_purpose, profile.voice_sample]
       .filter(Boolean)
       .join(" \n ");

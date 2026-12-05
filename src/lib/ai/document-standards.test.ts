@@ -82,6 +82,62 @@ describe("requiredDocumentsFromNotice", () => {
     expect(required[0]?.assumed).toBe(true);
   });
 
+  it("builds the document from the notice's own questions when it names none", () => {
+    const required = requiredDocumentsFromNotice(
+      bom([], {
+        extractedPrompts: [
+          {
+            question: "Describe your business and its South Carolina presence.",
+            evidenceQuote: "Describe your business and its South Carolina presence.",
+            maxWords: 150,
+          },
+          {
+            question: "What is the technical challenge you want to solve?",
+            evidenceQuote: "What is the technical challenge you want to solve?",
+          },
+        ],
+      }),
+      "executive_summary",
+    );
+
+    expect(required).toHaveLength(1);
+    expect(required[0]?.type).toBe("funder_requested");
+    expect(required[0]?.assumed).toBe(false);
+    expect(required[0]?.headings).toEqual([
+      "Describe your business and its South Carolina presence.",
+      "What is the technical challenge you want to solve?",
+    ]);
+    expect(required[0]?.wordLimits).toEqual({
+      "Describe your business and its South Carolina presence.": 150,
+    });
+  });
+
+  it("ignores form fields and attestations when deciding what to draft", () => {
+    const required = requiredDocumentsFromNotice(
+      bom([], {
+        extractedPrompts: [
+          {
+            question: "Primary Client Contact (Full Name)",
+            evidenceQuote: "Primary Client Contact (Full Name)",
+          },
+          {
+            question: "I certify that I have received and read the information packet",
+            evidenceQuote: "I certify that I have received and read the information packet",
+          },
+          {
+            question: "Are you a SC-based organization with an applied research idea?",
+            evidenceQuote: "Are you a SC-based organization with an applied research idea?",
+          },
+        ],
+      }),
+      "executive_summary",
+    );
+
+    expect(required).toHaveLength(1);
+    expect(required[0]?.type).toBe("executive_summary");
+    expect(required[0]?.assumed).toBe(true);
+  });
+
   it("maps notice document types to the studio's types and merges duplicates", () => {
     const required = requiredDocumentsFromNotice(
       bom([
@@ -234,7 +290,7 @@ describe("checkDocument", () => {
     expect(blockingIssues(result.issues).length).toBeGreaterThan(0);
   });
 
-  it("blocks a required file format AutoGrant cannot produce", () => {
+  it("warns, without blocking, when a required file format cannot be produced", () => {
     const result = checkDocument({
       type: "statement_of_need",
       sections: completeSections("statement_of_need"),
@@ -242,10 +298,13 @@ describe("checkDocument", () => {
       bom: null,
     });
 
-    expect(result.passes).toBe(false);
-    expect(blockingIssues(result.issues).some((issue) => /format|xlsx/iu.test(issue.message))).toBe(
-      true,
-    );
+    expect(result.passes).toBe(true);
+    expect(blockingIssues(result.issues)).toEqual([]);
+    const formatWarning = result.issues.find((issue) => issue.code === "unsupported-format");
+    expect(formatWarning?.severity).toBe("warning");
+    // The warning names the file the applicant must create outside AutoGrant.
+    expect(formatWarning?.message).toMatch(/xlsx/iu);
+    expect(formatWarning?.message).toMatch(/\.xlsx/u);
   });
 
   it("blocks a document over the notice's total word limit", () => {

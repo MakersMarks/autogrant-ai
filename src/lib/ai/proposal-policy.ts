@@ -749,8 +749,29 @@ export function parseDocument(type: DocumentType, text: string, requiredSections
   const sections: { title: string; body: string }[] = [];
   for (let i = 1; i < parts.length; i += 2)
     sections.push({ title: (parts[i] ?? "").trim(), body: (parts[i + 1] ?? "").trim() });
-  const expected = sectionsSpec.map((s, i) => `${i + 1}. ${s.title}`);
-  if (sections.length !== expected.length || sections.some((s, i) => s.title !== expected[i]))
+  const normalize = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/^\s*\d+[.)]\s*/u, "")
+      .replace(/[^a-z0-9]+/gu, " ")
+      .trim();
+  // Funder headings are long questions and models reproduce them with different
+  // punctuation, numbering or a shortened tail. Accept a heading that carries
+  // the required wording instead of failing a whole draft on punctuation.
+  const headingMatches = (actual: string, expected: string) => {
+    const a = normalize(actual);
+    const e = normalize(expected);
+    if (!a || !e) return false;
+    if (a === e || a.includes(e) || e.includes(a)) return true;
+    const prefix = e.slice(0, Math.min(60, e.length));
+    return prefix.length >= 20 && a.startsWith(prefix);
+  };
+  if (
+    sections.length !== sectionsSpec.length ||
+    sections.some(
+      (section, index) => !headingMatches(section.title, sectionsSpec[index]?.title ?? ""),
+    )
+  )
     throw new Error("AI output did not contain the required sections. No document was saved.");
   if (sections.some((s) => !s.body))
     throw new Error("AI returned an incomplete section. No document was saved.");

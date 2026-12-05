@@ -26,6 +26,23 @@ describe("findLimitsInText", () => {
 });
 
 describe("extractSectionRequirements", () => {
+  it("does not turn program FAQ or attestations into drafting prompts", () => {
+    const report = extractSectionRequirements(
+      [
+        "What kinds of projects are supported?",
+        "What can we help you find?",
+        "What are the largest industries in South Carolina?",
+        "Please provide certification",
+        "I certify that I have received and read the information packet.",
+        "Are you a SC-based organization with an applied research idea?",
+        "Describe your project and the technical challenge you want to solve.",
+      ].join("\n"),
+    );
+    expect(report.prompts.map((prompt) => prompt.question)).toEqual([
+      "Describe your project and the technical challenge you want to solve.",
+    ]);
+  });
+
   it("finds question and imperative prompts with their stated limits", () => {
     const report = extractSectionRequirements(NOTICE, { sourceUrl: "https://example.gov/nofo" });
 

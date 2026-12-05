@@ -256,9 +256,20 @@ export function ProposalStudio({
     }
   };
 
+  const sectionsFor = (docType: DocumentType) => {
+    const required = requiredDocuments.find((document) => document.type === docType);
+    if (!required?.headings.length) return undefined;
+    return required.headings.map((title) => ({
+      title,
+      ...(required.wordLimits[title] === undefined ? {} : { maxWords: required.wordLimits[title] }),
+      ...(required.pageLimits[title] === undefined ? {} : { maxPages: required.pageLimits[title] }),
+    }));
+  };
+
   const generateInput = (docType: DocumentType, applicationId?: string) => ({
     data: {
       type: docType,
+      ...(sectionsFor(docType) ? { requiredSections: sectionsFor(docType) } : {}),
       title: grant.title,
       funder: grant.funder,
       amount: grant.amount,
@@ -802,8 +813,16 @@ export function ProposalStudio({
                           Funder file format: {document.fileFormats.join(", ")}
                         </p>
                       )}
-                      {blocking.slice(0, 2).map((issue) => (
-                        <p key={issue.code + issue.message} className="text-xs text-amber-700">
+                      {(check?.issues ?? []).slice(0, 3).map((issue) => (
+                        <p
+                          key={issue.code + issue.message}
+                          className={
+                            issue.severity === "blocking"
+                              ? "text-xs text-amber-700"
+                              : "text-xs text-muted-foreground"
+                          }
+                        >
+                          {issue.severity === "blocking" ? "Blocks export: " : "Note: "}
                           {issue.message}
                         </p>
                       ))}
