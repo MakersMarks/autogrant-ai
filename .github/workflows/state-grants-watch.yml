@@ -76,10 +76,22 @@ jobs:
           for snapshot in .github/state-watch-snapshot.json .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json; do
             if [ -f "$snapshot" ]; then git add "$snapshot"; fi
           done
-          if ! git diff --staged --quiet; then
-            git commit -m "chore: update TN and IA grant page snapshot"
-            git push
+          if git diff --staged --quiet; then
+            exit 0
           fi
+          git commit -m "chore: update TN and IA grant page snapshot"
+          # A person or another run can push to main while the crawlers run. Rebase
+          # onto the new head and retry instead of failing the whole monitor for it.
+          for attempt in 1 2 3; do
+            if git push; then
+              exit 0
+            fi
+            echo "Snapshot push rejected; rebasing onto origin/main (attempt $attempt of 3)."
+            git pull --rebase --autostash origin main
+            sleep 5
+          done
+          echo "::error::The grant snapshot could not be pushed after 3 attempts. The crawled rows are already in the database; only the committed snapshot is behind."
+          exit 1
 
       - name: Verify grant database sync
         if: always()
