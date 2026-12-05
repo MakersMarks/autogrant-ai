@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { isResearchOnlyFederalListing } from "@/lib/grants/federal-relevance";
 import {
   fetchSiteGrantRows,
   siteGrantEntityType,
@@ -255,6 +256,9 @@ export function LiveGrantsFeed({
         if (!active) return;
         setSiteGrants(
           mapSiteGrantsForFeed(rows)
+            // Relevance before eligibility: a research grant can legally accept
+            // a for-profit and still be unusable, and it closes soonest.
+            .filter((grant) => !isResearchOnlyFederalListing(grant.title, grant.summaryText))
             .filter((grant) => grantMatchesLocation(grant, profile?.location ?? ""))
             .filter((grant) => !isOtherCityOnly(grant.title, profile?.location ?? "")),
         );

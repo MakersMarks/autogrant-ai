@@ -1,3 +1,4 @@
+import { isResearchOnlyFederalListing } from "@/lib/grants/federal-relevance";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -194,6 +195,7 @@ async function loadMatchCount(
   };
   const matchingIds = new Set<string>();
   for (const grant of siteGrantResult.rows) {
+    if (isResearchOnlyFederalListing(grant.title ?? "", grant.summary_text)) continue;
     if (
       !isNonDilutiveGrant({
         id: grant.id,
