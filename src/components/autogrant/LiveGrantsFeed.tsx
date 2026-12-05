@@ -44,6 +44,7 @@ import {
 } from "@/lib/grants/feed-policy";
 import { filterProgramDirectories, partitionDirectoriesByFit } from "@/lib/grants/directory-filter";
 import { mapSiteGrantsForFeed, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
+import { hasIndustryTopics, industryTopicTerms } from "@/lib/grants/topic-search";
 import { stateFundingPortals } from "@/lib/grants/sources/state-portals";
 import { sbirToUnifiedGrant, shouldSearchSbirSolicitations } from "@/lib/grants-gov/sbir";
 import {
@@ -107,6 +108,12 @@ const DEADLINES = [
 ];
 
 const NO_APPLIED_GRANTS: readonly AppliedGrant[] = [];
+
+/**
+ * A topical page is a supplement, not a second full directory: enough rows to
+ * put the applicant's sector in the feed, small enough to stay one cheap query.
+ */
+const TOPIC_ROW_BUDGET = 400;
 
 export function LiveGrantsFeed({
   signedIn,
@@ -248,50 +255,76 @@ export function LiveGrantsFeed({
 
   useEffect(() => {
     let active = true;
+    const entity = siteGrantEntityType(profile?.entityType);
+    const topics = industryTopicTerms(profile?.industry, profile?.sector, profile?.problemStatement);
     // Narrow in Postgres first: the applicant's state plus national programs,
     // and only programs that have not already closed. Scoring still happens in
     // memory, but over a page instead of the whole directory.
-    void fetchSiteGrantRows<SiteGrantRow>(
-      (plan) => siteGrantsQuery<SiteGrantRow>(siteGrantsClient, plan),
-      {
-        state: registryStateCode,
-        today: todayIso(),
-        ...(siteGrantEntityType(profile?.entityType)
-          ? { entity: siteGrantEntityType(profile?.entityType)! }
-          : {}),
-      },
-    )
-      .then(({ rows, truncated }) => {
-        if (!active) return;
-        setSiteGrants(
-          mapSiteGrantsForFeed(rows)
-            // Relevance before eligibility: a research grant can legally accept
-            // a for-profit and still be unusable, and it closes soonest.
-            .filter((grant) => !isResearchOnlyFederalListing(grant.title, grant.summaryText))
-            .filter((grant) => grantMatchesLocation(grant, profile?.location ?? ""))
-            .filter((grant) => !isOtherCityOnly(grant.title, profile?.location ?? "")),
-        );
-        if (truncated)
-          setPoolError(
-            (prev) =>
-              prev ||
-              "Showing the first 2,000 state and national programs. Narrow the filters to see the rest.",
-          );
-      })
-      .catch((cause: unknown) => {
-        if (!active) return;
-        setSiteGrants([]);
+    const baseFilter = {
+      state: registryStateCode,
+      today: todayIso(),
+      ...(entity ? { entity } : {}),
+    };
+    const load = (filter: typeof baseFilter, maxRows?: number) =>
+      fetchSiteGrantRows<SiteGrantRow>(
+        (plan) => siteGrantsQuery<SiteGrantRow>(siteGrantsClient, plan),
+        filter,
+        maxRows,
+      );
+
+    void (async () => {
+      // Two doors into the same directory. The chronological page stops at the
+      // row budget, and a software program closing later than 2,000 others used
+      // to fall outside it. A second, topic-scoped page asks the table for the
+      // applicant's own sector first, so those rows are in the feed regardless
+      // of where their deadline lands.
+      const topicalFilter = hasIndustryTopics(topics)
+        ? { ...baseFilter, topics: topics.topics, naicsCodes: topics.naicsCodes }
+        : null;
+      const [topical, chronological] = await Promise.all([
+        topicalFilter
+          ? load(topicalFilter, TOPIC_ROW_BUDGET).catch(() => null)
+          : Promise.resolve(null),
+        load(baseFilter),
+      ]);
+      if (!active) return;
+
+      const seen = new Set<string>();
+      const rows: SiteGrantRow[] = [];
+      for (const row of [...(topical?.rows ?? []), ...chronological.rows]) {
+        if (seen.has(row.id)) continue;
+        seen.add(row.id);
+        rows.push(row);
+      }
+
+      setSiteGrants(
+        mapSiteGrantsForFeed(rows)
+          // Relevance before eligibility: a research grant can legally accept
+          // a for-profit and still be unusable, and it closes soonest.
+          .filter((grant) => !isResearchOnlyFederalListing(grant.title, grant.summaryText))
+          .filter((grant) => grantMatchesLocation(grant, profile?.location ?? ""))
+          .filter((grant) => !isOtherCityOnly(grant.title, profile?.location ?? "")),
+      );
+      if (chronological.truncated)
         setPoolError(
           (prev) =>
             prev ||
-            (cause instanceof Error ? cause.message : "Could not load the program directory."),
+            "Showing the first 2,000 state and national programs. Narrow the filters to see the rest.",
         );
-      });
+    })().catch((cause: unknown) => {
+      if (!active) return;
+      setSiteGrants([]);
+      setPoolError(
+        (prev) =>
+          prev ||
+          (cause instanceof Error ? cause.message : "Could not load the program directory."),
+      );
+    });
 
     return () => {
       active = false;
     };
-  }, [registryStateCode, profile?.location]);
+  }, [registryStateCode, profile?.location, profile?.industry, profile?.sector, profile?.problemStatement]);
 
   useEffect(() => {
     let active = true;

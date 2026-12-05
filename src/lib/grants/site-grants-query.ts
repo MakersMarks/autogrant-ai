@@ -26,6 +26,10 @@ export type SiteGrantFilter = {
   offset?: number;
   /** Applicant legal shape; research-only listings are people it cannot be. */
   entity?: "for_profit" | "nonprofit";
+  /** The applicant's own topic words, used for a separate topical page. */
+  topics?: readonly string[];
+  /** NAICS codes the applicant's sector is written under. */
+  naicsCodes?: readonly string[];
 };
 
 export type SiteGrantQueryPlan = {
@@ -72,6 +76,36 @@ export function siteGrantEntityType(
   return /non-?profit|501|charit|foundation/i.test(entityType) ? "nonprofit" : "for_profit";
 }
 
+/**
+ * The topical door into the same table. Ordered by close date alone, a software
+ * program sat past the 2,000-row cap behind disability-services NOFOs; asking
+ * for the applicant's own topic words first is what puts it back in front of
+ * them without dropping the chronological page.
+ *
+ * PostgREST `or` takes a comma-joined predicate list, and `ilike` with `*` is
+ * its case-insensitive contains. Terms are stripped to plain words: a space,
+ * comma or quote inside one would split the filter and change its meaning.
+ */
+export function topicOrFilter(
+  topics: readonly string[] | undefined,
+  naicsCodes: readonly string[] | undefined,
+): string | null {
+  const terms = [
+    ...new Set(
+      [...(topics ?? []), ...(naicsCodes ?? [])]
+        .map((value) => value.trim().toLowerCase())
+        .map((value) => value.replace(/[^a-z0-9-]+/g, ""))
+        .filter((value) => /^[a-z0-9][a-z0-9-]{2,29}$/u.test(value)),
+    ),
+  ].slice(0, 8);
+  if (terms.length === 0) return null;
+  const clauses: string[] = [];
+  for (const term of terms) {
+    clauses.push(`title.ilike.*${term}*`, `summary_text.ilike.*${term}*`);
+  }
+  return clauses.join(",");
+}
+
 /** Rolling and undated programs stay; dated ones must not have already closed. */
 export function openNowOrFilter(today: string): string | null {
   return /^\d{4}-\d{2}-\d{2}$/u.test(today)
@@ -98,6 +132,11 @@ export function buildSiteGrantPlan(filter: SiteGrantFilter = {}): SiteGrantQuery
   // Rolling programs have no close date; an open date in the past is fine.
   const openFilter = filter.today ? openNowOrFilter(filter.today) : null;
   if (openFilter) predicates.push({ op: "or", value: openFilter });
+
+  // Topic and NAICS terms narrow before the row cap, so the applicant's own
+  // sector is never the thing that falls outside the page.
+  const topicFilter = topicOrFilter(filter.topics, filter.naicsCodes);
+  if (topicFilter) predicates.push({ op: "or", value: topicFilter });
 
   // Rolling programs have no close date. Sorting NULLs first keeps them in the
   // page at all; with a cap, NULLs-last would hide every one of them behind the
