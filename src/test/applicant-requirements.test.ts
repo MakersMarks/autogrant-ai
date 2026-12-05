@@ -44,6 +44,38 @@ describe("detectApplicantRequirements", () => {
   it("ignores numbers that cannot be an applicant age", () => {
     expect(detectApplicantRequirements("Up to 500 employees may apply.").ageMax).toBeNull();
   });
+
+  it("does not show a program's participant age rule as an applicant requirement", () => {
+    const cases = [
+      "The program serves youth participants between the ages of 14 and 24.",
+      "Serves youth ages 14-24 through paid internships.",
+      "Participants must be at least 18 years old to enroll.",
+      "Eligible applicants are organizations serving students aged 14-24.",
+      "Enrolled participants aged 16 to 21 receive a stipend.",
+      "The applicant must serve children ages 5 through 12 in its after-school program.",
+    ];
+    for (const text of cases) {
+      expect(detectApplicantRequirements(text), text).toMatchObject({
+        ageMin: null,
+        ageMax: null,
+      });
+    }
+  });
+
+  it("keeps an applicant age rule and drops the participant sentence beside it", () => {
+    expect(
+      detectApplicantRequirements(
+        "Applicants must be at least 18 years of age. Participants ages 6-12 are enrolled in the summer program.",
+      ),
+    ).toMatchObject({ ageMin: 18, ageMax: null });
+  });
+
+  it("ignores an age range with no subject instead of guessing it applies", () => {
+    expect(detectApplicantRequirements("Ages 18-24.")).toMatchObject({
+      ageMin: null,
+      ageMax: null,
+    });
+  });
 });
 
 describe("applicantRequirementWarnings", () => {

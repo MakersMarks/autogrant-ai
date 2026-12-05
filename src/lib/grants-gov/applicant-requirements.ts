@@ -31,6 +31,56 @@ const AGE_RANGE = /\b(?:ages?|aged)\s*(\d{1,2})\s*(?:-|to|through|–)\s*(\d{1,2
 const AGE_MIN = /\b(?:at least|minimum(?: age)?(?: of)?|must be|aged?|older than)\s*(\d{1,2})\b(?:\s*(?:years|yrs))?/i;
 const AGE_MAX = /\b(?:under|younger than|no older than|up to)\s*(?:the\s+age\s+of\s*)?(\d{1,2})\b(?:\s*(?:years|yrs))?(?:\s*(?:of age|old))?/i;
 
+/**
+ * "Serves youth ages 14-24" is a rule about who the program helps, not about
+ * who may apply. When a sentence talks about the people served, its age range is
+ * a participant rule and must never become an applicant requirement.
+ */
+const PARTICIPANT_CONTEXT =
+  /\b(participants?|youths?|students?|children|child|clients?|beneficiar(?:y|ies)|residents?|attendees?|trainees?|enrollees?|campers?|learners?|minors|serv(?:e|es|ing|ed)|household members?|employees? (?:hired|served)|program members?)\b/i;
+
+/** The sentence has to name the applicant side before its age can bind them. */
+const APPLICANT_CONTEXT =
+  /\b(applicants?|eligible (?:entity|entities|applicant|applicants|organizations?)|founders?|owners?|entrepreneurs?|organizations?|business(?:es)?|must be|be at least|minimum age|age limit)\b/i;
+
+function sentences(value: string): string[] {
+  return value
+    .split(/(?<=[.;!?])\s+|\n+/u)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Reads an age rule only from a sentence that is about the applicant. A
+ * participant ages sentence is skipped outright, and a bare "ages 18-24" with no
+ * subject is ignored rather than guessed at.
+ */
+function scanAge(value: string): { ageMin: number | null; ageMax: number | null } {
+  for (const sentence of sentences(value)) {
+    if (!AGE_RANGE.test(sentence) && !AGE_MIN.test(sentence) && !AGE_MAX.test(sentence)) continue;
+    if (PARTICIPANT_CONTEXT.test(sentence)) continue;
+    if (!APPLICANT_CONTEXT.test(sentence)) continue;
+
+    let ageMin: number | null = null;
+    let ageMax: number | null = null;
+    const range = AGE_RANGE.exec(sentence);
+    if (range) {
+      ageMin = Number(range[1]);
+      ageMax = Number(range[2]);
+    } else {
+      const minimum = AGE_MIN.exec(sentence);
+      if (minimum) ageMin = Number(minimum[1]);
+      const maximum = AGE_MAX.exec(sentence);
+      if (maximum) ageMax = Number(maximum[1]);
+    }
+    // Only ages that can plausibly be an applicant age are requirements.
+    if (ageMin !== null && (ageMin < 14 || ageMin > 80)) ageMin = null;
+    if (ageMax !== null && (ageMax < 14 || ageMax > 80)) ageMax = null;
+    if (ageMin !== null || ageMax !== null) return { ageMin, ageMax };
+  }
+  return { ageMin: null, ageMax: null };
+}
+
 export function detectApplicantRequirements(text: string | null | undefined): GrantApplicantRequirements {
   const value = text ?? "";
   if (!value.trim()) return NO_REQUIREMENTS;
@@ -42,21 +92,7 @@ export function detectApplicantRequirements(text: string | null | undefined): Gr
     else citizenship = "us_citizen";
   }
 
-  let ageMin: number | null = null;
-  let ageMax: number | null = null;
-  const range = AGE_RANGE.exec(value);
-  if (range) {
-    ageMin = Number(range[1]);
-    ageMax = Number(range[2]);
-  } else {
-    const minimum = AGE_MIN.exec(value);
-    if (minimum) ageMin = Number(minimum[1]);
-    const maximum = AGE_MAX.exec(value);
-    if (maximum) ageMax = Number(maximum[1]);
-  }
-  // Only ages that can plausibly be an applicant age are treated as requirements.
-  if (ageMin !== null && (ageMin < 14 || ageMin > 80)) ageMin = null;
-  if (ageMax !== null && (ageMax < 14 || ageMax > 80)) ageMax = null;
+  const { ageMin, ageMax } = scanAge(value);
 
   return { citizenship, ageMin, ageMax };
 }
