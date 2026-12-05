@@ -4309,9 +4309,47 @@ function providerMessage(payload) {
   }
   return "";
 }
+var GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"];
+async function generateWithGemini(system, prompt, key) {
+  const preferred = Deno.env.get("GEMINI_MODEL")?.trim();
+  const models = [...preferred ? [preferred] : [], ...GEMINI_MODELS];
+  for (const model of models) {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 4e3 }
+        })
+      }
+    );
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      if (/quota|rate limit|exceeded/i.test(body)) return null;
+      continue;
+    }
+    const payload = await response.json();
+    const candidate = payload.candidates?.[0];
+    const text2 = (candidate?.content?.parts ?? []).map((part) => typeof part.text === "string" ? part.text : "").join("").trim();
+    if (candidate?.finishReason === "MAX_TOKENS" || !text2) continue;
+    return { text: text2, model: `google/${model}` };
+  }
+  return null;
+}
 async function generateSection(system, prompt) {
+  const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
+  if (geminiKey) {
+    const written = await generateWithGemini(system, prompt, geminiKey);
+    if (written) return written;
+  }
   const key = Deno.env.get("OPENROUTER_API_KEY")?.trim();
-  if (!key) throw new Error("OPENROUTER_API_KEY is not set for this function.");
+  if (!key)
+    throw new Error(
+      geminiKey ? "Google's free AI allowance did not answer and no OpenRouter key is set for this function." : "OPENROUTER_API_KEY is not set for this function."
+    );
   const models = modelChain((name) => Deno.env.get(name));
   let lastError = "The AI provider did not answer.";
   let onlyRateLimits = true;
