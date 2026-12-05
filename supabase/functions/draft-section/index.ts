@@ -4382,6 +4382,10 @@ Deno.serve(async (request) => {
     const result = await runDraftJob(store, {
       jobId,
       owner: `edge-${crypto.randomUUID().slice(0, 8)}`,
+      // One section per invocation: the function's wall-clock limit is 150 s, and
+      // five sections plus a model retry does not fit. The caller simply invokes
+      // us again for the next one.
+      maxSections: 1,
       generate: async (section, alreadyWritten) => {
         const planned = manifest.plan.find((item) => item.idx === section.idx) ?? {
           idx: section.idx,
