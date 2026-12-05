@@ -4344,7 +4344,7 @@ async function generateWithGemini(system, prompt, key) {
   return null;
 }
 async function generateSection(system, prompt) {
-  const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
+  const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim() || Deno.env.get("GOOGLE_AI_API_KEY")?.trim() || Deno.env.get("GOOGLE_API_KEY")?.trim();
   if (geminiKey) {
     const written = await generateWithGemini(system, prompt, geminiKey);
     if (written) return written;

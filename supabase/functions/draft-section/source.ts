@@ -133,7 +133,12 @@ async function generateWithGemini(
 }
 
 async function generateSection(system: string, prompt: string) {
-  const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
+  // Accept the common aliases: a key saved under a different name looks exactly
+  // like a missing key, and the draft fails for a reason nobody can see.
+  const geminiKey =
+    Deno.env.get("GEMINI_API_KEY")?.trim() ||
+    Deno.env.get("GOOGLE_AI_API_KEY")?.trim() ||
+    Deno.env.get("GOOGLE_API_KEY")?.trim();
   if (geminiKey) {
     const written = await generateWithGemini(system, prompt, geminiKey);
     if (written) return written;
