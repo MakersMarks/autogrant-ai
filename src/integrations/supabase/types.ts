@@ -70,6 +70,102 @@ export type Database = {
         }
         Relationships: []
       }
+      draft_jobs: {
+        Row: {
+          attempts: Json | null
+          created_at: string
+          id: string
+          last_error: string | null
+          manifest: Json | null
+          program: NonNullable<Json>
+          status: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: Json | null
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          manifest?: Json | null
+          program: NonNullable<Json>
+          status?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: Json | null
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          manifest?: Json | null
+          program?: NonNullable<Json>
+          status?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "draft_jobs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      draft_sections: {
+        Row: {
+          content: string | null
+          heading: string | null
+          id: string
+          idx: number | null
+          job_id: string
+          lease_expires_at: string | null
+          lease_owner: string | null
+          model: string | null
+          prompt: string | null
+          status: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: string | null
+          heading?: string | null
+          id?: string
+          idx?: number | null
+          job_id: string
+          lease_expires_at?: string | null
+          lease_owner?: string | null
+          model?: string | null
+          prompt?: string | null
+          status?: string | null
+          updated_at?: string
+        }
+        Update: {
+          content?: string | null
+          heading?: string | null
+          id?: string
+          idx?: number | null
+          job_id?: string
+          lease_expires_at?: string | null
+          lease_owner?: string | null
+          model?: string | null
+          prompt?: string | null
+          status?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "draft_sections_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "draft_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           annual_revenue: number | null
