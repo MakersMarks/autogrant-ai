@@ -1,0 +1,140 @@
+/**
+ * Continue a resumable draft job from whichever runtime is alive.
+ *
+ * The job, its frozen manifest and every finished section live in Postgres, so
+ * this function needs only the job id: it claims whatever sections are open,
+ * writes each one as it finishes, and reports how much is left. A run that keeps
+ * dying is replaceable by another function on a different host.
+ *
+ * Bundled into index.ts by scripts/build-draft-function.mjs. Edit this file.
+ */
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { runDraftJob } from "@/lib/drafting/job-ledger";
+import { buildSectionRequest, parseSectionBody } from "@/lib/drafting/section-plan";
+import {
+  createSupabaseLedger,
+  markJobComplete,
+  markJobFailed,
+  readJobManifest,
+  type LedgerDatabase,
+} from "@/lib/drafting/supabase-ledger";
+
+declare const Deno: {
+  serve(handler: (request: Request) => Response | Promise<Response>): void;
+  env: { get(name: string): string | undefined };
+};
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "authorization, content-type, apikey",
+  "access-control-allow-methods": "POST, OPTIONS",
+};
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, "content-type": "application/json" },
+  });
+}
+
+/**
+ * One model call for one section. The paid model is tried first, then the free
+ * one, so a section that the primary refuses can still be written. The model
+ * that answered is recorded on the row, which is what lets the finished document
+ * show whether a handoff changed writer.
+ */
+async function generateSection(system: string, prompt: string) {
+  const key = Deno.env.get("OPENROUTER_API_KEY")?.trim();
+  if (!key) throw new Error("OPENROUTER_API_KEY is not set for this function.");
+  const models = [
+    Deno.env.get("AI_DRAFT_MODEL")?.trim() || "anthropic/claude-sonnet-5.5",
+    Deno.env.get("AI_FREE_MODEL")?.trim() || "google/gemma-4-31b-it:free",
+  ].filter((model, index, all) => model && all.indexOf(model) === index);
+
+  let lastError = "The AI provider did not answer.";
+  for (const model of models) {
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: prompt },
+        ],
+        max_tokens: 4000,
+      }),
+    });
+    if (response.ok) {
+      const payload = (await response.json()) as {
+        choices?: Array<{ message?: { content?: unknown } }>;
+      };
+      const text = payload.choices?.[0]?.message?.content;
+      if (typeof text === "string" && text.trim()) return { text: text.trim(), model };
+      lastError = "The AI provider returned an empty response.";
+      continue;
+    }
+    lastError = `The AI provider answered ${response.status}.`;
+    // A rejected key or blocked account will refuse every model, so stop early.
+    if (response.status === 401 || response.status === 403) break;
+  }
+  throw new Error(lastError);
+}
+
+Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (request.method !== "POST") return json(405, { error: "Use POST." });
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!supabaseUrl || !anonKey) return json(500, { error: "The function is not configured." });
+
+  const authorization = request.headers.get("authorization") ?? "";
+  if (!authorization.startsWith("Bearer ")) return json(401, { error: "Sign in to continue." });
+
+  const client = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false },
+  });
+  const { data: userData, error: userError } = await client.auth.getUser(
+    authorization.replace(/^Bearer\s+/u, ""),
+  );
+  if (userError || !userData.user) return json(401, { error: "Sign in again to continue." });
+
+  const body = (await request.json().catch(() => null)) as { jobId?: unknown } | null;
+  const jobId = typeof body?.jobId === "string" ? body.jobId : "";
+  if (!jobId) return json(400, { error: "jobId is required." });
+
+  // Ownership is enforced by row-level security: a job belonging to another
+  // account simply reads as missing here.
+  const manifest = await readJobManifest(client as unknown as LedgerDatabase, jobId);
+  if (!manifest) return json(404, { error: "That draft was not found for this account." });
+
+  const store = createSupabaseLedger(client as unknown as LedgerDatabase);
+  try {
+    const result = await runDraftJob(store, {
+      jobId,
+      owner: `edge-${crypto.randomUUID().slice(0, 8)}`,
+      generate: async (section, alreadyWritten) => {
+        const planned = manifest.plan.find((item) => item.idx === section.idx) ?? {
+          idx: section.idx,
+          title: section.heading,
+        };
+        const prompt = buildSectionRequest(manifest, planned, alreadyWritten);
+        const output = await generateSection(prompt.system, prompt.prompt);
+        return { content: parseSectionBody(output.text, planned), model: output.model };
+      },
+    });
+    if (result.status === "complete") await markJobComplete(client as unknown as LedgerDatabase, jobId);
+    return json(200, {
+      jobId,
+      status: result.status,
+      drafted: result.drafted,
+      remaining: result.sections.filter((section) => section.status !== "complete").length,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "The draft could not continue.";
+    await markJobFailed(client as unknown as LedgerDatabase, jobId, message).catch(() => undefined);
+    return json(502, { jobId, error: message });
+  }
+});

@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { tool } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateCopilotWithTools, generateWithGemini } from "./ai.server";
+import { draftDocumentThroughLedger } from "@/lib/drafting/resumable-document";
+import { draftJobKey, planSections } from "@/lib/drafting/section-plan";
+import type { LedgerDatabase } from "@/lib/drafting/supabase-ledger";
 import { AUTOGRANT_PROJECT_MEMORY } from "./project-memory";
 import { sectorName } from "@/lib/grants";
 import { defaultSearchAwardCeiling } from "@/lib/grants/feed-policy";
@@ -2111,11 +2114,50 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
       winnerResearchForProgram(grant.grantId ?? ""),
       programGuidanceForProgram(grant.grantId ?? ""),
     );
-    const sections = parseDocument(
-      type,
-      await generateWithGemini(request.system, request.prompt),
-      requiredSections,
-    );
+    // Resumable drafting (opt-in) writes one section at a time to the job ledger,
+    // so a run that dies partway can be finished by another runtime instead of
+    // starting over. With the flag off the behaviour and output are unchanged.
+    const resumableDrafting = process.env["RESUMABLE_DRAFTING"] === "1";
+    const plan = planSections(type, requiredSections);
+    const sections = resumableDrafting
+      ? await draftDocumentThroughLedger({
+          db: context.supabase as unknown as LedgerDatabase,
+          userId: context.userId,
+          // Identifies this attempt in the section leases, so a stale run can be
+          // replaced once its lease expires.
+          owner: `worker-${crypto.randomUUID().slice(0, 8)}`,
+          manifest: {
+            key: draftJobKey({
+              userId: context.userId,
+              type,
+              grantId: grant.grantId,
+              title: grant.title,
+            }),
+            documentType: type,
+            plan,
+            system: request.system,
+            prompt: request.prompt,
+            createdAt: new Date().toISOString(),
+          },
+          plan,
+          program: grantContext as Record<string, unknown>,
+          modelLabel: process.env["AI_DRAFT_MODEL"]?.trim() || "default-draft",
+          generate: async (system, prompt) => ({
+            text: await generateWithGemini(system, prompt),
+            model: process.env["AI_DRAFT_MODEL"]?.trim() || "default-draft",
+          }),
+        }).then((drafted) => {
+          if (drafted.status !== "complete")
+            throw new Error(
+              "Another attempt is still writing this draft. Its finished sections are saved, so try again in a moment to continue from them.",
+            );
+          return drafted.sections;
+        })
+      : parseDocument(
+          type,
+          await generateWithGemini(request.system, request.prompt),
+          requiredSections,
+        );
     const narrative = sections.map((s, i) => `## ${i + 1}. ${s.title}\n\n${s.body}`).join("\n\n");
     const path = `${context.userId}/${type}-${crypto.randomUUID()}.txt`;
     const bytes = new TextEncoder().encode(narrative);

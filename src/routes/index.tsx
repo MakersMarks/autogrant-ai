@@ -124,6 +124,12 @@ const DEFAULT_BANK_ACCOUNT: LinkedBusinessBankAccount = {
 };
 
 export const Route = createFileRoute("/")({
+  // Serve `/` as a client-rendered shell. This route statically imports the whole
+  // workspace, and server-rendering that tree cost more CPU than the free Worker
+  // plan allows, which is what produced the intermittent 1102s on the home page.
+  // The shell ships from the Worker (or static assets) and the app renders in the
+  // browser, where the session already lives.
+  ssr: false,
   head: () => ({
     meta: [
       { title: "AutoGrant AI — The Funding Catalyst" },

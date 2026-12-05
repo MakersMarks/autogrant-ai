@@ -1,0 +1,127 @@
+import {
+  clampWords,
+  documentSpecs,
+  toCleanText,
+  type DocumentType,
+} from "@/lib/ai/proposal-policy";
+
+/**
+ * A document is drafted one section at a time so a run that dies partway can be
+ * continued by another runtime, and so no single request has to hold a whole
+ * proposal. The plan is computed once and frozen on the job; every runtime reads
+ * it instead of re-deriving headings, which is what keeps two writers from
+ * producing different structures.
+ */
+export type PlannedSection = {
+  idx: number;
+  title: string;
+  maxWords?: number;
+  maxPages?: number;
+};
+
+export type SectionLimit = { title: string; maxWords?: number; maxPages?: number };
+
+/** The manifest is the bank's memory: inputs frozen at start so a handoff inherits them. */
+export type DraftManifest = {
+  key: string;
+  documentType: DocumentType;
+  plan: PlannedSection[];
+  /** The whole-document prompt exactly as the first writer built it. */
+  system: string;
+  prompt: string;
+  createdAt: string;
+};
+
+export function planSections(type: DocumentType, requested?: SectionLimit[]): PlannedSection[] {
+  const specs = requested?.length ? requested : documentSpecs[type].sections;
+  return specs.map((section, idx) => ({
+    idx,
+    title: section.title,
+    ...(section.maxWords === undefined ? {} : { maxWords: section.maxWords }),
+    ...(section.maxPages === undefined ? {} : { maxPages: section.maxPages }),
+  }));
+}
+
+/**
+ * Stable identity for "this applicant drafting this document for this program".
+ * A retry after a crash finds the job it already started instead of beginning a
+ * second one, which is what makes a handoff actually save work.
+ */
+export function draftJobKey(input: {
+  userId: string;
+  type: DocumentType;
+  grantId?: string | null | undefined;
+  title: string;
+}): string {
+  return [input.userId, input.type, input.grantId || input.title].join("|").slice(0, 400);
+}
+
+function outline(plan: PlannedSection[]) {
+  return plan.map((section) => `${section.idx + 1}. ${section.title}`).join("\n");
+}
+
+function limitsFor(section: PlannedSection) {
+  const parts: string[] = [];
+  if (section.maxWords !== undefined) parts.push(`at most ${section.maxWords} words`);
+  if (section.maxPages !== undefined) parts.push(`at most ${section.maxPages} pages`);
+  return parts.length ? ` Keep this section to ${parts.join(" and ")}.` : "";
+}
+
+/**
+ * Ask for exactly one section. The full document prompt is still supplied so the
+ * section keeps the same evidence, voice and funder rules as every other
+ * section; only the writing target narrows.
+ */
+export function buildSectionRequest(
+  manifest: Pick<DraftManifest, "system" | "prompt" | "plan">,
+  section: PlannedSection,
+  alreadyWritten: Array<{ title: string; body: string }> = [],
+): { system: string; prompt: string } {
+  const prior = alreadyWritten
+    .map((item) => `## ${item.title}\n\n${item.body}`)
+    .join("\n\n")
+    .slice(-8000);
+  const continuation = prior
+    ? `\n\nALREADY WRITTEN BY THIS APPLICANT IN THIS DOCUMENT (same author, same voice):\n"""\n${prior}\n"""\nMatch its voice, person, tense and terminology exactly. Do not repeat or contradict it.`
+    : "";
+  return {
+    system: manifest.system,
+    prompt: `${manifest.prompt}
+
+DOCUMENT OUTLINE (this is one document written in order):
+${outline(manifest.plan)}
+
+SECTION REQUEST
+Write only section ${section.idx + 1} of ${manifest.plan.length}: "${section.title}".${limitsFor(section)}
+
+Output exactly one heading line, then the body:
+## ${section.title}
+<body>
+
+Do not write any other section, do not repeat the outline, and do not add a preamble, closing note or commentary.${continuation}`,
+  };
+}
+
+/**
+ * Models sometimes echo the heading, sometimes not, and sometimes number it.
+ * Accept all three rather than failing a section that is otherwise fine.
+ */
+export function parseSectionBody(text: string, section: PlannedSection): string {
+  const trimmed = text.trim();
+  const parts = trimmed.split(/^##\s+(.+)$/gm);
+  const body = parts.length >= 3 ? (parts[2] ?? "").trim() : trimmed;
+  if (!body) throw new Error("The AI returned an empty section. Nothing was saved.");
+  const clean = toCleanText(body);
+  return section.maxWords ? clampWords(clean, section.maxWords) : clean;
+}
+
+/** Deterministic assembly: headings and order come from the plan, never from a model. */
+export function assembleNarrative(sections: Array<{ title: string; body: string }>): string {
+  return sections
+    .map((section, i) => `## ${i + 1}. ${section.title}\n\n${section.body}`)
+    .join("\n\n");
+}
+
+export function sortByPlan<T extends { idx: number }>(sections: T[]): T[] {
+  return [...sections].sort((a, b) => a.idx - b.idx);
+}
