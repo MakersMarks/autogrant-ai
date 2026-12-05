@@ -686,6 +686,18 @@ export function LiveGrantsFeed({
         </p>
       </div>
 
+      <div className="space-y-1 rounded-lg border border-emerald-700/60 bg-emerald-950/40 px-3 py-2">
+        <p className="text-[11px] font-semibold text-emerald-200">
+          Free to apply. No fees. Nothing repaid. AutoGrant is free while we are in beta — all we
+          ask is that you leave a review to help us improve the site and service.
+        </p>
+        <p className="text-[11px] text-amber-200">
+          Scam warning: we never ask for your card, your Social Security number, or a fee to submit
+          an application. Any grant office that demands payment to apply is a scam — apply only at
+          the funder&apos;s own official site.
+        </p>
+      </div>
+
       {storageBlocked ? (
         <p role="status" className="text-[11px] text-amber-300">
           This browser is blocking site storage, so saved-list changes apply to this session only
