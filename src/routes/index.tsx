@@ -1,4 +1,5 @@
 // src/routes/index.tsx
+import { loadSelectedGrant, saveSelectedGrant } from "@/lib/selected-grant";
 import React, { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ApplicationTracker } from "../components/ApplicationTracker";
@@ -278,6 +279,22 @@ function IndexComponent() {
   const [voiceProfile, setVoiceProfile] = useState("");
   const [viewing, setViewing] = useState<VaultDocument | null>(null);
   const [selectedGrant, setSelectedGrant] = useState<Grant | null>(null);
+  // One restore per account: without the guard, closing a proposal would be
+  // undone by the restore effect re-reading the saved value.
+  const restoredGrantFor = useRef<string | null>(null);
+  const grantUserId = userSession?.user.id;
+
+  useEffect(() => {
+    if (!grantUserId || restoredGrantFor.current === grantUserId) return;
+    restoredGrantFor.current = grantUserId;
+    const restored = loadSelectedGrant<Grant>(grantUserId);
+    if (restored) setSelectedGrant(restored);
+  }, [grantUserId]);
+
+  useEffect(() => {
+    if (!grantUserId) return;
+    saveSelectedGrant(grantUserId, selectedGrant);
+  }, [grantUserId, selectedGrant]);
   const [uploadCategory, setUploadCategory] = useState<
     "legal_tax" | "license_permit" | "vendor_quote" | "financial"
   >("legal_tax");
@@ -1977,20 +1994,22 @@ function IndexComponent() {
                 Prepare, review, export, and hand off proposal materials.
               </p>
             </div>
-            {/* While a grant is selected the proposal editor covers this page, so the
-                only state ever visible here is the one that explains how to start. */}
-            <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center">
-              <p className="text-sm font-semibold text-slate-800">
-                Choose a qualifying grant first
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Starting a proposal opens its editor with the documents, budget and audit for that
-                grant. Track what you started under {viewLabel("Tracker")}.
-              </p>
-              <Button className="mt-4" onClick={() => setCockpitView("Grants")}>
-                {viewLabel("Grants")}
-              </Button>
-            </div>
+            {/* The editor covers this page while a grant is selected; showing the
+                "choose a grant" panel beside it contradicted the open proposal. */}
+            {!selectedGrant && (
+              <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center">
+                <p className="text-sm font-semibold text-slate-800">
+                  Choose a qualifying grant first
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Starting a proposal opens its editor with the documents, budget and audit for that
+                  grant. Track what you started under {viewLabel("Tracker")}.
+                </p>
+                <Button className="mt-4" onClick={() => setCockpitView("Grants")}>
+                  {viewLabel("Grants")}
+                </Button>
+              </div>
+            )}
           </section>
 
           <section className={cockpitView === "Tracker" ? "space-y-4 min-w-0" : "hidden"}>
