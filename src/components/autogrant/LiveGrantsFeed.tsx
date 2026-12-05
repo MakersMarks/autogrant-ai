@@ -63,6 +63,7 @@ import {
   detectApplicantRequirements,
 } from "@/lib/grants-gov/applicant-requirements";
 import { loadQuizAnswers } from "@/lib/quiz/storage";
+import { rankByTopicalRelevance } from "@/lib/grants-gov/relevance";
 import { summarizeMatchEvidence } from "@/lib/grants/match-evidence";
 import {
   buildProvenanceMap,
@@ -521,10 +522,26 @@ export function LiveGrantsFeed({
     return tier === tierFilter;
   });
 
-  const allEligibleGrants = [...shown, ...eligiblePoolGrants].sort((a, b) => {
-    const scoreA = scoreById.get(a.id);
-    const scoreB = scoreById.get(b.id);
-    return (scoreB?.fitScore ?? 0) - (scoreA?.fitScore ?? 0);
+  // Eligibility says who may apply; relevance says whether the money is for
+  // this work. Ranking by fit alone put coral-reef and drug-research NOFOs
+  // beside software programs at the same score.
+  const allEligibleGrants = rankByTopicalRelevance([...shown, ...eligiblePoolGrants], {
+    profileText: `${profileIndustry} ${profilePurpose}`,
+    target: (grant) => {
+      const extra = grant as {
+        categories?: readonly string[] | null;
+        naicsCodes?: readonly string[] | null;
+        description?: string | null;
+      };
+      return {
+        title: grant.title,
+        categories: extra.categories ?? null,
+        naicsCodes: extra.naicsCodes ?? null,
+        description: extra.description ?? null,
+      };
+    },
+    fitScore: (grant) => scoreById.get(grant.id)?.fitScore,
+    daysLeft: (grant) => ("daysLeft" in grant ? grant.daysLeft : undefined),
   });
 
   const closestMatches = [...grants, ...matchingPoolGrants]
