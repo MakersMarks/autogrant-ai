@@ -183,6 +183,136 @@ export function deriveQuizOutcome(answers: QuizAnswers): QuizOutcome {
     tags.add("indigenous_owned");
     notes.push("The business is tribally owned or affiliated with a tribal enterprise.");
   }
+  // Justice-system track. A tag exists only where funders use that vocabulary;
+  // everything else is a plain fact a draft may state, so the answers are read
+  // even when no program in the directory asks for them yet.
+  const justice = str(answers, "j_justice_impacted");
+  if (justice === "returning_citizen" || justice === "arrest_record") {
+    tags.add("justice_impacted");
+    notes.push(
+      justice === "returning_citizen"
+        ? "The founder is a returning citizen with lived experience of incarceration (self-reported)."
+        : "The founder has an arrest or conviction record without incarceration (self-reported).",
+    );
+  } else if (justice === "family_member") {
+    notes.push("An immediate family member of the founder is justice-impacted (self-reported).");
+  }
+
+  const supervision = str(answers, "j_supervision");
+  if (supervision === "active") {
+    notes.push("The founder is currently on parole, probation, or supervised release.");
+    missingEvidence.push(
+      "Proof of supervision status or a letter from the supervising officer",
+    );
+  } else if (supervision === "completed") {
+    notes.push("The founder has completed all supervision.");
+  } else if (supervision === "expunged") {
+    notes.push("The founder's record is expunged, sealed, or pardoned.");
+  } else if (supervision === "pretrial") {
+    notes.push("The founder is pre-trial or awaiting resolution of a case.");
+  }
+
+  const offense = str(answers, "j_offense_exclusion");
+  if (offense === "financial") {
+    notes.push(
+      "The founder's record involves a financial or fraud-related offense; federal and SBA programs that exclude it are not a fit.",
+    );
+  } else if (offense === "none") {
+    notes.push(
+      "The founder's record does not involve a financial, fraud, or child-related offense (self-reported).",
+    );
+  }
+
+  const reentryHiring = str(answers, "j_reentry_hiring");
+  if (reentryHiring === "quarter") {
+    notes.push("At least 25% of the team is justice-impacted (self-reported).");
+  } else if (reentryHiring === "planning") {
+    notes.push("The business plans to hire justice-impacted people.");
+  }
+
+  const reentryProgram = str(answers, "j_reentry_program");
+  if (reentryProgram === "completed") {
+    notes.push("The founder completed a reentry entrepreneurship program.");
+  } else if (reentryProgram === "enrolled") {
+    notes.push("The founder is currently enrolled in a reentry entrepreneurship program.");
+  } else if (reentryProgram === "interested") {
+    notes.push("The founder is interested in a reentry entrepreneurship program.");
+  }
+
+  const licensing = str(answers, "j_licensing_barrier");
+  if (licensing === "blocked") {
+    notes.push("A state occupational license is currently blocked by the founder's record.");
+    missingEvidence.push("State occupational license or a written waiver");
+  } else if (licensing === "obtained") {
+    notes.push("The founder holds the state occupational license or waiver the industry requires.");
+  }
+
+  const restitution = str(answers, "j_restitution");
+  if (restitution === "unresolved") {
+    notes.push("Court-ordered restitution or fees remain unresolved.");
+    missingEvidence.push("Proof that restitution is resolved or on a payment plan");
+  } else if (restitution === "plan") {
+    notes.push("Court-ordered restitution is on a payment plan in good standing.");
+  }
+
+  const disclosure = str(answers, "j_disclosure");
+  if (disclosure === "central") {
+    notes.push("The founder's justice-impacted story is central to the business narrative.");
+  } else if (disclosure === "written_only") {
+    notes.push("The founder shares a justice-impacted story only in private written applications.");
+  } else if (disclosure === "avoid") {
+    notes.push("The founder prefers programs that do not ask for a justice-impacted disclosure.");
+  }
+
+  const litigation = str(answers, "j_active_litigation");
+  if (litigation === "lawsuit") {
+    notes.push("The business or owner is party to an active lawsuit or dispute.");
+    missingEvidence.push("Statement of any active lawsuit or dispute");
+  } else if (litigation === "judgment") {
+    notes.push("A judgment, lien, or collection action is open against the business or owner.");
+    missingEvidence.push("Payoff statement or payment plan for the open judgment or lien");
+  }
+
+  const taxDebt = str(answers, "j_tax_debt");
+  if (taxDebt === "delinquent") {
+    notes.push("The business owes back taxes and has no payment plan in place.");
+    missingEvidence.push("Back-tax payment plan or payoff confirmation");
+  } else if (taxDebt === "installment") {
+    notes.push("The business owes back taxes and is on an installment plan.");
+  }
+
+  const residency = str(answers, "i_residency_years");
+  if (residency) {
+    const labels: Record<string, string> = {
+      lt2: "less than 2 years",
+      "2_5": "2 to 5 years",
+      "5_10": "5 to 10 years",
+      "10_plus": "10 years or more",
+    };
+    notes.push(`The owner has lived in the United States for ${labels[residency] ?? residency}.`);
+  }
+
+  const taxFiling = str(answers, "i_tax_filing");
+  if (taxFiling === "itin_only" || taxFiling === "itin_ein") {
+    notes.push(
+      taxFiling === "itin_only"
+        ? "The owner files with an ITIN only, so portals that require an SSN cannot be used."
+        : "The owner files with an ITIN and an EIN.",
+    );
+    if (taxFiling === "itin_only") missingEvidence.push("ITIN letter (CP565) or W-7 confirmation");
+  } else if (taxFiling === "none") {
+    notes.push("The owner has not filed U.S. taxes yet.");
+  }
+
+  const cofounder = str(answers, "i_cofounder_citizen");
+  if (cofounder === "majority") {
+    notes.push("A co-founder who is a U.S. citizen or permanent resident owns 51% or more.");
+  } else if (cofounder === "minority") {
+    notes.push("A co-founder who is a U.S. citizen or permanent resident owns less than 50%.");
+  } else if (cofounder === "no") {
+    notes.push("Every owner is foreign-born; federal programs limited to citizen-majority entities do not fit.");
+  }
+
   if (bool(answers, "b_rural")) {
     tags.add("rural_business");
     notes.push("The business is in a rural county or small town (fewer than 50,000 people).");
@@ -228,12 +358,72 @@ export function deriveQuizOutcome(answers: QuizAnswers): QuizOutcome {
   if (bool(answers, "c_cost_share")) {
     notes.push("The applicant can provide a cost share or match.");
   }
+
+  const reimbursement = str(answers, "c_reimbursement");
+  if (reimbursement === "float") {
+    notes.push("The applicant can float costs for 30 to 90 days while awaiting reimbursement.");
+  } else if (reimbursement === "advance") {
+    notes.push("The applicant needs advance or upfront disbursement, not reimbursement-only awards.");
+  }
+
+  const prohibited = str(answers, "c_prohibited_use");
+  if (prohibited === "owner_salary") {
+    notes.push("Funds are needed for owner salary, which many programs exclude.");
+  } else if (prohibited === "debt_or_tax") {
+    notes.push("Funds are needed for debt or back taxes, which nearly every grant excludes.");
+  }
+
+  const indirect = str(answers, "c_indirect_rate");
+  if (indirect === "nicra") {
+    notes.push("The organization holds a negotiated indirect cost rate (NICRA).");
+  } else if (indirect === "de_minimis") {
+    notes.push("The organization uses the 10-15% federal de minimis indirect rate.");
+  }
   if (bool(answers, "c_prior_federal") || str(answers, "c_sbir_phase")) {
     notes.push("The applicant has a prior federal award or SBIR/STTR phase.");
   }
 
   for (const [id, label] of Object.entries(EVIDENCE_LABELS)) {
     if (answers[id] === false) missingEvidence.push(label);
+  }
+
+  const boardSize = str(answers, "f_board_size");
+  if (boardSize === "under_3") {
+    notes.push("The board has fewer than three independent voting members.");
+    missingEvidence.push("Board of at least three independent voting members");
+  }
+  if (str(answers, "f_board_giving") === "none") {
+    notes.push("No board member made a personal gift last year, which weakens foundation fit.");
+  }
+  const form990 = str(answers, "f_990");
+  if (form990 && form990 !== "not_required") {
+    const labels: Record<string, string> = {
+      "990n": "Form 990-N (e-Postcard)",
+      "990ez": "Form 990-EZ",
+      "990": "the full Form 990",
+    };
+    notes.push(`The organization most recently filed ${labels[form990] ?? "an IRS Form 990"}.`);
+    if (form990 === "990n") missingEvidence.push("Reviewed financial statements from a CPA");
+  }
+
+  const feeTolerance = str(answers, "f_fee_tolerance");
+  if (feeTolerance === "free_only") {
+    notes.push("The applicant asked for free-to-apply programs only.");
+  }
+  const pitchVideo = str(answers, "f_pitch_video");
+  if (pitchVideo === "written_only") {
+    notes.push("The applicant submits written applications only, not pitch videos.");
+  } else if (pitchVideo === "with_script") {
+    notes.push("The applicant will record a pitch video if given a script.");
+  }
+  const tone = str(answers, "f_tone");
+  if (tone) {
+    const labels: Record<string, string> = {
+      formal: "data-driven and formal",
+      story: "story-forward and mission-driven",
+      roi: "concise and commercial",
+    };
+    notes.push(`Generated drafts should sound ${labels[tone] ?? tone}.`);
   }
 
   const profilePatch: DerivedProfilePatch = {};

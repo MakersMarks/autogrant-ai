@@ -1,14 +1,22 @@
 import type { QuizAnswers, QuizOption, QuizQuestion, QuizSection } from "./types";
 
 /**
- * The bank: 100 questions, of which an applicant is asked at most 25. Branch
- * conditions are declared with `branch(deps, predicate)` so the dependency is
- * checkable rather than buried in a closure, and so a test can prove every
- * branch points at a question that really exists earlier in the bank.
+ * The bank: one pool of questions, of which an applicant is asked at most 25 in
+ * a sitting. Branch conditions are declared with `branch(deps, predicate)` so the
+ * dependency is checkable rather than buried in a closure, and so a test can
+ * prove every branch points at a question that really exists earlier in the
+ * bank.
  *
- * Order is priority: business context first, then identity, capital, evidence
- * and program fit. Identity comes early because it decides which demographic
- * questions are worth asking at all.
+ * The array order IS the ask order. A branch-only question costs nothing when it
+ * does not apply, so each trigger is followed immediately by its subtree: an
+ * immigrant answers work authorization and residency in the same sitting, a
+ * justice-impacted founder answers the reentry questions in the same sitting,
+ * and everyone else simply skips past them. The shared questions — structure,
+ * money, paperwork, funder fit — stay visible on every path, so no path buries
+ * the questions that decide matching and drafting.
+ *
+ * Sittings are cumulative: answered questions drop out of the candidate list, so
+ * a returning applicant is asked the next 25 instead of starting over.
  */
 
 type Draft = Omit<QuizQuestion, "priority">;
@@ -69,11 +77,15 @@ function text(
   return { id, section, prompt, kind: "text", ...extra };
 }
 
+const JUSTICE_TRACK = (answers: QuizAnswers) => {
+  const value = answers["j_justice_impacted"];
+  return value === "returning_citizen" || value === "arrest_record";
+};
+
+const IS_NONPROFIT = (answers: QuizAnswers) => answers["b_entity"] === "501c3";
+
 const drafts: Draft[] = [
-  // ── Business context ──────────────────────────────────────────────────────
-  text("b_business_name", "business", "What is the business or project called?", {
-    help: "This is the name funders will see on your documents.",
-  }),
+  // ── Structure, sector and place: what decides whether a program is open ──
   single(
     "b_entity",
     "business",
@@ -99,10 +111,6 @@ const drafts: Draft[] = [
     ],
     { help: "This decides which programs and evidence make sense for you." },
   ),
-  number("b_months", "business", "About how many months have you been operating?", {
-    ...branch(["b_stage"], (answers) => answers["b_stage"] !== "pre_launch"),
-    help: "A rough number is fine.",
-  }),
   text("b_industry", "business", "What industry or sector are you in?", {
     help: "For example: commercial food service, trucking, software, agriculture.",
   }),
@@ -110,56 +118,9 @@ const drafts: Draft[] = [
   text("b_state", "business", "What state is it based in?", {
     help: "Use the two-letter code, such as IA or SC.",
   }),
-  boolean("b_rural", "business", "Is the business in a rural county or a small town?", {
-    help: "A county under 50,000 people. Many programs set funds aside for rural businesses.",
+  number("c_goal", "capital", "How much funding are you looking for?", {
+    help: "A round number is fine. This is your goal, not a program's maximum.",
   }),
-  boolean("b_hubzone", "business", "Is the business address in an SBA HUBZone?", {
-    help: "The SBA's HUBZone map shows this; pick no if you are unsure.",
-  }),
-  boolean("b_opportunity_zone", "business", "Is the address in a federal Opportunity Zone?", {
-    help: "Opportunity Zones are specific census tracts; pick no if you are unsure.",
-  }),
-  single("b_business_model", "business", "How does the business make money?", [
-    option("product", "Selling a physical product"),
-    option("service", "Providing a service"),
-    option("saas", "Software or subscription"),
-    option("retail", "Retail or food service"),
-    option("mixed", "A mix of these"),
-  ]),
-  text("b_customers", "business", "Who pays you, in one or two sentences?"),
-  number("b_employees", "business", "How many people work in the business, including you?"),
-  number("b_revenue", "business", "What was revenue in the last 12 months?", {
-    help: "Enter 0 if you have not started selling. This is self-reported.",
-  }),
-  single("b_revenue_model", "business", "Which best describes your revenue today?", [
-    option("pre_revenue", "No revenue yet"),
-    option("recurring", "Recurring or subscription revenue"),
-    option("project", "Project or contract revenue"),
-    option("retail", "Per-sale retail revenue"),
-  ]),
-  single(
-    "b_profitability",
-    "business",
-    "Is the business profitable?",
-    [
-      option("loss", "Running at a loss"),
-      option("break_even", "Breaking even"),
-      option("profit", "Profitable"),
-    ],
-    { ...branch(["b_revenue_model"], (answers) => answers["b_revenue_model"] !== "pre_revenue") },
-  ),
-  text("b_website", "business", "Is there a website or social page for the business?", {
-    help: "A link is optional; leave it blank if you do not have one.",
-  }),
-  boolean("b_franchise", "business", "Is the business a franchise?"),
-  boolean("b_ownership_change", "business", "Has ownership changed in the last three years?"),
-  boolean(
-    "b_supplier_dependence",
-    "business",
-    "Does more than half of your business depend on one customer or supplier?",
-  ),
-
-  // ── Identity ──────────────────────────────────────────────────────────────
   // The one 51% question. Ownership is a single mutually exclusive answer: you
   // cannot hold 51% of a business as two different races at once, so the other
   // group questions are never asked after this.
@@ -182,25 +143,16 @@ const drafts: Draft[] = [
       help: "This is self-reported and used only to find programs that fit you. It is asked once.",
     },
   ),
-  multi(
-    "i_ownership_extra",
-    "identity",
-    "Which other group(s) do you own the business with?",
-    [
-      option("black", "Black or African American", ["black_owned"]),
-      option("hispanic", "Hispanic or Latino", ["hispanic_owned"]),
-      option("asian", "Asian", ["asian_owned"]),
-      option("native", "Native American, Alaska Native or tribal", ["indigenous_owned"]),
-      option("pacific", "Native Hawaiian or Pacific Islander", ["pacific_islander_owned"]),
-      option("mena", "Middle Eastern or North African", ["mena_owned"]),
-      option("white", "White"),
-    ],
-    4,
-    {
-      ...branch(["i_ownership"], (answers) => answers["i_ownership"] === "multi"),
-      help: "Choose every group that shares ownership with you. Your combined ownership percentages must add to 100%.",
-    },
-  ),
+  number("b_months", "business", "About how many months have you been operating?", {
+    ...branch(["b_stage"], (answers) => answers["b_stage"] !== "pre_launch"),
+    help: "A rough number is fine.",
+  }),
+  number("b_employees", "business", "How many people work in the business, including you?"),
+  number("b_revenue", "business", "What was revenue in the last 12 months?", {
+    help: "Enter 0 if you have not started selling. This is self-reported.",
+  }),
+
+  // ── Identity triggers, each followed by its own subtree ──────────────────
   boolean("i_woman", "identity", "Do women own 51% or more of the business?"),
   single(
     "i_woman_cert",
@@ -275,12 +227,110 @@ const drafts: Draft[] = [
     "Is the owner the first in their family born in the United States?",
     branch(["i_immigrant"], (answers) => answers["i_immigrant"] === true),
   ),
-  boolean("i_lgbtq", "identity", "Does the owner identify as LGBTQ+?"),
-  boolean(
-    "i_disability",
-    "identity",
-    "Does the owner identify as neurodivergent or as a person with a disability?",
+
+  // ── Justice-system track ─────────────────────────────────────────────────
+  // The trigger is asked of everyone, not hidden behind another answer, because
+  // the founder is the only one who knows whether it applies. Its subtree sits
+  // directly below it so a justice-impacted founder answers it in one sitting.
+  single(
+    "j_justice_impacted",
+    "justice",
+    "Have you or a majority co-founder been directly impacted by the justice system?",
+    [
+      option("returning_citizen", "Yes, formerly incarcerated or a returning citizen"),
+      option("arrest_record", "Yes, an arrest or conviction record without incarceration"),
+      option("family_member", "An immediate family member is impacted"),
+      option("none", "No"),
+      option("prefer_not", "Prefer not to say"),
+    ],
+    {
+      help: "Reentry and second-chance programs exist for this. It is self-reported and used only to find them.",
+    },
   ),
+  single(
+    "j_supervision",
+    "justice",
+    "What is the founder's current supervision status?",
+    [
+      option("completed", "Completed all supervision"),
+      option("active", "On parole, probation, or supervised release"),
+      option("expunged", "Record expunged, sealed, or pardoned"),
+      option("pretrial", "Pre-trial or pending resolution"),
+      option("prefer_not", "Prefer not to say"),
+    ],
+    branch(["j_justice_impacted"], JUSTICE_TRACK),
+  ),
+  single(
+    "j_offense_exclusion",
+    "justice",
+    "Does the record involve financial fraud, embezzlement, or an offense against a minor?",
+    [
+      option("none", "No"),
+      option("financial", "Yes, a financial or fraud-related offense"),
+      option("prefer_not", "Prefer not to say"),
+    ],
+    {
+      ...branch(["j_justice_impacted"], JUSTICE_TRACK),
+      help: "Some federal and SBA programs exclude these offenses. This only steers your matches; it is never sent to a funder.",
+    },
+  ),
+  single(
+    "j_reentry_hiring",
+    "justice",
+    "Does the business hire, or plan to hire, other justice-impacted people?",
+    [
+      option("quarter", "Yes, 25% or more of the team"),
+      option("planning", "Planning to hire"),
+      option("not_yet", "Not yet"),
+    ],
+    branch(["j_justice_impacted"], JUSTICE_TRACK),
+  ),
+  single(
+    "j_reentry_program",
+    "justice",
+    "Has the founder completed a reentry entrepreneurship program?",
+    [
+      option("completed", "Yes"),
+      option("enrolled", "Currently enrolled"),
+      option("interested", "No, but interested"),
+    ],
+    branch(["j_justice_impacted"], JUSTICE_TRACK),
+  ),
+  single(
+    "j_licensing_barrier",
+    "justice",
+    "Does the industry need a state license that a record can block?",
+    [
+      option("no", "No, the industry is unregulated"),
+      option("obtained", "Yes, and the license or waiver is in hand"),
+      option("blocked", "Yes, and it is currently blocked"),
+    ],
+    branch(["j_justice_impacted"], JUSTICE_TRACK),
+  ),
+  single(
+    "j_restitution",
+    "justice",
+    "Does the founder have court-ordered restitution or fees still owed?",
+    [
+      option("resolved", "No, fully resolved"),
+      option("plan", "Yes, on a payment plan in good standing"),
+      option("unresolved", "Yes, and it is unresolved"),
+    ],
+    branch(["j_justice_impacted"], JUSTICE_TRACK),
+  ),
+  single(
+    "j_disclosure",
+    "justice",
+    "How comfortable is the founder sharing a justice-impacted story in a grant narrative?",
+    [
+      option("central", "Central to the business story"),
+      option("written_only", "Only in private written applications"),
+      option("avoid", "Prefer programs that do not ask"),
+    ],
+    branch(["j_justice_impacted"], JUSTICE_TRACK),
+  ),
+
+  // ── Shared questions: asked on every path ────────────────────────────────
   single(
     "i_age_band",
     "identity",
@@ -295,14 +345,11 @@ const drafts: Draft[] = [
     { help: "Some youth and encore-entrepreneur programs use this." },
   ),
   boolean(
-    "i_tribal",
+    "i_disability",
     "identity",
-    "Is the business owned by a tribe or a tribal enterprise?",
-    branch(["i_ownership"], (answers) => answers["i_ownership"] === "native"),
+    "Does the owner identify as neurodivergent or as a person with a disability?",
   ),
-  text("i_primary_language", "identity", "What language does the owner work in day to day?", {
-    help: "Used to find programs with translation or bilingual support.",
-  }),
+  boolean("i_lgbtq", "identity", "Does the owner identify as LGBTQ+?"),
   single(
     "i_household_income",
     "identity",
@@ -314,18 +361,6 @@ const drafts: Draft[] = [
     ],
     { help: "Some programs use this to target low-income entrepreneurs." },
   ),
-  single("i_credit", "identity", "How would you describe the owner's personal credit?", [
-    option("strong", "Strong"),
-    option("fair", "Fair"),
-    option("poor", "Poor"),
-    option("unsure", "Not sure"),
-  ]),
-  boolean("i_prior_bankruptcy", "identity", "Has the owner had a bankruptcy in the last 7 years?"),
-
-  // ── Capital ───────────────────────────────────────────────────────────────
-  number("c_goal", "capital", "How much funding are you looking for?", {
-    help: "A round number is fine. This is your goal, not a program's maximum.",
-  }),
   multi(
     "c_use",
     "capital",
@@ -339,6 +374,171 @@ const drafts: Draft[] = [
     ],
     3,
   ),
+  multi(
+    "f_funder_type",
+    "fit",
+    "Which kinds of funders do you want to be matched with?",
+    [
+      option("federal", "Federal agencies"),
+      option("state", "State programs"),
+      option("foundation", "Private foundations"),
+      option("corporate", "Corporate programs"),
+      option("local", "Local or regional programs"),
+    ],
+    5,
+    { help: "Choose all that apply; leaving them all unchecked includes everything." },
+  ),
+  boolean("b_rural", "business", "Is the business in a rural county or a small town?", {
+    help: "A county under 50,000 people. Many programs set funds aside for rural businesses.",
+  }),
+  boolean("b_hubzone", "business", "Is the business address in an SBA HUBZone?", {
+    help: "The SBA's HUBZone map shows this; pick no if you are unsure.",
+  }),
+  boolean("b_opportunity_zone", "business", "Is the address in a federal Opportunity Zone?", {
+    help: "Opportunity Zones are specific census tracts; pick no if you are unsure.",
+  }),
+  // Legal and tax barriers, asked of everyone: they change what a draft may say
+  // and which programs are realistic.
+  single(
+    "j_active_litigation",
+    "justice",
+    "Is the business or its owner facing an active lawsuit, judgment, or lien?",
+    [
+      option("none", "No"),
+      option("lawsuit", "An active lawsuit or dispute"),
+      option("judgment", "A judgment, lien, or collection action"),
+      option("prefer_not", "Prefer not to say"),
+    ],
+    { help: "Some funders ask. Knowing early keeps a draft from stating the opposite." },
+  ),
+  single(
+    "j_tax_debt",
+    "justice",
+    "Does the business owe back taxes or an unpaid tax balance?",
+    [
+      option("none", "No"),
+      option("installment", "Yes, on an IRS or state payment plan"),
+      option("delinquent", "Yes, and no payment plan is in place"),
+      option("prefer_not", "Prefer not to say"),
+    ],
+  ),
+
+  // ── Remaining identity detail ────────────────────────────────────────────
+  multi(
+    "i_ownership_extra",
+    "identity",
+    "Which other group(s) do you own the business with?",
+    [
+      option("black", "Black or African American", ["black_owned"]),
+      option("hispanic", "Hispanic or Latino", ["hispanic_owned"]),
+      option("asian", "Asian", ["asian_owned"]),
+      option("native", "Native American, Alaska Native or tribal", ["indigenous_owned"]),
+      option("pacific", "Native Hawaiian or Pacific Islander", ["pacific_islander_owned"]),
+      option("mena", "Middle Eastern or North African", ["mena_owned"]),
+      option("white", "White"),
+    ],
+    4,
+    {
+      ...branch(["i_ownership"], (answers) => answers["i_ownership"] === "multi"),
+      help: "Choose every group that shares ownership with you. Your combined ownership percentages must add to 100%.",
+    },
+  ),
+  single(
+    "i_residency_years",
+    "identity",
+    "How long has the owner lived in the United States?",
+    [
+      option("lt2", "Less than 2 years"),
+      option("2_5", "2 to 5 years"),
+      option("5_10", "5 to 10 years"),
+      option("10_plus", "10 years or more"),
+    ],
+    branch(["i_immigrant"], (answers) => answers["i_immigrant"] === true),
+  ),
+  single(
+    "i_tax_filing",
+    "identity",
+    "How does the owner file US taxes?",
+    [
+      option("ssn_ein", "SSN and EIN"),
+      option("itin_ein", "ITIN and EIN"),
+      option("itin_only", "ITIN only"),
+      option("none", "Have not filed US taxes yet"),
+    ],
+    {
+      ...branch(["i_immigrant"], (answers) => answers["i_immigrant"] === true),
+      help: "Some portals accept an ITIN; others quietly require an SSN.",
+    },
+  ),
+  single(
+    "i_cofounder_citizen",
+    "identity",
+    "Does a co-founder hold US citizenship or a green card?",
+    [
+      option("majority", "Yes, owning 51% or more"),
+      option("minority", "Yes, owning less than 50%"),
+      option("no", "No, all owners are foreign-born"),
+    ],
+    branch(["i_immigrant"], (answers) => answers["i_immigrant"] === true),
+  ),
+  boolean(
+    "i_tribal",
+    "identity",
+    "Is the business owned by a tribe or a tribal enterprise?",
+    branch(["i_ownership"], (answers) => answers["i_ownership"] === "native"),
+  ),
+  text("i_primary_language", "identity", "What language does the owner work in day to day?", {
+    help: "Used to find programs with translation or bilingual support.",
+  }),
+  single("i_credit", "identity", "How would you describe the owner's personal credit?", [
+    option("strong", "Strong"),
+    option("fair", "Fair"),
+    option("poor", "Poor"),
+    option("unsure", "Not sure"),
+  ]),
+  boolean("i_prior_bankruptcy", "identity", "Has the owner had a bankruptcy in the last 7 years?"),
+
+  // ── Business detail ───────────────────────────────────────────────────────
+  single("b_business_model", "business", "How does the business make money?", [
+    option("product", "Selling a physical product"),
+    option("service", "Providing a service"),
+    option("saas", "Software or subscription"),
+    option("retail", "Retail or food service"),
+    option("mixed", "A mix of these"),
+  ]),
+  text("b_business_name", "business", "What is the business or project called?", {
+    help: "This is the name funders will see on your documents.",
+  }),
+  text("b_customers", "business", "Who pays you, in one or two sentences?"),
+  single("b_revenue_model", "business", "Which best describes your revenue today?", [
+    option("pre_revenue", "No revenue yet"),
+    option("recurring", "Recurring or subscription revenue"),
+    option("project", "Project or contract revenue"),
+    option("retail", "Per-sale retail revenue"),
+  ]),
+  single(
+    "b_profitability",
+    "business",
+    "Is the business profitable?",
+    [
+      option("loss", "Running at a loss"),
+      option("break_even", "Breaking even"),
+      option("profit", "Profitable"),
+    ],
+    { ...branch(["b_revenue_model"], (answers) => answers["b_revenue_model"] !== "pre_revenue") },
+  ),
+  text("b_website", "business", "Is there a website or social page for the business?", {
+    help: "A link is optional; leave it blank if you do not have one.",
+  }),
+  boolean("b_franchise", "business", "Is the business a franchise?"),
+  boolean("b_ownership_change", "business", "Has ownership changed in the last three years?"),
+  boolean(
+    "b_supplier_dependence",
+    "business",
+    "Does more than half of your business depend on one customer or supplier?",
+  ),
+
+  // ── Capital ───────────────────────────────────────────────────────────────
   number(
     "c_equipment_cost",
     "capital",
@@ -384,6 +584,27 @@ const drafts: Draft[] = [
     "How much can the business contribute?",
     branch(["c_cost_share"], (answers) => answers["c_cost_share"] === true),
   ),
+  single(
+    "c_reimbursement",
+    "capital",
+    "Many government grants pay you back after you spend. Can you float the costs?",
+    [
+      option("float", "Yes, 30 to 90 days"),
+      option("advance", "I need an advance or upfront payment"),
+      option("unsure", "Not sure"),
+    ],
+  ),
+  single(
+    "c_prohibited_use",
+    "capital",
+    "Do you need the money for debt, back taxes, or the owner's salary?",
+    [
+      option("forward", "No, project costs only"),
+      option("owner_salary", "Yes, owner salary"),
+      option("debt_or_tax", "Yes, debt or back taxes"),
+    ],
+    { help: "Most grants exclude these uses; knowing now avoids drafting a budget a funder rejects." },
+  ),
   boolean("c_prior_grant", "capital", "Has the business received a grant before?"),
   boolean("c_prior_federal", "capital", "Has the business received a federal award before?"),
   single(
@@ -417,6 +638,149 @@ const drafts: Draft[] = [
     branch(["b_revenue_model"], (answers) => answers["b_revenue_model"] !== "pre_revenue"),
   ),
   boolean("c_fundraising_other", "capital", "Are you raising other funding at the same time?"),
+  single(
+    "c_indirect_rate",
+    "capital",
+    "How does the organization cover overhead on a federal award?",
+    [
+      option("de_minimis", "The 10-15% de minimis rate"),
+      option("nicra", "A negotiated indirect cost rate (NICRA)"),
+      option("direct_only", "Direct project costs only"),
+    ],
+    branch(["b_entity"], IS_NONPROFIT),
+  ),
+
+  // ── Program fit ───────────────────────────────────────────────────────────
+  boolean("f_federal", "fit", "Are you willing to apply for federal funding?", {
+    help: "Federal applications need registrations that take time to set up.",
+  }),
+  boolean(
+    "f_sam",
+    "fit",
+    "Is the business registered in SAM.gov?",
+    branch(["f_federal"], (answers) => answers["f_federal"] === true),
+  ),
+  boolean(
+    "f_uei",
+    "fit",
+    "Does the business have a UEI from SAM.gov?",
+    branch(["f_federal"], (answers) => answers["f_federal"] === true),
+  ),
+  boolean(
+    "f_grants_gov",
+    "fit",
+    "Do you have a Grants.gov account?",
+    branch(["f_federal"], (answers) => answers["f_federal"] === true),
+  ),
+  boolean("f_state_program", "fit", "Do you want programs limited to your own state?"),
+  single("f_deadline", "fit", "When would you like to submit an application?", [
+    option("asap", "As soon as possible"),
+    option("30", "Within 30 days"),
+    option("90", "Within 90 days"),
+    option("none", "No deadline yet"),
+  ]),
+  single(
+    "f_fee_tolerance",
+    "fit",
+    "Some private programs charge a $10-$25 application fee. Include them?",
+    [
+      option("include_fees", "Show everything, including small fees"),
+      option("free_only", "Free-to-apply programs only"),
+    ],
+  ),
+  single(
+    "f_pitch_video",
+    "fit",
+    "Many corporate programs want a 60-90 second pitch video. Will you record one?",
+    [
+      option("yes", "Yes"),
+      option("with_script", "Willing with a script"),
+      option("written_only", "Written applications only"),
+    ],
+  ),
+  single("f_tone", "fit", "How should your generated drafts sound?", [
+    option("formal", "Data-driven and formal"),
+    option("story", "Story-forward and mission-driven"),
+    option("roi", "Concise and commercial"),
+  ]),
+  boolean("f_reporting", "fit", "Can you commit to submitting progress reports if awarded?"),
+  boolean("f_geography", "fit", "Does the business serve a specific community or neighborhood?"),
+  text("f_industry_fit", "fit", "Is there a funding topic you specifically want to pursue?", {
+    help: "Optional: for example workforce training, clean energy or export growth.",
+  }),
+  boolean("f_size_cap", "fit", "Does the business have fewer than 500 employees?"),
+  boolean(
+    "f_nonprofit_status",
+    "fit",
+    "Is the 501(c)(3) status already approved by the IRS?",
+    branch(["b_entity"], IS_NONPROFIT),
+  ),
+  boolean(
+    "f_fiscal_sponsor",
+    "fit",
+    "Do you have a signed agreement with your fiscal sponsor?",
+    branch(["b_entity"], (answers) => answers["b_entity"] === "fiscal_sponsorship"),
+  ),
+  single(
+    "f_board_size",
+    "fit",
+    "How many independent voting members sit on the board?",
+    [
+      option("3_5", "3 to 5"),
+      option("6_10", "6 to 10"),
+      option("11_plus", "11 or more"),
+      option("under_3", "Fewer than 3"),
+    ],
+    branch(["b_entity"], IS_NONPROFIT),
+  ),
+  single(
+    "f_board_giving",
+    "fit",
+    "What share of the board made a personal gift last year?",
+    [
+      option("all", "All of them"),
+      option("most", "Half to nearly all"),
+      option("half", "Fewer than half"),
+      option("none", "None"),
+    ],
+    branch(["b_entity"], IS_NONPROFIT),
+  ),
+  single(
+    "f_990",
+    "fit",
+    "Which IRS Form 990 did you file most recently?",
+    [
+      option("990n", "990-N (e-Postcard)"),
+      option("990ez", "990-EZ"),
+      option("990", "Full Form 990"),
+      option("not_required", "Not required to file yet"),
+    ],
+    branch(["b_entity"], IS_NONPROFIT),
+  ),
+  number(
+    "f_volunteers",
+    "fit",
+    "How many volunteers support the organization?",
+    branch(["b_entity"], IS_NONPROFIT),
+  ),
+  text(
+    "f_community_benefit",
+    "fit",
+    "Who benefits from the organization's work, and how many people?",
+    branch(["b_entity"], IS_NONPROFIT),
+  ),
+  boolean(
+    "f_measurable_outcomes",
+    "fit",
+    "Can you measure results with numbers (people served, jobs, sales)?",
+  ),
+  boolean(
+    "f_sustainability",
+    "fit",
+    "Can you explain how the work continues after the grant ends?",
+  ),
+  boolean("f_partners", "fit", "Do you have partner organizations who would confirm the work?"),
+  boolean("f_application_owner", "fit", "Will you personally complete and submit the application?"),
 
   // ── Evidence ──────────────────────────────────────────────────────────────
   boolean("e_license", "evidence", "Do you have a business license or registration?"),
@@ -439,119 +803,9 @@ const drafts: Draft[] = [
   boolean("e_website", "evidence", "Is there a website or social presence?"),
   boolean("e_media", "evidence", "Do you have press or media coverage?"),
   boolean("e_awards", "evidence", "Do you have prior awards or recognition?"),
-
-  // ── Program fit ───────────────────────────────────────────────────────────
-  multi(
-    "f_funder_type",
-    "fit",
-    "Which kinds of funders do you want to be matched with?",
-    [
-      option("federal", "Federal agencies"),
-      option("state", "State programs"),
-      option("foundation", "Private foundations"),
-      option("corporate", "Corporate programs"),
-      option("local", "Local or regional programs"),
-    ],
-    5,
-    { help: "Choose all that apply; leaving them all unchecked includes everything." },
-  ),
-  boolean("f_state_program", "fit", "Do you want programs limited to your own state?"),
-  boolean("f_federal", "fit", "Are you willing to apply for federal funding?", {
-    help: "Federal applications need registrations that take time to set up.",
-  }),
-  boolean(
-    "f_sam",
-    "fit",
-    "Is the business registered in SAM.gov?",
-    branch(["f_federal"], (answers) => answers["f_federal"] === true),
-  ),
-  boolean(
-    "f_uei",
-    "fit",
-    "Does the business have a UEI from SAM.gov?",
-    branch(["f_federal"], (answers) => answers["f_federal"] === true),
-  ),
-  boolean(
-    "f_grants_gov",
-    "fit",
-    "Do you have a Grants.gov account?",
-    branch(["f_federal"], (answers) => answers["f_federal"] === true),
-  ),
-  boolean("f_reporting", "fit", "Can you commit to submitting progress reports if awarded?"),
-  single("f_deadline", "fit", "When would you like to submit an application?", [
-    option("asap", "As soon as possible"),
-    option("30", "Within 30 days"),
-    option("90", "Within 90 days"),
-    option("none", "No deadline yet"),
-  ]),
-  boolean("f_geography", "fit", "Does the business serve a specific community or neighborhood?"),
-  text("f_industry_fit", "fit", "Is there a funding topic you specifically want to pursue?", {
-    help: "Optional: for example workforce training, clean energy or export growth.",
-  }),
-  boolean("f_size_cap", "fit", "Does the business have fewer than 500 employees?"),
-  boolean(
-    "f_nonprofit_status",
-    "fit",
-    "Is the 501(c)(3) status already approved by the IRS?",
-    branch(["b_entity"], (answers) => answers["b_entity"] === "501c3"),
-  ),
-  boolean(
-    "f_fiscal_sponsor",
-    "fit",
-    "Do you have a signed agreement with your fiscal sponsor?",
-    branch(["b_entity"], (answers) => answers["b_entity"] === "fiscal_sponsorship"),
-  ),
-  boolean(
-    "f_board",
-    "fit",
-    "Does the organization have an active board of directors?",
-    branch(["b_entity"], (answers) => answers["b_entity"] === "501c3"),
-  ),
-  number(
-    "f_volunteers",
-    "fit",
-    "How many volunteers support the organization?",
-    branch(["b_entity"], (answers) => answers["b_entity"] === "501c3"),
-  ),
-  text(
-    "f_community_benefit",
-    "fit",
-    "Who benefits from the organization's work, and how many people?",
-    branch(["b_entity"], (answers) => answers["b_entity"] === "501c3"),
-  ),
-  boolean(
-    "f_measurable_outcomes",
-    "fit",
-    "Can you measure results with numbers (people served, jobs, sales)?",
-  ),
-  boolean(
-    "f_sustainability",
-    "fit",
-    "Can you explain how the work continues after the grant ends?",
-  ),
-  boolean("f_partners", "fit", "Do you have partner organizations who would confirm the work?"),
-  boolean("f_application_owner", "fit", "Will you personally complete and submit the application?"),
 ];
 
-/**
- * Identity first, because it decides which programs are even worth asking
- * about, then the business, the money, the paperwork and finally fit. Within a
- * section the written order is the ask order.
- */
-const SECTION_ORDER: readonly QuizSection[] = [
-  "identity",
-  "business",
-  "capital",
-  "evidence",
-  "fit",
-];
-
-const ordered = [...drafts].sort((a, b) => {
-  const bySection = SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section);
-  return bySection !== 0 ? bySection : drafts.indexOf(a) - drafts.indexOf(b);
-});
-
-export const questions: QuizQuestion[] = ordered.map((draft, index) => ({
+export const questions: QuizQuestion[] = drafts.map((draft, index) => ({
   ...draft,
   priority: index + 1,
 }));

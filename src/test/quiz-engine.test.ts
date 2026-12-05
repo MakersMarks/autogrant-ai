@@ -44,6 +44,11 @@ const blackImmigrantFounder = answers({
   b_opportunity_zone: false,
   b_business_model: "retail",
   b_customers: "Small offices ordering catered lunches",
+  b_employees: 0,
+  b_revenue: 0,
+  j_justice_impacted: "none",
+  j_active_litigation: "none",
+  j_tax_debt: "none",
   c_goal: 25000,
   c_use: ["equipment", "working_capital"],
 });
@@ -77,6 +82,11 @@ const ruralVeteran = answers({
   b_business_model: "product",
   b_customers: "Regional equipment manufacturers",
   b_employees: 6,
+  b_revenue: 900000,
+  j_justice_impacted: "none",
+  j_active_litigation: "none",
+  j_tax_debt: "none",
+  c_goal: 50000,
   f_federal: true,
 });
 
@@ -107,17 +117,21 @@ const nonprofit = answers({
   b_customers: "Neighbors facing food insecurity",
   b_employees: 3,
   b_revenue: 180000,
+  j_justice_impacted: "none",
+  j_active_litigation: "none",
+  j_tax_debt: "none",
+  c_goal: 50000,
 });
 
 describe("question bank", () => {
-  it("holds exactly 100 questions with unique ids", () => {
-    expect(questions).toHaveLength(100);
-    expect(new Set(questions.map((question) => question.id)).size).toBe(100);
+  it("holds one pool of at least 100 questions with unique ids", () => {
+    expect(questions.length).toBeGreaterThanOrEqual(100);
+    expect(new Set(questions.map((question) => question.id)).size).toBe(questions.length);
   });
 
   it("assigns a unique priority in ask order", () => {
     expect(questions.map((question) => question.priority)).toEqual(
-      Array.from({ length: 100 }, (_, index) => index + 1),
+      questions.map((_, index) => index + 1),
     );
   });
 
@@ -193,7 +207,9 @@ describe("question paths", () => {
     const path = buildPath(ruralVeteran);
     expect(path).toContain("i_veteran_disabled");
     expect(path).toContain("i_veteran_era");
-    expect(path).toContain("b_rural");
+    // Rural is a shared question reached after the core, so check that it is
+    // visible on this path rather than that the 25-step walk reached it.
+    expect(visibleQuestions(ruralVeteran).map((q) => q.id)).toContain("b_rural");
     expect(path).not.toContain("i_work_auth");
     expect(path).not.toContain("i_visa_type");
   });
@@ -201,21 +217,93 @@ describe("question paths", () => {
   it("branches a nonprofit into nonprofit-only funder questions", () => {
     const visible = visibleQuestions(nonprofit).map((question) => question.id);
     expect(visible).toContain("f_nonprofit_status");
-    expect(visible).toContain("f_board");
+    expect(visible).toContain("f_board_size");
+    expect(visible).toContain("f_990");
     expect(visible).toContain("f_volunteers");
     expect(visible).not.toContain("f_fiscal_sponsor");
     // A for-profit gets none of those.
     const forProfit = visibleQuestions({ ...nonprofit, b_entity: "llc" }).map((q) => q.id);
-    expect(forProfit).not.toContain("f_board");
+    expect(forProfit).not.toContain("f_board_size");
     expect(forProfit).not.toContain("f_nonprofit_status");
   });
 
+  it("unlocks the reentry questions for a justice-impacted founder, and only then", () => {
+    const impacted = visibleQuestions({ j_justice_impacted: "returning_citizen" }).map((q) => q.id);
+    expect(impacted).toEqual(
+      expect.arrayContaining([
+        "j_supervision",
+        "j_offense_exclusion",
+        "j_reentry_hiring",
+        "j_reentry_program",
+        "j_licensing_barrier",
+        "j_restitution",
+        "j_disclosure",
+      ]),
+    );
+
+    const notImpacted = visibleQuestions({ j_justice_impacted: "none" }).map((q) => q.id);
+    expect(notImpacted).toContain("j_justice_impacted");
+    expect(notImpacted).not.toContain("j_supervision");
+    expect(notImpacted).not.toContain("j_restitution");
+  });
+
+  it("asks a family-member answer for no reentry subtree but keeps the shared questions", () => {
+    const ids = visibleQuestions({ j_justice_impacted: "family_member", b_entity: "501c3" }).map(
+      (q) => q.id,
+    );
+    expect(ids).not.toContain("j_offense_exclusion");
+    expect(ids).toEqual(
+      expect.arrayContaining(["c_use", "f_funder_type", "b_rural", "i_age_band", "f_990"]),
+    );
+  });
+
+  it("does not bury a path's shared questions behind its subtree", () => {
+    // The subtree adds questions, it never removes the ones every applicant
+    // needs to be matched and drafted for.
+    const plain = visibleQuestions({}).map((q) => q.id);
+    const justice = visibleQuestions({ j_justice_impacted: "arrest_record" }).map((q) => q.id);
+    const immigrant = visibleQuestions({ i_immigrant: true }).map((q) => q.id);
+    for (const id of ["c_use", "f_funder_type", "b_rural", "i_age_band", "j_tax_debt"]) {
+      expect(plain).toContain(id);
+      expect(justice).toContain(id);
+      expect(immigrant).toContain(id);
+    }
+  });
+
   it("stops asking once a question is answered and offers the next unanswered one", () => {
-    expect(nextQuestion({})?.id).toBe("i_ownership");
-    const second = nextQuestion({ i_ownership: "black" }, ["i_ownership"]);
-    expect(second?.id).toBe("i_woman");
+    expect(nextQuestion({})?.id).toBe("b_entity");
+    expect(nextQuestion({ b_entity: "llc" }, ["b_entity"])?.id).toBe("b_stage");
+    // A pre-launch founder is never asked the months question, so the walk moves
+    // straight to the next shared question instead.
+    expect(
+      nextQuestion({ b_entity: "llc", b_stage: "pre_launch" }, ["b_entity", "b_stage"])?.id,
+    ).toBe("b_industry");
     // A fully answered persona is offered only the questions it has not reached.
-    expect(nextQuestion(blackImmigrantFounder)?.id).toBe("b_employees");
+    expect(nextQuestion(blackImmigrantFounder)?.id).toBe("f_funder_type");
+  });
+
+  it("spends the first sitting on structure, place, money and the triggers", () => {
+    const firstSitting = visibleQuestions({})
+      .slice(0, MAX_QUESTIONS)
+      .map((question) => question.id);
+    expect(firstSitting).toEqual(
+      expect.arrayContaining([
+        "b_entity",
+        "b_stage",
+        "b_industry",
+        "b_city",
+        "b_state",
+        "c_goal",
+        "i_ownership",
+        "i_woman",
+        "i_veteran",
+        "i_immigrant",
+        "j_justice_impacted",
+        "i_age_band",
+        "c_use",
+        "f_funder_type",
+      ]),
+    );
   });
 
   it("treats false as answered but an empty multi-select as unanswered", () => {
@@ -275,6 +363,50 @@ describe("derived outcome", () => {
     const outcome = deriveQuizOutcome({ ...nonprofit, b_entity: "fiscal_sponsorship" });
     expect(outcome.documentNotes.join(" ")).toMatch(/fiscal sponsor/u);
     expect(outcome.missingEvidence).toContain("Fiscal sponsor agreement");
+  });
+
+  it("reads the justice answers into a tag, factual notes and missing evidence", () => {
+    const outcome = deriveQuizOutcome({
+      j_justice_impacted: "returning_citizen",
+      j_supervision: "active",
+      j_offense_exclusion: "none",
+      j_licensing_barrier: "blocked",
+      j_restitution: "unresolved",
+      j_disclosure: "written_only",
+    });
+    expect(outcome.demographics).toContain("justice_impacted");
+    expect(outcome.documentNotes.join(" ")).toMatch(/returning citizen/u);
+    expect(outcome.documentNotes.join(" ")).toMatch(/private written applications/u);
+    expect(outcome.missingEvidence).toContain("State occupational license or a written waiver");
+    expect(outcome.missingEvidence).toContain(
+      "Proof that restitution is resolved or on a payment plan",
+    );
+  });
+
+  it("does not tag a founder whose family member is justice-impacted", () => {
+    const outcome = deriveQuizOutcome({ j_justice_impacted: "family_member" });
+    expect(outcome.demographics).not.toContain("justice_impacted");
+    expect(outcome.documentNotes.join(" ")).toMatch(/immediate family member/u);
+  });
+
+  it("reads the legal, capital and fit answers that used to be collected and unused", () => {
+    const outcome = deriveQuizOutcome({
+      j_active_litigation: "judgment",
+      j_tax_debt: "delinquent",
+      c_reimbursement: "advance",
+      c_prohibited_use: "debt_or_tax",
+      f_fee_tolerance: "free_only",
+      f_pitch_video: "written_only",
+      f_tone: "formal",
+      i_tax_filing: "itin_only",
+    });
+    const notes = outcome.documentNotes.join(" ");
+    expect(notes).toMatch(/judgment, lien, or collection action/u);
+    expect(notes).toMatch(/back taxes/u);
+    expect(notes).toMatch(/advance or upfront disbursement/u);
+    expect(notes).toMatch(/free-to-apply/u);
+    expect(notes).toMatch(/data-driven and formal/u);
+    expect(outcome.missingEvidence).toContain("ITIN letter (CP565) or W-7 confirmation");
   });
 
   it("reports evidence the applicant said they do not have", () => {

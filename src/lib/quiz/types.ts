@@ -8,7 +8,7 @@
  * change.
  */
 
-export type QuizSection = "business" | "identity" | "capital" | "evidence" | "fit";
+export type QuizSection = "business" | "identity" | "justice" | "capital" | "evidence" | "fit";
 
 export type QuizAnswer = string | number | boolean | string[];
 
