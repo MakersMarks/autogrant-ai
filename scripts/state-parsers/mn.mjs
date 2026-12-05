@@ -221,16 +221,40 @@ export function parseMdhMarkdown(markdown) {
   return { listings, skipped };
 }
 
+/**
+ * The relay began requiring a key and answers 401 without one. Send the key when
+ * the runner has it, and fall back to reading the page directly rather than
+ * treating an unpaid relay as "Minnesota published nothing".
+ */
 async function fetchPage(url, fetchImpl) {
-  const response = await fetchWithRetry(`${RELAY}${url}`, {
+  const key = process.env.JINA_API_KEY?.trim();
+  const relay = await fetchWithRetry(`${RELAY}${url}`, {
     attempts: 2,
     timeout: 60000,
+    headers: key ? { authorization: `Bearer ${key}` } : {},
     fetchImpl,
   });
-  if (!response.ok) throw new Error(`relay answered ${response.status} for ${url}`);
-  const text = await response.text();
-  if (BLOCKED_PATTERN.test(text)) throw new Error(`bot challenge instead of the page for ${url}`);
-  return text;
+  if (relay.ok) {
+    const text = await relay.text();
+    if (BLOCKED_PATTERN.test(text)) throw new Error(`bot challenge instead of the page for ${url}`);
+    return text;
+  }
+  if (relay.status === 401 || relay.status === 403) {
+    const direct = await fetchWithRetry(url, {
+      attempts: 2,
+      timeout: 60000,
+      headers: { "user-agent": "Mozilla/5.0 (compatible; AutoGrantCrawler/1.0)" },
+      fetchImpl,
+    });
+    if (direct.ok) {
+      const text = await direct.text();
+      if (BLOCKED_PATTERN.test(text))
+        throw new Error(`bot challenge instead of the page for ${url}`);
+      return text;
+    }
+    throw new Error(`relay answered ${relay.status} and the page answered ${direct.status} for ${url}`);
+  }
+  throw new Error(`relay answered ${relay.status} for ${url}`);
 }
 
 export async function crawl({ fetchImpl = fetch } = {}) {

@@ -59,6 +59,10 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           NODE_PATH: /tmp/grant-runner/node_modules
+          # Optional: r.jina.ai now requires a key. Without it the Minnesota
+          # parser reads the agency pages directly and warns instead of silently
+          # reporting zero listings.
+          JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
         run: node scripts/sync-state-parsers.mjs
 
       - name: Sync minority and national grant directory

@@ -175,3 +175,23 @@ test("crawl never throws when the relay answers with a bot challenge", async () 
   assert.equal(result.warnings.length, 2);
   assert.match(result.warnings[0], /bot challenge/);
 });
+
+test("crawl falls back to the agency page when the relay answers 401", async () => {
+  const page =
+    "## Open grants and loans\n### Small Business Recycling Grant\nDeadline: March 1, 2027\n[Apply](https://www.pca.state.mn.us/apply)";
+  const seen = [];
+  const fetchImpl = async (url) => {
+    seen.push(url);
+    if (String(url).startsWith("https://r.jina.ai/")) {
+      return { ok: false, status: 401, text: async () => "unauthorized" };
+    }
+    return { ok: true, status: 200, text: async () => page };
+  };
+
+  const result = await crawl({ fetchImpl });
+  // The relay was tried, then the official page — not reported as "no listings".
+  assert.ok(seen.some((url) => String(url).startsWith("https://r.jina.ai/")));
+  assert.ok(seen.some((url) => String(url).startsWith("https://www.pca.state.mn.us/")));
+  // Whatever the page yields, the failure must not be "relay answered 401".
+  assert.doesNotMatch(result.warnings.join(" "), /401/);
+});
