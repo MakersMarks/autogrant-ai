@@ -375,8 +375,12 @@ describe("derived outcome", () => {
       j_disclosure: "written_only",
     });
     expect(outcome.demographics).toContain("justice_impacted");
-    expect(outcome.documentNotes.join(" ")).toMatch(/returning citizen/u);
-    expect(outcome.documentNotes.join(" ")).toMatch(/private written applications/u);
+    // The record is a disclosure, not a note every draft may state.
+    expect(outcome.documentNotes.join(" ")).not.toMatch(/returning citizen|incarcerat/iu);
+    expect(outcome.disclosureNotes).toContainEqual(
+      expect.objectContaining({ topic: "justice" }),
+    );
+    expect(outcome.disclosureNotes.map((note) => note.text).join(" ")).toMatch(/returning citizen/u);
     expect(outcome.missingEvidence).toContain("State occupational license or a written waiver");
     expect(outcome.missingEvidence).toContain(
       "Proof that restitution is resolved or on a payment plan",
@@ -386,7 +390,22 @@ describe("derived outcome", () => {
   it("does not tag a founder whose family member is justice-impacted", () => {
     const outcome = deriveQuizOutcome({ j_justice_impacted: "family_member" });
     expect(outcome.demographics).not.toContain("justice_impacted");
-    expect(outcome.documentNotes.join(" ")).toMatch(/immediate family member/u);
+    expect(outcome.documentNotes.join(" ")).not.toMatch(/immediate family member/u);
+    expect(outcome.disclosureNotes.map((note) => note.text).join(" ")).toMatch(
+      /immediate family member/u,
+    );
+  });
+
+  it("honors a founder who prefers not to disclose the record at all", () => {
+    const outcome = deriveQuizOutcome({
+      j_justice_impacted: "returning_citizen",
+      j_supervision: "completed",
+      j_disclosure: "avoid",
+    });
+    // Matching may still use the tag; no draft receives the fact.
+    expect(outcome.demographics).toContain("justice_impacted");
+    expect(outcome.disclosureNotes).toEqual([]);
+    expect(outcome.documentNotes.join(" ")).not.toMatch(/returning citizen|incarcerat/iu);
   });
 
   it("reads the legal, capital and fit answers that used to be collected and unused", () => {
@@ -401,8 +420,12 @@ describe("derived outcome", () => {
       i_tax_filing: "itin_only",
     });
     const notes = outcome.documentNotes.join(" ");
-    expect(notes).toMatch(/judgment, lien, or collection action/u);
-    expect(notes).toMatch(/back taxes/u);
+    // Litigation and tax debt are disclosures, released only when asked.
+    expect(notes).not.toMatch(/judgment, lien, or collection action/u);
+    expect(notes).not.toMatch(/back taxes/u);
+    const disclosures = outcome.disclosureNotes.map((note) => note.text).join(" ");
+    expect(disclosures).toMatch(/judgment, lien, or collection action/u);
+    expect(disclosures).toMatch(/back taxes/u);
     expect(notes).toMatch(/advance or upfront disbursement/u);
     expect(notes).toMatch(/free-to-apply/u);
     expect(notes).toMatch(/data-driven and formal/u);

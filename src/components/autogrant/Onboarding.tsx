@@ -15,7 +15,12 @@ import {
 import { useLocationFields } from "@/lib/location/use-location-fields";
 import { QuizStep } from "@/components/autogrant/QuizStep";
 import { deriveQuizOutcome } from "@/lib/quiz/derive";
-import { loadQuizAnswers, saveQuizAnswers, saveQuizNotes } from "@/lib/quiz/storage";
+import {
+  loadQuizAnswers,
+  saveQuizAnswers,
+  saveQuizDisclosureNotes,
+  saveQuizNotes,
+} from "@/lib/quiz/storage";
 import type { QuizAnswers } from "@/lib/quiz/types";
 
 export type ProfileInput = {
@@ -101,6 +106,8 @@ export function Onboarding({
     saveQuizAnswers(next);
     const outcome = deriveQuizOutcome(next);
     saveQuizNotes(outcome.documentNotes);
+    // Sensitive facts are stored apart from the notes every draft receives.
+    saveQuizDisclosureNotes(outcome.disclosureNotes);
     setP((current) => {
       const patch = outcome.profilePatch;
       return {

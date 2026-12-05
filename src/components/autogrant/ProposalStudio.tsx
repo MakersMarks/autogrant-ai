@@ -13,7 +13,7 @@ import {
   draftDocumentStep,
   saveProposalDraft,
 } from "@/lib/ai/ai.functions";
-import { loadQuizNotes } from "@/lib/quiz/storage";
+import { loadQuizDisclosureNotes, loadQuizNotes } from "@/lib/quiz/storage";
 import {
   documentSpecs,
   documentTypes,
@@ -296,6 +296,11 @@ export function ProposalStudio({
       // Self-reported answers from the adaptive intake quiz, so a draft can
       // state the same facts the applicant gave instead of leaving them blank.
       ...(loadQuizNotes().length ? { selfReportedFacts: loadQuizNotes() } : {}),
+      // A record, a lien or a tax balance is sent, but the server drops it
+      // unless this notice's own questions ask about that topic.
+      ...(loadQuizDisclosureNotes().length
+        ? { disclosureNotes: loadQuizDisclosureNotes() }
+        : {}),
       ...(budgetInput && budgetCalculation?.valid
         ? { budgetJustificationText: buildBudgetJustification(budgetInput, budgetCalculation) }
         : {}),

@@ -18,10 +18,20 @@ export type DerivedProfilePatch = {
   entity_type?: string;
 };
 
+export type DisclosureTopic = "justice" | "legal";
+
+/**
+ * A sensitive fact and the kind of question that may ask for it. These never go
+ * into `documentNotes`: the drafting path releases them only when the notice's
+ * own text asks about that topic.
+ */
+export type DisclosureNote = { topic: DisclosureTopic; text: string };
+
 export type QuizOutcome = {
   demographics: string[];
   profilePatch: DerivedProfilePatch;
   documentNotes: string[];
+  disclosureNotes: DisclosureNote[];
   missingEvidence: string[];
 };
 
@@ -109,6 +119,7 @@ function list(answers: QuizAnswers, id: string): string[] {
 export function deriveQuizOutcome(answers: QuizAnswers): QuizOutcome {
   const tags = new Set<string>();
   const notes: string[] = [];
+  const disclosure: DisclosureNote[] = [];
   const missingEvidence: string[] = [];
 
   const ownership = str(answers, "i_ownership");
@@ -183,102 +194,114 @@ export function deriveQuizOutcome(answers: QuizAnswers): QuizOutcome {
     tags.add("indigenous_owned");
     notes.push("The business is tribally owned or affiliated with a tribal enterprise.");
   }
-  // Justice-system track. A tag exists only where funders use that vocabulary;
-  // everything else is a plain fact a draft may state, so the answers are read
-  // even when no program in the directory asks for them yet.
+  // Justice-system and legal answers are disclosures, not profile facts. A
+  // founder told AutoGrant so it could match and prepare; a funder only hears
+  // about it when the notice's own questions ask. Volunteering it in every
+  // narrative would punish the applicant for answering honestly.
   const justice = str(answers, "j_justice_impacted");
+  const mayDiscloseJustice = str(answers, "j_disclosure") !== "avoid";
+  const justiceNotes: string[] = [];
   if (justice === "returning_citizen" || justice === "arrest_record") {
     tags.add("justice_impacted");
-    notes.push(
+    justiceNotes.push(
       justice === "returning_citizen"
         ? "The founder is a returning citizen with lived experience of incarceration (self-reported)."
         : "The founder has an arrest or conviction record without incarceration (self-reported).",
     );
   } else if (justice === "family_member") {
-    notes.push("An immediate family member of the founder is justice-impacted (self-reported).");
+    justiceNotes.push(
+      "An immediate family member of the founder is justice-impacted (self-reported).",
+    );
   }
 
   const supervision = str(answers, "j_supervision");
   if (supervision === "active") {
-    notes.push("The founder is currently on parole, probation, or supervised release.");
-    missingEvidence.push(
-      "Proof of supervision status or a letter from the supervising officer",
-    );
+    justiceNotes.push("The founder is currently on parole, probation, or supervised release.");
+    missingEvidence.push("Proof of supervision status or a letter from the supervising officer");
   } else if (supervision === "completed") {
-    notes.push("The founder has completed all supervision.");
+    justiceNotes.push("The founder has completed all supervision.");
   } else if (supervision === "expunged") {
-    notes.push("The founder's record is expunged, sealed, or pardoned.");
+    justiceNotes.push("The founder's record is expunged, sealed, or pardoned.");
   } else if (supervision === "pretrial") {
-    notes.push("The founder is pre-trial or awaiting resolution of a case.");
+    justiceNotes.push("The founder is pre-trial or awaiting resolution of a case.");
   }
 
   const offense = str(answers, "j_offense_exclusion");
   if (offense === "financial") {
-    notes.push(
+    justiceNotes.push(
       "The founder's record involves a financial or fraud-related offense; federal and SBA programs that exclude it are not a fit.",
     );
   } else if (offense === "none") {
-    notes.push(
+    justiceNotes.push(
       "The founder's record does not involve a financial, fraud, or child-related offense (self-reported).",
     );
   }
 
   const reentryHiring = str(answers, "j_reentry_hiring");
   if (reentryHiring === "quarter") {
-    notes.push("At least 25% of the team is justice-impacted (self-reported).");
+    justiceNotes.push("At least 25% of the team is justice-impacted (self-reported).");
   } else if (reentryHiring === "planning") {
-    notes.push("The business plans to hire justice-impacted people.");
+    justiceNotes.push("The business plans to hire justice-impacted people.");
   }
 
   const reentryProgram = str(answers, "j_reentry_program");
   if (reentryProgram === "completed") {
-    notes.push("The founder completed a reentry entrepreneurship program.");
+    justiceNotes.push("The founder completed a reentry entrepreneurship program.");
   } else if (reentryProgram === "enrolled") {
-    notes.push("The founder is currently enrolled in a reentry entrepreneurship program.");
+    justiceNotes.push("The founder is currently enrolled in a reentry entrepreneurship program.");
   } else if (reentryProgram === "interested") {
-    notes.push("The founder is interested in a reentry entrepreneurship program.");
+    justiceNotes.push("The founder is interested in a reentry entrepreneurship program.");
   }
 
   const licensing = str(answers, "j_licensing_barrier");
   if (licensing === "blocked") {
-    notes.push("A state occupational license is currently blocked by the founder's record.");
+    justiceNotes.push("A state occupational license is currently blocked by the founder's record.");
     missingEvidence.push("State occupational license or a written waiver");
   } else if (licensing === "obtained") {
-    notes.push("The founder holds the state occupational license or waiver the industry requires.");
+    justiceNotes.push("The founder holds the state occupational license or waiver the industry requires.");
   }
 
   const restitution = str(answers, "j_restitution");
   if (restitution === "unresolved") {
-    notes.push("Court-ordered restitution or fees remain unresolved.");
+    justiceNotes.push("Court-ordered restitution or fees remain unresolved.");
     missingEvidence.push("Proof that restitution is resolved or on a payment plan");
   } else if (restitution === "plan") {
-    notes.push("Court-ordered restitution is on a payment plan in good standing.");
+    justiceNotes.push("Court-ordered restitution is on a payment plan in good standing.");
   }
 
-  const disclosure = str(answers, "j_disclosure");
-  if (disclosure === "central") {
-    notes.push("The founder's justice-impacted story is central to the business narrative.");
-  } else if (disclosure === "written_only") {
-    notes.push("The founder shares a justice-impacted story only in private written applications.");
-  } else if (disclosure === "avoid") {
-    notes.push("The founder prefers programs that do not ask for a justice-impacted disclosure.");
+  // "Prefer programs that do not ask" is honored even when one does: nothing
+  // about the record is released for drafting.
+  if (mayDiscloseJustice) {
+    for (const text of justiceNotes) disclosure.push({ topic: "justice", text });
   }
 
   const litigation = str(answers, "j_active_litigation");
   if (litigation === "lawsuit") {
-    notes.push("The business or owner is party to an active lawsuit or dispute.");
+    disclosure.push({
+      topic: "legal",
+      text: "The business or owner is party to an active lawsuit or dispute.",
+    });
     missingEvidence.push("Statement of any active lawsuit or dispute");
   } else if (litigation === "judgment") {
-    notes.push("A judgment, lien, or collection action is open against the business or owner.");
+    disclosure.push({
+      topic: "legal",
+      text: "A judgment, lien, or collection action is open against the business or owner.",
+    });
     missingEvidence.push("Payoff statement or payment plan for the open judgment or lien");
   }
 
   const taxDebt = str(answers, "j_tax_debt");
   if (taxDebt === "delinquent") {
-    notes.push("The business owes back taxes and has no payment plan in place.");
+    disclosure.push({
+      topic: "legal",
+      text: "The business owes back taxes and has no payment plan in place.",
+    });
     missingEvidence.push("Back-tax payment plan or payoff confirmation");
   } else if (taxDebt === "installment") {
-    notes.push("The business owes back taxes and is on an installment plan.");
+    disclosure.push({
+      topic: "legal",
+      text: "The business owes back taxes and is on an installment plan.",
+    });
   }
 
   const residency = str(answers, "i_residency_years");
@@ -370,7 +393,12 @@ export function deriveQuizOutcome(answers: QuizAnswers): QuizOutcome {
   if (prohibited === "owner_salary") {
     notes.push("Funds are needed for owner salary, which many programs exclude.");
   } else if (prohibited === "debt_or_tax") {
-    notes.push("Funds are needed for debt or back taxes, which nearly every grant excludes.");
+    // Withholding it from every draft is the honest default: a funder reads it
+    // as a disqualifying use of funds. It surfaces only when asked.
+    disclosure.push({
+      topic: "legal",
+      text: "Requested funds would pay debt or back taxes, which nearly every grant excludes.",
+    });
   }
 
   const indirect = str(answers, "c_indirect_rate");
@@ -446,6 +474,7 @@ export function deriveQuizOutcome(answers: QuizAnswers): QuizOutcome {
     demographics: [...tags],
     profilePatch,
     documentNotes: notes,
+    disclosureNotes: disclosure,
     missingEvidence: [...new Set(missingEvidence)],
   };
 }

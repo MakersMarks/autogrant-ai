@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   loadQuizAnswers,
+  loadQuizDisclosureNotes,
   loadQuizNotes,
   quizStorageKeys,
   saveQuizAnswers,
+  saveQuizDisclosureNotes,
   saveQuizNotes,
   scopeQuizStorage,
 } from "@/lib/quiz/storage";
@@ -46,6 +48,7 @@ describe("quiz storage scoping", () => {
     expect(quizStorageKeys(A)).toEqual({
       answers: `autogrant.quizAnswers:${A}`,
       notes: `autogrant.quizNotes:${A}`,
+      disclosure: `autogrant.quizDisclosureNotes:${A}`,
     });
   });
 
@@ -59,5 +62,22 @@ describe("quiz storage scoping", () => {
     expect(window.localStorage.getItem("autogrant.quizNotes")).toBeNull();
     expect(loadQuizAnswers()).toEqual({});
     expect(loadQuizNotes()).toEqual([]);
+  });
+
+  it("keeps sensitive disclosure notes in their own account-scoped key", () => {
+    scopeQuizStorage(A);
+    saveQuizDisclosureNotes([{ topic: "justice", text: "Returning citizen (self-reported)." }]);
+
+    expect(loadQuizDisclosureNotes()).toEqual([
+      { topic: "justice", text: "Returning citizen (self-reported)." },
+    ]);
+    // Never folded into the notes every draft receives.
+    expect(loadQuizNotes()).toEqual([]);
+    expect(loadQuizDisclosureNotes()).not.toContainEqual(
+      expect.objectContaining({ topic: "other" }),
+    );
+
+    scopeQuizStorage(null);
+    expect(loadQuizDisclosureNotes()).toEqual([]);
   });
 });

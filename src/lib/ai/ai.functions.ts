@@ -34,6 +34,7 @@ import {
 
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { disclosureTopics } from "@/lib/grants-gov/sensitive-questions";
 import {
   intakeSchema,
   summarySchema,
@@ -2055,6 +2056,15 @@ const documentRequestSchema = grantSchema.extend({
    * never the funder, and the prompt treats them as self-reported facts.
    */
   selfReportedFacts: z.array(z.string().max(300)).max(40).optional(),
+  /**
+   * Sensitive facts from the intake (a criminal record, a lien, a tax balance).
+   * The server releases one only when this notice's own text asks about that
+   * topic; otherwise it never reaches the model.
+   */
+  disclosureNotes: z
+    .array(z.object({ topic: z.enum(["justice", "legal"]), text: z.string().max(400) }))
+    .max(20)
+    .optional(),
 });
 
 type DraftContext = { supabase: SupabaseClient; userId: string };
@@ -2074,13 +2084,30 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
       applicationId,
       budgetJustificationText,
       selfReportedFacts,
+      disclosureNotes,
       requiredSections: requestedSections,
       ...grant
     } = data;
+    // A founder's record, lien or tax balance is not volunteered to a funder.
+    // It is released only when the notice itself asks about that topic, which is
+    // the one case where omitting it would be the bigger risk.
+    const opportunityText = [
+      grant.title,
+      grant.funder,
+      grant.summaryText ?? "",
+      grant.eligibilityReason ?? "",
+      ...(grant.prerequisites ?? []),
+      grant.requirements ? JSON.stringify(grant.requirements) : "",
+    ].join("\n");
+    const askedTopics = disclosureTopics(opportunityText);
+    const askedDisclosures = (disclosureNotes ?? [])
+      .filter((note) => askedTopics.includes(note.topic))
+      .map((note) => note.text);
+    const factsForDraft = [...(selfReportedFacts ?? []), ...askedDisclosures];
     const grantContext = {
       ...grant,
       ...(budgetJustificationText ? { budgetJustificationText } : {}),
-      ...(selfReportedFacts?.length ? { selfReportedFacts } : {}),
+      ...(factsForDraft.length ? { selfReportedFacts: factsForDraft } : {}),
     };
     const requirementTypes: string[] = [type];
     if (type === "institutional") requirementTypes.push("project_narrative");
