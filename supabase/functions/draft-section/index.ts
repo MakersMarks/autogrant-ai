@@ -4347,6 +4347,10 @@ async function generateSection(system, prompt) {
       const detail = providerMessage(await response.json().catch(() => null));
       lastError = detail ? `The AI provider answered ${response.status}: ${detail}` : `The AI provider answered ${response.status}.`;
       if (response.status === 401 || response.status === 403) throw new Error(lastError);
+      if (/free-models-per-day|free model requests per day/i.test(detail))
+        throw new Error(
+          "The free AI requests for today are used up. Nothing was saved; the allowance resets at midnight UTC, so try again tomorrow."
+        );
       if (response.status !== 429) onlyRateLimits = false;
     }
   }

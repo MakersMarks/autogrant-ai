@@ -128,6 +128,12 @@ async function generateSection(system: string, prompt: string) {
         : `The AI provider answered ${response.status}.`;
       // A rejected key or blocked account will refuse every model, so stop early.
       if (response.status === 401 || response.status === 403) throw new Error(lastError);
+      // The account's free allowance is gone for the day. No model will answer,
+      // so say what happened instead of repeating the provider's sales copy.
+      if (/free-models-per-day|free model requests per day/i.test(detail))
+        throw new Error(
+          "The free AI requests for today are used up. Nothing was saved; the allowance resets at midnight UTC, so try again tomorrow.",
+        );
       if (response.status !== 429) onlyRateLimits = false;
     }
   }
