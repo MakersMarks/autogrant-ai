@@ -4313,7 +4313,12 @@ function providerMessage(payload) {
   }
   return "";
 }
-var GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"];
+var GEMINI_MODELS = [
+  "gemini-2.5-flash-lite",
+  "gemini-flash-latest",
+  "gemini-2.5-flash",
+  "gemini-2.0-flash"
+];
 async function generateWithGemini(system, prompt, key) {
   const preferred = Deno.env.get("GEMINI_MODEL")?.trim();
   const models = [...preferred ? [preferred] : [], ...GEMINI_MODELS];

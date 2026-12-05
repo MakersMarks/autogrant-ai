@@ -88,7 +88,12 @@ function providerMessage(payload: unknown): string {
  * daily cap no longer stops a draft. Model names move; an unknown one answers
  * 404 and the next candidate is tried.
  */
-const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"];
+const GEMINI_MODELS = [
+  "gemini-2.5-flash-lite",
+  "gemini-flash-latest",
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+];
 
 async function generateWithGemini(
   system: string,

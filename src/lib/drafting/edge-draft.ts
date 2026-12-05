@@ -26,7 +26,7 @@ export async function draftJobOnEdge(input: {
     throw new Error("Drafting is not configured for this deployment.");
 
   let last: EdgeDraftOutcome = { status: "waiting", drafted: 0, remaining: 0 };
-  const maxCalls = input.maxCalls ?? 12;
+  const maxCalls = input.maxCalls ?? 16;
   for (let call = 0; call < maxCalls; call += 1) {
     const response = await doFetch(`${input.supabaseUrl}/functions/v1/draft-section`, {
       method: "POST",

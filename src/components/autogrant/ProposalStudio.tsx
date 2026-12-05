@@ -1701,8 +1701,12 @@ export function ProposalStudio({
                 role="alert"
                 className="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800"
               >
-                {draftError} Nothing was saved, so your selection and edits are still here. Try
-                again; if it keeps failing, the deployment's AI worker is refusing the request.
+                {draftError}
+                {/nothing was saved|sections|continue from them/i.test(draftError) ? null : (
+                  <span className="mt-1 block">
+                    Your selection and edits are still here — run it again to continue.
+                  </span>
+                )}
               </p>
             )}
             {!readiness.ready && (
