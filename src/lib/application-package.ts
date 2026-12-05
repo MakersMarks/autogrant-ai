@@ -1038,7 +1038,9 @@ function requestLabel(
 ) {
   if (budget?.calculation.valid) return money(budget.calculation.grantRequest);
   const raw = amount?.trim() ?? "";
-  return /\d/u.test(raw) ? raw : "";
+  // Only a stated dollar figure is an amount requested. Labels such as
+  // "Award not stated; 50% cash match required" contain digits but are not the ask.
+  return /(?:\$|usd)\s?\d/iu.test(raw) ? raw : "";
 }
 
 export function createBudgetCsv(input: BudgetInput, calculation: BudgetCalculation) {
@@ -1435,7 +1437,12 @@ function coverLetterDocument(input: {
   })();
   const project = applicant.projectName?.trim() || "the proposed project";
   const entityLabel = applicant.entityType?.trim().split("/")[0]?.trim();
-  const entity = entityLabel?.toLowerCase();
+  const entity = entityLabel
+    ?.toLowerCase()
+    .replace(/\bllc\b/gu, "limited liability company")
+    .replace(/\bllp\b/gu, "limited liability partnership")
+    .replace(/\binc\b/gu, "incorporated")
+    .replace(/\bcorp\b/gu, "corporation");
   const eligible = [entity, location].filter(Boolean).join(" based in ");
   const contact = [applicant.email?.trim(), applicant.phone?.trim()].filter(Boolean).join(" · ");
   // A letter with no sender block reads as a form letter. The bracketed name is

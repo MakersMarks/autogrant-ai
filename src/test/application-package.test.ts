@@ -160,6 +160,11 @@ describe("application package export", () => {
     expect(letter).toContain("Enclosures:");
     expect(letter).toContain("Makers Marks LLC");
     expect(letter).not.toContain("Not provided");
+    // "Check current cycle" is a status label, not an amount: the letter asks for
+    // support instead of printing the label as the request.
+    expect(letter).not.toContain("requesting Check current cycle");
+    expect(letter).toContain("I am requesting");
+    expect(letter).toContain("I am a sole proprietor based in Davenport, Iowa.");
     expect(archive["cover/cover-letter.docx"]).toBeDefined();
     const letterDocx = unzipSync(archive["cover/cover-letter.docx"]!);
     expect(strFromU8(letterDocx["word/document.xml"]!)).toContain("Dear Members");
