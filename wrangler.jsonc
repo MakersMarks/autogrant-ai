@@ -13,11 +13,6 @@
   // keep_vars, `wrangler deploy` deletes every variable this file does not
   // declare. See "Keep the dashboard and wrangler.jsonc in step" in README.md.
   "keep_vars": true,
-  // Drafting generates one section per request instead of a whole document in
-  // one call. On the Workers CPU limit the single-call path dies with Error
-  // 1102 partway through; the section ledger lets each request finish and
-  // resume. This is a deploy-time switch, not a secret.
-  "vars": { "RESUMABLE_DRAFTING": "1" },
   "assets": {
     "binding": "ASSETS",
     "directory": ".output/public"
