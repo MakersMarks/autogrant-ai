@@ -14,6 +14,9 @@ export const stateRegistry: UnifiedGrant[] = [
     awardFloor: 1000,
     awardCeiling: 25000,
     deadline: "Opened December 1, 2026 — confirm the close date with Choose Iowa",
+    // The department announced the round on December 1, 2026; the exact close
+    // date is not published as a machine date, so status carries the openness.
+    status: "open",
     isRolling: false,
     costSharingRequired: true,
     eligibleEntityTypes: ["for_profit", "nonprofit_501c3", "individual"],
@@ -30,7 +33,9 @@ export const stateRegistry: UnifiedGrant[] = [
     // with the opening stated instead of a fake deadline.
     id: "ia-manufacturing-4-0",
     grantTier: "State",
-    directoryOnly: false,
+    // Opens January 4, 2027: a directory record so a manufacturer can prepare.
+    directoryOnly: true,
+    status: "unknown",
     poolTier: "state_territory",
     title: "Iowa Manufacturing 4.0 Technology Investment",
     funderName: "Iowa Economic Development Authority",

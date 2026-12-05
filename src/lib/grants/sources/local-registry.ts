@@ -13,7 +13,7 @@ export const localRegistry: UnifiedGrant[] = [
     funderType: "nonprofit",
     awardFloor: 500,
     awardCeiling: 3000,
-    deadline: "Contact the Downtown Davenport Partnership for the current round",
+    deadline: "Rolling — contact the Downtown Davenport Partnership for the current round",
     isRolling: true,
     costSharingRequired: false,
     eligibleEntityTypes: ["for_profit", "individual"],
@@ -34,7 +34,10 @@ export const localRegistry: UnifiedGrant[] = [
     // not a loan, but the applicant must have cash to pair with it.
     id: "ia-invest-dsm-commercial-grant",
     grantTier: "Local",
-    directoryOnly: false,
+    // Rounds are announced rather than continuously open, so it is a directory
+    // record until Invest DSM posts the next one.
+    directoryOnly: true,
+    status: "unknown",
     poolTier: "state_territory",
     title: "Invest DSM Commercial Grant",
     funderName: "Invest DSM",
