@@ -57,14 +57,28 @@ const STOP_WORDS = new Set([
 
 /** Words funders use for the same work, so the feed can connect them. */
 const SYNONYMS: Record<string, string[]> = {
-  software: ["software", "saas", "application", "platform", "digital", "technology", "computing"],
-  saas: ["saas", "software", "platform", "cloud", "subscription"],
+  software: [
+    "software",
+    "saas",
+    "application",
+    "platform",
+    "digital",
+    "technology",
+    "computing",
+    "sbir",
+    "sttr",
+    "commercialization",
+  ],
+  saas: ["saas", "software", "platform", "cloud", "subscription", "sbir", "commercialization"],
   technology: ["technology", "technologies", "tech", "innovation", "digital", "software"],
   ai: ["artificial intelligence", "machine learning", "ai", "data"],
   app: ["application", "software", "mobile", "platform"],
   cyber: ["cybersecurity", "cyber", "security", "information"],
   data: ["data", "analytics", "information", "database", "ai"],
 };
+
+/** Funders' own words for the program a software company actually uses. */
+const STRONG_SYNONYMS = new Set(["sbir", "sttr", "commercialization", "innovation"]);
 
 function tokens(text: string): string[] {
   return text
@@ -117,14 +131,22 @@ export function topicalRelevance(target: RelevanceTarget, profileText: string): 
 
   // A funder synonym ("technology" for a software company) is a hint, not a
   // match: on its own it must not lift a disability-services NOFO above a
-  // program that names the applicant's actual work.
+  // program that names the applicant's actual work. Program words such as SBIR
+  // or commercialization are the exception — those are the instruments a
+  // software company applies through.
+  let strongSynonymHits = 0;
   let synonymTitleHits = 0;
   for (const keyword of synonyms) {
-    if (title.includes(keyword)) synonymTitleHits += 1;
+    if (!title.includes(keyword)) continue;
+    if (STRONG_SYNONYMS.has(keyword)) strongSynonymHits += 1;
+    else synonymTitleHits += 1;
   }
 
   const score =
-    titleHits * 0.34 + Math.min(synonymTitleHits, 1) * 0.12 + Math.min(supportHits, 3) * 0.11;
+    titleHits * 0.34 +
+    Math.min(strongSynonymHits, 1) * 0.34 +
+    Math.min(synonymTitleHits, 1) * 0.12 +
+    Math.min(supportHits, 3) * 0.11;
   return Math.min(1, Math.round(score * 100) / 100);
 }
 

@@ -55,6 +55,12 @@ describe("topicalRelevance", () => {
     expect(relevanceKeywords("")).toEqual([]);
   });
 
+  it("counts an SBIR or commercialization listing as a full match for software", () => {
+    expect(
+      relevanceBucket(topicalRelevance({ title: "SBIR Phase I Commercialization Assistance" }, SAAS)),
+    ).toBe(2);
+  });
+
   it("does not treat a funder synonym as a full match", () => {
     const score = topicalRelevance(
       { title: "Technology and Media Services for Individuals with Disabilities" },
