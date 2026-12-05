@@ -185,6 +185,11 @@ export async function ensureDraftJob(
   return { jobId, resumed: false, sections: await loadJob(db, jobId) };
 }
 
+/** Every section of a job, in order, for the runtime that assembles the document. */
+export async function readJobSections(db: LedgerDatabase, jobId: string) {
+  return loadJob(db, jobId);
+}
+
 export async function markJobComplete(db: LedgerDatabase, jobId: string) {
   const { error } = await db
     .from("draft_jobs")

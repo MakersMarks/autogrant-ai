@@ -301,8 +301,8 @@ export function ProposalStudio({
     try {
       const r = await withTimeout(
         gen(generateInput(type, appId)),
-        100_000,
-        "The drafting service did not answer within 100 seconds.",
+        300_000,
+        "The drafting service did not answer within five minutes.",
       );
       setDocs((d) => ({ ...d, [type]: { sections: r.sections, fileName: r.fileName } }));
       setAppId(r.applicationId);
@@ -349,8 +349,8 @@ export function ProposalStudio({
       try {
         const r = await withTimeout(
           gen(generateInput(document.type, applicationId)),
-          100_000,
-          "The drafting service did not answer within 100 seconds.",
+          300_000,
+          "The drafting service did not answer within five minutes.",
         );
         drafts[document.type] = { sections: r.sections, fileName: r.fileName };
         applicationId = r.applicationId;
