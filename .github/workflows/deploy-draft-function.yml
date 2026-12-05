@@ -1,0 +1,46 @@
+name: Deploy draft-section Edge Function
+
+# The drafting function lives on Supabase, so a push alone does not update it.
+# This deploys it whenever its source changes, so a fix does not wait on someone
+# pasting a 130 kB bundle into the dashboard.
+on:
+  push:
+    paths:
+      - "supabase/functions/draft-section/**"
+      - ".github/workflows/deploy-draft-function.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check for a Supabase access token
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add SUPABASE_ACCESS_TOKEN under Settings → Secrets and variables → Actions. Create it at Supabase → Account → Access Tokens."
+            exit 1
+          fi
+
+      - name: Install the Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bundle the function from source.ts
+        run: npm run build:draft-function
+
+      - name: Deploy draft-section
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy draft-section --project-ref amcuaoihfwtffvyjrbuu

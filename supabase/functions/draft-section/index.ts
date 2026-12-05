@@ -4288,13 +4288,29 @@ function json(status, body) {
     headers: { ...CORS, "content-type": "application/json" }
   });
 }
+var FALLBACK_MODELS = [
+  "baidu/ernie-5.5-flash-preview:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "google/gemma-4-31b-it:free"
+];
+function modelChain(env) {
+  const configured = [env("AI_DRAFT_MODEL")?.trim(), env("AI_FREE_MODEL")?.trim()];
+  return [...new Set([...configured, ...FALLBACK_MODELS].filter((model) => Boolean(model)))];
+}
+function providerMessage(payload) {
+  if (!payload || typeof payload !== "object") return "";
+  const error = payload.error;
+  if (typeof error === "string") return error.slice(0, 200);
+  if (error && typeof error === "object") {
+    const message = error.message;
+    if (typeof message === "string") return message.slice(0, 200);
+  }
+  return "";
+}
 async function generateSection(system, prompt) {
   const key = Deno.env.get("OPENROUTER_API_KEY")?.trim();
   if (!key) throw new Error("OPENROUTER_API_KEY is not set for this function.");
-  const models = [
-    Deno.env.get("AI_DRAFT_MODEL")?.trim() || "anthropic/claude-sonnet-5.5",
-    Deno.env.get("AI_FREE_MODEL")?.trim() || "google/gemma-4-31b-it:free"
-  ].filter((model, index, all) => model && all.indexOf(model) === index);
+  const models = modelChain((name) => Deno.env.get(name));
   let lastError = "The AI provider did not answer.";
   for (const model of models) {
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -4321,8 +4337,10 @@ async function generateSection(system, prompt) {
       lastError = "The AI provider returned an empty response.";
       continue;
     }
-    lastError = `The AI provider answered ${response.status}.`;
+    const detail = providerMessage(await response.json().catch(() => null));
+    lastError = detail ? `The AI provider answered ${response.status}: ${detail}` : `The AI provider answered ${response.status}.`;
     if (response.status === 401 || response.status === 403) break;
+    if (response.status === 429) await new Promise((resolve) => setTimeout(resolve, 1200));
   }
   throw new Error(lastError);
 }
@@ -4376,3 +4394,6 @@ Deno.serve(async (request) => {
     return json(502, { jobId, error: message });
   }
 });
+export {
+  modelChain
+};

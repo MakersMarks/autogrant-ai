@@ -43,13 +43,44 @@ function json(status: number, body: unknown): Response {
  * that answered is recorded on the row, which is what lets the finished document
  * show whether a handoff changed writer.
  */
+/**
+ * Every model worth trying, in order: the configured pair first, then free
+ * models that answered today. The free catalogue churns — slugs get delisted and
+ * providers rate-limit individual models — so a single hard-coded model turns one
+ * busy upstream into a failed application, not a slow one.
+ */
+const FALLBACK_MODELS = [
+  "baidu/ernie-5.5-flash-preview:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "google/gemma-4-31b-it:free",
+];
+
+export function modelChain(env: (name: string) => string | undefined): string[] {
+  const configured = [env("AI_DRAFT_MODEL")?.trim(), env("AI_FREE_MODEL")?.trim()];
+  return [...new Set([...configured, ...FALLBACK_MODELS].filter((model): model is string => Boolean(model)))];
+}
+
+/** The provider's own words beat "answered 429" when something goes wrong. */
+function providerMessage(payload: unknown): string {
+  if (!payload || typeof payload !== "object") return "";
+  const error = (payload as { error?: unknown }).error;
+  if (typeof error === "string") return error.slice(0, 200);
+  if (error && typeof error === "object") {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string") return message.slice(0, 200);
+  }
+  return "";
+}
+
+/**
+ * One model call for one section, trying each model in turn. The model that
+ * answered is recorded on the row, which is what lets the finished document show
+ * whether a handoff changed writer.
+ */
 async function generateSection(system: string, prompt: string) {
   const key = Deno.env.get("OPENROUTER_API_KEY")?.trim();
   if (!key) throw new Error("OPENROUTER_API_KEY is not set for this function.");
-  const models = [
-    Deno.env.get("AI_DRAFT_MODEL")?.trim() || "anthropic/claude-sonnet-5.5",
-    Deno.env.get("AI_FREE_MODEL")?.trim() || "google/gemma-4-31b-it:free",
-  ].filter((model, index, all) => model && all.indexOf(model) === index);
+  const models = modelChain((name) => Deno.env.get(name));
 
   let lastError = "The AI provider did not answer.";
   for (const model of models) {
@@ -73,7 +104,7 @@ async function generateSection(system: string, prompt: string) {
       const text = choice?.message?.content;
       // A length-capped section is incomplete prose. Saving it as complete would
       // put a cut-off paragraph in the application with no retry, so fail it and
-      // let another runtime (or the same one, later) write it whole.
+      // let another model (or the same one, later) write it whole.
       if (choice?.finish_reason === "length") {
         lastError = "The AI response was cut off before the section finished.";
         continue;
@@ -82,9 +113,14 @@ async function generateSection(system: string, prompt: string) {
       lastError = "The AI provider returned an empty response.";
       continue;
     }
-    lastError = `The AI provider answered ${response.status}.`;
+    const detail = providerMessage(await response.json().catch(() => null));
+    lastError = detail
+      ? `The AI provider answered ${response.status}: ${detail}`
+      : `The AI provider answered ${response.status}.`;
     // A rejected key or blocked account will refuse every model, so stop early.
     if (response.status === 401 || response.status === 403) break;
+    // A busy provider clears in seconds; give the next model a better chance.
+    if (response.status === 429) await new Promise((resolve) => setTimeout(resolve, 1200));
   }
   throw new Error(lastError);
 }
