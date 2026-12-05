@@ -57,6 +57,12 @@ import {
 } from "@/lib/grants-gov/scoring";
 import { createGrantIssueUrl } from "@/lib/grant-feedback";
 import { describeFetchTime } from "@/lib/grants/freshness";
+import {
+  applicantFactsFromQuiz,
+  applicantRequirementWarnings,
+  detectApplicantRequirements,
+} from "@/lib/grants-gov/applicant-requirements";
+import { loadQuizAnswers } from "@/lib/quiz/storage";
 import { summarizeMatchEvidence } from "@/lib/grants/match-evidence";
 import {
   buildProvenanceMap,
@@ -140,6 +146,8 @@ export function LiveGrantsFeed({
   const hasProfile = profile !== undefined;
   const profileIndustry = profile?.industry ?? "";
   const profilePurpose = profile?.fundingPurpose ?? "";
+  // Citizenship and age come from the quiz; the profile has no column for them.
+  const applicantFacts = useMemo(() => applicantFactsFromQuiz(loadQuizAnswers()), [profile]);
   const profileEntityType = profile?.entityType ?? "";
   const profileProblem = profile?.problemStatement ?? "";
   const profileSolution = profile?.solutionArchitecture ?? "";
@@ -1286,6 +1294,17 @@ export function LiveGrantsFeed({
             const isLiveGrant = "agency" in grant;
             const score = scoreById.get(grant.id);
             const matchEvidence = summarizeMatchEvidence(score?.qualificationProof);
+            const requirementLines: string[] = [grant.title];
+            if ("eligibility" in grant && Array.isArray(grant.eligibility))
+              requirementLines.push(...grant.eligibility);
+            if ("prerequisites" in grant && Array.isArray(grant.prerequisites))
+              requirementLines.push(...grant.prerequisites);
+            if ("eligibilityNotes" in grant && typeof grant.eligibilityNotes === "string")
+              requirementLines.push(grant.eligibilityNotes);
+            const requirementWarnings = applicantRequirementWarnings(
+              detectApplicantRequirements(requirementLines.join(" ")),
+              applicantFacts,
+            );
             const tier = isLiveGrant
               ? "Federal"
               : (grant.grantTier ??
@@ -1392,6 +1411,12 @@ export function LiveGrantsFeed({
                     </span>
                   )}
                 </div>
+                {requirementWarnings.length ? (
+                  <p className="text-[11px] leading-snug text-amber-300">
+                    <span className="font-semibold">Applicant requirement:</span>{" "}
+                    {requirementWarnings.join(" ")}
+                  </p>
+                ) : null}
                 {(matchEvidence.evidence[0] || matchEvidence.caveats[0]) && (
                   <div className="space-y-0.5 text-[11px]">
                     <p
