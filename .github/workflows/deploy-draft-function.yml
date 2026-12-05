@@ -37,8 +37,10 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+      - name: Install the bundler
+        # The repo installs with bun; npm ci fails because package-lock.json is
+        # not the lockfile in use. Only esbuild is needed to bundle one file.
+        run: npm install --no-save --no-audit --no-fund esbuild
 
       - name: Bundle the function from source.ts
         run: npm run build:draft-function
