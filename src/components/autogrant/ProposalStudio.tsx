@@ -13,6 +13,7 @@ import {
   generateGrantDocument,
   saveProposalDraft,
 } from "@/lib/ai/ai.functions";
+import { loadQuizNotes } from "@/lib/quiz/storage";
 import {
   documentSpecs,
   documentTypes,
@@ -285,6 +286,9 @@ export function ProposalStudio({
       ...(guidelinesUrl.trim() ? { guidelinesUrl: guidelinesUrl.trim() } : {}),
       ...(applicationId ? { applicationId } : {}),
       requirements: parsedBOM ?? undefined,
+      // Self-reported answers from the adaptive intake quiz, so a draft can
+      // state the same facts the applicant gave instead of leaving them blank.
+      ...(loadQuizNotes().length ? { selfReportedFacts: loadQuizNotes() } : {}),
       ...(budgetInput && budgetCalculation?.valid
         ? { budgetJustificationText: buildBudgetJustification(budgetInput, budgetCalculation) }
         : {}),

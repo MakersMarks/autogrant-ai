@@ -39,10 +39,10 @@ async function runDraftJob(store, options) {
     if (!claimed) continue;
     try {
       const result = await options.generate(candidate, completedBodies(sections2));
-      await store.save(candidate.id, result.content, result.model);
-      drafted += 1;
+      const saved = await store.save(candidate.id, result.content, result.model, options.owner);
+      if (saved) drafted += 1;
     } catch (error) {
-      await store.release(candidate.id);
+      await store.release(candidate.id, options.owner);
       throw error;
     }
   }
@@ -4182,9 +4182,21 @@ Output exactly one heading line, then the body:
 Do not write any other section, do not repeat the outline, and do not add a preamble, closing note or commentary.${continuation}`
   };
 }
+function normalizeHeading(value) {
+  return value.toLowerCase().replace(/^\s*\d+[.)]\s*/u, "").replace(/[^a-z0-9]+/gu, " ").trim();
+}
 function parseSectionBody(text2, section) {
   const trimmed = text2.trim();
   const parts = trimmed.split(/^##\s+(.+)$/gm);
+  const heading = parts.length >= 3 ? normalizeHeading(parts[1] ?? "") : "";
+  if (heading) {
+    const expected = normalizeHeading(section.title);
+    const matches = heading === expected || heading.includes(expected) || expected.includes(heading) || expected.length >= 20 && heading.startsWith(expected.slice(0, 20));
+    if (!matches)
+      throw new Error(
+        `The AI wrote a different section ("${(parts[1] ?? "").trim()}") than the one requested. Nothing was saved from it.`
+      );
+  }
   const body = parts.length >= 3 ? (parts[2] ?? "").trim() : trimmed;
   if (!body) throw new Error("The AI returned an empty section. Nothing was saved.");
   const clean = toCleanText(body);
@@ -4228,18 +4240,19 @@ function createSupabaseLedger(db) {
       if (error) fail("Could not claim a section", error);
       return Array.isArray(data) && data.length > 0;
     },
-    async save(sectionId, content, model) {
-      const { error } = await db.from("draft_sections").update({
+    async save(sectionId, content, model, owner) {
+      const { data, error } = await db.from("draft_sections").update({
         content,
         model,
         status: "complete",
         lease_owner: null,
         lease_expires_at: null
-      }).eq("id", sectionId);
+      }).eq("id", sectionId).eq("lease_owner", owner).eq("status", "pending").select("id");
       if (error) fail("Could not save a drafted section", error);
+      return Array.isArray(data) && data.length > 0;
     },
-    async release(sectionId) {
-      const { error } = await db.from("draft_sections").update({ lease_owner: null, lease_expires_at: null }).eq("id", sectionId);
+    async release(sectionId, owner) {
+      const { error } = await db.from("draft_sections").update({ lease_owner: null, lease_expires_at: null }).eq("id", sectionId).eq("lease_owner", owner);
       if (error) fail("Could not release a section", error);
     }
   };
@@ -4258,7 +4271,8 @@ async function readJobManifest(db, jobId) {
   const manifest = data?.["manifest"];
   if (!manifest || typeof manifest !== "object") return null;
   const value = manifest;
-  if (!Array.isArray(value.plan) || typeof value.prompt !== "string") return null;
+  if (!Array.isArray(value.plan) || typeof value.prompt !== "string" || typeof value.system !== "string")
+    return null;
   return value;
 }
 
@@ -4297,7 +4311,12 @@ async function generateSection(system, prompt) {
     });
     if (response.ok) {
       const payload = await response.json();
-      const text2 = payload.choices?.[0]?.message?.content;
+      const choice = payload.choices?.[0];
+      const text2 = choice?.message?.content;
+      if (choice?.finish_reason === "length") {
+        lastError = "The AI response was cut off before the section finished.";
+        continue;
+      }
       if (typeof text2 === "string" && text2.trim()) return { text: text2.trim(), model };
       lastError = "The AI provider returned an empty response.";
       continue;
@@ -4343,7 +4362,8 @@ Deno.serve(async (request) => {
         return { content: parseSectionBody(output.text, planned), model: output.model };
       }
     });
-    if (result.status === "complete") await markJobComplete(client, jobId);
+    if (result.status === "complete")
+      await markJobComplete(client, jobId);
     return json(200, {
       jobId,
       status: result.status,

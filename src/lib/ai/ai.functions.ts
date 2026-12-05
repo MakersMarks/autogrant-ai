@@ -3,7 +3,7 @@ import { tool } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateCopilotWithTools, generateWithGemini } from "./ai.server";
 import { draftDocumentThroughLedger } from "@/lib/drafting/resumable-document";
-import { draftJobKey, planSections } from "@/lib/drafting/section-plan";
+import { assembleNarrative, draftJobKey, planSections } from "@/lib/drafting/section-plan";
 import type { LedgerDatabase } from "@/lib/drafting/supabase-ledger";
 import { AUTOGRANT_PROJECT_MEMORY } from "./project-memory";
 import { sectorName } from "@/lib/grants";
@@ -2043,6 +2043,12 @@ const documentRequestSchema = grantSchema.extend({
     .optional(),
   /** Deterministic budget worksheet narrative, so the AI can defend every line. */
   budgetJustificationText: z.string().max(30_000).optional(),
+  /**
+   * Applicant statements from the adaptive intake quiz (ownership, veteran
+   * status, work authorization, evidence on hand). They describe the applicant,
+   * never the funder, and the prompt treats them as self-reported facts.
+   */
+  selfReportedFacts: z.array(z.string().max(300)).max(40).optional(),
 });
 
 export const generateGrantDocument = createServerFn({ method: "POST" })
@@ -2054,12 +2060,14 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
       type,
       applicationId,
       budgetJustificationText,
+      selfReportedFacts,
       requiredSections: requestedSections,
       ...grant
     } = data;
     const grantContext = {
       ...grant,
       ...(budgetJustificationText ? { budgetJustificationText } : {}),
+      ...(selfReportedFacts?.length ? { selfReportedFacts } : {}),
     };
     const requirementTypes: string[] = [type];
     if (type === "institutional") requirementTypes.push("project_narrative");
@@ -2158,7 +2166,7 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
           await generateWithGemini(request.system, request.prompt),
           requiredSections,
         );
-    const narrative = sections.map((s, i) => `## ${i + 1}. ${s.title}\n\n${s.body}`).join("\n\n");
+    const narrative = assembleNarrative(sections);
     const path = `${context.userId}/${type}-${crypto.randomUUID()}.txt`;
     const bytes = new TextEncoder().encode(narrative);
     const { error: uploadError } = await context.supabase.storage

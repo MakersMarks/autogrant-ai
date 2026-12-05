@@ -1,4 +1,3 @@
-import type { DocumentType } from "@/lib/ai/proposal-policy";
 import type { DraftLedgerStore, LedgerSection } from "./job-ledger";
 import type { DraftManifest, PlannedSection } from "./section-plan";
 
@@ -84,8 +83,11 @@ export function createSupabaseLedger(db: LedgerDatabase): DraftLedgerStore {
       return Array.isArray(data) && data.length > 0;
     },
 
-    async save(sectionId, content, model) {
-      const { error } = await db
+    async save(sectionId, content, model, owner) {
+      // The lease is a promise, not a guess: only the writer that still holds it
+      // may finish the row. A run that outlived its lease gets zero rows back and
+      // discards its answer instead of overwriting the newer one.
+      const { data, error } = await db
         .from("draft_sections")
         .update({
           content,
@@ -94,15 +96,20 @@ export function createSupabaseLedger(db: LedgerDatabase): DraftLedgerStore {
           lease_owner: null,
           lease_expires_at: null,
         })
-        .eq("id", sectionId);
+        .eq("id", sectionId)
+        .eq("lease_owner", owner)
+        .eq("status", "pending")
+        .select("id");
       if (error) fail("Could not save a drafted section", error);
+      return Array.isArray(data) && data.length > 0;
     },
 
-    async release(sectionId) {
+    async release(sectionId, owner) {
       const { error } = await db
         .from("draft_sections")
         .update({ lease_owner: null, lease_expires_at: null })
-        .eq("id", sectionId);
+        .eq("id", sectionId)
+        .eq("lease_owner", owner);
       if (error) fail("Could not release a section", error);
     },
   };
@@ -207,13 +214,11 @@ export async function readJobManifest(
   const manifest = data?.["manifest"];
   if (!manifest || typeof manifest !== "object") return null;
   const value = manifest as Partial<DraftManifest>;
-  if (!Array.isArray(value.plan) || typeof value.prompt !== "string") return null;
+  if (
+    !Array.isArray(value.plan) ||
+    typeof value.prompt !== "string" ||
+    typeof value.system !== "string"
+  )
+    return null;
   return value as DraftManifest;
-}
-
-export function documentJobProgram(input: {
-  grant: Record<string, unknown>;
-  documentType: DocumentType;
-}): Record<string, unknown> {
-  return { ...input.grant, documentType: input.documentType };
 }

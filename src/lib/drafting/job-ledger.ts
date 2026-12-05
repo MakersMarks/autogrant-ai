@@ -1,5 +1,3 @@
-import type { PlannedSection } from "./section-plan";
-
 /**
  * The bank. Both runtimes (Supabase Edge Function, Deno Deploy) read and write
  * these rows and nothing else, so a handoff needs no protocol: the second
@@ -57,9 +55,14 @@ export interface DraftLedgerStore {
   list(jobId: string): Promise<LedgerSection[]>;
   /** Must be atomic at the row level: true only for the caller that won the row. */
   tryClaim(sectionId: string, owner: string, leaseMs: number): Promise<boolean>;
-  save(sectionId: string, content: string, model: string): Promise<void>;
+  /**
+   * Conditional on still holding the lease. False means a lease expired while
+   * this writer was thinking and another runtime finished the section first, so
+   * this content must be thrown away rather than written over theirs.
+   */
+  save(sectionId: string, content: string, model: string, owner: string): Promise<boolean>;
   /** Give the row back after a failure so the next attempt can take it. */
-  release(sectionId: string): Promise<void>;
+  release(sectionId: string, owner: string): Promise<void>;
 }
 
 export type DraftRunResult = {
@@ -102,10 +105,12 @@ export async function runDraftJob(
     if (!claimed) continue;
     try {
       const result = await options.generate(candidate, completedBodies(sections));
-      await store.save(candidate.id, result.content, result.model);
-      drafted += 1;
+      // Losing the row is not an error: the other runtime owns it now, and its
+      // version wins. Counting it would double-report the work.
+      const saved = await store.save(candidate.id, result.content, result.model, options.owner);
+      if (saved) drafted += 1;
     } catch (error) {
-      await store.release(candidate.id);
+      await store.release(candidate.id, options.owner);
       throw error;
     }
   }
@@ -116,17 +121,4 @@ export async function runDraftJob(
     sections,
     drafted,
   };
-}
-
-/** Sections claimed but never finished eventually free themselves; report who holds what. */
-export function activeLeases(sections: LedgerSection[], nowMs: number) {
-  return sections
-    .filter((section) => leaseIsLive(section, nowMs))
-    .map((section) => ({ idx: section.idx, owner: section.leaseOwner }));
-}
-
-export function planFromSections(sections: LedgerSection[]): PlannedSection[] {
-  return [...sections]
-    .sort((a, b) => a.idx - b.idx)
-    .map((section) => ({ idx: section.idx, title: section.heading }));
 }

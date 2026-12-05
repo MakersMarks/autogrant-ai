@@ -63,6 +63,9 @@ describe("Priority 5 onboarding qualifier", () => {
     for (let i = 0; i < 3; i += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     }
+    // The adaptive intake is skipped here; it is covered by the quiz tests.
+    fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Use my current location" }));
 
     await screen.findByText(/Found Jefferson County, Iowa/);
@@ -75,6 +78,9 @@ describe("Priority 5 onboarding qualifier", () => {
     for (let i = 0; i < 3; i += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     }
+    // The adaptive intake is skipped here; it is covered by the quiz tests.
+    fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(screen.getByLabelText("City")).toHaveValue("Nashville");
     fireEvent.change(screen.getByLabelText("US State"), { target: { value: "IA" } });
@@ -104,6 +110,9 @@ describe("Priority 5 onboarding qualifier", () => {
     for (let i = 0; i < 3; i += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     }
+    // The adaptive intake is skipped here; it is covered by the quiz tests.
+    fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     await screen.findByText(/Filled in Davenport, Iowa/);
     expect(screen.getByLabelText("City")).toHaveValue("Davenport");
@@ -124,24 +133,27 @@ describe("Priority 5 onboarding qualifier", () => {
     expect(reverseGeocodeDevice).not.toHaveBeenCalled();
   });
 
-  it("renders all six sliding cards and clearly notes the unsaved card", () => {
+  it("opens the adaptive intake before the sliding cards and can be skipped", () => {
     render(<Onboarding initial={initial} onComplete={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(screen.getByText("Card 1 of 6")).toBeInTheDocument();
-    // Matching depends on where the business is, so location opens the cards and
-    // self-identification is the optional last one.
+    expect(
+      screen.getByRole("heading", { name: "A few questions that change your matches" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // The demographics card is gone: the adaptive intake asks the 51% ownership
+    // question once instead of asking about every group.
+    expect(screen.getByText("Card 1 of 5")).toBeInTheDocument();
     expect(screen.getByText("Location & Geography")).toBeInTheDocument();
     for (let i = 0; i < 4; i += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
     }
     expect(screen.getByText("Unique Identifiers")).toBeInTheDocument();
     expect(screen.getByText(/Not saved: the current profile schema/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByText("Demographics & Heritage")).toBeInTheDocument();
-    expect(screen.getByText(/Optional, and the last card/)).toBeInTheDocument();
   }, 15_000);
 
   it("offers legal entity types on step 1, not lifecycle stages", () => {
@@ -162,7 +174,11 @@ describe("Priority 5 onboarding qualifier", () => {
   it("requires a business stage and a capital need before saving the profile", async () => {
     const onComplete = vi.fn();
     render(<Onboarding initial={initial} onComplete={onComplete} />);
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
+    for (let i = 0; i < 2; i += 1) {
       fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
     }
     fireEvent.click(screen.getByRole("button", { name: "Launch Web Platform" }));
@@ -179,7 +195,11 @@ describe("Priority 5 onboarding qualifier", () => {
         onComplete={onComplete}
       />,
     );
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
+    for (let i = 0; i < 2; i += 1) {
       fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
     }
     fireEvent.click(screen.getByRole("button", { name: "Launch Web Platform" }));
@@ -193,7 +213,11 @@ describe("Priority 5 onboarding qualifier", () => {
     render(
       <Onboarding initial={{ ...initial, ...answeredStageAndNeed }} onComplete={onComplete} />,
     );
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
+    for (let i = 0; i < 2; i += 1) {
       fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
     }
     fireEvent.click(screen.getByRole("button", { name: "Launch Web Platform" }));

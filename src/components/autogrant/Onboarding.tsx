@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import { sectorName } from "@/lib/grants";
 import {
   CAPITAL_CHOICES,
-  DEMOGRAPHIC_CHOICES,
   ENTITY_CHOICES,
   GEOGRAPHY_CHOICES,
   SECTOR_CHOICES,
@@ -14,6 +13,10 @@ import {
   type Choice,
 } from "@/lib/intake-choices";
 import { useLocationFields } from "@/lib/location/use-location-fields";
+import { QuizStep } from "@/components/autogrant/QuizStep";
+import { deriveQuizOutcome } from "@/lib/quiz/derive";
+import { loadQuizAnswers, saveQuizAnswers, saveQuizNotes } from "@/lib/quiz/storage";
+import type { QuizAnswers } from "@/lib/quiz/types";
 
 export type ProfileInput = {
   project_name?: string;
@@ -88,6 +91,46 @@ export function Onboarding({
   const [saveError, setSaveError] = useState("");
   const [qualifierCard, setQualifierCard] = useState(0);
   const [uniqueSelections, setUniqueSelections] = useState<string[]>([]);
+  const [quizAnswers, setQuizAnswers] = useState<QuizAnswers>(() => loadQuizAnswers());
+
+  // The quiz is the only demographic intake: it asks the 51% ownership question
+  // once and branches from there, then hands matching tags, profile fill-ins and
+  // self-reported facts to the rest of the app. Nothing answered earlier in the
+  // wizard is overwritten.
+  const applyQuiz = (next: QuizAnswers) => {
+    setQuizAnswers(next);
+    saveQuizAnswers(next);
+    const outcome = deriveQuizOutcome(next);
+    saveQuizNotes(outcome.documentNotes);
+    setP((current) => {
+      const patch = outcome.profilePatch;
+      return {
+        ...current,
+        demographics: [...new Set([...current.demographics, ...outcome.demographics])],
+        project_name: current.project_name?.trim()
+          ? current.project_name
+          : (patch.project_name ?? current.project_name ?? ""),
+        industry: current.industry?.trim()
+          ? current.industry
+          : (patch.industry ?? current.industry ?? ""),
+        lifecycle_stage: current.lifecycle_stage?.trim()
+          ? current.lifecycle_stage
+          : (patch.lifecycle_stage ?? current.lifecycle_stage ?? ""),
+        funding_goal: current.funding_goal?.trim()
+          ? current.funding_goal
+          : (patch.funding_goal ?? current.funding_goal ?? ""),
+        funding_purpose: current.funding_purpose?.trim()
+          ? current.funding_purpose
+          : (patch.funding_purpose ?? current.funding_purpose ?? ""),
+        entity_type: current.entity_type?.trim()
+          ? current.entity_type
+          : (patch.entity_type ?? current.entity_type ?? ""),
+        location: current.location?.trim()
+          ? current.location
+          : (patch.location ?? current.location ?? ""),
+      };
+    });
+  };
 
   // Runs once, automatically, when the wizard opened without a location. A
   // saved city/state is never replaced by the device's location.
@@ -307,31 +350,13 @@ export function Onboarding({
         </div>
       ),
     },
-    {
-      // Optional self-identification comes last: it never blocks a required answer.
-      title: "Demographics & Heritage",
-      subtitle:
-        "Optional, and the last card. These unlock programs that fund specific founders; press Continue if none apply.",
-      content: (
-        <div className="space-y-2">
-          {DEMOGRAPHIC_CHOICES.map((choice) => (
-            <ChoiceRow
-              key={choice.value}
-              choice={choice}
-              active={isChoiceTagged(p.demographics, choice.value)}
-              onSelect={() => toggleTag(choice.value)}
-            />
-          ))}
-        </div>
-      ),
-    },
   ];
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6 bg-background">
       <div className="bg-card border border-border p-8 rounded-2xl max-w-lg w-full space-y-6 shadow-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground border-b border-border pb-3">
-          <span className="font-bold text-primary uppercase tracking-wider">Step {step} of 5</span>
+          <span className="font-bold text-primary uppercase tracking-wider">Step {step} of 6</span>
           <div className="flex items-center gap-2">
             <span>Setup Wizard</span>
             {onRequestSupport && (
@@ -406,20 +431,23 @@ export function Onboarding({
             </label>
           </div>
         )}
-        {step === 4 && (
+        {step === 4 && <QuizStep answers={quizAnswers} onChange={applyQuiz} />}
+        {step === 5 && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-display font-bold">
                 {qualifierCards[qualifierCard]!.title}
               </h2>
-              <span className="text-xs text-muted-foreground">Card {qualifierCard + 1} of 6</span>
+              <span className="text-xs text-muted-foreground">
+                Card {qualifierCard + 1} of {qualifierCards.length}
+              </span>
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground">
               {qualifierCards[qualifierCard]!.subtitle}
             </p>
             <div
               role="group"
-              aria-label={`Qualifier card ${qualifierCard + 1} of 6: ${qualifierCards[qualifierCard]!.title}`}
+              aria-label={`Qualifier card ${qualifierCard + 1} of ${qualifierCards.length}: ${qualifierCards[qualifierCard]!.title}`}
               className="max-h-[420px] overflow-y-auto pr-1"
             >
               {qualifierCards[qualifierCard]!.content}
@@ -435,7 +463,7 @@ export function Onboarding({
               </button>
               <button
                 type="button"
-                disabled={qualifierCard === 5}
+                disabled={qualifierCard >= qualifierCards.length - 1}
                 onClick={() => setQualifierCard((i) => i + 1)}
                 className="flex-1 px-4 py-2 rounded-lg border border-primary text-primary disabled:opacity-40"
               >
@@ -444,7 +472,7 @@ export function Onboarding({
             </div>
           </div>
         )}
-        {step === 5 && (
+        {step === 6 && (
           <div className="space-y-3">
             <h2 className="text-xl font-display font-bold">Profile Setup Complete</h2>
             <div className="p-4 rounded-xl bg-background border border-border text-xs space-y-2">
@@ -495,7 +523,7 @@ export function Onboarding({
           <button
             disabled={saving}
             onClick={async () => {
-              if (step < 5) return setStep(step + 1);
+              if (step < 6) return setStep(step + 1);
               // Without these two the dashboard cannot leave its empty state and
               // grant scoring refuses to run, so the wizard must not certify a
               // profile that is missing them.
@@ -527,7 +555,7 @@ export function Onboarding({
             }}
             className="flex-1 py-3 bg-primary text-primary-foreground font-bold rounded-xl text-xs uppercase disabled:opacity-50"
           >
-            {step === 5 ? (saving ? "Saving…" : "Launch Web Platform") : "Continue"}
+            {step === 6 ? (saving ? "Saving…" : "Launch Web Platform") : "Continue"}
           </button>
         </div>
       </div>

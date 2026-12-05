@@ -116,6 +116,13 @@ describe("section parsing", () => {
     ).toThrow(/empty section/i);
   });
 
+  it("rejects prose headed as a different section instead of mislabelling it", () => {
+    const planned = planSections("letter_of_inquiry")[0]!;
+    expect(() =>
+      parseSectionBody("## Funding Request & Next Step\n\nWe ask for $25,000.", planned),
+    ).toThrow(/different section/i);
+  });
+
   it("enforces a section word limit", () => {
     const planned = planSections("portal_answers")[0]!;
     const body = parseSectionBody(`${"word ".repeat(200)}`, planned);
@@ -192,19 +199,25 @@ describe("job runner", () => {
         events.push(`claim:${row.idx}`);
         return true;
       },
-      async save(sectionId, content, model) {
+      async save(sectionId, content, model, owner) {
         const row = state.find((item) => item.id === sectionId);
         if (!row) throw new Error("missing row");
+        // Mirrors the conditional UPDATE: only the current lease holder may finish.
+        if (row.status !== "pending" || row.leaseOwner !== owner) {
+          events.push(`lost:${row.idx}`);
+          return false;
+        }
         row.content = content;
         row.status = "complete";
         row.leaseOwner = null;
         row.leaseExpiresAt = null;
         row.model = model;
         events.push(`save:${row.idx}`);
+        return true;
       },
-      async release(sectionId) {
+      async release(sectionId, owner) {
         const row = state.find((item) => item.id === sectionId);
-        if (row) {
+        if (row && row.leaseOwner === owner) {
           row.leaseOwner = null;
           row.leaseExpiresAt = null;
         }
@@ -295,6 +308,35 @@ describe("job runner", () => {
     // the first runtime is holding.
     expect(seen).toEqual([1, 2, 3]);
     expect(result.drafted).toBe(3);
+    expect(result.status).toBe("waiting");
+  });
+
+  it("only the writer holding the lease can finish a section", async () => {
+    // The first writer's lease lapsed, so its late answer must be thrown away
+    // rather than written over the runtime that took the section from it.
+    const { store, events } = fakeStore([section({ idx: 0 })]);
+    await store.tryClaim("s-0", "edge", DEFAULT_LEASE_MS);
+    await expect(store.save("s-0", "Stale paragraph", "free-model", "stale-writer")).resolves.toBe(
+      false,
+    );
+    await expect(store.save("s-0", "Winner paragraph", "free-model", "edge")).resolves.toBe(true);
+    expect(events).toContain("lost:0");
+  });
+
+  it("does not count a section another runtime completed first", async () => {
+    const store: DraftLedgerStore = {
+      list: async () => [section({ idx: 0 })],
+      tryClaim: async () => true,
+      save: async () => false,
+      release: async () => undefined,
+    };
+    const result = await runDraftJob(store, {
+      jobId: "job-1",
+      owner: "edge",
+      maxSections: 3,
+      generate: async () => ({ content: "Losing paragraph", model: "free-model" }),
+    });
+    expect(result.drafted).toBe(0);
     expect(result.status).toBe("waiting");
   });
 

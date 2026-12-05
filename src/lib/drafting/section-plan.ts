@@ -102,13 +102,36 @@ Do not write any other section, do not repeat the outline, and do not add a prea
   };
 }
 
+function normalizeHeading(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/^\s*\d+[.)]\s*/u, "")
+    .replace(/[^a-z0-9]+/gu, " ")
+    .trim();
+}
+
 /**
  * Models sometimes echo the heading, sometimes not, and sometimes number it.
- * Accept all three rather than failing a section that is otherwise fine.
+ * Accept the body alone, but reject a heading that names a different section:
+ * storing another section's prose under this heading would silently corrupt the
+ * document, and the section is cheap to regenerate.
  */
 export function parseSectionBody(text: string, section: PlannedSection): string {
   const trimmed = text.trim();
   const parts = trimmed.split(/^##\s+(.+)$/gm);
+  const heading = parts.length >= 3 ? normalizeHeading(parts[1] ?? "") : "";
+  if (heading) {
+    const expected = normalizeHeading(section.title);
+    const matches =
+      heading === expected ||
+      heading.includes(expected) ||
+      expected.includes(heading) ||
+      (expected.length >= 20 && heading.startsWith(expected.slice(0, 20)));
+    if (!matches)
+      throw new Error(
+        `The AI wrote a different section ("${(parts[1] ?? "").trim()}") than the one requested. Nothing was saved from it.`,
+      );
+  }
   const body = parts.length >= 3 ? (parts[2] ?? "").trim() : trimmed;
   if (!body) throw new Error("The AI returned an empty section. Nothing was saved.");
   const clean = toCleanText(body);
@@ -120,8 +143,4 @@ export function assembleNarrative(sections: Array<{ title: string; body: string 
   return sections
     .map((section, i) => `## ${i + 1}. ${section.title}\n\n${section.body}`)
     .join("\n\n");
-}
-
-export function sortByPlan<T extends { idx: number }>(sections: T[]): T[] {
-  return [...sections].sort((a, b) => a.idx - b.idx);
 }

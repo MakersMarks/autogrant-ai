@@ -67,9 +67,17 @@ async function generateSection(system: string, prompt: string) {
     });
     if (response.ok) {
       const payload = (await response.json()) as {
-        choices?: Array<{ message?: { content?: unknown } }>;
+        choices?: Array<{ message?: { content?: unknown }; finish_reason?: unknown }>;
       };
-      const text = payload.choices?.[0]?.message?.content;
+      const choice = payload.choices?.[0];
+      const text = choice?.message?.content;
+      // A length-capped section is incomplete prose. Saving it as complete would
+      // put a cut-off paragraph in the application with no retry, so fail it and
+      // let another runtime (or the same one, later) write it whole.
+      if (choice?.finish_reason === "length") {
+        lastError = "The AI response was cut off before the section finished.";
+        continue;
+      }
       if (typeof text === "string" && text.trim()) return { text: text.trim(), model };
       lastError = "The AI provider returned an empty response.";
       continue;
@@ -125,7 +133,8 @@ Deno.serve(async (request) => {
         return { content: parseSectionBody(output.text, planned), model: output.model };
       },
     });
-    if (result.status === "complete") await markJobComplete(client as unknown as LedgerDatabase, jobId);
+    if (result.status === "complete")
+      await markJobComplete(client as unknown as LedgerDatabase, jobId);
     return json(200, {
       jobId,
       status: result.status,
