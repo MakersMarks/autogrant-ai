@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchSiteGrantRows, siteGrantsQuery, todayIso } from "@/lib/grants/site-grants-query";
+import {
+  fetchSiteGrantRows,
+  siteGrantEntityType,
+  siteGrantsQuery,
+  todayIso,
+} from "@/lib/grants/site-grants-query";
 import {
   searchLiveGrants,
   searchSbirSolicitations,
@@ -238,7 +243,13 @@ export function LiveGrantsFeed({
     // memory, but over a page instead of the whole directory.
     void fetchSiteGrantRows<SiteGrantRow>(
       (plan) => siteGrantsQuery<SiteGrantRow>(siteGrantsClient, plan),
-      { state: registryStateCode, today: todayIso() },
+      {
+        state: registryStateCode,
+        today: todayIso(),
+        ...(siteGrantEntityType(profile?.entityType)
+          ? { entity: siteGrantEntityType(profile?.entityType)! }
+          : {}),
+      },
     )
       .then(({ rows, truncated }) => {
         if (!active) return;
@@ -990,7 +1001,7 @@ export function LiveGrantsFeed({
       {loading ? (
         <p className="text-xs text-slate-400">Loading live grant sources…</p>
       ) : (
-        <div className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
+        <div className="flex flex-col gap-3 max-h-[560px] overflow-y-auto pr-1">
           {!error &&
             suppressedIds.size > 0 &&
             allEligibleGrants.length === 0 &&
@@ -1010,7 +1021,7 @@ export function LiveGrantsFeed({
             </p>
           )}
           {signedIn && fittingDirectories.length > 0 && (
-            <section className="space-y-2 rounded-lg border border-slate-700 bg-slate-950 p-3">
+            <section className="order-last space-y-2 rounded-lg border border-slate-700 bg-slate-950 p-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-200">
                   Program directories ({fittingDirectories.length})
@@ -1101,16 +1112,18 @@ export function LiveGrantsFeed({
                             Official program page
                           </a>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            trackLovableEvent("grant_proposal_started");
-                            onDraft(grant);
-                          }}
-                          className="text-emerald-300 underline underline-offset-2"
-                        >
-                          Start proposal
-                        </button>
+                        {grant.status !== "archived" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              trackLovableEvent("grant_proposal_started");
+                              onDraft(grant);
+                            }}
+                            className="text-emerald-300 underline underline-offset-2"
+                          >
+                            Prepare draft
+                          </button>
+                        )}
                         <a
                           href={createGrantIssueUrl({
                             id: grant.id,

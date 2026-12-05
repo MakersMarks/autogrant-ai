@@ -436,7 +436,9 @@ describe("Live grants feed effects", () => {
     expect(
       screen.getByText(/Between cycles — draft now, then confirm the next deadline/),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start proposal" })).toBeEnabled();
+    // A between-cycle program opens the studio to prepare, not to apply.
+    expect(screen.getByRole("button", { name: "Prepare draft" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Start proposal" })).not.toBeInTheDocument();
   });
 
   it("shows exact fixed awards and in-app requirements on an open catalog card", async () => {

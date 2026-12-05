@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   PAGE_SIZE,
   buildSiteGrantPlan,
+  entityOrFilter,
+  siteGrantEntityType,
   fetchSiteGrantRows,
   openNowOrFilter,
   stateOrFilter,
@@ -93,5 +95,25 @@ describe("site_grants SQL prefilter", () => {
     );
     expect(paged.rows).toHaveLength(PAGE_SIZE + 7);
     expect(paged.truncated).toBe(false);
+  });
+});
+
+describe("entity prefilter", () => {
+  it("keeps a for-profit applicant out of nonprofit-only federal listings", () => {
+    expect(entityOrFilter("for_profit")).toBe(
+      "eligible_entity_types.cs.{for_profit},eligible_entity_types.is.null",
+    );
+    const plan = buildSiteGrantPlan({ state: "IA", entity: "for_profit" });
+    expect(plan.predicates).toContainEqual({
+      op: "or",
+      value: "eligible_entity_types.cs.{for_profit},eligible_entity_types.is.null",
+    });
+  });
+
+  it("maps the profile's legal shape without treating a sole proprietor as a nonprofit", () => {
+    expect(siteGrantEntityType("Sole Proprietor / Creator")).toBe("for_profit");
+    expect(siteGrantEntityType("LLC / Corporation")).toBe("for_profit");
+    expect(siteGrantEntityType("501(c)(3) Nonprofit")).toBe("nonprofit");
+    expect(siteGrantEntityType("")).toBeNull();
   });
 });

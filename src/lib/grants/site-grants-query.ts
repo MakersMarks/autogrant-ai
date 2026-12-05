@@ -24,6 +24,8 @@ export type SiteGrantFilter = {
   today?: string;
   limit?: number;
   offset?: number;
+  /** Applicant legal shape; research-only listings are people it cannot be. */
+  entity?: "for_profit" | "nonprofit";
 };
 
 export type SiteGrantQueryPlan = {
@@ -53,6 +55,23 @@ export function stateOrFilter(state: string | undefined): string | null {
   return code ? `eligible_states.cs.{${code}},eligible_states.eq.{},eligible_states.is.null` : null;
 }
 
+/**
+ * Federal listings carry their applicant types. A program open only to
+ * nonprofits is not an option for a for-profit founder, and the daily extract is
+ * full of research grants that would otherwise fill the first pages.
+ */
+export function entityOrFilter(entity: SiteGrantFilter["entity"]): string | null {
+  return entity ? `eligible_entity_types.cs.{${entity}},eligible_entity_types.is.null` : null;
+}
+
+/** Which stored applicant type a profile's legal shape maps to. */
+export function siteGrantEntityType(
+  entityType: string | null | undefined,
+): "for_profit" | "nonprofit" | null {
+  if (!entityType || !entityType.trim()) return null;
+  return /non-?profit|501|charit|foundation/i.test(entityType) ? "nonprofit" : "for_profit";
+}
+
 /** Rolling and undated programs stay; dated ones must not have already closed. */
 export function openNowOrFilter(today: string): string | null {
   return /^\d{4}-\d{2}-\d{2}$/u.test(today)
@@ -69,6 +88,9 @@ export function buildSiteGrantPlan(filter: SiteGrantFilter = {}): SiteGrantQuery
   const limit = Math.min(Math.max(filter.limit ?? PAGE_SIZE, 1), 1000);
   const offset = Math.max(filter.offset ?? 0, 0);
   const predicates: SiteGrantQueryPlan["predicates"] = [];
+
+  const entityFilter = entityOrFilter(filter.entity);
+  if (entityFilter) predicates.push({ op: "or", value: entityFilter });
 
   const stateFilter = stateOrFilter(filter.state);
   if (stateFilter) predicates.push({ op: "or", value: stateFilter });

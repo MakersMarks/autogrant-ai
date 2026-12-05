@@ -8,7 +8,12 @@ import {
 } from "@/data/yesNoQuestionBank";
 import { getMultiPoolRegistry } from "@/lib/grants-gov/grants.functions";
 import { isNonDilutiveGrant } from "@/lib/grants/feed-policy";
-import { fetchSiteGrantRows, siteGrantsQuery, todayIso } from "@/lib/grants/site-grants-query";
+import {
+  fetchSiteGrantRows,
+  siteGrantEntityType,
+  siteGrantsQuery,
+  todayIso,
+} from "@/lib/grants/site-grants-query";
 
 /**
  * Only the columns the count reads. The optional repayment, stage and
@@ -167,7 +172,12 @@ async function loadMatchCount(
     // the count does not download every state's directory to score in memory.
     fetchSiteGrantRows<SiteGrantRowLoose>(
       (plan) => siteGrantsQuery<SiteGrantRowLoose>(customTables, plan),
-      { state, today: todayIso(), limit: 1000 },
+      {
+        state,
+        today: todayIso(),
+        limit: 1000,
+        ...(siteGrantEntityType(entityType) ? { entity: siteGrantEntityType(entityType)! } : {}),
+      },
       1000,
     ),
     getMultiPoolRegistry({ data: { state, location, lifecycleStage } }),
