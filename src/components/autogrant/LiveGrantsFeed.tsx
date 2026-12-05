@@ -35,7 +35,7 @@ import {
   isNonDilutiveListing,
   isProgramDirectoryGrant,
 } from "@/lib/grants/feed-policy";
-import { filterProgramDirectories } from "@/lib/grants/directory-filter";
+import { filterProgramDirectories, partitionDirectoriesByFit } from "@/lib/grants/directory-filter";
 import { mapSiteGrantsForFeed, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 import { stateFundingPortals } from "@/lib/grants/sources/state-portals";
 import { sbirToUnifiedGrant, shouldSearchSbirSolicitations } from "@/lib/grants-gov/sbir";
@@ -518,6 +518,13 @@ export function LiveGrantsFeed({
       .filter((grant) => !savedOnly || savedIds.has(grant.id)),
     { query: keyword, tier: tierFilter },
   );
+  // The scorer already knows why a program cannot qualify (no prior federal
+  // award, a demographic restriction, a closed or wrong-state program). The
+  // directory list used to ignore it and offer every program anyway.
+  const { fitting: fittingDirectories, excluded: excludedDirectories } = partitionDirectoriesByFit(
+    programDirectories,
+    (id) => scoreById.get(id),
+  );
   const lastChanceCount = grants.filter(
     (g) => isLastChance(g.daysLeft) && !suppressedIds.has(g.id),
   ).length;
@@ -981,7 +988,8 @@ export function LiveGrantsFeed({
             suppressedIds.size > 0 &&
             allEligibleGrants.length === 0 &&
             closestMatches.length === 0 &&
-            programDirectories.length === 0 && (
+            fittingDirectories.length === 0 &&
+            excludedDirectories.length === 0 && (
               <p className="text-xs text-slate-400">
                 {manualHidden.length > 0
                   ? "Every current match is hidden. Restore one above to see it again."
@@ -994,11 +1002,11 @@ export function LiveGrantsFeed({
               “Showing saved only” above to see every match again.
             </p>
           )}
-          {signedIn && programDirectories.length > 0 && (
+          {signedIn && fittingDirectories.length > 0 && (
             <section className="space-y-2 rounded-lg border border-slate-700 bg-slate-950 p-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-200">
-                  Program directories ({programDirectories.length})
+                  Program directories ({fittingDirectories.length})
                 </h3>
                 <p className="text-xs text-slate-400">
                   Named programs and funder directories, with the requirements listed in-app. Every
@@ -1008,7 +1016,7 @@ export function LiveGrantsFeed({
                 </p>
               </div>
               <div className="max-h-72 space-y-2 overflow-y-auto">
-                {programDirectories.map((grant) => {
+                {fittingDirectories.map((grant) => {
                   const portalUrl =
                     grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl;
                   const statusLabel =
@@ -1114,6 +1122,38 @@ export function LiveGrantsFeed({
                   );
                 })}
               </div>
+            </section>
+          )}
+          {signedIn && excludedDirectories.length > 0 && (
+            <section className="space-y-2">
+              <details className="rounded-lg border border-amber-900/60 bg-amber-950/20 p-3">
+                <summary className="cursor-pointer text-sm font-bold text-amber-200">
+                  {excludedDirectories.length} program
+                  {excludedDirectories.length === 1 ? "" : "s"} not shown as matches — the profile
+                  does not meet the stated eligibility
+                </summary>
+                <ul className="mt-2 space-y-2">
+                  {excludedDirectories.map(({ grant, reasons }) => (
+                    <li key={grant.id} className="rounded border border-slate-800 bg-slate-950 p-2">
+                      <p className="text-xs font-semibold text-slate-200">{grant.title}</p>
+                      {(reasons.length
+                        ? reasons
+                        : ["The program's stated eligibility does not match this profile."]
+                      )
+                        .slice(0, 2)
+                        .map((reason) => (
+                          <p key={reason} className="mt-1 text-[11px] text-amber-200/90">
+                            {reason}
+                          </p>
+                        ))}
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Add the missing fact to the profile or Vault and it can appear as a match
+                        again.
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </section>
           )}
           {signedIn &&

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { directoryTier, filterProgramDirectories } from "@/lib/grants/directory-filter";
+import {
+  directoryTier,
+  filterProgramDirectories,
+  partitionDirectoriesByFit,
+} from "@/lib/grants/directory-filter";
 
 const entries = [
   {
@@ -56,6 +60,40 @@ describe("program directory filter", () => {
       "Hello Alice Grants",
     ]);
     expect(filterProgramDirectories(entries, { tier: "All" })).toHaveLength(3);
+  });
+
+  it("moves programs the profile cannot qualify for into a separate group with the reason", () => {
+    const scores = new Map([
+      [
+        "iowa-sbir",
+        {
+          eligible: false,
+          hardDisqualifiers: [
+            "This program pays only after a federal SBIR/STTR Phase I award; add the federal award letter to the Vault to confirm eligibility.",
+          ],
+        },
+      ],
+      [
+        "women-only",
+        { eligible: false, hardDisqualifiers: ["Restricted to founders matching: women_owned."] },
+      ],
+      ["hello-alice", { eligible: true, hardDisqualifiers: [] }],
+    ]);
+    const { fitting, excluded } = partitionDirectoriesByFit(
+      [{ id: "hello-alice" }, { id: "iowa-sbir" }, { id: "women-only" }],
+      (id) => scores.get(id),
+    );
+
+    expect(fitting.map((entry) => entry.id)).toEqual(["hello-alice"]);
+    expect(excluded.map((entry) => entry.grant.id)).toEqual(["iowa-sbir", "women-only"]);
+    expect(excluded[0]?.reasons[0]).toMatch(/SBIR\/STTR Phase I/i);
+    expect(excluded[1]?.reasons[0]).toMatch(/women_owned/i);
+  });
+
+  it("does not hide an entry the scorer has not seen", () => {
+    const { fitting, excluded } = partitionDirectoriesByFit([{ id: "unscored" }], () => undefined);
+    expect(fitting.map((entry) => entry.id)).toEqual(["unscored"]);
+    expect(excluded).toEqual([]);
   });
 
   it("labels a directory entry by its pool tier when it has no explicit tier", () => {

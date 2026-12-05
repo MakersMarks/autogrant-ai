@@ -19,6 +19,41 @@ export function directoryTier(entry: DirectoryEntry): Exclude<DirectoryTierFilte
   return "Foundation";
 }
 
+export type DirectoryFitScore =
+  { eligible: boolean; hardDisqualifiers?: readonly string[] } | undefined;
+
+/**
+ * A directory entry the scorer says cannot qualify (no prior federal SBIR award,
+ * a demographic restriction the profile does not meet, a closed or wrong-state
+ * program) is listed separately with its reasons instead of being offered as a
+ * match. An entry the scorer has not seen stays visible: the filter must not
+ * hide a program just because the score is missing.
+ */
+export function partitionDirectoriesByFit<T extends { id: string }>(
+  entries: readonly T[],
+  scoreFor: (id: string) => DirectoryFitScore,
+): { fitting: T[]; excluded: Array<{ grant: T; reasons: string[] }> } {
+  const fitting: T[] = [];
+  const excluded: Array<{ grant: T; reasons: string[] }> = [];
+  for (const entry of entries) {
+    const score = scoreFor(entry.id);
+    // A program that is simply between cycles, or listed as a directory rather
+    // than an open application, is still worth preparing for. Only a stated
+    // eligibility fact (prior award, demographic, state, size, stage) removes it.
+    const reasons = (score?.hardDisqualifiers ?? []).filter(
+      (reason) =>
+        !/closed or inactive|currently closed/i.test(reason) &&
+        !/directory (?:listing )?only|directory-only/i.test(reason),
+    );
+    if (score && score.eligible === false && reasons.length > 0) {
+      excluded.push({ grant: entry, reasons });
+    } else {
+      fitting.push(entry);
+    }
+  }
+  return { fitting, excluded };
+}
+
 /**
  * The program-directory list used to ignore the search box and the tier tabs, so
  * typing "Hello Alice" or picking "State" changed nothing. Every word typed must
