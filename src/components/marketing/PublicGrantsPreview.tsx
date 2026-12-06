@@ -3,6 +3,7 @@ import { ArrowRight, Search, X } from "lucide-react";
 import { supabase } from "../../integrations/supabase/client";
 import {
   curatedPreviewRows,
+  decodePreviewText,
   dedupePreviewRows,
   isMicrograntAmount,
   previewScopeLabel,
@@ -27,9 +28,14 @@ const PREVIEW_COLUMNS =
 const POOL_ROWS = 80;
 
 function closeLabel(grant: PreviewGrant): string {
-  if (grant.is_rolling) return "Rolling applications";
+  // A stated date wins over a rolling flag: a crawler can set both, and the
+  // date is the more useful fact for someone deciding whether to apply.
+  if (grant.is_rolling && !grant.close_date) return "Rolling applications";
   if (!grant.close_date) return grant.deadline_text || "Rolling · check current cycle";
-  const close = new Date(`${grant.close_date}T00:00:00Z`);
+  // Live rows carry a full timestamp; curated rows carry YYYY-MM-DD.
+  const close = new Date(
+    grant.close_date.length > 10 ? grant.close_date : `${grant.close_date}T00:00:00Z`,
+  );
   if (Number.isNaN(close.getTime())) return "Rolling · check current cycle";
   const today = new Date();
   const days = Math.round(
@@ -62,6 +68,27 @@ async function readCurated(): Promise<PreviewGrant[]> {
   });
 }
 
+/**
+ * The discovery crawl stamps every web result "national", including a city
+ * façade program whose own funder is "City of Madison, WI". Until that ingest
+ * records the real scope, a named city or state in the row is treated as local
+ * rather than repeating the claim to every visitor.
+ */
+const STATE_CODES =
+  "AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC";
+const CITY_OR_STATE_HINT = new RegExp(
+  `\\b(?:city|town|village|county|borough|township) of\\b|,\\s*(?:${STATE_CODES})\\b`,
+  "i",
+);
+
+function liveScope(row: PreviewGrant): Pick<PreviewGrant, "scope_stated" | "title"> {
+  const text = `${row.title} ${row.funder_name ?? ""} ${row.funder ?? ""}`;
+  return {
+    title: decodePreviewText(row.title),
+    scope_stated: (row.states ?? []).some((code) => code !== "ALL") || !CITY_OR_STATE_HINT.test(text),
+  };
+}
+
 /** Rows that state money and a date first; then rolling programs with money. */
 async function readPool(): Promise<PreviewGrant[]> {
   const today = new Date().toISOString().slice(0, 10);
@@ -89,11 +116,11 @@ async function readPool(): Promise<PreviewGrant[]> {
   ]);
   // A page that fails costs those programs, not the preview: one slow directory
   // query must not hide the national programs that do not depend on it.
-  const rows = [
-    ...((first.data ?? []) as PreviewGrant[]).map((row) => ({ ...row, origin: "live" as const })),
-    ...((second.data ?? []) as PreviewGrant[]).map((row) => ({ ...row, origin: "live" as const })),
-    ...curated,
-  ];
+  const live: PreviewGrant[] = [
+    ...((first.data ?? []) as PreviewGrant[]),
+    ...((second.data ?? []) as PreviewGrant[]),
+  ].map((row) => ({ ...row, origin: "live" as const, ...liveScope(row) }));
+  const rows: PreviewGrant[] = [...live, ...curated];
   if (rows.length === 0 && first.error) throw new Error(first.error.message);
   return dedupePreviewRows(rows);
 }
@@ -259,7 +286,7 @@ export function PublicGrantsPreview({
                 <h3 className="text-sm font-semibold leading-snug text-slate-900">{grant.title}</h3>
                 <p className="mt-1 text-xs text-slate-500">
                   {grant.funder_name || grant.funder || "Funder listed on the record"} ·{" "}
-                  {previewScopeLabel(grant.states)}
+                  {previewScopeLabel(grant.states, grant.scope_stated !== false)}
                   {grant.origin === "curated" ? " · Curated program" : ""}
                 </p>
               </div>

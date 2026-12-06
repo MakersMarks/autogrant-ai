@@ -2,9 +2,12 @@ import type { UnifiedGrant } from "@/lib/grants";
 
 /**
  * Ranking for the public preview, which has no profile to personalise with.
- * A national program applies to every visitor, so it leads; a state-only
- * program is still shown, labelled, but never first for someone who cannot
- * apply to it. Picking a state raises that state's programs above national.
+ * A programme that states it is national applies to every visitor, so it leads;
+ * a state-only programme is still shown, labelled, but never first for someone
+ * who cannot apply to it. Picking a state raises that state's programmes above
+ * national. A record that never states a geography is not "national" — a city
+ * façade programme with no scope field is local — so it is labelled unstated and
+ * never ranked as applying to everyone.
  */
 export const PREVIEW_MICROGRANT_CEILING = 25_000;
 
@@ -12,6 +15,8 @@ export type PreviewScopeFields = {
   amount_max: number | null;
   close_date: string | null;
   states: readonly string[] | null;
+  /** False when the record never stated a geography. */
+  scope_stated?: boolean;
 };
 
 export type PreviewProgram = PreviewScopeFields & {
@@ -23,7 +28,7 @@ export type PreviewProgram = PreviewScopeFields & {
   summary_text: string | null;
   /** The funder's own wording when the row carries no machine-readable date. */
   deadline_text: string | null;
-  /** A live directory row, or a curated national program loaded on open. */
+  /** A live directory row, or a curated national programme loaded on open. */
   origin?: "live" | "curated";
 };
 
@@ -31,19 +36,25 @@ function scopedStates(states: readonly string[] | null): readonly string[] {
   return (states ?? []).filter((code) => Boolean(code) && code.toUpperCase() !== "ALL");
 }
 
-/** "National", or the state codes the program is fenced to. */
-export function previewScopeLabel(states: readonly string[] | null): string {
+/** "National", the state codes the programme is fenced to, or that it did not say. */
+export function previewScopeLabel(
+  states: readonly string[] | null,
+  scopeStated = true,
+): string {
   const scoped = scopedStates(states);
-  if (!scoped.length) return "National";
-  if (scoped.length <= 3) return `${scoped.join(", ")} only`;
-  return `${scoped.slice(0, 3).join(", ")} +${scoped.length - 3} only`;
+  if (scoped.length > 3) return `${scoped.slice(0, 3).join(", ")} +${scoped.length - 3} only`;
+  if (scoped.length > 0) return `${scoped.join(", ")} only`;
+  return scopeStated ? "National" : "Scope not stated";
 }
 
-export function previewScopeRank(states: readonly string[] | null, activeState: string): number {
-  const scoped = scopedStates(states);
+export function previewScopeRank(row: PreviewScopeFields, activeState: string): number {
+  if (row.scope_stated === false) return 0;
+  const scoped = scopedStates(row.states);
   if (!scoped.length) return 2;
   const chosen = activeState.trim().toUpperCase();
-  if (chosen && chosen !== "ALL" && chosen !== "NATIONAL" && scoped.includes(chosen)) return 3;
+  // A chosen state outranks every nationwide row, including one that states an
+  // amount and a deadline: the visitor asked for their own programs first.
+  if (chosen && chosen !== "ALL" && chosen !== "NATIONAL" && scoped.includes(chosen)) return 6;
   return 0;
 }
 
@@ -54,16 +65,25 @@ export function isMicrograntAmount(amount: number | null | undefined): boolean {
 
 export function previewWeight(row: PreviewScopeFields, activeState: string): number {
   const amount = row.amount_max ?? 0;
-  return (
-    (amount > 0 ? 2 : 0) + (row.close_date ? 1 : 0) + previewScopeRank(row.states, activeState)
-  );
+  return (amount > 0 ? 2 : 0) + (row.close_date ? 1 : 0) + previewScopeRank(row, activeState);
+}
+
+/** Registry and table text can carry HTML entities that must not reach a visitor. */
+export function decodePreviewText(value: string): string {
+  return value
+    .replace(/&#(\d{2,6});/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]{2,6});/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
 }
 
 /**
- * Curated programs for the preview: non-dilutive, not closed, and not expired.
+ * Curated programmes for the preview: non-dilutive, not closed, and not expired.
  *
- * `includeStateDirectories` adds a state's between-cycle programs (only where
- * the program is fenced to a state, so it can never lead for a visitor who
+ * `includeStateDirectories` adds a state's between-cycle programmes (only where
+ * the programme is fenced to a state, so it can never lead for a visitor who
  * cannot apply). The live crawlers cover four states; these carry the rest of
  * the country until each state has its own parser, and each row says
  * "check current cycle" instead of inventing a deadline.
@@ -89,7 +109,7 @@ export function curatedPreviewRows(
     return [
       {
         id: grant.id,
-        title: grant.title,
+        title: decodePreviewText(grant.title),
         funder_name: grant.funderName,
         funder: grant.funderName,
         amount_max: amount,
@@ -98,6 +118,7 @@ export function curatedPreviewRows(
         states,
         summary_text: grant.summaryText ?? "",
         deadline_text: grant.deadline ?? null,
+        scope_stated: grant.geographicScope !== undefined,
         origin: "curated" as const,
       },
     ];
@@ -105,7 +126,7 @@ export function curatedPreviewRows(
 }
 
 /**
- * One program can arrive twice: once from the live crawl and once from the
+ * One programme can arrive twice: once from the live crawl and once from the
  * hand-checked registry ("Iowa Manufacturing 4.0" vs "Manufacturing 4.0").
  * Same id is an exact duplicate; a state-fenced live title that contains the
  * curated one means the live row wins, because it carries the crawled date.

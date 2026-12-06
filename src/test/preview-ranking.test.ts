@@ -55,6 +55,26 @@ describe("public preview ranking", () => {
     expect(previewScopeLabel(null)).toBe("National");
     expect(previewScopeLabel(["ALL"])).toBe("National");
     expect(previewScopeLabel(["TN"])).toBe("TN only");
+    // A city program with no scope field must never be sold as national.
+    expect(previewScopeLabel(null, false)).toBe("Scope not stated");
+  });
+
+  it("never ranks an unstated scope as if it applied to everyone", () => {
+    const cityProgram = {
+      id: "city-facade",
+      title: "Facade Improvement Grant",
+      funder_name: "Baltimore Development Corporation",
+      funder: "Baltimore Development Corporation",
+      amount_max: 50_000,
+      close_date: null,
+      is_rolling: true,
+      states: [],
+      summary_text: "",
+      deadline_text: null,
+      scope_stated: false,
+    };
+    const [first] = sortPreviewRows([cityProgram, tennessee], "all");
+    expect(first?.id).toBe("tn");
   });
 
   it("counts the small-grant tier up to the ceiling only", () => {
