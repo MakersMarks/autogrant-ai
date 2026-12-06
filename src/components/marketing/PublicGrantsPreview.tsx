@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Search, X } from "lucide-react";
 import { supabase } from "../../integrations/supabase/client";
+import {
+  curatedPreviewRows,
+  isMicrograntAmount,
+  previewScopeLabel,
+  sortPreviewRows,
+  type PreviewProgram,
+} from "../../lib/grants/preview-ranking";
 
 /**
  * A visitor who will never make an account still needs to see that the
@@ -10,17 +17,7 @@ import { supabase } from "../../integrations/supabase/client";
  * own money. It carries no matching, saving or drafting: those need a profile
  * and an account, which is the whole point of the sign-in button at the bottom.
  */
-type PreviewGrant = {
-  id: string;
-  title: string;
-  funder_name: string | null;
-  funder: string | null;
-  amount_max: number | null;
-  close_date: string | null;
-  is_rolling: boolean | null;
-  states: readonly string[] | null;
-  summary_text: string | null;
-};
+type PreviewGrant = PreviewProgram;
 
 const PREVIEW_COLUMNS =
   "id,title,funder_name,funder,amount_max,close_date,is_rolling,states,summary_text";
@@ -29,7 +26,7 @@ const POOL_ROWS = 80;
 
 function closeLabel(grant: PreviewGrant): string {
   if (grant.is_rolling) return "Rolling applications";
-  if (!grant.close_date) return "Rolling · check current cycle";
+  if (!grant.close_date) return grant.deadline_text || "Rolling · check current cycle";
   const close = new Date(`${grant.close_date}T00:00:00Z`);
   if (Number.isNaN(close.getTime())) return "Rolling · check current cycle";
   const today = new Date();
@@ -47,8 +44,14 @@ function amountLabel(amount: number | null): string {
   return amount && amount > 0 ? `Up to $${amount.toLocaleString("en-US")}` : "Amount not listed";
 }
 
-function scopeLabel(states: readonly string[] | null): string {
-  return states && states.length > 0 ? states.slice(0, 3).join(", ") : "National";
+/**
+ * Curated national programs, loaded as their own chunk only when the preview
+ * opens. The live directory's future-dated rows are almost all state-fenced, so
+ * without these a visitor in another state sees somebody else's program first.
+ */
+async function readCurated(): Promise<PreviewGrant[]> {
+  const { corporateRegistry } = await import("../../lib/grants/sources/corporate-registry");
+  return curatedPreviewRows(corporateRegistry);
 }
 
 /** Rows that state money and a date first; then rolling programs with money. */
@@ -71,24 +74,24 @@ async function readPool(): Promise<PreviewGrant[]> {
     .is("close_date", null)
     .order("close_date", { ascending: true })
     .limit(30);
-  const [first, second] = await Promise.all([dated, rolling]);
-  if (first.error) throw new Error(first.error.message);
-  // A rolling page that fails costs the rolling programs, not the preview.
-  const rows = [...((first.data ?? []) as PreviewGrant[]), ...((second.data ?? []) as PreviewGrant[])];
+  const [first, second, curated] = await Promise.all([
+    dated,
+    rolling,
+    readCurated().catch(() => [] as PreviewGrant[]),
+  ]);
+  // A page that fails costs those programs, not the preview: one slow directory
+  // query must not hide the national programs that do not depend on it.
+  const rows = [
+    ...((first.data ?? []) as PreviewGrant[]).map((row) => ({ ...row, origin: "live" as const })),
+    ...((second.data ?? []) as PreviewGrant[]).map((row) => ({ ...row, origin: "live" as const })),
+    ...curated,
+  ];
+  if (rows.length === 0 && first.error) throw new Error(first.error.message);
   const seen = new Set<string>();
-  const unique = rows.filter((row) => {
+  return rows.filter((row) => {
     if (seen.has(row.id)) return false;
     seen.add(row.id);
     return true;
-  });
-  // A stated amount first, then a stated deadline: "$50,000, closes in 3 weeks"
-  // is the row that makes the directory look real to a first-time visitor.
-  const weight = (row: PreviewGrant) =>
-    (row.amount_max && row.amount_max > 0 ? 2 : 0) + (row.close_date ? 1 : 0);
-  return unique.sort((a, b) => {
-    const byWeight = weight(b) - weight(a);
-    if (byWeight !== 0) return byWeight;
-    return String(a.close_date ?? "").localeCompare(String(b.close_date ?? ""));
   });
 }
 
@@ -103,6 +106,7 @@ export function PublicGrantsPreview({
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [state, setState] = useState("all");
+  const [microOnly, setMicroOnly] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -137,8 +141,9 @@ export function PublicGrantsPreview({
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return (grants ?? []).filter((grant) => {
+    const filtered = (grants ?? []).filter((grant) => {
       const scope = grant.states ?? [];
+      if (microOnly && !isMicrograntAmount(grant.amount_max)) return false;
       if (state === "national" && scope.length > 0) return false;
       if (state !== "all" && state !== "national" && scope.length > 0 && !scope.includes(state))
         return false;
@@ -147,7 +152,8 @@ export function PublicGrantsPreview({
         .toLowerCase()
         .includes(needle);
     });
-  }, [grants, query, state]);
+    return sortPreviewRows(filtered, state);
+  }, [grants, query, state, microOnly]);
 
   const shown = visible.slice(0, 9);
 
@@ -163,9 +169,9 @@ export function PublicGrantsPreview({
           <div>
             <h2 className="font-display text-2xl font-bold text-slate-900">Live grant directory</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Open opportunities from federal, state and city sources, soonest deadline first.
-              Browsing is free — an account matches them to your business, saves them and drafts the
-              application.
+              Programs open nationwide are listed first; pick your state to put your own programs
+              first. Amounts and deadlines are the funder&apos;s own. Browsing is free — an account
+              matches them to your business, saves them and drafts the application.
             </p>
           </div>
           <button
@@ -203,6 +209,18 @@ export function PublicGrantsPreview({
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            aria-pressed={microOnly}
+            onClick={() => setMicroOnly((value) => !value)}
+            className={`rounded-lg border px-3 py-2 text-sm font-semibold transition ${
+              microOnly
+                ? "border-teal-600 bg-teal-600 text-white"
+                : "border-slate-300 bg-white text-slate-700 hover:border-teal-600"
+            }`}
+          >
+            Microgrants ≤ $25k
+          </button>
         </div>
 
         <div className="max-h-[55vh] divide-y divide-slate-100 overflow-y-auto">
@@ -224,7 +242,8 @@ export function PublicGrantsPreview({
                 <h3 className="text-sm font-semibold leading-snug text-slate-900">{grant.title}</h3>
                 <p className="mt-1 text-xs text-slate-500">
                   {grant.funder_name || grant.funder || "Funder listed on the record"} ·{" "}
-                  {scopeLabel(grant.states)}
+                  {previewScopeLabel(grant.states)}
+                  {grant.origin === "curated" ? " · Curated program" : ""}
                 </p>
               </div>
               <div className="shrink-0 text-left sm:text-right">

@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  PREVIEW_MICROGRANT_CEILING,
+  curatedPreviewRows,
+  isMicrograntAmount,
+  previewScopeLabel,
+  sortPreviewRows,
+} from "@/lib/grants/preview-ranking";
+import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
+
+const national = {
+  id: "national",
+  amount_max: 25_000,
+  close_date: "2026-12-15",
+  states: null,
+};
+const tennessee = {
+  id: "tn",
+  amount_max: 100_000,
+  close_date: "2026-12-18",
+  states: ["TN"],
+};
+
+describe("public preview ranking", () => {
+  it("leads with a national program over a bigger state-only one", () => {
+    expect(sortPreviewRows([tennessee, national], "all").map((row) => row.id)).toEqual([
+      "national",
+      "tn",
+    ]);
+  });
+
+  it("raises the visitor's own state above national once they pick it", () => {
+    expect(sortPreviewRows([national, tennessee], "TN").map((row) => row.id)).toEqual([
+      "tn",
+      "national",
+    ]);
+    expect(sortPreviewRows([national, tennessee], "IA").map((row) => row.id)).toEqual([
+      "national",
+      "tn",
+    ]);
+  });
+
+  it("keeps a stated amount ahead of a row with neither amount nor date", () => {
+    const bare = { id: "bare", amount_max: 0, close_date: null, states: null };
+    expect(sortPreviewRows([bare, tennessee], "all").map((row) => row.id)).toEqual([
+      "tn",
+      "bare",
+    ]);
+  });
+
+  it("labels the scope so a visitor knows who it applies to", () => {
+    expect(previewScopeLabel(null)).toBe("National");
+    expect(previewScopeLabel(["ALL"])).toBe("National");
+    expect(previewScopeLabel(["TN"])).toBe("TN only");
+  });
+
+  it("counts the small-grant tier up to the ceiling only", () => {
+    expect(isMicrograntAmount(1_000)).toBe(true);
+    expect(isMicrograntAmount(PREVIEW_MICROGRANT_CEILING)).toBe(true);
+    expect(isMicrograntAmount(PREVIEW_MICROGRANT_CEILING + 1)).toBe(false);
+    expect(isMicrograntAmount(null)).toBe(false);
+  });
+
+  it("supplies national programs, microgrants included, instead of only one state", () => {
+    const rows = curatedPreviewRows(corporateRegistry, "2026-12-06");
+    const nationalRows = rows.filter((row) => (row.states ?? []).length === 0);
+    expect(nationalRows.length).toBeGreaterThan(0);
+    expect(nationalRows.every((row) => (row.amount_max ?? 0) > 0)).toBe(true);
+    expect(nationalRows.some((row) => isMicrograntAmount(row.amount_max))).toBe(true);
+
+    const ordered = sortPreviewRows(
+      [
+        ...rows,
+        {
+          id: "tn-arts-partnership-support",
+          title: "Partnership Support",
+          funder_name: "Tennessee Arts Commission",
+          funder: "Tennessee Arts Commission",
+          amount_max: 100_000,
+          close_date: "2026-12-18",
+          is_rolling: false,
+          states: ["TN"],
+          summary_text: "",
+          deadline_text: null,
+        },
+      ],
+      "all",
+    );
+    expect((ordered[0]?.states ?? []).length).toBe(0);
+  });
+});
