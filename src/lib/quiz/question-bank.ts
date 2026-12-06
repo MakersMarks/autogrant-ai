@@ -1,3 +1,4 @@
+import { BUSINESS_CATEGORY_CHOICES } from "@/lib/grants/business-categories";
 import type { QuizAnswers, QuizOption, QuizQuestion, QuizSection } from "./types";
 
 /**
@@ -114,6 +115,15 @@ const drafts: Draft[] = [
   text("b_industry", "business", "What industry or sector are you in?", {
     help: "For example: commercial food service, trucking, software, agriculture.",
   }),
+  single(
+    "b_sector",
+    "business",
+    "Which of these is closest to what the business does?",
+    BUSINESS_CATEGORY_CHOICES.map((choice) => option(choice.value, choice.label)),
+    {
+      help: "The federal industry list (NAICS). It decides which industry-specific programs you see; the text answer above still counts.",
+    },
+  ),
   text("b_city", "business", "What city or town is the business based in?"),
   text("b_state", "business", "What state is it based in?", {
     help: "Use the two-letter code, such as IA or SC.",
@@ -198,6 +208,12 @@ const drafts: Draft[] = [
       option("unsure", "Not sure"),
     ],
     branch(["i_veteran"], (answers) => answers["i_veteran"] === true),
+  ),
+  boolean(
+    "i_spouse",
+    "identity",
+    "Is the owner the spouse of a service member or veteran?",
+    { help: "Military-spouse funds are separate from veteran funds and often go unused." },
   ),
   boolean(
     "i_immigrant",
@@ -350,6 +366,12 @@ const drafts: Draft[] = [
     "Does the owner identify as neurodivergent or as a person with a disability?",
   ),
   boolean("i_lgbtq", "identity", "Does the owner identify as LGBTQ+?"),
+  boolean(
+    "i_student",
+    "identity",
+    "Is the owner a student or a recent graduate?",
+    { help: "Campus and youth entrepreneurship funds are limited to students and recent graduates." },
+  ),
   single(
     "i_household_income",
     "identity",

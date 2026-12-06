@@ -6,7 +6,12 @@
  * deadlines fill the page. These terms give the same query a second, topical
  * door: ask the table for the applicant's kind of program by title and summary
  * before the row cap applies, instead of only after it.
+ *
+ * The term table comes from the twenty NAICS sectors in industry-coverage.mjs,
+ * so every sector the quiz can name has words to search for.
  */
+
+import { NAICS_SECTORS } from "../../../supabase/functions/_shared/industry-coverage.mjs";
 
 export type IndustryTopics = {
   topics: string[];
@@ -24,63 +29,11 @@ type SectorTopics = {
  * a title or synopsis ("software", "manufacturing", "nutrition"); the NAICS
  * codes are the ones those same NOFOs name when they scope a sector.
  */
-const SECTOR_TOPICS: readonly SectorTopics[] = [
-  {
-    match: /software|saas|app\b|application|tech|digital|ai\b|artificial intelligence|data|cyber|computer|information technology/i,
-    topics: ["software", "technology", "digital", "computing", "cybersecurity", "artificial intelligence"],
-    naics: ["5415", "5112", "541511", "541512", "541519"],
-  },
-  {
-    match: /food|catering|restaurant|bakery|cafe|hospitality/i,
-    topics: ["food", "restaurant", "catering", "hospitality", "nutrition"],
-    naics: ["722", "3118", "311811"],
-  },
-  {
-    match: /farm|agri|agricult|ranch|producer/i,
-    topics: ["agriculture", "farm", "rural", "producer", "food"],
-    naics: ["111", "112"],
-  },
-  {
-    match: /manufactur|fabricat|machin|weld|construction|trade/i,
-    topics: ["manufacturing", "construction", "machining", "fabrication"],
-    naics: ["31-33", "332", "333", "23"],
-  },
-  {
-    match: /health|medical|clinic|care|wellness|therap|nursing/i,
-    topics: ["health", "medical", "wellness", "care"],
-    naics: ["62"],
-  },
-  {
-    match: /transport|truck|logistic|freight|delivery|shipping/i,
-    topics: ["transportation", "logistics", "freight"],
-    naics: ["48-49"],
-  },
-  {
-    match: /retail|e-?commerce|shop|store|boutique/i,
-    topics: ["retail", "commerce", "small business"],
-    naics: ["44-45"],
-  },
-  {
-    match: /education|school|tutor|training|workforce|childcare|child care/i,
-    topics: ["education", "training", "workforce", "youth"],
-    naics: ["61", "6244"],
-  },
-  {
-    match: /art|creative|design|media|music|film|photograph/i,
-    topics: ["arts", "creative", "design", "media"],
-    naics: ["71", "54"],
-  },
-  {
-    match: /energy|climate|environment|sustain|solar|renewable/i,
-    topics: ["energy", "climate", "environment", "sustainability"],
-    naics: ["21", "22"],
-  },
-  {
-    match: /nonprofit|non-profit|501\(c\)\(3\)|charit|community|social service/i,
-    topics: ["community", "nonprofit", "social services", "youth"],
-    naics: ["624", "813"],
-  },
-];
+const SECTOR_TOPICS: readonly SectorTopics[] = NAICS_SECTORS.map((sector) => ({
+  match: new RegExp(sector.matchWords.join("|"), "i"),
+  topics: sector.topics,
+  naics: sector.naics,
+}));
 
 /** PostgREST `ilike` terms stay plain: no spaces, quotes or wildcards. */
 const SEARCHABLE_TERM = /^[a-z0-9][a-z0-9-]{2,29}$/u;

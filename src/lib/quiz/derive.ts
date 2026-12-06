@@ -1,3 +1,4 @@
+import { businessCategoryLabel } from "@/lib/grants/business-categories";
 import type { QuizAnswers } from "./types";
 
 /**
@@ -166,6 +167,11 @@ export function deriveQuizOutcome(answers: QuizAnswers): QuizOutcome {
     }
   }
 
+  if (bool(answers, "i_spouse")) {
+    tags.add("military_spouse_owned");
+    notes.push("The owner is the spouse of a service member or veteran (self-reported).");
+  }
+
   if (bool(answers, "i_immigrant")) {
     tags.add("immigrant_owned");
     const status = str(answers, "i_work_auth");
@@ -185,6 +191,10 @@ export function deriveQuizOutcome(answers: QuizAnswers): QuizOutcome {
   if (bool(answers, "i_lgbtq")) {
     tags.add("lgbtq_owned");
     notes.push("The owner identifies as LGBTQ+ (self-reported).");
+  }
+  if (bool(answers, "i_student")) {
+    tags.add("student_founder");
+    notes.push("The owner is a student or recent graduate (self-reported).");
   }
   if (bool(answers, "i_disability")) {
     tags.add("disability_owned");
@@ -458,7 +468,10 @@ export function deriveQuizOutcome(answers: QuizAnswers): QuizOutcome {
   const businessName = str(answers, "b_business_name");
   if (businessName) profilePatch.project_name = businessName;
   const industry = str(answers, "b_industry");
-  if (industry) profilePatch.industry = industry;
+  const category = businessCategoryLabel(str(answers, "b_sector"));
+  if (category) notes.push(`The business works in ${category}.`);
+  const industryText = [industry, category].filter(Boolean).join(" · ");
+  if (industryText) profilePatch.industry = industryText;
   const stageValue = STAGE_VALUES[stage];
   if (stageValue) profilePatch.lifecycle_stage = stageValue;
   const city = str(answers, "b_city");
