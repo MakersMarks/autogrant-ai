@@ -96,6 +96,18 @@ export const LOCAL_FOUNDATION_SOURCES = [
     kind: "local",
     note: "CRA façade, interior and signage grants up to $55,000 for commercial properties in the district.",
   },
+  // --- Illinois -----------------------------------------------------------
+  {
+    id: "il-woodstock-route47-business-relief",
+    funder: "City of Woodstock & McHenry County Community Foundation",
+    title: "Route 47 Business Relief Fund",
+    state: "IL",
+    city: "Woodstock",
+    url: "https://www.woodstockroute47project.org/business-relief-fund",
+    funderType: "nonprofit",
+    kind: "foundation",
+    note: "Relief grants up to $5,000 for Woodstock businesses affected by Route 47 construction.",
+  },
   // --- Kentucky -----------------------------------------------------------
   {
     id: "ky-fort-thomas-grow-grant",
