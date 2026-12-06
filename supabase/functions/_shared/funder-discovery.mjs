@@ -59,7 +59,9 @@ const FEDERAL_PHRASES = Object.freeze({
   indigenous: "minority business enterprise",
   mena: "minority business enterprise",
   "women-owned": "women-owned small business",
-  "lgbtq-owned": "LGBT business",
+  // "LGBT business" matched no award record at all; "LGBTQ" appears in HHS and
+  // Commerce descriptions of funded work.
+  "lgbtq-owned": "LGBTQ",
   "veteran-owned": "veteran-owned small business",
   "military-spouse": "military spouse",
   "disability-owned": "disability employment",
