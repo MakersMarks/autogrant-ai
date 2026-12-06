@@ -3,9 +3,11 @@ import test from "node:test";
 
 import {
   dedupeFunderPages,
+  discoveryRowsNotOwned,
   duplicateGroups,
   funderPageKey,
   isRemovableRow,
+  ownedFunderPages,
 } from "./funder-page-duplicates.mjs";
 
 const row = (overrides) => ({
@@ -16,6 +18,41 @@ const row = (overrides) => ({
   grant_tier: "Local",
   close_date: null,
   ...overrides,
+});
+
+test("a page another crawler owns is skipped before discovery writes it", () => {
+  const owned = ownedFunderPages([
+    row({
+      id: "local-madison",
+      source_system: "local_program_crawler",
+      portal_url: "https://www.cityofmadison.com/programs/facade",
+    }),
+    row({
+      id: "curated",
+      source_system: "minority_national_curated_registry",
+      portal_url: "https://example.org/programs/curated",
+    }),
+    row({
+      id: "old-web",
+      source_system: "web_discovery",
+      portal_url: "https://example.org/programs/only-on-web",
+    }),
+    row({ id: "homepage", source_system: "local_program_crawler", portal_url: "https://example.org/" }),
+  ]);
+  assert.ok(owned.has("cityofmadison.com/programs/facade"));
+  assert.ok(owned.has("example.org/programs/curated"));
+  assert.equal(owned.has("example.org/programs/only-on-web"), false);
+  assert.equal(owned.has(""), false, "a homepage is never an owned page key");
+
+  const { kept, skipped } = discoveryRowsNotOwned(
+    [
+      row({ id: "dupe", portal_url: "https://cityofmadison.com/programs/facade/" }),
+      row({ id: "new", portal_url: "https://example.org/programs/brand-new" }),
+    ],
+    owned,
+  );
+  assert.deepEqual(kept.map((entry) => entry.id), ["new"]);
+  assert.deepEqual(skipped.map((entry) => entry.id), ["dupe"]);
 });
 
 test("the same page keys equal whatever the crawler wrote", () => {

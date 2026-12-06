@@ -18,8 +18,10 @@
  * that is blocked halfway through. Rows from situations not in tonight's batch are
  * left untouched rather than deleted.
  *
- * The local/foundation crawl reaches some of the same pages. After every run this
- * script dedupes stored rows on the funder page, so one program is one row.
+ * The local/foundation crawl reaches some of the same pages. Before writing, this
+ * script reads the pages another crawler already owns and skips them, so the
+ * same program is not added here only to be deleted by the dedupe at the end of
+ * the run. The dedupe still runs as a backstop for rows written earlier.
  *
  * Flags: --dry-run prints what would be written; --situation=<key> limits the run;
  * --source=awards|foundations|web limits the sources; --repair-scope re-derives
@@ -45,7 +47,12 @@ import {
   webSearchUrl,
 } from "../supabase/functions/_shared/funder-discovery.mjs";
 import { repairDiscoveryScope } from "./discovery-scope-repair.mjs";
-import { dedupeFunderPages } from "./funder-page-duplicates.mjs";
+import {
+  dedupeFunderPages,
+  discoveryRowsNotOwned,
+  ownedFunderPages,
+  readGrantRows,
+} from "./funder-page-duplicates.mjs";
 
 const PROPUBLICA_API = "https://projects.propublica.org/nonprofits/api/v2";
 const MAX_FOUNDATION_LOOKUPS = 4;
@@ -370,6 +377,36 @@ if (rows.length === 0) {
   process.exit(1);
 }
 
+const supabaseUrl = process.env.SUPABASE_URL;
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+let supabase = null;
+if (supabaseUrl && serviceRoleKey) {
+  const { createClient } = createRequire(import.meta.url)("@supabase/supabase-js");
+  supabase = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+// The local/foundation crawl runs before this one and owns its pages. Writing a
+// discovery copy of an owned page would only be deleted by the dedupe below, so
+// skip it here. A failed read is a warning: the dedupe still cleans up after us.
+let skippedOwned = 0;
+let ownedPagesChecked = false;
+if (supabase) {
+  try {
+    const owned = ownedFunderPages(await readGrantRows(supabase));
+    const { kept, skipped } = discoveryRowsNotOwned(rows, owned);
+    skippedOwned = skipped.length;
+    ownedPagesChecked = true;
+    rows.length = 0;
+    rows.push(...kept);
+  } catch (ownedError) {
+    console.error(
+      `::warning::Could not read pages owned by other crawlers; writing discovery rows unchanged: ${ownedError.message}`,
+    );
+  }
+}
+
 if (dryRun) {
   console.log(
     JSON.stringify(
@@ -377,6 +414,8 @@ if (dryRun) {
         ok: true,
         dryRun: true,
         count: rows.length,
+        skippedOwned,
+        ownedPagesChecked,
         perSituation,
         failures: failures.slice(0, 20),
         rows: rows.slice(0, 10),
@@ -388,10 +427,7 @@ if (dryRun) {
   process.exit(0);
 }
 
-const supabaseUrl = process.env.SUPABASE_URL;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-if (!supabaseUrl || !serviceRoleKey) {
+if (!supabase) {
   recordDatabaseSyncSkipped(true);
   console.log(
     JSON.stringify({
@@ -405,16 +441,12 @@ if (!supabaseUrl || !serviceRoleKey) {
   process.exit(0);
 }
 
-const require = createRequire(import.meta.url);
-const { createClient } = require("@supabase/supabase-js");
-const supabase = createClient(supabaseUrl, serviceRoleKey, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
-
-const { error: upsertError } = await supabase
-  .from("site_grants")
-  .upsert(rows, { onConflict: "id" });
-if (upsertError) throw new Error(`Supabase upsert failed: ${upsertError.message}`);
+if (rows.length > 0) {
+  const { error: upsertError } = await supabase
+    .from("site_grants")
+    .upsert(rows, { onConflict: "id" });
+  if (upsertError) throw new Error(`Supabase upsert failed: ${upsertError.message}`);
+}
 
 // A funder that drops out of the record must drop out of the directory. Cleanup is
 // scoped to the situations this run actually covered, so a rotating web batch can
@@ -467,6 +499,7 @@ console.log(
   JSON.stringify({
     ok: true,
     upsertedCount: rows.length,
+    skippedOwned,
     removedStale,
     scopeRepair,
     dedupe,

@@ -78,6 +78,36 @@ export function funderPageKey(url) {
   return `${host}${path}${params.length ? `?${params.join("&")}` : ""}`;
 }
 
+/**
+ * Pages another crawler already owns. Every system that is not rebuilt from
+ * source nightly counts, so the discovery pass can skip that page instead of
+ * writing a copy this same run's dedupe would delete.
+ */
+export function ownedFunderPages(rows) {
+  const keys = new Set();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (isRemovableRow(row)) continue;
+    const key = funderPageKey(row?.portal_url);
+    if (key) keys.add(key);
+  }
+  return keys;
+}
+
+/**
+ * Split discovery candidates into those whose page is already owned and those
+ * still worth writing. Pure, so the skip rule is testable without a database.
+ */
+export function discoveryRowsNotOwned(rows, ownedKeys) {
+  const kept = [];
+  const skipped = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const key = funderPageKey(row?.portal_url);
+    if (key && ownedKeys?.has?.(key)) skipped.push(row);
+    else kept.push(row);
+  }
+  return { kept, skipped };
+}
+
 function priorityOf(row) {
   const system = String(row?.source_system ?? "");
   return Object.hasOwn(KEEPER_PRIORITY, system) ? KEEPER_PRIORITY[system] : DEFAULT_PRIORITY;
@@ -135,7 +165,7 @@ export function duplicateGroups(rows) {
   return { resolved, unresolved };
 }
 
-async function readGrantRows(supabase) {
+export async function readGrantRows(supabase) {
   const rows = [];
   for (let from = 0; from < MAX_ROWS; from += PAGE_SIZE) {
     // The bulk Grants.gov catalogue is tens of thousands of rows and is written
