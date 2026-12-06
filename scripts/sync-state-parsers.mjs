@@ -3,7 +3,10 @@
  *
  * Iowa has its own script because it also checks a curated program list against
  * the live pages. This runner covers the states whose parser only needs to read
- * a listing: Tennessee, Minnesota and South Carolina today.
+ * a listing: Tennessee, Minnesota and South Carolina, plus the states whose
+ * economic-development program index this reads directly (Oregon, Nebraska,
+ * Missouri). Wisconsin's index is client-rendered, so it stays with the
+ * hand-checked registry until it publishes HTML this can read.
  *
  * Two rules hold here, because a state page is not an applicant:
  *  - a deadline is stored only when the parser read one from the page;
@@ -26,6 +29,9 @@ export const PARSERS = [
   { code: "TN", module: "./state-parsers/tn.mjs" },
   { code: "MN", module: "./state-parsers/mn.mjs" },
   { code: "SC", module: "./state-parsers/sc.mjs" },
+  { code: "OR", module: "./state-parsers/or.mjs" },
+  { code: "NE", module: "./state-parsers/ne.mjs" },
+  { code: "MO", module: "./state-parsers/mo.mjs" },
 ];
 
 const SNAPSHOT_PATH = path.resolve(process.cwd(), ".github/state-grants-snapshot.json");

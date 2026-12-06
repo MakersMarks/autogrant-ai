@@ -224,9 +224,18 @@ export function parseProgramPage(html, url = "") {
   const isRolling = ROLLING_PATTERN.test(text) && !closeDate;
 
   const awardMatch = text.match(
-    /(?:up\s+to|maximum(?:\s+grant)?(?:\s+amount)?(?:\s+of)?|no\s+more\s+than)\s*\$([0-9][0-9,]*)/i,
+    /(?:up\s+to|maximum(?:\s+grant)?(?:\s+amount)?(?:\s+of)?|no\s+more\s+than)\s*\$([0-9][0-9,]*)\s*(million|billion|thousand|m\b|k\b)?/i,
   );
-  const awardCeiling = awardMatch ? Number(awardMatch[1].replace(/,/g, "")) : undefined;
+  const awardCeiling = awardMatch
+    ? Number(awardMatch[1].replace(/,/g, "")) *
+      ({
+        million: 1_000_000,
+        m: 1_000_000,
+        billion: 1_000_000_000,
+        thousand: 1_000,
+        k: 1_000,
+      }[String(awardMatch[2] ?? "").toLowerCase()] ?? 1)
+    : undefined;
 
   const mentionsNonprofit = /501\s*\(\s*c\s*\)\s*\(\s*3\s*\)|501c3|nonprofit/i.test(text);
   const mentionsIndividual = /\bindividual\s+artists?\b/i.test(text);
