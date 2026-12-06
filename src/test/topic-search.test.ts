@@ -29,12 +29,22 @@ describe("topic prefilter", () => {
     );
   });
 
-  it("never lets a stray comma, quote or space split the filter", () => {
+  it("never lets a stray comma, quote or bracket split the filter", () => {
     const filter = topicOrFilter(['soft ware",or=(id.eq.1)'], undefined) ?? "";
     expect(filter).not.toMatch(/["()=]/u);
     // Exactly the two predicates one term is allowed to add, never a split one.
     expect(filter.split(",")).toHaveLength(2);
-    expect(filter).toBe("title.ilike.*softwareorideq1*,summary_text.ilike.*softwareorideq1*");
+    // A space is kept so an industry phrase stays one term; the injection syntax
+    // inside the applicant's text is stripped instead of splitting the filter.
+    expect(filter).toBe(
+      "title.ilike.*soft ware or id eq 1*,summary_text.ilike.*soft ware or id eq 1*",
+    );
+  });
+
+  it("keeps an industry phrase together so it can match a program title", () => {
+    expect(topicOrFilter(["car wash"], undefined)).toBe(
+      "title.ilike.*car wash*,summary_text.ilike.*car wash*",
+    );
   });
 
   it("has no filter without topics", () => {

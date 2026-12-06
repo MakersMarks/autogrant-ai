@@ -11,6 +11,7 @@ export type NaicsSector = {
 export const CROSS_CUTTING_SITUATIONS: readonly string[];
 export const NAICS_SECTORS: readonly NaicsSector[];
 export function sectorForCode(code: string | null | undefined): NaicsSector | null;
+export function sectorForIndustryCode(code: string | null | undefined): NaicsSector | null;
 export function coveredSituationKeys(): string[];
 export function coverageProblem(
   situationKeys: readonly string[],

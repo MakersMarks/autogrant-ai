@@ -292,6 +292,24 @@ export function sectorForCode(code) {
   return NAICS_SECTORS.find((sector) => sector.code === wanted) ?? null;
 }
 
+/**
+ * The sector an industry code belongs to. NAICS prints three sectors as ranges
+ * (31-33 manufacturing, 44-45 retail, 48-49 transportation), so a six-digit code
+ * has to be grouped before it can find its sector.
+ */
+export function sectorForIndustryCode(code) {
+  const prefix = String(code ?? "").trim().slice(0, 2);
+  if (!/^\d{2}$/u.test(prefix)) return null;
+  const group = ["31", "32", "33"].includes(prefix)
+    ? "31-33"
+    : ["44", "45"].includes(prefix)
+      ? "44-45"
+      : ["48", "49"].includes(prefix)
+        ? "48-49"
+        : prefix;
+  return sectorForCode(group);
+}
+
 /** Every situation key any sector points at, sorted. */
 export function coveredSituationKeys() {
   return [...new Set(NAICS_SECTORS.flatMap((sector) => sector.situations))].sort();

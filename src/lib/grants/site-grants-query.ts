@@ -94,8 +94,11 @@ export function topicOrFilter(
     ...new Set(
       [...(topics ?? []), ...(naicsCodes ?? [])]
         .map((value) => value.trim().toLowerCase())
-        .map((value) => value.replace(/[^a-z0-9-]+/g, ""))
-        .filter((value) => /^[a-z0-9][a-z0-9-]{2,29}$/u.test(value)),
+        // Spaces are kept: NAICS industry phrases ("car wash", "nail salon") are
+        // what these programs call themselves, and a comma or quote would split
+        // the PostgREST filter.
+        .map((value) => value.replace(/[^a-z0-9-]+/g, " ").replace(/\s+/g, " ").trim())
+        .filter((value) => /^[a-z0-9][a-z0-9 -]{2,29}$/u.test(value)),
     ),
   ].slice(0, 8);
   if (terms.length === 0) return null;

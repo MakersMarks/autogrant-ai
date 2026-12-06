@@ -11,7 +11,11 @@
  * so every sector the quiz can name has words to search for.
  */
 
-import { NAICS_SECTORS } from "../../../supabase/functions/_shared/industry-coverage.mjs";
+import {
+  NAICS_SECTORS,
+  sectorForIndustryCode,
+} from "../../../supabase/functions/_shared/industry-coverage.mjs";
+import { resolveBusinessType } from "./business-type";
 
 export type IndustryTopics = {
   topics: string[];
@@ -35,14 +39,17 @@ const SECTOR_TOPICS: readonly SectorTopics[] = NAICS_SECTORS.map((sector) => ({
   naics: sector.naics,
 }));
 
-/** PostgREST `ilike` terms stay plain: no spaces, quotes or wildcards. */
-const SEARCHABLE_TERM = /^[a-z0-9][a-z0-9-]{2,29}$/u;
+/** PostgREST `ilike` terms stay plain: no quotes or wildcards. Spaces are kept so
+ * an industry phrase such as "car wash" can be searched as written. */
+const SEARCHABLE_TERM = /^[a-z0-9][a-z0-9 -]{2,29}$/u;
 
 function searchable(value: string): string {
   const term = value
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "");
+    .replace(/[^a-z0-9 -]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   return SEARCHABLE_TERM.test(term) ? term : "";
 }
 
@@ -72,15 +79,44 @@ export function industryTopicTerms(
     for (const code of sector.naics) naicsCodes.add(code);
   }
 
+  // The applicant's own words, resolved against the official industry index:
+  // "laundromat" becomes "coin operated laundries", which funders do print.
+  const business = resolveBusinessType(joined);
+  let resolvedCode = "";
+  if (business) {
+    resolvedCode = business.code;
+    for (const phrase of business.phrases) {
+      const term = searchable(phrase);
+      if (term) topics.add(term);
+    }
+    // The resolved industry is the sharpest signal, so it leads the code list.
+    const industryCodes = [business.code];
+    const sector = sectorForIndustryCode(business.code);
+    if (sector) {
+      for (const topic of sector.topics.slice(0, 2)) {
+        const term = searchable(topic);
+        if (term) topics.add(term);
+      }
+      for (const code of sector.naics.slice(0, 3)) industryCodes.push(code);
+    }
+    for (const code of industryCodes) naicsCodes.add(code);
+  }
+
   // The applicant's own words are the best signal; keep the useful ones too.
   for (const word of joined.split(/[^a-zA-Z0-9]+/u)) {
     const term = searchable(word);
     if (term.length >= 4) topics.add(term);
   }
 
+  // The resolved industry code leads, because it is the specific one.
+  const orderedCodes = [
+    ...(resolvedCode ? [resolvedCode] : []),
+    ...[...naicsCodes].filter((code) => code !== resolvedCode),
+  ];
+
   return {
     topics: [...topics].slice(0, 8),
-    naicsCodes: [...naicsCodes].slice(0, 5),
+    naicsCodes: orderedCodes.slice(0, 6),
   };
 }
 
