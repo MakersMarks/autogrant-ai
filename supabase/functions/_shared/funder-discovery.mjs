@@ -542,6 +542,8 @@ function decodeEntities(value) {
     .replace(/&gt;/gu, ">")
     .replace(/&quot;/gu, '"')
     .replace(/&#0?39;|&apos;/gu, "'")
+    .replace(/&#x([0-9a-f]+);/giu, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/gu, (_, dec) => String.fromCodePoint(Number(dec)))
     .replace(/&nbsp;/gu, " ")
     .replace(/\s+/gu, " ")
     .trim();
