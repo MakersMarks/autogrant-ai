@@ -453,8 +453,10 @@ const SITUATION_SEEDS = [
     key: "food-business",
     label: "Bakeries, catering and food producers",
     keywords: ["bakery", "catering business", "cookie company", "food producer"],
-    search: "bakery catering food business equipment grant application",
-    searchScope: "any",
+    // Scoped to .org on purpose: the open search returned a bakery's own
+    // homepage (franzbakery.com) as if it were a program. Food-focused
+    // foundations and community foundations publish on .org.
+    search: "food business grant program application commercial kitchen equipment",
     tag: null,
   },
   {
