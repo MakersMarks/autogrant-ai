@@ -82,6 +82,9 @@ describe("curated grant feed policy", () => {
     expect(isNonDilutiveTitle("SBA 7(a) Guarantee")).toBe(false);
     expect(isNonDilutiveTitle("Guaranteed Income Grant")).toBe(true);
     expect(isNonDilutiveTitle("Equity investment for founders")).toBe(false);
+    // A state page can call a repayable instrument an "award" rather than a loan.
+    expect(isNonDilutiveTitle("Agricultural Overtime Repayable Award Program")).toBe(false);
+    expect(isNonDilutiveTitle("Repayable Program for Rural Manufacturers")).toBe(false);
     expect(isNonDilutiveTitle("Innovation Acceleration Fund")).toBe(false);
     expect(isNonDilutiveTitle("Iowa Demonstration Fund")).toBe(false);
     expect(isNonDilutiveTitle("Proof of Commercial Relevance (POCR)")).toBe(false);

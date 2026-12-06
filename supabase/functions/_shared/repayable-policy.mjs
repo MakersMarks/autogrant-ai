@@ -54,7 +54,7 @@ export const REPAYABLE_PROGRAM_IDS = Object.freeze({
  * hiding legitimate grants such as a "loan repayment" award.
  */
 const REPAYABLE_TITLE_PATTERN =
-  /\b(?:loans?|revolving|guaranty|guarantees?|guarantor|loan\s+guarantee|guaranteed\s+loans?|forgivable\s+loans?|interest[- ]free\s+loans?|financing\s+program|financing\s+facility|credit\s+facility|line\s+of\s+credit|royalt(?:y|ies)|equity\s+(?:investment|financing|stake|for\s+(?:founders?|companies|businesses|startups?))|private\s+equity|venture\s+equity|offtake|streaming\s+agreement|convertible\s+note|safe\s+note|warrant\s+coverage|revenue[- ](?:based|share)\s+(?:financing|agreement|note))\b/i;
+  /\b(?:loans?|revolving|guaranty|guarantees?|guarantor|loan\s+guarantee|guaranteed\s+loans?|forgivable\s+loans?|interest[- ]free\s+loans?|financing\s+program|financing\s+facility|credit\s+facility|line\s+of\s+credit|repayable\s+(?:awards?|programs?|grants?)|royalt(?:y|ies)|equity\s+(?:investment|financing|stake|for\s+(?:founders?|companies|businesses|startups?))|private\s+equity|venture\s+equity|offtake|streaming\s+agreement|convertible\s+note|safe\s+note|warrant\s+coverage|revenue[- ](?:based|share)\s+(?:financing|agreement|note))\b/i;
 
 /**
  * These are grants that pay down someone else's loan, not loans themselves, so

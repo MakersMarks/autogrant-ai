@@ -3,6 +3,7 @@ import { ArrowRight, Search, X } from "lucide-react";
 import { supabase } from "../../integrations/supabase/client";
 import {
   curatedPreviewRows,
+  dedupePreviewRows,
   isMicrograntAmount,
   previewScopeLabel,
   sortPreviewRows,
@@ -94,12 +95,7 @@ async function readPool(): Promise<PreviewGrant[]> {
     ...curated,
   ];
   if (rows.length === 0 && first.error) throw new Error(first.error.message);
-  const seen = new Set<string>();
-  return rows.filter((row) => {
-    if (seen.has(row.id)) return false;
-    seen.add(row.id);
-    return true;
-  });
+  return dedupePreviewRows(rows);
 }
 
 export function PublicGrantsPreview({
@@ -148,7 +144,8 @@ export function PublicGrantsPreview({
 
   const stateOptions = useMemo(() => {
     const codes = new Set<string>();
-    for (const grant of grants ?? []) for (const code of grant.states ?? []) codes.add(code);
+    for (const grant of grants ?? [])
+      for (const code of grant.states ?? []) if (code !== "ALL") codes.add(code);
     return [...codes].sort();
   }, [grants]);
 
@@ -182,9 +179,10 @@ export function PublicGrantsPreview({
           <div>
             <h2 className="font-display text-2xl font-bold text-slate-900">Live grant directory</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Programs open nationwide are listed first; pick your state to put your own programs
-              first. Amounts and deadlines are the funder&apos;s own. Browsing is free — an account
-              matches them to your business, saves them and drafts the application.
+              Nationwide programs are listed first; pick your state to put your own programs first.
+              Amounts and deadlines are the funder&apos;s own, and a program between cycles says so.
+              Browsing is free — an account matches them to your business, saves them and drafts the
+              application.
             </p>
           </div>
           <button
@@ -251,8 +249,8 @@ export function PublicGrantsPreview({
               {error
                 ? `The directory could not be read just now (${error}).`
                 : query || state !== "all"
-                  ? "No open program in this preview matches that. Sign in and we will match the whole directory to your business."
-                  : "No open opportunities right now. Sign in and we will keep watching."}
+                  ? "No program in this preview matches that. Sign in and we will match the whole directory to your business."
+                  : "No programs are readable right now. Sign in and we will keep watching."}
             </p>
           )}
           {shown.map((grant) => (
@@ -277,7 +275,7 @@ export function PublicGrantsPreview({
           <p className="text-xs text-slate-600">
             {grants === null
               ? "Preview only."
-              : `${shown.length} of ${visible.length} open programs shown · preview only.`}{" "}
+              : `${shown.length} of ${visible.length} programs shown · preview only.`}{" "}
             Matching, saving and proposal drafting need an account.
           </p>
           <button

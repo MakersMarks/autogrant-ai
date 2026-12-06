@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   PREVIEW_MICROGRANT_CEILING,
   curatedPreviewRows,
+  dedupePreviewRows,
   isMicrograntAmount,
   previewScopeLabel,
   sortPreviewRows,
@@ -101,6 +102,33 @@ describe("public preview ranking", () => {
     }
     expect(states.size).toBeGreaterThanOrEqual(10);
     for (const required of ["IA", "TN", "MN"]) expect(states.has(required)).toBe(true);
+  });
+
+  it("lists one program once when the crawl and the registry both carry it", () => {
+    const live = {
+      id: "ia-ieda-manufacturing-4-0",
+      title: "Manufacturing 4.0 Technology Investment",
+      funder_name: "Iowa Economic Development Authority",
+      funder: "Iowa Economic Development Authority",
+      amount_max: 75_000,
+      close_date: "2027-01-29",
+      is_rolling: false,
+      states: ["IA"],
+      summary_text: "",
+      deadline_text: null,
+      origin: "live" as const,
+    };
+    const curated = {
+      ...live,
+      id: "ia-manufacturing-4-0",
+      title: "Iowa Manufacturing 4.0 Technology Investment",
+      close_date: null,
+      origin: "curated" as const,
+    };
+    expect(dedupePreviewRows([live, curated]).map((row) => row.id)).toEqual([live.id]);
+    // A different state's program with the same words is not a duplicate.
+    const minnesota = { ...curated, id: "mn-manufacturing-4-0", states: ["MN"] };
+    expect(dedupePreviewRows([live, minnesota])).toHaveLength(2);
   });
 
   it("does not let a between-cycle program claim a deadline it was not given", () => {

@@ -104,6 +104,37 @@ export function curatedPreviewRows(
   });
 }
 
+/**
+ * One program can arrive twice: once from the live crawl and once from the
+ * hand-checked registry ("Iowa Manufacturing 4.0" vs "Manufacturing 4.0").
+ * Same id is an exact duplicate; a state-fenced live title that contains the
+ * curated one means the live row wins, because it carries the crawled date.
+ */
+export function dedupePreviewRows<T extends PreviewProgram>(rows: readonly T[]): T[] {
+  const seen = new Set<string>();
+  const unique = rows.filter((row) => {
+    if (seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  });
+  const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const liveTitles = unique
+    .filter((row) => row.origin !== "curated")
+    .map((row) => ({ states: row.states ?? [], key: normalize(row.title) }))
+    .filter((row) => row.key.length >= 16);
+  return unique.filter((row) => {
+    if (row.origin !== "curated") return true;
+    const key = normalize(row.title);
+    if (key.length < 16) return true;
+    const scope = row.states ?? [];
+    return !liveTitles.some(
+      (live) =>
+        live.states.some((code) => scope.includes(code)) &&
+        (key.includes(live.key) || live.key.includes(key)),
+    );
+  });
+}
+
 export function sortPreviewRows<T extends PreviewScopeFields>(
   rows: readonly T[],
   activeState: string,
