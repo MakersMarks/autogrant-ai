@@ -43,6 +43,13 @@ function cleanTitle(value) {
     .trim();
 }
 
+/**
+ * Placeholder segments a CMS puts on every page. Oregon's program pages all end
+ * in `/Pages/default.aspx`, so keeping them made every program share one id and
+ * the whole state's upsert fail on the duplicate key.
+ */
+const GENERIC_SEGMENT = /^(?:pages?|index|default|home)$/i;
+
 function slugFromUrl(url) {
   try {
     const { pathname } = new URL(url);
@@ -51,7 +58,7 @@ function slugFromUrl(url) {
         .toLowerCase()
         .replace(/\.(?:aspx|html?|php)$/u, "")
         .split("/")
-        .filter(Boolean)
+        .filter((segment) => segment && !GENERIC_SEGMENT.test(segment))
         .slice(-2)
         .join("-")
         .replace(/[^a-z0-9-]+/gu, "-")

@@ -129,7 +129,10 @@ async function runState(entry, now) {
   const outcome = await module.crawl();
   const listings = Array.isArray(outcome?.listings) ? outcome.listings : [];
   const rows = [];
+  const rowsById = new Map();
+  const warnings = Array.isArray(outcome?.warnings) ? [...outcome.warnings] : [];
   let droppedRepayable = 0;
+  let droppedDuplicateIds = 0;
   for (const listing of listings) {
     if (!listing?.title || !listing?.applyUrl) continue;
     const row = toSiteGrant(listing, state, { now });
@@ -137,14 +140,24 @@ async function runState(entry, now) {
       droppedRepayable += 1;
       continue;
     }
+    // Postgres rejects an upsert whose batch repeats a key, so report the
+    // collision and keep the first instead of losing the whole state's write.
+    if (rowsById.has(row.id)) {
+      warnings.push(
+        `${listing.title} shares the id ${row.id} with ${rowsById.get(row.id)}; keeping the first.`,
+      );
+      droppedDuplicateIds += 1;
+      continue;
+    }
+    rowsById.set(row.id, listing.title);
     rows.push(row);
   }
   return {
     code: entry.code,
     state,
     rows,
-    skipped: Number(outcome?.skipped ?? 0) + droppedRepayable,
-    warnings: Array.isArray(outcome?.warnings) ? outcome.warnings : [],
+    skipped: Number(outcome?.skipped ?? 0) + droppedRepayable + droppedDuplicateIds,
+    warnings,
     error: null,
   };
 }

@@ -266,8 +266,17 @@ export function toLocalSiteGrant({ source, html, now = new Date() }) {
   };
 }
 
+/**
+ * A funder that blocks automated reads (403), rate-limits us (429) or is down for
+ * maintenance (503) is not a broken crawl: the row it already has is still the
+ * best thing we know. Report it as a warning and keep the previous row instead
+ * of failing a whole night's run for one site.
+ */
+const BLOCKED_STATUSES = new Set([403, 429, 503]);
+
 async function crawlSource(source, { fetchImpl = fetch, now = new Date() } = {}) {
   const response = await fetchWithRetry(source.url, { attempts: 2, timeout: 25_000, fetchImpl });
+  if (BLOCKED_STATUSES.has(response.status)) return { rows: [], skipped: 0, blocked: response.status };
   if (!response.ok) throw new Error(`${source.url} returned HTTP ${response.status}`);
   const result = toLocalSiteGrant({ source, html: await response.text(), now });
   if (result.skip) return { rows: [], skipped: 1, warning: `${source.id}: ${result.skip}` };
@@ -311,6 +320,14 @@ async function main() {
   for (const source of sources) {
     try {
       const outcome = await crawlSource(source, { now });
+      if (outcome.blocked) {
+        const kept = previous[source.id]?.rows ?? [];
+        console.warn(
+          `::warning::${source.id} refused automated reads with HTTP ${outcome.blocked}; ${kept.length ? `keeping ${kept.length} row(s) from the previous snapshot` : "no previous row to keep"}.`,
+        );
+        results.push({ source, rows: kept, status: kept.length ? "kept" : "blocked" });
+        continue;
+      }
       if (outcome.warning) console.warn(outcome.warning);
       let rows = outcome.rows;
       if (rows.length === 0) {

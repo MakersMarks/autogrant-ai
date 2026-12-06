@@ -60,6 +60,31 @@ test("reports a stated deadline and award, and never invents either", async () =
   assert.equal(undated.isClosed, false);
 });
 
+test("gives each program its own id when every page ends in /Pages/default.aspx", async () => {
+  const pages = {
+    [INDEX]: page(`
+      <a href="/programs/amfccf/Pages/default.aspx">Advanced Manufacturing Funding Program</a>
+      <a href="/programs/bead/Pages/default.aspx">Broadband Deployment Grant Program</a>`),
+    "https://example.gov/programs/amfccf/Pages/default.aspx": page(`<p>For-profit businesses may apply.</p>`),
+    "https://example.gov/programs/bead/Pages/default.aspx": page(`<p>For-profit businesses may apply.</p>`),
+  };
+  const fetchImpl = async (url) => ({
+    ok: true,
+    status: 200,
+    text: async () => pages[url] ?? "",
+  });
+  const result = await crawlState(
+    { code: "EX", name: "Example", portalName: "Example Department", listUrl: INDEX },
+    { fetchImpl, pauseMs: 0 },
+  );
+  assert.equal(result.listings.length, 2);
+  const ids = result.listings.map((listing) => listing.externalId);
+  assert.equal(new Set(ids).size, 2, `program ids must be unique, got ${ids.join(", ")}`);
+  assert.ok(ids.some((id) => id.endsWith("amfccf")));
+  assert.ok(ids.some((id) => id.endsWith("bead")));
+  assert.ok(ids.every((id) => !id.includes("default")));
+});
+
 test("keeps a closed program closed instead of giving it a date", async () => {
   const pages = {
     [INDEX]: page(`<a href="/programs/old-grant/">Old Business Grant</a>`),
