@@ -119,6 +119,7 @@ export function LiveGrantsFeed({
   signedIn,
   drafting,
   onDraft,
+  onTopMatch,
   enabled = true,
   profile,
   evidence = [],
@@ -128,6 +129,8 @@ export function LiveGrantsFeed({
 }: {
   signedIn: boolean;
   drafting: boolean;
+  /** Called with the first ranked directory match, so another view can offer it. */
+  onTopMatch?: (grant: UnifiedGrant) => void;
   enabled?: boolean;
   onDraft: (g: LiveGrant | UnifiedGrant) => void;
   profile?:
@@ -578,6 +581,19 @@ export function LiveGrantsFeed({
     fitScore: (grant) => scoreById.get(grant.id)?.fitScore,
     daysLeft: (grant) => ("daysLeft" in grant ? grant.daysLeft : undefined),
   });
+
+  // Report the match this feed lists first, so the Proposal Studio can offer it
+  // in one click instead of sending the applicant back to hunt for it. A ref
+  // keeps the effect from firing on every new array identity.
+  const topMatchId = allEligibleGrants[0]?.id ?? "";
+  const topMatchRef = useRef(allEligibleGrants);
+  topMatchRef.current = allEligibleGrants;
+  useEffect(() => {
+    // Directory rows are what the studio drafts from; a federal Grants.gov result
+    // has its own conversion path on the way in.
+    const first = topMatchRef.current.find((grant) => !("agency" in grant));
+    if (first) onTopMatch?.(first as UnifiedGrant);
+  }, [topMatchId, onTopMatch]);
 
   const closestMatches = [...grants, ...matchingPoolGrants]
     .filter((grant) => {

@@ -52,7 +52,14 @@ function StartAction({
   );
 }
 
-export function LandingPage({ onStart }: { onStart?: (() => void) | undefined }) {
+export function LandingPage({
+  onStart,
+  onExplore,
+}: {
+  onStart?: (() => void) | undefined;
+  /** Opens the public grant preview. Signing in is the second button, not this one. */
+  onExplore?: (() => void) | undefined;
+}) {
   return (
     <div className="min-h-screen bg-white text-slate-900">
       <MarketingHeader onStart={onStart} />
@@ -75,7 +82,7 @@ export function LandingPage({ onStart }: { onStart?: (() => void) | undefined })
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <StartAction
-                onStart={onStart}
+                onStart={onExplore ?? onStart}
                 className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 shadow-lg shadow-amber-900/20 transition hover:bg-amber-200"
               >
                 Explore Grants

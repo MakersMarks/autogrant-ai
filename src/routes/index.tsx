@@ -6,6 +6,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ApplicationTracker } from "../components/ApplicationTracker";
 import { AuthModal } from "../components/AuthModal";
 import { LandingPage } from "@/components/marketing/LandingPage";
+import { PublicGrantsPreview } from "@/components/marketing/PublicGrantsPreview";
 import { deleteVaultFile } from "@/lib/vault-delete.functions";
 import {
   authCallbackMessage,
@@ -159,6 +160,9 @@ export const Route = createFileRoute("/")({
 function RootGate() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [showAuth, setShowAuth] = useState(false);
+  // A visitor can open the directory without an account; only matching, saving
+  // and drafting are behind sign-in.
+  const [showPreview, setShowPreview] = useState(false);
   const [authError, setAuthError] = useState("");
 
   useEffect(() => {
@@ -235,12 +239,25 @@ function RootGate() {
     // visitors get real HTML; the session check then swaps in the workspace for
     // users who are signed in.
     return (
-      <LandingPage
-        onStart={() => {
-          setAuthError("");
-          setShowAuth(true);
-        }}
-      />
+      <>
+        <LandingPage
+          onStart={() => {
+            setAuthError("");
+            setShowAuth(true);
+          }}
+          onExplore={() => setShowPreview(true)}
+        />
+        {showPreview && (
+          <PublicGrantsPreview
+            onClose={() => setShowPreview(false)}
+            onSignIn={() => {
+              setShowPreview(false);
+              setAuthError("");
+              setShowAuth(true);
+            }}
+          />
+        )}
+      </>
     );
   }
 
@@ -253,7 +270,18 @@ function RootGate() {
           setAuthError("");
           setShowAuth(true);
         }}
+        onExplore={() => setShowPreview(true)}
       />
+      {showPreview && (
+        <PublicGrantsPreview
+          onClose={() => setShowPreview(false)}
+          onSignIn={() => {
+            setShowPreview(false);
+            setAuthError("");
+            setShowAuth(true);
+          }}
+        />
+      )}
       {showAuth && (
         <AuthModal
           initialError={authError}
@@ -285,6 +313,8 @@ function IndexComponent() {
   const [voiceProfile, setVoiceProfile] = useState("");
   const [viewing, setViewing] = useState<VaultDocument | null>(null);
   const [selectedGrant, setSelectedGrant] = useState<Grant | null>(null);
+  // The feed's first-ranked directory match, so the studio's empty state can start it.
+  const [topMatch, setTopMatch] = useState<UnifiedGrant | null>(null);
   // One restore per account: without the guard, closing a proposal would be
   // undone by the restore effect re-reading the saved value.
   const restoredGrantFor = useRef<string | null>(null);
@@ -1856,6 +1886,7 @@ function IndexComponent() {
               appliedGrants={recentlyAppliedGrants(proposals)}
               enabled={intakeComplete}
               drafting={drafting}
+              onTopMatch={setTopMatch}
               onDraft={(g) => {
                 if ("agency" in g) {
                   const federal = g as LiveGrant;
@@ -2032,9 +2063,29 @@ function IndexComponent() {
                   Starting a proposal opens its editor with the documents, budget and audit for that
                   grant. Track what you started under {viewLabel("Tracker")}.
                 </p>
-                <Button className="mt-4" onClick={() => setCockpitView("Grants")}>
-                  {viewLabel("Grants")}
-                </Button>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  {topMatch && intakeComplete ? (
+                    <Button
+                      onClick={() =>
+                        void handleDraftProposal(grantFromPool(topMatch, selectedSector))
+                      }
+                    >
+                      Start a proposal for {topMatch.title.slice(0, 48)}
+                      {topMatch.title.length > 48 ? "…" : ""}
+                    </Button>
+                  ) : (
+                    <Button onClick={() => setCockpitView("Grants")}>Show my top match</Button>
+                  )}
+                  {topMatch && intakeComplete && (
+                    <button
+                      type="button"
+                      onClick={() => setCockpitView("Grants")}
+                      className="text-xs font-semibold text-teal-700 underline-offset-2 hover:underline"
+                    >
+                      See all matches
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </section>
