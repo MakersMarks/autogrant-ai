@@ -31,6 +31,72 @@ describe("plain-language business lookup", () => {
     }
   });
 
+  // Breadth comes from the index, not from a list of supported businesses:
+  // any name whose words appear in a title resolves, and every name below is
+  // matched from its own words rather than a hand-written entry.
+  it("resolves a wide range of trades from their own words", () => {
+    const names = [
+      "florist",
+      "hardware store",
+      "pharmacy",
+      "tire shop",
+      "self storage",
+      "pest control",
+      "towing",
+      "courier service",
+      "driving school",
+      "distillery",
+      "machine shop",
+      "painters",
+      "masonry",
+      "electrician",
+      "welding",
+      "moving company",
+      "warehouse",
+      "staffing agency",
+      "security company",
+      "insurance agency",
+      "travel agency",
+      "home care agency",
+      "dentist",
+      "tutoring",
+      "dance studio",
+      "yoga studio",
+      "photographer",
+      "videographer",
+      "bookstore",
+      "gift shop",
+      "brewery",
+      "winery",
+      "used car lot",
+      "auto body shop",
+      "appliance repair",
+      "shoe repair",
+      "lumber yard",
+      "butcher shop",
+      "grocery store",
+      "liquor store",
+      "bed and breakfast",
+      "sign shop",
+      "massage",
+      "print shop",
+      "consultant",
+      "real estate agent",
+      "event planning",
+    ];
+    for (const name of names) {
+      expect(resolveBusinessType(name), name).not.toBeNull();
+    }
+    expect(resolveBusinessType("florist")?.code).toBe("459310");
+    expect(resolveBusinessType("hardware store")?.code).toBe("444140");
+    expect(resolveBusinessType("self storage")?.code).toBe("531130");
+    expect(resolveBusinessType("towing")?.code).toBe("488410");
+  });
+
+  it("leaves a name it has never seen unresolved instead of guessing", () => {
+    expect(resolveBusinessType("bluebird zephyr")).toBeNull();
+  });
+
   it("does not invent an industry from filler words", () => {
     expect(resolveBusinessType("I want to start a business")).toBeNull();
     expect(resolveBusinessType("")).toBeNull();
