@@ -40,6 +40,7 @@ import {
   statusOf,
 } from "./state-parsers/sc.mjs";
 import { deadlineHasPassed, normalizeGrantRecord } from "./iowa-grant-normalizer.mjs";
+import { dedupeFunderPages } from "./funder-page-duplicates.mjs";
 import { isRepayableGrant } from "../supabase/functions/_shared/repayable-policy.mjs";
 
 export const SOURCE_SYSTEMS = Object.freeze({
@@ -382,6 +383,16 @@ async function main() {
     }
   }
 
+  // The discovery web pass can reach these same funder pages through search. The
+  // page is the identity, so the row this crawl just read survives and the
+  // discovery copy of it is removed.
+  let dedupe = null;
+  try {
+    dedupe = await dedupeFunderPages(supabase);
+  } catch (error) {
+    console.error(`::warning::Funder-page dedupe failed: ${error.message}`);
+  }
+
   const sourcesSnapshot = { ...previous };
   for (const result of results) {
     if (result.rows.length === 0) continue;
@@ -412,7 +423,7 @@ async function main() {
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, "db_sync_skipped=false\n");
   }
-  console.log(JSON.stringify({ ok: failed === 0, ...summary }));
+  console.log(JSON.stringify({ ok: failed === 0, ...summary, dedupe }));
   if (failed > 0) process.exitCode = 1;
 }
 

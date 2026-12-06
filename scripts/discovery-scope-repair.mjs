@@ -11,8 +11,13 @@
  *
  * It never invents geography: a page with no place named becomes unstated, and a
  * row whose check summary says a state is the foundation's filing address keeps
- * no restriction. Non-program rows (aggregator sign-up pages) are removed, since
- * a login page is not a grant.
+ * no restriction.
+ *
+ * The pass only ever updates the geography fields. It never deletes a row: an
+ * earlier version removed pages it judged to be non-program (aggregator or
+ * sign-up pages) and that rule took live rows with it. A page that looks like a
+ * login or sign-up page is now reported in the result so a person can look at it,
+ * and the row stays until someone decides.
  */
 import { deriveGeographicScope, isNoiseSearchHost } from "../supabase/functions/_shared/funder-discovery.mjs";
 
@@ -38,7 +43,7 @@ const COLUMNS = [
   "grant_tier",
 ].join(",");
 
-/** A page that only asks you to sign up is not a program. */
+/** A page that only asks you to sign up is not a program; reported, never deleted. */
 const NON_PROGRAM_PATH = /\/(?:sign-?up|log-?in|subscribe|newsletter|register)(?:\/|$)/iu;
 
 function hostOf(url) {
@@ -132,7 +137,8 @@ function tierFor(scope, row) {
 
 /**
  * Re-derive geography for every discovered row and write back the differences.
- * Returns counts and a sample so a nightly log can show what moved.
+ * Returns counts and a sample so a nightly log can show what moved. Rows that
+ * still look like non-program pages are listed for review; nothing is deleted.
  */
 export async function repairDiscoveryScope(supabase, { dryRun = false, sampleSize = 10 } = {}) {
   const { data, error } = await supabase
@@ -144,23 +150,20 @@ export async function repairDiscoveryScope(supabase, { dryRun = false, sampleSiz
 
   const rows = Array.isArray(data) ? data : [];
   const updates = [];
-  const removals = [];
+  const nonProgram = [];
   const sample = [];
 
   for (const row of rows) {
     const host = hostOf(row.portal_url);
     // Only the web pass can find a non-program page: its search results include
     // aggregators and sign-up pages. Award rows link to usaspending.gov and
-    // foundation rows to ProPublica by design, so those are never removed here.
-    const nonProgram =
+    // foundation rows to ProPublica by design. These rows are reported, not
+    // deleted, and still get their geography repaired like any other.
+    if (
       row.source_system === "web_discovery" &&
-      (isNoiseSearchHost(host) || NON_PROGRAM_PATH.test(String(row.portal_url ?? "")));
-    if (nonProgram) {
-      removals.push(row.id);
-      if (sample.length < sampleSize) {
-        sample.push({ id: row.id, action: "remove", reason: "not a program page" });
-      }
-      continue;
+      (isNoiseSearchHost(host) || NON_PROGRAM_PATH.test(String(row.portal_url ?? "")))
+    ) {
+      nonProgram.push({ id: row.id, portal_url: row.portal_url });
     }
     const patch = scopePatchFor(row);
     if (!patch) continue;
@@ -187,17 +190,15 @@ export async function repairDiscoveryScope(supabase, { dryRun = false, sampleSiz
       const { error: patchError } = await supabase.from("site_grants").update(patch).eq("id", id);
       if (patchError) throw new Error(`Could not repair ${id}: ${patchError.message}`);
     }
-    for (let index = 0; index < removals.length; index += 100) {
-      const chunk = removals.slice(index, index + 100);
-      const { error: deleteError } = await supabase.from("site_grants").delete().in("id", chunk);
-      if (deleteError) throw new Error(`Could not remove non-program rows: ${deleteError.message}`);
-    }
   }
 
   return {
     scanned: rows.length,
     updated: updates.length,
-    removed: removals.length,
+    unchanged: rows.length - updates.length,
+    // Kept, not deleted: a person decides what to do with a page that only looks
+    // like a sign-up form.
+    nonProgram,
     dryRun,
     sample,
   };

@@ -18,8 +18,12 @@
  * that is blocked halfway through. Rows from situations not in tonight's batch are
  * left untouched rather than deleted.
  *
+ * The local/foundation crawl reaches some of the same pages. After every run this
+ * script dedupes stored rows on the funder page, so one program is one row.
+ *
  * Flags: --dry-run prints what would be written; --situation=<key> limits the run;
- * --source=awards|foundations|web limits the sources.
+ * --source=awards|foundations|web limits the sources; --repair-scope re-derives
+ * geography on stored rows; --dedupe-pages removes duplicate crawler rows.
  */
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -41,6 +45,7 @@ import {
   webSearchUrl,
 } from "../supabase/functions/_shared/funder-discovery.mjs";
 import { repairDiscoveryScope } from "./discovery-scope-repair.mjs";
+import { dedupeFunderPages } from "./funder-page-duplicates.mjs";
 
 const PROPUBLICA_API = "https://projects.propublica.org/nonprofits/api/v2";
 const MAX_FOUNDATION_LOOKUPS = 4;
@@ -55,6 +60,8 @@ const dryRun = process.argv.includes("--dry-run");
 // does this after its upsert as well; this flag is how a one-off correction is
 // made, and how the workflow can repair rows between web-batch rotations.
 const repairOnly = process.argv.includes("--repair-scope");
+// Drop discovery rows that duplicate a page another crawler already stored.
+const dedupeOnly = process.argv.includes("--dedupe-pages");
 const onlySituation = (process.argv.find((arg) => arg.startsWith("--situation=")) ?? "").split("=")[1];
 const onlySource = (process.argv.find((arg) => arg.startsWith("--source=")) ?? "").split("=")[1];
 const nowIso = new Date().toISOString();
@@ -66,18 +73,20 @@ function recordDatabaseSyncSkipped(skipped) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-if (repairOnly) {
+if (repairOnly || dedupeOnly) {
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceRoleKey) {
-    console.error("::error::--repair-scope needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+    console.error("::error::--repair-scope/--dedupe-pages need SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
     process.exit(1);
   }
   const { createClient } = createRequire(import.meta.url)("@supabase/supabase-js");
   const client = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const result = await repairDiscoveryScope(client, { dryRun });
+  const result = {};
+  if (repairOnly) result.scopeRepair = await repairDiscoveryScope(client, { dryRun });
+  if (dedupeOnly) result.dedupe = await dedupeFunderPages(client, { dryRun });
   console.log(JSON.stringify({ ok: true, ...result }, null, 2));
   process.exit(0);
 }
@@ -442,6 +451,17 @@ try {
   console.error(`::warning::Geography repair failed: ${repairError.message}`);
 }
 
+// The local/foundation crawl reads some of these same funder pages every night.
+// Keep one row per page: the curated/crawler row wins, the discovery copy goes.
+let dedupe = null;
+try {
+  dedupe = await dedupeFunderPages(supabase);
+} catch (dedupeError) {
+  // A failed dedupe must not fail the crawl: the rows are still correct, just
+  // duplicated until the next run.
+  console.error(`::warning::Funder-page dedupe failed: ${dedupeError.message}`);
+}
+
 recordDatabaseSyncSkipped(false);
 console.log(
   JSON.stringify({
@@ -449,6 +469,7 @@ console.log(
     upsertedCount: rows.length,
     removedStale,
     scopeRepair,
+    dedupe,
     perSituation,
     rejected: failures.length,
   }),

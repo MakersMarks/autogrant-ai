@@ -1,0 +1,172 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  dedupeFunderPages,
+  duplicateGroups,
+  funderPageKey,
+  isRemovableRow,
+} from "./funder-page-duplicates.mjs";
+
+const row = (overrides) => ({
+  id: "row",
+  title: "Program",
+  portal_url: "https://example.org/programs/one",
+  source_system: "web_discovery",
+  grant_tier: "Local",
+  close_date: null,
+  ...overrides,
+});
+
+test("the same page keys equal whatever the crawler wrote", () => {
+  const expected = "cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program";
+  assert.equal(
+    funderPageKey(
+      "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program",
+    ),
+    expected,
+  );
+  assert.equal(
+    funderPageKey(
+      "http://cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program/",
+    ),
+    expected,
+  );
+  assert.equal(
+    funderPageKey(
+      "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program?utm_source=newsletter#apply",
+    ),
+    expected,
+  );
+  assert.equal(
+    funderPageKey(
+      "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program/index.html",
+    ),
+    expected,
+  );
+});
+
+test("a homepage is not a program page and never becomes a key", () => {
+  assert.equal(funderPageKey("https://www.cityofmadison.com"), "");
+  assert.equal(funderPageKey("https://www.cityofmadison.com/"), "");
+  assert.equal(funderPageKey("not a url"), "");
+  assert.equal(funderPageKey("mailto:grants@example.org"), "");
+  assert.equal(funderPageKey(null), "");
+});
+
+test("one crawler's several rows on one page are not duplicates", () => {
+  // USAspending files every situation an agency funded as its own program row.
+  const rows = [
+    row({ id: "discovered-arts-nsf", source_system: "usaspending_discovery", portal_url: "https://www.usaspending.gov/agency/national-science-foundation" }),
+    row({ id: "discovered-manufacturing-nsf", source_system: "usaspending_discovery", portal_url: "https://www.usaspending.gov/agency/national-science-foundation" }),
+    row({ id: "discovered-hispanic-owned-nsf", source_system: "usaspending_discovery", portal_url: "https://www.usaspending.gov/agency/national-science-foundation" }),
+  ];
+  const { resolved, unresolved } = duplicateGroups(rows);
+  assert.deepEqual(resolved, []);
+  assert.deepEqual(unresolved, []);
+});
+
+test("the local crawler's row wins and the discovery copy is dropped", () => {
+  const web = row({
+    id: "web-main-street-cityofmadison-comhttps-www-cityofmadison",
+    source_system: "web_discovery",
+    portal_url: "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program",
+    title: "Facade Improvement Grant Program",
+  });
+  const local = row({
+    id: "local-wi-madison-facade-improvement-facade-improvement-grant-program",
+    source_system: "local_program_crawler",
+    portal_url: "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program/",
+    title: "Facade Improvement Grant Program",
+  });
+  const { resolved, unresolved } = duplicateGroups([web, local]);
+  assert.deepEqual(unresolved, []);
+  assert.equal(resolved.length, 1);
+  assert.equal(resolved[0].keep.id, local.id);
+  assert.deepEqual(
+    resolved[0].drop.map((entry) => entry.id),
+    [web.id],
+  );
+});
+
+test("two curated rows on one page are reported, never deleted", () => {
+  const first = row({ id: "local-a", source_system: "local_program_crawler", grant_tier: "Local" });
+  const second = row({
+    id: "state-b",
+    source_system: "state_portal_crawler",
+    portal_url: "https://example.org/programs/one/",
+    grant_tier: "State",
+  });
+  const { resolved, unresolved } = duplicateGroups([first, second]);
+  assert.deepEqual(resolved, []);
+  assert.equal(unresolved.length, 1);
+  assert.deepEqual(unresolved[0].ids.sort(), ["local-a", "state-b"]);
+});
+
+test("only discovery rows are removable", () => {
+  assert.equal(isRemovableRow(row({ source_system: "web_discovery" })), true);
+  assert.equal(isRemovableRow(row({ source_system: "propublica_foundations" })), true);
+  assert.equal(isRemovableRow(row({ source_system: "local_program_crawler" })), false);
+  assert.equal(isRemovableRow(row({ source_system: "grants.gov-bulk" })), false);
+});
+
+/** A minimal stand-in for the Supabase client: records reads, updates and deletes. */
+function stubClient(rows) {
+  const state = { deletes: [], updates: [] };
+  const client = {
+    from() {
+      const builder = {
+        select() {
+          return builder;
+        },
+        neq() {
+          return builder;
+        },
+        order() {
+          return builder;
+        },
+        range: async (from, to) => ({ data: rows.slice(from, to + 1), error: null }),
+        update(patch) {
+          return {
+            eq: async (column, value) => {
+              state.updates.push({ column, value, patch });
+              return { error: null };
+            },
+          };
+        },
+        delete() {
+          return {
+            in: async (column, ids) => {
+              state.deletes.push({ column, ids });
+              return { error: null };
+            },
+          };
+        },
+      };
+      return builder;
+    },
+  };
+  return { client, state };
+}
+
+test("the pass deletes the duplicate discovery row and keeps the curated one", async () => {
+  const local = row({ id: "local-wi-madison", source_system: "local_program_crawler" });
+  const web = row({ id: "web-main-street-madison" });
+  const { client, state } = stubClient([local, web]);
+  const result = await dedupeFunderPages(client);
+  assert.equal(result.duplicateGroups, 1);
+  assert.equal(result.removed, 1);
+  assert.deepEqual(state.deletes, [{ column: "id", ids: [web.id] }]);
+  assert.deepEqual(state.updates, []);
+});
+
+test("a dry run reports the duplicate and deletes nothing", async () => {
+  const { client, state } = stubClient([
+    row({ id: "local-wi-madison", source_system: "local_program_crawler" }),
+    row({ id: "web-main-street-madison" }),
+  ]);
+  const result = await dedupeFunderPages(client, { dryRun: true });
+  assert.equal(result.duplicates, 1);
+  assert.equal(result.removed, 0);
+  assert.deepEqual(state.deletes, []);
+});

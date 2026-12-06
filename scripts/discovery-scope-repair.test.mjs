@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { scopeForRow, scopePatchFor } from "./discovery-scope-repair.mjs";
+import { repairDiscoveryScope, scopeForRow, scopePatchFor } from "./discovery-scope-repair.mjs";
 
 const base = {
   id: "x",
@@ -47,6 +47,79 @@ test("a federal award record stays national even when a recipient is a city", ()
   assert.ok(!patch || !patch.geographic_restriction, "no city restriction is written");
   assert.deepEqual(scopeForRow(row).states, []);
   assert.equal(scopeForRow(row).restriction, "national");
+});
+
+/** A minimal stand-in for the Supabase client: records updates and any delete. */
+function stubClient(rows) {
+  const state = { deletes: [], updates: [] };
+  const client = {
+    from() {
+      const builder = {
+        select() {
+          return builder;
+        },
+        in() {
+          return builder;
+        },
+        limit: async () => ({ data: rows, error: null }),
+        update(patch) {
+          return {
+            eq: async (column, value) => {
+              state.updates.push({ column, value, patch });
+              return { error: null };
+            },
+          };
+        },
+        delete() {
+          return {
+            in: async (column, ids) => {
+              state.deletes.push({ column, ids });
+              return { error: null };
+            },
+          };
+        },
+      };
+      return builder;
+    },
+  };
+  return { client, state };
+}
+
+test("the repair updates geography and never deletes a row", async () => {
+  const cityRow = {
+    ...base,
+    id: "web-main-street-cityofmadison-comhttps-www-cityofmadison-com-dpced-economic-developmen",
+    source_system: "web_discovery",
+    portal_url:
+      "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program",
+    title: "Facade Improvement Grant Program",
+    funder_name: "City of Madison Economic Development",
+    summary_text: "Live page checked 2026-12-06: matching grants for facade work by businesses.",
+  };
+  // A sign-up page used to be deleted by this pass. It must survive untouched
+  // apart from its geography fields, and be reported for a person to review.
+  const signupRow = {
+    ...base,
+    id: "web-main-street-example-orghttps-example-org-sign-up",
+    source_system: "web_discovery",
+    portal_url: "https://example.org/sign-up",
+    title: "Create your account",
+    funder_name: "Example",
+    summary_text: "Live page checked 2026-12-06: sign up for grants.",
+  };
+  const { client, state } = stubClient([cityRow, signupRow]);
+  const result = await repairDiscoveryScope(client);
+
+  assert.deepEqual(state.deletes, [], "the repair never deletes");
+  assert.equal(result.updated, 2);
+  const cityPatch = state.updates.find((entry) => entry.value === cityRow.id);
+  assert.equal(cityPatch.patch.geographic_restriction, "city");
+  assert.deepEqual(cityPatch.patch.states, ["WI"]);
+  assert.deepEqual(
+    result.nonProgram.map((entry) => entry.id),
+    [signupRow.id],
+  );
+  assert.ok(!("removed" in result), "no removed count is reported");
 });
 
 test("a foundation filing keeps no state restriction", () => {
