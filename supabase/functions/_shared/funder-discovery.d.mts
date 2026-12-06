@@ -42,6 +42,8 @@ export type ProgramPageVerdict = {
   reason?: string;
   title?: string;
   snippet?: string;
+  /** True when the page carries an application route on its own domain. */
+  routeOwn?: boolean;
 };
 
 export type DiscoveredSiteGrantRow = {
@@ -137,6 +139,11 @@ export function applicationRouteSummary(
 ): { own: boolean; portal: boolean; distinctDomains: number };
 export function programTitleFromPage(html: string): string;
 export function verifyProgramPage(html: string, url?: string): ProgramPageVerdict;
+/** A closing date the page labels, as YYYY-MM-DD; null when none or already past. */
+export function deadlineFromPage(text: string, nowIso?: string): string | null;
+/** An award range the page states; zeroes when the page does not state one. */
+export function amountFromPage(text: string): { min: number; max: number };
+export function eligibilityFromPage(text: string): string[];
 export function programPageToSiteGrant(input: {
   page: string;
   url: string;

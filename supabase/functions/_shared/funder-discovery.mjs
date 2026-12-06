@@ -997,17 +997,135 @@ export function verifyProgramPage(html, url = "") {
   ) {
     return { ok: false, reason: "reads as a loan, equity or royalty program" };
   }
-  return { ok: true, title, snippet: bestApplySnippet(text), checkedAtText: text.slice(0, 200) };
+  return {
+    ok: true,
+    title,
+    snippet: bestApplySnippet(text),
+    checkedAtText: text.slice(0, 200),
+    routeOwn: routes.own,
+  };
+}
+
+const MONTHS = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+];
+
+/** A calendar date in the page's own words, as YYYY-MM-DD, or null. */
+function isoFromPrintedDate(raw) {
+  const value = String(raw ?? "")
+    .replace(/(\d)(?:st|nd|rd|th)\b/giu, "$1")
+    .trim();
+  let year;
+  let month;
+  let day;
+  const named = /([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/u.exec(value);
+  const numeric = /(\d{1,2})\/(\d{1,2})\/(\d{4})/u.exec(value);
+  if (named) {
+    month = MONTHS.indexOf(named[1].toLowerCase()) + 1;
+    day = Number(named[2]);
+    year = Number(named[3]);
+  } else if (numeric) {
+    month = Number(numeric[1]);
+    day = Number(numeric[2]);
+    year = Number(numeric[3]);
+  } else {
+    return null;
+  }
+  if (!month || month > 12 || day < 1 || day > 31) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * The closing date the page itself prints, and only when it labels one. A date
+ * beside "application deadline", "applications due" or "closes" is evidence; a
+ * bare date in a news item is not, and an already-passed date is not published.
+ */
+export function deadlineFromPage(text, nowIso = new Date().toISOString()) {
+  const body = String(text ?? "");
+  const labelled =
+    /(?:application|proposal|submission|grant)s?\s+(?:deadline|due date|close date|closes?|are due)\b[^.!?\n]{0,40}?((?:[A-Za-z]+\s+\d{1,2},?\s+\d{4})|(?:\d{1,2}\/\d{1,2}\/\d{4}))/iu.exec(
+      body,
+    ) ??
+    /\b(?:deadline|due date|closing date)\s*(?:is|:|-|–)?\s*((?:[A-Za-z]+\s+\d{1,2},?\s+\d{4})|(?:\d{1,2}\/\d{1,2}\/\d{4}))/iu.exec(
+      body,
+    );
+  const iso = isoFromPrintedDate(labelled?.[1]);
+  if (!iso) return null;
+  return iso >= nowIso.slice(0, 10) ? iso : null;
+}
+
+/**
+ * A dollar range the page states for the award, or nulls. The number has to sit
+ * beside award language ("awards of", "up to", "maximum grant"), so a program's
+ * budget total or a fundraising figure is not mistaken for the award size.
+ */
+export function amountFromPage(text) {
+  const body = String(text ?? "");
+  const numbers = (value) =>
+    [...value.matchAll(/\$\s?(\d{1,3}(?:,\d{3})+|\d{4,7})/gu)]
+
+      .map((match) => Number(match[1].replace(/,/gu, "")))
+      .filter((amount) => Number.isFinite(amount) && amount >= 500 && amount <= 5_000_000);
+  const span =
+    /(?:awards?|grants?|funding|up to|maximum|up to a maximum of)[^.!?\n]{0,30}\$\s?([\d,]{4,12})\s*(?:to|-|–|and)\s*\$\s?([\d,]{4,12})/iu.exec(
+      body,
+    );
+  if (span?.[1] && span?.[2]) {
+    const min = Number(span[1].replace(/,/gu, ""));
+    const max = Number(span[2].replace(/,/gu, ""));
+    if (min >= 500 && max >= min && max <= 5_000_000) return { min, max };
+  }
+  const single =
+    /(?:awards? (?:of )?up to|up to|maximum (?:award|grant|funding)(?: of)?|grants? of|awards? of)[^.!?\n]{0,20}\$\s?([\d,]{4,12})/iu.exec(
+      body,
+    );
+  const parsed = numbers(single?.[1] ? `$${single[1]}` : "");
+  return parsed.length ? { min: 0, max: parsed[0] } : { min: 0, max: 0 };
+}
+
+/** Who the page says may apply. Only a page that says so changes the default. */
+export function eligibilityFromPage(text) {
+  const body = String(text ?? "").toLowerCase();
+  const nonprofitOnly = /(?:only\s+nonprofits?|nonprofits?\s+only)/u.test(body);
+  const forProfit = /for[\s-]?profit|small business|businesses/u.test(body);
+  if (nonprofitOnly && !forProfit) return ["nonprofit_501c3"];
+  return ["for_profit", "nonprofit_501c3"];
 }
 
 export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
   const verdict = verifyProgramPage(page, url);
   if (!verdict.ok) return null;
   const funder = funderNameFromPage(page, host);
+  const text = decodeEntities(page);
+  const deadline = deadlineFromPage(text, nowIso);
+  const amount = amountFromPage(text);
+  const eligibility = eligibilityFromPage(text);
+  const facts = [
+    deadline ? `closes ${deadline}` : "no closing date printed on the page",
+    amount.max > 0
+      ? amount.min > 0
+        ? `awards of ${usd(amount.min)} to ${usd(amount.max)}`
+        : `awards up to ${usd(amount.max)}`
+      : "no award amount printed on the page",
+  ].join("; ");
   const summary =
     `Live page checked ${nowIso.slice(0, 10)}: ${verdict.snippet || verdict.title}. ` +
+    `deadline and amount read from the funder's page on ${nowIso.slice(0, 10)} — ${facts}. ` +
     `This is ${funder}'s own page, found by searching for “${situation.keywords[0]}” work. ` +
-    "The app does not read a deadline or amount off a web page, so confirm the current cycle and eligibility there before applying.";
+    "Confirm the current cycle and eligibility on the funder's page before applying.";
   return rowFor({
     id: `web-${situation.key}-${slug(host + url, 70)}`,
     situation,
@@ -1016,13 +1134,23 @@ export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
     url,
     summary,
     prerequisites: [
-      "Live funder page, checked on the date above; no deadline or amount inferred",
-      "Confirm current eligibility and cycle on the funder's page",
+      deadline
+        ? `Page printed a closing date of ${deadline}; confirm it is still open`
+        : "No closing date was printed; confirm the current cycle",
+      amount.max > 0
+        ? "Award size was read from the page; confirm the current round's amount"
+        : "Award size was not printed on the page",
     ],
     funderType: /\.(?:gov|us|mil)$/u.test(host) ? "government" : "nonprofit",
     source: SOURCE_SYSTEMS.web,
     externalId: `${situation.key}:${host}`,
     nowIso,
+    deadline,
+    amount,
+    eligibility,
+    // A page that carries its own application route is an application, not a
+    // directory entry, so Smart Match may rank it.
+    appliesDirectly: verdict.routeOwn === true,
   });
 }
 
@@ -1045,6 +1173,10 @@ function rowFor({
   source,
   externalId,
   nowIso,
+  deadline = null,
+  amount = { min: 0, max: 0 },
+  eligibility = null,
+  appliesDirectly = false,
 }) {
   const tag = situation?.tag ?? null;
   return {
@@ -1055,21 +1187,21 @@ function rowFor({
     funder_name: funder,
     funder,
     funder_type: funderType,
-    award_floor: 0,
-    award_ceiling: 0,
-    amount_min: 0,
-    amount_max: 0,
+    award_floor: amount.min,
+    award_ceiling: amount.max,
+    amount_min: amount.min,
+    amount_max: amount.max,
     min_months_in_business: null,
     eligible_states: ["ALL"],
     states: ["ALL"],
     application_time_minutes: null,
-    deadline: "Check Current Cycle",
+    deadline: deadline ?? "Check Current Cycle",
     open_date: null,
-    close_date: null,
+    close_date: deadline,
     is_rolling: false,
     cost_sharing_required: false,
     cost_sharing_percentage: null,
-    eligible_entity_types: ["for_profit", "nonprofit_501c3"],
+    eligible_entity_types: eligibility ?? ["for_profit", "nonprofit_501c3"],
     demographic_set_asides: tag ? [tag] : [],
     demographic_tags: tag ? [tag] : [],
     requires_strict_demographic: Boolean(tag),
@@ -1083,8 +1215,10 @@ function rowFor({
     portal_url: url,
     source_solicitation_url: url,
     is_free_to_apply: true,
-    directory_only: true,
-    status: "unknown",
+    // A directory entry links out; a program with its own application route can
+    // be ranked and drafted from.
+    directory_only: !appliesDirectly,
+    status: deadline ? "open" : "unknown",
     summary_text: summary,
     prerequisites,
     source_system: source,
@@ -1106,9 +1240,27 @@ export function admissionProblem(row) {
   if (row.title.length > 160) return "title too long";
   if (!cleanText(row.funder_name, 160)) return "no named funder";
   if (!/^https:\/\//u.test(String(row.portal_url ?? ""))) return "source must be https";
-  if (!ALLOWED_DEADLINES.has(row.deadline)) return "deadline must be unstated";
-  if (row.award_floor !== 0 || row.award_ceiling !== 0) return "no award amount may be stated";
-  if (row.directory_only !== true) return "discovered rows must be directory-only";
+  // A stated deadline or amount is published only when the row records that it
+  // was read off the funder's page on a date, so nothing is ever inferred.
+  const pageEvidence = /read from the funder's page on \d{4}-\d{2}-\d{2}/u.test(
+    String(row.summary_text ?? ""),
+  );
+  const isoDeadline = /^\d{4}-\d{2}-\d{2}$/u.test(String(row.deadline));
+  if (!ALLOWED_DEADLINES.has(row.deadline)) {
+    if (!(pageEvidence && isoDeadline && row.close_date === row.deadline)) {
+      return "deadline must be unstated or read from the page";
+    }
+  }
+  if ((row.award_floor !== 0 || row.award_ceiling !== 0) && !pageEvidence) {
+    return "no award amount may be stated without page evidence";
+  }
+  if (row.directory_only === false) {
+    if (!(pageEvidence && String(row.direct_apply_url) === String(row.portal_url))) {
+      return "a non-directory row needs its own application route";
+    }
+  } else if (row.directory_only !== true) {
+    return "directory_only must be stated";
+  }
   if (!Array.isArray(row.prerequisites) || row.prerequisites.length === 0) return "no caveats";
   if (!isNonDilutiveTitle(row.title)) return "title reads as a repayable or dilutive instrument";
   if (!isNonDilutiveText(row.summary_text ?? "")) return "summary reads as a repayable or dilutive instrument";

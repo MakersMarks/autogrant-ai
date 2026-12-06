@@ -11,6 +11,8 @@ import {
   isGrantmakingFoundation,
   isNoiseSearchHost,
   parseAwardLeads,
+  amountFromPage,
+  deadlineFromPage,
   parseFoundationLead,
   parseSearchLinks,
   programPageToSiteGrant,
@@ -243,6 +245,40 @@ describe("live program page discovery", () => {
     expect(links.map((link) => link.host)).toEqual(["naacp.org", "usblackchambers.org"]);
     expect(isNoiseSearchHost("facebook.com")).toBe(true);
     expect(isArticleUrl("https://example.org/blog/a-post")).toBe(true);
+  });
+
+  it("reads a labelled closing date and an award range off the page", () => {
+    expect(deadlineFromPage("Application deadline: December 18, 2026", NOW)).toBe("2026-12-18");
+    expect(deadlineFromPage("Applications are due 1/15/2027", NOW)).toBe("2027-01-15");
+    // A date the page prints without an application label is not a deadline.
+    expect(deadlineFromPage("The city council met on March 3, 2026.", NOW)).toBeNull();
+    // An already-passed date is never published as open.
+    expect(deadlineFromPage("Application deadline: January 5, 2020", NOW)).toBeNull();
+
+    expect(amountFromPage("Awards up to $50,000 for equipment.")).toEqual({ min: 0, max: 50_000 });
+    expect(amountFromPage("Grants of $5,000 to $25,000 are available.")).toEqual({
+      min: 5_000,
+      max: 25_000,
+    });
+    expect(amountFromPage("The program has a budget of $2,000,000.")).toEqual({ min: 0, max: 0 });
+  });
+
+  it("writes a page-read deadline and amount as an applicable program", () => {
+    const page = funderPage({
+      body: "Application deadline: December 18, 2026. Awards up to $50,000 for equipment and signage.",
+    });
+    const row = programPageToSiteGrant({
+      page,
+      url: "https://cedarfoundation.org/community-impact-grant",
+      host: "cedarfoundation.org",
+      situation: situation("black-owned"),
+      nowIso: NOW,
+    });
+    expect(row?.deadline).toBe("2026-12-18");
+    expect(row?.close_date).toBe("2026-12-18");
+    expect(row?.award_ceiling).toBe(50_000);
+    expect(row?.directory_only).toBe(false);
+    expect(admissionProblem(row!)).toBeNull();
   });
 
   it("accepts a funder page that offers its own application route", () => {
