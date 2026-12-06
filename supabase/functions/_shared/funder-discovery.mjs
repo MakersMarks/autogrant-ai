@@ -1218,7 +1218,10 @@ function rowFor({
     // A directory entry links out; a program with its own application route can
     // be ranked and drafted from.
     directory_only: !appliesDirectly,
-    status: deadline ? "open" : "unknown",
+    // The verifier only accepts a page that offers an application route and does
+    // not say it is closed, so an applicable program is open. Without that, a row
+    // with no printed closing date is treated as closed by the feed.
+    status: appliesDirectly ? "open" : "unknown",
     summary_text: summary,
     prerequisites,
     source_system: source,
