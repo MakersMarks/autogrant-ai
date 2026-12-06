@@ -314,6 +314,10 @@ export function useSmartYesNoQuiz() {
   const [documentKeys, setDocumentKeys] = useState<string[]>([]);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [index, setIndex] = useState(0);
+  // A sitting is optional: an applicant who has answered enough can end it and
+  // see the matches their saved answers produce instead of being walked through
+  // every remaining question.
+  const [finished, setFinished] = useState(false);
   const [matchCount, setMatchCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -434,7 +438,7 @@ export function useSmartYesNoQuiz() {
     () => buildQuestionSequence(new Set(tags), new Set(documentKeys), answers),
     [answers, documentKeys, tags],
   );
-  const currentQuestion = questions[index] ?? null;
+  const currentQuestion = finished ? null : (questions[index] ?? null);
 
   const answer = useCallback(
     async (value: Answer) => {
@@ -501,12 +505,18 @@ export function useSmartYesNoQuiz() {
   );
 
   const goBack = useCallback(() => {
+    setFinished(false);
     setIndex((current) => Math.max(0, current - 1));
+  }, []);
+
+  const finish = useCallback(() => {
+    setFinished(true);
   }, []);
 
   return {
     answer,
     currentQuestion,
+    finish,
     goBack,
     index,
     loading,

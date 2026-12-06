@@ -1061,7 +1061,16 @@ export function LiveGrantsFeed({
             awards.
           </p>
         )}
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && (
+        <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-red-400">
+          {error}
+          {/* A failed search left the page on a bare message with no way to
+              retry, so the only recovery was reloading the browser tab. */}
+          <button type="button" onClick={() => void run()} className="underline">
+            Try again
+          </button>
+        </p>
+      )}
       {!savedOnly && signedIn && closestMatches.length > 0 && shown.length > 0 && (
         <button
           type="button"

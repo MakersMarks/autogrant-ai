@@ -355,6 +355,9 @@ function IndexComponent() {
     setCockpitView(entry.key);
   }
   const [showQuestionnaire, setShowQuestionnaire] = useState(false);
+  // A first-run wizard must not be a trap. "Finish later" closes it, and this
+  // flag stops a background profile reload from reopening it in the same visit.
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [settingsName, setSettingsName] = useState("");
   const [settingsEmail, setSettingsEmail] = useState("");
   const [settingsPhone, setSettingsPhone] = useState("");
@@ -725,6 +728,13 @@ function IndexComponent() {
   const activeUserId = userSession?.user?.id;
   useEffect(() => {
     setIntake(null);
+    // A dismissed wizard stays dismissed for this account, or every page load
+    // would reopen a full-screen overlay the applicant already closed.
+    setOnboardingDismissed(
+      activeUserId
+        ? window.localStorage.getItem(`autogrant.onboardingDismissed:${activeUserId}`) === "1"
+        : false,
+    );
     setVaultDocs([]);
     setProposals([]);
     setSummary("");
@@ -1309,7 +1319,7 @@ function IndexComponent() {
         </div>
       )}
 
-      {showQuestionnaire && userSession && !showAuth && (
+      {showQuestionnaire && userSession && !showAuth && !onboardingDismissed && (
         <div className="fixed inset-0 z-[60]">
           <Onboarding
             initial={{
@@ -1358,6 +1368,10 @@ function IndexComponent() {
               setEligibilityFacts(eligibilityFactsFromProfile(data));
               setEligibilityFactsSupported(profileSupportsEligibilityFacts(data));
               setShowQuestionnaire(false);
+              setOnboardingDismissed(false);
+              window.localStorage.removeItem(
+                `autogrant.onboardingDismissed:${userSession.user.id}`,
+              );
               setStatusMessage(
                 profile.voice_sample?.trim() && !saved.calibrated
                   ? "Intake saved. Your voice sample is stored, but it could not be analyzed yet; drafts still mirror the sample."
@@ -1365,6 +1379,13 @@ function IndexComponent() {
               );
             }}
             onRequestSupport={() => setShowSupportConsole(true)}
+            onExit={() => {
+              setOnboardingDismissed(true);
+              window.localStorage.setItem(
+                `autogrant.onboardingDismissed:${userSession.user.id}`,
+                "1",
+              );
+            }}
           />
         </div>
       )}

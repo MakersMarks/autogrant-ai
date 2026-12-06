@@ -78,10 +78,13 @@ export function Onboarding({
   initial,
   onComplete,
   onRequestSupport,
+  onExit,
 }: {
   initial: ProfileInput;
   onComplete: (p: ProfileInput) => Promise<void>;
   onRequestSupport?: () => void;
+  /** Closes the wizard without marking the profile complete. */
+  onExit?: () => void;
 }) {
   const [step, setStep] = useState(1);
   const [p, setP] = useState<ProfileInput>({
@@ -365,6 +368,15 @@ export function Onboarding({
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground border-b border-border pb-3">
           <span className="font-bold text-primary uppercase tracking-wider">Step {step} of 6</span>
           <div className="flex items-center gap-2">
+            {onExit && (
+              <button
+                type="button"
+                onClick={onExit}
+                className="whitespace-nowrap rounded-full border border-border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground transition hover:bg-muted"
+              >
+                Finish later
+              </button>
+            )}
             <span>Setup Wizard</span>
             {onRequestSupport && (
               <button

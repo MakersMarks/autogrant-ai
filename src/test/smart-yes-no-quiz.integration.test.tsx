@@ -212,4 +212,16 @@ describe("Smart Match quiz profile integration", () => {
       expect(result.current.questionCount).toBeLessThan(questionCountBeforeRefresh),
     );
   });
+
+  it("ends a sitting early and reopens it with Back", async () => {
+    const { result } = renderHook(() => useSmartYesNoQuiz());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.currentQuestion).not.toBeNull();
+
+    act(() => result.current.finish());
+    expect(result.current.currentQuestion).toBeNull();
+
+    act(() => result.current.goBack());
+    expect(result.current.currentQuestion).not.toBeNull();
+  });
 });
