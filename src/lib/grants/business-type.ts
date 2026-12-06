@@ -99,6 +99,14 @@ const ALIASES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bvideo ?graph(y|er)s?\b|\bvideographers?\b/gu, "video production"],
   // Food and drink.
   [/\bfood ?trucks?\b|\bfood ?carts?\b/gu, "mobile food services"],
+  [/\bcater(ing|ers?)\b/gu, "caterers"],
+  [/\bpersonal chefs?\b|\bmeal ?prep\b|\bghost kitchens?\b/gu, "caterers"],
+  [/\bice ?cream (shop|parlor|stand)s?\b/gu, "snack nonalcoholic beverage bars"],
+  [/\bcookies?\b|\bcrackers?\b/gu, "cookie cracker manufacturing"],
+  [/\bgold ?mines?\b/gu, "gold ore mining"],
+  [/\b(silver|copper|iron|coal|metal) ?mines?\b|\bmining\b/gu, "metal ore mining"],
+  [/\bcandy ?stores?\b|\bchocolate ?(shop|store)s?\b|\bconfection(ery|aries)\b/gu, "confectionery nut retailers"],
+  [/\bimport export\b|\bexporter\b|\bimporter\b/gu, "freight transportation arrangement"],
   [/\bcafes?\b|\bcoffee ?(shop|house)s?\b/gu, "snack nonalcoholic beverage bars"],
   [/\brestaurants?\b|\bdiner\b|\bbistro\b/gu, "restaurants"],
   [/\bpizzerias?\b|\bpizza (shop|parlor)s?\b/gu, "limited-service restaurants"],
@@ -195,9 +203,9 @@ const WORD = /[a-z0-9]+/gu;
 /** People type singular, NAICS titles are plural. */
 function singular(word: string): string {
   if (word.length <= 3) return word;
-  if (word.endsWith("ies")) return `${word.slice(0, -3)}y`;
   if (word.endsWith("ss") || word.endsWith("us") || word.endsWith("is")) return word;
-  // "washes" drops "es", "stores" only the "s".
+  // "washes" drops "es", "stores" only the "s". "bakeries" keeps its "ie" and
+  // is matched to "bakery" by the edit tolerance below, which is enough.
   if (/(?:ches|shes|xes|zes)$/u.test(word)) return word.slice(0, -2);
   if (word.endsWith("s")) return word.slice(0, -1);
   return word;
@@ -226,7 +234,12 @@ function close(a: string, b: string): boolean {
  */
 function sameWord(a: string, b: string): boolean {
   if (a === b) return true;
-  return Math.min(a.length, b.length) >= 6 && close(a, b);
+  if (Math.min(a.length, b.length) < 6 || !close(a, b)) return false;
+  // Two edits alone would pair "catering" with "covering"; keep them sharing a
+  // real stem, not just an ending.
+  let shared = 0;
+  while (shared < Math.min(a.length, b.length) && a[shared] === b[shared]) shared += 1;
+  return shared >= 4;
 }
 
 function words(value: string): string[] {
@@ -287,6 +300,9 @@ const DOC_FREQUENCY = (() => {
   return counts;
 })();
 
+/** Every word the industry titles use, for spotting words that can match. */
+const VOCABULARY: string[] = [...new Set(INDEX.flatMap((entry) => entry.tokens))];
+
 function information(word: string): number {
   return Math.log((INDEX.length + 1) / ((DOC_FREQUENCY.get(word) ?? 1) + 0.5));
 }
@@ -300,7 +316,9 @@ export function resolveBusinessType(text: string | null | undefined): BusinessTy
   const raw = String(text ?? "").toLowerCase();
   if (!raw.trim()) return null;
   const rewritten = ALIASES.reduce((value, [pattern, replacement]) => value.replace(pattern, replacement), raw);
-  const inputWords = [...new Set(words(rewritten))];
+  // Only words some industry title actually uses can point at an industry; a
+  // town, a country or "own" is ignored instead of diluting the match.
+  const inputWords = [...new Set(words(rewritten))].filter((word) => VOCABULARY.some((token) => sameWord(word, token)));
   if (inputWords.length === 0) return null;
   const total = inputWords.reduce((sum, word) => sum + Math.max(information(word), 0.5), 0);
 

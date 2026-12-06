@@ -25,6 +25,12 @@ describe("plain-language business lookup", () => {
       ["roofing contractor", "238160"],
       ["daycare", "624410"],
       ["bakery", "311811"],
+      ["catering company", "722320"],
+      ["cookies", "311821"],
+      ["gold mine", "212220"],
+      ["import export business", "488510"],
+      ["ice cream shop", "722515"],
+      ["candy store", "445292"],
     ];
     for (const [text, code] of cases) {
       expect(resolveBusinessType(text)?.code, text).toBe(code);

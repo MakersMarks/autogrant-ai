@@ -447,6 +447,17 @@ const SITUATION_SEEDS = [
     tag: null,
   },
   {
+    // A bakery, caterer or cookie maker is a food manufacturer to a funder, and
+    // the money is usually equipment, kitchen or food-business specific rather
+    // than a generic "small business" search.
+    key: "food-business",
+    label: "Bakeries, catering and food producers",
+    keywords: ["bakery", "catering business", "cookie company", "food producer"],
+    search: "bakery catering food business equipment grant application",
+    searchScope: "any",
+    tag: null,
+  },
+  {
     // The money a bakery, salon, shop or trade actually wins: a city facade or
     // equipment microgrant, or a CDFI grant program. Both are published on .gov
     // and .org hostnames, so this search is not scoped to one of them.

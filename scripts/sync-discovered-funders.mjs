@@ -246,7 +246,7 @@ async function discoverWeb(situation) {
  * founders actually win; on the rotation alone each one came up once every
  * twelve nights.
  */
-const PRIORITY_WEB_SITUATIONS = ["main-street"];
+const PRIORITY_WEB_SITUATIONS = ["main-street", "food-business", "personal-services"];
 
 /** Which situations tonight's web pass covers, so the search engine is not hammered. */
 function webBatch(now = new Date()) {

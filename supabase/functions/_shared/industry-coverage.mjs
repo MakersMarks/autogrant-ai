@@ -60,7 +60,7 @@ export const NAICS_SECTORS = Object.freeze(
       naics: ["311", "312", "321", "325", "332", "333", "336", "339"],
       topics: ["manufacturing", "fabrication", "machining", "food production"],
       matchWords: ["manufactur", "fabricat", "machin", "weld", "factory", "assembly"],
-      situations: ["manufacturing"],
+      situations: ["manufacturing", "food-business"],
     },
     {
       code: "42",
@@ -236,7 +236,7 @@ export const NAICS_SECTORS = Object.freeze(
         "hospitality",
         "tourism",
       ],
-      situations: ["hospitality", "main-street"],
+      situations: ["hospitality", "food-business", "main-street"],
     },
     {
       code: "81",
