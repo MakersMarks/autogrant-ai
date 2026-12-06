@@ -83,7 +83,7 @@ const FEDERAL_PHRASES = Object.freeze({
   "business-support": "small business development center",
   education: "educational opportunity",
   hospitality: "tourism",
-  "personal-services": "job training",
+  "personal-services": "small business",
   nonprofit: "capacity building",
   civic: "community development",
 });
@@ -120,7 +120,7 @@ const FOUNDATION_PHRASES = Object.freeze({
   "business-support": "capacity building",
   education: "education",
   hospitality: "hospitality",
-  "personal-services": "job training",
+  "personal-services": "small business",
   nonprofit: "nonprofit",
   civic: "civic engagement",
 });
@@ -439,9 +439,9 @@ const SITUATION_SEEDS = [
   },
   {
     key: "personal-services",
-    label: "Repair, salons and personal services",
-    keywords: ["barber shop", "beauty salon"],
-    search: "salon barber shop small business grant application",
+    label: "Repair, salons, car washes and personal services",
+    keywords: ["car wash", "laundromat", "barber shop", "beauty salon"],
+    search: "car wash laundromat salon barber shop small business grant application",
     tag: null,
   },
   {

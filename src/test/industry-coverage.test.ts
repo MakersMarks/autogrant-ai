@@ -134,4 +134,15 @@ describe("quiz questions behind the funder feeds", () => {
     expect(outcome.profilePatch.industry).toBe("Bike repair · 81 - Other Services (except Public Administration)");
     expect(outcome.documentNotes.join(" ")).toContain("81 - Other Services");
   });
+
+  // An applicant types the business they want to open, never a NAICS sector.
+  it("turns plain main-street business names into funder search terms", () => {
+    for (const name of ["car wash", "laundromat", "dry cleaner", "nail salon"]) {
+      const terms = industryTopicTerms(name);
+      expect(terms.naicsCodes, name).toContain("811");
+      expect(terms.naicsCodes, name).toContain("812");
+      expect(terms.topics, name).toContain("laundry");
+    }
+    expect(industryTopicTerms("car wash").topics, "car wash").toContain("repair");
+  });
 });

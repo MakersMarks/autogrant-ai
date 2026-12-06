@@ -31,7 +31,11 @@ export const STATE = {
 
 const LOAN_PATTERN =
   /\b(loans?|loan program|lending|low[- ]interest|financing|revolving|repayment|debt)\b/i;
-const BLOCKED_PATTERN = /radware captcha|we apologize for the inconvenience|are you a robot/i;
+// Every mn.gov host answers with a Radware challenge. A challenge page that is
+// parsed as an ordinary page reads as "the state published nothing", so it has to
+// be recognised: the relay can return a cached challenge snapshot with a 200.
+const BLOCKED_PATTERN =
+  /radware|verifying your browser|we apologize for the inconvenience|are you a robot|incident id/i;
 /** An agency page can describe a program without naming who may apply. */
 const GOVERNMENT_ONLY_PATTERN =
   /\b(local governments?|municipalities|municipality|counties|county boards?|cities|townships?|public entities|units? of government|public water systems)\b/i;
