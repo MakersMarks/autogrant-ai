@@ -39,6 +39,40 @@
  * }>}
  */
 export const LOCAL_FOUNDATION_SOURCES = [
+  // --- Arizona ------------------------------------------------------------
+  {
+    id: "az-page-facade-improvement",
+    funder: "City of Page Economic Development",
+    state: "AZ",
+    city: "Page",
+    url: "https://choosepage.com/facade",
+    funderType: "government",
+    kind: "local",
+    note: "Façade improvement reimbursement for Page commercial buildings; FY26-27 round closes March 1, 2027.",
+  },
+  // --- Arkansas -----------------------------------------------------------
+  {
+    id: "ar-conway-downtown-revitalization",
+    funder: "Conway Downtown Partnership",
+    state: "AR",
+    city: "Conway",
+    url: "https://conwayarkansas.org/conway-downtown-revitalization-grant-application",
+    funderType: "nonprofit",
+    kind: "local",
+    note: "Downtown revitalization grants of $1,500 to $7,500 for Conway storefronts.",
+  },
+  // --- California ---------------------------------------------------------
+  {
+    id: "ca-mission-viejo-thrives",
+    funder: "City of Mission Viejo",
+    title: "Mission Viejo Thrives Grant Program",
+    state: "CA",
+    city: "Mission Viejo",
+    url: "https://www.missionviejo.gov/news/mission-viejo-thrives-grant-program",
+    funderType: "government",
+    kind: "local",
+    note: "Grants up to $3,500 for Mission Viejo brick-and-mortar businesses with 2-25 employees.",
+  },
   // --- Colorado -----------------------------------------------------------
   {
     id: "co-denver-business-impact-opportunity",
@@ -49,6 +83,30 @@ export const LOCAL_FOUNDATION_SOURCES = [
     funderType: "government",
     kind: "local",
     note: "Construction-impact stabilization grants for Denver small businesses.",
+  },
+  // --- Florida ------------------------------------------------------------
+  {
+    id: "fl-lake-worth-beach-commercial-facade",
+    funder: "Lake Worth Beach Community Redevelopment Agency",
+    title: "Commercial Façade Grant Program",
+    state: "FL",
+    city: "Lake Worth Beach",
+    url: "https://www.lakeworthbeachcra.org/resources/commercial_grant_applications.php",
+    funderType: "government",
+    kind: "local",
+    note: "CRA façade, interior and signage grants up to $55,000 for commercial properties in the district.",
+  },
+  // --- Kentucky -----------------------------------------------------------
+  {
+    id: "ky-fort-thomas-grow-grant",
+    funder: "City of Fort Thomas",
+    title: "Grow Grant",
+    state: "KY",
+    city: "Fort Thomas",
+    url: "https://fortthomasky.org/2026/12/01/2027-grow-grant-application-now-available",
+    funderType: "government",
+    kind: "local",
+    note: "Small business growth and improvement grants up to $20,000 with a 50% match.",
   },
   // --- Maryland -----------------------------------------------------------
   {
@@ -94,6 +152,17 @@ export const LOCAL_FOUNDATION_SOURCES = [
     funderType: "government",
     kind: "local",
     note: "Great Streets façade improvement matching grant for Minneapolis businesses.",
+  },
+  // --- New York -----------------------------------------------------------
+  {
+    id: "ny-columbia-county-microenterprise",
+    funder: "Columbia Economic Development Corporation",
+    state: "NY",
+    county: "Columbia County",
+    url: "https://columbiaedc.com/grow-here/microenterprise",
+    funderType: "nonprofit",
+    kind: "local",
+    note: "County microenterprise grants up to $20,000 for small businesses and startups.",
   },
   // --- North Carolina -----------------------------------------------------
   {
@@ -171,6 +240,18 @@ export const LOCAL_FOUNDATION_SOURCES = [
     funderType: "nonprofit",
     kind: "foundation",
     note: "Main Street micro-grants for downtown Johnson City businesses.",
+  },
+  // --- Texas --------------------------------------------------------------
+  {
+    id: "tx-brownsville-biglift",
+    funder: "Brownsville Community Improvement Corporation",
+    title: "BIG LIFT Citywide Storefront Improvement Grant",
+    state: "TX",
+    city: "Brownsville",
+    url: "https://brownsvillecic.com/community-development/biglift",
+    funderType: "nonprofit",
+    kind: "local",
+    note: "Storefront improvement grants up to $30,000, with a city-district application window.",
   },
   // --- Virginia -----------------------------------------------------------
   {

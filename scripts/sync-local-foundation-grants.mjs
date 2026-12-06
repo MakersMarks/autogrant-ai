@@ -101,11 +101,40 @@ const CLOSING_PHRASES = [
     `\\bround\\b[^.]{0,60}?\\b(?:open|accepts?|accepting)\\b[^.]{0,40}?(${DATE_TEXT})\\s*(?:–|-|—|to|through)\\s*(${DATE_TEXT})`,
     "iu",
   ),
+  // "The CRA is accepting grant applications from Oct. 1, 2026 - May 28, 2027":
+  // a dated window closes on its second date.
+  new RegExp(
+    `\\baccepting\\b[^.]{0,60}?\\bapplications?\\b[^.]{0,40}?\\b(?:from|between)\\b[^.]{0,20}?(${DATE_TEXT})\\s*(?:–|-|—|to|through|until)\\s*(${DATE_TEXT})`,
+    "iu",
+  ),
+  // "Applications ... can be dropped off at the city building by 4pm on January
+  // 29, 2027" states a closing date in the submission sentence.
+  new RegExp(
+    `\\bapplications?\\b[^.]{0,80}?\\b(?:dropped off|submitted|received|filed|mailed)\\b[^.]{0,30}?\\bby\\b[^.]{0,20}?(${DATE_TEXT})`,
+    "iu",
+  ),
 ];
+
+/**
+ * A page often breaks one sentence over two lines ("THE CRA IS ACCEPTING GRANT
+ * APPLICATIONS" / "from Oct. 1, 2026 - May 28, 2027"). Join a line with the next
+ * only when it does not end a sentence, so two unrelated statements never share
+ * a date.
+ */
+function candidateLines(lines) {
+  const texts = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    texts.push(line);
+    const next = lines[index + 1];
+    if (next && !/[.!?]\s*$/u.test(line.trim())) texts.push(`${line} ${next}`);
+  }
+  return texts;
+}
 
 /** A closing date the page ties to its application window, as YYYY-MM-DD. */
 export function deadlineFromLines(lines) {
-  for (const line of lines) {
+  for (const line of candidateLines(lines)) {
     for (const phrase of CLOSING_PHRASES) {
       const match = phrase.exec(line);
       if (!match) continue;
