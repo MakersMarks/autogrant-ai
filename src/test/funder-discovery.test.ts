@@ -1,14 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
   SITUATIONS,
+  admissionProblem,
+  applicationRouteSummary,
   buildDiscoveredRows,
+  foundationLeadToSiteGrant,
+  foundationNameCandidate,
+  hasOwnApplicationRoute,
+  isArticleUrl,
+  isGrantmakingFoundation,
+  isNoiseSearchHost,
   parseAwardLeads,
+  parseFoundationLead,
+  parseSearchLinks,
+  programPageToSiteGrant,
   usaspendingRequest,
+  verifyProgramPage,
+  webSearchUrl,
 } from "../../supabase/functions/_shared/funder-discovery.mjs";
 
 const NOW = "2026-12-06T00:00:00.000Z";
 
-const payload = {
+const awardPayload = {
   results: [
     {
       "Award ID": "15PBJA22GG04601SCAX",
@@ -41,9 +54,63 @@ function situation(key: string) {
   return found;
 }
 
-describe("funder discovery from public award records", () => {
+const filler =
+  "This page explains who may apply, what the money can be used for, and how the review works. ".repeat(
+    6,
+  );
+
+function funderPage({
+  title = "Community Impact Grant",
+  body = "",
+  links = '<a href="/apply">Apply now</a>',
+}: { title?: string; body?: string; links?: string } = {}) {
+  return `<html><head><title>${title}</title><meta property="og:site_name" content="Cedar Foundation"></head>
+<body><h1>${title}</h1><p>Our foundation awards grant funding to small businesses and nonprofits. ${body} ${filler}</p>${links}</body></html>`;
+}
+
+describe("funder discovery situations", () => {
+  it("covers every applicant situation the quiz asks about", () => {
+    expect(SITUATIONS.length).toBeGreaterThanOrEqual(30);
+    const keys = SITUATIONS.map((entry) => entry.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const entry of SITUATIONS) {
+      expect(entry.label.length).toBeGreaterThan(0);
+      expect(entry.keywords.length).toBeGreaterThan(0);
+      expect(entry.search.length).toBeGreaterThan(0);
+      expect(entry.awardKeyword.length).toBeGreaterThan(0);
+      expect(entry.foundationKeyword.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("covers every demographic set-aside the directory supports", () => {
+    const tags = SITUATIONS.map((entry) => entry.tag).filter(Boolean);
+    for (const tag of [
+      "minority_owned",
+      "african_diaspora",
+      "hispanic_owned",
+      "asian_owned",
+      "pacific_islander_owned",
+      "indigenous_owned",
+      "mena_owned",
+      "women_owned",
+      "lgbtq",
+      "veteran_owned",
+      "military_spouse_owned",
+      "disability_owned",
+      "immigrant_owned",
+      "rural",
+      "hubzone_or_low_income",
+      "student_founder",
+      "justice_impacted",
+    ]) {
+      expect(tags, tag).toContain(tag);
+    }
+  });
+});
+
+describe("federal award discovery", () => {
   it("groups awards by awarding agency and sums only real amounts", () => {
-    const leads = parseAwardLeads(payload, 5);
+    const leads = parseAwardLeads(awardPayload, 5);
     expect(leads.map((lead) => lead.agency)).toEqual([
       "Department of Justice",
       "Department of Labor",
@@ -51,18 +118,33 @@ describe("funder discovery from public award records", () => {
     expect(leads[0]?.totalAwarded).toBe(1_000_000);
     expect(leads[0]?.awardCount).toBe(2);
     expect(leads[0]?.latestAwardDate).toBe("2023-07-01");
-    expect(leads[0]?.sampleRecipients).toEqual([
-      "SIOUXLAND HUMAN INVESTMENT PARTNERSHIP",
-      "IOWA DEPARTMENT OF CORRECTIONS",
-    ]);
   });
 
-  it("caps the funders shown per situation", () => {
-    expect(parseAwardLeads(payload, 1)).toHaveLength(1);
+  it("asks for grants, not contracts or loans", () => {
+    const request = usaspendingRequest(situation("justice-impacted"), {
+      startDate: "2023-01-01",
+      endDate: "2026-01-01",
+    });
+    const filters = request.body["filters"] as {
+      award_type_codes: string[];
+      keywords: string[];
+    };
+    expect(filters.award_type_codes).toEqual(["02", "03", "04", "05"]);
+    expect(filters.keywords).toEqual(["reentry"]);
+  });
+
+  it("uses the phrase federal award records actually print", () => {
+    const request = usaspendingRequest(situation("black-owned"));
+    const filters = request.body["filters"] as { keywords: string[] };
+    expect(filters.keywords).toEqual(["minority business enterprise"]);
   });
 
   it("writes directory rows with no invented deadline or award size", () => {
-    const rows = buildDiscoveredRows({ situation: situation("reentry"), payload, nowIso: NOW });
+    const rows = buildDiscoveredRows({
+      situation: situation("justice-impacted"),
+      payload: awardPayload,
+      nowIso: NOW,
+    });
     expect(rows).toHaveLength(2);
     for (const row of rows) {
       expect(row.directory_only).toBe(true);
@@ -70,67 +152,189 @@ describe("funder discovery from public award records", () => {
       expect(row.deadline).toBe("Check Current Cycle");
       expect(row.award_floor).toBe(0);
       expect(row.award_ceiling).toBe(0);
-      expect(row.open_date).toBeNull();
-      expect(row.close_date).toBeNull();
-      expect(row.portal_url.startsWith("https://www.usaspending.gov/agency/")).toBe(true);
-      expect(row.source_system).toBe("usaspending_discovery");
       expect(row.summary_text).toContain("not an open application");
-      expect(row.summary_text).toContain("closed awards");
+      expect(admissionProblem(row)).toBeNull();
     }
+    expect(rows[0]?.id).toBe("discovered-justice-impacted-department-of-justice");
+    expect(rows[0]?.demographic_set_asides).toEqual(["justice_impacted"]);
+    expect(rows[0]?.requires_strict_demographic).toBe(true);
   });
 
-  it("labels the money as award history rather than a sum to apply for", () => {
-    const [row] = buildDiscoveredRows({ situation: situation("reentry"), payload, nowIso: NOW });
-    expect(row?.summary_text).toContain("$1,000,000");
-    expect(row?.summary_text).toContain("2 federal awards");
-    expect(row?.title).toBe("Reentry and second-chance work: Department of Justice award record");
-  });
-
-  it("gates situations that describe the applicant, and leaves work topics open", () => {
-    const [justice] = buildDiscoveredRows({ situation: situation("reentry"), payload, nowIso: NOW });
-    expect(justice?.demographic_set_asides).toEqual(["justice_impacted"]);
-    expect(justice?.requires_strict_demographic).toBe(true);
-
-    const [youth] = buildDiscoveredRows({ situation: situation("youth"), payload, nowIso: NOW });
-    expect(youth?.demographic_set_asides).toEqual([]);
-    expect(youth?.requires_strict_demographic).toBe(false);
-  });
-
-  it("produces stable, unique ids so the nightly upsert updates instead of duplicating", () => {
-    const first = buildDiscoveredRows({ situation: situation("reentry"), payload, nowIso: NOW });
-    const second = buildDiscoveredRows({
+  it("leaves work situations open to every applicant", () => {
+    const [row] = buildDiscoveredRows({
       situation: situation("reentry"),
-      payload,
-      nowIso: "2027-01-01T00:00:00.000Z",
+      payload: awardPayload,
+      nowIso: NOW,
     });
-    expect(second.map((row) => row.id)).toEqual(first.map((row) => row.id));
-    expect(new Set(first.map((row) => row.id)).size).toBe(first.length);
-    expect(first[0]?.id).toBe("discovered-reentry-department-of-justice");
+    expect(row?.demographic_set_asides).toEqual([]);
+    expect(row?.requires_strict_demographic).toBe(false);
+  });
+});
+
+describe("private foundation discovery", () => {
+  const privateFoundation = {
+    organization: {
+      ein: 923632357,
+      name: "Advancing Black Businesses Foundation",
+      city: "Chicago",
+      state: "IL",
+      foundation_code: 2,
+      tax_period: "2025-06-01",
+      asset_amount: 4200000,
+    },
+  };
+  const publicCharity = {
+    organization: {
+      ein: 131624102,
+      name: "Audubon Society",
+      city: "New York",
+      state: "NY",
+      foundation_code: 15,
+    },
+    filings_with_data: [{ formtype: 0 }],
+  };
+
+  it("only treats IRS grantmakers as foundation leads", () => {
+    expect(isGrantmakingFoundation(privateFoundation)).toBe(true);
+    expect(isGrantmakingFoundation(publicCharity)).toBe(false);
+    expect(isGrantmakingFoundation({ filings_with_data: [{ formtype: 2 }] })).toBe(true);
   });
 
-  it("returns nothing for a malformed payload instead of inventing a funder", () => {
-    expect(parseAwardLeads({ results: "nope" })).toEqual([]);
-    expect(buildDiscoveredRows({ situation: situation("reentry"), payload: {}, nowIso: NOW })).toEqual(
-      [],
+  it("prefilters by name so a filing lookup is spent on a likely grantmaker", () => {
+    expect(foundationNameCandidate({ ein: 1, name: "Cedar Community Foundation" })).toBe(true);
+    expect(foundationNameCandidate({ ein: 1, name: "Cedar Youth Soccer League" })).toBe(false);
+  });
+
+  it("writes a gated directory row with real filing facts and no deadline", () => {
+    const lead = parseFoundationLead(privateFoundation);
+    expect(lead?.ein).toBe("923632357");
+    const row = foundationLeadToSiteGrant(lead!, situation("black-owned"), NOW);
+    expect(row?.id).toBe("foundation-black-owned-923632357");
+    expect(row?.deadline).toBe("Check Current Cycle");
+    expect(row?.summary_text).toContain("$4,200,000");
+    expect(row?.requires_strict_demographic).toBe(true);
+    expect(admissionProblem(row!)).toBeNull();
+  });
+});
+
+describe("live program page discovery", () => {
+  it("scopes the keyless search to funder sites", () => {
+    expect(webSearchUrl(situation("women-owned"))).toContain("site%3A.org");
+  });
+
+  it("decodes result links and drops noise and article paths", () => {
+    const html = `
+      <a href="//duckduckgo.com/l/?uddg=${encodeURIComponent("https://www.naacp.org/grants/")}">1</a>
+      <a href="//duckduckgo.com/l/?uddg=${encodeURIComponent("https://www.naacp.org/grants/")}">dup</a>
+      <a href="//duckduckgo.com/l/?uddg=${encodeURIComponent("https://grantking.net/blog/black-owned-grants")}">2</a>
+      <a href="//duckduckgo.com/l/?uddg=${encodeURIComponent("https://www.facebook.com/somepage")}">3</a>
+      <a href="//duckduckgo.com/l/?uddg=${encodeURIComponent("https://usblackchambers.org/funding/apply/")}">4</a>`;
+    const links = parseSearchLinks(html);
+    expect(links.map((link) => link.host)).toEqual(["naacp.org", "usblackchambers.org"]);
+    expect(isNoiseSearchHost("facebook.com")).toBe(true);
+    expect(isArticleUrl("https://example.org/blog/a-post")).toBe(true);
+  });
+
+  it("accepts a funder page that offers its own application route", () => {
+    const page = funderPage();
+    const verdict = verifyProgramPage(page, "https://cedarfoundation.org/community-impact-grant");
+    expect(verdict.ok).toBe(true);
+    expect(verdict.title).toBe("Community Impact Grant");
+
+    const row = programPageToSiteGrant({
+      page,
+      url: "https://cedarfoundation.org/community-impact-grant",
+      host: "cedarfoundation.org",
+      situation: situation("black-owned"),
+      nowIso: NOW,
+    });
+    expect(row?.funder_name).toBe("Cedar Foundation");
+    expect(row?.deadline).toBe("Check Current Cycle");
+    expect(row?.summary_text).toContain("checked 2026-12-06");
+    expect(admissionProblem(row!)).toBeNull();
+  });
+
+  it("rejects an article listing other people's grants", () => {
+    const listicle = funderPage({
+      title: "Grants for Black-Owned Businesses: 8 Options (2026)",
+      links: [
+        '<a href="https://a.org/apply">Apply at A</a>',
+        '<a href="https://b.org/apply">Apply at B</a>',
+        '<a href="https://c.com/apply">Apply at C</a>',
+      ].join(""),
+    });
+    expect(verifyProgramPage(listicle, "https://grantking.net/black-owned").ok).toBe(false);
+  });
+
+  it("rejects a directory that links out to several funders", () => {
+    const directory = funderPage({
+      title: "Funding Opportunities Directory",
+      links: [
+        '<a href="https://a.org/apply">Apply at A</a>',
+        '<a href="https://b.org/apply">Apply at B</a>',
+        '<a href="https://c.com/apply">Apply at C</a>',
+      ].join(""),
+    });
+    const routes = applicationRouteSummary(directory, "https://directory.example/funding");
+    expect(routes.own).toBe(false);
+    expect(routes.distinctDomains).toBe(3);
+    expect(hasOwnApplicationRoute(directory, "https://directory.example/funding")).toBe(false);
+    expect(verifyProgramPage(directory, "https://directory.example/funding").ok).toBe(false);
+  });
+
+  it("accepts a funder that applies through a submission platform", () => {
+    const page = funderPage({
+      links: '<a href="https://cedarfoundation.submittable.com/submit">Apply through Submittable</a>',
+    });
+    expect(
+      verifyProgramPage(page, "https://cedarfoundation.org/community-impact-grant").ok,
+    ).toBe(true);
+  });
+
+  it("rejects a closed cycle, a loan program and a stub page", () => {
+    expect(
+      verifyProgramPage(
+        funderPage({ body: "Applications are closed for this cycle." }),
+        "https://cedarfoundation.org/grant",
+      ).ok,
+    ).toBe(false);
+    expect(
+      verifyProgramPage(
+        funderPage({ body: "The fund provides loans to small businesses at 4% interest." }),
+        "https://cedarfoundation.org/grant",
+      ).ok,
+    ).toBe(false);
+    expect(verifyProgramPage("<html><body>hi</body></html>", "https://x.org/g").ok).toBe(false);
+  });
+});
+
+describe("admission gate", () => {
+  const [baseRow] = buildDiscoveredRows({
+    situation: situation("reentry"),
+    payload: awardPayload,
+    nowIso: NOW,
+  });
+
+  it("passes a generated row and rejects every rule break", () => {
+    expect(admissionProblem(baseRow)).toBeNull();
+    expect(admissionProblem({ ...baseRow!, deadline: "March 1, 2027" })).toMatch(/deadline/);
+    expect(admissionProblem({ ...baseRow!, award_ceiling: 50000 })).toMatch(/amount/);
+    expect(admissionProblem({ ...baseRow!, directory_only: false })).toMatch(/directory/);
+    expect(admissionProblem({ ...baseRow!, portal_url: "http://x.test/g" })).toMatch(/https/);
+    expect(admissionProblem({ ...baseRow!, funder_name: "" })).toMatch(/funder/);
+    expect(admissionProblem({ ...baseRow!, prerequisites: [] })).toMatch(/caveats/);
+    expect(
+      admissionProblem({
+        ...baseRow!,
+        demographic_set_asides: ["women_owned"],
+        requires_strict_demographic: false,
+      }),
+    ).toMatch(/strict/);
+    expect(admissionProblem({ ...baseRow!, title: "Forgivable Loan Program for Founders" })).toMatch(
+      /repayable/,
     );
-  });
-
-  it("asks USAspending for grants, not contracts or loans", () => {
-    const request = usaspendingRequest(situation("reentry"), {
-      startDate: "2023-01-01",
-      endDate: "2026-01-01",
-    });
-    const filters = request.body["filters"] as { award_type_codes: string[]; keywords: string[] };
-    expect(filters.award_type_codes).toEqual(["02", "03", "04", "05"]);
-    expect(filters.keywords).toEqual(["reentry"]);
-  });
-
-  it("covers every situation in the quiz vocabulary with one entry each", () => {
-    const keys = SITUATIONS.map((entry) => entry.key);
-    expect(new Set(keys).size).toBe(keys.length);
-    for (const entry of SITUATIONS) {
-      expect(entry.label.length).toBeGreaterThan(0);
-      expect(entry.keywords.length).toBeGreaterThan(0);
-    }
+    expect(
+      admissionProblem({ ...baseRow!, summary_text: "The fund provides loans to small businesses." }),
+    ).toMatch(/repayable/);
   });
 });

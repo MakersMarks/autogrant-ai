@@ -1,32 +1,57 @@
 #!/usr/bin/env node
 /**
- * Nightly funder discovery from the USAspending public award record.
+ * Nightly funder and program discovery.
  *
- * The directory no longer grows by hand: each situation the quiz asks about is
- * looked up once, and whatever funders the public record shows are regenerated
- * as directory rows. A new funder needs no code change — it appears the next
- * time the upstream record contains it.
+ * The directory is not hand-maintained. For every situation the quiz asks about,
+ * this script rebuilds its rows from three free public sources:
  *
- * Rows are directory-only with no deadline and no award amount, because a closed
- * award is not an open application. The workflow owns the schedule; this script
- * owns the shape (`funder-discovery.mjs` is the only place the shape lives).
+ *   awards      — USAspending: which federal agencies paid for this work.
+ *   foundations — ProPublica's IRS index: private grantmaking foundations.
+ *   web         — the funders' own live pages, reached through a keyless search
+ *                 and fetched before anything is stored.
  *
- * Flags: --dry-run prints the rows and writes nothing; --situation=<key> limits
- * the run to one situation for debugging.
+ * Every candidate passes admissionProblem() before it can be written: non-dilutive,
+ * https source, named funder, no stated deadline or amount, demographic rows gated.
+ *
+ * The web pass rotates a batch of situations each night: the search engine
+ * rate-limits hard, and a weekly refresh per situation is worth more than one run
+ * that is blocked halfway through. Rows from situations not in tonight's batch are
+ * left untouched rather than deleted.
+ *
+ * Flags: --dry-run prints what would be written; --situation=<key> limits the run;
+ * --source=awards|foundations|web limits the sources.
  */
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import {
   SITUATIONS,
-  SOURCE_SYSTEM,
+  SOURCE_SYSTEMS,
+  admissionProblem,
   buildDiscoveredRows,
+  foundationLeadToSiteGrant,
+  foundationNameCandidate,
+  isArticleUrl,
+  isGrantmakingFoundation,
+  isNoiseSearchHost,
+  parseFoundationLead,
+  parseSearchLinks,
+  programPageToSiteGrant,
+  propublicaSearchUrl,
   usaspendingRequest,
+  webSearchUrl,
 } from "../supabase/functions/_shared/funder-discovery.mjs";
 
+const PROPUBLICA_API = "https://projects.propublica.org/nonprofits/api/v2";
+const MAX_FOUNDATION_LOOKUPS = 4;
+const MAX_WEB_PAGES = 8;
+const MAX_PAGE_BYTES = 200_000;
+// The keyless search blocks a host after a handful of queries, so the default
+// batch is small; a Brave key raises it because that API does not rate-limit this way.
+const WEB_BATCH = process.env.BRAVE_SEARCH_API_KEY ? 16 : 4;
+
 const dryRun = process.argv.includes("--dry-run");
-const onlySituation = (process.argv.find((arg) => arg.startsWith("--situation=")) ?? "").split(
-  "=",
-)[1];
+const onlySituation = (process.argv.find((arg) => arg.startsWith("--situation=")) ?? "").split("=")[1];
+const onlySource = (process.argv.find((arg) => arg.startsWith("--source=")) ?? "").split("=")[1];
 const nowIso = new Date().toISOString();
 
 function recordDatabaseSyncSkipped(skipped) {
@@ -36,65 +61,266 @@ function recordDatabaseSyncSkipped(skipped) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function fetchAwards(situation) {
-  const { url, body } = usaspendingRequest(situation);
+async function withRetry(label, task, attempts = 3) {
   let lastError = null;
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(20000),
-      });
-      if (!response.ok) throw new Error(`USAspending ${response.status}`);
-      return await response.json();
+      return await task();
     } catch (error) {
       lastError = error;
-      if (attempt < 3) await sleep(2000 * attempt);
+      if (attempt < attempts) await sleep(1500 * attempt);
     }
   }
-  throw new Error(`USAspending lookup failed for ${situation.key}: ${lastError?.message}`);
+  throw new Error(`${label}: ${lastError?.message ?? "failed"}`);
 }
+
+async function getJson(url, { emptyOn404 = false } = {}) {
+  return withRetry(`GET ${url}`, async () => {
+    const response = await fetch(url, {
+      headers: { accept: "application/json", "user-agent": "AutoGrantDiscovery/1.0" },
+      signal: AbortSignal.timeout(20000),
+    });
+    // ProPublica answers a search that matches nothing with 404 and an empty
+    // body, which is "no foundations", not a broken request.
+    if (response.status === 404 && emptyOn404) return {};
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  });
+}
+
+async function postJson(url, body) {
+  return withRetry(`POST ${url}`, async () => {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "user-agent": "AutoGrantDiscovery/1.0" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  });
+}
+
+async function getHtml(url) {
+  const response = await fetch(url, {
+    headers: {
+      accept: "text/html,application/xhtml+xml",
+      "user-agent":
+        "Mozilla/5.0 (compatible; AutoGrantDiscovery/1.0; +https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev)",
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const type = response.headers.get("content-type") ?? "";
+  if (type && !/text\/html|application\/xhtml/iu.test(type)) throw new Error(`not html (${type})`);
+  const text = await response.text();
+  return text.slice(0, MAX_PAGE_BYTES);
+}
+
+/**
+ * The keyless search engine answers 202 when it is rate-limiting. Backing off and
+ * trying again is the difference between "nothing found" and "blocked", and only
+ * the first is allowed to look like an answer.
+ */
+async function getSearchHtml(url) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const response = await fetch(url, {
+      headers: {
+        accept: "text/html",
+        "user-agent":
+          "Mozilla/5.0 (compatible; AutoGrantDiscovery/1.0; +https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev)",
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (response.status === 202 || response.status === 429) {
+      await sleep(15000 * attempt);
+      continue;
+    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return (await response.text()).slice(0, MAX_PAGE_BYTES);
+  }
+  throw new Error("search is rate-limiting this host");
+}
+
+// --- 1. Federal award history ------------------------------------------------
+
+async function discoverAwards(situation) {
+  const phrases = [...new Set([situation.awardKeyword, ...situation.keywords].filter(Boolean))];
+  for (const keyword of phrases) {
+    const scoped = { ...situation, awardKeyword: keyword };
+    const { url, body } = usaspendingRequest(scoped);
+    const payload = await postJson(url, body);
+    const rows = buildDiscoveredRows({ situation: scoped, payload, nowIso, limit: 6 });
+    if (rows.length > 0) return rows;
+  }
+  return [];
+}
+
+// --- 2. Private foundations --------------------------------------------------
+
+async function discoverFoundations(situation) {
+  const payload = await getJson(propublicaSearchUrl(situation), { emptyOn404: true });
+  const candidates = (Array.isArray(payload?.organizations) ? payload.organizations : [])
+    .filter(foundationNameCandidate)
+    .slice(0, MAX_FOUNDATION_LOOKUPS);
+  const rows = [];
+  for (const candidate of candidates) {
+    try {
+      const record = await getJson(`${PROPUBLICA_API}/organizations/${candidate.ein}.json`);
+      if (!isGrantmakingFoundation(record)) continue;
+      const lead = parseFoundationLead(record);
+      const row = lead ? foundationLeadToSiteGrant(lead, situation, nowIso) : null;
+      if (row) rows.push(row);
+    } catch {
+      // One unreadable filing must not stop the others.
+    }
+    await sleep(250);
+  }
+  return rows;
+}
+
+// --- 3. Live program pages ---------------------------------------------------
+
+/**
+ * Brave's free tier answers JSON with a key and never makes you fight a challenge
+ * page. Without a key the keyless search is used, which is rate-limited, so the
+ * batch of situations is small. Set BRAVE_SEARCH_API_KEY to widen the web pass.
+ */
+async function searchLinks(situation) {
+  const braveKey = process.env.BRAVE_SEARCH_API_KEY;
+  if (braveKey) {
+    const query = encodeURIComponent(`${situation.search} grant apply`);
+    const payload = await withRetry("brave search", async () => {
+      const response = await fetch(
+        `https://api.search.brave.com/res/v1/web/search?q=${query}&count=10`,
+        {
+          headers: { accept: "application/json", "X-Subscription-Token": braveKey },
+          signal: AbortSignal.timeout(15000),
+        },
+      );
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    });
+    const results = Array.isArray(payload?.web?.results) ? payload.web.results : [];
+    return results
+      .map((result) => (typeof result?.url === "string" ? result.url : ""))
+      .filter((href) => /^https:\/\//u.test(href))
+      .map((href) => ({
+        url: href.replace(/[?#].*$/u, "").replace(/\/+$/u, ""),
+        host: new URL(href).hostname.toLowerCase().replace(/^www\./u, ""),
+      }))
+      .filter((link) => !isNoiseSearchHost(link.host) && !isArticleUrl(link.url))
+      .slice(0, 10);
+  }
+  const html = await getSearchHtml(webSearchUrl(situation));
+  return parseSearchLinks(html, 10);
+}
+
+async function discoverWeb(situation) {
+  const links = await searchLinks(situation);
+  const rows = [];
+  for (const link of links) {
+    if (rows.length >= MAX_WEB_PAGES) break;
+    try {
+      const page = await getHtml(link.url);
+      const row = programPageToSiteGrant({
+        page,
+        url: link.url,
+        host: link.host,
+        situation,
+        nowIso,
+      });
+      if (row) rows.push(row);
+    } catch {
+      // A dead or unreadable result is simply not a listing.
+    }
+    await sleep(300);
+  }
+  return rows;
+}
+
+/** Which situations tonight's web pass covers, so the search engine is not hammered. */
+function webBatch(now = new Date()) {
+  if (onlySituation) return new Set([onlySituation]);
+  if (SITUATIONS.length <= WEB_BATCH) return new Set(SITUATIONS.map((s) => s.key));
+  const dayOfYear = Math.floor(
+    (Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) -
+      Date.UTC(now.getUTCFullYear(), 0, 0)) /
+      86_400_000,
+  );
+  const start = (dayOfYear * WEB_BATCH) % SITUATIONS.length;
+  return new Set(
+    Array.from({ length: WEB_BATCH }, (_, index) => SITUATIONS[(start + index) % SITUATIONS.length].key),
+  );
+}
+
+// --- Run ---------------------------------------------------------------------
 
 const situations = onlySituation
   ? SITUATIONS.filter((situation) => situation.key === onlySituation)
   : SITUATIONS;
 
 if (situations.length === 0) {
-  console.error(`Unknown situation "${onlySituation}". Known keys: ${SITUATIONS.map((s) => s.key).join(", ")}`);
+  console.error(
+    `Unknown situation "${onlySituation}". Known keys: ${SITUATIONS.map((s) => s.key).join(", ")}`,
+  );
   process.exit(1);
 }
 
-/**
- * A situation carries more than one phrase because the award record describes
- * work in more than one way. The first phrase that returns funders wins, and the
- * row quotes the phrase it actually used, so the card never claims a match the
- * upstream record did not make.
- */
-async function discoverForSituation(situation) {
-  for (const keyword of situation.keywords) {
-    const scoped = { ...situation, keywords: [keyword] };
-    const payload = await fetchAwards(scoped);
-    const discovered = buildDiscoveredRows({ situation: scoped, payload, nowIso });
-    if (discovered.length > 0) return { discovered, keyword };
-  }
-  return { discovered: [], keyword: situation.keywords[0] };
+const sources = [
+  { name: "awards", system: SOURCE_SYSTEMS.awards, prefix: "discovered-", run: discoverAwards },
+  { name: "foundations", system: SOURCE_SYSTEMS.foundations, prefix: "foundation-", run: discoverFoundations },
+  { name: "web", system: SOURCE_SYSTEMS.web, prefix: "web-", run: discoverWeb },
+].filter((source) => !onlySource || source.name === onlySource);
+
+if (sources.length === 0) {
+  console.error(`Unknown source "${onlySource}". Use awards, foundations or web.`);
+  process.exit(1);
 }
 
+const webKeys = webBatch();
 const rows = [];
 const perSituation = [];
+const failures = [];
+const visited = Object.fromEntries(sources.map((source) => [source.name, []]));
+
 for (const situation of situations) {
-  const { discovered, keyword } = await discoverForSituation(situation);
-  rows.push(...discovered);
-  perSituation.push({ situation: situation.key, keyword, funders: discovered.length });
+  const entry = { situation: situation.key, awards: 0, foundations: 0, web: 0 };
+  for (const source of sources) {
+    if (source.name === "web" && !webKeys.has(situation.key)) continue;
+    visited[source.name].push(situation.key);
+    try {
+      const discovered = await source.run(situation);
+      const admitted = [];
+      for (const row of discovered) {
+        const problem = admissionProblem(row);
+        if (problem) {
+          failures.push({ id: row?.id, source: source.name, problem });
+          continue;
+        }
+        admitted.push(row);
+      }
+      rows.push(...admitted);
+      entry[source.name] = admitted.length;
+    } catch (error) {
+      failures.push({ situation: situation.key, source: source.name, problem: error.message });
+    }
+    if (source.name === "web") await sleep(4000);
+  }
+  perSituation.push(entry);
+  if (!dryRun) console.error(`discovered ${situation.key}: ${JSON.stringify(entry)}`);
 }
 
-// A run that finds nothing for every situation is a broken crawl or a changed
-// upstream shape, never a quiet success: the workflow has to go red.
+// A run where every source failed, or found nothing at all, is a broken crawl or a
+// changed upstream shape: it must not pass as a quiet empty night.
 if (rows.length === 0) {
   console.error(
-    JSON.stringify({ ok: false, reason: "no funder rows discovered", perSituation }, null, 2),
+    JSON.stringify(
+      { ok: false, reason: "no admissible rows", perSituation, failures: failures.slice(0, 20) },
+      null,
+      2,
+    ),
   );
   process.exit(1);
 }
@@ -102,7 +328,14 @@ if (rows.length === 0) {
 if (dryRun) {
   console.log(
     JSON.stringify(
-      { ok: true, dryRun: true, count: rows.length, perSituation, rows: rows.slice(0, 6) },
+      {
+        ok: true,
+        dryRun: true,
+        count: rows.length,
+        perSituation,
+        failures: failures.slice(0, 20),
+        rows: rows.slice(0, 10),
+      },
       null,
       2,
     ),
@@ -127,8 +360,6 @@ if (!supabaseUrl || !serviceRoleKey) {
   process.exit(0);
 }
 
-// Required lazily, and through createRequire, so --dry-run needs no database
-// package and the workflow can supply it through NODE_PATH like the other syncs.
 const require = createRequire(import.meta.url);
 const { createClient } = require("@supabase/supabase-js");
 const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -140,20 +371,28 @@ const { error: upsertError } = await supabase
   .upsert(rows, { onConflict: "id" });
 if (upsertError) throw new Error(`Supabase upsert failed: ${upsertError.message}`);
 
-// A funder that drops out of the award window must drop out of the directory;
-// leaving the old row behind would keep a stale lead on screen forever.
+// A funder that drops out of the record must drop out of the directory. Cleanup is
+// scoped to the situations this run actually covered, so a rotating web batch can
+// never delete last night's rows for the situations it did not visit.
 const desired = new Set(rows.map((row) => row.id));
-const { data: existing, error: readError } = await supabase
-  .from("site_grants")
-  .select("id")
-  .eq("source_system", SOURCE_SYSTEM);
-if (readError) throw new Error(`Supabase read failed: ${readError.message}`);
-
-const stale = (existing ?? []).map((row) => row.id).filter((id) => !desired.has(id));
-for (let index = 0; index < stale.length; index += 100) {
-  const chunk = stale.slice(index, index + 100);
-  const { error: deleteError } = await supabase.from("site_grants").delete().in("id", chunk);
-  if (deleteError) throw new Error(`Supabase cleanup failed: ${deleteError.message}`);
+let removedStale = 0;
+for (const source of sources) {
+  const prefixes = visited[source.name].map((key) => `${source.prefix}${key}-`);
+  if (prefixes.length === 0) continue;
+  const { data: existing, error: readError } = await supabase
+    .from("site_grants")
+    .select("id")
+    .eq("source_system", source.system);
+  if (readError) throw new Error(`Supabase read failed: ${readError.message}`);
+  const stale = (existing ?? [])
+    .map((row) => row.id)
+    .filter((id) => !desired.has(id) && prefixes.some((prefix) => id.startsWith(prefix)));
+  for (let index = 0; index < stale.length; index += 100) {
+    const chunk = stale.slice(index, index + 100);
+    const { error: deleteError } = await supabase.from("site_grants").delete().in("id", chunk);
+    if (deleteError) throw new Error(`Supabase cleanup failed: ${deleteError.message}`);
+    removedStale += chunk.length;
+  }
 }
 
 recordDatabaseSyncSkipped(false);
@@ -161,7 +400,8 @@ console.log(
   JSON.stringify({
     ok: true,
     upsertedCount: rows.length,
-    removedStale: stale.length,
+    removedStale,
     perSituation,
+    rejected: failures.length,
   }),
 );

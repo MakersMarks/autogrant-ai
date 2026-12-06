@@ -80,6 +80,9 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           NODE_PATH: /tmp/grant-runner/node_modules
+          # Optional. The keyless search is rate-limited, so without this key the
+          # web pass only refreshes a small rotating batch of situations.
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
         run: node scripts/sync-discovered-funders.mjs
 
       - name: Commit updated snapshot if anything changed

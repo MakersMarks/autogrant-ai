@@ -1,108 +1,331 @@
-// Funder discovery from public award records.
+// Funder discovery from public records and the funders' own live pages.
 //
 // The directory used to grow one hand-written row at a time: a new situation
-// (reentry, immigrants, recovery) appeared and somebody had to go find programs
-// and type them in. That is a list that is always one situation behind.
+// (reentry, immigrants, recovery) appeared and somebody had to find programs and
+// type them in. This module flips the unit of maintenance. It keeps one entry per
+// situation the quiz asks about, and each nightly run rebuilds the funders and
+// programs for that situation from three free public sources:
 //
-// This module flips the unit of maintenance. Instead of a row per program, there
-// is a row per *situation the quiz already asks about*. For each situation the
-// nightly sync asks USAspending's public award API which funders actually paid
-// for that kind of work, and regenerates their directory entries. A new award
-// shows up upstream; a new funder appears here without a code change.
+//   1. USAspending award records — which agencies actually paid for this work.
+//   2. ProPublica's IRS 990 index — which private foundations exist for it.
+//   3. The funders' own pages, reached through a keyless web search — programs
+//      that are live today, fetched and checked before anything is stored.
 //
-// What this record can and cannot claim is fixed here too. An award is money
-// that was already spent — it is not an open application, so every row is
-// directory-only, carries no invented deadline or amount, and links to the
-// funder's own page. Amounts and counts come only from the payload.
+// Every row from every source passes `admissionProblem` before it can be written.
+// That gate is the answer to "does this fit the rules": non-dilutive only, a real
+// https page, a named funder, no invented deadline or amount, and demographic
+// situations visible only to applicants who claimed them.
+//
+// What a record can and cannot claim is fixed here too. An award is money already
+// spent; a 990 is a tax return; a fetched page is one page as of one date. None of
+// them is an open application by itself, so discovered rows stay directory-only.
 
-export const SOURCE_SYSTEM = "usaspending_discovery";
+import { isNonDilutiveText, isNonDilutiveTitle } from "./repayable-policy.mjs";
+
+export const SOURCE_SYSTEMS = Object.freeze({
+  awards: "usaspending_discovery",
+  foundations: "propublica_foundations",
+  web: "web_discovery",
+});
 
 const USASPENDING_SEARCH = "https://api.usaspending.gov/api/v2/search/spending_by_award/";
 const USASPENDING_AGENCY = "https://www.usaspending.gov/agency/";
+const PROPUBLICA_API = "https://projects.propublica.org/nonprofits/api/v2";
+const PROPUBLICA_ORG = "https://projects.propublica.org/nonprofits/organizations/";
 
 /** Grant-type award codes only: block, formula, project and cooperative agreements. */
 const GRANT_AWARD_TYPES = Object.freeze(["02", "03", "04", "05"]);
 
 /**
- * One entry per situation, not per program. `demographicTag` marks situations
- * that describe the applicant rather than the work: those rows are gated behind
- * the same strict-demographic rule as the rest of the directory, so an applicant
- * who never claimed the tag never sees them.
+ * One entry per situation the quiz asks about, never one per program. `tag` marks
+ * situations that describe the applicant rather than the work: those rows are
+ * gated behind the same strict-demographic rule as the rest of the directory, so
+ * an applicant who never claimed the tag never sees them.
+ *
+ * Keys are stable: they are part of every generated row id.
  */
-export const SITUATIONS = Object.freeze([
+/**
+ * The phrase federal award descriptions actually use for each demographic
+ * situation. "Black-owned" appears in funder pages, almost never in an award
+ * record, so asking USAspending for it would return nothing and look like there
+ * is no federal money for that community.
+ */
+const FEDERAL_PHRASES = Object.freeze({
+  "black-owned": "minority business enterprise",
+  "african-diaspora": "minority business enterprise",
+  "hispanic-owned": "minority business enterprise",
+  "asian-owned": "minority business enterprise",
+  "pacific-islander": "minority business enterprise",
+  indigenous: "minority business enterprise",
+  mena: "minority business enterprise",
+  "women-owned": "women-owned small business",
+  "lgbtq-owned": "LGBT business",
+  "veteran-owned": "veteran-owned small business",
+  "military-spouse": "military spouse",
+  "disability-owned": "disability employment",
+  "immigrant-owned": "refugee employment",
+  rural: "rural small business",
+  "low-income": "community development",
+  "student-founder": "youth entrepreneurship",
+  "justice-impacted": "reentry",
+});
+
+/** The phrase that finds real grantmaking foundations in the IRS index. */
+const FOUNDATION_PHRASES = Object.freeze({
+  "black-owned": "black business",
+  "african-diaspora": "African immigrant",
+  "hispanic-owned": "Latino",
+  "asian-owned": "Asian American",
+  "pacific-islander": "Pacific Islander",
+  indigenous: "Native American",
+  mena: "Arab American",
+  "women-owned": "women",
+  "lgbtq-owned": "LGBT",
+  "veteran-owned": "veteran",
+  "military-spouse": "military family",
+  "disability-owned": "disability",
+  "immigrant-owned": "immigrant",
+  rural: "rural",
+  "low-income": "community development",
+  "student-founder": "youth",
+  "justice-impacted": "reentry",
+});
+
+const SITUATION_SEEDS = [
+  // --- Applicant situations (gated) -----------------------------------------
   {
-    key: "reentry",
-    label: "Reentry and second-chance work",
-    keywords: ["reentry", "formerly incarcerated"],
-    demographicTag: "justice_impacted",
+    key: "black-owned",
+    label: "Black and African American founders",
+    keywords: ["Black-owned small business", "African American entrepreneur"],
+    search: "Black owned small business grant application",
+    tag: "minority_owned",
   },
   {
-    key: "immigrant",
-    label: "Immigrant and refugee founders",
-    keywords: ["immigrant entrepreneur", "refugee entrepreneur"],
-    demographicTag: "immigrant_owned",
+    key: "african-diaspora",
+    label: "African diaspora founders",
+    keywords: ["African diaspora business", "African immigrant entrepreneur"],
+    search: "African diaspora entrepreneur grant application",
+    tag: "african_diaspora",
   },
   {
-    key: "veteran",
-    label: "Veteran-owned businesses",
-    keywords: ["veteran-owned small business", "service-disabled veteran"],
-    demographicTag: "veteran_owned",
+    key: "hispanic-owned",
+    label: "Hispanic and Latino founders",
+    keywords: ["Hispanic-owned business", "Latino entrepreneur"],
+    search: "Latino owned small business grant application",
+    tag: "hispanic_owned",
   },
   {
-    key: "women",
+    key: "asian-owned",
+    label: "Asian American founders",
+    keywords: ["Asian American owned business", "Asian entrepreneur"],
+    search: "Asian American small business grant application",
+    tag: "asian_owned",
+  },
+  {
+    key: "pacific-islander",
+    label: "Pacific Islander founders",
+    keywords: ["Native Hawaiian business", "Pacific Islander entrepreneur"],
+    search: "Pacific Islander business grant application",
+    tag: "pacific_islander_owned",
+  },
+  {
+    key: "indigenous",
+    label: "Native American and Indigenous founders",
+    keywords: ["Native American business", "tribal entrepreneur"],
+    search: "Native American business grant application",
+    tag: "indigenous_owned",
+  },
+  {
+    key: "mena",
+    label: "Middle Eastern and North African founders",
+    keywords: ["Middle Eastern owned business", "MENA entrepreneur"],
+    search: "Middle Eastern North African business grant application",
+    tag: "mena_owned",
+  },
+  {
+    key: "women-owned",
     label: "Women-owned businesses",
     keywords: ["women-owned small business", "women entrepreneur"],
-    demographicTag: "women_owned",
+    search: "women owned small business grant application",
+    tag: "women_owned",
   },
   {
-    key: "minority",
-    label: "Minority-owned businesses",
-    keywords: ["minority business enterprise", "socially disadvantaged business"],
-    demographicTag: "minority_owned",
+    key: "lgbtq-owned",
+    label: "LGBTQ+ founders",
+    keywords: ["LGBTQ owned business", "LGBT entrepreneur"],
+    search: "LGBTQ business grant application",
+    tag: "lgbtq",
+  },
+  {
+    key: "veteran-owned",
+    label: "Veteran-owned businesses",
+    keywords: ["veteran-owned small business", "service-disabled veteran"],
+    search: "veteran owned small business grant application",
+    tag: "veteran_owned",
+  },
+  {
+    key: "military-spouse",
+    label: "Military spouse founders",
+    keywords: ["military spouse business", "military spouse entrepreneur"],
+    search: "military spouse business grant application",
+    tag: "military_spouse_owned",
+  },
+  {
+    key: "disability-owned",
+    label: "Businesses owned by people with disabilities",
+    keywords: ["disability-owned business", "disabled entrepreneur"],
+    search: "disability owned business grant application",
+    tag: "disability_owned",
+  },
+  {
+    key: "immigrant-owned",
+    label: "Immigrant and refugee founders",
+    keywords: ["immigrant entrepreneur", "refugee entrepreneur"],
+    search: "immigrant refugee entrepreneur grant application",
+    tag: "immigrant_owned",
   },
   {
     key: "rural",
     label: "Rural businesses",
     keywords: ["rural small business", "rural entrepreneurship"],
-    demographicTag: "rural",
+    search: "rural small business grant application",
+    tag: "rural",
   },
   {
-    key: "disability",
-    label: "Businesses owned by people with disabilities",
-    keywords: ["disability-owned business", "disabled entrepreneur"],
-    demographicTag: "disability_owned",
+    key: "low-income",
+    label: "Low-income and HUBZone founders",
+    keywords: ["HUBZone small business", "low income entrepreneur"],
+    search: "HUBZone low income entrepreneur grant application",
+    tag: "hubzone_or_low_income",
   },
+  {
+    key: "student-founder",
+    label: "Student and young founders",
+    keywords: ["student entrepreneur", "youth entrepreneurship"],
+    search: "student founder business grant application",
+    tag: "student_founder",
+  },
+  {
+    key: "justice-impacted",
+    label: "Reentry and second-chance founders",
+    keywords: ["formerly incarcerated entrepreneur", "reentry business"],
+    search: "formerly incarcerated entrepreneur grant application",
+    tag: "justice_impacted",
+  },
+  // --- Work situations (open to any applicant) -------------------------------
   {
     key: "youth",
-    label: "Young and student founders",
-    keywords: ["opportunity youth", "youth entrepreneurship"],
-    demographicTag: null,
+    label: "Young and opportunity youth",
+    keywords: ["opportunity youth", "youth workforce"],
+    search: "opportunity youth program grant application",
+    tag: null,
   },
   {
     key: "recovery",
     label: "Recovery and substance-use workforce",
     keywords: ["recovery workforce", "substance use disorder employment"],
-    demographicTag: null,
+    search: "recovery workforce grant application",
+    tag: null,
+  },
+  {
+    key: "reentry",
+    label: "Reentry and second-chance work",
+    keywords: ["reentry", "formerly incarcerated"],
+    search: "reentry program grant application",
+    tag: null,
   },
   {
     key: "agriculture",
     label: "Farming and food producers",
     keywords: ["beginning farmer", "local food producer"],
-    demographicTag: null,
+    search: "beginning farmer grant application",
+    tag: null,
+  },
+  {
+    key: "food-security",
+    label: "Food access and nutrition",
+    keywords: ["food security", "healthy food access"],
+    search: "food access nutrition grant application",
+    tag: null,
   },
   {
     key: "childcare",
     label: "Child care businesses",
     keywords: ["child care small business", "child care provider"],
-    demographicTag: null,
+    search: "child care provider grant application",
+    tag: null,
   },
   {
     key: "manufacturing",
     label: "Small manufacturers",
     keywords: ["small manufacturer", "advanced manufacturing"],
-    demographicTag: null,
+    search: "small manufacturer grant application",
+    tag: null,
   },
-]);
+  {
+    key: "construction",
+    label: "Construction and trades",
+    keywords: ["construction small business", "skilled trades"],
+    search: "construction trades small business grant application",
+    tag: null,
+  },
+  {
+    key: "arts",
+    label: "Arts, media and creative businesses",
+    keywords: ["arts organization", "creative entrepreneur"],
+    search: "arts creative business grant application",
+    tag: null,
+  },
+  {
+    key: "clean-energy",
+    label: "Clean energy and climate",
+    keywords: ["clean energy small business", "climate resilience"],
+    search: "clean energy small business grant application",
+    tag: null,
+  },
+  {
+    key: "housing",
+    label: "Housing and community development",
+    keywords: ["affordable housing", "community development"],
+    search: "community development housing grant application",
+    tag: null,
+  },
+  {
+    key: "health",
+    label: "Health and behavioral health",
+    keywords: ["community health", "behavioral health provider"],
+    search: "community health behavioral health grant application",
+    tag: null,
+  },
+  {
+    key: "workforce",
+    label: "Workforce and job training",
+    keywords: ["workforce development", "job training program"],
+    search: "workforce development job training grant application",
+    tag: null,
+  },
+  {
+    key: "technology",
+    label: "Software, data and technology",
+    keywords: ["software small business", "technology startup"],
+    search: "software technology small business grant application",
+    tag: null,
+  },
+];
+
+export const SITUATIONS = Object.freeze(
+  SITUATION_SEEDS.map((situation) =>
+    Object.freeze({
+      ...situation,
+      awardKeyword: FEDERAL_PHRASES[situation.key] ?? situation.keywords[0],
+      foundationKeyword: FOUNDATION_PHRASES[situation.key] ?? situation.keywords[0],
+    }),
+  ),
+);
+
+export const TAG_KEYS = Object.freeze(
+  SITUATIONS.map((situation) => situation.tag).filter((tag) => Boolean(tag)),
+);
 
 function isoDate(date) {
   return date.toISOString().slice(0, 10);
@@ -116,13 +339,48 @@ export function defaultPeriod(now = new Date()) {
   return { startDate: isoDate(start), endDate: isoDate(end) };
 }
 
-/**
- * The USAspending request for one situation. The first keyword is used alone:
- * the API treats extra keywords loosely, and a precise phrase keeps the award
- * list about the situation instead of about the word "program".
- */
+function finiteAmount(value) {
+  const amount = typeof value === "string" ? Number(value.replace(/[$,]/gu, "")) : value;
+  return typeof amount === "number" && Number.isFinite(amount) && amount > 0 ? amount : 0;
+}
+
+function cleanText(value, max = 160) {
+  return typeof value === "string" ? value.replace(/\s+/gu, " ").trim().slice(0, max) : "";
+}
+
+function slug(value, max = 60) {
+  return cleanText(value, 200)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, "-")
+    .replace(/^-+|-+$/gu, "")
+    .slice(0, max);
+}
+
+function usd(value) {
+  return `$${Math.round(value).toLocaleString("en-US")}`;
+}
+
+function decodeEntities(value) {
+  return value
+    .replace(/<[^>]+>/gu, " ")
+    .replace(/&amp;/gu, "&")
+    .replace(/&lt;/gu, "<")
+    .replace(/&gt;/gu, ">")
+    .replace(/&quot;/gu, '"')
+    .replace(/&#0?39;|&apos;/gu, "'")
+    .replace(/&nbsp;/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+// ---------------------------------------------------------------------------
+// 1. Federal award history (USAspending)
+// ---------------------------------------------------------------------------
+
 export function usaspendingRequest(situation, period = defaultPeriod()) {
-  const keyword = String(situation?.keywords?.[0] ?? "").trim();
+  // Federal award descriptions rarely say "Black-owned" or "Hispanic-owned"; a
+  // situation can name the phrase the award record actually uses instead.
+  const keyword = String(situation?.awardKeyword ?? situation?.keywords?.[0] ?? "").trim();
   return {
     url: USASPENDING_SEARCH,
     body: {
@@ -138,22 +396,6 @@ export function usaspendingRequest(situation, period = defaultPeriod()) {
       order: "desc",
     },
   };
-}
-
-function finiteAmount(value) {
-  const amount = typeof value === "string" ? Number(value.replace(/[$,]/gu, "")) : value;
-  return typeof amount === "number" && Number.isFinite(amount) && amount > 0 ? amount : 0;
-}
-
-function cleanText(value, max = 160) {
-  return typeof value === "string" ? value.replace(/\s+/gu, " ").trim().slice(0, max) : "";
-}
-
-function agencySlug(value) {
-  return cleanText(value, 120)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/gu, "-")
-    .replace(/^-+|-+$/gu, "");
 }
 
 /**
@@ -175,7 +417,7 @@ export function parseAwardLeads(payload, limit = 4) {
     const start = cleanText(record["Start Date"], 20);
     const entry = byAgency.get(agency) ?? {
       agency,
-      agencySlug: agencySlug(agency),
+      agencySlug: slug(agency),
       awardCount: 0,
       totalAwarded: 0,
       recipients: new Set(),
@@ -186,7 +428,10 @@ export function parseAwardLeads(payload, limit = 4) {
     entry.totalAwarded += amount;
     if (recipient) entry.recipients.add(recipient);
     if (awardId) entry.awardIds.add(awardId);
-    if (/^\d{4}-\d{2}-\d{2}$/u.test(start) && (!entry.latestAwardDate || start > entry.latestAwardDate)) {
+    if (
+      /^\d{4}-\d{2}-\d{2}$/u.test(start) &&
+      (!entry.latestAwardDate || start > entry.latestAwardDate)
+    ) {
       entry.latestAwardDate = start;
     }
     byAgency.set(agency, entry);
@@ -207,19 +452,17 @@ export function parseAwardLeads(payload, limit = 4) {
     }));
 }
 
-function usd(value) {
-  return `$${Math.round(value).toLocaleString("en-US")}`;
+export function buildDiscoveredRows({ situation, payload, nowIso, limit = 6 }) {
+  if (!situation?.key) return [];
+  return parseAwardLeads(payload, limit).map((lead) =>
+    awardLeadToSiteGrant(lead, situation, nowIso),
+  );
 }
 
-/**
- * One directory row for one funder and one situation. Amounts appear only inside
- * the sentence that attributes them to the award record, so nothing on the card
- * reads as a sum the applicant could apply for today.
- */
-export function funderLeadToSiteGrant(lead, situation, nowIso) {
-  const tag = situation?.demographicTag ?? null;
+export function awardLeadToSiteGrant(lead, situation, nowIso) {
+  const tag = situation?.tag ?? null;
   const keyword = String(situation?.keywords?.[0] ?? "").trim();
-  const slug = lead.agencySlug || agencySlug(lead.agency) || "funder";
+  const slugPart = lead.agencySlug || slug(lead.agency) || "funder";
   const periodEnd = lead.latestAwardDate ? lead.latestAwardDate.slice(0, 4) : "";
   const awardWord = lead.awardCount === 1 ? "award" : "awards";
   const recipientNote = lead.sampleRecipients.length
@@ -227,14 +470,400 @@ export function funderLeadToSiteGrant(lead, situation, nowIso) {
     : "";
   const agencyPage = lead.agencySlug ? `${USASPENDING_AGENCY}${lead.agencySlug}` : "";
 
+  return rowFor({
+    id: `discovered-${situation.key}-${slugPart}`,
+    situation,
+    title: `${situation.label}: ${lead.agency} award record`,
+    funder: lead.agency,
+    url: agencyPage,
+    summary:
+      `Public USAspending award record: ${lead.awardCount} federal ${awardWord} totaling ` +
+      `${usd(lead.totalAwarded)} for work matching “${keyword}”${periodEnd ? `, most recently in ${periodEnd}` : ""}.` +
+      `${recipientNote} These are closed awards, not an open application — they show which funder pays for this work.` +
+      " Confirm current opportunities and eligibility with the funder before applying.",
+    prerequisites: [
+      "Derived from closed federal awards, not a current notice",
+      `Confirm whether ${lead.agency} has an open cycle for this work`,
+    ],
+    funderType: "government",
+    source: SOURCE_SYSTEMS.awards,
+    externalId: `${situation.key}:${slugPart}`,
+    nowIso,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 2. Private foundations (ProPublica / IRS 990 index)
+// ---------------------------------------------------------------------------
+
+/** IRS foundation codes that mean the filer is a private grantmaking foundation. */
+const PRIVATE_FOUNDATION_CODES = new Set([2, 3, 4]);
+
+export function propublicaSearchUrl(situation) {
+  const keyword = String(situation?.foundationKeyword ?? situation?.keywords?.[0] ?? "").trim();
+  const query = encodeURIComponent(`${keyword} foundation`);
+  return `${PROPUBLICA_API}/search.json?q=${query}`;
+}
+
+/**
+ * The search endpoint does not carry the foundation code, so only names that look
+ * like a grantmaker are worth a second request. This is a prefilter, never proof.
+ */
+export function foundationNameCandidate(organization) {
+  const name = cleanText(organization?.name, 160);
+  if (!name) return false;
+  if (!/\b(foundation|fund|trust|charitable|giving|endowment)\b/iu.test(name)) return false;
+  return Boolean(organization?.ein);
+}
+
+/** A verified grantmaker: the IRS code says private foundation, or it filed a 990-PF. */
+export function isGrantmakingFoundation(payload) {
+  const organization = payload?.organization ?? payload;
+  const code = Number(organization?.foundation_code ?? organization?.foundation_status_code);
+  if (PRIVATE_FOUNDATION_CODES.has(code)) return true;
+  const filings = Array.isArray(payload?.filings_with_data) ? payload.filings_with_data : [];
+  return filings.some((filing) => Number(filing?.formtype) === 2);
+}
+
+export function parseFoundationLead(payload) {
+  const organization = payload?.organization ?? payload;
+  const ein = cleanText(String(organization?.ein ?? ""), 20);
+  const name = cleanText(organization?.name, 160);
+  if (!ein || !name) return null;
+  const city = cleanText(organization?.city, 80);
+  const state = cleanText(organization?.state, 2).toUpperCase();
+  const location = [city, state].filter(Boolean).join(", ");
+  const year = Number(organization?.tax_period?.slice?.(0, 4));
   return {
-    id: `discovered-${situation.key}-${slug}`,
+    ein,
+    name,
+    location,
+    latestYear: Number.isFinite(year) && year > 1900 ? year : null,
+    filingType:
+      Number(organization?.foundation_code) === 2 ? "Private foundation (990-PF)" : "IRS-filing grantmaker",
+    url: `${PROPUBLICA_ORG}${ein.replace(/-/gu, "")}`,
+    totalAssets: finiteAmount(organization?.asset_amount),
+  };
+}
+
+export function foundationLeadToSiteGrant(lead, situation, nowIso) {
+  if (!lead?.ein || !lead?.url?.startsWith("https://")) return null;
+  const assets = lead.totalAssets > 0 ? ` Reported assets of about ${usd(lead.totalAssets)}.` : "";
+  return rowFor({
+    id: `foundation-${situation.key}-${lead.ein}`,
+    situation,
+    title: `${situation.label}: ${lead.name}`,
+    funder: lead.name,
+    url: lead.url,
+    summary:
+      `Private grantmaking foundation${lead.location ? ` in ${lead.location}` : ""}, matched by name to ` +
+      `“${situation.keywords[0]}”.${assets} Its IRS filing is a historical tax return, not an open application; ` +
+      "check the foundation's own site for whether it accepts unsolicited proposals.",
+    prerequisites: [
+      "IRS 990 filing, not a current notice",
+      "Confirm the foundation accepts unsolicited proposals",
+    ],
+    funderType: "private_foundation",
+    source: SOURCE_SYSTEMS.foundations,
+    externalId: `${situation.key}:${lead.ein}`,
+    nowIso,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 3. Live program pages (keyless web search, fetched and checked)
+// ---------------------------------------------------------------------------
+
+/** Titles that describe an article about grants rather than a program. */
+const LISTICLE_TITLE =
+  /\b\d+\s+(?:options|grants|programs|ways|places|funders|resources)\b|\btop\s+\d+\b|\bthe\s+best\s+grants\b|\bgrants?\s+for\b[^.]{0,60}\b(?:options|programs|guide)\b|what'?s still running|\bguide to\b|\bhow to find\b|\bfunding guide\b|\b20\d\d\b[^.]{0,20}\bguide\b/iu;
+
+/**
+ * Application platforms a funder links to instead of hosting its own form. One of
+ * these is an application route; a page full of other people's programs is not.
+ * Grants.gov is deliberately absent: federal notices are ingested separately, so a
+ * page pointing there would only duplicate them.
+ */
+const SUBMISSION_PORTALS = [
+  "submittable.com",
+  "fluxx.io",
+  "smartygrants.com",
+  "grantinterface.com",
+  "foundant.com",
+  "formstack.com",
+  "jotform.com",
+  "typeform.com",
+  "wizehive.com",
+];
+
+function isSubmissionPortal(domain) {
+  return SUBMISSION_PORTALS.some((portal) => domain === portal || domain.endsWith(`.${portal}`));
+}
+
+/** Path segments that host articles, not program pages. */
+const ARTICLE_PATH = /\/(?:blog|news|articles?|stories|insights)\//iu;
+
+/** Result domains that are never a funder's own program page. */
+const NOISE_DOMAINS = [
+  "duckduckgo.com",
+  "google.com",
+  "bing.com",
+  "facebook.com",
+  "instagram.com",
+  "twitter.com",
+  "x.com",
+  "linkedin.com",
+  "youtube.com",
+  "tiktok.com",
+  "pinterest.com",
+  "reddit.com",
+  "wikipedia.org",
+  "amazon.com",
+  "indeed.com",
+  "glassdoor.com",
+  "ziprecruiter.com",
+  "grants.gov",
+  "sam.gov",
+  "usaspending.gov",
+  "propublica.org",
+  "grantwatch.com",
+  "instrumentl.com",
+  "grantstation.com",
+  "fundsforngos.org",
+  "grantconnect.com",
+  "candid.org",
+  "guidestar.org",
+];
+
+const APPLY_SIGNALS =
+  /\b(?:apply(?:ing)?|apply now|apply online|start your application|submit your application|applications? (?:are )?(?:open|now open|accepted|being accepted)|grant application|funding opportunity|request for proposals|\brfp\b|\brfa\b|how to apply)\b/iu;
+const CLOSED_SIGNALS =
+  /\b(applications? (?:are |is )?(?:now )?closed|no longer accepting|closed for (?:this|the) (?:cycle|year)|deadline has passed|not currently accepting)\b/iu;
+const GRANT_SIGNALS = /\b(grant|grants|funding|award)\b/iu;
+const MIN_PAGE_TEXT = 400;
+
+/** Decode DuckDuckGo Lite result links, keep distinct pages, drop noise. */
+function registrableDomain(host) {
+  const parts = String(host ?? "").toLowerCase().split(".");
+  return parts.slice(-2).join(".");
+}
+
+/**
+ * A funder's own program page offers the application route on its own domain. An
+ * article about grants links out to other people's programs instead, which is the
+ * cheapest reliable way to tell the two apart.
+ */
+export function applicationRouteSummary(html, url) {
+  const raw = String(html ?? "");
+  const host = (() => {
+    try {
+      return new URL(url).hostname.toLowerCase().replace(/^www\./u, "");
+    } catch {
+      return "";
+    }
+  })();
+  if (!host) return { own: false, distinctDomains: 0 };
+  const domain = registrableDomain(host);
+  const routes = [];
+  const domains = new Set();
+  let own = false;
+  const anchor = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]{0,160}?)<\/a>/giu;
+  let match;
+  while ((match = anchor.exec(raw)) !== null) routes.push({ href: match[1], text: decodeEntities(match[2]) });
+  const form = /<form\b[^>]*action=["']([^"']+)["']/giu;
+  while ((match = form.exec(raw)) !== null) routes.push({ href: match[1], text: "form" });
+  for (const route of routes) {
+    const target = `${route.href} ${route.text}`;
+    if (!/\b(?:apply|application|apply-now|start[- ]?(?:your|an)[- ]?application|submit)\b/iu.test(target)) {
+      continue;
+    }
+    let resolved;
+    try {
+      resolved = new URL(route.href, url);
+    } catch {
+      continue;
+    }
+    if (resolved.protocol !== "https:") continue;
+    const targetHost = resolved.hostname.toLowerCase().replace(/^www\./u, "");
+    const targetDomain = registrableDomain(targetHost);
+    domains.add(targetDomain);
+    if (targetDomain === domain) own = true;
+  }
+  const portal =
+    domains.size === 1 && isSubmissionPortal([...domains][0] ?? "");
+  return { own, portal, distinctDomains: domains.size };
+}
+
+export function hasOwnApplicationRoute(html, url) {
+  return applicationRouteSummary(html, url).own;
+}
+
+/**
+ * The query that reaches funders rather than articles about funders. Scoping to
+ * .org keeps out content farms, while the apply language keeps out mission pages
+ * that never take an application.
+ */
+export function webSearchUrl(situation) {
+  const phrase = String(situation?.keywords?.[0] ?? situation?.key ?? "grant").replace(/\s+/gu, " ");
+  return `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(`${phrase} grant apply site:.org`)}`;
+}
+
+/** True for hosts that host articles, marketplaces or indexes rather than funders. */
+export function isNoiseSearchHost(host) {
+  const value = String(host ?? "").toLowerCase().replace(/^www\./u, "");
+  if (!value) return true;
+  return NOISE_DOMAINS.some((noise) => value === noise || value.endsWith(`.${noise}`));
+}
+
+/** True for a URL that lives under an article path rather than a program page. */
+export function isArticleUrl(url) {
+  return ARTICLE_PATH.test(String(url ?? ""));
+}
+
+export function parseSearchLinks(html, limit = 10) {
+  const links = [];
+  const seen = new Set();
+  const pattern = /uddg=([^"&]+)/gu;
+  let match;
+  while ((match = pattern.exec(String(html ?? ""))) !== null) {
+    let href;
+    try {
+      href = decodeURIComponent(match[1]);
+    } catch {
+      continue;
+    }
+    if (!/^https:\/\//u.test(href)) continue;
+    let host;
+    try {
+      host = new URL(href).hostname.toLowerCase().replace(/^www\./u, "");
+    } catch {
+      continue;
+    }
+    if (isNoiseSearchHost(host)) continue;
+    if (isArticleUrl(href)) continue;
+    const key = href.replace(/[?#].*$/u, "").replace(/\/+$/u, "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    links.push({ url: key, host });
+    if (links.length >= limit) break;
+  }
+  return links;
+}
+
+/** The funder's name as the page presents it, falling back to the domain. */
+export function funderNameFromPage(html, host) {
+  const siteName = /<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)["']/iu.exec(
+    String(html ?? ""),
+  );
+  if (siteName?.[1]) return cleanText(siteName[1], 120);
+  const root = host.split(".").slice(0, -1).join(".");
+  return cleanText(root.replace(/[-_]+/gu, " "), 120) || host;
+}
+
+export function programTitleFromPage(html) {
+  const title = /<title[^>]*>([\s\S]*?)<\/title>/iu.exec(String(html ?? ""));
+  const heading = /<h1[^>]*>([\s\S]*?)<\/h1>/iu.exec(String(html ?? ""));
+  const raw = decodeEntities(title?.[1] ?? heading?.[1] ?? "");
+  return raw
+    .replace(/\s+[|–—-]\s+[^|–—-]{2,40}$/u, "")
+    .trim()
+    .slice(0, 140);
+}
+
+/**
+ * Decide whether a fetched page is a funder's own program page an applicant could
+ * act on. It is deliberately strict: a page has to be substantial, talk about
+ * funding, show an application route, and not have closed. All a page can prove
+ * is what it said when it was fetched, so the caller records the check date.
+ */
+export function verifyProgramPage(html, url = "") {
+  const raw = String(html ?? "");
+  const text = decodeEntities(raw);
+  if (text.length < MIN_PAGE_TEXT) return { ok: false, reason: "page too small to judge" };
+  if (!GRANT_SIGNALS.test(text)) return { ok: false, reason: "no funding language" };
+  if (!APPLY_SIGNALS.test(text)) return { ok: false, reason: "no application route" };
+  if (CLOSED_SIGNALS.test(text)) return { ok: false, reason: "page says applications are closed" };
+  if (/\btop\s+\d{1,3}\s+grants\b|\blist of grants\b|\bbest grants of\b/iu.test(text)) {
+    return { ok: false, reason: "listicle, not a program page" };
+  }
+  const title = programTitleFromPage(raw);
+  if (title.length < 4) return { ok: false, reason: "no usable title" };
+  if (LISTICLE_TITLE.test(title)) return { ok: false, reason: "article about grants, not a program" };
+  const routes = applicationRouteSummary(raw, url);
+  if (!routes.own && !routes.portal) {
+    return { ok: false, reason: "no application route on the funder's own domain" };
+  }
+  // A directory of other people's grants links out to many application domains.
+  // One funder plus one submission portal is the most a single program uses.
+  if (routes.distinctDomains > 2) {
+    return { ok: false, reason: "directory of other funders' programs, not a program page" };
+  }
+  if (
+    !isNonDilutiveTitle(title) ||
+    !isNonDilutiveText(text.slice(0, 4000))
+  ) {
+    return { ok: false, reason: "reads as a loan, equity or royalty program" };
+  }
+  const snippetIndex = text.search(APPLY_SIGNALS);
+  const snippet = snippetIndex >= 0 ? text.slice(Math.max(0, snippetIndex - 60), snippetIndex + 180) : "";
+  return { ok: true, title, snippet: snippet.trim(), checkedAtText: text.slice(0, 200) };
+}
+
+export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
+  const verdict = verifyProgramPage(page, url);
+  if (!verdict.ok) return null;
+  const funder = funderNameFromPage(page, host);
+  const summary =
+    `Live page checked ${nowIso.slice(0, 10)}: ${verdict.snippet || verdict.title}. ` +
+    `This is ${funder}'s own page, found by searching for “${situation.keywords[0]}” work. ` +
+    "The app does not read a deadline or amount off a web page, so confirm the current cycle and eligibility there before applying.";
+  return rowFor({
+    id: `web-${situation.key}-${slug(host + url, 70)}`,
+    situation,
+    title: verdict.title,
+    funder,
+    url,
+    summary,
+    prerequisites: [
+      "Live funder page, checked on the date above; no deadline or amount inferred",
+      "Confirm current eligibility and cycle on the funder's page",
+    ],
+    funderType: /\.(?:gov|us|mil)$/u.test(host) ? "government" : "nonprofit",
+    source: SOURCE_SYSTEMS.web,
+    externalId: `${situation.key}:${host}`,
+    nowIso,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Admission gate: the one place the "is this a grant we may add" rules live
+// ---------------------------------------------------------------------------
+
+/** Anything else would be an invented or unpublishable deadline. */
+const ALLOWED_DEADLINES = new Set(["Check Current Cycle"]);
+
+function rowFor({
+  situation,
+  id,
+  title,
+  funder,
+  url,
+  summary,
+  prerequisites,
+  funderType,
+  source,
+  externalId,
+  nowIso,
+}) {
+  const tag = situation?.tag ?? null;
+  return {
+    id,
     pool_tier: "federal",
     grant_tier: "Federal",
-    title: `${situation.label}: ${lead.agency} award record`,
-    funder_name: lead.agency,
-    funder: lead.agency,
-    funder_type: "government",
+    title,
+    funder_name: funder,
+    funder,
+    funder_type: funderType,
     award_floor: 0,
     award_ceiling: 0,
     amount_min: 0,
@@ -258,32 +887,43 @@ export function funderLeadToSiteGrant(lead, situation, nowIso) {
     geographic_restriction: "national",
     geographic_scope: { level: "national", allowedStates: [] },
     application_method: "online_portal",
-    direct_apply_url: agencyPage,
-    official_application_url: agencyPage,
-    portal_url: agencyPage,
-    source_solicitation_url: agencyPage,
+    direct_apply_url: url,
+    official_application_url: url,
+    portal_url: url,
+    source_solicitation_url: url,
     is_free_to_apply: true,
     directory_only: true,
     status: "unknown",
-    summary_text:
-      `Public USAspending award record: ${lead.awardCount} federal ${awardWord} totaling ` +
-      `${usd(lead.totalAwarded)} for work matching “${keyword}”${periodEnd ? `, most recently in ${periodEnd}` : ""}.` +
-      `${recipientNote} These are closed awards, not an open application — they show which funder pays for this work.` +
-      " Confirm current opportunities and eligibility with the funder before applying.",
-    prerequisites: [
-      "Derived from closed federal awards, not a current notice",
-      `Confirm whether ${lead.agency} has an open cycle for this work`,
-    ],
-    source_system: SOURCE_SYSTEM,
-    source_external_id: `${situation.key}:${slug}`,
+    summary_text: summary,
+    prerequisites,
+    source_system: source,
+    source_external_id: externalId,
     last_synced_at: nowIso,
     updated_at: nowIso,
   };
 }
 
-export function buildDiscoveredRows({ situation, payload, nowIso, limit = 4 }) {
-  if (!situation?.key) return [];
-  return parseAwardLeads(payload, limit)
-    .map((lead) => funderLeadToSiteGrant(lead, situation, nowIso))
-    .filter((row) => row.portal_url.startsWith("https://") && row.directory_only === true);
+/**
+ * Why a row may not be written, or null when it is publishable. Every source goes
+ * through this before the upsert, so a new source cannot quietly add a loan, an
+ * invented date, a guessed amount, or an ungated demographic listing.
+ */
+export function admissionProblem(row) {
+  if (!row || typeof row !== "object") return "not a row";
+  if (!cleanText(row.id, 200) || !/^[a-z0-9-]+$/u.test(row.id)) return "id must be a slug";
+  if (!cleanText(row.title, 200) || row.title.trim().length < 8) return "title too short";
+  if (row.title.length > 160) return "title too long";
+  if (!cleanText(row.funder_name, 160)) return "no named funder";
+  if (!/^https:\/\//u.test(String(row.portal_url ?? ""))) return "source must be https";
+  if (!ALLOWED_DEADLINES.has(row.deadline)) return "deadline must be unstated";
+  if (row.award_floor !== 0 || row.award_ceiling !== 0) return "no award amount may be stated";
+  if (row.directory_only !== true) return "discovered rows must be directory-only";
+  if (!Array.isArray(row.prerequisites) || row.prerequisites.length === 0) return "no caveats";
+  if (!isNonDilutiveTitle(row.title)) return "title reads as a repayable or dilutive instrument";
+  if (!isNonDilutiveText(row.summary_text ?? "")) return "summary reads as a repayable or dilutive instrument";
+  const hasTag = Array.isArray(row.demographic_set_asides) && row.demographic_set_asides.length > 0;
+  if (hasTag !== row.requires_strict_demographic) {
+    return "a tagged row must be strict-demographic and an untagged row must not be";
+  }
+  return null;
 }

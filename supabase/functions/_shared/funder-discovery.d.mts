@@ -2,7 +2,14 @@ export type FunderSituation = {
   key: string;
   label: string;
   keywords: readonly string[];
-  demographicTag: string | null;
+  /** Web search phrase used to reach the funders' own pages. */
+  search: string;
+  /** Phrase federal award descriptions use for this situation. */
+  awardKeyword: string;
+  /** Phrase the IRS foundation index recognises for this situation. */
+  foundationKeyword: string;
+  /** Demographic set-aside this situation gates, or null for work topics. */
+  tag: string | null;
 };
 
 export type AwardLead = {
@@ -13,6 +20,23 @@ export type AwardLead = {
   sampleRecipients: string[];
   latestAwardDate: string | null;
   awardIds: string[];
+};
+
+export type FoundationLead = {
+  ein: string;
+  name: string;
+  location: string;
+  latestYear: number | null;
+  filingType: string;
+  url: string;
+  totalAssets: number;
+};
+
+export type ProgramPageVerdict = {
+  ok: boolean;
+  reason?: string;
+  title?: string;
+  snippet?: string;
 };
 
 export type DiscoveredSiteGrantRow = {
@@ -61,8 +85,9 @@ export type DiscoveredSiteGrantRow = {
   updated_at: string;
 };
 
-export const SOURCE_SYSTEM: string;
 export const SITUATIONS: readonly FunderSituation[];
+export const TAG_KEYS: readonly string[];
+export const SOURCE_SYSTEMS: { awards: string; foundations: string; web: string };
 
 export function defaultPeriod(now?: Date): { startDate: string; endDate: string };
 export function usaspendingRequest(
@@ -70,7 +95,7 @@ export function usaspendingRequest(
   period?: { startDate: string; endDate: string },
 ): { url: string; body: Record<string, unknown> };
 export function parseAwardLeads(payload: unknown, limit?: number): AwardLead[];
-export function funderLeadToSiteGrant(
+export function awardLeadToSiteGrant(
   lead: AwardLead,
   situation: FunderSituation,
   nowIso: string,
@@ -81,3 +106,38 @@ export function buildDiscoveredRows(input: {
   nowIso: string;
   limit?: number;
 }): DiscoveredSiteGrantRow[];
+
+export function propublicaSearchUrl(situation: FunderSituation): string;
+export function foundationNameCandidate(organization: unknown): boolean;
+export function isGrantmakingFoundation(payload: unknown): boolean;
+export function parseFoundationLead(payload: unknown): FoundationLead | null;
+export function foundationLeadToSiteGrant(
+  lead: FoundationLead,
+  situation: FunderSituation,
+  nowIso: string,
+): DiscoveredSiteGrantRow | null;
+
+export function parseSearchLinks(
+  html: string,
+  limit?: number,
+): Array<{ url: string; host: string }>;
+export function webSearchUrl(situation: FunderSituation): string;
+export function isNoiseSearchHost(host: string): boolean;
+export function isArticleUrl(url: string): boolean;
+export function funderNameFromPage(html: string, host: string): string;
+export function hasOwnApplicationRoute(html: string, url: string): boolean;
+export function applicationRouteSummary(
+  html: string,
+  url: string,
+): { own: boolean; portal: boolean; distinctDomains: number };
+export function programTitleFromPage(html: string): string;
+export function verifyProgramPage(html: string, url?: string): ProgramPageVerdict;
+export function programPageToSiteGrant(input: {
+  page: string;
+  url: string;
+  host: string;
+  situation: FunderSituation;
+  nowIso: string;
+}): DiscoveredSiteGrantRow | null;
+
+export function admissionProblem(row: unknown): string | null;
