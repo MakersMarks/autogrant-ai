@@ -505,8 +505,17 @@ function usd(value) {
   return `$${Math.round(value).toLocaleString("en-US")}`;
 }
 
+/**
+ * Readable text from markup. Script, style and comment bodies go first: their
+ * contents are code, and a page's tracking snippet contains words like "apply"
+ * that would otherwise pass the application-route check and be quoted back to an
+ * applicant as the grant summary.
+ */
 function decodeEntities(value) {
-  return value
+  return String(value ?? "")
+    .replace(/<!--[\s\S]*?-->/gu, " ")
+    .replace(/<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>/giu, " ")
+    .replace(/<(script|style|noscript|template)\b[^>]*\/>/giu, " ")
     .replace(/<[^>]+>/gu, " ")
     .replace(/&amp;/gu, "&")
     .replace(/&lt;/gu, "<")

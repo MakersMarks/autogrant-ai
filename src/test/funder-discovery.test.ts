@@ -306,6 +306,28 @@ describe("live program page discovery", () => {
     ).toBe(false);
     expect(verifyProgramPage("<html><body>hi</body></html>", "https://x.org/g").ok).toBe(false);
   });
+
+  it("never reads a script body as the application route or as the summary", () => {
+    const scriptOnly = funderPage({
+      links:
+        '<script>var fbq=function(){n.callMethod.apply(n,arguments)};apply("now");</script>',
+    });
+    const rejected = verifyProgramPage(scriptOnly, "https://cedarfoundation.org/grant");
+    expect(rejected.ok).toBe(false);
+    expect(rejected.reason).toMatch(/no application route/u);
+
+    const page = funderPage({
+      links: '<a href="/apply">Apply now</a><script>fbq("apply", "track");</script>',
+    });
+    const row = programPageToSiteGrant({
+      page,
+      url: "https://cedarfoundation.org/community-impact-grant",
+      host: "cedarfoundation.org",
+      situation: situation("black-owned"),
+      nowIso: NOW,
+    });
+    expect(row?.summary_text).not.toMatch(/fbq|function\(|callMethod/u);
+  });
 });
 
 describe("admission gate", () => {
