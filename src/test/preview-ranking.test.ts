@@ -8,6 +8,7 @@ import {
   sortPreviewRows,
 } from "@/lib/grants/preview-ranking";
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
+import { stateRegistry } from "@/lib/grants/sources/state-registry";
 
 const national = {
   id: "national",
@@ -88,5 +89,27 @@ describe("public preview ranking", () => {
       "all",
     );
     expect((ordered[0]?.states ?? []).length).toBe(0);
+  });
+
+  it("adds hand-checked state programs so the preview is not four states wide", () => {
+    const rows = curatedPreviewRows([...corporateRegistry, ...stateRegistry], "2026-12-06", {
+      includeStateDirectories: true,
+    });
+    const states = new Set<string>();
+    for (const row of rows) {
+      for (const code of row.states ?? []) if (code !== "ALL") states.add(code);
+    }
+    expect(states.size).toBeGreaterThanOrEqual(10);
+    for (const required of ["IA", "TN", "MN"]) expect(states.has(required)).toBe(true);
+  });
+
+  it("does not let a between-cycle program claim a deadline it was not given", () => {
+    const rows = curatedPreviewRows([...stateRegistry], "2026-12-06", {
+      includeStateDirectories: true,
+    });
+    const mn = rows.find((row) => row.id === "mn-step");
+    expect(mn).toBeDefined();
+    expect(mn?.close_date).toBeNull();
+    expect(mn?.deadline_text).toBeTruthy();
   });
 });

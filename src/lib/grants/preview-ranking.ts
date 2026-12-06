@@ -60,27 +60,32 @@ export function previewWeight(row: PreviewScopeFields, activeState: string): num
 }
 
 /**
- * Curated programs that are open to every visitor: non-dilutive, not a
- * directory note, not closed, with a stated amount. The live directory's
- * future-dated rows are almost all state-fenced, so these are what stop one
- * state's programs leading the preview for the whole country.
+ * Curated programs for the preview: non-dilutive, not closed, and not expired.
+ *
+ * `includeStateDirectories` adds a state's between-cycle programs (only where
+ * the program is fenced to a state, so it can never lead for a visitor who
+ * cannot apply). The live crawlers cover four states; these carry the rest of
+ * the country until each state has its own parser, and each row says
+ * "check current cycle" instead of inventing a deadline.
  */
 export function curatedPreviewRows(
   registry: readonly UnifiedGrant[],
   today = new Date().toISOString().slice(0, 10),
+  options: { includeStateDirectories?: boolean } = {},
 ): PreviewProgram[] {
   return registry.flatMap((grant) => {
     if (grant.requiresRepayment === true || grant.isDilutive === true) return [];
-    if (grant.directoryOnly === true) return [];
     if (grant.status === "closed" || grant.status === "archived") return [];
     const amount = grant.awardCeiling ?? 0;
-    if (!(amount > 0)) return [];
     const close = grant.closeDate ? grant.closeDate.slice(0, 10) : null;
     if (!grant.isRolling && close && close < today) return [];
     const states =
       grant.geographicScope?.level === "state_specific"
         ? (grant.geographicScope.allowedStates ?? [])
         : [];
+    const stateDirectory = options.includeStateDirectories === true && states.length > 0;
+    if (grant.directoryOnly === true && !stateDirectory) return [];
+    if (!(amount > 0) && !stateDirectory) return [];
     return [
       {
         id: grant.id,

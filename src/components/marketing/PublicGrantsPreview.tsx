@@ -12,9 +12,10 @@ import {
 /**
  * A visitor who will never make an account still needs to see that the
  * directory is real. This panel reads the same public `site_grants` table the
- * signed-in feed reads and shows open programs that state an amount, with a
- * keyword and state filter so an Iowa baker or a Texas mechanic can find their
- * own money. It carries no matching, saving or drafting: those need a profile
+ * signed-in feed reads, adds the curated national and state programs, and
+ * filters by trade, state and the small-grant tier, so an Iowa baker or a Texas
+ * mechanic can find their own money. A between-cycle state program is shown
+ * with its funder's own wording, never an invented deadline. It carries no matching, saving or drafting: those need a profile
  * and an account, which is the whole point of the sign-in button at the bottom.
  */
 type PreviewGrant = PreviewProgram;
@@ -45,13 +46,19 @@ function amountLabel(amount: number | null): string {
 }
 
 /**
- * Curated national programs, loaded as their own chunk only when the preview
- * opens. The live directory's future-dated rows are almost all state-fenced, so
- * without these a visitor in another state sees somebody else's program first.
+ * Curated programs, loaded as their own chunk only when the preview opens.
+ * The nightly crawlers cover Iowa, Tennessee, Minnesota and South Carolina;
+ * the curated state registry adds the states whose programs are checked by
+ * hand, so the directory is not four states wide for a visitor elsewhere.
  */
 async function readCurated(): Promise<PreviewGrant[]> {
-  const { corporateRegistry } = await import("../../lib/grants/sources/corporate-registry");
-  return curatedPreviewRows(corporateRegistry);
+  const [{ corporateRegistry }, { stateRegistry }] = await Promise.all([
+    import("../../lib/grants/sources/corporate-registry"),
+    import("../../lib/grants/sources/state-registry"),
+  ]);
+  return curatedPreviewRows([...corporateRegistry, ...stateRegistry], undefined, {
+    includeStateDirectories: true,
+  });
 }
 
 /** Rows that state money and a date first; then rolling programs with money. */
@@ -103,6 +110,7 @@ export function PublicGrantsPreview({
   onSignIn: () => void;
 }) {
   const [grants, setGrants] = useState<PreviewGrant[] | null>(null);
+  const [stateCount, setStateCount] = useState(0);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [state, setState] = useState("all");
@@ -113,6 +121,11 @@ export function PublicGrantsPreview({
     readPool()
       .then((rows) => {
         if (!active) return;
+        const codes = new Set<string>();
+        for (const row of rows) {
+          for (const code of row.states ?? []) if (code !== "ALL") codes.add(code);
+        }
+        setStateCount(codes.size);
         setGrants(rows);
       })
       .catch((cause: unknown) => {
@@ -222,6 +235,12 @@ export function PublicGrantsPreview({
             Microgrants ≤ $25k
           </button>
         </div>
+
+        {state === "all" && stateCount > 0 && (
+          <p className="border-b border-slate-200 bg-white px-6 py-2 text-xs text-slate-500">
+            Nationwide programs plus {stateCount} states: {stateOptions.join(" · ")}
+          </p>
+        )}
 
         <div className="max-h-[55vh] divide-y divide-slate-100 overflow-y-auto">
           {grants === null && (
