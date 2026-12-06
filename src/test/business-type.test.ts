@@ -31,6 +31,24 @@ describe("plain-language business lookup", () => {
       ["import export business", "488510"],
       ["ice cream shop", "722515"],
       ["candy store", "445292"],
+      // Compound spellings the directory writes as two words.
+      ["barbershop", "812111"],
+      ["bookstore", "459210"],
+    ];
+    for (const [text, code] of cases) {
+      expect(resolveBusinessType(text)?.code, text).toBe(code);
+    }
+    // "auto shop" is automotive repair, not an industrial machine shop.
+    expect(resolveBusinessType("auto shop")?.code.startsWith("8111")).toBe(true);
+  });
+
+  it("resolves names the old cases did not cover", () => {
+    const cases: Array<[string, string]> = [
+      ["florist", "459310"],
+      ["pharmacy", "456110"],
+      ["tire shop", "441340"],
+      ["self storage", "531130"],
+      ["towing", "488410"],
     ];
     for (const [text, code] of cases) {
       expect(resolveBusinessType(text)?.code, text).toBe(code);

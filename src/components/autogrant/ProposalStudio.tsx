@@ -24,6 +24,7 @@ import {
 import type { Grant } from "@/lib/grants";
 import { evaluateProposalRedTeam } from "@/lib/ai/red-team";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
+import { standardTemplate } from "@/lib/ai/standard-template";
 import { buildBudgetJustification, type BudgetInput, BudgetCalculation } from "@/lib/budget";
 import {
   checkDocument,
@@ -274,6 +275,45 @@ export function ProposalStudio({
       ...(required.wordLimits[title] === undefined ? {} : { maxWords: required.wordLimits[title] }),
       ...(required.pageLimits[title] === undefined ? {} : { maxPages: required.pageLimits[title] }),
     }));
+  };
+
+  /**
+   * The package has to stay finishable when the model is unavailable: a free
+   * daily limit or a provider outage used to leave the ZIP export disabled. This
+   * fills every required document with a scaffold the applicant answers in their
+   * own words, which the standards check and the export both accept.
+   */
+  const insertStandardTemplates = () => {
+    const targets = requiredDocuments.length
+      ? requiredDocuments
+      : [{ type, label: documentSpecs[type].label, headings: [] as string[] }];
+    const missing = targets.filter((target) => !docs[target.type]);
+    if (!missing.length) {
+      toast.success("Every required document already has content.");
+      return;
+    }
+    setDocs((previous) => {
+      const next = { ...previous };
+      for (const target of missing) {
+        next[target.type] = {
+          sections: standardTemplate({
+            type: target.type,
+            ...(target.headings.length ? { headings: target.headings } : {}),
+            grantTitle: grant.title,
+            funder: grant.funder,
+          }),
+          fileName: documentSpecs[target.type].fileLabel,
+        };
+      }
+      return next;
+    });
+    setProgress(null);
+    setDirty(true);
+    toast.success(
+      `Standard template${missing.length === 1 ? "" : "s"} inserted for ${missing
+        .map((target) => target.label)
+        .join(", ")}. Replace each scaffold paragraph with your own answers, then export.`,
+    );
   };
 
   const generateInput = (docType: DocumentType, applicationId?: string) => ({
@@ -1705,6 +1745,14 @@ export function ProposalStudio({
               {progress?.type === type && !current
                 ? `Continue — section ${Math.min(progress.done + 1, progress.total)} of ${progress.total}`
                 : `${current ? "Regenerate" : "Generate"} ${documentSpecs[type].label}`}
+            </button>
+            <button
+              disabled={busy}
+              onClick={insertStandardTemplates}
+              title="Fill every required section with prompts you answer yourself, so the package can be exported without the AI."
+              className="px-4 py-2.5 border border-border rounded-lg text-sm font-semibold disabled:opacity-40"
+            >
+              Insert standard templates
             </button>
             <button
               disabled={!current || busy}

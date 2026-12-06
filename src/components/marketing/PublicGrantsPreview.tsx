@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
-import { ArrowRight, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Search, X } from "lucide-react";
 import { supabase } from "../../integrations/supabase/client";
 
 /**
  * A visitor who will never make an account still needs to see that the
  * directory is real. This panel reads the same public `site_grants` table the
- * signed-in feed reads and shows a fixed preview of open programs. It carries no
- * matching, saving or drafting: those need a profile and an account, which is the
- * whole point of the sign-in button at the bottom.
+ * signed-in feed reads and shows open programs that state an amount, with a
+ * keyword and state filter so an Iowa baker or a Texas mechanic can find their
+ * own money. It carries no matching, saving or drafting: those need a profile
+ * and an account, which is the whole point of the sign-in button at the bottom.
  */
 type PreviewGrant = {
   id: string;
@@ -18,15 +19,19 @@ type PreviewGrant = {
   close_date: string | null;
   is_rolling: boolean | null;
   states: readonly string[] | null;
+  summary_text: string | null;
 };
 
-const PREVIEW_ROWS = 9;
+const PREVIEW_COLUMNS =
+  "id,title,funder_name,funder,amount_max,close_date,is_rolling,states,summary_text";
+/** Enough rows to filter in the browser without a slow scan of the table. */
+const POOL_ROWS = 80;
 
 function closeLabel(grant: PreviewGrant): string {
   if (grant.is_rolling) return "Rolling applications";
-  if (!grant.close_date) return "No deadline listed";
+  if (!grant.close_date) return "Rolling · check current cycle";
   const close = new Date(`${grant.close_date}T00:00:00Z`);
-  if (Number.isNaN(close.getTime())) return "No deadline listed";
+  if (Number.isNaN(close.getTime())) return "Rolling · check current cycle";
   const today = new Date();
   const days = Math.round(
     (Date.UTC(close.getUTCFullYear(), close.getUTCMonth(), close.getUTCDate()) -
@@ -46,6 +51,47 @@ function scopeLabel(states: readonly string[] | null): string {
   return states && states.length > 0 ? states.slice(0, 3).join(", ") : "National";
 }
 
+/** Rows that state money and a date first; then rolling programs with money. */
+async function readPool(): Promise<PreviewGrant[]> {
+  const today = new Date().toISOString().slice(0, 10);
+  // Coming deadlines first, then rolling programs that state an amount. Both
+  // stay on an indexed column: a scan ordered by "is rolling" times out on this
+  // table, and only a few dozen rows in the whole directory carry a stated
+  // amount, so the dated page cannot also require one.
+  const dated = supabase
+    .from("site_grants")
+    .select(PREVIEW_COLUMNS)
+    .gte("close_date", today)
+    .order("close_date", { ascending: true })
+    .limit(POOL_ROWS);
+  const rolling = supabase
+    .from("site_grants")
+    .select(PREVIEW_COLUMNS)
+    .gt("amount_max", 0)
+    .is("close_date", null)
+    .order("close_date", { ascending: true })
+    .limit(30);
+  const [first, second] = await Promise.all([dated, rolling]);
+  if (first.error) throw new Error(first.error.message);
+  // A rolling page that fails costs the rolling programs, not the preview.
+  const rows = [...((first.data ?? []) as PreviewGrant[]), ...((second.data ?? []) as PreviewGrant[])];
+  const seen = new Set<string>();
+  const unique = rows.filter((row) => {
+    if (seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  });
+  // A stated amount first, then a stated deadline: "$50,000, closes in 3 weeks"
+  // is the row that makes the directory look real to a first-time visitor.
+  const weight = (row: PreviewGrant) =>
+    (row.amount_max && row.amount_max > 0 ? 2 : 0) + (row.close_date ? 1 : 0);
+  return unique.sort((a, b) => {
+    const byWeight = weight(b) - weight(a);
+    if (byWeight !== 0) return byWeight;
+    return String(a.close_date ?? "").localeCompare(String(b.close_date ?? ""));
+  });
+}
+
 export function PublicGrantsPreview({
   onClose,
   onSignIn,
@@ -55,22 +101,20 @@ export function PublicGrantsPreview({
 }) {
   const [grants, setGrants] = useState<PreviewGrant[] | null>(null);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [state, setState] = useState("all");
 
   useEffect(() => {
     let active = true;
-    supabase
-      .from("site_grants")
-      .select("id,title,funder_name,funder,amount_max,close_date,is_rolling,states")
-      .order("close_date", { ascending: true, nullsFirst: false })
-      .limit(PREVIEW_ROWS)
-      .then(({ data, error: readError }) => {
+    readPool()
+      .then((rows) => {
         if (!active) return;
-        if (readError) {
-          setError(readError.message);
-          setGrants([]);
-          return;
-        }
-        setGrants((data ?? []) as PreviewGrant[]);
+        setGrants(rows);
+      })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        setError(cause instanceof Error ? cause.message : "Could not read the directory.");
+        setGrants([]);
       });
     return () => {
       active = false;
@@ -85,6 +129,28 @@ export function PublicGrantsPreview({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const stateOptions = useMemo(() => {
+    const codes = new Set<string>();
+    for (const grant of grants ?? []) for (const code of grant.states ?? []) codes.add(code);
+    return [...codes].sort();
+  }, [grants]);
+
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return (grants ?? []).filter((grant) => {
+      const scope = grant.states ?? [];
+      if (state === "national" && scope.length > 0) return false;
+      if (state !== "all" && state !== "national" && scope.length > 0 && !scope.includes(state))
+        return false;
+      if (!needle) return true;
+      return `${grant.title} ${grant.summary_text ?? ""} ${grant.funder_name ?? ""}`
+        .toLowerCase()
+        .includes(needle);
+    });
+  }, [grants, query, state]);
+
+  const shown = visible.slice(0, 9);
+
   return (
     <div
       role="dialog"
@@ -97,8 +163,9 @@ export function PublicGrantsPreview({
           <div>
             <h2 className="font-display text-2xl font-bold text-slate-900">Live grant directory</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Open opportunities from federal, state and city sources. Browsing is free — an
-              account matches them to your business, saves them and drafts the application.
+              Open opportunities from federal, state and city sources, soonest deadline first.
+              Browsing is free — an account matches them to your business, saves them and drafts the
+              application.
             </p>
           </div>
           <button
@@ -111,18 +178,47 @@ export function PublicGrantsPreview({
           </button>
         </div>
 
-        <div className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto">
+        <div className="flex flex-col gap-2 border-b border-slate-200 bg-slate-50 px-6 py-3 sm:flex-row">
+          <label className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="bakery, auto repair, daycare…"
+              aria-label="Search grants by trade or keyword"
+              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+            />
+          </label>
+          <select
+            value={state}
+            onChange={(event) => setState(event.target.value)}
+            aria-label="Filter grants by state"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
+          >
+            <option value="all">All states</option>
+            <option value="national">National only</option>
+            {stateOptions.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="max-h-[55vh] divide-y divide-slate-100 overflow-y-auto">
           {grants === null && (
             <p className="p-6 text-sm text-slate-500">Loading live opportunities…</p>
           )}
-          {grants !== null && grants.length === 0 && (
+          {grants !== null && shown.length === 0 && (
             <p className="p-6 text-sm text-slate-500">
               {error
                 ? `The directory could not be read just now (${error}).`
-                : "No open opportunities right now. Sign in and we will keep watching."}
+                : query || state !== "all"
+                  ? "No open program in this preview matches that. Sign in and we will match the whole directory to your business."
+                  : "No open opportunities right now. Sign in and we will keep watching."}
             </p>
           )}
-          {(grants ?? []).map((grant) => (
+          {shown.map((grant) => (
             <article key={grant.id} className="flex flex-col gap-1 px-6 py-4 sm:flex-row sm:justify-between">
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold leading-snug text-slate-900">{grant.title}</h3>
@@ -141,7 +237,10 @@ export function PublicGrantsPreview({
 
         <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-slate-600">
-            Preview only. Matching, saving and proposal drafting need an account.
+            {grants === null
+              ? "Preview only."
+              : `${shown.length} of ${visible.length} open programs shown · preview only.`}{" "}
+            Matching, saving and proposal drafting need an account.
           </p>
           <button
             type="button"

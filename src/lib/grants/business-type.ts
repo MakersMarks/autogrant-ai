@@ -139,6 +139,7 @@ const ALIASES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bcar (dealer|dealership)s?\b|\bauto ?dealers?\b/gu, "new car dealers"],
   [/\btire ?(shop|store)s?\b|\btire dealers?\b/gu, "tire dealers"],
   [/\bauto ?body\b|\bbody ?shop\b|\bcollision (repair|shop)s?\b/gu, "automotive body paint interior repair"],
+  [/\bauto ?shops?\b|\bcar ?shops?\b/gu, "automotive mechanical electrical repair"],
   [/\bmechanic\b|\bmechanics\b|\bauto ?repair\b|\bgarage\b|\btune ?up\b/gu, "automotive mechanical electrical repair"],
   [/\boil ?change\b|\blube (shop|center)s?\b/gu, "automotive oil change lubrication"],
   [/\bappliance repair\b/gu, "appliance repair maintenance"],
@@ -302,6 +303,25 @@ const DOC_FREQUENCY = (() => {
 
 /** Every word the industry titles use, for spotting words that can match. */
 const VOCABULARY: string[] = [...new Set(INDEX.flatMap((entry) => entry.tokens))];
+const VOCABULARY_SET = new Set(VOCABULARY);
+
+function knows(word: string): boolean {
+  return VOCABULARY_SET.has(word) || VOCABULARY.some((token) => sameWord(word, token));
+}
+
+/**
+ * "barbershop" and "bookstore" are one word in every directory, two words in
+ * NAICS ("Barber Shops", "Book Retailers"). Split a word the titles do not know
+ * into two words they do.
+ */
+function splitCompound(word: string): string[] {
+  for (let cut = 3; cut <= word.length - 3; cut += 1) {
+    const left = word.slice(0, cut);
+    const right = word.slice(cut);
+    if (knows(left) && knows(right)) return [left, right];
+  }
+  return [];
+}
 
 function information(word: string): number {
   return Math.log((INDEX.length + 1) / ((DOC_FREQUENCY.get(word) ?? 1) + 0.5));
@@ -318,7 +338,11 @@ export function resolveBusinessType(text: string | null | undefined): BusinessTy
   const rewritten = ALIASES.reduce((value, [pattern, replacement]) => value.replace(pattern, replacement), raw);
   // Only words some industry title actually uses can point at an industry; a
   // town, a country or "own" is ignored instead of diluting the match.
-  const inputWords = [...new Set(words(rewritten))].filter((word) => VOCABULARY.some((token) => sameWord(word, token)));
+  const inputWords = [
+    ...new Set(
+      words(rewritten).flatMap((word) => (knows(word) ? [word] : splitCompound(word))),
+    ),
+  ];
   if (inputWords.length === 0) return null;
   const total = inputWords.reduce((sum, word) => sum + Math.max(information(word), 0.5), 0);
 
