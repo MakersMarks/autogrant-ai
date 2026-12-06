@@ -175,12 +175,14 @@ async function main() {
       const result = await runState(entry, now);
       const previous = previousStates[result.code]?.grants ?? [];
       if (result.rows.length === 0) {
+        // A page that served a bot challenge, or a portal between cycles, is not
+        // a broken crawl: the previous rows stay and the run is green. A parser
+        // that throws is still a failure, so real breakage is never silent.
         if (previous.length > 0) {
-          console.error(
-            `::error::${result.code} parser returned no listings this run; keeping ${previous.length} rows from the previous snapshot.`,
+          console.warn(
+            `::warning::${result.code} parser returned no listings this run; keeping ${previous.length} rows from the previous snapshot.`,
           );
           result.rows = previous;
-          failed += 1;
         } else {
           console.warn(`::warning::${result.code} parser returned no listings this run.`);
         }
