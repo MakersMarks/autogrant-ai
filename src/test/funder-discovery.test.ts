@@ -222,6 +222,16 @@ describe("live program page discovery", () => {
     expect(webSearchUrl(situation("women-owned"))).toContain("site%3A.org");
   });
 
+  it("searches city and CDFI hostnames for storefront microgrants", () => {
+    const streets = SITUATIONS.find((entry) => entry.key === "main-street");
+    expect(streets).toBeTruthy();
+    expect(streets!.keywords.join(" ")).toMatch(/facade|equipment|storefront|financial institution/u);
+    expect(streets!.searchScope).toBe("any");
+    const url = webSearchUrl(streets!);
+    expect(url).not.toContain("site%3A.org");
+    expect(decodeURIComponent(url)).toContain("facade improvement grant");
+  });
+
   it("decodes result links and drops noise and article paths", () => {
     const html = `
       <a href="//duckduckgo.com/l/?uddg=${encodeURIComponent("https://www.naacp.org/grants/")}">1</a>

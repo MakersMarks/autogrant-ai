@@ -10,6 +10,11 @@ export type FunderSituation = {
   foundationKeyword: string;
   /** Demographic set-aside this situation gates, or null for work topics. */
   tag: string | null;
+  /**
+   * Domain the web search is scoped to (".org" by default). "any" drops the
+   * scope for the city and CDFI hostnames that publish storefront microgrants.
+   */
+  searchScope?: string;
 };
 
 export type AwardLead = {

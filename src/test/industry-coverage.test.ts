@@ -136,6 +136,14 @@ describe("quiz questions behind the funder feeds", () => {
   });
 
   // An applicant types the business they want to open, never a NAICS sector.
+  it("serves storefront microgrants to the sectors that need them", () => {
+    for (const code of ["23", "44-45", "72", "81"]) {
+      const sector = sectorForCode(code);
+      expect(sector?.situations, code).toContain("main-street");
+    }
+    expect(industryTopicTerms("bakery").naicsCodes).toContain("722");
+  });
+
   it("turns plain main-street business names into funder search terms", () => {
     for (const name of ["car wash", "laundromat", "dry cleaner", "nail salon"]) {
       const terms = industryTopicTerms(name);

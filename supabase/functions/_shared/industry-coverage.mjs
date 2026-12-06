@@ -51,7 +51,7 @@ export const NAICS_SECTORS = Object.freeze(
       naics: ["236", "237", "238"],
       topics: ["construction", "contracting", "trades", "renovation"],
       matchWords: ["construction", "contractor", "trades", "renovat", "plumb", "carpent", "roofing"],
-      situations: ["construction", "housing"],
+      situations: ["construction", "housing", "main-street"],
     },
     {
       code: "31-33",
@@ -78,7 +78,7 @@ export const NAICS_SECTORS = Object.freeze(
       naics: ["441", "444", "445", "448", "455", "456", "459"],
       topics: ["retail", "store", "ecommerce", "shop", "small business"],
       matchWords: ["retail", "shop", "store", "boutique", "commerce", "merchandis"],
-      situations: ["retail"],
+      situations: ["retail", "main-street"],
     },
     {
       code: "48-49",
@@ -236,7 +236,7 @@ export const NAICS_SECTORS = Object.freeze(
         "hospitality",
         "tourism",
       ],
-      situations: ["hospitality"],
+      situations: ["hospitality", "main-street"],
     },
     {
       code: "81",
@@ -273,7 +273,7 @@ export const NAICS_SECTORS = Object.freeze(
         "church",
         "membership",
       ],
-      situations: ["personal-services", "nonprofit"],
+      situations: ["personal-services", "nonprofit", "main-street"],
     },
     {
       code: "92",

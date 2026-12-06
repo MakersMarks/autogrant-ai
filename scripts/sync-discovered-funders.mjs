@@ -240,9 +240,20 @@ async function discoverWeb(situation) {
   return rows;
 }
 
+/**
+ * Situations the web pass refreshes every night. These are the municipal
+ * facade/equipment microgrants and CDFI programs that early-stage main-street
+ * founders actually win; on the rotation alone each one came up once every
+ * twelve nights.
+ */
+const PRIORITY_WEB_SITUATIONS = ["main-street"];
+
 /** Which situations tonight's web pass covers, so the search engine is not hammered. */
 function webBatch(now = new Date()) {
   if (onlySituation) return new Set([onlySituation]);
+  const priority = PRIORITY_WEB_SITUATIONS.filter((key) =>
+    SITUATIONS.some((situation) => situation.key === key),
+  );
   if (SITUATIONS.length <= WEB_BATCH) return new Set(SITUATIONS.map((s) => s.key));
   const dayOfYear = Math.floor(
     (Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) -
@@ -250,9 +261,13 @@ function webBatch(now = new Date()) {
       86_400_000,
   );
   const start = (dayOfYear * WEB_BATCH) % SITUATIONS.length;
-  return new Set(
-    Array.from({ length: WEB_BATCH }, (_, index) => SITUATIONS[(start + index) % SITUATIONS.length].key),
-  );
+  return new Set([
+    ...priority,
+    ...Array.from(
+      { length: WEB_BATCH },
+      (_, index) => SITUATIONS[(start + index) % SITUATIONS.length].key,
+    ),
+  ]);
 }
 
 // --- Run ---------------------------------------------------------------------

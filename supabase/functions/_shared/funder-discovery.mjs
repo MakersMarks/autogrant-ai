@@ -84,6 +84,7 @@ const FEDERAL_PHRASES = Object.freeze({
   education: "educational opportunity",
   hospitality: "tourism",
   "personal-services": "small business",
+  "main-street": "small business",
   nonprofit: "capacity building",
   civic: "community development",
 });
@@ -121,6 +122,7 @@ const FOUNDATION_PHRASES = Object.freeze({
   education: "education",
   hospitality: "hospitality",
   "personal-services": "small business",
+  "main-street": "community development",
   nonprofit: "nonprofit",
   civic: "civic engagement",
 });
@@ -442,6 +444,22 @@ const SITUATION_SEEDS = [
     label: "Repair, salons, car washes and personal services",
     keywords: ["car wash", "laundromat", "barber shop", "beauty salon"],
     search: "car wash laundromat salon barber shop small business grant application",
+    tag: null,
+  },
+  {
+    // The money a bakery, salon, shop or trade actually wins: a city facade or
+    // equipment microgrant, or a CDFI grant program. Both are published on .gov
+    // and .org hostnames, so this search is not scoped to one of them.
+    key: "main-street",
+    label: "Storefront, equipment and neighbourhood microgrants",
+    keywords: [
+      "facade improvement grant",
+      "small business equipment microgrant",
+      "storefront improvement grant",
+      "community development financial institution grant",
+    ],
+    search: "facade improvement equipment microgrant small business application",
+    searchScope: "any",
     tag: null,
   },
   {
@@ -861,7 +879,10 @@ export function hasOwnApplicationRoute(html, url) {
  */
 export function webSearchUrl(situation) {
   const phrase = String(situation?.keywords?.[0] ?? situation?.key ?? "grant").replace(/\s+/gu, " ");
-  return `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(`${phrase} grant apply site:.org`)}`;
+  // City facade and equipment microgrants live on .gov and .us hostnames, not on
+  // the .org foundation sites, so a situation can widen or drop the scope.
+  const scope = situation?.searchScope === "any" ? "" : ` site:${situation?.searchScope ?? ".org"}`;
+  return `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(`${phrase} grant apply${scope}`)}`;
 }
 
 /** True for hosts that host articles, marketplaces or indexes rather than funders. */
@@ -932,6 +953,22 @@ export function programTitleFromPage(html) {
  * funding, show an application route, and not have closed. All a page can prove
  * is what it said when it was fetched, so the caller records the check date.
  */
+/**
+ * Quote a sentence that is actually about applying for the money. The first
+ * "apply" on a city page is usually site navigation ("Apply for a permit") or a
+ * cookie banner, and quoting that reads as nonsense on a grant card.
+ */
+function bestApplySnippet(text) {
+  const sentences = String(text ?? "")
+    .split(/(?<=[.!?])\s+/u)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length >= 40 && sentence.length <= 300);
+  return (
+    sentences.find((sentence) => APPLY_SIGNALS.test(sentence) && GRANT_SIGNALS.test(sentence)) ??
+    ""
+  );
+}
+
 export function verifyProgramPage(html, url = "") {
   const raw = String(html ?? "");
   const text = decodeEntities(raw);
@@ -960,9 +997,7 @@ export function verifyProgramPage(html, url = "") {
   ) {
     return { ok: false, reason: "reads as a loan, equity or royalty program" };
   }
-  const snippetIndex = text.search(APPLY_SIGNALS);
-  const snippet = snippetIndex >= 0 ? text.slice(Math.max(0, snippetIndex - 60), snippetIndex + 180) : "";
-  return { ok: true, title, snippet: snippet.trim(), checkedAtText: text.slice(0, 200) };
+  return { ok: true, title, snippet: bestApplySnippet(text), checkedAtText: text.slice(0, 200) };
 }
 
 export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
