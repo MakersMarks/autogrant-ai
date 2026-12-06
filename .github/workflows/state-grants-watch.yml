@@ -73,6 +73,15 @@ jobs:
           NODE_PATH: /tmp/grant-runner/node_modules
         run: node scripts/sync-minority-and-national-grants.mjs
 
+      - name: Discover funders from public award records
+        id: funder-discovery
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NODE_PATH: /tmp/grant-runner/node_modules
+        run: node scripts/sync-discovered-funders.mjs
+
       - name: Commit updated snapshot if anything changed
         run: |
           git config user.name "github-actions[bot]"
@@ -100,6 +109,7 @@ jobs:
       - name: Verify grant database sync
         if: always()
         env:
+          DISCOVERY_OUTCOME: ${{ steps.funder-discovery.outcome }}
           IOWA_OUTCOME: ${{ steps.iowa-sync.outcome }}
           IOWA_SKIPPED: ${{ steps.iowa-sync.outputs.db_sync_skipped }}
           NATIONAL_OUTCOME: ${{ steps.national-sync.outcome }}
@@ -127,6 +137,10 @@ jobs:
             failed=1
           elif [ "$NATIONAL_SKIPPED" = "true" ]; then
             echo "::error::National grant database sync was skipped. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as GitHub Actions secrets."
+            failed=1
+          fi
+          if [ "$DISCOVERY_OUTCOME" != "success" ]; then
+            echo "::error::Funder discovery from public award records failed (outcome: $DISCOVERY_OUTCOME). The log above says whether the USAspending lookup or the database write broke; existing discovered rows are untouched."
             failed=1
           fi
           exit "$failed"
