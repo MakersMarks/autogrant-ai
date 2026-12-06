@@ -111,9 +111,16 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
     ]) as UnifiedGrant["eligibleEntityTypes"],
     demographicSetAsides: (row.demographic_set_asides ??
       []) as UnifiedGrant["demographicSetAsides"],
-    geographicRestriction: (row.geographic_restriction ?? "state") as NonNullable<
-      UnifiedGrant["geographicRestriction"]
-    >,
+    // A row that states no geography is left unstated. Defaulting it to "state"
+    // made a nationwide foundation look like a state program and put a local
+    // reading on a page that never named one.
+    ...(row.geographic_restriction
+      ? {
+          geographicRestriction: row.geographic_restriction as NonNullable<
+            UnifiedGrant["geographicRestriction"]
+          >,
+        }
+      : {}),
     geographicScope: row.geographic_scope ?? {
       level: "state_specific",
       allowedStates: states,

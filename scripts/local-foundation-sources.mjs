@@ -1,0 +1,222 @@
+/**
+ * Local, county and community-foundation programs this project crawls nightly.
+ *
+ * The directory used to carry these as hand-typed registry entries: a title, a
+ * plausible ceiling and "check the current cycle" as the deadline. That is a
+ * directory, not an opportunity. Each source below is the funder's own program
+ * page — the page that publishes the rules — so the crawler can read the closing
+ * date and the award amount off it every night, and leave both blank when the page
+ * does not state them.
+ *
+ * Rules for adding a source:
+ *  - `title` overrides the page heading only where the page's own <h1> is the
+ *    city's name rather than the program's;
+ *  - the URL must be the funder's own page, not an aggregator or a news article;
+ *  - the city/county and state are the program's geography, taken from the page,
+ *    not guessed from the domain;
+ *  - every URL here was fetched successfully before it was added. A source that
+ *    stops answering keeps its previous rows instead of emptying them.
+ *
+ * Coverage is deliberately uneven: a state appears when a verified program page
+ * exists for it, and states without one are covered by their state crawler
+ * (scripts/sync-state-parsers.mjs) rather than by an invented city page.
+ */
+
+/** @typedef {"government" | "nonprofit" | "private_foundation"} FunderType */
+
+/**
+ * @type {Array<{
+ *   id: string;
+ *   funder: string;
+ *   state: string;
+ *   city?: string;
+ *   county?: string;
+ *   title?: string;
+ *   url: string;
+ *   funderType: FunderType;
+ *   kind: "local" | "foundation";
+ *   note: string;
+ * }>}
+ */
+export const LOCAL_FOUNDATION_SOURCES = [
+  // --- Colorado -----------------------------------------------------------
+  {
+    id: "co-denver-business-impact-opportunity",
+    funder: "Denver Economic Development & Opportunity",
+    state: "CO",
+    city: "Denver",
+    url: "https://denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Economic-Development-Opportunity/Business-Support/Fund-and-Finance-Your-Business/Business-Impact-Opportunity-Fund-RD-4",
+    funderType: "government",
+    kind: "local",
+    note: "Construction-impact stabilization grants for Denver small businesses.",
+  },
+  // --- Maryland -----------------------------------------------------------
+  {
+    id: "md-baltimore-facade-improvement",
+    funder: "Baltimore Development Corporation",
+    state: "MD",
+    city: "Baltimore",
+    url: "https://baltimoredevelopment.com/business-support/property-improvement-grants/facade-improvement-grant-fig",
+    funderType: "nonprofit",
+    kind: "local",
+    note: "City façade and property improvement grants, administered by the BDC.",
+  },
+  // --- Michigan -----------------------------------------------------------
+  {
+    id: "mi-detroit-legacy-business",
+    funder: "City of Detroit",
+    title: "Detroit Legacy Business Project",
+    state: "MI",
+    city: "Detroit",
+    url: "https://detroitmi.gov/opportunities/business/detroit-legacy-business-project/apply-grant",
+    funderType: "government",
+    kind: "local",
+    note: "Legacy Business Project grants for long-standing Detroit businesses.",
+  },
+  {
+    id: "mi-kalamazoo-micro-enterprise",
+    funder: "United Way of South Central Michigan",
+    state: "MI",
+    city: "Kalamazoo",
+    url: "https://unitedforscmi.org/battle-creek-kalamazoo/kalamazoo-micro-enterprise-grants/",
+    funderType: "nonprofit",
+    kind: "foundation",
+    note: "Micro-enterprise grants for Kalamazoo microbusinesses; rounds have fixed dates.",
+  },
+  // --- Minnesota ----------------------------------------------------------
+  {
+    id: "mn-minneapolis-facade-improvement",
+    funder: "City of Minneapolis",
+    title: "Great Streets Facade Improvement Matching Grant",
+    state: "MN",
+    city: "Minneapolis",
+    url: "https://www.minneapolismn.gov/business-services/business-assistance/financing-developers/great-streets/facade-improvement-matching-grant",
+    funderType: "government",
+    kind: "local",
+    note: "Great Streets façade improvement matching grant for Minneapolis businesses.",
+  },
+  // --- North Carolina -----------------------------------------------------
+  {
+    id: "nc-wilmington-facade-improvement",
+    funder: "Wilmington Downtown, iNC",
+    state: "NC",
+    city: "Wilmington",
+    url: "https://wilmingtondowntown.com/business/apply-for-fig-program",
+    funderType: "nonprofit",
+    kind: "foundation",
+    note: "Downtown Wilmington façade improvement grant, run by the downtown nonprofit.",
+  },
+  // --- Ohio ---------------------------------------------------------------
+  {
+    id: "oh-cleveland-steelyard-tif",
+    funder: "City of Cleveland Economic Development",
+    state: "OH",
+    city: "Cleveland",
+    url: "https://makeitincleveland.org/incentives/steelyard-tif-grant-placemaking-and-small-business-grant",
+    funderType: "government",
+    kind: "local",
+    note: "Storefront and placemaking grants in six Cleveland neighbourhoods.",
+  },
+  // --- Pennsylvania -------------------------------------------------------
+  {
+    id: "pa-philadelphia-catalyst-fund",
+    funder: "City of Philadelphia Department of Commerce",
+    title: "Philadelphia Small Business Catalyst Fund",
+    state: "PA",
+    city: "Philadelphia",
+    url: "https://www.phila.gov/programs/the-catalyst-fund",
+    funderType: "government",
+    kind: "local",
+    note: "Catalyst Fund growth grants for Philadelphia small businesses.",
+  },
+  // --- South Carolina -----------------------------------------------------
+  {
+    id: "sc-greenville-opportunity",
+    funder: "City of Greenville Community Development",
+    title: "OpportUnity Community Development Microenterprise Grant",
+    state: "SC",
+    city: "Greenville",
+    url: "https://www.greenvillesc.gov/2793/OpportUnity-Community-Development-Grant",
+    funderType: "government",
+    kind: "local",
+    note: "Microenterprise grant tied to the city's CO.STARTERS bootcamp.",
+  },
+  {
+    id: "sc-greenville-local-roots",
+    funder: "Greenville City Economic Development Corporation",
+    state: "SC",
+    city: "Greenville",
+    url: "https://www.greenvillecityedc.org/local-roots-grant-program",
+    funderType: "nonprofit",
+    kind: "foundation",
+    note: "Local Roots pilot grants for established Greenville city businesses.",
+  },
+  // --- Tennessee ----------------------------------------------------------
+  {
+    id: "tn-nashville-business-incentives",
+    funder: "Nashville Mayor's Office of Economic Opportunity",
+    state: "TN",
+    city: "Nashville",
+    url: "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
+    funderType: "government",
+    kind: "local",
+    note: "Metro Nashville small business growth incentives.",
+  },
+  {
+    id: "tn-johnson-city-downtown-micro-grant",
+    funder: "Connect Downtown Johnson City",
+    state: "TN",
+    city: "Johnson City",
+    url: "https://www.downtownjctn.com/micro-grant",
+    funderType: "nonprofit",
+    kind: "foundation",
+    note: "Main Street micro-grants for downtown Johnson City businesses.",
+  },
+  // --- Virginia -----------------------------------------------------------
+  {
+    id: "va-newport-news-facade-improvement",
+    funder: "City of Newport News",
+    state: "VA",
+    city: "Newport News",
+    url: "https://www.nnva.gov/628/Facade-Improvement-Grant-Program",
+    funderType: "government",
+    kind: "local",
+    note: "Façade improvement grant for Newport News commercial properties.",
+  },
+  // --- Washington ---------------------------------------------------------
+  {
+    id: "wa-seattle-storefront-security",
+    funder: "Seattle Office of Economic Development",
+    state: "WA",
+    city: "Seattle",
+    url: "https://www.seattle.gov/economic-development/grants-and-funding/back-to-business/storefront-security-fund",
+    funderType: "government",
+    kind: "local",
+    note: "Reimbursement for storefront security improvements in Seattle.",
+  },
+  // --- Wisconsin ----------------------------------------------------------
+  {
+    id: "wi-madison-facade-improvement",
+    funder: "City of Madison Economic Development",
+    state: "WI",
+    city: "Madison",
+    url: "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program",
+    funderType: "government",
+    kind: "local",
+    note: "Façade improvement grants for Madison commercial buildings.",
+  },
+];
+
+/** Row ids and URLs must be unique, or one program would overwrite another. */
+export function duplicateSourceProblems(sources = LOCAL_FOUNDATION_SOURCES) {
+  const problems = [];
+  const ids = new Set();
+  const urls = new Set();
+  for (const source of sources) {
+    if (ids.has(source.id)) problems.push(`duplicate id ${source.id}`);
+    if (urls.has(source.url)) problems.push(`duplicate url ${source.url}`);
+    ids.add(source.id);
+    urls.add(source.url);
+  }
+  return problems;
+}

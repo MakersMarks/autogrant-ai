@@ -13,6 +13,7 @@ import {
   parseAwardLeads,
   amountFromPage,
   deadlineFromPage,
+  deriveGeographicScope,
   parseFoundationLead,
   parseSearchLinks,
   programPageToSiteGrant,
@@ -404,5 +405,64 @@ describe("admission gate", () => {
     expect(
       admissionProblem({ ...baseRow!, summary_text: "The fund provides loans to small businesses." }),
     ).toMatch(/repayable/);
+  });
+});
+
+describe("discovered-page geography", () => {
+  it("reads a city program as a city program, not a national one", () => {
+    const scope = deriveGeographicScope({
+      url: "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program",
+      host: "cityofmadison.com",
+      title: "Facade Improvement Grant Program",
+      funder: "City of Madison Economic Development",
+      text: "Matching grants for facade work by businesses in the City of Madison.",
+    });
+    expect(scope.restriction).toBe("city");
+    expect(scope.states).toEqual(["WI"]);
+    expect(scope.scope.allowedCities).toEqual(["Madison"]);
+  });
+
+  it("reads a state agency page as that state, including from its host", () => {
+    const scope = deriveGeographicScope({
+      url: "https://dhcd.maryland.gov/neighborhood-revitalization/community-development-funding/state-revitalization-programs/maryland-facade-improvement-program",
+      host: "dhcd.maryland.gov",
+      title: "Maryland Facade Improvement Program | Maryland Department of Housing and Community Development",
+      funder: "Maryland Department of Housing and Community Development",
+      text: "The program serves businesses in the State of Maryland.",
+    });
+    expect(scope.restriction).toBe("state");
+    expect(scope.states).toEqual(["MD"]);
+  });
+
+  it("keeps a foundation filing address from becoming a state restriction", () => {
+    const scope = deriveGeographicScope({
+      url: "https://projects.propublica.org/nonprofits/organizations/520591859",
+      host: "propublica.org",
+      title: "Black and African American founders: Some Family Foundation",
+      funder: "Some Family Foundation",
+      text: "Private grantmaking foundation in Baltimore, MD, matched by name. Its IRS filing is a historical tax return.",
+    });
+    expect(scope.restriction).toBeNull();
+    expect(scope.states).toEqual([]);
+  });
+
+  it("makes a row national only when the page says so", () => {
+    const nationwide = deriveGeographicScope({
+      url: "https://www.somefoundation.org/grants",
+      host: "somefoundation.org",
+      title: "Founder Grant",
+      funder: "Some Foundation",
+      text: "Open to for-profit founders nationwide.",
+    });
+    expect(nationwide.restriction).toBe("national");
+
+    const unstated = deriveGeographicScope({
+      url: "https://www.somefoundation.org/grants",
+      host: "somefoundation.org",
+      title: "Founder Grant",
+      funder: "Some Foundation",
+      text: "Open to for-profit founders with a working prototype.",
+    });
+    expect(unstated.restriction).toBeNull();
   });
 });

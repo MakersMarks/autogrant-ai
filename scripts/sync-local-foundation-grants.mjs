@@ -1,0 +1,421 @@
+#!/usr/bin/env node
+/**
+ * Nightly crawl of local, county and community-foundation program pages.
+ *
+ * Every source is the funder's own page (see local-foundation-sources.mjs), so the
+ * row this writes carries what the page says today: the closing date, the award
+ * amount, the applicant types and the application route. A page that prints
+ * neither a date nor an amount still becomes a row a business can prepare
+ * against, but it never gets an invented deadline or a guessed award.
+ *
+ * The geography comes from the registry — the source *is* the City of Madison's
+ * facade program — so the row is stored as a Madison, WI city program with
+ * `states: ["WI"]`, not as a national one. That is the whole point: a state's
+ * applicant should see its own city's money, and a founder in another state
+ * should not.
+ *
+ * Each source is isolated: a page that stops answering keeps its previous rows
+ * from the snapshot, and cannot empty another funder's rows.
+ *
+ * Flags: --dry-run prints the rows; --source=<id> crawls one source.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fetchWithRetry, htmlToLines } from "./state-portal-crawlers.mjs";
+import { LOCAL_FOUNDATION_SOURCES, duplicateSourceProblems } from "./local-foundation-sources.mjs";
+import {
+  admissionProblem,
+  amountFromPage,
+  deadlineFromPage,
+  eligibilityFromPage,
+} from "../supabase/functions/_shared/funder-discovery.mjs";
+import {
+  businessEligible,
+  findDeadline,
+  firstParagraph,
+  isRolling,
+  parseAward,
+  parseStatedDate,
+  statusOf,
+} from "./state-parsers/sc.mjs";
+import { deadlineHasPassed, normalizeGrantRecord } from "./iowa-grant-normalizer.mjs";
+import { isRepayableGrant } from "../supabase/functions/_shared/repayable-policy.mjs";
+
+export const SOURCE_SYSTEMS = Object.freeze({
+  local: "local_program_crawler",
+  foundation: "community_foundation_crawler",
+});
+
+const SNAPSHOT_PATH = path.resolve(process.cwd(), ".github/local-foundation-snapshot.json");
+
+function decode(value) {
+  return String(value ?? "")
+    .replace(/&#(\d{2,5});/g, (_, code) => String.fromCharCode(Number(code)))
+    .replace(/&#x([0-9a-f]{2,5});/gi, (_, code) => String.fromCharCode(parseInt(code, 16)))
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;|&#8217;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** The page's own heading, with the site's name trimmed off the title fallback. */
+export function programTitle(html) {
+  const raw = String(html ?? "");
+  const heading = /<h1[^>]*>([\s\S]*?)<\/h1>/iu.exec(raw);
+  const fromHeading = heading ? decode(heading[1].replace(/<[^>]+>/g, " ")) : "";
+  if (fromHeading.length >= 8 && fromHeading.length <= 150) return fromHeading;
+  const title = /<title[^>]*>([\s\S]*?)<\/title>/iu.exec(raw);
+  if (!title) return "";
+  return decode(
+    title[1]
+      .replace(/<[^>]+>/g, " ")
+      .split(/\s+[|–—]\s+/u)[0]
+      .trim(),
+  ).slice(0, 150);
+}
+
+/** The date shapes a program page writes, month-name or numeric, with a year. */
+const DATE_TEXT =
+  "(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4}|\\d{1,2}\\/\\d{1,2}\\/\\d{4}";
+
+/**
+ * Closing dates phrased the way city pages phrase them, which the shared parsers
+ * miss because they look for a "Deadline" heading. "Applications are open
+ * through …", "Applications close …" and "open July 1 – July 15, 2026" all state
+ * one; each needs its own words before the date counts as evidence.
+ */
+const CLOSING_PHRASES = [
+  new RegExp(
+    `\\bapplications?\\b[^.]{0,60}?\\b(?:open|accepted|accepting)\\b[^.]{0,30}?\\b(?:through|thru|until)\\b[^.]{0,30}?(${DATE_TEXT})`,
+    "iu",
+  ),
+  new RegExp(
+    `\\bapplications?\\b[^.]{0,60}?\\b(?:due|close|closes|closing)\\b[^.]{0,30}?(${DATE_TEXT})`,
+    "iu",
+  ),
+  new RegExp(
+    `\\bround\\b[^.]{0,60}?\\b(?:open|accepts?|accepting)\\b[^.]{0,40}?(${DATE_TEXT})\\s*(?:–|-|—|to|through)\\s*(${DATE_TEXT})`,
+    "iu",
+  ),
+];
+
+/** A closing date the page ties to its application window, as YYYY-MM-DD. */
+export function deadlineFromLines(lines) {
+  for (const line of lines) {
+    for (const phrase of CLOSING_PHRASES) {
+      const match = phrase.exec(line);
+      if (!match) continue;
+      // A range closes on its second date, never its opening date.
+      const value = parseStatedDate(match[2] ?? match[1] ?? "");
+      if (value) return value;
+    }
+  }
+  return null;
+}
+
+function slugFromUrl(url) {
+  try {
+    const parts = new URL(url).pathname.split("/").filter(Boolean);
+    return (
+      (parts.at(-1) ?? "program")
+        .toLowerCase()
+        .replace(/\.(?:aspx|html?|php)$/u, "")
+        .replace(/[^a-z0-9]+/gu, "-")
+        .replace(/^-|-$/gu, "")
+        .slice(0, 60) || "program"
+    );
+  } catch {
+    return "program";
+  }
+}
+
+/**
+ * One crawled page as a `site_grants` row. Pure, so the honesty rules are
+ * testable without the network: a deadline only when the page states one, an
+ * amount only when the page states one, and the registry's city/state as the
+ * program's geography.
+ */
+export function toLocalSiteGrant({ source, html, now = new Date() }) {
+  const lines = htmlToLines(html);
+  const text = lines.join(" ");
+  if (!businessEligible(lines)) return { skip: "page does not describe a business program" };
+
+  // A few funder pages put the city's name in the <h1> instead of the program's,
+  // so the registry names those programs explicitly.
+  const title = source.title ?? programTitle(html);
+  if (!title || title.length < 8) return { skip: "no usable title" };
+
+  const labelled = findDeadline(lines);
+  const printed =
+    labelled?.date ?? deadlineFromLines(lines) ?? deadlineFromPage(text, now.toISOString());
+  // A page that says it is closed, or prints a date that has passed, is a closed
+  // row: it keeps no deadline, because a past date is not an opportunity.
+  const isClosed = printed
+    ? deadlineHasPassed(printed, now)
+    : statusOf(lines, null) === "closed";
+  const closeDate = isClosed ? null : printed;
+
+  const award = parseAward(lines);
+  const fallbackAward = award ? null : amountFromPage(text);
+  const amount =
+    award ??
+    (fallbackAward && fallbackAward.max > 0
+      ? { floor: fallbackAward.min, ceiling: fallbackAward.max }
+      : null);
+
+  const day = now.toISOString().slice(0, 10);
+  const place = source.city
+    ? `${source.city}, ${source.state}`
+    : source.county
+      ? `${source.county}, ${source.state}`
+      : source.state;
+  const facts = [
+    closeDate ? `closes ${closeDate}` : "no closing date printed on the page",
+    amount
+      ? amount.floor > 0
+        ? `awards of $${amount.floor.toLocaleString("en-US")} to $${amount.ceiling.toLocaleString("en-US")}`
+        : `awards up to $${amount.ceiling.toLocaleString("en-US")}`
+      : "no award amount printed on the page",
+  ].join("; ");
+  const description = firstParagraph(lines);
+  const summary = [
+    `Live page checked ${day}:`,
+    description || title,
+    `deadline and amount read from the funder's page on ${day} — ${facts}.`,
+    `This program serves ${place}.`,
+    "Confirm the current cycle and eligibility on the funder's page before applying.",
+  ].join(" ");
+
+  const id = `${source.kind === "foundation" ? "foundation" : "local"}-${source.id}-${slugFromUrl(source.url)}`;
+  const restriction = source.city ? "city" : source.county ? "county" : "state";
+  const row = {
+    id,
+    pool_tier: source.kind === "foundation" ? "foundation" : "state_territory",
+    grant_tier: source.kind === "foundation" ? "Foundation" : "Local",
+    title,
+    funder_name: source.funder,
+    funder: source.funder,
+    funder_type: source.funderType,
+    award_floor: amount?.floor ?? 0,
+    award_ceiling: amount?.ceiling ?? 0,
+    amount_min: amount?.floor ?? 0,
+    amount_max: amount?.ceiling ?? 0,
+    min_months_in_business: null,
+    eligible_states: [source.state],
+    states: [source.state],
+    application_time_minutes: null,
+    deadline: closeDate ?? "Check Current Cycle",
+    open_date: null,
+    close_date: closeDate,
+    is_rolling: isClosed ? false : isRolling(lines),
+    cost_sharing_required: false,
+    cost_sharing_percentage: null,
+    eligible_entity_types: eligibilityFromPage(text),
+    demographic_set_asides: [],
+    demographic_tags: [],
+    requires_strict_demographic: false,
+    required_documents: [],
+    stage_tags: ["0_plus", "all_stages"],
+    geographic_restriction: restriction,
+    geographic_scope: {
+      level: source.city || source.county ? "local_county" : "state_specific",
+      allowedStates: [source.state],
+      ...(source.city ? { allowedCities: [source.city] } : {}),
+      ...(source.county ? { allowedCounties: [source.county] } : {}),
+    },
+    application_method: "online_portal",
+    direct_apply_url: source.url,
+    official_application_url: source.url,
+    portal_url: source.url,
+    source_solicitation_url: source.url,
+    is_free_to_apply: true,
+    // The crawl links to the funder's page; drafting from a local PDF form is a
+    // different promise, so these stay directory rows with a live date.
+    directory_only: true,
+    summary_text: summary,
+    prerequisites: [
+      `Program serves ${place}`,
+      closeDate
+        ? `Page printed ${closeDate}; confirm it is still open`
+        : "No closing date printed; confirm the current cycle",
+      amount
+        ? "Award size was read from the page; confirm the current round"
+        : "Award size was not printed on the page",
+    ],
+    source_system: SOURCE_SYSTEMS[source.kind === "foundation" ? "foundation" : "local"],
+    source_external_id: `${source.id}:${source.url}`,
+    last_synced_at: now.toISOString(),
+    updated_at: now.toISOString(),
+  };
+
+  const problem = admissionProblem(row);
+  if (problem) return { skip: `admission: ${problem}` };
+  if (isRepayableGrant({ id: row.id, title: row.title, summaryText: row.summary_text })) {
+    return { skip: "reads as a repayable or dilutive program" };
+  }
+  return {
+    row: normalizeGrantRecord(row, { isClosed, now }),
+    // The row exactly as the admission gate saw it; tests assert on this rather
+    // than the stored shape, where close_date is an ISO timestamp.
+    raw: row,
+    status: isClosed ? "closed" : closeDate ? "dated" : "undated",
+  };
+}
+
+async function crawlSource(source, { fetchImpl = fetch, now = new Date() } = {}) {
+  const response = await fetchWithRetry(source.url, { attempts: 2, timeout: 25_000, fetchImpl });
+  if (!response.ok) throw new Error(`${source.url} returned HTTP ${response.status}`);
+  const result = toLocalSiteGrant({ source, html: await response.text(), now });
+  if (result.skip) return { rows: [], skipped: 1, warning: `${source.id}: ${result.skip}` };
+  return { rows: [result.row], skipped: 0, warning: null, status: result.status };
+}
+
+function readSnapshot() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, "utf8"));
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+async function main() {
+  const dryRun = process.argv.includes("--dry-run");
+  const onlySource = (process.argv.find((arg) => arg.startsWith("--source=")) ?? "").split("=")[1];
+  const problems = duplicateSourceProblems();
+  if (problems.length > 0) {
+    console.error(`::error::Source registry is invalid: ${problems.join(", ")}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  const now = new Date();
+  const snapshot = readSnapshot();
+  const previous =
+    snapshot.sources && typeof snapshot.sources === "object" ? snapshot.sources : {};
+  const sources = onlySource
+    ? LOCAL_FOUNDATION_SOURCES.filter((source) => source.id === onlySource)
+    : LOCAL_FOUNDATION_SOURCES;
+  if (sources.length === 0) {
+    console.error(`::error::No source matches --source=${onlySource}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  const results = [];
+  let failed = 0;
+  for (const source of sources) {
+    try {
+      const outcome = await crawlSource(source, { now });
+      if (outcome.warning) console.warn(outcome.warning);
+      let rows = outcome.rows;
+      if (rows.length === 0) {
+        const kept = previous[source.id]?.rows ?? [];
+        if (kept.length > 0) {
+          console.error(
+            `::error::${source.id} produced no row this run; keeping ${kept.length} rows from the previous snapshot.`,
+          );
+          rows = kept;
+          failed += 1;
+        } else {
+          console.warn(`::warning::${source.id} produced no row this run.`);
+        }
+      }
+      console.log(`${source.id}: ${rows.length} row(s), ${outcome.status ?? "kept"}.`);
+      results.push({ source, rows, status: outcome.status ?? "kept" });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`::error::${source.id} could not be crawled: ${message}`);
+      const kept = previous[source.id]?.rows ?? [];
+      results.push({ source, rows: kept, status: kept.length ? "kept" : "missing" });
+      failed += 1;
+    }
+  }
+
+  const rows = results.flatMap((result) => result.rows);
+  const dated = rows.filter((row) => row.close_date).length;
+  const withAmount = rows.filter((row) => Number(row.award_ceiling) > 0).length;
+  const summary = {
+    sources: results.length,
+    rows: rows.length,
+    dated,
+    withAmount,
+    failed,
+  };
+
+  if (dryRun) {
+    console.log(JSON.stringify({ ok: true, dryRun: true, ...summary, rows: rows.slice(0, 5) }, null, 2));
+    return;
+  }
+
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.log(
+      JSON.stringify({
+        ok: true,
+        dbSyncSkipped: "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set",
+        ...summary,
+      }),
+    );
+    if (process.env.GITHUB_OUTPUT) {
+      fs.appendFileSync(process.env.GITHUB_OUTPUT, "db_sync_skipped=true\n");
+    }
+    return;
+  }
+
+  const require = createRequire(import.meta.url);
+  const { createClient } = require("@supabase/supabase-js");
+  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  if (rows.length > 0) {
+    const { error } = await supabase.from("site_grants").upsert(rows, { onConflict: "id" });
+    if (error) {
+      console.error(`::error::Local/foundation database write failed: ${error.message}`);
+      process.exitCode = 1;
+      return;
+    }
+  }
+
+  const sourcesSnapshot = { ...previous };
+  for (const result of results) {
+    if (result.rows.length === 0) continue;
+    sourcesSnapshot[result.source.id] = {
+      funder: result.source.funder,
+      place: result.source.city
+        ? `${result.source.city}, ${result.source.state}`
+        : (result.source.county ?? result.source.state),
+      url: result.source.url,
+      count: result.rows.length,
+      rows: result.rows,
+    };
+  }
+  fs.mkdirSync(path.dirname(SNAPSHOT_PATH), { recursive: true });
+  fs.writeFileSync(
+    SNAPSHOT_PATH,
+    JSON.stringify(
+      {
+        syncedAt: now.toISOString(),
+        ...summary,
+        sources: sourcesSnapshot,
+      },
+      null,
+      2,
+    ),
+  );
+
+  if (process.env.GITHUB_OUTPUT) {
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, "db_sync_skipped=false\n");
+  }
+  console.log(JSON.stringify({ ok: failed === 0, ...summary }));
+  if (failed > 0) process.exitCode = 1;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  await main();
+}

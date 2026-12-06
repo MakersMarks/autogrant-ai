@@ -144,6 +144,26 @@ export function deadlineFromPage(text: string, nowIso?: string): string | null;
 /** An award range the page states; zeroes when the page does not state one. */
 export function amountFromPage(text: string): { min: number; max: number };
 export function eligibilityFromPage(text: string): string[];
+/** Two-letter state codes the page writes as "City, ST" or a full state name. */
+export function statesInText(text: string): string[];
+/** Where the page says its program applies, from the page or a checked municipal host. */
+export function deriveGeographicScope(input: {
+  url?: string;
+  host?: string;
+  title?: string;
+  funder?: string;
+  text?: string;
+}): {
+  restriction: "national" | "state" | "county" | "city" | null;
+  states: string[];
+  scope: {
+    level: "national" | "state_specific" | "local_county";
+    allowedStates: string[];
+    allowedCities?: string[];
+    allowedCounties?: string[];
+  };
+  basis: string;
+};
 export function programPageToSiteGrant(input: {
   page: string;
   url: string;

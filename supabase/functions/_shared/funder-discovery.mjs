@@ -678,6 +678,13 @@ export function awardLeadToSiteGrant(lead, situation, nowIso) {
     source: SOURCE_SYSTEMS.awards,
     externalId: `${situation.key}:${slugPart}`,
     nowIso,
+    // A federal department's award record is money it spent across the country.
+    scope: {
+      restriction: "national",
+      states: [],
+      scope: { level: "national", allowedStates: [] },
+      basis: "federal award record",
+    },
   });
 }
 
@@ -756,6 +763,13 @@ export function foundationLeadToSiteGrant(lead, situation, nowIso) {
     source: SOURCE_SYSTEMS.foundations,
     externalId: `${situation.key}:${lead.ein}`,
     nowIso,
+    // A 990 lists where the foundation files, not where it gives. Left unstated.
+    scope: {
+      restriction: null,
+      states: [],
+      scope: { level: "national", allowedStates: [] },
+      basis: "a filing address is not an eligibility rule; the foundation states no geography",
+    },
   });
 }
 
@@ -817,6 +831,8 @@ const NOISE_DOMAINS = [
   "propublica.org",
   "grantwatch.com",
   "instrumentl.com",
+  "usgrants.org",
+  "grantwatch.org",
   "grantstation.com",
   "fundsforngos.org",
   "grantconnect.com",
@@ -1128,6 +1144,16 @@ export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
   const deadline = deadlineFromPage(text, nowIso);
   const amount = amountFromPage(text);
   const eligibility = eligibilityFromPage(text);
+  // A city, county or state page is not a national program. This used to be
+  // hard-coded to "national" for every discovered page, so a Madison facade
+  // grant was offered to founders in every state.
+  const scope = deriveGeographicScope({
+    url,
+    host,
+    title: verdict.title,
+    funder,
+    text: plainText(text),
+  });
   const facts = [
     deadline ? `closes ${deadline}` : "no closing date printed on the page",
     amount.max > 0
@@ -1139,6 +1165,7 @@ export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
   const summary =
     `Live page checked ${nowIso.slice(0, 10)}: ${verdict.snippet || verdict.title}. ` +
     `deadline and amount read from the funder's page on ${nowIso.slice(0, 10)} — ${facts}. ` +
+    `Geography: ${scope.basis}. ` +
     `This is ${funder}'s own page, found by searching for “${situation.keywords[0]}” work. ` +
     "Confirm the current cycle and eligibility on the funder's page before applying.";
   return rowFor({
@@ -1163,10 +1190,263 @@ export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
     deadline,
     amount,
     eligibility,
+    scope,
     // A page that carries its own application route is an application, not a
     // directory entry, so Smart Match may rank it.
     appliesDirectly: verdict.routeOwn === true,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Geography: which applicants a discovered page is actually for
+// ---------------------------------------------------------------------------
+
+const STATE_NAMES = Object.freeze({
+  Alabama: "AL",
+  Alaska: "AK",
+  Arizona: "AZ",
+  Arkansas: "AR",
+  California: "CA",
+  Colorado: "CO",
+  Connecticut: "CT",
+  Delaware: "DE",
+  "District of Columbia": "DC",
+  Florida: "FL",
+  Georgia: "GA",
+  Hawaii: "HI",
+  Idaho: "ID",
+  Illinois: "IL",
+  Indiana: "IN",
+  Iowa: "IA",
+  Kansas: "KS",
+  Kentucky: "KY",
+  Louisiana: "LA",
+  Maine: "ME",
+  Maryland: "MD",
+  Massachusetts: "MA",
+  Michigan: "MI",
+  Minnesota: "MN",
+  Mississippi: "MS",
+  Missouri: "MO",
+  Montana: "MT",
+  Nebraska: "NE",
+  Nevada: "NV",
+  "New Hampshire": "NH",
+  "New Jersey": "NJ",
+  "New Mexico": "NM",
+  "New York": "NY",
+  "North Carolina": "NC",
+  "North Dakota": "ND",
+  Ohio: "OH",
+  Oklahoma: "OK",
+  Oregon: "OR",
+  Pennsylvania: "PA",
+  "Rhode Island": "RI",
+  "South Carolina": "SC",
+  "South Dakota": "SD",
+  Tennessee: "TN",
+  Texas: "TX",
+  Utah: "UT",
+  Vermont: "VT",
+  Virginia: "VA",
+  Washington: "WA",
+  "West Virginia": "WV",
+  Wisconsin: "WI",
+  Wyoming: "WY",
+});
+
+const STATE_CODE_SET = new Set(Object.values(STATE_NAMES));
+
+/**
+ * Municipal hosts checked by hand. A city's economic-development site rarely
+ * prints "City of …" in its own heading, so the location comes from the host.
+ * Every entry names a page that publishes its own program rules.
+ */
+const MUNICIPAL_HOST_SCOPE = Object.freeze({
+  "cityofmadison.com": { level: "city", city: "Madison", state: "WI" },
+  "baltimoredevelopment.com": { level: "city", city: "Baltimore", state: "MD" },
+  "minneapolismn.gov": { level: "city", city: "Minneapolis", state: "MN" },
+  "nnva.gov": { level: "city", city: "Newport News", state: "VA" },
+});
+
+/** Federal departments and agencies whose own pages serve the whole country. */
+const FEDERAL_HOSTS = Object.freeze([
+  "sba.gov",
+  "grants.gov",
+  "usda.gov",
+  "eda.gov",
+  "nist.gov",
+  "treasury.gov",
+  "hhs.gov",
+  "ed.gov",
+  "doi.gov",
+  "epa.gov",
+  "nsf.gov",
+  "hud.gov",
+  "dol.gov",
+  "commerce.gov",
+  "state.gov",
+  "va.gov",
+  "gsa.gov",
+  "nih.gov",
+  "usaspending.gov",
+]);
+
+/** A host that is a state government's own site, e.g. maryland.gov or ny.gov. */
+function stateFromHost(host) {
+  const labels = host.split(".").filter(Boolean);
+  if (labels.length < 2) return null;
+  const root = labels.at(-2);
+  const tld = labels.at(-1);
+  if (tld === "us" && labels.length >= 3 && /^[a-z]{2}$/u.test(labels.at(-3))) {
+    return labels.at(-3).toUpperCase();
+  }
+  if (tld === "gov" && /^[a-z]{2}$/u.test(root) && STATE_CODE_SET.has(root.toUpperCase())) {
+    return root.toUpperCase();
+  }
+  const name = Object.keys(STATE_NAMES).find(
+    (state) => state.toLowerCase().replace(/\s+/gu, "") === root,
+  );
+  return name ? STATE_NAMES[name] : null;
+}
+
+function isFederalHost(host) {
+  return FEDERAL_HOSTS.some((federal) => host === federal || host.endsWith(`.${federal}`));
+}
+
+/** Every two-letter state code the text writes as "City, ST" or a full state name. */
+export function statesInText(text) {
+  const body = String(text ?? "");
+  const found = new Set();
+  for (const match of body.matchAll(/\b[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,3},\s*([A-Z]{2})\b/gu)) {
+    if (STATE_CODE_SET.has(match[1])) found.add(match[1]);
+  }
+  for (const [name, code] of Object.entries(STATE_NAMES)) {
+    if (new RegExp(`\\b${name}\\b`, "u").test(body)) found.add(code);
+  }
+  return [...found];
+}
+
+const LOCAL_PLACE = /\b(?:City|Town|Village|Borough|Township|County|Parish)\s+of\s+[A-Z][a-z]/u;
+const LOCAL_WORDING =
+  /\b(?:city|county|municipal)\s+(?:government|limits?|residents?|businesses|program)\b|\b(?:within|inside)\s+the\s+city\b/iu;
+const NATIONAL_WORDING =
+  /\b(?:nationwide|nation-wide|national program|national competition|all (?:50|fifty) states|across the (?:country|united states)|anywhere in the (?:u\.s\.|united states))\b/iu;
+
+/** Strip tags and entities so geography words are readable. */
+function plainText(value) {
+  return decodeEntities(String(value ?? "").replace(/<[^>]+>/gu, " "))
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+/**
+ * Where a discovered page says its program applies, and why. Only the page (or a
+ * hand-checked municipal host) is allowed to decide: a page that names no
+ * geography is left unstated rather than being promoted to a nationwide
+ * program, and only explicit national wording makes a row national.
+ */
+export function deriveGeographicScope({ url = "", host = "", title = "", funder = "", text = "" }) {
+  let cleanHost = String(host ?? "").toLowerCase().replace(/^www\./u, "");
+  if (!cleanHost) {
+    try {
+      cleanHost = new URL(url).hostname.toLowerCase().replace(/^www\./u, "");
+    } catch {
+      cleanHost = "";
+    }
+  }
+  const body = [title, funder, text].filter(Boolean).join(" ");
+  const stated = statesInText(body);
+
+  const municipal = MUNICIPAL_HOST_SCOPE[cleanHost];
+  if (municipal) {
+    return {
+      restriction: municipal.level,
+      states: [municipal.state],
+      scope: {
+        level: "local_county",
+        allowedStates: [municipal.state],
+        allowedCities: [municipal.city],
+      },
+      basis: `${municipal.city}, ${municipal.state} city program (published on ${cleanHost})`,
+    };
+  }
+
+  const localPlace = LOCAL_PLACE.test(body);
+  const localWording = localPlace || LOCAL_WORDING.test(body);
+  if (localWording) {
+    const county = /\b(?:County|Parish)\b/u.test(body) && !localPlace;
+    const state = stated[0] ?? (cleanHost ? stateFromHost(cleanHost) : null);
+    return {
+      restriction: county ? "county" : "city",
+      states: state ? [state] : [],
+      scope: {
+        level: "local_county",
+        allowedStates: state ? [state] : [],
+      },
+      basis: state
+        ? `local ${county ? "county" : "city"} program named on the page (${state})`
+        : "local program named on the page, state not stated",
+    };
+  }
+
+  const hostState = cleanHost ? stateFromHost(cleanHost) : null;
+  if (hostState) {
+    return {
+      restriction: "state",
+      states: [hostState],
+      scope: { level: "state_specific", allowedStates: [hostState] },
+      basis: `${hostState} state program (published on ${cleanHost})`,
+    };
+  }
+
+  if (NATIONAL_WORDING.test(body) || (cleanHost && isFederalHost(cleanHost))) {
+    return {
+      restriction: "national",
+      states: [],
+      scope: { level: "national", allowedStates: [] },
+      basis: "national scope stated on the page",
+    };
+  }
+
+  const stateWording = /\bState of ([A-Z][a-z]+)/u.exec(body);
+  if (stateWording) {
+    const code =
+      STATE_NAMES[stateWording[1]] ??
+      Object.entries(STATE_NAMES).find(([name]) => name.split(" ")[0] === stateWording[1])?.[1];
+    if (code) {
+      return {
+        restriction: "state",
+        states: [code],
+        scope: { level: "state_specific", allowedStates: [code] },
+        basis: `page names the State of ${stateWording[1]}`,
+      };
+    }
+  }
+
+  // A state named only as the funder's address ("a foundation in Baltimore, MD")
+  // is not an eligibility rule, so the row stays unstated rather than claiming
+  // that state program's border.
+  return {
+    restriction: null,
+    states: [],
+    scope: { level: "national", allowedStates: [] },
+    basis: "no geography named; open to all states until the funder says otherwise",
+  };
+}
+
+/** Directory tier that follows the program's real geography and funder. */
+function tierFor(scope, funderType) {
+  if (scope?.restriction === "city" || scope?.restriction === "county") {
+    return { poolTier: "state_territory", grantTier: "Local" };
+  }
+  if (scope?.restriction === "state") {
+    return { poolTier: "state_territory", grantTier: "State" };
+  }
+  if (funderType === "private_foundation" || funderType === "nonprofit") {
+    return { poolTier: "foundation", grantTier: "Foundation" };
+  }
+  return { poolTier: "federal", grantTier: "Federal" };
 }
 
 // ---------------------------------------------------------------------------
@@ -1192,12 +1472,20 @@ function rowFor({
   amount = { min: 0, max: 0 },
   eligibility = null,
   appliesDirectly = false,
+  scope = null,
 }) {
   const tag = situation?.tag ?? null;
+  const resolvedScope = scope ?? {
+    restriction: null,
+    states: [],
+    scope: { level: "national", allowedStates: [] },
+    basis: "geography not checked",
+  };
+  const tier = tierFor(resolvedScope, funderType);
   return {
     id,
-    pool_tier: "federal",
-    grant_tier: "Federal",
+    pool_tier: tier.poolTier,
+    grant_tier: tier.grantTier,
     title,
     funder_name: funder,
     funder,
@@ -1207,8 +1495,10 @@ function rowFor({
     amount_min: amount.min,
     amount_max: amount.max,
     min_months_in_business: null,
-    eligible_states: ["ALL"],
-    states: ["ALL"],
+    // A state- or city-scoped row carries its state, so the feed's state filter
+    // and the location check both keep it away from other states' applicants.
+    eligible_states: resolvedScope.states,
+    states: resolvedScope.states,
     application_time_minutes: null,
     deadline: deadline ?? "Check Current Cycle",
     open_date: null,
@@ -1222,8 +1512,8 @@ function rowFor({
     requires_strict_demographic: Boolean(tag),
     required_documents: [],
     stage_tags: ["0_plus", "all_stages"],
-    geographic_restriction: "national",
-    geographic_scope: { level: "national", allowedStates: [] },
+    geographic_restriction: resolvedScope.restriction,
+    geographic_scope: resolvedScope.scope,
     application_method: "online_portal",
     direct_apply_url: url,
     official_application_url: url,

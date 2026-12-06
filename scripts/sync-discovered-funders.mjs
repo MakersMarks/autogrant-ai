@@ -40,6 +40,7 @@ import {
   usaspendingRequest,
   webSearchUrl,
 } from "../supabase/functions/_shared/funder-discovery.mjs";
+import { repairDiscoveryScope } from "./discovery-scope-repair.mjs";
 
 const PROPUBLICA_API = "https://projects.propublica.org/nonprofits/api/v2";
 const MAX_FOUNDATION_LOOKUPS = 4;
@@ -50,6 +51,10 @@ const MAX_PAGE_BYTES = 200_000;
 const WEB_BATCH = process.env.BRAVE_SEARCH_API_KEY ? 16 : 4;
 
 const dryRun = process.argv.includes("--dry-run");
+// Re-derive geography on rows already written, without crawling. The nightly run
+// does this after its upsert as well; this flag is how a one-off correction is
+// made, and how the workflow can repair rows between web-batch rotations.
+const repairOnly = process.argv.includes("--repair-scope");
 const onlySituation = (process.argv.find((arg) => arg.startsWith("--situation=")) ?? "").split("=")[1];
 const onlySource = (process.argv.find((arg) => arg.startsWith("--source=")) ?? "").split("=")[1];
 const nowIso = new Date().toISOString();
@@ -60,6 +65,22 @@ function recordDatabaseSyncSkipped(skipped) {
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+if (repairOnly) {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.error("::error::--repair-scope needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+    process.exit(1);
+  }
+  const { createClient } = createRequire(import.meta.url)("@supabase/supabase-js");
+  const client = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const result = await repairDiscoveryScope(client, { dryRun });
+  console.log(JSON.stringify({ ok: true, ...result }, null, 2));
+  process.exit(0);
+}
 
 async function withRetry(label, task, attempts = 3) {
   let lastError = null;
@@ -410,12 +431,24 @@ for (const source of sources) {
   }
 }
 
+// New rows are written with the page's own geography, but rows already stored
+// from an earlier run keep whatever they were saved with. Repair them on every
+// run so a rotating web batch cannot leave a city program claiming the country.
+let scopeRepair = null;
+try {
+  scopeRepair = await repairDiscoveryScope(supabase);
+} catch (repairError) {
+  // A failed repair must not fail the crawl: the new rows are already correct.
+  console.error(`::warning::Geography repair failed: ${repairError.message}`);
+}
+
 recordDatabaseSyncSkipped(false);
 console.log(
   JSON.stringify({
     ok: true,
     upsertedCount: rows.length,
     removedStale,
+    scopeRepair,
     perSituation,
     rejected: failures.length,
   }),

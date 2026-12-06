@@ -73,6 +73,15 @@ jobs:
           NODE_PATH: /tmp/grant-runner/node_modules
         run: node scripts/sync-minority-and-national-grants.mjs
 
+      - name: Crawl local and community-foundation program pages
+        id: local-sync
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NODE_PATH: /tmp/grant-runner/node_modules
+        run: node scripts/sync-local-foundation-grants.mjs
+
       - name: Discover funders from public award records
         id: funder-discovery
         continue-on-error: true
@@ -89,7 +98,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for snapshot in .github/state-watch-snapshot.json .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json; do
+          for snapshot in .github/state-watch-snapshot.json .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json; do
             if [ -f "$snapshot" ]; then git add "$snapshot"; fi
           done
           if git diff --staged --quiet; then
@@ -119,6 +128,8 @@ jobs:
           NATIONAL_SKIPPED: ${{ steps.national-sync.outputs.db_sync_skipped }}
           STATES_OUTCOME: ${{ steps.states-sync.outcome }}
           STATES_SKIPPED: ${{ steps.states-sync.outputs.db_sync_skipped }}
+          LOCAL_OUTCOME: ${{ steps.local-sync.outcome }}
+          LOCAL_SKIPPED: ${{ steps.local-sync.outputs.db_sync_skipped }}
         run: |
           failed=0
           if [ "$STATES_OUTCOME" != "success" ]; then
@@ -140,6 +151,13 @@ jobs:
             failed=1
           elif [ "$NATIONAL_SKIPPED" = "true" ]; then
             echo "::error::National grant database sync was skipped. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as GitHub Actions secrets."
+            failed=1
+          fi
+          if [ "$LOCAL_OUTCOME" != "success" ]; then
+            echo "::error::Local/community-foundation crawl or database sync failed (outcome: $LOCAL_OUTCOME). A source that stopped answering keeps its previous rows; the log names the source."
+            failed=1
+          elif [ "$LOCAL_SKIPPED" = "true" ]; then
+            echo "::error::Local/foundation rows were crawled, but the database write was skipped. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as GitHub Actions secrets."
             failed=1
           fi
           if [ "$DISCOVERY_OUTCOME" != "success" ]; then
