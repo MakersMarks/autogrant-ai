@@ -259,3 +259,63 @@ describe("A bartender who is a single mother", () => {
     expect(score.hardDisqualifiers.join(" ")).toMatch(/Complete the intake field: Industry/);
   });
 });
+
+describe("A hairstylist in Iowa opening her own studio", () => {
+  // The case that prompted this: a woman in Iowa already does hair and needs
+  // grant money for a studio lease and equipment. Her trade is not a research
+  // or manufacturing niche, so the catalogue has to reach her through
+  // women-owned and hair-care-specific programs instead.
+  const profile = {
+    projectName: "Hair studio",
+    entityType: "Sole Proprietor / Creator",
+    sectorCode: "PS",
+    industry: "Hair salon and cosmetology services",
+    lifecycleStage: "Pre-launch",
+    fundingPurpose: "Rent, lease & buildout",
+    fundingGoal: "20000",
+    location: "Cedar Rapids, IA",
+    demographics: ["Woman-Owned", "Black/African Diaspora"],
+  };
+
+  const scoreFor = (grant: (typeof allGrants)[number]) =>
+    scoreGrantOpportunity({
+      opportunity: scoringInputFromUnifiedGrant(grant),
+      profile,
+      evidence: [],
+    });
+
+  it("names the hair-care category grant inside the Amber Grant entry", () => {
+    const amber = corporateRegistry.find((grant) => grant.id === "amber-grant-for-women");
+    if (!amber) throw new Error("Missing Amber Grant");
+    expect(amber.summaryText).toMatch(/Hair Care & Skincare/);
+    expect(amber.summaryText).toMatch(/cosmetology/i);
+  });
+
+  it("lists the salon-suite grant that pays a deposit and first month", () => {
+    const suite = corporateRegistry.find(
+      (grant) => grant.id === "salon-suite-pathway-independence-grant",
+    );
+    if (!suite) throw new Error("Missing salon-suite grant");
+    expect(suite.awardCeiling).toBe(1000);
+    expect(suite.countryScope).toBe("US");
+    expect(suite.summaryText).toMatch(/security deposit/i);
+    expect(grantMatchesLocation(suite, "Cedar Rapids, IA")).toBe(true);
+  });
+
+  it("matches her to national women-owned programs and not the farm grant", () => {
+    const actionable = corporateRegistry
+      .filter((grant) => isActionableGrant(grant, scoreFor(grant).eligible))
+      .map((grant) => grant.id);
+    expect(actionable).toEqual(
+      expect.arrayContaining([
+        "amber-grant-for-women",
+        "herrise-microgrant",
+        "galaxy-grant-women-minority",
+      ]),
+    );
+
+    const chooseIowa = stateRegistry.find((grant) => grant.id === "ia-choose-iowa-value-added");
+    if (!chooseIowa) throw new Error("Missing Choose Iowa Value-Added");
+    expect(scoreFor(chooseIowa).eligible).toBe(false);
+  });
+});

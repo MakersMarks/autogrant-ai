@@ -27,6 +27,10 @@ export const stateRegistry: UnifiedGrant[] = [
     isFreeToApply: true,
     summaryText:
       "Cost-share grants up to $25,000 to increase production capacity or market access for Iowa-grown, Iowa-made and Iowa-raised food, beverages and agricultural products, with a required one-to-one match from private sources and reimbursement after project completion.",
+    // The program funds food, beverage and agricultural products only. Without
+    // the tags, any Iowa business — a hair salon included — was shown it as a
+    // match the state would reject.
+    industryTags: ["food", "beverage", "agriculture", "farm", "bakery", "restaurant", "grocery"],
   },
   {
     // Not open yet: it opens January 4, 2027. Listed so a manufacturer can plan,

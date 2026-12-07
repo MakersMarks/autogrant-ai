@@ -305,6 +305,27 @@ function namedProgram(input: NamedProgramInput): UnifiedGrant {
  */
 const nationalMicrogrants: UnifiedGrant[] = [
   namedProgram({
+    id: "salon-suite-pathway-independence-grant",
+    title: "Pathway to Independence Grant (salon suite)",
+    funderName: "Pink Pewter Foundation / From Chair to Boss Live with My Salon Suite",
+    funderType: "private_foundation",
+    url: "https://www.pinkpewter.com/pages/pathway-to-independence-grant",
+    awardFloor: 1000,
+    awardCeiling: 1000,
+    status: "unknown",
+    deadline:
+      "The funder published November 1 – December 31, 2026 for this round, but the application page also displays a closed notice; confirm a submission is accepted before counting on it",
+    demographicSetAsides: [],
+    summaryText:
+      "Two $1,000 grants for new, incoming licensed beauty and wellness professionals — hair stylists, barbers, estheticians, nail technicians and related — who are starting an independent suite. The money is paid to the chosen My Salon Suite location in the recipient's name toward the security deposit, with any balance applied to the first month's rent; current leaseholders and people who already paid a reservation deposit are not eligible.",
+    prerequisites: [
+      "Licensed beauty or wellness professional; the form asks for a license or certification number and state",
+      "Not yet open and not a current My Salon Suite leaseholder, with no reservation deposit already paid",
+      "Name a My Salon Suite location: the award is paid to that location, never to the applicant",
+      "Short written story on readiness and how the grant starts the independent suite",
+    ],
+  }),
+  namedProgram({
     id: "hiring-our-heroes-small-business-grant",
     title: "Hiring Our Heroes Small Business Grant",
     funderName: "U.S. Chamber of Commerce Foundation (Hiring Our Heroes)",
@@ -992,7 +1013,7 @@ const corporatePrograms: UnifiedGrant[] = [
       "$15 application fee; request a hardship waiver by email before applying",
     ],
     summaryText:
-      "WomensNet awards three $15,000 grants every month (Amber, Startup, and Business Category) plus three $75,000 year-end grants; idea-stage and pre-revenue businesses qualify for the Startup Grant, March's Business Category Grant is Food & Beverage, one application covers the program, and a $15 fee applies with a hardship waiver available.",
+      "WomensNet awards three $15,000 grants every month (Amber, Startup, and Business Category) plus three $75,000 year-end grants; idea-stage and pre-revenue businesses qualify for the Startup Grant, one application covers the program, and a $15 fee applies with a hardship waiver available. August's Business Category Grant is Hair Care & Skincare, which the funder lists for hair stylists, cosmetology and spa salons, and a submitted application stays eligible for up to 11 later monthly category grants.",
     sourceSolicitationUrl: "https://ambergrantsforwomen.com/",
     publicWinnerHistoryUrl:
       "https://ambergrantsforwomen.com/business_category/amber-grant-winners/",
@@ -1455,6 +1476,7 @@ const COUNTRY_SCOPE_BY_ID: Record<string, "US" | "US_CA"> = {
   "founders-first-cdc-grants": "US",
   "digitalundivided-programs": "US",
   "us-chamber-foundation-programs": "US",
+  "salon-suite-pathway-independence-grant": "US",
   "redemption-ventures": "US",
   "defy-ventures-programs": "US",
   "inmates-to-entrepreneurs-programs": "US",
