@@ -1,31 +1,53 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Search, X } from "lucide-react";
-import { supabase } from "../../integrations/supabase/client";
 import {
   curatedPreviewRows,
   decodePreviewText,
   dedupePreviewRows,
+  hasPreviewFacts,
+  isBusinessPreviewProgram,
   isMicrograntAmount,
   previewScopeLabel,
   sortPreviewRows,
   type PreviewProgram,
 } from "../../lib/grants/preview-ranking";
+import {
+  PREVIEW_SNAPSHOT_TIMEOUT_MS,
+  PREVIEW_SNAPSHOT_URL,
+  parsePreviewSnapshot,
+  readCachedPreviewSnapshot,
+  writeCachedPreviewSnapshot,
+  type PreviewSnapshot,
+} from "../../lib/grants/preview-snapshot";
+import { withTimeout } from "../../lib/async-timeout";
 
 /**
  * A visitor who will never make an account still needs to see that the
- * directory is real. This panel reads the same public `site_grants` table the
- * signed-in feed reads, adds the curated national and state programs, and
- * filters by trade, state and the small-grant tier, so an Iowa baker or a Texas
- * mechanic can find their own money. A between-cycle state program is shown
- * with its funder's own wording, never an invented deadline. It carries no matching, saving or drafting: those need a profile
- * and an account, which is the whole point of the sign-in button at the bottom.
+ * directory is real. This panel reads a small file the nightly crawlers refresh
+ * (plus the hand-checked registry), never the full `site_grants` table, so it
+ * opens in about a second. Open programs that state an amount and a usable
+ * deadline come first; internships, tuition support and arts-only programs stay
+ * out of a founder's results. A between-cycle program keeps its funder's own
+ * wording rather than an invented deadline. Matching, saving and drafting need
+ * an account, which is what the sign-in button offers.
  */
 type PreviewGrant = PreviewProgram;
 
-const PREVIEW_COLUMNS =
-  "id,title,funder_name,funder,amount_max,close_date,is_rolling,states,summary_text";
-/** Enough rows to filter in the browser without a slow scan of the table. */
-const POOL_ROWS = 80;
+function formatUpdated(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+type PreviewLoad = {
+  rows: PreviewGrant[];
+  updatedAt: string | null;
+  /** Served from this browser's last good copy. */
+  stale: boolean;
+  /** The snapshot itself could not be read. */
+  liveFailed: boolean;
+};
 
 function closeLabel(grant: PreviewGrant): string {
   // A stated date wins over a rolling flag: a crawler can set both, and the
@@ -89,40 +111,57 @@ function liveScope(row: PreviewGrant): Pick<PreviewGrant, "scope_stated" | "titl
   };
 }
 
-/** Rows that state money and a date first; then rolling programs with money. */
-async function readPool(): Promise<PreviewGrant[]> {
-  const today = new Date().toISOString().slice(0, 10);
-  // Coming deadlines first, then rolling programs that state an amount. Both
-  // stay on an indexed column: a scan ordered by "is rolling" times out on this
-  // table, and only a few dozen rows in the whole directory carry a stated
-  // amount, so the dated page cannot also require one.
-  const dated = supabase
-    .from("site_grants")
-    .select(PREVIEW_COLUMNS)
-    .gte("close_date", today)
-    .order("close_date", { ascending: true })
-    .limit(POOL_ROWS);
-  const rolling = supabase
-    .from("site_grants")
-    .select(PREVIEW_COLUMNS)
-    .gt("amount_max", 0)
-    .is("close_date", null)
-    .order("close_date", { ascending: true })
-    .limit(30);
-  const [first, second, curated] = await Promise.all([
-    dated,
-    rolling,
-    readCurated().catch(() => [] as PreviewGrant[]),
-  ]);
-  // A page that fails costs those programs, not the preview: one slow directory
-  // query must not hide the national programs that do not depend on it.
-  const live: PreviewGrant[] = [
-    ...((first.data ?? []) as PreviewGrant[]),
-    ...((second.data ?? []) as PreviewGrant[]),
-  ].map((row) => ({ ...row, origin: "live" as const, ...liveScope(row) }));
-  const rows: PreviewGrant[] = [...live, ...curated];
-  if (rows.length === 0 && first.error) throw new Error(first.error.message);
-  return dedupePreviewRows(rows);
+/**
+ * The small snapshot first; this browser's last good copy if that file is slow
+ * or missing. Only when both fail does the hand-checked registry stand alone,
+ * so a visitor never waits on the whole database or sees an empty panel.
+ */
+async function readSnapshot(): Promise<{ snapshot: PreviewSnapshot; stale: boolean }> {
+  try {
+    const response = await withTimeout(
+      fetch(PREVIEW_SNAPSHOT_URL, { headers: { accept: "application/json" } }),
+      PREVIEW_SNAPSHOT_TIMEOUT_MS,
+      "The directory took too long to load.",
+    );
+    if (!response.ok) throw new Error(`The directory answered ${response.status}.`);
+    const snapshot = parsePreviewSnapshot(await response.json());
+    if (!snapshot) throw new Error("The directory file could not be read.");
+    writeCachedPreviewSnapshot(snapshot);
+    return { snapshot, stale: false };
+  } catch (error) {
+    const cached = readCachedPreviewSnapshot();
+    if (cached) return { snapshot: cached, stale: true };
+    throw error;
+  }
+}
+
+async function readPool(): Promise<PreviewLoad> {
+  const [liveResult, curatedResult] = await Promise.allSettled([readSnapshot(), readCurated()]);
+  const curated = curatedResult.status === "fulfilled" ? curatedResult.value : [];
+  if (liveResult.status !== "fulfilled") {
+    return { rows: dedupePreviewRows(curated), updatedAt: null, stale: false, liveFailed: true };
+  }
+  const { snapshot, stale } = liveResult.value;
+  const live: PreviewGrant[] = snapshot.programs.map((row) => ({
+    ...row,
+    origin: "live" as const,
+    ...liveScope(row),
+  }));
+  return {
+    rows: dedupePreviewRows([...live, ...curated]),
+    updatedAt: snapshot.updatedAt,
+    stale,
+    liveFailed: false,
+  };
+}
+
+/** Business programs with an amount and a real window first; amount-only rows fill a short list. */
+function usablePreviewRows(rows: readonly PreviewGrant[]): PreviewGrant[] {
+  const relevant = rows.filter((row) => isBusinessPreviewProgram(row));
+  const complete = relevant.filter((row) => hasPreviewFacts(row));
+  if (complete.length >= 9) return complete;
+  const filler = relevant.filter((row) => !complete.includes(row) && (row.amount_max ?? 0) > 0);
+  return [...complete, ...filler];
 }
 
 export function PublicGrantsPreview({
@@ -133,6 +172,7 @@ export function PublicGrantsPreview({
   onSignIn: () => void;
 }) {
   const [grants, setGrants] = useState<PreviewGrant[] | null>(null);
+  const [load, setLoad] = useState<PreviewLoad | null>(null);
   const [stateCount, setStateCount] = useState(0);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -142,13 +182,15 @@ export function PublicGrantsPreview({
   useEffect(() => {
     let active = true;
     readPool()
-      .then((rows) => {
+      .then((result) => {
         if (!active) return;
+        const rows = usablePreviewRows(result.rows);
         const codes = new Set<string>();
         for (const row of rows) {
           for (const code of row.states ?? []) if (code !== "ALL") codes.add(code);
         }
         setStateCount(codes.size);
+        setLoad(result);
         setGrants(rows);
       })
       .catch((cause: unknown) => {
@@ -192,7 +234,7 @@ export function PublicGrantsPreview({
     return sortPreviewRows(filtered, state);
   }, [grants, query, state, microOnly]);
 
-  const shown = visible.slice(0, 9);
+  const shown = visible.slice(0, 12);
 
   return (
     <div
@@ -267,9 +309,26 @@ export function PublicGrantsPreview({
           </p>
         )}
 
+        {load && (
+          <p
+            role="status"
+            className="border-b border-slate-200 bg-white px-6 py-2 text-xs text-slate-500"
+          >
+            {load.stale
+              ? `Showing the last directory we saved${formatUpdated(load.updatedAt) ? ` (${formatUpdated(load.updatedAt)})` : ""}; the live refresh was unavailable.`
+              : load.liveFailed
+                ? "The live directory could not be reached, so these are curated programs."
+                : load.updatedAt
+                  ? `Directory updated ${formatUpdated(load.updatedAt)}.`
+                  : "Curated programs."}
+          </p>
+        )}
+
         <div className="max-h-[55vh] divide-y divide-slate-100 overflow-y-auto">
           {grants === null && (
-            <p className="p-6 text-sm text-slate-500">Loading live opportunities…</p>
+            <p className="p-6 text-sm text-slate-500">
+              Loading open programs…
+            </p>
           )}
           {grants !== null && shown.length === 0 && (
             <p className="p-6 text-sm text-slate-500">

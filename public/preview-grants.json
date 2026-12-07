@@ -1,0 +1,559 @@
+{
+  "updatedAt": "2026-12-07T00:07:19.627Z",
+  "programs": [
+    {
+      "id": "local-ny-columbia-county-microenterprise-microenterprise",
+      "title": "Microenterprise Grant Program",
+      "funder_name": "Columbia Economic Development Corporation",
+      "funder": "Columbia Economic Development Corporation",
+      "amount_max": 20000,
+      "close_date": "2026-12-15T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "NY"
+      ],
+      "summary_text": "Live page checked 2026-12-06: CEDC is excited to announce the Microenterprise Grant for 2026! deadline and amount read from the funder's page on 2026-12-06 — closes 2026-12-15; awards up to $20,000. This program serves Columbia County, NY. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "2026-12-15"
+    },
+    {
+      "id": "tn-arts-partnership-support",
+      "title": "Partnership Support",
+      "funder_name": "Tennessee Arts Commission",
+      "funder": "Tennessee Arts Commission",
+      "amount_max": 100000,
+      "close_date": "2026-12-18T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "TN"
+      ],
+      "summary_text": "Organizations chartered and headquartered in Tennessee that meet additional eligibility may apply. Funding will depend upon an organization’s rating in the review process and upon the total amount of funds [&hellip;] Who may apply: Eligibility Requirements",
+      "deadline_text": "2026-12-18"
+    },
+    {
+      "id": "tn-arts-srps",
+      "title": "Small Rural Partnership Support",
+      "funder_name": "Tennessee Arts Commission",
+      "funder": "Tennessee Arts Commission",
+      "amount_max": 50000,
+      "close_date": "2026-12-18T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "TN"
+      ],
+      "summary_text": "Funding will depend upon an organization’s rating in the review process and upon the total amount of funds available to the Commission for grant allocation. This grant program is competitive, [&hellip;] Who may apply: Eligibility Requirements",
+      "deadline_text": "2026-12-18"
+    },
+    {
+      "id": "tn-arts-sups",
+      "title": "Small Urban Partnership Support",
+      "funder_name": "Tennessee Arts Commission",
+      "funder": "Tennessee Arts Commission",
+      "amount_max": 45000,
+      "close_date": "2026-12-18T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "TN"
+      ],
+      "summary_text": "Funding will depend upon an organization’s rating in the review process and upon the total amount of funds available to the Commission for grant allocation. This grant program is competitive, [&hellip;] Who may apply: Eligibility Requirements",
+      "deadline_text": "2026-12-18"
+    },
+    {
+      "id": "tn-arts-arts-for-all",
+      "title": "Arts for All",
+      "funder_name": "Tennessee Arts Commission",
+      "funder": "Tennessee Arts Commission",
+      "amount_max": 18000,
+      "close_date": "2027-01-08T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "TN"
+      ],
+      "summary_text": "Engaging in the arts can serve as a powerful tool to improve many aspects of a person’s life including health and well-being, social connectedness, positive aging, increased learning and self-improvement, [&hellip;] Who may apply: Eligibility Requirements",
+      "deadline_text": "2027-01-08"
+    },
+    {
+      "id": "tn-arts-arts-project-support",
+      "title": "Arts Project Support",
+      "funder_name": "Tennessee Arts Commission",
+      "funder": "Tennessee Arts Commission",
+      "amount_max": 18000,
+      "close_date": "2027-01-08T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "TN"
+      ],
+      "summary_text": "Funding will depend upon an organization’s rating in the review process and upon the total amount of funds available to the Commission for grant allocation. This grant program is competitive, [&hellip;] Who may apply: Eligibility",
+      "deadline_text": "2027-01-08"
+    },
+    {
+      "id": "tn-arts-creative-placemaking",
+      "title": "Creative Placemaking",
+      "funder_name": "Tennessee Arts Commission",
+      "funder": "Tennessee Arts Commission",
+      "amount_max": 30000,
+      "close_date": "2027-01-08T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "TN"
+      ],
+      "summary_text": "In Creative Placemaking, partners from public, private, nonprofit and community sectors strategically shape the physical and social character of their neighborhood, town, city, or region around arts and cultural activities [&hellip;] Who may apply: Eligibility Requirements",
+      "deadline_text": "2027-01-08"
+    },
+    {
+      "id": "tn-arts-rural-arts-facilities-fund",
+      "title": "Rural Arts Facilities Fund",
+      "funder_name": "Tennessee Arts Commission",
+      "funder": "Tennessee Arts Commission",
+      "amount_max": 200000,
+      "close_date": "2027-01-08T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "TN"
+      ],
+      "summary_text": "Rural Arts Facilities Fund (RAFF) grants are designed to help rural communities carry out initiatives that build, renovate, or expand arts and cultural facilities. Project applications must demonstrate a history [&hellip;] Who may apply: Eligibility Requirements",
+      "deadline_text": "2027-01-08"
+    },
+    {
+      "id": "tn-arts-rural-arts-project-support",
+      "title": "Rural Arts Project Support",
+      "funder_name": "Tennessee Arts Commission",
+      "funder": "Tennessee Arts Commission",
+      "amount_max": 25000,
+      "close_date": "2027-01-08T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "TN"
+      ],
+      "summary_text": "Funding will depend upon an organization’s rating in the review process and upon the total amount of funds available to the Commission for grant allocation. This grant program is competitive, [&hellip;] Who may apply: Eligibility",
+      "deadline_text": "2027-01-08"
+    },
+    {
+      "id": "local-tx-brownsville-biglift-biglift",
+      "title": "BIG LIFT Citywide Storefront Improvement Grant",
+      "funder_name": "Brownsville Community Improvement Corporation",
+      "funder": "Brownsville Community Improvement Corporation",
+      "amount_max": 30000,
+      "close_date": "2027-01-15T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "TX"
+      ],
+      "summary_text": "Live page checked 2026-12-06: BIG LIFT Citywide Storefront Improvement Grant Program - BCIC deadline and amount read from the funder's page on 2026-12-06 — closes 2027-01-15; awards up to $30,000. This program serves Brownsville, TX. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "2027-01-15"
+    },
+    {
+      "id": "ia-ieda-manufacturing-4-0",
+      "title": "Manufacturing 4.0 Technology Investment Grant",
+      "funder_name": "Iowa Economic Development Authority (IEDA) / CIRAS",
+      "funder": "Iowa Economic Development Authority (IEDA) / CIRAS",
+      "amount_max": 75000,
+      "close_date": "2027-01-29T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "IA"
+      ],
+      "summary_text": "Iowa manufacturers may apply for up to $75,000 toward smart technology adoption. Applications open January 4, 2027 and close January 29, 2027; an Industry 4.0 assessment is required, and the assessment request period is closed.",
+      "deadline_text": "Jan 29, 2027"
+    },
+    {
+      "id": "local-ky-fort-thomas-grow-grant-2027-grow-grant-application-now-available",
+      "title": "Grow Grant",
+      "funder_name": "City of Fort Thomas",
+      "funder": "City of Fort Thomas",
+      "amount_max": 20000,
+      "close_date": "2027-01-29T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "KY"
+      ],
+      "summary_text": "Live page checked 2026-12-06: 2027 Grow Grant Application Now Available - City of Fort Thomas deadline and amount read from the funder's page on 2026-12-06 — closes 2027-01-29; awards up to $20,000. This program serves Fort Thomas, KY. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "2027-01-29"
+    },
+    {
+      "id": "local-az-page-facade-improvement-facade",
+      "title": "Façade Improvement Program",
+      "funder_name": "City of Page Economic Development",
+      "funder": "City of Page Economic Development",
+      "amount_max": 15000,
+      "close_date": "2027-03-01T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "AZ"
+      ],
+      "summary_text": "Live page checked 2026-12-06: Choose Page &#8211; Official City of Page Economic Development Department deadline and amount read from the funder's page on 2026-12-06 — closes 2027-03-01; awards up to $15,000. This program serves Page, AZ. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "2027-03-01"
+    },
+    {
+      "id": "iowagrants-692381",
+      "title": "2027 STEM Teacher Externships Educator Application",
+      "funder_name": "Education",
+      "funder": "Education",
+      "amount_max": 5500,
+      "close_date": "2027-05-14T17:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "IA"
+      ],
+      "summary_text": "State of Iowa opportunity listed on IowaGrants.gov under Education.",
+      "deadline_text": "May 14, 2027 5:00 PM"
+    },
+    {
+      "id": "local-fl-lake-worth-beach-commercial-facade-commercial-grant-applications",
+      "title": "Commercial Façade Grant Program",
+      "funder_name": "Lake Worth Beach Community Redevelopment Agency",
+      "funder": "Lake Worth Beach Community Redevelopment Agency",
+      "amount_max": 55000,
+      "close_date": "2027-05-28T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "FL"
+      ],
+      "summary_text": "Live page checked 2026-12-06: T he Lake Worth Beach Community Redevelopment Agency offers multiple grant programs which are meant to provide commercial property owners the opportunity to obtain assistance associated with the costs of doing enhancement and developing their properties within the CRA District. Specific details related to each grant program are set forth below. deadline and amount read from the funder's page on 2026-12-06 — closes 2027-05-28; awards up to $55,000. This program serves Lake Worth Beach, FL. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "2027-05-28"
+    },
+    {
+      "id": "tn-arts-tennessee-arts-rural-health-initiative",
+      "title": "Tennessee Arts & Rural Health Initiative",
+      "funder_name": "Tennessee Arts Commission",
+      "funder": "Tennessee Arts Commission",
+      "amount_max": 15000,
+      "close_date": "2027-06-15T00:00:00+00:00",
+      "is_rolling": false,
+      "states": [
+        "TN"
+      ],
+      "summary_text": "Project Announcement The Tennessee Arts Commission (TAC) was awarded $50,000 by the National Endowment for the Arts (NEA) in conjunction with State of Tennessee funding in the amount of $125,000 [&hellip;] Who may apply: Eligibility",
+      "deadline_text": "2027-06-15"
+    },
+    {
+      "id": "ne-ne-prog-recovery-hall-of-fame-museum-grant-program",
+      "title": "Hall of Fame Museum Grant Program",
+      "funder_name": "Nebraska Department of Economic Development",
+      "funder": "Nebraska Department of Economic Development",
+      "amount_max": 20000000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "NE"
+      ],
+      "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
+      "deadline_text": "Check the Nebraska Department of Economic Development page"
+    },
+    {
+      "id": "ne-ne-prog-recovery-fqhc",
+      "title": "Federally Qualified Health Centers (FQHC) Grant Program",
+      "funder_name": "Nebraska Department of Economic Development",
+      "funder": "Nebraska Department of Economic Development",
+      "amount_max": 20000000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "NE"
+      ],
+      "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
+      "deadline_text": "Check the Nebraska Department of Economic Development page"
+    },
+    {
+      "id": "ne-ne-prog-business-sbir-sttr",
+      "title": "SBIR/STTR Grant Program",
+      "funder_name": "Nebraska Department of Economic Development",
+      "funder": "Nebraska Department of Economic Development",
+      "amount_max": 6000000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "NE"
+      ],
+      "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
+      "deadline_text": "Check the Nebraska Department of Economic Development page"
+    },
+    {
+      "id": "ne-ne-prog-business-microenterprise-assistance-program",
+      "title": "Microenterprise Assistance Program",
+      "funder_name": "Nebraska Department of Economic Development",
+      "funder": "Nebraska Department of Economic Development",
+      "amount_max": 1477000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "NE"
+      ],
+      "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
+      "deadline_text": "Check the Nebraska Department of Economic Development page"
+    },
+    {
+      "id": "ne-ne-prog-recovery-financial-literacy-grant",
+      "title": "Financial Literacy Program",
+      "funder_name": "Nebraska Department of Economic Development",
+      "funder": "Nebraska Department of Economic Development",
+      "amount_max": 1000000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "NE"
+      ],
+      "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
+      "deadline_text": "Check the Nebraska Department of Economic Development page"
+    },
+    {
+      "id": "ne-ne-prog-business-nebraska-seed-investment-program",
+      "title": "Nebraska Seed Investment Program",
+      "funder_name": "Nebraska Department of Economic Development",
+      "funder": "Nebraska Department of Economic Development",
+      "amount_max": 500000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "NE"
+      ],
+      "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
+      "deadline_text": "Check the Nebraska Department of Economic Development page"
+    },
+    {
+      "id": "iowagrants-672330",
+      "title": "Advanced Manufacturing Pathways Development (AMP'D) Iowa",
+      "funder_name": "Workforce Development",
+      "funder": "Workforce Development",
+      "amount_max": 250000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "IA"
+      ],
+      "summary_text": "State of Iowa opportunity listed on IowaGrants.gov under Workforce Development.",
+      "deadline_text": "Not Applicable"
+    },
+    {
+      "id": "web-justice-impacted-americangrantassociation-orghttps-americangrantassociation-org-small-b",
+      "title": "Small Business Grants for Felons & Returning Citizens 2026",
+      "funder_name": "American Grant Association",
+      "funder": "American Grant Association",
+      "amount_max": 245000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [],
+      "summary_text": "Live page checked 2026-12-06: Confirm the details on the official program page, apply only through the funder's own site, and never pay a fee to &ldquo;release&rdquo; a grant.. deadline and amount read from the funder's page on 2026-12-06 — no closing date printed on the page; awards of $10,000 to $245,000. This is American Grant Association's own page, found by searching for “formerly incarcerated entrepreneur” work. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Check Current Cycle"
+    },
+    {
+      "id": "tn-arts-major-cultural-institutions",
+      "title": "Major Cultural Institutions",
+      "funder_name": "Tennessee Arts Commission",
+      "funder": "Tennessee Arts Commission",
+      "amount_max": 200000,
+      "close_date": null,
+      "is_rolling": true,
+      "states": [
+        "TN"
+      ],
+      "summary_text": "Organizations chartered in Tennessee that represent the highest level of quality programming and administration are eligible. Funding will depend upon an organization’s rating in the review process and upon the [&hellip;] Who may apply: Eligibility Requirements",
+      "deadline_text": "Rolling"
+    },
+    {
+      "id": "ne-ne-prog-business-nif-prototype-grants",
+      "title": "NIF Prototype Grants",
+      "funder_name": "Nebraska Department of Economic Development",
+      "funder": "Nebraska Department of Economic Development",
+      "amount_max": 150000,
+      "close_date": null,
+      "is_rolling": true,
+      "states": [
+        "NE"
+      ],
+      "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
+      "deadline_text": "Rolling"
+    },
+    {
+      "id": "or-or-prog-for-organizations-small-operating-support",
+      "title": "Arts Small Operating Support Grants",
+      "funder_name": "Business Oregon",
+      "funder": "Business Oregon",
+      "amount_max": 150000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "OR"
+      ],
+      "summary_text": "Deadline wording on the program page: Deadline&#58; 5&#58;00 pm, Wednesday, March 27, 2024 Guidelines Grants Login Eligible applicants are arts organizations that offer ongoing, sustained, artistic programming and outreach programs in their community.&#160;Organizations with operating budgets above $150,000 may be eligible for the Operating Support Grant Program . Deadline&#58;&#160; 5&#58;00 pm,",
+      "deadline_text": "Check the Business Oregon page"
+    },
+    {
+      "id": "local-md-baltimore-facade-improvement-facade-improvement-grant-fig",
+      "title": "Façade Improvement Grant (FIG)",
+      "funder_name": "Baltimore Development Corporation",
+      "funder": "Baltimore Development Corporation",
+      "amount_max": 50000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "MD"
+      ],
+      "summary_text": "Live page checked 2026-12-06: Façade Improvement Grant (FIG) - Baltimore Development Corporation deadline and amount read from the funder's page on 2026-12-06 — no closing date printed on the page; awards up to $50,000. This program serves Baltimore, MD. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Check Current Cycle"
+    },
+    {
+      "id": "local-pa-philadelphia-catalyst-fund-the-catalyst-fund",
+      "title": "Philadelphia Small Business Catalyst Fund",
+      "funder_name": "City of Philadelphia Department of Commerce",
+      "funder": "City of Philadelphia Department of Commerce",
+      "amount_max": 50000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "PA"
+      ],
+      "summary_text": "Live page checked 2026-12-06: The Catalyst Fund | Programs and initiatives | City of Philadelphia deadline and amount read from the funder's page on 2026-12-06 — no closing date printed on the page; awards up to $50,000. This program serves Philadelphia, PA. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Check Current Cycle"
+    },
+    {
+      "id": "local-tn-nashville-business-incentives-small-business-growth-incentives",
+      "title": "Small Business Growth Incentives",
+      "funder_name": "Nashville Mayor's Office of Economic Opportunity",
+      "funder": "Nashville Mayor's Office of Economic Opportunity",
+      "amount_max": 50000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "TN"
+      ],
+      "summary_text": "Live page checked 2026-12-06: The Charter Revision Committee has been tasked with the legislative work responsive to the Tennessee Supreme Court's ruling on metropolitan councils. deadline and amount read from the funder's page on 2026-12-06 — no closing date printed on the page; awards up to $50,000. This program serves Nashville, TN. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Closed / Inactive"
+    },
+    {
+      "id": "local-wi-madison-facade-improvement-facade-improvement-grant-program",
+      "title": "Facade Improvement Grant Program",
+      "funder_name": "City of Madison Economic Development",
+      "funder": "City of Madison Economic Development",
+      "amount_max": 50000,
+      "close_date": null,
+      "is_rolling": true,
+      "states": [
+        "WI"
+      ],
+      "summary_text": "Live page checked 2026-12-06: Facade Improvement Grant Program | Economic Development | City of Madison, WI deadline and amount read from the funder's page on 2026-12-06 — no closing date printed on the page; awards up to $50,000. This program serves Madison, WI. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Check Current Cycle"
+    },
+    {
+      "id": "or-or-prog-programs-cap",
+      "title": "Capital Access Programs (CAP)",
+      "funder_name": "Business Oregon",
+      "funder": "Business Oregon",
+      "amount_max": 35000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "OR"
+      ],
+      "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
+      "deadline_text": "Check the Business Oregon page"
+    },
+    {
+      "id": "web-justice-impacted-redemptionventures-orghttps-redemptionventures-org",
+      "title": "Redemption Ventures &#8211; Investing in Founders Others Overlook",
+      "funder_name": "redemptionventures",
+      "funder": "redemptionventures",
+      "amount_max": 30000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [],
+      "summary_text": "Live page checked 2026-12-06: Redemption Ventures &#8211; Investing in Founders Others Overlook. deadline and amount read from the funder's page on 2026-12-06 — no closing date printed on the page; awards up to $30,000. This is redemptionventures's own page, found by searching for “formerly incarcerated entrepreneur” work. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Check Current Cycle"
+    },
+    {
+      "id": "sc-sc-acre-advanced-entrepreneurship",
+      "title": "SC ACRE Advanced Entrepreneurship Program",
+      "funder_name": "SC ACRE (South Carolina Department of Agriculture)",
+      "funder": "SC ACRE (South Carolina Department of Agriculture)",
+      "amount_max": 25000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "SC"
+      ],
+      "summary_text": "Our advanced entrepreneurship program, held each year in the late spring, is ACRE’s flagship program that seeks to invest in agricultural entrepreneurship in South Carolina. This competitive program is suited towards agribusinesses of all types that seek funding and mentorship in order to grow or expand their market.",
+      "deadline_text": "Check the SC Department of Commerce, SC Department of Agriculture and SC ACRE page"
+    },
+    {
+      "id": "ia-choose-iowa-value-added",
+      "title": "Choose Iowa Value-Added Agricultural Grant",
+      "funder_name": "Iowa Department of Agriculture and Land Stewardship (IDALS)",
+      "funder": "Iowa Department of Agriculture and Land Stewardship (IDALS)",
+      "amount_max": 25000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "IA"
+      ],
+      "summary_text": "Cost-share grants for Iowa farmers, food processors, and small businesses expanding processing, packaging, or distribution of Iowa agricultural products.",
+      "deadline_text": "Check Current Cycle"
+    },
+    {
+      "id": "local-va-newport-news-facade-improvement-facade-improvement-grant-program",
+      "title": "Façade Improvement Grant Program",
+      "funder_name": "City of Newport News",
+      "funder": "City of Newport News",
+      "amount_max": 20000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "VA"
+      ],
+      "summary_text": "Live page checked 2026-12-06: Fa&#231;ade Improvement Grant Program | Newport News, VA - Official Website deadline and amount read from the funder's page on 2026-12-06 — no closing date printed on the page; awards up to $20,000. This program serves Newport News, VA. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Check Current Cycle"
+    },
+    {
+      "id": "local-co-denver-business-impact-opportunity-business-impact-opportunity-fund-rd-4",
+      "title": "Business Impact Opportunity Fund",
+      "funder_name": "Denver Economic Development & Opportunity",
+      "funder": "Denver Economic Development & Opportunity",
+      "amount_max": 15000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "CO"
+      ],
+      "summary_text": "Live page checked 2026-12-06: Business Impact Opportunity Fund - City and County of Denver deadline and amount read from the funder's page on 2026-12-06 — no closing date printed on the page; awards up to $15,000. This program serves Denver, CO. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Check Current Cycle"
+    },
+    {
+      "id": "web-main-street-buenapark-comhttps-www-buenapark-com-city-departments-economic-develop",
+      "title": "Commercial Facade Improvement Program",
+      "funder_name": "buenapark",
+      "funder": "buenapark",
+      "amount_max": 10000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [],
+      "summary_text": "Live page checked 2026-12-06: Commercial Facade Improvement Program. deadline and amount read from the funder's page on 2026-12-06 — no closing date printed on the page; awards up to $10,000. Geography: local city program named on the page (CA). This is buenapark's own page, found by searching for “facade improvement grant” work. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Check Current Cycle"
+    },
+    {
+      "id": "local-oh-cleveland-steelyard-tif-steelyard-tif-grant-placemaking-and-small-business-grant",
+      "title": "Steelyard TIF Grant - Placemaking & Small Business Grant",
+      "funder_name": "City of Cleveland Economic Development",
+      "funder": "City of Cleveland Economic Development",
+      "amount_max": 10000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "OH"
+      ],
+      "summary_text": "Live page checked 2026-12-06: Steelyard TIF Grant - Placemaking & Small Business Grant / City of Cleveland Economic Development deadline and amount read from the funder's page on 2026-12-06 — no closing date printed on the page; awards of $5,000 to $10,000. This program serves Cleveland, OH. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Closed / Inactive"
+    },
+    {
+      "id": "local-wa-seattle-storefront-security-storefront-security-fund",
+      "title": "Storefront Security Fund",
+      "funder_name": "Seattle Office of Economic Development",
+      "funder": "Seattle Office of Economic Development",
+      "amount_max": 10000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "WA"
+      ],
+      "summary_text": "Live page checked 2026-12-06: Storefront Security Fund - Economic Development | seattle.gov deadline and amount read from the funder's page on 2026-12-06 — no closing date printed on the page; awards up to $10,000. This program serves Seattle, WA. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Check Current Cycle"
+    }
+  ]
+}

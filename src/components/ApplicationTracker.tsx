@@ -8,7 +8,6 @@ import {
   nextOpenTask,
   readApplicationPlan,
   removeTask,
-  saveApplicationPlan,
   toggleTask,
   withDeadline,
   type ApplicationPlan,
@@ -18,6 +17,7 @@ import {
   createPostAwardChecklist,
   type ProposalDraft,
 } from "../lib/autopilot";
+import { persistApplicationPlan } from "../lib/application-plan-store";
 import { trackLovableEvent } from "../lib/lovable-error-reporting";
 import { pipelineCsv, pipelineCsvFileName } from "@/lib/grants/pipeline-csv";
 import { DeadlineCalendar } from "./autogrant/DeadlineCalendar";
@@ -173,8 +173,16 @@ export const ApplicationTracker = ({
   const atTaskLimit = selectedPlan.tasks.length >= MAX_APPLICATION_TASKS;
   const updateSelectedPlan = (next: ApplicationPlan) => {
     if (!selectedProposal) return;
-    saveApplicationPlan(selectedProposal.id, next);
-    setPlans((current) => ({ ...current, [selectedProposal.id]: next }));
+    const applicationId = selectedProposal.id;
+    setPlans((current) => ({ ...current, [applicationId]: next }));
+    setStatusError("");
+    void persistApplicationPlan(applicationId, next).catch((error: unknown) => {
+      setStatusError(
+        error instanceof Error
+          ? error.message
+          : "Deadline and tasks could not be saved to your account.",
+      );
+    });
   };
   const addSelectedTask = () => {
     if (!selectedProposal || !taskDraft.trim()) return;
@@ -225,9 +233,9 @@ export const ApplicationTracker = ({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-slate-400">
-            Deadlines, task checklists and saved opportunities are stored in this browser only, not
-            to your account. Confirm dates in the funder&apos;s official notice; status changes and
-            confirmations are recorded here.
+            Deadlines and task checklists are saved to your application record, so they follow your
+            account. Saved opportunities stay in this browser. Confirm dates in the funder&apos;s
+            official notice; status changes and confirmations are recorded here.
           </p>
         </div>
         <button
@@ -357,7 +365,7 @@ export const ApplicationTracker = ({
           <section className="space-y-2 rounded border border-slate-800 p-3">
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs font-semibold">Deadline & tasks</h4>
-              <span className="text-[10px] text-slate-500">This device</span>
+              <span className="text-[10px] text-slate-500">Your account</span>
             </div>
             <label className="flex flex-wrap items-center gap-2 text-xs">
               Deadline

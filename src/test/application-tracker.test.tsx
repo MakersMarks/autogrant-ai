@@ -1,8 +1,17 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApplicationTracker } from "@/components/ApplicationTracker";
-import { applicationPlanStorageKey } from "@/lib/application-plan";
 import type { ProposalDraft } from "@/lib/autopilot";
+
+const { persistApplicationPlan } = vi.hoisted(() => ({
+  persistApplicationPlan: vi.fn(),
+}));
+vi.mock("@/lib/application-plan-store", () => ({ persistApplicationPlan }));
+
+beforeEach(() => {
+  persistApplicationPlan.mockReset();
+  persistApplicationPlan.mockResolvedValue(undefined);
+});
 
 const proposal: ProposalDraft = {
   id: "application-1",
@@ -29,7 +38,7 @@ describe("ApplicationTracker", () => {
     expect(screen.queryByText(/Submission confirmation:/)).toBeNull();
   });
 
-  it("saves a deadline and tasks on this device and clears the next task when done", () => {
+  it("saves a deadline and tasks to the application and clears the next task when done", () => {
     render(<ApplicationTracker proposals={[proposal]} />);
     fireEvent.click(screen.getByRole("button", { name: /Community Grant/ }));
 
@@ -44,8 +53,12 @@ describe("ApplicationTracker", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
     expect(screen.getByText("Next: Send budget")).toBeTruthy();
-    expect(window.localStorage.getItem(applicationPlanStorageKey("application-1"))).toContain(
-      "Send budget",
+    expect(persistApplicationPlan).toHaveBeenCalledWith(
+      "application-1",
+      expect.objectContaining({
+        deadline: "2026-12-15",
+        tasks: expect.arrayContaining([expect.objectContaining({ label: "Send budget" })]),
+      }),
     );
 
     fireEvent.click(screen.getByLabelText("Mark Send budget done"));

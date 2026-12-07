@@ -42,6 +42,8 @@ import { linkedApplicationTitles } from "@/lib/application-links";
 import { recentlyAppliedGrants } from "@/lib/grants/applied";
 import { vaultReuseSummary } from "@/lib/grants/vault-reuse";
 import { applicationToProposal } from "../lib/autopilot";
+import { clearApplicationPlan } from "../lib/application-plan";
+import { hydrateApplicationPlans } from "../lib/application-plan-store";
 import { DEFAULT_WORKSPACE_VIEW, viewLabel, type WorkspaceView } from "@/lib/workspace-views";
 import { AUTOPILOT_REQUIREMENTS, AUTOPILOT_REQUIREMENTS_SENTENCE } from "@/lib/autopilot-readiness";
 import { WorkspaceRail } from "@/components/autogrant/WorkspaceRail";
@@ -739,6 +741,10 @@ function IndexComponent() {
         ...(d.grant_id ? { grantId: d.grant_id } : {}),
       })),
     );
+    // Deadlines and task lists follow the account: copy the saved plan into the
+    // browser cache before the tracker reads it, and upload any older plan that
+    // only ever existed in this browser.
+    hydrateApplicationPlans(applications ?? []);
     setProposals((applications ?? []).map(applicationToProposal));
   }, []);
 
@@ -2144,6 +2150,7 @@ function IndexComponent() {
                   setStatusMessage(message);
                   throw new Error(message);
                 }
+                clearApplicationPlan(id);
                 setStatusMessage("Application removed from tracker.");
                 await reloadWorkspace();
               }}

@@ -94,11 +94,18 @@ jobs:
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
         run: node scripts/sync-discovered-funders.mjs
 
+      - name: Refresh the public preview snapshot
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/build-preview-grants.mjs
+
       - name: Commit updated snapshot if anything changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for snapshot in .github/state-watch-snapshot.json .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json; do
+          for snapshot in .github/state-watch-snapshot.json .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json public/preview-grants.json; do
             if [ -f "$snapshot" ]; then git add "$snapshot"; fi
           done
           if git diff --staged --quiet; then

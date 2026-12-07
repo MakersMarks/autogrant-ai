@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowRight, FileText, Landmark, Lock, Search, ShieldCheck, Trophy } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
+import { PublicGrantsPreview } from "@/components/marketing/PublicGrantsPreview";
 
 const trustBadges = [
   { icon: ShieldCheck, label: "Grants only — no loans" },
@@ -60,6 +61,11 @@ export function LandingPage({
   /** Opens the public grant preview. Signing in is the second button, not this one. */
   onExplore?: (() => void) | undefined;
 }) {
+  // `/landing` renders this page on its own, so it needs its own copy of the
+  // same preview. The root gate passes `onExplore` and already owns the modal.
+  const [showPreview, setShowPreview] = useState(false);
+  const explore = onExplore ?? (() => setShowPreview(true));
+
   return (
     <div className="min-h-screen bg-white text-slate-900">
       <MarketingHeader onStart={onStart} />
@@ -82,7 +88,7 @@ export function LandingPage({
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <StartAction
-                onStart={onExplore ?? onStart}
+                onStart={explore}
                 className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 shadow-lg shadow-amber-900/20 transition hover:bg-amber-200"
               >
                 Explore Grants
@@ -166,6 +172,14 @@ export function LandingPage({
       </section>
 
       <MarketingFooter />
+      {!onExplore && showPreview && (
+        <PublicGrantsPreview
+          onClose={() => setShowPreview(false)}
+          onSignIn={() => {
+            window.location.assign("/?signin=1");
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -47,6 +47,22 @@ export function parseApplicationPlan(value: unknown): ApplicationPlan {
   return { ...(deadline ? { deadline } : {}), tasks };
 }
 
+/** True when a plan carries a deadline or at least one task. */
+export function hasApplicationPlan(plan: ApplicationPlan | null | undefined): boolean {
+  return Boolean(plan && (plan.deadline || plan.tasks.length > 0));
+}
+
+/** Drops the browser copy when the application row is deleted. */
+export function clearApplicationPlan(applicationId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(applicationPlanStorageKey(applicationId));
+  } catch {
+    // Blocked storage leaves nothing to clean up.
+  }
+  window.dispatchEvent(new Event(APPLICATION_PLANS_CHANGED_EVENT));
+}
+
 export function readApplicationPlan(applicationId: string): ApplicationPlan {
   if (typeof window === "undefined") return emptyApplicationPlan();
   try {

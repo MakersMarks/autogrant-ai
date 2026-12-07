@@ -63,6 +63,38 @@ export function isMicrograntAmount(amount: number | null | undefined): boolean {
   return typeof amount === "number" && amount > 0 && amount <= PREVIEW_MICROGRANT_CEILING;
 }
 
+/**
+ * A founder's preview is not an education directory. Internships, tuition
+ * support, research fellowships and arts-only programs crowd out the business
+ * programs a visitor can actually use, so they are kept out of this pool.
+ */
+const NON_BUSINESS_TITLE =
+  /\b(?:students?|internships?|fellowships?|scholarships?|dissertations?|postdocs?|postdoctoral|teacher|teachers|educators?|classroom|curriculum|tuition|undergraduate|graduate student|phd|faculty|k-12|school district|youth|summer camp|arts?|museum|cultural|theat(?:er|re)|music|dance|humanities|librar(?:y|ies))\b/iu;
+
+export function isBusinessPreviewProgram(row: {
+  title: string;
+  funder_name?: string | null;
+  funder?: string | null;
+}): boolean {
+  // The funder matters as much as the title: "Partnership Support" from a state
+  // arts commission is still an arts program, not a founder's grant.
+  return !NON_BUSINESS_TITLE.test(`${row.title} ${row.funder_name ?? ""} ${row.funder ?? ""}`);
+}
+
+/**
+ * A card is complete only when it states an amount and either a future close
+ * date or a rolling window. Amount-only rows are used only to fill a short list.
+ */
+export function hasPreviewFacts(
+  row: Pick<PreviewProgram, "amount_max" | "close_date" | "is_rolling">,
+  today = new Date().toISOString().slice(0, 10),
+): boolean {
+  const amount = row.amount_max ?? 0;
+  if (!(amount > 0)) return false;
+  if (row.close_date) return row.close_date.slice(0, 10) >= today;
+  return row.is_rolling === true;
+}
+
 export function previewWeight(row: PreviewScopeFields, activeState: string): number {
   const amount = row.amount_max ?? 0;
   return (amount > 0 ? 2 : 0) + (row.close_date ? 1 : 0) + previewScopeRank(row, activeState);

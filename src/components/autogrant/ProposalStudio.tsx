@@ -37,7 +37,7 @@ import {
 } from "@/lib/grants/sources/winner-research";
 import { BudgetBuilder } from "./BudgetBuilder";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
-import { seedDeadlineOnCreate } from "@/lib/application-plan";
+import { seedApplicationDeadlineOnCreate } from "@/lib/application-plan-store";
 
 type Section = { title: string; body: string };
 
@@ -373,7 +373,7 @@ export function ProposalStudio({
         const fileName = r.fileName ?? documentSpecs[type].fileLabel;
         setDocs((d) => ({ ...d, [type]: { sections, fileName } }));
         if (r.applicationId) setAppId(r.applicationId);
-        seedDeadlineOnCreate(appId, r.applicationId ?? undefined, grant.deadline);
+        void seedApplicationDeadlineOnCreate(appId, r.applicationId ?? undefined, grant.deadline);
         setDirty(false);
         trackLovableEvent("proposal_document_generated");
         onSaved();
@@ -439,7 +439,7 @@ export function ProposalStudio({
     setDocs(drafts);
     if (applicationId) {
       setAppId(applicationId);
-      seedDeadlineOnCreate(appId, applicationId, grant.deadline);
+      void seedApplicationDeadlineOnCreate(appId, applicationId, grant.deadline);
     }
     setDirty(false);
     setBusy(false);
@@ -680,7 +680,7 @@ export function ProposalStudio({
         },
       });
       setAppId(r.applicationId);
-      seedDeadlineOnCreate(appId, r.applicationId, grant.deadline);
+      void seedApplicationDeadlineOnCreate(appId, r.applicationId, grant.deadline);
       setDirty(false);
       if (editedSections.current.size > 0) {
         trackLovableEvent("proposal_sections_saved", {
