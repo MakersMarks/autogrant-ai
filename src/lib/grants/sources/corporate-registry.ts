@@ -77,7 +77,10 @@ const justiceProgramDirectories: UnifiedGrant[] = [
     deadline: "Courses run on a rolling schedule; check the official site",
     summaryText:
       "Free entrepreneurship courses for people with criminal backgrounds: an eight-week live course, the self-paced Starter U course, and workshops inside correctional facilities. No funding is paid by the program itself.",
-    prerequisites: ["Criminal background", "Complete the free course before applying for funding elsewhere"],
+    prerequisites: [
+      "Criminal background",
+      "Complete the free course before applying for funding elsewhere",
+    ],
   }),
   namedProgram({
     id: "dc-aspire-entrepreneurship",
@@ -1439,7 +1442,8 @@ const corporatePrograms: UnifiedGrant[] = [
     funderType: "corporate",
     awardFloor: 1000,
     awardCeiling: 1000,
-    deadline: "Monthly; apply by the last day of the month, winner announced on the 15th of the next month",
+    deadline:
+      "Monthly; apply by the last day of the month, winner announced on the 15th of the next month",
     isRolling: true,
     status: "open",
     costSharingRequired: false,

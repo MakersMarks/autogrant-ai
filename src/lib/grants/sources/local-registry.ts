@@ -166,8 +166,7 @@ export const localRegistry: UnifiedGrant[] = [
       allowedCounties: ["Linn County"],
     },
     applicationMethod: "online_portal",
-    directApplyUrl:
-      "https://www.linncountyiowa.gov/754/Economic-and-Community-Development-Fund",
+    directApplyUrl: "https://www.linncountyiowa.gov/754/Economic-and-Community-Development-Fund",
     isFreeToApply: true,
     summaryText:
       "Linn County's economic and community development grant fund covers Linn County, which includes Cedar Rapids. The county postponed every 2026 grant cycle while it reviews how the programs are run and says to watch the page for an update in early 2027. The current page states no award amount and does not say whether for-profit businesses qualify, so confirm both with the county before planning around it.",

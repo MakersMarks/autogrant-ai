@@ -1,4 +1,5 @@
 import type { UnifiedGrant } from "@/lib/grants";
+import { isFreeToEnter } from "@/lib/grants/feed-policy";
 
 /**
  * Ranking for the public preview, which has no profile to personalise with.
@@ -127,6 +128,10 @@ export function curatedPreviewRows(
 ): PreviewProgram[] {
   return registry.flatMap((grant) => {
     if (grant.requiresRepayment === true || grant.isDilutive === true) return [];
+    // The public directory follows the same rule as the matched feed: a program
+    // that charges an entry fee is not presented as free funding. It returns
+    // only when the funder's own rules publish a hardship waiver.
+    if (!isFreeToEnter(grant)) return [];
     if (grant.status === "closed" || grant.status === "archived") return [];
     const amount = grant.awardCeiling ?? 0;
     const close = grant.closeDate ? grant.closeDate.slice(0, 10) : null;

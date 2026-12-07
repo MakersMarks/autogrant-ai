@@ -45,10 +45,7 @@ describe("public preview ranking", () => {
 
   it("keeps a stated amount ahead of a row with neither amount nor date", () => {
     const bare = { id: "bare", amount_max: 0, close_date: null, states: null };
-    expect(sortPreviewRows([bare, tennessee], "all").map((row) => row.id)).toEqual([
-      "tn",
-      "bare",
-    ]);
+    expect(sortPreviewRows([bare, tennessee], "all").map((row) => row.id)).toEqual(["tn", "bare"]);
   });
 
   it("labels the scope so a visitor knows who it applies to", () => {
@@ -110,6 +107,18 @@ describe("public preview ranking", () => {
       "all",
     );
     expect((ordered[0]?.states ?? []).length).toBe(0);
+  });
+
+  it("keeps pay-to-apply programs out of the public directory", () => {
+    const rows = curatedPreviewRows(corporateRegistry, "2026-12-06");
+    const ids = new Set(rows.map((row) => row.id));
+    const feeOnly = corporateRegistry.filter(
+      (grant) => grant.isFreeToApply === false && grant.feeWaivedOnRequest !== true,
+    );
+    expect(feeOnly.length).toBeGreaterThan(0);
+    for (const grant of feeOnly) expect(ids.has(grant.id)).toBe(false);
+    // Amber charges $15 but publishes a hardship waiver, so it stays listed.
+    expect(ids.has("amber-grant-for-women")).toBe(true);
   });
 
   it("adds hand-checked state programs so the preview is not four states wide", () => {
