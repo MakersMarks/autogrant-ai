@@ -42,6 +42,7 @@ export type Database = {
           id: string
           name: string
           narrative: string
+          plan: NonNullable<Json>
           status: string
           user_id: string
         }
@@ -54,6 +55,7 @@ export type Database = {
           id?: string
           name: string
           narrative?: string
+          plan?: NonNullable<Json>
           status?: string
           user_id: string
         }
@@ -65,6 +67,7 @@ export type Database = {
           id?: string
           name?: string
           narrative?: string
+          plan?: NonNullable<Json>
           status?: string
           user_id?: string
         }
