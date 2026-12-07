@@ -8,6 +8,7 @@ import {
   nextOpenTask,
   readApplicationPlan,
   removeTask,
+  saveApplicationPlan,
   toggleTask,
   withDeadline,
   type ApplicationPlan,
@@ -174,9 +175,14 @@ export const ApplicationTracker = ({
   const updateSelectedPlan = (next: ApplicationPlan) => {
     if (!selectedProposal) return;
     const applicationId = selectedProposal.id;
+    const previous = plans[applicationId] ?? emptyApplicationPlan();
     setPlans((current) => ({ ...current, [applicationId]: next }));
     setStatusError("");
     void persistApplicationPlan(applicationId, next).catch((error: unknown) => {
+      // The account write is the source of truth: do not leave a task on screen
+      // that the next load will not have.
+      saveApplicationPlan(applicationId, previous);
+      setPlans((current) => ({ ...current, [applicationId]: previous }));
       setStatusError(
         error instanceof Error
           ? error.message

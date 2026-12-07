@@ -68,6 +68,19 @@ describe("ApplicationTracker", () => {
     expect(screen.getByText("No tasks yet.")).toBeTruthy();
   });
 
+  it("takes a failed account save back out of the plan instead of leaving it unsaved", async () => {
+    persistApplicationPlan.mockRejectedValueOnce(new Error("The account write failed."));
+    render(<ApplicationTracker proposals={[proposal]} />);
+    fireEvent.click(screen.getByRole("button", { name: /Community Grant/ }));
+
+    fireEvent.change(screen.getByLabelText("Application deadline"), {
+      target: { value: "2026-12-15" },
+    });
+
+    expect(await screen.findByText("The account write failed.")).toBeTruthy();
+    expect((screen.getByLabelText("Application deadline") as HTMLInputElement).value).toBe("");
+  });
+
   it("leaves the page title to the workspace heading", () => {
     render(<ApplicationTracker proposals={[proposal]} />);
 
