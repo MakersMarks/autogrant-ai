@@ -38,10 +38,7 @@ function scopedStates(states: readonly string[] | null): readonly string[] {
 }
 
 /** "National", the state codes the programme is fenced to, or that it did not say. */
-export function previewScopeLabel(
-  states: readonly string[] | null,
-  scopeStated = true,
-): string {
+export function previewScopeLabel(states: readonly string[] | null, scopeStated = true): string {
   const scoped = scopedStates(states);
   if (scoped.length > 3) return `${scoped.slice(0, 3).join(", ")} +${scoped.length - 3} only`;
   if (scoped.length > 0) return `${scoped.join(", ")} only`;
