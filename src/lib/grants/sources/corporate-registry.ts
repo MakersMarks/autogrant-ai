@@ -421,11 +421,12 @@ const nationalMicrogrants: UnifiedGrant[] = [
     url: "https://foundersfirstcdc.org/kitty-fund",
     awardFloor: 1000,
     awardCeiling: 1000,
-    deadline: "2027 applications open March 9 and close April 13, 2027",
+    deadline:
+      "Pre-registration opens January 1, 2027; the application opens March 9 and closes April 13, 2027",
     status: "closed",
     demographicSetAsides: ["women_owned"],
     summaryText:
-      "Twenty $1,000 grants plus free program access each year to U.S. businesses owned by mothers; the next application window opens April 13, 2027.",
+      "Twenty $1,000 grants plus free program access each year to U.S. businesses owned by mothers; pre-registration opens January 1, 2027 and the application closes April 13, 2027. It requires an employer business with two to one hundred employees, so a solo owner does not qualify until she has hired at least one person.",
     prerequisites: [
       "Business owned by a mother",
       "In business at least one year with 2 to 100 employees",

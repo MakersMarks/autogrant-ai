@@ -141,6 +141,38 @@ export const localRegistry: UnifiedGrant[] = [
       "Local small-business grant support for businesses in Greene County, Iowa communities around Jefferson.",
   },
   {
+    // Cedar Rapids' county fund. The county postponed its 2026 cycles and says
+    // to expect an update in early 2027, so this is a watch record, not an open
+    // application, and the page publishes neither an amount nor a for-profit
+    // eligibility rule — both are stated as unconfirmed rather than guessed.
+    id: "ia-linn-county-economic-development-fund",
+    grantTier: "Local",
+    directoryOnly: true,
+    status: "unknown",
+    poolTier: "state_territory",
+    title: "Linn County Economic & Community Development Fund",
+    funderName: "Linn County Board of Supervisors",
+    funderType: "government",
+    awardFloor: 0,
+    awardCeiling: 0,
+    deadline: "2026 cycles postponed; the county says to expect an update in early 2027",
+    isRolling: false,
+    costSharingRequired: false,
+    eligibleEntityTypes: ["for_profit", "nonprofit_501c3"],
+    demographicSetAsides: [],
+    geographicScope: {
+      level: "local_county",
+      allowedStates: ["IA"],
+      allowedCounties: ["Linn County"],
+    },
+    applicationMethod: "online_portal",
+    directApplyUrl:
+      "https://www.linncountyiowa.gov/754/Economic-and-Community-Development-Fund",
+    isFreeToApply: true,
+    summaryText:
+      "Linn County's economic and community development grant fund covers Linn County, which includes Cedar Rapids. The county postponed every 2026 grant cycle while it reviews how the programs are run and says to watch the page for an update in early 2027. The current page states no award amount and does not say whether for-profit businesses qualify, so confirm both with the county before planning around it.",
+  },
+  {
     id: "sc-greenville-opportunity-microenterprise",
     grantTier: "Local",
     directoryOnly: false,
