@@ -501,7 +501,13 @@ function rankSiteGrantListings<T extends { directoryOnly: boolean }>(grants: T[]
   const actionable = grants.filter((grant) => !grant.directoryOnly);
   const directory = grants.filter((grant) => grant.directoryOnly);
   const tail = actionable.length > 0 ? MAX_DIRECTORY_TAIL : MAX_SEARCH_RESULTS;
-  return [...actionable, ...directory.slice(0, tail)].slice(0, MAX_SEARCH_RESULTS);
+  const directoryTail = directory.slice(0, tail);
+  // A growing actionable catalogue used to fill all twelve slots by itself and
+  // cut the directory tail off the end, hiding a between-cycle program the
+  // applicant could still prepare for. The tail's slots are reserved first, so
+  // it stays visible without ever outranking an actionable program.
+  const actionableRoom = Math.max(MAX_SEARCH_RESULTS - directoryTail.length, 0);
+  return [...actionable.slice(0, actionableRoom), ...directoryTail].slice(0, MAX_SEARCH_RESULTS);
 }
 
 export function isNonDilutiveFederalDetail(grant: {
