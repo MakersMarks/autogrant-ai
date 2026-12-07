@@ -49,15 +49,31 @@ export function isNonDilutiveGrant(grant: {
   );
 }
 
-/** A curated grant is actionable only when it is open, not a directory entry, and scored eligible. */
+/**
+ * A curated grant is actionable only when it is open, not a directory entry,
+ * scored eligible, and free to enter. A founder chasing non-dilutive money
+ * should never have to risk cash to be considered: a $15–$25 entry fee across a
+ * dozen applications is real money to her, and it buys nothing if she loses.
+ * The only exception is a program whose own rules publish a hardship waiver, so
+ * the application costs nothing when the fee is waived on request.
+ */
 export function isActionableGrant(
-  grant: Pick<UnifiedGrant, "directoryOnly" | "status" | "isRolling" | "closeDate">,
+  grant: Pick<UnifiedGrant, "directoryOnly" | "status" | "isRolling" | "closeDate"> &
+    Partial<Pick<UnifiedGrant, "isFreeToApply" | "feeWaivedOnRequest">>,
   scoreEligible: boolean,
 ): boolean {
   if (!scoreEligible) return false;
   if (grant.directoryOnly === true) return false;
   if (grant.status === "closed" || grant.status === "archived") return false;
+  if (grant.isFreeToApply === false && grant.feeWaivedOnRequest !== true) return false;
   return isUnifiedGrantOpen(grant);
+}
+
+/** True when the applicant can be considered without paying an entry fee. */
+export function isFreeToEnter(
+  grant: Pick<UnifiedGrant, "isFreeToApply" | "feeWaivedOnRequest">,
+): boolean {
+  return grant.isFreeToApply !== false || grant.feeWaivedOnRequest === true;
 }
 
 /** The small-grant tier: where the Copilot's search starts and registry search defaults. */

@@ -115,6 +115,8 @@ export interface UnifiedGrant {
   directApplyUrl: string;
   portalUrl?: string;
   isFreeToApply: boolean;
+  /** The funder publishes a hardship waiver, so applying costs nothing on request. */
+  feeWaivedOnRequest?: boolean;
   summaryText: string;
   sourceSolicitationUrl?: string;
   publicWinnerHistoryUrl?: string;

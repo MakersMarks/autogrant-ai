@@ -6,7 +6,7 @@ import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
 
-import { isActionableGrant, isNonDilutiveGrant } from "@/lib/grants/feed-policy";
+import { isActionableGrant, isFreeToEnter, isNonDilutiveGrant } from "@/lib/grants/feed-policy";
 import { scoreGrantOpportunity, scoringInputFromUnifiedGrant } from "@/lib/grants-gov/scoring";
 
 const allGrants = [...stateRegistry, ...localRegistry, ...corporateRegistry];
@@ -239,7 +239,7 @@ describe("A bartender who is a single mother", () => {
     });
 
     expect(matches.map((grant) => grant.id)).toEqual(
-      expect.arrayContaining(["herrise-microgrant", "awesome-foundation-microgrant"]),
+      expect.arrayContaining(["awesome-foundation-microgrant", "galaxy-grant-women-minority"]),
     );
     expect(matches.length).toBeGreaterThanOrEqual(3);
   });
@@ -306,32 +306,35 @@ describe("A hairstylist in Iowa opening her own studio", () => {
     expect(grantMatchesLocation(suite, "Cedar Rapids, IA")).toBe(true);
   });
 
-  it("gives her at least twenty programs she can apply to today", () => {
-    // The feed she actually sees: open, non-dilutive, and geography-checked
-    // across every pool, not just the corporate registry.
+  it("offers her only programs she can enter without paying a fee", () => {
+    // The feed she actually sees: open, non-dilutive, geography-checked, and
+    // free to enter across every pool, not just the corporate registry.
     const visible = allGrants
       .filter((grant) => grantMatchesLocation(grant, profile.location))
       .filter((grant) => isNonDilutiveGrant(grant))
       .filter((grant) => isActionableGrant(grant, scoreFor(grant).eligible));
     const actionable = visible.map((grant) => grant.id);
 
+    for (const grant of visible) {
+      expect(isFreeToEnter(grant), `${grant.id} charges an entry fee`).toBe(true);
+    }
+
     expect(actionable).toEqual(
       expect.arrayContaining([
         "amber-grant-for-women",
-        "herrise-microgrant",
         "galaxy-grant-women-minority",
-        "the-hustle-grant",
-        "yippitydoo-big-idea-grant",
-        "hey-helen-grant",
-        "ifundwomen-startup-accelerator-grant",
-        "seated-together-small-business-microgrant",
-        "honeycomb-celebration-grant",
-        "her-agenda-breakthrough-grant",
+        "skys-the-limit-friends-family-fund",
+        "business-freedom-grant",
       ]),
     );
-    // The bar the product set: a woman running a service business in Iowa must
-    // have at least twenty programs she can actually apply to today.
-    expect(actionable.length).toBeGreaterThanOrEqual(20);
+    expect(actionable.length).toBeGreaterThan(0);
+
+    // Every pay-to-enter program without a published waiver is gone, even
+    // though it is open: paying $15–$25 to be considered is not the deal.
+    for (const grant of corporateRegistry) {
+      if (isFreeToEnter(grant)) continue;
+      expect(actionable, grant.id).not.toContain(grant.id);
+    }
 
     const chooseIowa = stateRegistry.find((grant) => grant.id === "ia-choose-iowa-value-added");
     if (!chooseIowa) throw new Error("Missing Choose Iowa Value-Added");

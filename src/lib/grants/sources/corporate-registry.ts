@@ -254,6 +254,9 @@ type NamedProgramInput = {
   funderType?: UnifiedGrant["funderType"];
   poolTier?: UnifiedGrant["poolTier"];
   isRolling?: boolean;
+  /** Defaults to true; set false when the funder charges an entry fee. */
+  isFreeToApply?: boolean;
+  feeWaivedOnRequest?: boolean;
 };
 
 /**
@@ -292,7 +295,8 @@ function namedProgram(input: NamedProgramInput): UnifiedGrant {
       : { level: "national" },
     applicationMethod: "online_portal",
     directApplyUrl: input.url,
-    isFreeToApply: true,
+    isFreeToApply: input.isFreeToApply ?? true,
+    ...(input.feeWaivedOnRequest ? { feeWaivedOnRequest: true } : {}),
     summaryText: input.summaryText,
     prerequisites: input.prerequisites ?? [],
   };
@@ -356,6 +360,7 @@ const nationalMicrogrants: UnifiedGrant[] = [
     deadline: "Monthly rounds; each closes on the last day of the month",
     isRolling: true,
     status: "open",
+    isFreeToApply: false,
     demographicSetAsides: ["women_owned"],
     summaryText:
       "$10,000 in unrestricted cash each month to one woman-founded U.S. business under $1 million in revenue; one application stays eligible for twelve monthly rounds and a $15 administrative fee applies.",
@@ -377,6 +382,7 @@ const nationalMicrogrants: UnifiedGrant[] = [
     deadline: "Applications open monthly — confirm the current month's deadline on the grant page",
     isRolling: true,
     status: "open",
+    isFreeToApply: false,
     summaryText:
       "$1,000 awarded monthly to one U.S. small business owner who describes a specific plan for the money; a $15 non-refundable administrative fee applies and only the winner is contacted.",
     prerequisites: [
@@ -395,6 +401,7 @@ const nationalMicrogrants: UnifiedGrant[] = [
     deadline: "Rolling; reviewed in quarterly cycles",
     status: "open",
     isRolling: true,
+    isFreeToApply: false,
     // Open to any U.S. for-profit founder; the empty list prevents the shared
     // helper from defaulting this to a Black-owned set-aside.
     demographicSetAsides: [],
@@ -475,6 +482,7 @@ const nationalMicrogrants: UnifiedGrant[] = [
     deadline:
       "Open through January 31, 2027; the site still shows a smaller $5,000 round that closed November 30, 2026, so confirm which amount the open form awards",
     status: "open",
+    isFreeToApply: false,
     demographicSetAsides: ["women_owned"],
     summaryText:
       "$20,000 in unrestricted funding to one woman founder, not a loan and with no equity taken; open to U.S.-based owners aged 18 or older who own at least half the business, including idea-stage and pre-revenue businesses, with applications through January 31, 2027. The site also still lists a $5,000 round that closed November 30, 2026, so read the open form before applying.",
@@ -494,6 +502,7 @@ const nationalMicrogrants: UnifiedGrant[] = [
     deadline: "Open through January 15, 2027",
     awardFloor: 5000,
     awardCeiling: 5000,
+    isFreeToApply: false,
     // Open to every U.S. owner, not only women: passing the empty list stops
     // the shared helper from defaulting this to a Black-owned set-aside.
     demographicSetAsides: [],
@@ -1024,6 +1033,9 @@ const corporatePrograms: UnifiedGrant[] = [
     applicationMethod: "online_portal",
     directApplyUrl: "https://ambergrantsforwomen.com/get-an-amber-grant/apply-now/",
     isFreeToApply: false,
+    // The official rules publish a hardship waiver, so this stays offerable to
+    // a founder who cannot pay the $15 rather than being dropped as pay-to-enter.
+    feeWaivedOnRequest: true,
     prerequisites: [
       "Woman applicant age 18 or older who owns at least 50% of the business",
       "Business based in the United States or Canada",
