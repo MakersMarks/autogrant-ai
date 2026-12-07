@@ -6,7 +6,7 @@ import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
 import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
 
-import { isActionableGrant } from "@/lib/grants/feed-policy";
+import { isActionableGrant, isNonDilutiveGrant } from "@/lib/grants/feed-policy";
 import { scoreGrantOpportunity, scoringInputFromUnifiedGrant } from "@/lib/grants-gov/scoring";
 
 const allGrants = [...stateRegistry, ...localRegistry, ...corporateRegistry];
@@ -265,16 +265,20 @@ describe("A hairstylist in Iowa opening her own studio", () => {
   // grant money for a studio lease and equipment. Her trade is not a research
   // or manufacturing niche, so the catalogue has to reach her through
   // women-owned and hair-care-specific programs instead.
+  // She already earns money doing hair; what is new is the studio lease and the
+  // equipment, so the intake records an operating business, not a bare idea.
   const profile = {
     projectName: "Hair studio",
     entityType: "Sole Proprietor / Creator",
     sectorCode: "PS",
     industry: "Hair salon and cosmetology services",
-    lifecycleStage: "Pre-launch",
+    lifecycleStage: "Established Business (1+ Years)",
     fundingPurpose: "Rent, lease & buildout",
     fundingGoal: "20000",
     location: "Cedar Rapids, IA",
     demographics: ["Woman-Owned", "Black/African Diaspora"],
+    monthsInBusiness: 24,
+    annualRevenue: 40_000,
   };
 
   const scoreFor = (grant: (typeof allGrants)[number]) =>
@@ -302,17 +306,32 @@ describe("A hairstylist in Iowa opening her own studio", () => {
     expect(grantMatchesLocation(suite, "Cedar Rapids, IA")).toBe(true);
   });
 
-  it("matches her to national women-owned programs and not the farm grant", () => {
-    const actionable = corporateRegistry
-      .filter((grant) => isActionableGrant(grant, scoreFor(grant).eligible))
-      .map((grant) => grant.id);
+  it("gives her at least twenty programs she can apply to today", () => {
+    // The feed she actually sees: open, non-dilutive, and geography-checked
+    // across every pool, not just the corporate registry.
+    const visible = allGrants
+      .filter((grant) => grantMatchesLocation(grant, profile.location))
+      .filter((grant) => isNonDilutiveGrant(grant))
+      .filter((grant) => isActionableGrant(grant, scoreFor(grant).eligible));
+    const actionable = visible.map((grant) => grant.id);
+
     expect(actionable).toEqual(
       expect.arrayContaining([
         "amber-grant-for-women",
         "herrise-microgrant",
         "galaxy-grant-women-minority",
+        "the-hustle-grant",
+        "yippitydoo-big-idea-grant",
+        "hey-helen-grant",
+        "ifundwomen-startup-accelerator-grant",
+        "seated-together-small-business-microgrant",
+        "honeycomb-celebration-grant",
+        "her-agenda-breakthrough-grant",
       ]),
     );
+    // The bar the product set: a woman running a service business in Iowa must
+    // have at least twenty programs she can actually apply to today.
+    expect(actionable.length).toBeGreaterThanOrEqual(20);
 
     const chooseIowa = stateRegistry.find((grant) => grant.id === "ia-choose-iowa-value-added");
     if (!chooseIowa) throw new Error("Missing Choose Iowa Value-Added");
