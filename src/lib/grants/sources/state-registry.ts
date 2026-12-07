@@ -827,4 +827,74 @@ export const stateRegistry: UnifiedGrant[] = [
       "Expense documentation for reimbursement",
     ],
   },
+  {
+    // The only Iowa child care money that goes to a provider rather than an
+    // employer, and it still needs a preschool partner. The FY27 round closed
+    // January 28, 2026; HHS has announced a third round for the 2026-27 school
+    // year but has not posted its dates, so this stays a watch record.
+    id: "ia-early-childhood-continuum-of-care",
+    grantTier: "State",
+    directoryOnly: true,
+    status: "unknown",
+    poolTier: "state_territory",
+    title: "Iowa Early Childhood Continuum of Care",
+    funderName: "Iowa Department of Health and Human Services",
+    funderType: "government",
+    awardFloor: 0,
+    awardCeiling: 300000,
+    deadline: "Third round announced for fall 2026 — confirm the open window on IowaGrants.gov",
+    isRolling: false,
+    costSharingRequired: false,
+    eligibleEntityTypes: ["for_profit", "nonprofit_501c3"],
+    demographicSetAsides: [],
+    geographicScope: { level: "state_specific", allowedStates: ["IA"] },
+    applicationMethod: "online_portal",
+    directApplyUrl:
+      "https://hhs.iowa.gov/programs/programs-and-services/child-care/child-care-funding-opportunities",
+    isFreeToApply: true,
+    summaryText:
+      "Up to $300,000 over three years, capped at $100,000 a year, for a licensed Iowa child care center that partners with an approved Statewide Voluntary Preschool Program site to offer at least 10 hours of care a day. Reimbursement covers staffing needed to meet ratios and transportation between the two sites, and the center and preschool apply jointly. This pays for a full day of preschool-age care, not overnight or 24-hour care. The last round closed January 28, 2026, and HHS has announced a third round without posting its dates.",
+    industryTags: ["child care", "child day care", "daycare", "preschool", "early childhood"],
+    prerequisites: [
+      "Currently licensed Iowa child care center",
+      "Approved Statewide Voluntary Preschool Program partner",
+      "Joint application through IowaGrants.gov",
+      "At least 10 hours of care a day, with 10 or more hours a week of preschool",
+      "The last round also required the center to take part in T.E.A.C.H. and WAGE$",
+    ],
+  },
+  {
+    // Employer-side money. The award goes to an Iowa employer or employer group
+    // that builds or expands child care for its workers, so a solo provider can
+    // only reach it through an employer partner. No round has been posted since
+    // the January 2025 awards.
+    id: "ia-child-care-business-incentive",
+    grantTier: "State",
+    directoryOnly: true,
+    status: "unknown",
+    poolTier: "state_territory",
+    title: "Iowa Child Care Business Incentive Grant",
+    funderName: "Iowa Workforce Development",
+    funderType: "government",
+    awardFloor: 0,
+    awardCeiling: 0,
+    deadline:
+      "Last round closed December 23, 2024; awards announced January 6, 2025 — no new round posted",
+    isRolling: false,
+    costSharingRequired: false,
+    eligibleEntityTypes: ["for_profit"],
+    demographicSetAsides: [],
+    geographicScope: { level: "state_specific", allowedStates: ["IA"] },
+    applicationMethod: "online_portal",
+    directApplyUrl: "https://workforce.iowa.gov/opportunities/grants/child-care",
+    isFreeToApply: true,
+    summaryText:
+      "State matching money for Iowa employers and employer groups that build on-site child care or partner with a local provider to add or reserve slots for employees' children. The January 2025 awards totaled $14 million, and no new application round has been posted since. A person opening a daycare cannot apply alone; she would need an employer partner and a project that creates employee child care slots.",
+    industryTags: ["child care", "child day care", "daycare"],
+    prerequisites: [
+      "An Iowa employer or employer consortium as the applicant",
+      "A project that builds or expands child care slots for employees",
+      "IowaGrants.gov account",
+    ],
+  },
 ];

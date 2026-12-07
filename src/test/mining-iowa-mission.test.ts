@@ -124,7 +124,9 @@ describe("U.S.-only and state-only programs fail closed", () => {
       .sort();
     expect(visible).toEqual([
       "ia-americas-seed-fund",
+      "ia-child-care-business-incentive",
       "ia-choose-iowa-value-added",
+      "ia-early-childhood-continuum-of-care",
       "ia-ieda-demonstration-fund",
       "ia-ieda-pocr",
       "ia-main-street-open-4-business",

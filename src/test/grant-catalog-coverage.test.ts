@@ -341,3 +341,66 @@ describe("A hairstylist in Iowa opening her own studio", () => {
     expect(scoreFor(chooseIowa).eligible).toBe(false);
   });
 });
+
+describe("Someone opening a daycare in Cedar Rapids", () => {
+  // There is no open grant that pays a person to open a daycare; what exists in
+  // Iowa is a preschool-partnership grant and employer-side money. Both are
+  // kept as free, Iowa-only directory records so a child care search finds them
+  // and reads their real conditions instead of turning up nothing.
+  const profile = {
+    projectName: "Daycare center",
+    entityType: "LLC / Corporation",
+    sectorCode: "HL",
+    industry: "Child day care services",
+    lifecycleStage: "Pre-launch",
+    fundingPurpose: "Rent, lease & buildout",
+    fundingGoal: "150000",
+    location: "Cedar Rapids, IA",
+    demographics: ["Woman-Owned", "Black/African Diaspora"],
+  };
+
+  const childCareIds = ["ia-early-childhood-continuum-of-care", "ia-child-care-business-incentive"];
+
+  const grantFor = (id: string) => {
+    const grant = stateRegistry.find((entry) => entry.id === id);
+    if (!grant) throw new Error(`Missing ${id}`);
+    return grant;
+  };
+
+  it("lists Iowa's child care programs as free, Iowa-only watch records", () => {
+    for (const id of childCareIds) {
+      const grant = grantFor(id);
+      expect(grant.isFreeToApply, id).toBe(true);
+      expect(grant.geographicScope.allowedStates, id).toEqual(["IA"]);
+      expect(grant.industryTags, id).toContain("child day care");
+      // Neither is open today, so neither may be shown as an actionable match.
+      expect(grant.directoryOnly, id).toBe(true);
+      expect(grant.deadline.length, id).toBeGreaterThan(0);
+      expect(grant.summaryText.length, id).toBeGreaterThan(120);
+    }
+  });
+
+  it("scores them for child care and keeps them away from a hair salon", () => {
+    for (const id of childCareIds) {
+      const daycare = scoreGrantOpportunity({
+        opportunity: scoringInputFromUnifiedGrant(grantFor(id)),
+        profile,
+        evidence: [],
+      });
+      expect(daycare.hardDisqualifiers.join(" "), id).not.toMatch(/target industries/);
+
+      const salon = scoreGrantOpportunity({
+        opportunity: scoringInputFromUnifiedGrant(grantFor(id)),
+        profile: {
+          ...profile,
+          projectName: "Hair studio",
+          sectorCode: "PS",
+          industry: "Hair salon and cosmetology services",
+        },
+        evidence: [],
+      });
+      expect(salon.eligible, id).toBe(false);
+      expect(salon.hardDisqualifiers.join(" "), id).toMatch(/target industries/);
+    }
+  });
+});
