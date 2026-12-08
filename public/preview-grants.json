@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T07:54:44.614Z",
+  "updatedAt": "2026-12-08T02:00:40.514Z",
   "programs": [
     {
       "id": "local-ny-columbia-county-microenterprise-microenterprise",
@@ -12,7 +12,7 @@
       "states": [
         "NY"
       ],
-      "summary_text": "Live page checked 2026-12-07: CEDC is excited to announce the Microenterprise Grant for 2026! deadline and amount read from the funder's page on 2026-12-07 — closes 2026-12-15; awards up to $20,000. This program serves Columbia County, NY. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "summary_text": "Live page checked 2026-12-08: CEDC is excited to announce the Microenterprise Grant for 2026! deadline and amount read from the funder's page on 2026-12-08 — closes 2026-12-15; awards up to $20,000. This program serves Columbia County, NY. Confirm the current cycle and eligibility on the funder's page before applying.",
       "deadline_text": "2026-12-15"
     },
     {
@@ -138,7 +138,7 @@
       "states": [
         "TX"
       ],
-      "summary_text": "Live page checked 2026-12-07: BIG LIFT Citywide Storefront Improvement Grant Program - BCIC deadline and amount read from the funder's page on 2026-12-07 — closes 2027-01-15; awards up to $30,000. This program serves Brownsville, TX. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "summary_text": "Live page checked 2026-12-08: BIG LIFT Citywide Storefront Improvement Grant Program - BCIC deadline and amount read from the funder's page on 2026-12-08 — closes 2027-01-15; awards up to $30,000. This program serves Brownsville, TX. Confirm the current cycle and eligibility on the funder's page before applying.",
       "deadline_text": "2027-01-15"
     },
     {
@@ -166,7 +166,7 @@
       "states": [
         "KY"
       ],
-      "summary_text": "Live page checked 2026-12-07: 2027 Grow Grant Application Now Available - City of Fort Thomas Skip to content deadline and amount read from the funder's page on 2026-12-07 — closes 2027-01-29; awards up to $20,000. This program serves Fort Thomas, KY. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "summary_text": "Live page checked 2026-12-08: 2027 Grow Grant Application Now Available - City of Fort Thomas Skip to content deadline and amount read from the funder's page on 2026-12-08 — closes 2027-01-29; awards up to $20,000. This program serves Fort Thomas, KY. Confirm the current cycle and eligibility on the funder's page before applying.",
       "deadline_text": "2027-01-29"
     },
     {
@@ -180,7 +180,7 @@
       "states": [
         "AZ"
       ],
-      "summary_text": "Live page checked 2026-12-07: Choose Page &#8211; Official City of Page Economic Development Department deadline and amount read from the funder's page on 2026-12-07 — closes 2027-03-01; awards up to $15,000. This program serves Page, AZ. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "summary_text": "Live page checked 2026-12-08: Choose Page &#8211; Official City of Page Economic Development Department deadline and amount read from the funder's page on 2026-12-08 — closes 2027-03-01; awards up to $15,000. This program serves Page, AZ. Confirm the current cycle and eligibility on the funder's page before applying.",
       "deadline_text": "2027-03-01"
     },
     {
@@ -208,7 +208,7 @@
       "states": [
         "FL"
       ],
-      "summary_text": "Live page checked 2026-12-07: T he Lake Worth Beach Community Redevelopment Agency offers multiple grant programs which are meant to provide commercial property owners the opportunity to obtain assistance associated with the costs of doing enhancement and developing their properties within the CRA District. Specific details related to each grant program are set forth below. deadline and amount read from the funder's page on 2026-12-07 — closes 2027-05-28; awards up to $55,000. This program serves Lake Worth Beach, FL. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "summary_text": "Live page checked 2026-12-08: T he Lake Worth Beach Community Redevelopment Agency offers multiple grant programs which are meant to provide commercial property owners the opportunity to obtain assistance associated with the costs of doing enhancement and developing their properties within the CRA District. Specific details related to each grant program are set forth below. deadline and amount read from the funder's page on 2026-12-08 — closes 2027-05-28; awards up to $55,000. This program serves Lake Worth Beach, FL. Confirm the current cycle and eligibility on the funder's page before applying.",
       "deadline_text": "2027-05-28"
     },
     {
@@ -350,20 +350,6 @@
       "deadline_text": "Rolling"
     },
     {
-      "id": "or-or-prog-for-organizations-small-operating-support",
-      "title": "Arts Small Operating Support Grants",
-      "funder_name": "Business Oregon",
-      "funder": "Business Oregon",
-      "amount_max": 150000,
-      "close_date": null,
-      "is_rolling": false,
-      "states": [
-        "OR"
-      ],
-      "summary_text": "Deadline wording on the program page: Deadline&#58; 5&#58;00 pm, Wednesday, March 27, 2024 Guidelines Grants Login Eligible applicants are arts organizations that offer ongoing, sustained, artistic programming and outreach programs in their community.&#160;Organizations with operating budgets above $150,000 may be eligible for the Operating Support Grant Program . Deadline&#58;&#160; 5&#58;00 pm,",
-      "deadline_text": "Check the Business Oregon page"
-    },
-    {
       "id": "ne-ne-prog-business-nif-prototype-grants",
       "title": "NIF Prototype Grants",
       "funder_name": "Nebraska Department of Economic Development",
@@ -378,31 +364,31 @@
       "deadline_text": "Rolling"
     },
     {
-      "id": "local-tn-nashville-business-incentives-small-business-growth-incentives",
-      "title": "Small Business Growth Incentives",
-      "funder_name": "Nashville Mayor's Office of Economic Opportunity",
-      "funder": "Nashville Mayor's Office of Economic Opportunity",
-      "amount_max": 50000,
+      "id": "or-or-prog-for-organizations-small-operating-support",
+      "title": "Arts Small Operating Support Grants",
+      "funder_name": "Business Oregon",
+      "funder": "Business Oregon",
+      "amount_max": 150000,
       "close_date": null,
       "is_rolling": false,
       "states": [
-        "TN"
+        "OR"
       ],
-      "summary_text": "Live page checked 2026-12-07: The Charter Revision Committee has been tasked with the legislative work responsive to the Tennessee Supreme Court's ruling on metropolitan councils. deadline and amount read from the funder's page on 2026-12-07 — no closing date printed on the page; awards up to $50,000. This program serves Nashville, TN. Confirm the current cycle and eligibility on the funder's page before applying.",
-      "deadline_text": "Closed / Inactive"
+      "summary_text": "Deadline wording on the program page: Deadline&#58; 5&#58;00 pm, Wednesday, March 27, 2024 Guidelines Grants Login Eligible applicants are arts organizations that offer ongoing, sustained, artistic programming and outreach programs in their community.&#160;Organizations with operating budgets above $150,000 may be eligible for the Operating Support Grant Program . Deadline&#58;&#160; 5&#58;00 pm,",
+      "deadline_text": "Check the Business Oregon page"
     },
     {
-      "id": "local-pa-philadelphia-catalyst-fund-the-catalyst-fund",
-      "title": "Philadelphia Small Business Catalyst Fund",
-      "funder_name": "City of Philadelphia Department of Commerce",
-      "funder": "City of Philadelphia Department of Commerce",
+      "id": "local-wi-madison-facade-improvement-facade-improvement-grant-program",
+      "title": "Facade Improvement Grant Program",
+      "funder_name": "City of Madison Economic Development",
+      "funder": "City of Madison Economic Development",
       "amount_max": 50000,
       "close_date": null,
-      "is_rolling": false,
+      "is_rolling": true,
       "states": [
-        "PA"
+        "WI"
       ],
-      "summary_text": "Live page checked 2026-12-07: The Catalyst Fund | Programs and initiatives | City of Philadelphia deadline and amount read from the funder's page on 2026-12-07 — no closing date printed on the page; awards up to $50,000. This program serves Philadelphia, PA. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "summary_text": "Live page checked 2026-12-08: Facade Improvement Grant Program | Economic Development | City of Madison, WI deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Madison, WI. Confirm the current cycle and eligibility on the funder's page before applying.",
       "deadline_text": "Check Current Cycle"
     },
     {
@@ -416,21 +402,35 @@
       "states": [
         "MD"
       ],
-      "summary_text": "Live page checked 2026-12-07: Façade Improvement Grant (FIG) - Baltimore Development Corporation deadline and amount read from the funder's page on 2026-12-07 — no closing date printed on the page; awards up to $50,000. This program serves Baltimore, MD. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "summary_text": "Live page checked 2026-12-08: Façade Improvement Grant (FIG) - Baltimore Development Corporation deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Baltimore, MD. Confirm the current cycle and eligibility on the funder's page before applying.",
       "deadline_text": "Check Current Cycle"
     },
     {
-      "id": "local-wi-madison-facade-improvement-facade-improvement-grant-program",
-      "title": "Facade Improvement Grant Program",
-      "funder_name": "City of Madison Economic Development",
-      "funder": "City of Madison Economic Development",
+      "id": "local-tn-nashville-business-incentives-small-business-growth-incentives",
+      "title": "Small Business Growth Incentives",
+      "funder_name": "Nashville Mayor's Office of Economic Opportunity",
+      "funder": "Nashville Mayor's Office of Economic Opportunity",
       "amount_max": 50000,
       "close_date": null,
-      "is_rolling": true,
+      "is_rolling": false,
       "states": [
-        "WI"
+        "TN"
       ],
-      "summary_text": "Live page checked 2026-12-07: Facade Improvement Grant Program | Economic Development | City of Madison, WI deadline and amount read from the funder's page on 2026-12-07 — no closing date printed on the page; awards up to $50,000. This program serves Madison, WI. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "summary_text": "Live page checked 2026-12-08: The Charter Revision Committee has been tasked with the legislative work responsive to the Tennessee Supreme Court's ruling on metropolitan councils. deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Nashville, TN. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Closed / Inactive"
+    },
+    {
+      "id": "local-pa-philadelphia-catalyst-fund-the-catalyst-fund",
+      "title": "Philadelphia Small Business Catalyst Fund",
+      "funder_name": "City of Philadelphia Department of Commerce",
+      "funder": "City of Philadelphia Department of Commerce",
+      "amount_max": 50000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "PA"
+      ],
+      "summary_text": "Live page checked 2026-12-08: The Catalyst Fund | Programs and initiatives | City of Philadelphia deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Philadelphia, PA. Confirm the current cycle and eligibility on the funder's page before applying.",
       "deadline_text": "Check Current Cycle"
     },
     {
@@ -498,7 +498,7 @@
       "states": [
         "VA"
       ],
-      "summary_text": "Live page checked 2026-12-07: Fa&#231;ade Improvement Grant Program | Newport News, VA - Official Website deadline and amount read from the funder's page on 2026-12-07 — no closing date printed on the page; awards up to $20,000. This program serves Newport News, VA. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "summary_text": "Live page checked 2026-12-08: Fa&#231;ade Improvement Grant Program | Newport News, VA - Official Website deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $20,000. This program serves Newport News, VA. Confirm the current cycle and eligibility on the funder's page before applying.",
       "deadline_text": "Check Current Cycle"
     },
     {
@@ -512,33 +512,7 @@
       "states": [
         "CO"
       ],
-      "summary_text": "Live page checked 2026-12-07: Business Impact Opportunity Fund - City and County of Denver deadline and amount read from the funder's page on 2026-12-07 — no closing date printed on the page; awards up to $15,000. This program serves Denver, CO. Confirm the current cycle and eligibility on the funder's page before applying.",
-      "deadline_text": "Check Current Cycle"
-    },
-    {
-      "id": "local-oh-cleveland-steelyard-tif-steelyard-tif-grant-placemaking-and-small-business-grant",
-      "title": "Steelyard TIF Grant - Placemaking & Small Business Grant",
-      "funder_name": "City of Cleveland Economic Development",
-      "funder": "City of Cleveland Economic Development",
-      "amount_max": 10000,
-      "close_date": null,
-      "is_rolling": false,
-      "states": [
-        "OH"
-      ],
-      "summary_text": "Live page checked 2026-12-07: Steelyard TIF Grant - Placemaking & Small Business Grant / City of Cleveland Economic Development deadline and amount read from the funder's page on 2026-12-07 — no closing date printed on the page; awards of $5,000 to $10,000. This program serves Cleveland, OH. Confirm the current cycle and eligibility on the funder's page before applying.",
-      "deadline_text": "Closed / Inactive"
-    },
-    {
-      "id": "web-main-street-buenapark-comhttps-www-buenapark-com-city-departments-economic-develop",
-      "title": "Commercial Facade Improvement Program",
-      "funder_name": "buenapark",
-      "funder": "buenapark",
-      "amount_max": 10000,
-      "close_date": null,
-      "is_rolling": false,
-      "states": [],
-      "summary_text": "Live page checked 2026-12-07: Commercial Facade Improvement Program. deadline and amount read from the funder's page on 2026-12-07 — no closing date printed on the page; awards up to $10,000. Geography: local city program named on the page (CA). This is buenapark's own page, found by searching for “facade improvement grant” work. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "summary_text": "Live page checked 2026-12-08: Business Impact Opportunity Fund - City and County of Denver deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $15,000. This program serves Denver, CO. Confirm the current cycle and eligibility on the funder's page before applying.",
       "deadline_text": "Check Current Cycle"
     },
     {
@@ -552,8 +526,36 @@
       "states": [
         "WA"
       ],
-      "summary_text": "Live page checked 2026-12-07: Storefront Security Fund - Economic Development | seattle.gov deadline and amount read from the funder's page on 2026-12-07 — no closing date printed on the page; awards up to $10,000. This program serves Seattle, WA. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "summary_text": "Live page checked 2026-12-08: Storefront Security Fund - Economic Development | seattle.gov deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $10,000. This program serves Seattle, WA. Confirm the current cycle and eligibility on the funder's page before applying.",
       "deadline_text": "Check Current Cycle"
+    },
+    {
+      "id": "local-oh-cleveland-steelyard-tif-steelyard-tif-grant-placemaking-and-small-business-grant",
+      "title": "Steelyard TIF Grant - Placemaking & Small Business Grant",
+      "funder_name": "City of Cleveland Economic Development",
+      "funder": "City of Cleveland Economic Development",
+      "amount_max": 10000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "OH"
+      ],
+      "summary_text": "Live page checked 2026-12-08: Steelyard TIF Grant - Placemaking & Small Business Grant / City of Cleveland Economic Development deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards of $5,000 to $10,000. This program serves Cleveland, OH. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Closed / Inactive"
+    },
+    {
+      "id": "or-or-prog-forindividualartists-career-opportunity",
+      "title": "Arts Career Opportunity Grants",
+      "funder_name": "Business Oregon",
+      "funder": "Business Oregon",
+      "amount_max": 9000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "OR"
+      ],
+      "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
+      "deadline_text": "Check the Business Oregon page"
     }
   ]
 }
