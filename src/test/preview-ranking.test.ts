@@ -4,9 +4,12 @@ import {
   PREVIEW_MICROGRANT_CEILING,
   curatedPreviewRows,
   dedupePreviewRows,
+  hasPreviewFacts,
+  isBetweenCyclesProgram,
   isMicrograntAmount,
   previewScopeLabel,
   sortPreviewRows,
+  type PreviewProgram,
 } from "@/lib/grants/preview-ranking";
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
@@ -158,6 +161,38 @@ describe("public preview ranking", () => {
     // A different state's program with the same words is not a duplicate.
     const minnesota = { ...curated, id: "mn-manufacturing-4-0", states: ["MN"] };
     expect(dedupePreviewRows([live, minnesota])).toHaveLength(2);
+  });
+
+  it("lets a trade word find Iowa's child care programs while they are between rounds", () => {
+    const rows = curatedPreviewRows([...stateRegistry], "2026-12-06", {
+      includeStateDirectories: true,
+    });
+    const daycare = rows.filter((row) => (row.keywords ?? []).includes("daycare"));
+    expect(daycare.map((row) => row.id).sort()).toEqual([
+      "ia-child-care-business-incentive",
+      "ia-early-childhood-continuum-of-care",
+    ]);
+    // Neither can be listed as open money; both are watch records instead.
+    for (const row of daycare) {
+      expect(hasPreviewFacts(row)).toBe(false);
+      expect(isBetweenCyclesProgram(row)).toBe(true);
+    }
+    const open: PreviewProgram = {
+      id: "open",
+      title: "Open program",
+      funder_name: null,
+      funder: null,
+      summary_text: null,
+      deadline_text: null,
+      amount_max: 50_000,
+      close_date: "2026-12-20",
+      is_rolling: false,
+      states: ["IA"],
+      scope_stated: true,
+      origin: "curated",
+      keywords: ["child care"],
+    };
+    expect(isBetweenCyclesProgram(open)).toBe(false);
   });
 
   it("does not let a between-cycle program claim a deadline it was not given", () => {

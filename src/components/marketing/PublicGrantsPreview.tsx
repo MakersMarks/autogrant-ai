@@ -5,6 +5,7 @@ import {
   decodePreviewText,
   dedupePreviewRows,
   hasPreviewFacts,
+  isBetweenCyclesProgram,
   isBusinessPreviewProgram,
   isMicrograntAmount,
   previewScopeLabel,
@@ -107,7 +108,8 @@ function liveScope(row: PreviewGrant): Pick<PreviewGrant, "scope_stated" | "titl
   const text = `${row.title} ${row.funder_name ?? ""} ${row.funder ?? ""}`;
   return {
     title: decodePreviewText(row.title),
-    scope_stated: (row.states ?? []).some((code) => code !== "ALL") || !CITY_OR_STATE_HINT.test(text),
+    scope_stated:
+      (row.states ?? []).some((code) => code !== "ALL") || !CITY_OR_STATE_HINT.test(text),
   };
 }
 
@@ -160,8 +162,20 @@ function usablePreviewRows(rows: readonly PreviewGrant[]): PreviewGrant[] {
   const relevant = rows.filter((row) => isBusinessPreviewProgram(row));
   const complete = relevant.filter((row) => hasPreviewFacts(row));
   if (complete.length >= 9) return complete;
-  const filler = relevant.filter((row) => !complete.includes(row) && (row.amount_max ?? 0) > 0);
+  const filler = relevant.filter(
+    (row) => !complete.includes(row) && !isBetweenCyclesProgram(row) && (row.amount_max ?? 0) > 0,
+  );
   return [...complete, ...filler];
+}
+
+/**
+ * Programs their funders have run before and will likely run again, but with no
+ * next round posted. They never pad the open list; they are searched instead, so
+ * a trade word such as "daycare" answers with the real programs and says to
+ * check the next round rather than showing nothing.
+ */
+function betweenCyclePreviewRows(rows: readonly PreviewGrant[]): PreviewGrant[] {
+  return rows.filter((row) => isBusinessPreviewProgram(row) && isBetweenCyclesProgram(row));
 }
 
 export function PublicGrantsPreview({
@@ -172,6 +186,7 @@ export function PublicGrantsPreview({
   onSignIn: () => void;
 }) {
   const [grants, setGrants] = useState<PreviewGrant[] | null>(null);
+  const [betweenCycle, setBetweenCycle] = useState<PreviewGrant[]>([]);
   const [load, setLoad] = useState<PreviewLoad | null>(null);
   const [stateCount, setStateCount] = useState(0);
   const [error, setError] = useState("");
@@ -185,13 +200,15 @@ export function PublicGrantsPreview({
       .then((result) => {
         if (!active) return;
         const rows = usablePreviewRows(result.rows);
+        const watch = betweenCyclePreviewRows(result.rows);
         const codes = new Set<string>();
-        for (const row of rows) {
+        for (const row of [...rows, ...watch]) {
           for (const code of row.states ?? []) if (code !== "ALL") codes.add(code);
         }
         setStateCount(codes.size);
         setLoad(result);
         setGrants(rows);
+        setBetweenCycle(watch);
       })
       .catch((cause: unknown) => {
         if (!active) return;
@@ -213,26 +230,34 @@ export function PublicGrantsPreview({
 
   const stateOptions = useMemo(() => {
     const codes = new Set<string>();
-    for (const grant of grants ?? [])
+    for (const grant of [...(grants ?? []), ...betweenCycle])
       for (const code of grant.states ?? []) if (code !== "ALL") codes.add(code);
     return [...codes].sort();
-  }, [grants]);
+  }, [grants, betweenCycle]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const filtered = (grants ?? []).filter((grant) => {
+    // Between-cycle records join the pool only once the visitor has narrowed it,
+    // so open programs are what an untouched directory lists.
+    const pool =
+      needle || state !== "all"
+        ? dedupePreviewRows([...(grants ?? []), ...betweenCycle])
+        : (grants ?? []);
+    const filtered = pool.filter((grant) => {
       const scope = grant.states ?? [];
       if (microOnly && !isMicrograntAmount(grant.amount_max)) return false;
       if (state === "national" && scope.length > 0) return false;
       if (state !== "all" && state !== "national" && scope.length > 0 && !scope.includes(state))
         return false;
       if (!needle) return true;
-      return `${grant.title} ${grant.summary_text ?? ""} ${grant.funder_name ?? ""}`
+      return `${grant.title} ${grant.summary_text ?? ""} ${grant.funder_name ?? ""} ${(
+        grant.keywords ?? []
+      ).join(" ")}`
         .toLowerCase()
         .includes(needle);
     });
     return sortPreviewRows(filtered, state);
-  }, [grants, query, state, microOnly]);
+  }, [grants, betweenCycle, query, state, microOnly]);
 
   const shown = visible.slice(0, 12);
 
@@ -325,11 +350,7 @@ export function PublicGrantsPreview({
         )}
 
         <div className="max-h-[55vh] divide-y divide-slate-100 overflow-y-auto">
-          {grants === null && (
-            <p className="p-6 text-sm text-slate-500">
-              Loading open programs…
-            </p>
-          )}
+          {grants === null && <p className="p-6 text-sm text-slate-500">Loading open programs…</p>}
           {grants !== null && shown.length === 0 && (
             <p className="p-6 text-sm text-slate-500">
               {error
@@ -340,7 +361,10 @@ export function PublicGrantsPreview({
             </p>
           )}
           {shown.map((grant) => (
-            <article key={grant.id} className="flex flex-col gap-1 px-6 py-4 sm:flex-row sm:justify-between">
+            <article
+              key={grant.id}
+              className="flex flex-col gap-1 px-6 py-4 sm:flex-row sm:justify-between"
+            >
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold leading-snug text-slate-900">{grant.title}</h3>
                 <p className="mt-1 text-xs text-slate-500">
@@ -348,9 +372,16 @@ export function PublicGrantsPreview({
                   {previewScopeLabel(grant.states, grant.scope_stated !== false)}
                   {grant.origin === "curated" ? " · Curated program" : ""}
                 </p>
+                {isBetweenCyclesProgram(grant) && (
+                  <p className="mt-1.5 w-fit rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                    Between rounds · check the next cycle
+                  </p>
+                )}
               </div>
-              <div className="shrink-0 text-left sm:text-right">
-                <p className="text-xs font-semibold text-teal-700">{amountLabel(grant.amount_max)}</p>
+              <div className="shrink-0 text-left sm:max-w-[19rem] sm:text-right">
+                <p className="text-xs font-semibold text-teal-700">
+                  {amountLabel(grant.amount_max)}
+                </p>
                 <p className="text-xs text-slate-500">{closeLabel(grant)}</p>
               </div>
             </article>

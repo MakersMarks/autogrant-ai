@@ -31,6 +31,8 @@ export type PreviewProgram = PreviewScopeFields & {
   deadline_text: string | null;
   /** A live directory row, or a curated national programme loaded on open. */
   origin?: "live" | "curated";
+  /** The program's own industry tags, so a trade word finds it. */
+  keywords?: readonly string[];
 };
 
 function scopedStates(states: readonly string[] | null): readonly string[] {
@@ -77,6 +79,17 @@ export function isBusinessPreviewProgram(row: {
   // The funder matters as much as the title: "Partnership Support" from a state
   // arts commission is still an arts program, not a founder's grant.
   return !NON_BUSINESS_TITLE.test(`${row.title} ${row.funder_name ?? ""} ${row.funder ?? ""}`);
+}
+
+/**
+ * A between-cycle record: a hand-checked state program whose funder has run a
+ * round before but has not posted the next one, so the row carries no window
+ * the preview can count on. It is not offered as open money, but it stays in
+ * the search — a visitor typing "daycare" should see that Iowa's child care
+ * programs exist and are between rounds instead of an empty panel.
+ */
+export function isBetweenCyclesProgram(row: PreviewProgram): boolean {
+  return row.origin === "curated" && scopedStates(row.states).length > 0 && !hasPreviewFacts(row);
 }
 
 /**
@@ -154,6 +167,7 @@ export function curatedPreviewRows(
         deadline_text: grant.deadline ?? null,
         scope_stated: grant.geographicScope !== undefined,
         origin: "curated" as const,
+        keywords: grant.industryTags ?? [],
       },
     ];
   });
