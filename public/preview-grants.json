@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T02:00:40.514Z",
+  "updatedAt": "2026-12-08T18:14:38.983Z",
   "programs": [
     {
       "id": "local-ny-columbia-county-microenterprise-microenterprise",
@@ -226,8 +226,8 @@
       "deadline_text": "2027-06-15"
     },
     {
-      "id": "ne-ne-prog-recovery-hall-of-fame-museum-grant-program",
-      "title": "Hall of Fame Museum Grant Program",
+      "id": "ne-ne-prog-recovery-fqhc",
+      "title": "Federally Qualified Health Centers (FQHC) Grant Program",
       "funder_name": "Nebraska Department of Economic Development",
       "funder": "Nebraska Department of Economic Development",
       "amount_max": 20000000,
@@ -240,8 +240,8 @@
       "deadline_text": "Check the Nebraska Department of Economic Development page"
     },
     {
-      "id": "ne-ne-prog-recovery-fqhc",
-      "title": "Federally Qualified Health Centers (FQHC) Grant Program",
+      "id": "ne-ne-prog-recovery-hall-of-fame-museum-grant-program",
+      "title": "Hall of Fame Museum Grant Program",
       "funder_name": "Nebraska Department of Economic Development",
       "funder": "Nebraska Department of Economic Development",
       "amount_max": 20000000,
@@ -378,34 +378,6 @@
       "deadline_text": "Check the Business Oregon page"
     },
     {
-      "id": "local-wi-madison-facade-improvement-facade-improvement-grant-program",
-      "title": "Facade Improvement Grant Program",
-      "funder_name": "City of Madison Economic Development",
-      "funder": "City of Madison Economic Development",
-      "amount_max": 50000,
-      "close_date": null,
-      "is_rolling": true,
-      "states": [
-        "WI"
-      ],
-      "summary_text": "Live page checked 2026-12-08: Facade Improvement Grant Program | Economic Development | City of Madison, WI deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Madison, WI. Confirm the current cycle and eligibility on the funder's page before applying.",
-      "deadline_text": "Check Current Cycle"
-    },
-    {
-      "id": "local-md-baltimore-facade-improvement-facade-improvement-grant-fig",
-      "title": "Façade Improvement Grant (FIG)",
-      "funder_name": "Baltimore Development Corporation",
-      "funder": "Baltimore Development Corporation",
-      "amount_max": 50000,
-      "close_date": null,
-      "is_rolling": false,
-      "states": [
-        "MD"
-      ],
-      "summary_text": "Live page checked 2026-12-08: Façade Improvement Grant (FIG) - Baltimore Development Corporation deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Baltimore, MD. Confirm the current cycle and eligibility on the funder's page before applying.",
-      "deadline_text": "Check Current Cycle"
-    },
-    {
       "id": "local-tn-nashville-business-incentives-small-business-growth-incentives",
       "title": "Small Business Growth Incentives",
       "funder_name": "Nashville Mayor's Office of Economic Opportunity",
@@ -431,6 +403,34 @@
         "PA"
       ],
       "summary_text": "Live page checked 2026-12-08: The Catalyst Fund | Programs and initiatives | City of Philadelphia deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Philadelphia, PA. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Check Current Cycle"
+    },
+    {
+      "id": "local-wi-madison-facade-improvement-facade-improvement-grant-program",
+      "title": "Facade Improvement Grant Program",
+      "funder_name": "City of Madison Economic Development",
+      "funder": "City of Madison Economic Development",
+      "amount_max": 50000,
+      "close_date": null,
+      "is_rolling": true,
+      "states": [
+        "WI"
+      ],
+      "summary_text": "Live page checked 2026-12-08: Facade Improvement Grant Program | Economic Development | City of Madison, WI deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Madison, WI. Confirm the current cycle and eligibility on the funder's page before applying.",
+      "deadline_text": "Check Current Cycle"
+    },
+    {
+      "id": "local-md-baltimore-facade-improvement-facade-improvement-grant-fig",
+      "title": "Façade Improvement Grant (FIG)",
+      "funder_name": "Baltimore Development Corporation",
+      "funder": "Baltimore Development Corporation",
+      "amount_max": 50000,
+      "close_date": null,
+      "is_rolling": false,
+      "states": [
+        "MD"
+      ],
+      "summary_text": "Live page checked 2026-12-08: Façade Improvement Grant (FIG) - Baltimore Development Corporation deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Baltimore, MD. Confirm the current cycle and eligibility on the funder's page before applying.",
       "deadline_text": "Check Current Cycle"
     },
     {
