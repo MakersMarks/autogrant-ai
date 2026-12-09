@@ -14,8 +14,10 @@ describe("applicant pronoun", () => {
     expect(voiceDirective(null, "We run a catering kitchen.")).toContain(
       'first-person plural ("we")',
     );
-    expect(applicantPronoun("AutoGrant.ai", "Equipment & Assets")).toBe("I");
-    expect(applicantPronoun()).toBe("I");
+    // No first-person signal at all: a proposal is the business speaking to a
+    // funder, so the fallback is the funder-facing "we", never "the applicant".
+    expect(applicantPronoun("AutoGrant.ai", "Equipment & Assets")).toBe("we");
+    expect(applicantPronoun()).toBe("we");
   });
 
   it("prefers the founder's own sample over the intake template", () => {

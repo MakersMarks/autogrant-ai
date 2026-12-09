@@ -486,7 +486,8 @@ export function Onboarding({
                 <strong>Entity type:</strong> {p.entity_type}
               </p>
               <p>
-                <strong>Sector:</strong> {sectorName(p.sector_code)}
+                <strong>Sector:</strong>{" "}
+                {p.sector_code ? sectorName(p.sector_code) : "Not chosen yet"}
               </p>
               <p>
                 <strong>Goal:</strong> {p.funding_goal}

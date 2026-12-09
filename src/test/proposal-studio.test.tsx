@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const serverFns = vi.hoisted(() => ({
   analyzeGrantRequirements: vi.fn(),
+  checkDraftReadiness: vi.fn(),
   draftDocumentStep: vi.fn(),
   generateGrantDocument: vi.fn(),
   saveProposalDraft: vi.fn(),
@@ -94,25 +95,25 @@ describe("Proposal studio document selection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     serverFns.analyzeGrantRequirements.mockResolvedValue(noticeBom);
+    // The pre-draft audit is advice only; these tests are about document selection.
+    serverFns.checkDraftReadiness.mockResolvedValue({ ready: true, warnings: [] });
     // The studio now asks for one section per call; finishing on the first call
     // keeps these tests about document selection rather than pacing.
-    serverFns.draftDocumentStep.mockImplementation(
-      async ({ data }: { data: { type: string } }) => {
-        const requirements = noticeBom.aiDraftableDocuments;
-        const document =
-          data.type === "statement_of_need"
-            ? requirements[0]!
-            : (requirements[1] ?? requirements[0]!);
-        const sections = document.requiredHeadings.map((title) => ({ title, body: body(title) }));
-        return {
-          done: true,
-          total: sections.length,
-          drafted: sections,
-          applicationId: "app-1",
-          fileName: data.type === "statement_of_need" ? "Statement of Need" : "Project Narrative",
-        };
-      },
-    );
+    serverFns.draftDocumentStep.mockImplementation(async ({ data }: { data: { type: string } }) => {
+      const requirements = noticeBom.aiDraftableDocuments;
+      const document =
+        data.type === "statement_of_need"
+          ? requirements[0]!
+          : (requirements[1] ?? requirements[0]!);
+      const sections = document.requiredHeadings.map((title) => ({ title, body: body(title) }));
+      return {
+        done: true,
+        total: sections.length,
+        drafted: sections,
+        applicationId: "app-1",
+        fileName: data.type === "statement_of_need" ? "Statement of Need" : "Project Narrative",
+      };
+    });
     serverFns.saveProposalDraft.mockResolvedValue({ applicationId: "app-1" });
   });
 
@@ -130,6 +131,36 @@ describe("Proposal studio document selection", () => {
     // The studio picked the set; the applicant only starts the drafting.
     expect(screen.getByText(/0 of 2 drafted/)).toBeInTheDocument();
     expect(screen.getByText(/Draft all required \(2 left\)/)).toBeInTheDocument();
+  });
+
+  it("shows the private pre-draft audit in the studio, not in the document", async () => {
+    serverFns.checkDraftReadiness.mockResolvedValue({
+      ready: true,
+      outline: { source: "notice-headings", sections: ["Community Need", "Approach"] },
+      warnings: [
+        {
+          id: "identity-numbers",
+          severity: "check",
+          title: "ID numbers were kept out of the draft",
+          detail: "1 Vault file (ein-letter.pdf) contains a raw EIN, SSN or ID number.",
+        },
+        {
+          id: "funder-prompts",
+          severity: "check",
+          title: "The funder's prompts are unverified",
+          detail:
+            "Verify exact prompt wording and rubric weights directly in the funder's official guidelines before submitting.",
+        },
+      ],
+    });
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    expect(await screen.findByText("Before you draft")).toBeInTheDocument();
+    expect(screen.getByText(/Outline: the notice's required headings/)).toBeInTheDocument();
+    expect(screen.getByText(/Community Need · Approach/)).toBeInTheDocument();
+    expect(screen.getByText(/kept out of the draft/)).toBeInTheDocument();
+    expect(screen.getByText(/never included in the document/)).toBeInTheDocument();
+    expect(screen.getByText(/Verify exact prompt wording/)).toBeInTheDocument();
   });
 
   it("drafts every required document and reports the standards result", async () => {

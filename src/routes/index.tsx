@@ -55,7 +55,7 @@ import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useServerFn } from "@tanstack/react-start";
 import type { Session } from "@supabase/supabase-js";
 import { calibrateVoice, saveIntake, updateApplicationStatus } from "@/lib/ai/ai.functions";
-import { saveOnboardingProfile } from "@/lib/onboarding-save";
+import { saveOnboardingProfile, stripUnsavedProfileDefaults } from "@/lib/onboarding-save";
 import { IntakeStudio } from "@/components/autogrant/IntakeStudio";
 import { DocumentViewer } from "@/components/autogrant/DocumentViewer";
 import type { Intake } from "@/lib/ai/proposal-policy";
@@ -636,23 +636,27 @@ function IndexComponent() {
     }
 
     if (profile) {
+      // A row the signup trigger created still carries the column defaults. On a
+      // first login those are placeholders, not answers, so they are cleared
+      // before they can appear as the applicant's legal entity or funding goal.
+      const loadedProfile = stripUnsavedProfileDefaults(profile);
       // Older builds could save a stage-selector label in entity_type. Never
       // feed that back into the legal-entity field; show the honest unset
       // value so the next intake save repairs the record.
-      const legalEntityType = normalizeLegalEntityType(profile.entity_type);
+      const legalEntityType = normalizeLegalEntityType(loadedProfile.entity_type);
       setIntake({
-        project_name: profile.project_name,
-        industry: profile.industry,
-        lifecycle_stage: profile.lifecycle_stage,
-        sector_code: profile.sector_code,
+        project_name: loadedProfile.project_name,
+        industry: loadedProfile.industry,
+        lifecycle_stage: loadedProfile.lifecycle_stage,
+        sector_code: loadedProfile.sector_code,
         entity_type: legalEntityType,
-        funding_goal: profile.funding_goal,
-        demographics: profile.demographics,
-        location: profile.location,
-        funding_purpose: profile.funding_purpose,
+        funding_goal: loadedProfile.funding_goal,
+        demographics: loadedProfile.demographics,
+        location: loadedProfile.location,
+        funding_purpose: loadedProfile.funding_purpose,
       });
-      setShowQuestionnaire(profile.onboarded !== true);
-      setSelectedSector(profile.sector_code);
+      setShowQuestionnaire(loadedProfile.onboarded !== true);
+      setSelectedSector(loadedProfile.sector_code);
       const persistedStage =
         authData.user?.user_metadata?.["business_stage"] ??
         window.localStorage.getItem("autogrant.businessStage");
@@ -661,31 +665,31 @@ function IndexComponent() {
       // A legal entity is not a lifecycle. Only a legacy exact stage label in
       // entity_type is used as a last-resort stage signal, never a legal
       // entity such as "Sole Proprietor / Creator".
-      const legacyEntityStage = isStageOptionValue(profile.entity_type)
-        ? businessStageFromLifecycle(profile.entity_type)
+      const legacyEntityStage = isStageOptionValue(loadedProfile.entity_type)
+        ? businessStageFromLifecycle(loadedProfile.entity_type)
         : null;
       const resolvedStage =
-        businessStageFromLifecycle(profile.lifecycle_stage) ??
+        businessStageFromLifecycle(loadedProfile.lifecycle_stage) ??
         persistedBusinessStage ??
         legacyEntityStage ??
         "established";
       setBusinessStage(resolvedStage);
       setEntityType(stageOptionForStage(resolvedStage));
       window.localStorage.setItem("autogrant.businessStage", resolvedStage);
-      setFundingGoal(Number(String(profile.funding_goal ?? "").replace(/[^0-9.]/g, "")) || 0);
-      setAutopilot(!!profile.autopilot);
-      setVoiceProfile(profile.voice_profile ?? "");
-      setSettingsEmail(profile.email ?? "");
-      setSettingsProjectName(profile.project_name ?? "");
+      setFundingGoal(Number(String(loadedProfile.funding_goal ?? "").replace(/[^0-9.]/g, "")) || 0);
+      setAutopilot(!!loadedProfile.autopilot);
+      setVoiceProfile(loadedProfile.voice_profile ?? "");
+      setSettingsEmail(loadedProfile.email ?? "");
+      setSettingsProjectName(loadedProfile.project_name ?? "");
       {
-        const parsed = parseLocation(profile.location ?? "");
+        const parsed = parseLocation(loadedProfile.location ?? "");
         setSettingsStreet(parsed.street);
         setSettingsCity(parsed.city);
         setSettingsCounty(parsed.county);
         setSettingsStateCode(parsed.stateCode);
         setSettingsPostalCode(parsed.postalCode);
       }
-      setSettingsFundingGoal(String(profile.funding_goal ?? ""));
+      setSettingsFundingGoal(String(loadedProfile.funding_goal ?? ""));
       setEligibilityFacts(eligibilityFactsFromProfile(profile));
       setEligibilityFactsSupported(profileSupportsEligibilityFacts(profile));
     } else {
@@ -701,7 +705,8 @@ function IndexComponent() {
         project_name: "",
         industry: "",
         lifecycle_stage: "",
-        sector_code: "BC",
+        // Empty, not the schema default: a brand-new row must not look answered.
+        sector_code: "",
         entity_type: "Not registered yet",
         funding_goal: "",
         demographics: [],

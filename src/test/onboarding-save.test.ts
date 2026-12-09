@@ -1,7 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import type { Database } from "@/integrations/supabase/types";
-import { saveOnboardingProfile, type OnboardingProfileSave } from "@/lib/onboarding-save";
+import {
+  saveOnboardingProfile,
+  stripUnsavedProfileDefaults,
+  type OnboardingProfileSave,
+} from "@/lib/onboarding-save";
 
 const profile: OnboardingProfileSave = {
   entity_type: "Sole Proprietor",
@@ -97,6 +101,46 @@ describe("onboarding profile save", () => {
 
     expect(saved.calibrated).toBe(false);
     expect(saved.row).toEqual(savedRow);
+  });
+
+  it("shows a trigger-created row's column defaults as unset on first login", () => {
+    // Exactly what handle_new_user inserts: the schema fills the rest.
+    const triggerRow = {
+      onboarded: false,
+      entity_type: "LLC / Corporation",
+      funding_goal: "Tech Development & Scaling",
+      sector_code: "BC",
+      project_name: "",
+    };
+
+    expect(stripUnsavedProfileDefaults(triggerRow)).toEqual({
+      onboarded: false,
+      entity_type: "",
+      funding_goal: "",
+      sector_code: "",
+      project_name: "",
+    });
+  });
+
+  it("keeps a saved answer even when it matches a default string", () => {
+    const saved = {
+      onboarded: true,
+      entity_type: "LLC / Corporation",
+      funding_goal: "Tech Development & Scaling",
+      sector_code: "BC",
+    };
+
+    expect(stripUnsavedProfileDefaults(saved)).toBe(saved);
+  });
+
+  it("keeps answers already present on a row onboarding has not marked complete", () => {
+    const partial = {
+      onboarded: false,
+      entity_type: "Sole Proprietor / Creator",
+      funding_goal: "25000",
+    };
+
+    expect(stripUnsavedProfileDefaults(partial)).toEqual(partial);
   });
 
   it("still reports a failed profile write", async () => {

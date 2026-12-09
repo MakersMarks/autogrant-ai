@@ -18,6 +18,40 @@ export type OnboardingProfileSave = {
 type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 
 /**
+ * Values the signup trigger writes because the columns need a default. They are
+ * not the applicant's answers: nobody chose "LLC / Corporation" or a funding
+ * goal called "Tech Development & Scaling" on the sign-in screen.
+ */
+const UNSAVED_PROFILE_DEFAULTS = {
+  entity_type: "LLC / Corporation",
+  funding_goal: "Tech Development & Scaling",
+  sector_code: "BC",
+} as const;
+
+type UnsavedProfileFields = {
+  onboarded?: boolean | null;
+  entity_type?: string | null;
+  funding_goal?: string | null;
+  sector_code?: string | null;
+};
+
+/**
+ * A row the trigger created but the applicant never completed. Until onboarding
+ * saves, the schema defaults are placeholders, so a first login must show them
+ * as unset instead of presenting them as the applicant's own legal entity and
+ * funding goal. Only the exact default strings are cleared, so a real answer
+ * (which onboarding canonicalizes) is never hidden.
+ */
+export function stripUnsavedProfileDefaults<T extends UnsavedProfileFields>(row: T): T {
+  if (row.onboarded === true) return row;
+  const next = { ...row };
+  if (next.entity_type === UNSAVED_PROFILE_DEFAULTS.entity_type) next.entity_type = "";
+  if (next.funding_goal === UNSAVED_PROFILE_DEFAULTS.funding_goal) next.funding_goal = "";
+  if (next.sector_code === UNSAVED_PROFILE_DEFAULTS.sector_code) next.sector_code = "";
+  return next;
+}
+
+/**
  * Save the onboarding wizard, including the founder voice sample, and run the
  * voice calibration for that sample in the same step.
  *

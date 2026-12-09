@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   buildProposalPrompt,
+  buildExecutiveSummaryPrompt,
+  proposalSections,
+  planProposalSections,
   summarySchema,
   validateProposalOutput,
+  validateSummaryOutput,
   buildDocumentPrompt,
   parseDocument,
   documentSpecs,
@@ -67,13 +71,179 @@ describe("Institutional synthesis rules", () => {
     expect(result.entity_type).toBe("LLC / Corp registered");
   });
 
-  it("includes the Tippie baseline with an empty Vault", () => {
+  it("uses the professional six-part outline with no invented university authority", () => {
     const request = buildProposalPrompt({ industry: "Food technology" }, [], {});
-    expect(request.system).toContain("University of Iowa Tippie College of Business");
-    expect(request.system).toContain(
-      "Verify exact prompt wording and rubric weights directly in the funder",
-    );
+    // The caveat travels beside the prompt and is rendered in the app, so it can
+    // never be pasted into a narrative the applicant sends a funder.
+    expect(request.system).not.toContain("Verify exact prompt wording");
+    expect(request.system).not.toContain("University of Iowa");
+    expect(request.system).toContain("## 1. Statement of Need");
+    expect(request.system).toContain("## 6. Budget Narrative & Justification");
     expect(JSON.parse(request.prompt).evidenceStatus).toContain("No Vault documents uploaded");
+  });
+  it("uses the notice's own headings before the default outline", () => {
+    const request = buildProposalPrompt(
+      {},
+      [],
+      {},
+      {
+        aiDraftableDocuments: [
+          {
+            documentType: "project_narrative",
+            requiredHeadings: ["Community Need", "Technical Approach"],
+            wordLimitsPerSection: { "Technical Approach": 600 },
+          },
+        ],
+        rubricCriteria: [{ criterion: "Technical approach", weightPercent: 30 }],
+      },
+    );
+    expect(request.system).toContain("## 1. Community Need");
+    expect(request.system).toContain("## 2. Technical Approach");
+    expect(request.system).toContain("Technical approach 30%");
+    expect(request.system).not.toContain("## 3.");
+    expect(JSON.parse(request.prompt).outlineSource).toBe("notice-headings");
+    expect(JSON.parse(request.prompt).funderRequirements.rubricCriteria[0].weightPercent).toBe(30);
+  });
+  it("plans the notice questions, its limits and the order it published", () => {
+    const plan = planProposalSections({
+      extractedPrompts: [
+        { question: "Describe the community need your business addresses." },
+        { question: "Explain how you will measure results.", maxWords: 250 },
+      ],
+    });
+    expect(plan.source).toBe("notice-prompts");
+    expect(plan.sections.map((section) => section.title)).toEqual([
+      "Describe the community need your business addresses.",
+      "Explain how you will measure results.",
+    ]);
+    expect(plan.sections[1]?.maxWords).toBe(250);
+  });
+  it("falls back to the six professional sections when the notice names none", () => {
+    expect(planProposalSections().source).toBe("default");
+    expect(planProposalSections().sections.map((section) => section.title)).toEqual([
+      ...proposalSections,
+    ]);
+  });
+  it("spreads words by published rubric weight and never changes a stated limit", () => {
+    const plan = planProposalSections({
+      formatting: { wordCountLimit: 1000, submissionMedium: "portal_text_fields" },
+      aiDraftableDocuments: [
+        {
+          documentType: "project_narrative",
+          requiredHeadings: ["Statement of Need", "Approach", "Evaluation"],
+          wordLimitsPerSection: { Approach: 600 },
+        },
+      ],
+      rubricCriteria: [{ criterion: "Evaluation plan", weightPercent: 40 }],
+    });
+    expect(plan.sections[1]?.maxWords).toBe(600);
+    expect(plan.sections[2]?.maxWords).toBe(400);
+    expect(plan.sections[0]?.maxWords).toBe(300);
+  });
+  it("builds a compact four-part executive summary, not a second proposal", () => {
+    const request = buildExecutiveSummaryPrompt({}, [], {});
+    expect(request.system).toContain("## 1. Need");
+    expect(request.system).toContain("## 4. Funding Request");
+    expect(request.system).not.toContain("## 5.");
+    const summary =
+      "## 1. Need\nA\n## 2. Plan\nB\n## 3. Expected Outcomes\nC\n## 4. Funding Request\nD";
+    expect(validateSummaryOutput(summary)).toBe(summary);
+    expect(() =>
+      validateSummaryOutput(summary.replace("## 4. Funding Request", "## 4. Ask")),
+    ).toThrow();
+  });
+  it("writes as the business and forbids audit notes, third person and raw identifiers", () => {
+    const request = buildDocumentPrompt(
+      "executive_summary",
+      {},
+      [],
+      {},
+      voiceDirective(null, "We build grant software."),
+    );
+    expect(request.system).toContain('first person plural ("we"');
+    expect(request.system).toContain('never refer to the business as "the applicant"');
+    expect(request.system).toContain("Never print raw identifiers");
+    expect(request.system).toContain("Never define ordinary business, industry or technical terms");
+    expect(request.system).not.toContain("[Needs evidence:");
+    expect(request.system).not.toContain("Verify exact prompt wording");
+  });
+  it("redacts an ID scan but keeps ordinary lease language", () => {
+    const request = buildProposalPrompt(
+      {},
+      [
+        {
+          name: "license.txt",
+          text: "Iowa Driver's License. DL 3I6634721. Expires 12/03/2029. Address: 123 Main St, Davenport, IA.",
+        },
+        {
+          name: "lease.txt",
+          text: "Our lease expired in March 2024 and we renewed it for two years. The deed is on file with the county recorder.",
+        },
+      ],
+      {},
+    );
+    const byName = Object.fromEntries(
+      JSON.parse(request.prompt).vaultEvidence.map((item: { name: string; text: string }) => [
+        item.name,
+        item.text,
+      ]),
+    );
+    expect(byName["license.txt"]).not.toContain("3I6634721");
+    expect(byName["license.txt"]).not.toContain("123 Main St");
+    expect(byName["lease.txt"]).toContain("lease expired in March 2024");
+    expect(byName["lease.txt"]).toContain("deed is on file");
+  });
+  it("drops an address that contradicts the applicant's saved city", () => {
+    const request = buildProposalPrompt(
+      { location: "Davenport, IA" },
+      [
+        {
+          name: "ein.txt",
+          text: "The address on this letter is Muscatine, IA. We build software for local shops.",
+        },
+      ],
+      {},
+    );
+    const text = JSON.parse(request.prompt).vaultEvidence[0].text;
+    expect(text).not.toContain("Muscatine");
+    expect(text).toContain("build software");
+  });
+  it("keeps the applicant's own verified numbers and only removes identifiers", () => {
+    const request = buildProposalPrompt(
+      {},
+      [
+        {
+          name: "traction.txt",
+          text: "We verified demand with 40 signed pre-orders. Revenue reached $18,000 in 2025. EIN 433178750 belongs to the company.",
+        },
+      ],
+      {},
+    );
+    const evidence = JSON.parse(request.prompt).vaultEvidence[0].text;
+    expect(evidence).toContain("40 signed pre-orders");
+    expect(evidence).toContain("$18,000");
+    expect(evidence).not.toContain("433178750");
+  });
+  it("strips verification chatter and raw identifiers from the writer's evidence", () => {
+    const request = buildProposalPrompt(
+      { id: "user-1", email: "founder@example.com", project_name: "AutoGrant" },
+      [
+        {
+          name: "ein-letter.txt",
+          text: "EIN letter lists Muscatine. EIN 43-3178750 is on file. The applicant must correct this address.",
+        },
+        { name: "plan.txt", text: "We will serve 40 families in year one." },
+      ],
+      {},
+    );
+    const payload = JSON.parse(request.prompt);
+    expect(payload.vaultEvidence).toHaveLength(1);
+    expect(payload.vaultEvidence[0].text).toContain("serve 40 families");
+    expect(JSON.stringify(payload.vaultEvidence)).not.toContain("43-3178750");
+    expect(JSON.stringify(payload.vaultEvidence)).not.toContain("must correct");
+    expect(payload.activeIntake).not.toHaveProperty("email");
+    expect(payload.activeIntake).not.toHaveProperty("id");
+    expect(payload.activeIntake.project_name).toBe("AutoGrant");
   });
   it("preserves active industry, lifecycle, set-asides and funding goal", () => {
     const request = buildProposalPrompt(
@@ -128,22 +298,24 @@ describe("Institutional synthesis rules", () => {
       ["doc-2", "Founder evidence."],
     ]);
   });
-  it("accepts precisely the four mandatory substantive sections", () => {
-    const text =
-      "## 1. Statement of Core Problem\nProblem\n## 2. Proposed Solution & Operational Architecture\nSolution\n## 3. Strategic Target Market Alignment\nMarket\n## 4. Capital Allocation & Funding Goal\nCapital";
+  it("accepts exactly the planned sections and rejects a changed or empty one", () => {
+    const text = proposalSections
+      .map((title, index) => `## ${index + 1}. ${title}\nBody ${index}`)
+      .join("\n");
     expect(validateProposalOutput(text)).toBe(text);
     expect(() =>
-      validateProposalOutput(text.replace("Strategic Target Market Alignment", "Impact")),
+      validateProposalOutput(text.replace("Organizational Capacity", "Impact")),
     ).toThrow();
-    expect(() => validateProposalOutput(text.replace("\nMarket\n", "\n\n"))).toThrow();
+    expect(() => validateProposalOutput(text.replace("\nBody 1\n", "\n\n"))).toThrow();
   });
-  it("enforces a 300-word cap on each generated section", () => {
+  it("enforces each planned word limit", () => {
     const body = (words: number) => Array(words).fill("evidence").join(" ");
-    const atLimit = `## 1. Statement of Core Problem\n${body(300)}\n## 2. Proposed Solution & Operational Architecture\nSolution\n## 3. Strategic Target Market Alignment\nMarket\n## 4. Capital Allocation & Funding Goal\nCapital`;
-    const overLimit = atLimit.replace(body(300), body(301));
+    const sections = [{ title: "Statement of Need", maxWords: 5 }];
+    const atLimit = `## 1. Statement of Need\n${body(5)}`;
+    const overLimit = `## 1. Statement of Need\n${body(6)}`;
 
-    expect(validateProposalOutput(atLimit)).toBe(atLimit);
-    expect(() => validateProposalOutput(overLimit)).toThrow("300-word limit");
+    expect(validateProposalOutput(atLimit, sections)).toBe(atLimit);
+    expect(() => validateProposalOutput(overLimit, sections)).toThrow("word limit");
   });
   it("enforces 300 words maximum in each executive summary input", () => {
     expect(
@@ -239,7 +411,10 @@ describe("Day 2 document engine", () => {
     const grant = JSON.parse(request.prompt).grant;
 
     expect(request.system).toContain("Use only the supplied grant summary, prerequisites");
-    expect(request.system).toContain("address each exact prompt and criterion");
+    expect(request.system).toContain("answer each exact prompt and criterion");
+    expect(request.system).toContain("PUBLISHED RUBRIC");
+    expect(request.system).toContain("Measurable outcomes (20% of the score)");
+    expect(JSON.parse(request.prompt).reviewCriteria[0].criterion).toBe("Measurable outcomes");
     expect(grant.summaryText).toContain("prototype validation");
     expect(grant.prerequisites).toEqual(["Iowa registration", "Functional prototype"]);
     expect(grant.requirements.formatting.pageLimit).toBe(5);

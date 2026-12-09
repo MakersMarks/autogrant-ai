@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,9 +10,11 @@ import {
 } from "@/lib/application-package";
 import {
   analyzeGrantRequirements,
+  checkDraftReadiness,
   draftDocumentStep,
   saveProposalDraft,
 } from "@/lib/ai/ai.functions";
+import type { DraftReadinessWarning } from "@/lib/drafting/readiness";
 import { loadQuizDisclosureNotes, loadQuizNotes } from "@/lib/quiz/storage";
 import {
   documentSpecs,
@@ -175,10 +177,46 @@ export function ProposalStudio({
   const [includeVaultEvidence, setIncludeVaultEvidence] = useState(false);
   const [packageBusy, setPackageBusy] = useState(false);
   const genStep = useServerFn(draftDocumentStep);
+  const readinessStep = useServerFn(checkDraftReadiness);
   const parseRequirements = useServerFn(analyzeGrantRequirements);
   const saveDraft = useServerFn(saveProposalDraft);
   const [dirty, setDirty] = useState(false);
+  /** Private audit of the applicant's inputs. Shown here, never written into a draft. */
+  const [preflight, setPreflight] = useState<{
+    ready: boolean;
+    warnings: DraftReadinessWarning[];
+    outline?: { source: "notice-headings" | "notice-prompts" | "default"; sections: string[] };
+  } | null>(null);
   const editedSections = useRef(new Set<string>());
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve()
+      .then(() =>
+        readinessStep({
+          data: {
+            title: grant.title,
+            funder: grant.funder,
+            amount: grant.amount,
+            eligibilityReason: grant.eligibilityReason,
+            grantId: grant.id,
+            summaryText: grant.summaryText ?? "",
+            prerequisites: grant.prerequisites ?? [],
+            ...(parsedBOM ? { requirements: parsedBOM } : {}),
+          },
+        }),
+      )
+      .then((result) => {
+        if (active) setPreflight(result);
+      })
+      .catch(() => {
+        // The check is advice, never a gate: a failed read must not stop drafting.
+        if (active) setPreflight(null);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one check per program and per extraction
+  }, [grant.id, parsedBOM]);
   const current = docs[type];
   const requiredDocuments = useMemo(
     () => requiredDocumentsFromNotice(parsedBOM, defaultDocumentType(grant)),
@@ -338,9 +376,7 @@ export function ProposalStudio({
       ...(loadQuizNotes().length ? { selfReportedFacts: loadQuizNotes() } : {}),
       // A record, a lien or a tax balance is sent, but the server drops it
       // unless this notice's own questions ask about that topic.
-      ...(loadQuizDisclosureNotes().length
-        ? { disclosureNotes: loadQuizDisclosureNotes() }
-        : {}),
+      ...(loadQuizDisclosureNotes().length ? { disclosureNotes: loadQuizDisclosureNotes() } : {}),
       ...(budgetInput && budgetCalculation?.valid
         ? { budgetJustificationText: buildBudgetJustification(budgetInput, budgetCalculation) }
         : {}),
@@ -855,6 +891,49 @@ export function ProposalStudio({
         {/* min-h-0 lets this pane shrink inside the max-height modal, so the
             Generate / Continue footer below it stays on screen and clickable. */}
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
+          {view === "documents" && preflight && (
+            <section className="rounded-xl border border-amber-600/40 bg-background p-4 space-y-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="text-sm font-bold">Before you draft</h4>
+                <span className="text-[11px] text-muted-foreground">
+                  Private to you · never included in the document
+                </span>
+              </div>
+              {preflight.outline && (
+                <p className="text-[11px] text-muted-foreground">
+                  {preflight.outline.source === "notice-headings"
+                    ? "Outline: the notice's required headings"
+                    : preflight.outline.source === "notice-prompts"
+                      ? "Outline: the notice's own questions"
+                      : "Outline: standard six-part proposal (the notice lists no headings)"}
+                  {" — "}
+                  {preflight.outline.sections.join(" · ")}
+                </p>
+              )}
+              {preflight.warnings.length > 0 && (
+                <ul className="space-y-1.5">
+                  {preflight.warnings.map((warning) => (
+                    <li key={warning.id} className="text-xs">
+                      <span
+                        className={
+                          warning.severity === "blocker"
+                            ? "font-semibold text-destructive"
+                            : "font-semibold text-amber-800"
+                        }
+                      >
+                        {warning.title}:
+                      </span>{" "}
+                      <span className="text-muted-foreground">{warning.detail}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Drafts are written in first person as your business, with bracketed placeholders
+                where a fact is still missing. Fix what you can here before you submit.
+              </p>
+            </section>
+          )}
           <div className={view === "budget" ? "" : "hidden"}>
             <BudgetBuilder
               onAskMissingDetails={onAskMissingDetails}
