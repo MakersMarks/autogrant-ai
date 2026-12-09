@@ -121,6 +121,23 @@ describe("Proposal studio document selection", () => {
     serverFns.saveProposalDraft.mockResolvedValue({ applicationId: "app-1" });
   });
 
+  it("sends the facts typed in the studio to the writer", async () => {
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.change(screen.getByLabelText("Facts and proof to use in this draft"), {
+      target: { value: "$18,400 equipment quote from Iowa Machinery, valid to March 2027" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+
+    await waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalled());
+    const input = serverFns.draftDocumentStep.mock.calls.at(-1)?.[0] as {
+      data: { selfReportedFacts?: string[] };
+    };
+    expect(input.data.selfReportedFacts).toContain(
+      "$18,400 equipment quote from Iowa Machinery, valid to March 2027",
+    );
+  });
+
   it("turns the notice into the required document set without asking the applicant to choose", async () => {
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 
