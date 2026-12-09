@@ -33,6 +33,27 @@ const budget = (overrides: Partial<BudgetInput> = {}): BudgetInput => ({
   ...overrides,
 });
 
+describe("budget justification basis", () => {
+  it("cites the store, link and read date when a unit price came from a page", () => {
+    const input = budget();
+    input.equipment[0] = {
+      ...input.equipment[0]!,
+      priceSource:
+        "minervabeauty.com, “Hydraulic Styling Chair”, https://www.minervabeauty.com/chair, price read December 9, 2026",
+    };
+    const justification = buildBudgetJustification(input, calculateBudget(input));
+    expect(justification).toContain(
+      "Basis: minervabeauty.com, “Hydraulic Styling Chair”, https://www.minervabeauty.com/chair, price read December 9, 2026.",
+    );
+  });
+
+  it("adds no basis line when the price was typed by hand", () => {
+    const input = budget();
+    const justification = buildBudgetJustification(input, calculateBudget(input));
+    expect(justification).not.toContain("Basis:");
+  });
+});
+
 describe("budget calculations", () => {
   it("calculates equipment and institutional totals, grant request, and match", () => {
     const result = calculateBudget(budget());

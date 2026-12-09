@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { readProductPrice } from "@/lib/ai/ai.functions";
+import type { ProductPageReading } from "@/lib/grants/product-page";
 import type { VaultDocument } from "@/lib/vault";
 import {
   buildBudgetJustification,
@@ -20,6 +23,8 @@ type EquipmentDraft = {
   tax: string;
   purpose: string;
   milestone: string;
+  priceLink: string;
+  priceSource: string;
 };
 type InstitutionalDraft = {
   category: string;
@@ -46,6 +51,8 @@ const newEquipment = (): EquipmentDraft => ({
   tax: "",
   purpose: "",
   milestone: "",
+  priceLink: "",
+  priceSource: "",
 });
 const newInstitutional = (): InstitutionalDraft => ({
   category: "",
@@ -98,6 +105,7 @@ export function BudgetBuilder({
         tax: numberValue(item.tax),
         purpose: item.purpose,
         milestone: item.milestone,
+        ...(item.priceSource.trim() ? { priceSource: item.priceSource.trim() } : {}),
       })),
       institutional: institutional.map((item): InstitutionalBudgetItem => ({
         category: item.category,
@@ -137,6 +145,52 @@ export function BudgetBuilder({
     setInstitutional((items) =>
       items.map((item, row) => (row === index ? { ...item, ...patch } : item)),
     );
+  };
+  const readPrice = useServerFn(readProductPrice);
+  const [priceBusy, setPriceBusy] = useState<number | null>(null);
+  const [priceResults, setPriceResults] = useState<Record<number, ProductPageReading>>({});
+  /** Read the linked product page and show its prices for the founder to pick. */
+  const checkPrice = async (index: number) => {
+    const url = equipment[index]?.priceLink.trim() ?? "";
+    if (!url) {
+      toast.error("Paste the product page link first.");
+      return;
+    }
+    setPriceBusy(index);
+    try {
+      const reading = await readPrice({ data: { url } });
+      setPriceResults((current) => ({ ...current, [index]: reading }));
+      toast.success(
+        `Read ${reading.prices.length} price${reading.prices.length === 1 ? "" : "s"} from ${reading.store}. Pick the one you will use.`,
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "That product page could not be read.",
+      );
+    } finally {
+      setPriceBusy(null);
+    }
+  };
+  /** Use a price the page printed, and keep the store, link and read date as the basis. */
+  const usePrice = (index: number, price: string) => {
+    const reading = priceResults[index];
+    if (!reading) return;
+    const readOn = new Date().toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+    updateEquipment(index, {
+      unitCost: price.replace(/[$,]/gu, ""),
+      ...(equipment[index]?.vendor.trim() ? {} : { vendor: reading.store }),
+      priceSource: `${reading.store}${reading.title ? `, “${reading.title.slice(0, 120)}”` : ""}, ${reading.url}, price read ${readOn}`,
+    });
+    setPriceResults((current) => {
+      const next = { ...current };
+      delete next[index];
+      return next;
+    });
+    toast.success("Unit cost and basis set from the page you linked.");
   };
   const copyJustification = async () => {
     try {
@@ -305,10 +359,8 @@ export function BudgetBuilder({
               </button>
             </div>
             {equipment.map((item, index) => (
-              <div
-                key={index}
-                className="grid gap-3 md:grid-cols-4 items-end border-t border-slate-600 pt-3"
-              >
+              <div key={index} className="border-t border-slate-600 pt-3 space-y-2">
+                <div className="grid gap-3 md:grid-cols-4 items-end">
                 <TextField
                   label="Vendor"
                   value={item.vendor}
@@ -359,6 +411,54 @@ export function BudgetBuilder({
                 >
                   Remove
                 </button>
+                </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="min-w-[16rem] flex-1 space-y-1 text-xs">
+                    <span className="block font-medium">Product link (optional)</span>
+                    <input
+                      aria-label={`Product link for equipment item ${index + 1}`}
+                      type="url"
+                      value={item.priceLink}
+                      onChange={(event) =>
+                        updateEquipment(index, { priceLink: event.target.value })
+                      }
+                      maxLength={2048}
+                      placeholder="https://store.example/product"
+                      className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={priceBusy === index || !item.priceLink.trim()}
+                    onClick={() => void checkPrice(index)}
+                    className="rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40"
+                  >
+                    {priceBusy === index ? "Reading…" : "Read price from link"}
+                  </button>
+                  {item.priceSource && (
+                    <p className="basis-full text-[11px] text-emerald-300">
+                      Basis: {item.priceSource}
+                    </p>
+                  )}
+                  {priceResults[index] && (
+                    <div className="flex basis-full flex-wrap items-center gap-2">
+                      <span className="text-[11px] text-muted-foreground">
+                        {priceResults[index]?.title || priceResults[index]?.store} · pick the price
+                        you will use:
+                      </span>
+                      {(priceResults[index]?.prices ?? []).map((price) => (
+                        <button
+                          key={price}
+                          type="button"
+                          onClick={() => usePrice(index, price)}
+                          className="rounded border border-emerald-700 px-2 py-1 text-[11px] text-emerald-200"
+                        >
+                          {price}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             ))}
             {equipment.length === 0 && (

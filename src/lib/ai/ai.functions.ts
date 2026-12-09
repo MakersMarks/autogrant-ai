@@ -69,6 +69,7 @@ import {
   type ReadCoverage,
 } from "@/lib/grants/document-text";
 import {
+  assertPublicHttpsUrl,
   grantsGovOpportunityIdFromUrl,
   MAX_TOTAL_SOURCE_CHARACTERS,
   readGrantDocumentFromUpload,
@@ -78,6 +79,7 @@ import {
 } from "./grant-source.server";
 import { evaluateProposalRedTeam, type RedTeamBudget } from "./red-team";
 import { proposalStatusBlockers } from "@/lib/autopilot";
+import { readProductPage } from "@/lib/grants/product-page";
 import {
   carrySavedSummary,
   grantRequirementBOMSchema,
@@ -350,6 +352,61 @@ async function fetchGrantPage(value: string) {
     notes: source.notes,
   };
 }
+
+const productPriceSchema = z.object({ url: z.string().trim().url().max(2048) });
+
+/**
+ * Read the money amounts a public product page prints, so a budget line can
+ * cite a price that exists on the web. It never searches for a cheaper store
+ * and never guesses: a store that blocks automated reads returns an error, and
+ * the founder types the price she sees. The read date is added by the studio.
+ */
+export const readProductPrice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => productPriceSchema.parse(input))
+  .handler(async ({ data }) => {
+    const url = assertPublicHttpsUrl(data.url).toString();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
+    try {
+      const response = await fetch(url, {
+        redirect: "follow",
+        signal: controller.signal,
+        headers: {
+          "user-agent":
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
+          accept: "text/html,application/xhtml+xml",
+          "accept-language": "en-US,en;q=0.9",
+        },
+      });
+      if (!response.ok)
+        throw new Error(
+          `That page answered ${response.status}. Open it in your browser and type the price you see.`,
+        );
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!/text\/html|application\/xhtml/iu.test(contentType))
+        throw new Error(
+          "That link is not an HTML product page. Open it in your browser and type the price you see.",
+        );
+      const html = (await response.text()).slice(0, 2_000_000);
+      const reading = readProductPage(url, html);
+      if (reading.blocked)
+        throw new Error(
+          `${reading.store || "That store"} blocks automated reads. Open the page, then type the price and the store name on the line.`,
+        );
+      if (!reading.prices.length)
+        throw new Error(
+          "No price was found on that page. Open it in your browser and type the price you see.",
+        );
+      return reading;
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError")
+        throw new Error("That page took too long to answer. Open it in your browser and type the price.");
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  });
 
 /**
  * Hand every document to the extractor within one shared character budget.

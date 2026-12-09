@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import {
+  pageTitleFromHtml,
+  pricesFromHtml,
+  readProductPage,
+  storeLabelFromUrl,
+} from "@/lib/grants/product-page";
+
+describe("product page reading", () => {
+  it("names the store from the link", () => {
+    expect(storeLabelFromUrl("https://www.minervabeauty.com/styling-chair")).toBe(
+      "minervabeauty.com",
+    );
+  });
+
+  it("reads the page title, with the social title first", () => {
+    expect(
+      pageTitleFromHtml(
+        '<meta property="og:title" content="Hydraulic Styling Chair" /><title>Shop</title>',
+      ),
+    ).toBe("Hydraulic Styling Chair");
+    expect(pageTitleFromHtml("<title>Hood Dryer &amp; Stand</title>")).toBe("Hood Dryer & Stand");
+    expect(pageTitleFromHtml("<h1><span>Salon</span> Chair</h1>")).toBe("Salon Chair");
+  });
+
+  it("reads the product price the page publishes, not stray money amounts", () => {
+    expect(
+      pricesFromHtml(
+        '<meta property="product:price:amount" content="469" />' +
+          '<p>$9.99 shipping</p><span>$20 off</span><script>var fee = 50;</script>',
+      ),
+    ).toEqual(["$469"]);
+  });
+
+  it("reads offer prices from the product data block, once each", () => {
+    expect(
+      pricesFromHtml(
+        '<script type="application/ld+json">{"@type":"Product","offers":{"@type":"Offer","price":"289.00"}}</script>' +
+          '<script type="application/ld+json">{"offers":[{"price":289.00},{"price":"1,150.00"}]}</script>',
+      ),
+    ).toEqual(["$289", "$1,150"]);
+  });
+
+  it("reads an item price element", () => {
+    expect(pricesFromHtml('<span itemprop="price" content="129.50">$129.50</span>')).toEqual([
+      "$129.50",
+    ]);
+  });
+
+  it("returns no price for a page that publishes none", () => {
+    expect(pricesFromHtml("<title>Blow Dryers</title><p>$100 $200 $500</p>")).toEqual([]);
+  });
+
+  it("reports a block page instead of prices", () => {
+    const reading = readProductPage(
+      "https://www.amazon.com/s?k=blow+dryer",
+      "<title>Sorry! Something went wrong!</title><p>$49.99</p>",
+    );
+    expect(reading.blocked).toBe(true);
+    expect(reading.prices).toEqual([]);
+    expect(reading.store).toBe("amazon.com");
+  });
+
+  it("reads a real page as not blocked, with its store and prices", () => {
+    const reading = readProductPage(
+      "https://www.minervabeauty.com/chair",
+      '<title>Hydraulic Styling Chair</title><meta property="product:price:amount" content="289.00" />',
+    );
+    expect(reading.blocked).toBe(false);
+    expect(reading.title).toBe("Hydraulic Styling Chair");
+    expect(reading.prices).toEqual(["$289"]);
+  });
+
+  it("does not treat a cookie banner as a bot wall", () => {
+    const reading = readProductPage(
+      "https://www.minervabeauty.com/chair",
+      '<title>Salon Chair</title><div>Enable cookies to continue</div><meta property="product:price:amount" content="289" />',
+    );
+    expect(reading.blocked).toBe(false);
+    expect(reading.prices).toEqual(["$289"]);
+  });
+});

@@ -6,6 +6,8 @@ export type EquipmentBudgetItem = {
   tax: number;
   purpose?: string;
   milestone?: string;
+  /** Where the unit price came from: store, link and the date it was read. */
+  priceSource?: string;
 };
 
 export type InstitutionalBudgetItem = {
@@ -210,7 +212,7 @@ export function buildBudgetJustification(
         `Equipment — ${formatMoney(calculation.equipmentTotal)}`,
         ...equipment.map(
           (item) =>
-            `${item.vendor}: ${item.quantity} unit(s) at ${formatMoney(item.unitCost)} each, plus ${formatMoney(item.freight)} freight and ${formatMoney(item.tax)} tax; line total ${formatMoney(item.total)}. Purpose: ${withoutFinalPeriod(item.purpose)}. Milestone: ${withoutFinalPeriod(item.milestone)}.`,
+            `${item.vendor}: ${item.quantity} unit(s) at ${formatMoney(item.unitCost)} each, plus ${formatMoney(item.freight)} freight and ${formatMoney(item.tax)} tax; line total ${formatMoney(item.total)}. Purpose: ${withoutFinalPeriod(item.purpose)}. Milestone: ${withoutFinalPeriod(item.milestone)}.${item.priceSource ? ` Basis: ${withoutFinalPeriod(item.priceSource)}.` : ""}`,
         ),
       ].join("\n\n"),
     );
