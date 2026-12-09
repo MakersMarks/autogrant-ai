@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-08T18:04:59.392Z",
+  "syncedAt": "2026-12-09T11:01:14.669Z",
   "sources": {
     "co-denver-business-impact-opportunity": {
       "funder": "Denver Economic Development & Opportunity",
@@ -62,7 +62,7 @@
           "source_solicitation_url": "https://denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Economic-Development-Opportunity/Business-Support/Fund-and-Finance-Your-Business/Business-Impact-Opportunity-Fund-RD-4",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Business Impact Opportunity Fund - City and County of Denver deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $15,000. This program serves Denver, CO. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Business Impact Opportunity Fund - City and County of Denver deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards up to $15,000. This program serves Denver, CO. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Denver, CO",
             "No closing date printed; confirm the current cycle",
@@ -70,8 +70,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "co-denver-business-impact-opportunity:https://denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Economic-Development-Opportunity/Business-Support/Fund-and-Finance-Your-Business/Business-Impact-Opportunity-Fund-RD-4",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -137,7 +137,7 @@
           "source_solicitation_url": "https://baltimoredevelopment.com/business-support/property-improvement-grants/facade-improvement-grant-fig",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Façade Improvement Grant (FIG) - Baltimore Development Corporation deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Baltimore, MD. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Façade Improvement Grant (FIG) - Baltimore Development Corporation deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards up to $50,000. This program serves Baltimore, MD. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Baltimore, MD",
             "No closing date printed; confirm the current cycle",
@@ -145,8 +145,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "md-baltimore-facade-improvement:https://baltimoredevelopment.com/business-support/property-improvement-grants/facade-improvement-grant-fig",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -287,7 +287,7 @@
           "source_solicitation_url": "https://unitedforscmi.org/battle-creek-kalamazoo/kalamazoo-micro-enterprise-grants/",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Kalamazoo Micro-Enterprise Grants - United Way of South Central Michigan deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; no award amount printed on the page. This program serves Kalamazoo, MI. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Kalamazoo Micro-Enterprise Grants - United Way of South Central Michigan deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; no award amount printed on the page. This program serves Kalamazoo, MI. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Kalamazoo, MI",
             "No closing date printed; confirm the current cycle",
@@ -295,8 +295,8 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "mi-kalamazoo-micro-enterprise:https://unitedforscmi.org/battle-creek-kalamazoo/kalamazoo-micro-enterprise-grants/",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -362,7 +362,7 @@
           "source_solicitation_url": "https://www.minneapolismn.gov/business-services/business-assistance/financing-developers/great-streets/facade-improvement-matching-grant",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Great Streets-area business owners can apply for matching grants to improve the front of their buildings. deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; no award amount printed on the page. This program serves Minneapolis, MN. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Great Streets-area business owners can apply for matching grants to improve the front of their buildings. deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; no award amount printed on the page. This program serves Minneapolis, MN. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Minneapolis, MN",
             "No closing date printed; confirm the current cycle",
@@ -370,8 +370,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "mn-minneapolis-facade-improvement:https://www.minneapolismn.gov/business-services/business-assistance/financing-developers/great-streets/facade-improvement-matching-grant",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -437,7 +437,7 @@
           "source_solicitation_url": "https://wilmingtondowntown.com/business/apply-for-fig-program",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Apply for the Facade Improvement Grant (FIG) Program &#8211; Wilmington Downtown, iNC deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $2,500. This program serves Wilmington, NC. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Apply for the Facade Improvement Grant (FIG) Program &#8211; Wilmington Downtown, iNC deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards up to $2,500. This program serves Wilmington, NC. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Wilmington, NC",
             "No closing date printed; confirm the current cycle",
@@ -445,8 +445,8 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "nc-wilmington-facade-improvement:https://wilmingtondowntown.com/business/apply-for-fig-program",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -512,7 +512,7 @@
           "source_solicitation_url": "https://makeitincleveland.org/incentives/steelyard-tif-grant-placemaking-and-small-business-grant",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Steelyard TIF Grant - Placemaking & Small Business Grant / City of Cleveland Economic Development deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards of $5,000 to $10,000. This program serves Cleveland, OH. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Steelyard TIF Grant - Placemaking & Small Business Grant / City of Cleveland Economic Development deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards of $5,000 to $10,000. This program serves Cleveland, OH. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Cleveland, OH",
             "No closing date printed; confirm the current cycle",
@@ -520,8 +520,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "oh-cleveland-steelyard-tif:https://makeitincleveland.org/incentives/steelyard-tif-grant-placemaking-and-small-business-grant",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "closed"
         }
       ]
@@ -587,7 +587,7 @@
           "source_solicitation_url": "https://www.phila.gov/programs/the-catalyst-fund",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: The Catalyst Fund | Programs and initiatives | City of Philadelphia deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Philadelphia, PA. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: The Catalyst Fund | Programs and initiatives | City of Philadelphia deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards up to $50,000. This program serves Philadelphia, PA. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Philadelphia, PA",
             "No closing date printed; confirm the current cycle",
@@ -595,8 +595,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "pa-philadelphia-catalyst-fund:https://www.phila.gov/programs/the-catalyst-fund",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -662,7 +662,7 @@
           "source_solicitation_url": "https://www.greenvillesc.gov/2793/OpportUnity-Community-Development-Grant",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: OpportUnity Community Development Grant | Greenville, SC - Official Website deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; no award amount printed on the page. This program serves Greenville, SC. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: OpportUnity Community Development Grant | Greenville, SC - Official Website deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; no award amount printed on the page. This program serves Greenville, SC. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Greenville, SC",
             "No closing date printed; confirm the current cycle",
@@ -670,8 +670,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "sc-greenville-opportunity:https://www.greenvillesc.gov/2793/OpportUnity-Community-Development-Grant",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -737,7 +737,7 @@
           "source_solicitation_url": "https://www.greenvillecityedc.org/local-roots-grant-program",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Local Roots Grant Program | Greenville Economic Development, SC - Official Website deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; no award amount printed on the page. This program serves Greenville, SC. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Local Roots Grant Program | Greenville Economic Development, SC - Official Website deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; no award amount printed on the page. This program serves Greenville, SC. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Greenville, SC",
             "No closing date printed; confirm the current cycle",
@@ -745,8 +745,8 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "sc-greenville-local-roots:https://www.greenvillecityedc.org/local-roots-grant-program",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -812,7 +812,7 @@
           "source_solicitation_url": "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: The Charter Revision Committee has been tasked with the legislative work responsive to the Tennessee Supreme Court's ruling on metropolitan councils. deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Nashville, TN. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: The Charter Revision Committee has been tasked with the legislative work responsive to the Tennessee Supreme Court's ruling on metropolitan councils. deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards up to $50,000. This program serves Nashville, TN. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Nashville, TN",
             "No closing date printed; confirm the current cycle",
@@ -820,8 +820,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "tn-nashville-business-incentives:https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "closed"
         }
       ]
@@ -887,7 +887,7 @@
           "source_solicitation_url": "https://www.downtownjctn.com/micro-grant",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Micro-Grant Opportunity | Support Downtown Growth &mdash; Apply Today &mdash; Downtown Johnson City deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards of $1,500 to $4,000. This program serves Johnson City, TN. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Micro-Grant Opportunity | Support Downtown Growth &mdash; Apply Today &mdash; Downtown Johnson City deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards of $1,500 to $4,000. This program serves Johnson City, TN. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Johnson City, TN",
             "No closing date printed; confirm the current cycle",
@@ -895,8 +895,8 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "tn-johnson-city-downtown-micro-grant:https://www.downtownjctn.com/micro-grant",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -962,7 +962,7 @@
           "source_solicitation_url": "https://www.nnva.gov/628/Facade-Improvement-Grant-Program",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Fa&#231;ade Improvement Grant Program | Newport News, VA - Official Website deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $20,000. This program serves Newport News, VA. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Fa&#231;ade Improvement Grant Program | Newport News, VA - Official Website deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards up to $20,000. This program serves Newport News, VA. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Newport News, VA",
             "No closing date printed; confirm the current cycle",
@@ -970,8 +970,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "va-newport-news-facade-improvement:https://www.nnva.gov/628/Facade-Improvement-Grant-Program",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -1037,7 +1037,7 @@
           "source_solicitation_url": "https://www.seattle.gov/economic-development/grants-and-funding/back-to-business/storefront-security-fund",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Storefront Security Fund - Economic Development | seattle.gov deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $10,000. This program serves Seattle, WA. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Storefront Security Fund - Economic Development | seattle.gov deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards up to $10,000. This program serves Seattle, WA. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Seattle, WA",
             "No closing date printed; confirm the current cycle",
@@ -1045,8 +1045,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "wa-seattle-storefront-security:https://www.seattle.gov/economic-development/grants-and-funding/back-to-business/storefront-security-fund",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -1112,7 +1112,7 @@
           "source_solicitation_url": "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Facade Improvement Grant Program | Economic Development | City of Madison, WI deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $50,000. This program serves Madison, WI. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Facade Improvement Grant Program | Economic Development | City of Madison, WI deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards up to $50,000. This program serves Madison, WI. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Madison, WI",
             "No closing date printed; confirm the current cycle",
@@ -1120,8 +1120,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "wi-madison-facade-improvement:https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "open"
         }
       ]
@@ -1187,7 +1187,7 @@
           "source_solicitation_url": "https://choosepage.com/facade",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Choose Page &#8211; Official City of Page Economic Development Department deadline and amount read from the funder's page on 2026-12-08 — closes 2027-03-01; awards up to $15,000. This program serves Page, AZ. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Choose Page &#8211; Official City of Page Economic Development Department deadline and amount read from the funder's page on 2026-12-09 — closes 2027-03-01; awards up to $15,000. This program serves Page, AZ. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Page, AZ",
             "Page printed 2027-03-01; confirm it is still open",
@@ -1195,8 +1195,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "az-page-facade-improvement:https://choosepage.com/facade",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "open"
         }
       ]
@@ -1262,7 +1262,7 @@
           "source_solicitation_url": "https://conwayarkansas.org/conway-downtown-revitalization-grant-application",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Conway Downtown Revitalization Grant Application - Conway, Arkansas deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards of $1,500 to $7,500. This program serves Conway, AR. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Conway Downtown Revitalization Grant Application - Conway, Arkansas deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards of $1,500 to $7,500. This program serves Conway, AR. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Conway, AR",
             "No closing date printed; confirm the current cycle",
@@ -1270,8 +1270,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "ar-conway-downtown-revitalization:https://conwayarkansas.org/conway-downtown-revitalization-grant-application",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -1337,7 +1337,7 @@
           "source_solicitation_url": "https://www.missionviejo.gov/news/mission-viejo-thrives-grant-program",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Mission Viejo Thrives Grant Program provides up to $3.5K per business | City of Mission Viejo deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $3,500. This program serves Mission Viejo, CA. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Mission Viejo Thrives Grant Program provides up to $3.5K per business | City of Mission Viejo deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards up to $3,500. This program serves Mission Viejo, CA. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Mission Viejo, CA",
             "No closing date printed; confirm the current cycle",
@@ -1345,8 +1345,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "ca-mission-viejo-thrives:https://www.missionviejo.gov/news/mission-viejo-thrives-grant-program",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
@@ -1412,7 +1412,7 @@
           "source_solicitation_url": "https://www.lakeworthbeachcra.org/resources/commercial_grant_applications.php",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: T he Lake Worth Beach Community Redevelopment Agency offers multiple grant programs which are meant to provide commercial property owners the opportunity to obtain assistance associated with the costs of doing enhancement and developing their properties within the CRA District. Specific details related to each grant program are set forth below. deadline and amount read from the funder's page on 2026-12-08 — closes 2027-05-28; awards up to $55,000. This program serves Lake Worth Beach, FL. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: T he Lake Worth Beach Community Redevelopment Agency offers multiple grant programs which are meant to provide commercial property owners the opportunity to obtain assistance associated with the costs of doing enhancement and developing their properties within the CRA District. Specific details related to each grant program are set forth below. deadline and amount read from the funder's page on 2026-12-09 — closes 2027-05-28; awards up to $55,000. This program serves Lake Worth Beach, FL. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Lake Worth Beach, FL",
             "Page printed 2027-05-28; confirm it is still open",
@@ -1420,8 +1420,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "fl-lake-worth-beach-commercial-facade:https://www.lakeworthbeachcra.org/resources/commercial_grant_applications.php",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "open"
         }
       ]
@@ -1487,7 +1487,7 @@
           "source_solicitation_url": "https://fortthomasky.org/2026/12/01/2027-grow-grant-application-now-available",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: 2027 Grow Grant Application Now Available - City of Fort Thomas Skip to content deadline and amount read from the funder's page on 2026-12-08 — closes 2027-01-29; awards up to $20,000. This program serves Fort Thomas, KY. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: 2027 Grow Grant Application Now Available - City of Fort Thomas Skip to content deadline and amount read from the funder's page on 2026-12-09 — closes 2027-01-29; awards up to $20,000. This program serves Fort Thomas, KY. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Fort Thomas, KY",
             "Page printed 2027-01-29; confirm it is still open",
@@ -1495,8 +1495,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "ky-fort-thomas-grow-grant:https://fortthomasky.org/2026/12/01/2027-grow-grant-application-now-available",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "open"
         }
       ]
@@ -1562,7 +1562,7 @@
           "source_solicitation_url": "https://columbiaedc.com/grow-here/microenterprise",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: CEDC is excited to announce the Microenterprise Grant for 2026! deadline and amount read from the funder's page on 2026-12-08 — closes 2026-12-15; awards up to $20,000. This program serves Columbia County, NY. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: CEDC is excited to announce the Microenterprise Grant for 2026! deadline and amount read from the funder's page on 2026-12-09 — closes 2026-12-15; awards up to $20,000. This program serves Columbia County, NY. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Columbia County, NY",
             "Page printed 2026-12-15; confirm it is still open",
@@ -1570,8 +1570,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "ny-columbia-county-microenterprise:https://columbiaedc.com/grow-here/microenterprise",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "open"
         }
       ]
@@ -1637,7 +1637,7 @@
           "source_solicitation_url": "https://brownsvillecic.com/community-development/biglift",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: BIG LIFT Citywide Storefront Improvement Grant Program - BCIC deadline and amount read from the funder's page on 2026-12-08 — closes 2027-01-15; awards up to $30,000. This program serves Brownsville, TX. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: BIG LIFT Citywide Storefront Improvement Grant Program - BCIC deadline and amount read from the funder's page on 2026-12-09 — closes 2027-01-15; awards up to $30,000. This program serves Brownsville, TX. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Brownsville, TX",
             "Page printed 2027-01-15; confirm it is still open",
@@ -1645,8 +1645,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "tx-brownsville-biglift:https://brownsvillecic.com/community-development/biglift",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "open"
         }
       ]
@@ -1712,7 +1712,7 @@
           "source_solicitation_url": "https://www.woodstockroute47project.org/business-relief-fund",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Live page checked 2026-12-08: Six local businesses have been awarded a combined $27,340 through the first cycle of Woodstock's Route 47 Business Relief Fund. deadline and amount read from the funder's page on 2026-12-08 — no closing date printed on the page; awards up to $5,000. This program serves Woodstock, IL. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2026-12-09: Six local businesses have been awarded a combined $27,340 through the first cycle of Woodstock's Route 47 Business Relief Fund. deadline and amount read from the funder's page on 2026-12-09 — no closing date printed on the page; awards up to $5,000. This program serves Woodstock, IL. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Woodstock, IL",
             "No closing date printed; confirm the current cycle",
@@ -1720,8 +1720,8 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "il-woodstock-route47-business-relief:https://www.woodstockroute47project.org/business-relief-fund",
-          "last_synced_at": "2026-12-08T18:04:59.392Z",
-          "updated_at": "2026-12-08T18:04:59.392Z",
+          "last_synced_at": "2026-12-09T11:01:14.669Z",
+          "updated_at": "2026-12-09T11:01:14.669Z",
           "status": "unknown"
         }
       ]
