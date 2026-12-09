@@ -12,6 +12,12 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 
 import appCss from "../styles.css?url";
+
+// Visitor tracker. Only this address changes when the Marketing AI app has a
+// permanent public address; the key below identifies this site and must not be
+// edited. It loads once per visit in the HTML shell, so every route is covered.
+const TRACKER_ADDRESS = "APP-ADDRESS";
+const TRACKER_KEY = "sk_6c5a2a304b9f3c27e4291857174e6eba";
 import { describeLoadError } from "../lib/error-page";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -113,6 +119,7 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
+        <script async src={`${TRACKER_ADDRESS}/track.js`} data-key={TRACKER_KEY} />
       </head>
       <body>
         {children}
