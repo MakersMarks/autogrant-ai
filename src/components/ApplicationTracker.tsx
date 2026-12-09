@@ -60,8 +60,16 @@ type StatusDetails = {
   externalSubmissionConfirmed?: boolean;
 };
 
+/** The saved read of a grant: its published criteria and the notice text. */
+type GrantDetails = {
+  criteria: { criterion: string; weightPercent?: number | undefined }[];
+  text: string | null;
+};
+
 interface ApplicationTrackerProps {
   proposals: ProposalDraft[];
+  /** Reads the saved rubric and notice text for one grant, when available. */
+  readGrantDetails?: ((grantId: string) => Promise<GrantDetails>) | undefined;
   onStatusChange?: (
     id: string,
     newStatus: ProposalDraft["status"],
@@ -77,6 +85,7 @@ export const ApplicationTracker = ({
   onStatusChange,
   onDeleteProposal,
   savedScope,
+  readGrantDetails,
 }: ApplicationTrackerProps) => {
   const [selectedProposal, setSelectedProposal] = useState<ProposalDraft | null>(null);
   const [confirmSubmission, setConfirmSubmission] = useState(false);
@@ -93,6 +102,10 @@ export const ApplicationTracker = ({
   const [statusError, setStatusError] = useState("");
   const [plans, setPlans] = useState<Record<string, ApplicationPlan>>({});
   const [taskDraft, setTaskDraft] = useState("");
+  const [grantDetails, setGrantDetails] = useState<({ proposalId: string } & GrantDetails) | null>(
+    null,
+  );
+  const [detailsBusyId, setDetailsBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     const next: Record<string, ApplicationPlan> = {};
@@ -198,6 +211,26 @@ export const ApplicationTracker = ({
         : `task-${Date.now()}`;
     updateSelectedPlan(addTask(selectedPlan, taskDraft, id));
     setTaskDraft("");
+  };
+
+  const showGrantDetails = async (proposal: ProposalDraft) => {
+    if (!readGrantDetails) return;
+    if (grantDetails?.proposalId === proposal.id) {
+      setGrantDetails(null);
+      return;
+    }
+    setDetailsBusyId(proposal.id);
+    setStatusError("");
+    try {
+      const details = await readGrantDetails(proposal.grantId);
+      setGrantDetails({ proposalId: proposal.id, ...details });
+    } catch (error) {
+      setStatusError(
+        error instanceof Error ? error.message : "The saved grant read could not be loaded.",
+      );
+    } finally {
+      setDetailsBusyId(null);
+    }
   };
 
   const handleDelete = async (proposal: ProposalDraft) => {
@@ -319,6 +352,17 @@ export const ApplicationTracker = ({
                   )}
                 </button>
                 <div className="flex items-center gap-2 shrink-0">
+                  {readGrantDetails && (
+                    <button
+                      type="button"
+                      aria-label={`Read the full grant for ${proposal.grantTitle}`}
+                      disabled={detailsBusyId === proposal.id}
+                      onClick={() => void showGrantDetails(proposal)}
+                      className="px-2 py-1 text-xs rounded border border-slate-600 text-slate-200 hover:border-slate-400 disabled:opacity-50"
+                    >
+                      {detailsBusyId === proposal.id ? "Reading…" : "Read grant"}
+                    </button>
+                  )}
                   <span
                     className={`px-2 py-1 text-xs rounded uppercase font-medium ${statusBadgeClass(proposal.status)}`}
                   >
@@ -341,6 +385,65 @@ export const ApplicationTracker = ({
           })}
         </div>
       )}
+
+      {grantDetails &&
+        (() => {
+          const proposal = proposals.find((item) => item.id === grantDetails.proposalId);
+          if (!proposal) return null;
+          return (
+            <section className="mt-4 rounded-lg border border-slate-700 bg-slate-950 p-4 space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-sm font-bold text-blue-400">{proposal.grantTitle}</h3>
+                <button
+                  type="button"
+                  onClick={() => setGrantDetails(null)}
+                  className="text-xs text-slate-400 hover:text-slate-200"
+                >
+                  Hide
+                </button>
+              </div>
+              {!grantDetails.text && grantDetails.criteria.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  AutoGrant has not read this notice yet. Open the proposal studio and choose “Read
+                  the notice and show the rubric” so this button has the funder's own words to show.
+                </p>
+              ) : (
+                <>
+                  <div>
+                    <h4 className="text-xs font-semibold text-slate-200">
+                      What you're judged on ({grantDetails.criteria.length})
+                    </h4>
+                    {grantDetails.criteria.length ? (
+                      <ul className="mt-1 space-y-1">
+                        {grantDetails.criteria.map((item, index) => (
+                          <li key={`${index}-${item.criterion}`} className="text-xs text-slate-300">
+                            {item.criterion}
+                            {item.weightPercent === undefined ? "" : ` — ${item.weightPercent}%`}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-1 text-xs text-slate-400">
+                        The saved read found no published list of criteria for this grant.
+                      </p>
+                    )}
+                  </div>
+                  {grantDetails.text && (
+                    <details>
+                      <summary className="cursor-pointer text-xs font-semibold text-blue-300">
+                        Read the full grant text ({grantDetails.text.length.toLocaleString()}{" "}
+                        characters)
+                      </summary>
+                      <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded border border-slate-800 bg-slate-900 p-3 text-[11px] leading-relaxed text-slate-300">
+                        {grantDetails.text}
+                      </pre>
+                    </details>
+                  )}
+                </>
+              )}
+            </section>
+          );
+        })()}
 
       {selectedProposal && (
         <div className="mt-6 p-4 bg-slate-950 border border-slate-700 rounded-lg space-y-4">

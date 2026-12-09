@@ -81,6 +81,38 @@ describe("ApplicationTracker", () => {
     expect((screen.getByLabelText("Application deadline") as HTMLInputElement).value).toBe("");
   });
 
+  it("shows the saved criteria and the full notice from a draft row", async () => {
+    const readGrantDetails = vi.fn().mockResolvedValue({
+      criteria: [{ criterion: "Nature of the venture", weightPercent: 30 }],
+      text: "FULL NOTICE TEXT",
+    });
+    render(<ApplicationTracker proposals={[proposal]} readGrantDetails={readGrantDetails} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Read the full grant for Community Grant" }),
+    );
+
+    expect(await screen.findByText(/Nature of the venture/)).toBeTruthy();
+    expect(screen.getByText(/Read the full grant text/)).toBeTruthy();
+    expect(screen.getByText("FULL NOTICE TEXT")).toBeTruthy();
+    expect(readGrantDetails).toHaveBeenCalledWith("grant-1");
+  });
+
+  it("says when this grant has no saved read yet", async () => {
+    render(
+      <ApplicationTracker
+        proposals={[proposal]}
+        readGrantDetails={async () => ({ criteria: [], text: null })}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Read the full grant for Community Grant" }),
+    );
+
+    expect(await screen.findByText(/has not read this notice yet/)).toBeTruthy();
+  });
+
   it("leaves the page title to the workspace heading", () => {
     render(<ApplicationTracker proposals={[proposal]} />);
 

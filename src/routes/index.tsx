@@ -54,7 +54,13 @@ import { NextStepMode } from "@/components/autogrant/NextStepMode";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useServerFn } from "@tanstack/react-start";
 import type { Session } from "@supabase/supabase-js";
-import { calibrateVoice, saveIntake, updateApplicationStatus } from "@/lib/ai/ai.functions";
+import {
+  calibrateVoice,
+  loadGrantNoticeText,
+  loadGrantRequirements,
+  saveIntake,
+  updateApplicationStatus,
+} from "@/lib/ai/ai.functions";
 import { saveOnboardingProfile, stripUnsavedProfileDefaults } from "@/lib/onboarding-save";
 import { IntakeStudio } from "@/components/autogrant/IntakeStudio";
 import { DocumentViewer } from "@/components/autogrant/DocumentViewer";
@@ -339,6 +345,8 @@ function IndexComponent() {
   >("legal_tax");
   const [uploadSlotKey, setUploadSlotKey] = useState("");
   const persistIntake = useServerFn(saveIntake);
+  const loadSavedGrantRead = useServerFn(loadGrantRequirements);
+  const loadSavedNoticeText = useServerFn(loadGrantNoticeText);
   const calibrateProfileVoice = useServerFn(calibrateVoice);
   const persistApplicationStatus = useServerFn(updateApplicationStatus);
   const [copilotQuestion, setCopilotQuestion] = useState<
@@ -2113,6 +2121,19 @@ function IndexComponent() {
             <ApplicationTracker
               proposals={proposals}
               savedScope={userSession?.user.id}
+              readGrantDetails={async (grantId) => {
+                const [saved, notice] = await Promise.all([
+                  loadSavedGrantRead({ data: { grantId } }),
+                  loadSavedNoticeText({ data: { grantId } }),
+                ]);
+                return {
+                  criteria: (saved?.rubricCriteria ?? []).map((item) => ({
+                    criterion: item.criterion,
+                    weightPercent: item.weightPercent,
+                  })),
+                  text: notice?.text ?? null,
+                };
+              }}
               onStatusChange={async (id, status, details) => {
                 try {
                   await persistApplicationStatus({
