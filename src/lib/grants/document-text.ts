@@ -98,7 +98,12 @@ export function looksLikeHeading(value: string) {
   if (/^[A-Z0-9][A-Z0-9 &/,'’()\-–—:]{4,}$/u.test(line) && /[A-Z]{3}/u.test(line)) return true;
   // A numbered heading uses a short section number ("4.2", "10)"). A street
   // address or a year also starts with digits and is not a heading.
-  if (/^\d{1,2}(?:\.\d{1,3}){0,3}[.)]?\s+[A-Z]/u.test(line)) return true;
+  if (/^\d{1,2}(?:\.\d{1,3}){0,3}[.)]?\s+[A-Z]/u.test(line)) {
+    // A PDF hard-wraps a sentence that opens with a list number ("8. Goals and
+    // objectives are clearly defined, tied to the need ..."). A heading names
+    // its section in eight words or fewer.
+    return line.split(/\s+/u).filter(Boolean).length <= 8;
+  }
   if (/^(?:section|part|appendix|attachment|exhibit|schedule|chapter)\s+[A-Z0-9]/iu.test(line))
     return true;
   return false;

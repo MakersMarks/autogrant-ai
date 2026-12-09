@@ -887,10 +887,23 @@ export function extractSectionRequirements(
     const targetType: SectionDocument["documentType"] = best?.type ?? "project_narrative";
     const heading = rawSubject.slice(0, 200);
     // "No more than 12 pages" names no document; never invent a section for it.
+    // "Proposals must be no more than 20 pages" states a limit for the whole
+    // package. It names no section, so it must not invent one.
     if (
-      /^(?:document|documents|notice|application|proposal|form|attachment|appendix|page|pages)$/iu.test(
+      /^(?:documents?|notices?|applications?|proposals?|forms?|submissions?|packages?|attachments?|appendi(?:x|ces)|pages?)$/iu.test(
         heading,
       )
+    )
+      continue;
+    // A named attachment is a title ("CCC Milestone Plan"). A lowercase phrase
+    // from the middle of a sentence ("audits", "proposal alone") is not a
+    // section, so it must not become a heading the writer has to fill.
+    if (
+      !best &&
+      (!/^[A-Z0-9]/u.test(rawSubject) ||
+        rawSubject.split(/\s+/u).length > 8 ||
+        // "Rolling audits of the grant" is prose, not an attachment title.
+        /\b(?:of|in|on|at|from|to|by|with)\s+(?:the|a|an)\b/iu.test(rawSubject))
     )
       continue;
     const existing = documents.get(targetType) ?? {

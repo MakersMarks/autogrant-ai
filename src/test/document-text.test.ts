@@ -75,6 +75,21 @@ describe("splitDocumentSections", () => {
     expect(headings).toContain("1.0 PROGRAM DESCRIPTION");
   });
 
+  it("does not treat a wrapped numbered sentence as a heading", () => {
+    const sections = splitDocumentSections(
+      [
+        "SCORING CRITERIA",
+        "9. Work plan: Clearly articulates a well-thought-out approach to the",
+        "proposed activities and the timeline.",
+        "2.3.4 Project Narrative",
+        "Describe the work plan.",
+      ].join("\n"),
+    );
+    const headings = sections.map((section) => section.heading);
+    expect(headings.some((heading) => /Work plan: Clearly/u.test(heading))).toBe(false);
+    expect(headings).toContain("2.3.4 Project Narrative");
+  });
+
   it("does not treat a street address or a year as a numbered heading", () => {
     const sections = splitDocumentSections(
       [

@@ -318,6 +318,25 @@ A Project Management Plan must be provided as a separate PDF and must not exceed
   });
 });
 
+describe("limits that name no section", () => {
+  it("does not invent a section from a package-wide page limit", () => {
+    const report = extractSectionRequirements(
+      `PROJECT NARRATIVE\nDescribe the project.\n\nProposals must be no more than 20 pages, single-sided.\n`,
+    );
+    const headings = report.documents.flatMap((doc) => doc.requiredHeadings);
+    expect(headings.some((heading) => /^Proposals$/u.test(heading))).toBe(false);
+  });
+
+  it("does not turn a lowercase phrase from a sentence into a section", () => {
+    const report = extractSectionRequirements(
+      `PROJECT NARRATIVE\nDescribe the project.\n\nRolling audits of the grant must be no more than 5 pages.\n`,
+    );
+    const headings = report.documents.flatMap((doc) => doc.requiredHeadings);
+    expect(headings.some((heading) => /^audits$/u.test(heading))).toBe(false);
+    expect(headings.some((heading) => /Rolling audits/u.test(heading))).toBe(false);
+  });
+});
+
 describe("placeholder sections", () => {
   it("never invents a section for an unnamed page limit", () => {
     const report = extractSectionRequirements(
