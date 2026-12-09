@@ -127,22 +127,6 @@ export function FunderRubricPanel({
               From your saved read of this grant. Read the notice again if the funder changed it.
             </p>
           )}
-          {fromSavedRead && canRead && onRead && (
-            <button
-              type="button"
-              onClick={onRead}
-              disabled={readBusy}
-              className="rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold disabled:opacity-40"
-            >
-              {readBusy ? "Reading the notice…" : "Read the notice again"}
-            </button>
-          )}
-          {periodMonths ? (
-            <p className="text-[11px] text-muted-foreground">
-              Period of performance: {periodMonths} months. Plan the work from the award date
-              through that window.
-            </p>
-          ) : null}
           {sourceUrl && (
             <a
               className="text-[11px] text-primary underline"
@@ -179,6 +163,28 @@ export function FunderRubricPanel({
           )}
         </>
       )}
+
+      {read && periodMonths ? (
+        <p className="text-[11px] text-muted-foreground">
+          Period of performance: {periodMonths} months. Plan the work from the award date through
+          that window.
+        </p>
+      ) : null}
+      {read && fromSavedRead && canRead && onRead ? (
+        <button
+          type="button"
+          onClick={onRead}
+          disabled={readBusy}
+          className="rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold disabled:opacity-40"
+        >
+          {readBusy ? "Reading the notice…" : "Read the notice again"}
+        </button>
+      ) : null}
+      {read && readError ? (
+        <p role="alert" className="text-xs text-destructive">
+          {readError}
+        </p>
+      ) : null}
 
       {summary && (
         <details className="pt-1">

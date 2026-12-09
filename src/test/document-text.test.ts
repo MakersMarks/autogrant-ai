@@ -59,6 +59,36 @@ describe("splitDocumentSections", () => {
       expect(notice.slice(section.start, section.end).trim()).toBe(section.text);
     }
   });
+
+  it("ignores a table-of-contents line with dot leaders", () => {
+    const sections = splitDocumentSections(
+      [
+        "TABLE OF CONTENTS",
+        "1.0 PROGRAM DESCRIPTION ................................................................ 3",
+        "5.1 CRITERIA ............................................................................... 7",
+        "1.0 PROGRAM DESCRIPTION",
+        "This program funds rural businesses.",
+      ].join("\n"),
+    );
+    const headings = sections.map((section) => section.heading);
+    expect(headings.some((heading) => /\.{4,}/u.test(heading))).toBe(false);
+    expect(headings).toContain("1.0 PROGRAM DESCRIPTION");
+  });
+
+  it("does not treat a street address or a year as a numbered heading", () => {
+    const sections = splitDocumentSections(
+      [
+        "1400 Independence Avenue, SW, Mail Stop 9410",
+        "Washington, DC 20250",
+        "2026 Notice of Funding Opportunity",
+        "This notice explains the program.",
+      ].join("\n"),
+    );
+    const headings = sections.map((section) => section.heading);
+    expect(headings).not.toContain("1400 Independence Avenue, SW, Mail Stop 9410");
+    expect(headings).not.toContain("2026 Notice of Funding Opportunity");
+    expect(headings).toContain("Document");
+  });
 });
 
 describe("chunkDocumentSections", () => {

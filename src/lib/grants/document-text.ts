@@ -90,9 +90,15 @@ export function looksLikeHeading(value: string) {
   if (line.length < 3 || line.length > 160) return false;
   if (!/[A-Za-z]/.test(line)) return false;
   if (/^(?:page|figure|table)\s+\d+/iu.test(line)) return false;
+  // A table-of-contents line ends in dot leaders and a page number. It names a
+  // page, not a section, so it must not start one: the real heading appears
+  // later in the document with the same wording.
+  if (/\.{4,}\s*\d{0,5}\s*$/u.test(line) || /…\s*\d{1,5}\s*$/u.test(line)) return false;
   if (/[.;,:]$/u.test(line) && !/^\d+(?:\.\d+)*[.)]?$/u.test(line)) return false;
   if (/^[A-Z0-9][A-Z0-9 &/,'’()\-–—:]{4,}$/u.test(line) && /[A-Z]{3}/u.test(line)) return true;
-  if (/^\d+(?:\.\d+)*[.)]?\s+[A-Z]/u.test(line)) return true;
+  // A numbered heading uses a short section number ("4.2", "10)"). A street
+  // address or a year also starts with digits and is not a heading.
+  if (/^\d{1,2}(?:\.\d{1,3}){0,3}[.)]?\s+[A-Z]/u.test(line)) return true;
   if (/^(?:section|part|appendix|attachment|exhibit|schedule|chapter)\s+[A-Z0-9]/iu.test(line))
     return true;
   return false;
