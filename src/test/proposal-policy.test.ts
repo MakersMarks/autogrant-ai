@@ -124,7 +124,43 @@ describe("Institutional synthesis rules", () => {
       ...proposalSections,
     ]);
   });
-  it("spreads words by published rubric weight and never changes a stated limit", () => {
+  it("builds the outline from the funder's criteria when the notice states no headings", () => {
+    const plan = planProposalSections({
+      formatting: { wordCountLimit: 1000, submissionMedium: "portal_text_fields" },
+      rubricCriteria: [
+        { criterion: "Nature of the venture (30 points)", weightPercent: 30 },
+        { criterion: "Key personnel and qualifications (20 points)", weightPercent: 20 },
+        { criterion: "Work plan and budget (20 points)", weightPercent: 20 },
+        { criterion: "a.", weightPercent: 10 },
+        { criterion: "11 | P a g e", weightPercent: 10 },
+      ],
+    });
+    expect(plan.source).toBe("notice-criteria");
+    expect(plan.sections.map((section) => section.title)).toEqual([
+      "Nature of the venture",
+      "Key personnel and qualifications",
+      "Work plan and budget",
+    ]);
+    const words = plan.sections.map((section) => section.maxWords ?? 0);
+    expect(words.reduce((sum, value) => sum + value, 0)).toBe(1000);
+    expect(words[0]).toBeGreaterThan(words[1] ?? 0);
+  });
+  it("keeps the fallback outline when the criteria reader found only junk", () => {
+    const plan = planProposalSections({
+      rubricCriteria: [
+        { criterion: "a.", weightPercent: 50 },
+        { criterion: "11 | P a g e", weightPercent: 50 },
+      ],
+    });
+    expect(plan.source).toBe("default");
+  });
+  it("bans invented figures and bracketed source tags in the writer rules", () => {
+    const request = buildProposalPrompt({}, [], {});
+    expect(request.system).not.toContain("[source:");
+    expect(request.system).toContain("never write a bracketed source tag");
+    expect(request.system).toContain("must be copied from the supplied intake");
+  });
+  it("spreads words by published rubric weight and never exceeds the whole limit", () => {
     const plan = planProposalSections({
       formatting: { wordCountLimit: 1000, submissionMedium: "portal_text_fields" },
       aiDraftableDocuments: [
@@ -136,9 +172,61 @@ describe("Institutional synthesis rules", () => {
       ],
       rubricCriteria: [{ criterion: "Evaluation plan", weightPercent: 40 }],
     });
-    expect(plan.sections[1]?.maxWords).toBe(600);
-    expect(plan.sections[2]?.maxWords).toBe(400);
-    expect(plan.sections[0]?.maxWords).toBe(300);
+    const words = plan.sections.map((section) => section.maxWords ?? 0);
+    expect(words.reduce((sum, value) => sum + value, 0)).toBe(1000);
+    expect(words[1]).toBeLessThanOrEqual(600);
+    expect(words[2]).toBeGreaterThan(words[1] ?? 0);
+  });
+  it("counts one rubric criterion once, so a shared word cannot raise the total", () => {
+    const plan = planProposalSections({
+      formatting: { wordCountLimit: 1000, submissionMedium: "portal_text_fields" },
+      aiDraftableDocuments: [
+        {
+          documentType: "project_narrative",
+          requiredHeadings: ["Statement of Need", "Approach", "Evaluation"],
+        },
+      ],
+      // One criterion that mentions need and evaluation: it belongs to one section only.
+      rubricCriteria: [{ criterion: "Community need and evaluation", weightPercent: 50 }],
+    });
+    const words = plan.sections.map((section) => section.maxWords ?? 0);
+    expect(words.reduce((sum, value) => sum + value, 0)).toBe(1000);
+    expect(words[2]).toBe(words[1]);
+    expect(words[0]).toBeGreaterThan(words[1] ?? 0);
+  });
+  it("keeps the total under a small whole-document limit", () => {
+    const plan = planProposalSections({
+      formatting: { wordCountLimit: 600, submissionMedium: "portal_text_fields" },
+    });
+    const words = plan.sections.map((section) => section.maxWords ?? 0);
+    expect(words.reduce((sum, value) => sum + value, 0)).toBe(600);
+    expect(words.every((value) => value >= 100)).toBe(true);
+  });
+  it("treats a stated section limit as a cap, not a target", () => {
+    const plan = planProposalSections({
+      formatting: { wordCountLimit: 1000, submissionMedium: "portal_text_fields" },
+      aiDraftableDocuments: [
+        {
+          documentType: "project_narrative",
+          requiredHeadings: ["Statement of Need", "Approach", "Evaluation"],
+          wordLimitsPerSection: { Approach: 200 },
+        },
+      ],
+    });
+    const words = plan.sections.map((section) => section.maxWords ?? 0);
+    expect(words[1]).toBe(200);
+    expect(words.reduce((sum, value) => sum + value, 0)).toBe(1000);
+  });
+  it("uses the notice's own section limits as the whole budget when it states no total", () => {
+    const plan = planProposalSections({
+      extractedPrompts: [
+        { question: "Describe the community need your business addresses.", maxWords: 200 },
+        { question: "Explain how you will measure results.", maxWords: 300 },
+      ],
+    });
+    expect(plan.totalWords).toBe(500);
+    const words = plan.sections.map((section) => section.maxWords ?? 0);
+    expect(words).toEqual([200, 300]);
   });
   it("builds a compact four-part executive summary, not a second proposal", () => {
     const request = buildExecutiveSummaryPrompt({}, [], {});

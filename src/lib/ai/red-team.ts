@@ -1,4 +1,6 @@
 import type { GrantRequirementBOM } from "./rfp-parser";
+import { scoreAgainstFunderRubric, type FunderRubricScore } from "@/lib/drafting/rubric-score";
+import { ungroundedFigures } from "@/lib/drafting/figure-grounding";
 
 export const redTeamRubricWeights = {
   structure: 25,
@@ -36,6 +38,12 @@ export interface RedTeamInput {
   /** Evidence IDs known to be available in the applicant's Vault. */
   availableEvidenceIds?: readonly string[];
   budget?: RedTeamBudget;
+  /**
+   * The facts the writer was given: intake values, budget lines, Vault text and
+   * the notice's own wording. When supplied, every number in the draft is
+   * checked against them.
+   */
+  sourceFacts?: readonly string[];
 }
 
 export interface RedTeamFinding {
@@ -56,6 +64,8 @@ export interface RedTeamResult {
   maxScore: 100;
   assessment: "deterministic heuristic; semantic coverage is approximate";
   modules: RedTeamModuleResult[];
+  /** One score per published criterion, with the section that answers it. */
+  funderRubric: FunderRubricScore | null;
 }
 
 export const redTeamBannedTerms = [
@@ -366,6 +376,24 @@ function evaluateEvidence(input: RedTeamInput) {
           message: "The BOM has no mandatory evidence requirements.",
         },
       ];
+  // Every figure in the draft must trace to a supplied fact. This is reported,
+  // not scored: a reviewer checks the number, and the founder needs the list.
+  if (input.sourceFacts && input.sourceFacts.length > 0) {
+    const ungrounded = ungroundedFigures(input.proposalText, input.sourceFacts);
+    findings.push(
+      ungrounded.length
+        ? {
+            code: "figures_not_in_supplied_facts",
+            message: `These numbers do not appear in your intake, budget or Vault files: ${ungrounded
+              .map((item) => `${item.figure} ("${item.context}")`)
+              .join("; ")}. Replace each one with a real figure or a placeholder.`,
+          }
+        : {
+            code: "figures_grounded",
+            message: "Every checked number in the draft appears in the supplied facts.",
+          },
+    );
+  }
   return {
     rate: mandatory.length ? (mandatory.length - missing.length) / mandatory.length : 1,
     findings,
@@ -630,5 +658,9 @@ export function evaluateProposalRedTeam(input: RedTeamInput): RedTeamResult {
     maxScore: 100,
     assessment: "deterministic heuristic; semantic coverage is approximate",
     modules,
+    funderRubric: scoreAgainstFunderRubric({
+      text: input.proposalText,
+      criteria: input.bom.rubricCriteria ?? [],
+    }),
   };
 }

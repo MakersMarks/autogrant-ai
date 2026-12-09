@@ -6,6 +6,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { draftJobOnEdge } from "@/lib/drafting/edge-draft";
 import { assembleNarrative, draftJobKey, planSections } from "@/lib/drafting/section-plan";
 import { assessDraftReadiness } from "@/lib/drafting/readiness";
+import { replaceUngroundedFigures, type UngroundedFigure } from "@/lib/drafting/figure-grounding";
 import { stripUnsavedProfileDefaults } from "@/lib/onboarding-save";
 import {
   ensureDraftJob,
@@ -721,6 +722,19 @@ export const copilotChat = createServerFn({ method: "POST" })
               bom,
               availableEvidenceIds: documents.data.map((document) => document.slot_key),
               budget: auditBudget,
+              // The facts the writer could legitimately use. Any other figure in
+              // the draft is reported for the founder to replace or confirm.
+              sourceFacts: [
+                ...evidence.map((item) => item.text),
+                ...(bom.extractedPrompts ?? []).map((item) => item.evidenceQuote),
+                ...(bom.rubricCriteria ?? []).map((item) => item.evidenceQuote),
+                ...(bom.formatting.evidenceQuote ? [bom.formatting.evidenceQuote] : []),
+                ...(auditBudget.requestedAmount !== undefined
+                  ? [String(auditBudget.requestedAmount)]
+                  : []),
+                ...(auditBudget.ceiling !== undefined ? [String(auditBudget.ceiling)] : []),
+                ...(auditBudget.lineItems ?? []).map((item) => `${item.label}: ${item.amount}`),
+              ],
             }),
             extractionStatus: bom.extractionStatus,
             rubricStatus:
@@ -1501,6 +1515,7 @@ export const draftProposal = createServerFn({ method: "POST" })
       narrative: assembleNarrative(finished.sections),
       applicationId: finished.applicationId,
       sections: finished.sections,
+      figureReplacements: finished.figureReplacements,
     };
   });
 
@@ -2199,6 +2214,9 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     requirementDocument,
     projectName: profile.project_name,
     voiceProfile: profile.voice_profile,
+    // Exactly what the writer was allowed to know. Used to keep an invented
+    // number out of the saved file.
+    groundingFacts: [request.prompt],
   };
 }
 
@@ -2245,10 +2263,18 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
     voiceProfile,
   } = setup;
   const rows = await readJobSections(context.supabase as unknown as LedgerDatabase, jobId);
+  const figureReplacements: UngroundedFigure[] = [];
   const sections = rows
     .filter((section) => section.status === "complete" && (section.content ?? "").trim())
     .sort((left, right) => left.idx - right.idx)
-    .map((section) => ({ title: section.heading, body: (section.content ?? "").trim() }));
+    .map((section) => {
+      const checked = replaceUngroundedFigures(
+        (section.content ?? "").trim(),
+        setup.groundingFacts,
+      );
+      figureReplacements.push(...checked.replaced);
+      return { title: section.heading, body: checked.text };
+    });
   if (sections.length !== plan.length)
     throw new Error(
       `The draft stopped after ${sections.length} of ${plan.length} sections. The finished ones are saved, so try again to continue from them.`,
@@ -2317,6 +2343,7 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
     fileName: document.file_name,
     applicationId: appId,
     voiceSource: voiceProfile ? "calibrated" : "intake",
+    figureReplacements,
   };
 }
 
@@ -2379,6 +2406,7 @@ export const draftDocumentStep = createServerFn({ method: "POST" })
         drafted: finished.sections,
         fileName: finished.fileName,
         applicationId: finished.applicationId,
+        figureReplacements: finished.figureReplacements,
       };
     }
     return {

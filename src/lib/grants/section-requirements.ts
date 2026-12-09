@@ -14,6 +14,7 @@
 
 import { looksLikeHeading, splitDocumentSections } from "./document-text";
 import { extractLimitStatements } from "./admin-requirements";
+import { cleanCriterionText } from "@/lib/ai/proposal-policy";
 
 export type SectionPrompt = {
   question: string;
@@ -53,7 +54,88 @@ export type SectionCriterion = {
   criterion: string;
   evidenceQuote: string;
   sourceUrl?: string;
+  weightPercent?: number;
 };
+
+/**
+ * A point value stated beside a criterion: "(30 points)", "0 to 20 points",
+ * "0 - 10 points", "up to 5 pts". A range scores its upper bound.
+ */
+function statedPoints(text: string): number | undefined {
+  const match = /\b(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:points?|pts?\.?)\b/iu.exec(text);
+  const points = match ? Number(match[2] ?? match[1]) : NaN;
+  return Number.isFinite(points) && points > 0 && points <= 100 ? points : undefined;
+}
+
+type CriterionRow = {
+  text: string;
+  level: "letter" | "roman" | "number" | "none";
+  points?: number;
+  percent?: number;
+  quote: string;
+};
+
+/** Wording that addresses the applicant: instructions about a row, not a row. */
+const APPLICANT_PROSE = /\b(?:applicants?|you|your|must|will|should|may|shall|would)\b/iu;
+const PROSE_OPENING =
+  /^(?:the|a|an|if|for|in|this|these|those|simply|responses?|applications?)\b/iu;
+const ROMAN = /^(?:i|ii|iii|iv|v|vi|vii|viii|ix|x)$/u;
+
+/**
+ * Read one sentence under a review/scoring heading as a rubric row.
+ *
+ * Funders publish the scored rows as a markered list ("a. Nature of the
+ * proposed venture (0 to 30 points)"). The prose paragraphs around them explain
+ * the rows to the applicant, so they must not become criteria or headings.
+ */
+/** A weight in parentheses: "(0 to 30 points)", "(up to 5 pts)", "(30%)". */
+const WEIGHT_PAREN =
+  /\(\s*(?:[a-z][a-z ]{0,24})?\d{1,3}(?:\s*(?:-|–|to)\s*\d{1,3})?\s*(?:points?|pts?\.?|%)\s*\)/iu;
+
+function criterionRow(value: string): CriterionRow | null {
+  const text = value.replace(/\s+/gu, " ").trim();
+  const weight = WEIGHT_PAREN.exec(text);
+  // The scored row ends at its weight. The sentence after it explains the row
+  // to the applicant and is not part of the criterion.
+  const rowText = weight ? text.slice(0, (weight.index ?? 0) + weight[0].length) : text;
+  const marker = /^(\d{1,2}|[a-z]|[ivxlc]{1,5})[.)]\s+/iu.exec(text);
+  let level: CriterionRow["level"] = "none";
+  let rest = rowText;
+  if (marker) {
+    const raw = (marker[1] ?? "").toLowerCase();
+    level = /^\d+$/u.test(raw) ? "number" : ROMAN.test(raw) ? "roman" : "letter";
+    rest = rowText.slice(marker[0].length);
+  }
+  const clean = cleanCriterionText(rest);
+  if (!clean) return null;
+  const points = statedPoints(rowText);
+  const percent = statedPercent(rowText);
+  if (weight === null && /\?$/u.test(text) && text.length >= 30) {
+    // A review question is a criterion even when it carries no weight.
+    return { text: clean.slice(0, 480), level, quote: text.slice(0, 980) };
+  }
+  if (weight === null) {
+    // No published weight: only a short noun phrase can be a scored subject.
+    if (marker === null || APPLICANT_PROSE.test(clean) || PROSE_OPENING.test(clean)) return null;
+    if (clean.split(/\s+/u).length > 12) return null;
+  } else if (APPLICANT_PROSE.test(clean)) {
+    return null;
+  }
+  return {
+    text: clean.slice(0, 480),
+    level,
+    ...(points !== undefined ? { points } : {}),
+    ...(percent !== undefined ? { percent } : {}),
+    quote: text.slice(0, 980),
+  };
+}
+
+/** A published percentage: "(30%)", "40 percent of the score". */
+function statedPercent(text: string): number | undefined {
+  const match = /\b(\d{1,3}(?:\.\d+)?)\s*(?:%|percent\b)/iu.exec(text);
+  const percent = match ? Number(match[1]) : NaN;
+  return Number.isFinite(percent) && percent > 0 && percent <= 100 ? percent : undefined;
+}
 
 export type SectionRequirementReport = {
   prompts: SectionPrompt[];
@@ -361,6 +443,7 @@ export function extractSectionRequirements(
   const criteria: SectionCriterion[] = [];
   const seen = new Set<string>();
   const criteriaSeen = new Set<string>();
+  const rows: CriterionRow[] = [];
   const omitted = { prompts: 0, criteria: 0, headings: 0 };
 
   if (!text.trim()) return { prompts, criteria, documents: [], sectionsScanned: 0, omitted };
@@ -410,19 +493,20 @@ export function extractSectionRequirements(
     const container = sectionAt(span.start);
     const section = container.heading;
     if (CRITERIA_HEADING.test(section)) {
-      const criterion = cleanPrompt(span.value).slice(0, 480);
-      const key = criterion.toLowerCase().slice(0, 200);
-      if (criteriaSeen.has(key)) continue;
-      if (criteria.length >= 80) {
+      // A PDF break, a list number or a running footer under a "Review
+      // Criteria" heading is not a criterion. Drop it here, so neither the
+      // outline nor the scorecard can be built from junk.
+      const row = criterionRow(cleanPrompt(span.value));
+      if (!row || !row.text) {
         omitted.criteria += 1;
         continue;
       }
-      criteriaSeen.add(key);
-      criteria.push({
-        criterion,
-        evidenceQuote: span.value.slice(0, 980),
-        ...(options.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
-      });
+      if (rows.some((item) => item.text.toLowerCase() === row.text.toLowerCase())) continue;
+      if (rows.length >= 80) {
+        omitted.criteria += 1;
+        continue;
+      }
+      rows.push(row);
       continue;
     }
     if (!looksLikePrompt(span.value)) continue;
@@ -452,6 +536,55 @@ export function extractSectionRequirements(
             .filter(Boolean)
             .pop() ?? "Document");
     pushPrompt(span.value, span.value, context, label);
+  }
+
+  // A PDF sentence splitter cuts "a. Nature of the venture" at the list number,
+  // so the marker survives only on the physical line. Read the criteria
+  // sections line by line and give a markered row its true level.
+  for (const section of sections) {
+    if (!CRITERIA_HEADING.test(section.heading)) continue;
+    for (const raw of section.text.split("\n")) {
+      const line = raw.trim();
+      if (line.length < 8 || line.length > 400) continue;
+      if (!/^(\d{1,2}|[a-z]|[ivxlc]{1,5})[.)]\s+/iu.test(line)) continue;
+      const row = criterionRow(line);
+      if (!row || !row.text) continue;
+      const existing = rows.findIndex((item) => item.text.toLowerCase() === row.text.toLowerCase());
+      if (existing >= 0) {
+        if (rows[existing]?.level === "none") rows[existing] = row;
+        continue;
+      }
+      rows.push(row);
+    }
+  }
+
+  /*
+   * Keep the rubric the funder actually scores. When the criteria are a
+   * lettered list, its sub-rows (i, ii, iii) explain one parent row, so only
+   * the parents are scored subjects; counting both would score the same points
+   * twice. Without a lettered list, every weighted row counts. A notice with no
+   * published weight keeps only its short noun-phrase rows.
+   */
+  const weightedRows = rows.filter((row) => row.points !== undefined || row.percent !== undefined);
+  const letterRows = weightedRows.filter((row) => row.level === "letter");
+  const chosen =
+    letterRows.length >= 2 ? letterRows : weightedRows.length >= 2 ? weightedRows : rows;
+  const pointTotal = chosen.reduce((sum, row) => sum + (row.points ?? 0), 0);
+  for (const row of chosen) {
+    const key = row.text.toLowerCase().slice(0, 200);
+    if (criteriaSeen.has(key)) continue;
+    criteriaSeen.add(key);
+    const weight =
+      row.percent ??
+      (row.points !== undefined && pointTotal >= 10 && pointTotal <= 400
+        ? Math.round((row.points / pointTotal) * 100)
+        : undefined);
+    criteria.push({
+      criterion: row.text,
+      evidenceQuote: row.quote,
+      ...(options.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
+      ...(weight !== undefined ? { weightPercent: weight } : {}),
+    });
   }
 
   // Portal forms ask for narrative answers as labeled fields ending in a colon

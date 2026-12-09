@@ -185,7 +185,10 @@ export function ProposalStudio({
   const [preflight, setPreflight] = useState<{
     ready: boolean;
     warnings: DraftReadinessWarning[];
-    outline?: { source: "notice-headings" | "notice-prompts" | "default"; sections: string[] };
+    outline?: {
+      source: "notice-headings" | "notice-prompts" | "notice-criteria" | "default";
+      sections: string[];
+    };
   } | null>(null);
   const editedSections = useRef(new Set<string>());
   useEffect(() => {
@@ -408,6 +411,11 @@ export function ProposalStudio({
         const sections = r.drafted;
         const fileName = r.fileName ?? documentSpecs[type].fileLabel;
         setDocs((d) => ({ ...d, [type]: { sections, fileName } }));
+        if (r.figureReplacements.length) {
+          toast.warning(
+            `${r.figureReplacements.length} number${r.figureReplacements.length === 1 ? "" : "s"} had no source in your intake, budget or Vault files. ${r.figureReplacements.length === 1 ? "It is" : "They are"} now ${r.figureReplacements.length === 1 ? "a placeholder" : "placeholders"} such as [$X,XXX] — fill ${r.figureReplacements.length === 1 ? "it" : "them"} in before you submit.`,
+          );
+        }
         if (r.applicationId) setAppId(r.applicationId);
         void seedApplicationDeadlineOnCreate(appId, r.applicationId ?? undefined, grant.deadline);
         setDirty(false);
@@ -774,6 +782,19 @@ export function ProposalStudio({
         proposalText: auditProposalText,
         bom,
         availableEvidenceIds,
+        // The facts this screen can see. The copilot audit adds the full Vault
+        // text; here the notice quotes and the budget give the same check.
+        sourceFacts: [
+          ...(applicant ? [JSON.stringify(applicant)] : []),
+          ...(bom.extractedPrompts ?? []).map((item) => item.evidenceQuote),
+          ...(bom.rubricCriteria ?? []).map((item) => item.evidenceQuote),
+          ...(bom.formatting.evidenceQuote ? [bom.formatting.evidenceQuote] : []),
+          ...budgetLineItems.map((item) => `${item.label}: ${item.amount}`),
+          ...(budgetCalculation?.valid
+            ? [String(budgetCalculation.grantRequest), String(budgetCalculation.requiredMatch)]
+            : []),
+          ...(budgetInput?.awardCeiling != null ? [String(budgetInput.awardCeiling)] : []),
+        ],
         budget: {
           matchRequired: budgetInput?.costSharingPercentage != null,
           ...(budgetCalculation?.valid
@@ -905,7 +926,9 @@ export function ProposalStudio({
                     ? "Outline: the notice's required headings"
                     : preflight.outline.source === "notice-prompts"
                       ? "Outline: the notice's own questions"
-                      : "Outline: standard six-part proposal (the notice lists no headings)"}
+                      : preflight.outline.source === "notice-criteria"
+                        ? "Outline: one section per criterion the funder scores"
+                        : "Outline: standard six-part proposal (the notice lists no headings)"}
                   {" — "}
                   {preflight.outline.sections.join(" · ")}
                 </p>
@@ -1704,6 +1727,58 @@ export function ProposalStudio({
                     </div>
                   ))}
                 </div>
+                {audit.funderRubric ? (
+                  <div className="p-5 bg-background border border-border rounded-xl space-y-3">
+                    <div className="flex flex-wrap justify-between gap-2 items-baseline">
+                      <h4 className="text-sm font-bold">The funder's own rubric</h4>
+                      {audit.funderRubric.weightedScore !== null ? (
+                        <span className="text-xs text-muted-foreground">
+                          Weighted score: {audit.funderRubric.weightedScore}/100 across the{" "}
+                          {audit.funderRubric.publishedWeight}% the funder published
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          The notice published criteria but no weights
+                        </span>
+                      )}
+                    </div>
+                    <ul className="space-y-2">
+                      {audit.funderRubric.criteria.map((criterion) => (
+                        <li key={criterion.criterion} className="space-y-1">
+                          <div className="flex justify-between gap-3 text-xs">
+                            <span className="font-semibold">
+                              {criterion.criterion}
+                              {criterion.weightPercent === undefined
+                                ? ""
+                                : ` · ${criterion.weightPercent}%`}
+                            </span>
+                            <span className="text-muted-foreground">{criterion.score}/100</span>
+                          </div>
+                          <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-primary rounded-full"
+                              style={{ width: `${criterion.score}%` }}
+                            />
+                          </div>
+                          <p className="text-xs text-muted-foreground">{criterion.note}</p>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-xs text-muted-foreground">
+                      Scored by the funder's published wording only. This check counts rubric terms,
+                      figures and the section that answers each criterion; it can miss an answer a
+                      reviewer would accept.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="p-5 bg-background border border-border rounded-xl">
+                    <h4 className="text-sm font-bold mb-1">The funder's own rubric</h4>
+                    <p className="text-xs text-muted-foreground">
+                      No published criteria were verified for this program, so each criterion cannot
+                      be scored. Confirm the rubric in the funder's official guidelines.
+                    </p>
+                  </div>
+                )}
                 <div className="p-5 bg-background border border-border rounded-xl">
                   <h4 className="text-sm font-bold mb-3">Fixes Needed Before Submitting</h4>
                   <ul className="space-y-2">

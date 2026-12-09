@@ -55,6 +55,29 @@ describe("extractSectionRequirements", () => {
     expect(question?.maxWords).toBe(300);
   });
 
+  it("drops page junk under a criteria heading and reads a point rubric as weights", () => {
+    const report = extractSectionRequirements(
+      [
+        "REVIEW CRITERIA",
+        "Nature of the venture (30 points).",
+        "Key personnel and qualifications (20 points).",
+        "Work plan and budget (20 points).",
+        "Priority (10 points).",
+        "11 | P a g e",
+        "a.",
+      ].join("\n"),
+    );
+    expect(report.criteria.map((item) => item.criterion)).toEqual([
+      "Nature of the venture",
+      "Key personnel and qualifications",
+      "Work plan and budget",
+      "Priority",
+    ]);
+    const weights = report.criteria.map((item) => item.weightPercent ?? 0);
+    expect(weights.reduce((sum, value) => sum + value, 0)).toBeGreaterThanOrEqual(99);
+    expect(weights[0]).toBeGreaterThan(weights[1] ?? 0);
+  });
+
   it("skips paperwork instructions that the administrative scan already covers", () => {
     const report = extractSectionRequirements(NOTICE);
     expect(report.prompts.some((prompt) => /Grants\.gov/u.test(prompt.question))).toBe(false);
