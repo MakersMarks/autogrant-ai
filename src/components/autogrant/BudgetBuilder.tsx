@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { readProductPrice } from "@/lib/ai/ai.functions";
+import { readProductPrice, searchProductPages } from "@/lib/ai/ai.functions";
 import {
   parseProductLinks,
   type ProductPageReading,
 } from "@/lib/grants/product-page";
+import type { ProductSearchResult } from "@/lib/grants/product-search";
 import type { VaultDocument } from "@/lib/vault";
 import {
   buildBudgetJustification,
@@ -150,6 +151,7 @@ export function BudgetBuilder({
     );
   };
   const readPrice = useServerFn(readProductPrice);
+  const searchStorePages = useServerFn(searchProductPages);
   const [priceBusy, setPriceBusy] = useState<number | null>(null);
   const [priceResults, setPriceResults] = useState<Record<number, ProductPageReading>>({});
   /** Links pasted for the wish list, and what each page answered. */
@@ -158,6 +160,12 @@ export function BudgetBuilder({
   const [linkResults, setLinkResults] = useState<
     { url: string; reading?: ProductPageReading; error?: string }[]
   >([]);
+  /** Store search: results are links to open, never prices. */
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchBusy, setSearchBusy] = useState(false);
+  const [searchResults, setSearchResults] = useState<ProductSearchResult[]>([]);
+  const [searchNote, setSearchNote] = useState("");
+  const [readingUrl, setReadingUrl] = useState<string | null>(null);
   /** Read the linked product page and show its prices for the founder to pick. */
   const checkPrice = async (index: number) => {
     const url = equipment[index]?.priceLink.trim() ?? "";
@@ -205,6 +213,50 @@ export function BudgetBuilder({
     toast.success(
       `${read} of ${urls.length} page${urls.length === 1 ? "" : "s"} read. Pick a price for each item you will buy.`,
     );
+  };
+  const searchStores = async () => {
+    const query = searchQuery.trim();
+    if (!query) return;
+    setSearchBusy(true);
+    setSearchNote("");
+    setSearchResults([]);
+    try {
+      const result = await searchStorePages({ data: { query } });
+      setSearchResults(result.results);
+      if (!result.configured)
+        setSearchNote(
+          "Search needs a free Brave Search API key. Add BRAVE_SEARCH_API_KEY in your site's secrets, then try again. Until then, paste a product link.",
+        );
+      else if (!result.results.length)
+        setSearchNote("No store page came back. Try a shorter item name, or paste a link.");
+    } catch (error) {
+      setSearchNote(
+        error instanceof Error ? error.message : "The store search could not run.",
+      );
+    } finally {
+      setSearchBusy(false);
+    }
+  };
+  /** Read one result the founder picked from the search. */
+  const readSearchResult = async (url: string) => {
+    setReadingUrl(url);
+    try {
+      const reading = await readPrice({ data: { url } });
+      setLinkResults((items) => [
+        ...items.filter((item) => item.url !== url),
+        { url, reading },
+      ]);
+    } catch (error) {
+      setLinkResults((items) => [
+        ...items.filter((item) => item.url !== url),
+        {
+          url,
+          error: error instanceof Error ? error.message : "That page could not be read.",
+        },
+      ]);
+    } finally {
+      setReadingUrl(null);
+    }
   };
   /** Add a line from a page the founder linked: store, price and basis only. */
   const addProductLine = (reading: ProductPageReading, price: string) => {
@@ -436,6 +488,51 @@ export function BudgetBuilder({
                 adds a line with the store, the price and the basis. Freight, tax, purpose and
                 milestone are still yours to enter.
               </p>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="min-w-[14rem] flex-1 space-y-1 text-xs">
+                  <span className="block font-medium">Find a product page</span>
+                  <input
+                    aria-label="Product search"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    maxLength={120}
+                    placeholder="hydraulic styling chair"
+                    className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={searchBusy || searchQuery.trim().length < 3}
+                  onClick={() => void searchStores()}
+                  className="rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40"
+                >
+                  {searchBusy ? "Searching…" : "Search stores"}
+                </button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Search returns store pages, not prices. Pick one, and AutoGrant reads the price the
+                page publishes.
+              </p>
+              {searchNote && <p className="text-xs text-amber-300">{searchNote}</p>}
+              {searchResults.map((result) => (
+                <div
+                  key={result.url}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-700 bg-slate-950 p-2 text-xs"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-slate-100">{result.title}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">{result.host}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={readingUrl === result.url}
+                    onClick={() => void readSearchResult(result.url)}
+                    className="shrink-0 rounded border border-emerald-700 px-2 py-1 text-[11px] text-emerald-200 disabled:opacity-50"
+                  >
+                    {readingUrl === result.url ? "Reading…" : "Read price"}
+                  </button>
+                </div>
+              ))}
               <textarea
                 aria-label="Store product links"
                 rows={3}

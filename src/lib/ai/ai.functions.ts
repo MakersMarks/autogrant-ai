@@ -80,6 +80,7 @@ import {
 import { evaluateProposalRedTeam, type RedTeamBudget } from "./red-team";
 import { proposalStatusBlockers } from "@/lib/autopilot";
 import { readProductPage } from "@/lib/grants/product-page";
+import { productResultsFromBrave } from "@/lib/grants/product-search";
 import {
   carrySavedSummary,
   grantRequirementBOMSchema,
@@ -352,6 +353,52 @@ async function fetchGrantPage(value: string) {
     notes: source.notes,
   };
 }
+
+const productSearchSchema = z.object({
+  query: z.string().trim().min(3).max(120),
+});
+
+/**
+ * Find store pages for an item the founder names. This runs only when a Brave
+ * Search key is set for the site; without one it says so instead of failing.
+ * The engine returns links, not prices, so the founder opens a result and the
+ * page reader takes the price the page publishes.
+ */
+export const searchProductPages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => productSearchSchema.parse(input))
+  .handler(async ({ data }) => {
+    const key = process.env["BRAVE_SEARCH_API_KEY"]?.trim();
+    if (!key) return { configured: false as const, results: [] };
+    const query = encodeURIComponent(`${data.query} buy price`);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
+    try {
+      const response = await fetch(
+        `https://api.search.brave.com/res/v1/web/search?q=${query}&count=8&safesearch=moderate`,
+        {
+          headers: { accept: "application/json", "X-Subscription-Token": key },
+          signal: controller.signal,
+        },
+      );
+      if (response.status === 401 || response.status === 403)
+        throw new Error(
+          "The search key was refused. Check BRAVE_SEARCH_API_KEY in your site's secrets.",
+        );
+      if (response.status === 429)
+        throw new Error(
+          "The free search limit is used up for now. Paste a product link instead, or try again later.",
+        );
+      if (!response.ok) throw new Error(`The search answered ${response.status}. Try again.`);
+      return { configured: true as const, results: productResultsFromBrave(await response.json()) };
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError")
+        throw new Error("The search took too long to answer. Try again, or paste a product link.");
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  });
 
 const productPriceSchema = z.object({ url: z.string().trim().url().max(2048) });
 

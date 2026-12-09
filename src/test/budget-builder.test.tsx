@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { readProductPriceMock } = vi.hoisted(() => ({ readProductPriceMock: vi.fn() }));
+const { readProductPriceMock, searchProductPagesMock } = vi.hoisted(() => ({
+  readProductPriceMock: vi.fn(),
+  searchProductPagesMock: vi.fn(),
+}));
 
 vi.mock("@tanstack/react-start", () => ({
   useServerFn:
@@ -9,7 +12,10 @@ vi.mock("@tanstack/react-start", () => ({
     (...args: unknown[]) =>
       serverFn(...args),
 }));
-vi.mock("@/lib/ai/ai.functions", () => ({ readProductPrice: readProductPriceMock }));
+vi.mock("@/lib/ai/ai.functions", () => ({
+  readProductPrice: readProductPriceMock,
+  searchProductPages: searchProductPagesMock,
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() } }));
 
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
@@ -18,6 +24,56 @@ import type { BudgetCalculation, BudgetInput } from "@/lib/budget";
 describe("BudgetBuilder", () => {
   beforeEach(() => {
     readProductPriceMock.mockReset();
+    searchProductPagesMock.mockReset();
+  });
+
+  it("finds store pages by name and reads the price of the one you pick", async () => {
+    searchProductPagesMock.mockResolvedValue({
+      configured: true,
+      results: [
+        {
+          title: "Lunet Salon Styling Chair",
+          url: "https://www.minervabeauty.com/product/lunet-salon-styling-chair/",
+          description: "Salon styling chair.",
+          host: "minervabeauty.com",
+        },
+      ],
+    });
+    readProductPriceMock.mockResolvedValue({
+      url: "https://www.minervabeauty.com/product/lunet-salon-styling-chair/",
+      store: "minervabeauty.com",
+      title: "Lunet Salon Styling Chair",
+      prices: ["$469"],
+      blocked: false,
+    });
+    render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} />);
+
+    fireEvent.change(screen.getByLabelText("Product search"), {
+      target: { value: "salon styling chair" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search stores" }));
+
+    expect(await screen.findByText("Lunet Salon Styling Chair")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Read price" }));
+
+    expect(
+      await screen.findByRole("button", { name: "Use $469 and add the line" }),
+    ).toBeInTheDocument();
+    expect(searchProductPagesMock).toHaveBeenCalledWith({
+      data: { query: "salon styling chair" },
+    });
+  });
+
+  it("says a search key is needed instead of failing when none is set", async () => {
+    searchProductPagesMock.mockResolvedValue({ configured: false, results: [] });
+    render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} />);
+
+    fireEvent.change(screen.getByLabelText("Product search"), {
+      target: { value: "salon styling chair" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search stores" }));
+
+    expect(await screen.findByText(/BRAVE_SEARCH_API_KEY/)).toBeInTheDocument();
   });
 
   it("reads each pasted store link and adds a line from the price the page publishes", async () => {
