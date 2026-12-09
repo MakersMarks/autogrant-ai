@@ -2131,6 +2131,7 @@ function IndexComponent() {
                     criterion: item.criterion,
                     weightPercent: item.weightPercent,
                   })),
+                  summary: saved?.summaryText ?? null,
                   text: notice?.text ?? null,
                 };
               }}

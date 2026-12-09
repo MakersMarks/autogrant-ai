@@ -42,6 +42,7 @@ import {
 import { BudgetBuilder } from "./BudgetBuilder";
 import { FunderRubricPanel } from "./FunderRubricPanel";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
+import { loadDraftFacts, saveDraftFacts } from "@/lib/drafting/proof-notes";
 import { seedApplicationDeadlineOnCreate } from "@/lib/application-plan-store";
 
 type Section = { title: string; body: string };
@@ -182,6 +183,11 @@ export function ProposalStudio({
     sections: Section[];
   } | null>(null);
   const [includeVaultEvidence, setIncludeVaultEvidence] = useState(false);
+  /** Facts and proof the founder types just before drafting this grant. */
+  const [proofFacts, setProofFacts] = useState("");
+  useEffect(() => {
+    setProofFacts(loadDraftFacts(grant.id).join("\n"));
+  }, [grant.id]);
   const [packageBusy, setPackageBusy] = useState(false);
   const genStep = useServerFn(draftDocumentStep);
   const readinessStep = useServerFn(checkDraftReadiness);
@@ -317,6 +323,7 @@ export function ProposalStudio({
         data: {
           grantId: grant.id,
           grantTitle: grant.title,
+          ...(grant.summaryText ? { summaryText: grant.summaryText } : {}),
           ...(/^\d+$/u.test(grant.id) ? { grantsGovOpportunityId: grant.id } : {}),
           ...(documentPayload ? { document: documentPayload } : {}),
           ...(solicitationText.trim().length >= 100 ? { solicitationText } : {}),
@@ -396,6 +403,9 @@ export function ProposalStudio({
     );
   };
 
+  /** Intake answers plus what the founder typed in the studio, newest last. */
+  const factsForDraft = () => [...loadQuizNotes(), ...loadDraftFacts(grant.id)].slice(0, 40);
+
   const generateInput = (docType: DocumentType, applicationId?: string) => ({
     data: {
       type: docType,
@@ -415,7 +425,7 @@ export function ProposalStudio({
       requirements: parsedBOM ?? undefined,
       // Self-reported answers from the adaptive intake quiz, so a draft can
       // state the same facts the applicant gave instead of leaving them blank.
-      ...(loadQuizNotes().length ? { selfReportedFacts: loadQuizNotes() } : {}),
+      ...(factsForDraft().length ? { selfReportedFacts: factsForDraft() } : {}),
       // A record, a lien or a tax balance is sent, but the server drops it
       // unless this notice's own questions ask about that topic.
       ...(loadQuizDisclosureNotes().length ? { disclosureNotes: loadQuizDisclosureNotes() } : {}),
@@ -1968,6 +1978,28 @@ export function ProposalStudio({
         )}
         {view === "documents" && (
           <div className="flex gap-3 border-t border-border p-5 flex-wrap">
+            <label className="w-full space-y-1 text-xs">
+              <span className="font-semibold">
+                Facts and proof to use in this draft (one per line)
+              </span>
+              <span className="block text-muted-foreground">
+                Numbers, dates, quotes and partners go to the writer as your own facts, so the draft
+                states them instead of leaving a bracket. Saved on this device for this grant.
+              </span>
+              <textarea
+                aria-label="Facts and proof to use in this draft"
+                value={proofFacts}
+                onChange={(event) => {
+                  setProofFacts(event.target.value);
+                  saveDraftFacts(grant.id, event.target.value.split("\n"));
+                }}
+                rows={3}
+                placeholder={
+                  "e.g. 2 full-time staff; $18,400 equipment quote from Iowa Machinery, valid to March 2027; partner letter from Cedar Rapids Food Bank"
+                }
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs leading-relaxed"
+              />
+            </label>
             <button
               disabled={busy}
               onClick={run}

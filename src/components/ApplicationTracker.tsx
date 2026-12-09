@@ -21,6 +21,7 @@ import {
 import { persistApplicationPlan } from "../lib/application-plan-store";
 import { trackLovableEvent } from "../lib/lovable-error-reporting";
 import { pipelineCsv, pipelineCsvFileName } from "@/lib/grants/pipeline-csv";
+import { submissionBlockers } from "@/lib/drafting/submission-checklist";
 import { DeadlineCalendar } from "./autogrant/DeadlineCalendar";
 
 const STATUS_LABELS: Record<ProposalDraft["status"], string> = {
@@ -60,9 +61,10 @@ type StatusDetails = {
   externalSubmissionConfirmed?: boolean;
 };
 
-/** The saved read of a grant: its published criteria and the notice text. */
+/** The saved read of a grant: its published criteria, summary and notice text. */
 type GrantDetails = {
   criteria: { criterion: string; weightPercent?: number | undefined }[];
+  summary: string | null;
   text: string | null;
 };
 
@@ -106,6 +108,26 @@ export const ApplicationTracker = ({
     null,
   );
   const [detailsBusyId, setDetailsBusyId] = useState<string | null>(null);
+  /** Published criteria per saved draft, so the checklist can judge it at rest. */
+  const [criteriaByProposal, setCriteriaByProposal] = useState<Record<string, string[]>>({});
+
+  const rememberCriteria = (proposalId: string, details: GrantDetails) => {
+    setCriteriaByProposal((current) => ({
+      ...current,
+      [proposalId]: details.criteria.map((item) => item.criterion),
+    }));
+  };
+
+  /** Load the saved read quietly, so the checklist knows the criteria on select. */
+  const loadCriteria = async (proposal: ProposalDraft) => {
+    if (!readGrantDetails || criteriaByProposal[proposal.id]) return;
+    try {
+      const details = await readGrantDetails(proposal.grantId);
+      rememberCriteria(proposal.id, details);
+    } catch {
+      // The checklist then says it cannot judge the criteria yet.
+    }
+  };
 
   useEffect(() => {
     const next: Record<string, ApplicationPlan> = {};
@@ -184,6 +206,13 @@ export const ApplicationTracker = ({
   const selectedPlan = selectedProposal
     ? (plans[selectedProposal.id] ?? emptyApplicationPlan())
     : emptyApplicationPlan();
+  const checklist = selectedProposal
+    ? submissionBlockers({
+        text: selectedProposal.generatedContent,
+        criteria: criteriaByProposal[selectedProposal.id],
+      })
+    : [];
+  const criteriaKnown = selectedProposal ? Boolean(criteriaByProposal[selectedProposal.id]) : false;
   const atTaskLimit = selectedPlan.tasks.length >= MAX_APPLICATION_TASKS;
   const updateSelectedPlan = (next: ApplicationPlan) => {
     if (!selectedProposal) return;
@@ -224,6 +253,7 @@ export const ApplicationTracker = ({
     try {
       const details = await readGrantDetails(proposal.grantId);
       setGrantDetails({ proposalId: proposal.id, ...details });
+      rememberCriteria(proposal.id, details);
     } catch (error) {
       setStatusError(
         error instanceof Error ? error.message : "The saved grant read could not be loaded.",
@@ -326,6 +356,7 @@ export const ApplicationTracker = ({
                     setConfirmReady(false);
                     setConfirmSubmission(false);
                     setTaskDraft("");
+                    void loadCriteria(proposal);
                   }}
                   className="min-w-0 flex-1 text-left cursor-pointer"
                 >
@@ -428,6 +459,14 @@ export const ApplicationTracker = ({
                       </p>
                     )}
                   </div>
+                  {grantDetails.summary && (
+                    <div>
+                      <h4 className="text-xs font-semibold text-slate-200">The funder's summary</h4>
+                      <p className="mt-1 whitespace-pre-wrap text-xs text-slate-400">
+                        {grantDetails.summary}
+                      </p>
+                    </div>
+                  )}
                   {grantDetails.text && (
                     <details>
                       <summary className="cursor-pointer text-xs font-semibold text-blue-300">
@@ -556,6 +595,34 @@ export const ApplicationTracker = ({
           <pre className="text-sm whitespace-pre-wrap text-slate-300 font-sans max-h-60 overflow-y-auto p-2 bg-slate-900 rounded border border-slate-800">
             {selectedProposal.generatedContent}
           </pre>
+          {selectedProposal.status === "draft" && (
+            <section className="space-y-1 rounded border border-slate-800 bg-slate-900 p-3">
+              <h4 className="text-xs font-semibold">
+                Before AutoGrant marks this submission-ready
+              </h4>
+              {checklist.length === 0 ? (
+                <p className="text-xs text-emerald-300">
+                  {criteriaKnown
+                    ? "No bracketed placeholders, and every published criterion has a number in its section."
+                    : "No bracketed placeholders. Read the grant once to check the funder's criteria too."}
+                </p>
+              ) : (
+                <ul className="list-disc space-y-1 pl-4 text-xs text-amber-200">
+                  {checklist.slice(0, 12).map((item, index) => (
+                    <li key={`${item.kind}-${index}`}>{item.detail}</li>
+                  ))}
+                </ul>
+              )}
+              {checklist.length > 12 && (
+                <p className="text-[10px] text-slate-400">And {checklist.length - 12} more.</p>
+              )}
+              {!criteriaKnown && checklist.length > 0 && (
+                <p className="text-[10px] text-slate-400">
+                  Read the grant once to check the funder's criteria as well.
+                </p>
+              )}
+            </section>
+          )}
           {statusError && (
             <p role="alert" className="text-xs text-red-300">
               {statusError}
@@ -570,7 +637,9 @@ export const ApplicationTracker = ({
             </button>
             {selectedProposal.status === "draft" ? (
               <button
-                disabled={savingStatus || !selectedProposal.generatedContent.trim()}
+                disabled={
+                  savingStatus || !selectedProposal.generatedContent.trim() || checklist.length > 0
+                }
                 onClick={() => {
                   setStatusError("");
                   setConfirmReady(true);

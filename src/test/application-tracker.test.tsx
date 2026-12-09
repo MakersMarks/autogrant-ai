@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApplicationTracker } from "@/components/ApplicationTracker";
 import type { ProposalDraft } from "@/lib/autopilot";
@@ -84,6 +84,7 @@ describe("ApplicationTracker", () => {
   it("shows the saved criteria and the full notice from a draft row", async () => {
     const readGrantDetails = vi.fn().mockResolvedValue({
       criteria: [{ criterion: "Nature of the venture", weightPercent: 30 }],
+      summary: "Grants for rural food businesses.",
       text: "FULL NOTICE TEXT",
     });
     render(<ApplicationTracker proposals={[proposal]} readGrantDetails={readGrantDetails} />);
@@ -93,6 +94,7 @@ describe("ApplicationTracker", () => {
     );
 
     expect(await screen.findByText(/Nature of the venture/)).toBeTruthy();
+    expect(screen.getByText(/Grants for rural food businesses/)).toBeTruthy();
     expect(screen.getByText(/Read the full grant text/)).toBeTruthy();
     expect(screen.getByText("FULL NOTICE TEXT")).toBeTruthy();
     expect(readGrantDetails).toHaveBeenCalledWith("grant-1");
@@ -102,7 +104,7 @@ describe("ApplicationTracker", () => {
     render(
       <ApplicationTracker
         proposals={[proposal]}
-        readGrantDetails={async () => ({ criteria: [], text: null })}
+        readGrantDetails={async () => ({ criteria: [], summary: null, text: null })}
       />,
     );
 
@@ -111,6 +113,45 @@ describe("ApplicationTracker", () => {
     );
 
     expect(await screen.findByText(/has not read this notice yet/)).toBeTruthy();
+  });
+
+  it("blocks submission-ready while the draft still has a bracketed placeholder", () => {
+    render(
+      <ApplicationTracker
+        proposals={[{ ...proposal, generatedContent: "## Need\nWe serve [City] families." }]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Community Grant/ }));
+
+    expect(screen.getByText(/Fill in \[City\]/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mark Submission-Ready" })).toBeDisabled();
+  });
+
+  it("blocks submission-ready when a scored criterion is not answered", async () => {
+    render(
+      <ApplicationTracker
+        proposals={[
+          {
+            ...proposal,
+            generatedContent: "## Work plan and timeline\nWe will buy a truck in 2027.",
+          },
+        ]}
+        readGrantDetails={async () => ({
+          criteria: [
+            { criterion: "Work plan and timeline", weightPercent: 20 },
+            { criterion: "Budget and match", weightPercent: 20 },
+          ],
+          summary: null,
+          text: "Notice text",
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Example Foundation/ }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/No section answers “Budget and match”/)).toBeTruthy(),
+    );
+    expect(screen.getByRole("button", { name: "Mark Submission-Ready" })).toBeDisabled();
   });
 
   it("leaves the page title to the workspace heading", () => {

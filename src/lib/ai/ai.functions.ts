@@ -1981,6 +1981,7 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
         grantId: z.string().max(200),
         grantTitle: z.string().min(1).max(500),
         solicitationText: z.string().trim().min(100).max(2_000_000).optional(),
+        summaryText: z.string().trim().max(8000).optional(),
         guidelinesUrl: z.string().trim().url().max(2048).optional(),
         grantsGovOpportunityId: z
           .string()
@@ -2077,6 +2078,7 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
         ...(data.guidelinesUrl ? { guidelinesUrl: data.guidelinesUrl } : {}),
         note: extractionNotes[0] ?? "No readable public guidelines text was found.",
       });
+      if (data.summaryText) requirements.summaryText = data.summaryText;
       await saveGrantRequirementsToVault(context.supabase, context.userId, requirements);
       return requirements;
     }
@@ -2097,6 +2099,7 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
       fullyRead,
       truncatedCharacters,
     });
+    if (data.summaryText) requirements.summaryText = data.summaryText;
     await saveGrantRequirementsToVault(context.supabase, context.userId, requirements);
     return requirements;
   });

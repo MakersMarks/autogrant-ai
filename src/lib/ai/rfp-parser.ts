@@ -44,6 +44,8 @@ export const grantRequirementBOMSchema = z.object({
   grantId: z.string().min(1).max(200),
   grantTitle: z.string().min(1).max(500),
   guidelinesUrl: z.string().url().max(2048).optional(),
+  /** The funder's own summary of the program, saved so the tracker can show it. */
+  summaryText: z.string().trim().max(8000).optional(),
   extractionStatus: z.enum(["full", "partial", "portal_only"]).optional(),
   extractionNotes: z.array(z.string().max(500)).max(40).optional(),
   extractedPrompts: z
