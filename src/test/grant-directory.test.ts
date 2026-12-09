@@ -98,6 +98,6 @@ describe("the checked grant directory", () => {
     // Nationwide prizes stand in when a state is thin.
     expect(
       rows.filter((row) => (row.states ?? []).filter((code) => code !== "ALL").length === 0).length,
-    ).toBeGreaterThan(8);
+    ).toBeGreaterThan(3);
   });
 });

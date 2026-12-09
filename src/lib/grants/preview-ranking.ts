@@ -154,8 +154,11 @@ export function curatedPreviewRows(
     const amount = grant.awardCeiling ?? 0;
     const close = grant.closeDate ? grant.closeDate.slice(0, 10) : null;
     if (!grant.isRolling && close && close < today) return [];
+    // A city or county program is fenced to its state too: labelling the
+    // Downtown Davenport grant "National" showed it to every visitor.
     const states =
-      grant.geographicScope?.level === "state_specific"
+      grant.geographicScope?.level === "state_specific" ||
+      grant.geographicScope?.level === "local_county"
         ? (grant.geographicScope.allowedStates ?? [])
         : [];
     const stateDirectory = options.includeStateDirectories === true && states.length > 0;

@@ -29,7 +29,9 @@ type PreviewGrant = PreviewProgram;
 
 function formatUpdated(iso: string | null): string {
   if (!iso) return "";
-  const date = new Date(iso);
+  // A checked date has no time. Parsing "2026-12-09" as UTC shows the day
+  // before for anyone west of Greenwich, so a date-only value is read locally.
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/u.test(iso) ? `${iso}T12:00:00` : iso);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
@@ -120,7 +122,10 @@ async function readPool(loadFederal: () => Promise<PreviewGrant[]>): Promise<Pre
 function usablePreviewRows(rows: readonly PreviewGrant[]): PreviewGrant[] {
   const relevant = rows.filter((row) => isBusinessPreviewProgram(row));
   const complete = relevant.filter((row) => hasPreviewFacts(row));
-  if (complete.length >= 9) return complete;
+  // A live federal listing can be open without a stated ceiling; it is still
+  // real money with a close date, so it stays in the panel.
+  const federal = relevant.filter((row) => row.origin === "federal");
+  if (complete.length >= 9) return dedupePreviewRows([...federal, ...complete]);
   const filler = relevant.filter(
     (row) => !complete.includes(row) && !isBetweenCyclesProgram(row) && (row.amount_max ?? 0) > 0,
   );

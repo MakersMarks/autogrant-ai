@@ -32,7 +32,11 @@ function isoDate(value: string): string | null {
 function whoApplies(types: string[]): string {
   const named = [...new Set(types.map((type) => type.trim()).filter(Boolean))];
   if (!named.length) return "Applicant types are on the Grants.gov listing; read it before you apply.";
-  return `Who applies: ${named.slice(0, 3).join(", ")}.`;
+  // Put the applicant types a founder cares about first: a listing that allows
+  // small businesses was showing three government types and nothing else.
+  const business = named.filter((type) => /small business|for.?profit organization/i.test(type));
+  const rest = named.filter((type) => !business.includes(type));
+  return `Who applies: ${[...business, ...rest].slice(0, 4).join(", ")}.`;
 }
 
 async function loadFederalRows(): Promise<PreviewProgram[]> {
@@ -62,8 +66,9 @@ async function loadFederalRows(): Promise<PreviewProgram[]> {
   const hits = first.length >= 4 ? first : [...first, ...(await search(""))];
 
   const open = hits.filter((hit) => {
-    const close = isoDate(String(hit["closeDate"] ?? ""));
-    const left = close ? daysUntil(close) : null;
+    // Grants.gov dates are MM/DD/YYYY; daysUntil reads that form, not ISO.
+    const close = String(hit["closeDate"] ?? "");
+    const left = daysUntil(close);
     const title = String(hit["title"] ?? "");
     return left !== null && left >= 0 && !isOtherStateOnly(title, "");
   });
@@ -88,6 +93,13 @@ async function loadFederalRows(): Promise<PreviewProgram[]> {
       )
     )
       continue;
+    // Search2's eligibility filter is broad: it returned programs whose own
+    // applicant list excludes small businesses. The listing decides, not the
+    // query, so a shop is never shown money it cannot apply for.
+    const appliesToBusiness = (detail?.eligibility ?? []).some((type) =>
+      /small business|for.?profit organization/i.test(type),
+    );
+    if (!appliesToBusiness) continue;
     const close = isoDate(String(hit["closeDate"] ?? ""));
     rows.push({
       id: `federal-${id}`,
