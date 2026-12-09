@@ -79,6 +79,7 @@ import {
 import { evaluateProposalRedTeam, type RedTeamBudget } from "./red-team";
 import { proposalStatusBlockers } from "@/lib/autopilot";
 import {
+  carrySavedSummary,
   grantRequirementBOMSchema,
   mergeRequirementBOMs,
   parseGrantRequirementResponse,
@@ -1904,6 +1905,24 @@ async function saveGrantRequirementsToVault(
   if (readError)
     throw new Error(`Could not check for a saved guidelines checklist: ${readError.message}`);
 
+  // A read built from other sources carries no summary of its own. Reuse the
+  // saved one, so a second read never wipes the funder's summary from the panel.
+  let savedSummary: GrantRequirementBOM | null = null;
+  if (!requirements.summaryText && existing?.storage_path) {
+    try {
+      const { data: previousFile } = await supabase.storage
+        .from("vault")
+        .download(existing.storage_path);
+      if (previousFile) {
+        const parsed = grantRequirementBOMSchema.safeParse(JSON.parse(await previousFile.text()));
+        if (parsed.success) savedSummary = parsed.data;
+      }
+    } catch {
+      // A missing or unreadable previous copy is not a failed save.
+    }
+  }
+  requirements = carrySavedSummary(requirements, savedSummary);
+
   const fileName = requirementChecklistFileName(requirements);
   const storagePath = `${userId}/${slotKey}-${crypto.randomUUID()}.txt`;
   const bytes = new TextEncoder().encode(JSON.stringify(requirements, null, 2));
@@ -2591,6 +2610,32 @@ export const draftDocumentStep = createServerFn({ method: "POST" })
       fileName: null,
       applicationId: setup.applicationId ?? null,
     };
+  });
+
+const saveApplicationNarrativeSchema = z.object({
+  applicationId: z.string().uuid(),
+  narrative: z.string().max(500000),
+});
+
+/**
+ * Edit a saved draft in place, without changing its status. The founder fixes a
+ * fact in the tracker, then the submission checklist reads the saved text again.
+ */
+export const saveApplicationNarrative = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => saveApplicationNarrativeSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const narrative = data.narrative.trim();
+    if (!narrative) throw new Error("Add text before you save the draft.");
+    const { data: application, error } = await context.supabase
+      .from("applications")
+      .update({ narrative })
+      .eq("id", data.applicationId)
+      .eq("user_id", context.userId)
+      .select("id")
+      .maybeSingle();
+    if (error || !application) throw new Error("The edited draft could not be saved.");
+    return { narrative };
   });
 
 const saveProposalDraftSchema = z.object({

@@ -323,7 +323,10 @@ export function ProposalStudio({
         data: {
           grantId: grant.id,
           grantTitle: grant.title,
-          ...(grant.summaryText ? { summaryText: grant.summaryText } : {}),
+          // A federal listing can join its description, eligibility notes and
+          // links into one summary. The read input caps it, so trim here instead
+          // of failing the whole read on a long listing.
+          ...(grant.summaryText ? { summaryText: grant.summaryText.slice(0, 8000) } : {}),
           ...(/^\d+$/u.test(grant.id) ? { grantsGovOpportunityId: grant.id } : {}),
           ...(documentPayload ? { document: documentPayload } : {}),
           ...(solicitationText.trim().length >= 100 ? { solicitationText } : {}),

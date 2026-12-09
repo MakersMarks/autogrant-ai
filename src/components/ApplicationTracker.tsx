@@ -21,7 +21,16 @@ import {
 import { persistApplicationPlan } from "../lib/application-plan-store";
 import { trackLovableEvent } from "../lib/lovable-error-reporting";
 import { pipelineCsv, pipelineCsvFileName } from "@/lib/grants/pipeline-csv";
-import { submissionBlockers } from "@/lib/drafting/submission-checklist";
+import {
+  blockingSubmissionItems,
+  checklistNoteKey,
+  submissionBlockers,
+} from "@/lib/drafting/submission-checklist";
+import {
+  clearChecklistNote,
+  loadChecklistNotes,
+  saveChecklistNote,
+} from "@/lib/drafting/checklist-notes";
 import { DeadlineCalendar } from "./autogrant/DeadlineCalendar";
 
 const STATUS_LABELS: Record<ProposalDraft["status"], string> = {
@@ -78,6 +87,8 @@ interface ApplicationTrackerProps {
     details?: StatusDetails,
   ) => Promise<void>;
   onDeleteProposal?: (id: string) => Promise<void>;
+  /** Saves an edited draft text to the application record. */
+  onEditProposal?: ((id: string, narrative: string) => Promise<void>) | undefined;
   /** Signed-in user id so the saved-opportunity list matches the grants feed. */
   savedScope?: string | undefined;
 }
@@ -86,6 +97,7 @@ export const ApplicationTracker = ({
   proposals,
   onStatusChange,
   onDeleteProposal,
+  onEditProposal,
   savedScope,
   readGrantDetails,
 }: ApplicationTrackerProps) => {
@@ -110,6 +122,13 @@ export const ApplicationTracker = ({
   const [detailsBusyId, setDetailsBusyId] = useState<string | null>(null);
   /** Published criteria per saved draft, so the checklist can judge it at rest. */
   const [criteriaByProposal, setCriteriaByProposal] = useState<Record<string, string[]>>({});
+  /** Edited draft text while the founder corrects a fact. */
+  const [draftEdit, setDraftEdit] = useState<string | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  /** Saved reasons for accepting a checklist warning, per application. */
+  const [confirmedNotes, setConfirmedNotes] = useState<Record<string, string>>({});
+  const [noteTarget, setNoteTarget] = useState<string | null>(null);
+  const [noteText, setNoteText] = useState("");
 
   const rememberCriteria = (proposalId: string, details: GrantDetails) => {
     setCriteriaByProposal((current) => ({
@@ -212,6 +231,9 @@ export const ApplicationTracker = ({
         criteria: criteriaByProposal[selectedProposal.id],
       })
     : [];
+  const warnings = checklist.filter((item) => item.severity === "warn");
+  /** What still stops submission-ready; a confirmed warning does not. */
+  const blocking = blockingSubmissionItems(checklist, confirmedNotes);
   const criteriaKnown = selectedProposal ? Boolean(criteriaByProposal[selectedProposal.id]) : false;
   const atTaskLimit = selectedPlan.tasks.length >= MAX_APPLICATION_TASKS;
   const updateSelectedPlan = (next: ApplicationPlan) => {
@@ -240,6 +262,45 @@ export const ApplicationTracker = ({
         : `task-${Date.now()}`;
     updateSelectedPlan(addTask(selectedPlan, taskDraft, id));
     setTaskDraft("");
+  };
+
+  const confirmChecklistWarning = (noteKey: string) => {
+    if (!selectedProposal) return;
+    const note = noteText.trim();
+    if (!note) return;
+    saveChecklistNote(selectedProposal.id, noteKey, note);
+    setConfirmedNotes(loadChecklistNotes(selectedProposal.id));
+    setNoteTarget(null);
+    setNoteText("");
+  };
+
+  const removeChecklistNote = (noteKey: string) => {
+    if (!selectedProposal) return;
+    clearChecklistNote(selectedProposal.id, noteKey);
+    setConfirmedNotes(loadChecklistNotes(selectedProposal.id));
+  };
+
+  const saveDraftEdit = async () => {
+    if (!selectedProposal || !onEditProposal || draftEdit === null) return;
+    const text = draftEdit.trim();
+    if (!text) {
+      setStatusError("Add text before you save the draft.");
+      return;
+    }
+    setSavingDraft(true);
+    setStatusError("");
+    try {
+      await onEditProposal(selectedProposal.id, text);
+      setSelectedProposal({ ...selectedProposal, generatedContent: text });
+      setDraftEdit(null);
+      trackLovableEvent("application_draft_edited");
+    } catch (error) {
+      setStatusError(
+        error instanceof Error ? error.message : "The edited draft could not be saved.",
+      );
+    } finally {
+      setSavingDraft(false);
+    }
   };
 
   const showGrantDetails = async (proposal: ProposalDraft) => {
@@ -356,6 +417,10 @@ export const ApplicationTracker = ({
                     setConfirmReady(false);
                     setConfirmSubmission(false);
                     setTaskDraft("");
+                    setDraftEdit(null);
+                    setConfirmedNotes(loadChecklistNotes(proposal.id));
+                    setNoteTarget(null);
+                    setNoteText("");
                     void loadCriteria(proposal);
                   }}
                   className="min-w-0 flex-1 text-left cursor-pointer"
@@ -592,9 +657,61 @@ export const ApplicationTracker = ({
               </p>
             )}
           </section>
-          <pre className="text-sm whitespace-pre-wrap text-slate-300 font-sans max-h-60 overflow-y-auto p-2 bg-slate-900 rounded border border-slate-800">
-            {selectedProposal.generatedContent}
-          </pre>
+          {draftEdit === null ? (
+            <div className="space-y-1">
+              <pre className="text-sm whitespace-pre-wrap text-slate-300 font-sans max-h-60 overflow-y-auto p-2 bg-slate-900 rounded border border-slate-800">
+                {selectedProposal.generatedContent}
+              </pre>
+              {onEditProposal && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftEdit(selectedProposal.generatedContent);
+                      setStatusError("");
+                    }}
+                    className="rounded border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-400"
+                  >
+                    Edit draft text
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <label className="block space-y-1 text-xs text-slate-300">
+                <span>
+                  Edit this draft. The checklist reads the saved text again when you save.
+                </span>
+                <textarea
+                  aria-label="Edit draft text"
+                  value={draftEdit}
+                  onChange={(event) => setDraftEdit(event.target.value)}
+                  rows={12}
+                  maxLength={200000}
+                  className="w-full rounded border border-slate-700 bg-slate-900 p-2 font-sans text-xs text-slate-200"
+                />
+              </label>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={savingDraft}
+                  onClick={() => setDraftEdit(null)}
+                  className="rounded border border-slate-700 px-3 py-1.5 text-xs text-slate-300 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={savingDraft || !draftEdit.trim()}
+                  onClick={() => void saveDraftEdit()}
+                  className="rounded bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  {savingDraft ? "Saving…" : "Save draft text"}
+                </button>
+              </div>
+            </div>
+          )}
           {selectedProposal.status === "draft" && (
             <section className="space-y-1 rounded border border-slate-800 bg-slate-900 p-3">
               <h4 className="text-xs font-semibold">
@@ -607,19 +724,102 @@ export const ApplicationTracker = ({
                     : "No bracketed placeholders. Read the grant once to check the funder's criteria too."}
                 </p>
               ) : (
-                <ul className="list-disc space-y-1 pl-4 text-xs text-amber-200">
-                  {checklist.slice(0, 12).map((item, index) => (
-                    <li key={`${item.kind}-${index}`}>{item.detail}</li>
-                  ))}
-                </ul>
-              )}
-              {checklist.length > 12 && (
-                <p className="text-[10px] text-slate-400">And {checklist.length - 12} more.</p>
-              )}
-              {!criteriaKnown && checklist.length > 0 && (
-                <p className="text-[10px] text-slate-400">
-                  Read the grant once to check the funder's criteria as well.
-                </p>
+                <>
+                  {blocking.length > 0 ? (
+                    <ul className="list-disc space-y-1 pl-4 text-xs text-amber-200">
+                      {blocking.slice(0, 12).map((item, index) => (
+                        <li key={`${item.kind}-${index}`}>{item.detail}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-emerald-300">
+                      No hard blockers left. The warnings below are cleared by your own notes.
+                    </p>
+                  )}
+                  {blocking.length > 12 && (
+                    <p className="text-[10px] text-slate-400">
+                      And {blocking.length - 12} more.
+                    </p>
+                  )}
+                  {warnings.length > 0 && (
+                    <div className="mt-2 space-y-2 rounded border border-amber-900/60 bg-amber-950/20 p-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-300/80">
+                        Warnings — confirm past these with a note
+                      </p>
+                      {warnings.slice(0, 12).map((item, index) => {
+                        const noteKey = checklistNoteKey(item);
+                        const savedNote = confirmedNotes[noteKey];
+                        return (
+                          <div key={`${noteKey}-${index}`} className="text-xs">
+                            <p className="text-amber-200">{item.detail}</p>
+                            {savedNote ? (
+                              <div className="mt-1 flex flex-wrap items-center gap-2">
+                                <p className="flex-1 text-[11px] text-slate-300">
+                                  Your note: {savedNote}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => removeChecklistNote(noteKey)}
+                                  className="text-[10px] text-slate-400 hover:text-red-300"
+                                >
+                                  Remove note
+                                </button>
+                              </div>
+                            ) : noteTarget === noteKey ? (
+                              <div className="mt-1 space-y-1">
+                                <textarea
+                                  aria-label={`Note for ${item.criterion ?? "this warning"}`}
+                                  rows={2}
+                                  maxLength={300}
+                                  value={noteText}
+                                  onChange={(event) => setNoteText(event.target.value)}
+                                  placeholder="Why you are submitting without this answer."
+                                  className="w-full rounded border border-slate-700 bg-slate-900 p-2 text-xs text-slate-200"
+                                />
+                                <div className="flex justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setNoteTarget(null);
+                                      setNoteText("");
+                                    }}
+                                    className="rounded border border-slate-700 px-2 py-1 text-[10px] text-slate-300"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={!noteText.trim()}
+                                    onClick={() => confirmChecklistWarning(noteKey)}
+                                    className="rounded bg-amber-600 px-2 py-1 text-[10px] font-semibold text-white disabled:opacity-50"
+                                  >
+                                    Save note and continue
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setNoteTarget(noteKey);
+                                  setNoteText("");
+                                }}
+                                className="mt-1 text-[10px] text-blue-300 hover:underline"
+                              >
+                                Confirm past this with a note
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {!criteriaKnown && (
+                    <p className="text-[10px] text-slate-400">
+                      Read the grant once to check the funder's criteria as well.
+                    </p>
+                  )}
+                </>
               )}
             </section>
           )}
@@ -638,7 +838,7 @@ export const ApplicationTracker = ({
             {selectedProposal.status === "draft" ? (
               <button
                 disabled={
-                  savingStatus || !selectedProposal.generatedContent.trim() || checklist.length > 0
+                  savingStatus || !selectedProposal.generatedContent.trim() || blocking.length > 0
                 }
                 onClick={() => {
                   setStatusError("");

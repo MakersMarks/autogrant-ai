@@ -958,3 +958,15 @@ export function mergeRequirementBOMs(input: {
     ...(cappedSourceDocuments ? { sourceDocuments: cappedSourceDocuments } : {}),
   };
 }
+
+/**
+ * A later read can be built from different sources and carry no summary. The
+ * funder's summary already saved must not disappear because of that second read.
+ */
+export function carrySavedSummary(
+  next: GrantRequirementBOM,
+  saved: GrantRequirementBOM | null | undefined,
+): GrantRequirementBOM {
+  if (next.summaryText || !saved?.summaryText) return next;
+  return { ...next, summaryText: saved.summaryText };
+}

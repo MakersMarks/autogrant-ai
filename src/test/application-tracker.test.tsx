@@ -9,6 +9,7 @@ const { persistApplicationPlan } = vi.hoisted(() => ({
 vi.mock("@/lib/application-plan-store", () => ({ persistApplicationPlan }));
 
 beforeEach(() => {
+  window.localStorage.clear();
   persistApplicationPlan.mockReset();
   persistApplicationPlan.mockResolvedValue(undefined);
 });
@@ -149,9 +150,81 @@ describe("ApplicationTracker", () => {
     fireEvent.click(screen.getByRole("button", { name: /Example Foundation/ }));
 
     await waitFor(() =>
-      expect(screen.getByText(/No section answers “Budget and match”/)).toBeTruthy(),
+      expect(screen.getAllByText(/No section answers “Budget and match”/).length).toBeGreaterThan(
+        0,
+      ),
     );
     expect(screen.getByRole("button", { name: "Mark Submission-Ready" })).toBeDisabled();
+  });
+
+  it("lets the founder confirm past a criterion with no matching section", async () => {
+    render(
+      <ApplicationTracker
+        proposals={[
+          {
+            ...proposal,
+            generatedContent: "## Work plan and timeline\nWe will buy a truck in 2027.",
+          },
+        ]}
+        readGrantDetails={async () => ({
+          criteria: [
+            { criterion: "Work plan and timeline", weightPercent: 20 },
+            { criterion: "Budget and match", weightPercent: 20 },
+          ],
+          summary: null,
+          text: "Notice text",
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Example Foundation/ }));
+
+    expect(
+      (await screen.findAllByText(/No section answers “Budget and match”/)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Mark Submission-Ready" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm past this with a note" }));
+    fireEvent.change(screen.getByLabelText("Note for Budget and match"), {
+      target: { value: "The funder asks this in the portal, not the narrative." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save note and continue" }));
+
+    expect(
+      screen.getAllByText(/Your note: The funder asks this in the portal/).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Mark Submission-Ready" })).not.toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove note" }));
+    expect(screen.getByRole("button", { name: "Mark Submission-Ready" })).toBeDisabled();
+  });
+
+  it("saves an edited draft and checks it again", async () => {
+    const onEditProposal = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ApplicationTracker
+        proposals={[{ ...proposal, generatedContent: "## Need\nWe serve [City] families." }]}
+        onEditProposal={onEditProposal}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Community Grant/ }));
+
+    expect(screen.getByRole("button", { name: "Mark Submission-Ready" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit draft text" }));
+    fireEvent.change(screen.getByLabelText("Edit draft text"), {
+      target: { value: "## Need\nWe serve 240 families in Ames, Iowa." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft text" }));
+
+    await waitFor(() =>
+      expect(onEditProposal).toHaveBeenCalledWith(
+        "application-1",
+        "## Need\nWe serve 240 families in Ames, Iowa.",
+      ),
+    );
+    expect(await screen.findByText(/We serve 240 families in Ames, Iowa\./)).toBeTruthy();
+    expect(screen.queryByText(/Fill in \[City\]/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Mark Submission-Ready" })).not.toBeDisabled();
   });
 
   it("leaves the page title to the workspace heading", () => {

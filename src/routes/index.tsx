@@ -58,6 +58,7 @@ import {
   calibrateVoice,
   loadGrantNoticeText,
   loadGrantRequirements,
+  saveApplicationNarrative,
   saveIntake,
   updateApplicationStatus,
 } from "@/lib/ai/ai.functions";
@@ -349,6 +350,7 @@ function IndexComponent() {
   const loadSavedNoticeText = useServerFn(loadGrantNoticeText);
   const calibrateProfileVoice = useServerFn(calibrateVoice);
   const persistApplicationStatus = useServerFn(updateApplicationStatus);
+  const persistApplicationNarrative = useServerFn(saveApplicationNarrative);
   const [copilotQuestion, setCopilotQuestion] = useState<
     { id: number; text: string } | undefined
   >();
@@ -2161,6 +2163,18 @@ function IndexComponent() {
                             ? "Not-selected outcome recorded."
                             : "Application moved back to draft.",
                 );
+                await reloadWorkspace();
+              }}
+              onEditProposal={async (id, narrative) => {
+                try {
+                  await persistApplicationNarrative({ data: { applicationId: id, narrative } });
+                } catch (error) {
+                  const message =
+                    error instanceof Error ? error.message : "The edited draft could not be saved.";
+                  setStatusMessage(message);
+                  throw new Error(message);
+                }
+                setStatusMessage("Edited draft saved to your application record.");
                 await reloadWorkspace();
               }}
               onDeleteProposal={async (id) => {

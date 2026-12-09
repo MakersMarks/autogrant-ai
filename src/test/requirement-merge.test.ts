@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  carrySavedSummary,
   grantRequirementBOMSchema,
   mergeRequirementBOMs,
   type GrantRequirementBOM,
@@ -162,6 +163,41 @@ describe("merge caps", () => {
     expect(merged.sourceDocuments).toHaveLength(40);
     expect(merged.extractionNotes?.join(" ")).toContain("additional application prompt(s)");
     expect(grantRequirementBOMSchema.safeParse(merged).success).toBe(true);
+  });
+});
+
+describe("carrySavedSummary", () => {
+  const saved: GrantRequirementBOM = {
+    ...base,
+    formatting: { submissionMedium: "not_stated" },
+    summaryText: "Grants for rural food businesses in Iowa.",
+  };
+
+  it("keeps the funder's summary when a later read from other sources has none", () => {
+    const next = mergeRequirementBOMs({ grantId: "grant-1", grantTitle: "T", parts: [first] });
+    expect(next.summaryText).toBeUndefined();
+    expect(carrySavedSummary(next, saved).summaryText).toBe(
+      "Grants for rural food businesses in Iowa.",
+    );
+  });
+
+  it("keeps the newer summary when the read supplied one", () => {
+    const next = { ...saved, summaryText: "A newer summary." };
+    expect(carrySavedSummary(next, saved).summaryText).toBe("A newer summary.");
+  });
+
+  it("adds nothing when no earlier summary was saved", () => {
+    const next = mergeRequirementBOMs({ grantId: "grant-1", grantTitle: "T", parts: [first] });
+    expect(carrySavedSummary(next, null).summaryText).toBeUndefined();
+  });
+
+  it("still validates and survives a saved round trip", () => {
+    const savedBom = { ...saved };
+    const reloaded = grantRequirementBOMSchema.parse(JSON.parse(JSON.stringify(savedBom)));
+    const next = mergeRequirementBOMs({ grantId: "grant-1", grantTitle: "T", parts: [first] });
+    expect(grantRequirementBOMSchema.parse(carrySavedSummary(next, reloaded)).summaryText).toBe(
+      "Grants for rural food businesses in Iowa.",
+    );
   });
 });
 
