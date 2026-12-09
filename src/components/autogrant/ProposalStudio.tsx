@@ -976,8 +976,8 @@ export function ProposalStudio({
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                This is the funder's own text, not a summary. Every prompt, limit and criterion
-                above was copied from it.
+                This is the funder's own text, not a summary, after a short header AutoGrant added.
+                Every prompt, limit and criterion above was copied from it.
               </p>
               <details>
                 <summary className="cursor-pointer text-xs font-semibold text-primary">
