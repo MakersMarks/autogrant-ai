@@ -5,6 +5,7 @@ import {
   centsFromPriceText,
   isOldPrice,
   monthKey,
+  packTotalText,
   priceText,
   productKey,
   readLabel,
@@ -60,6 +61,16 @@ describe("price freshness", () => {
     expect(isOldPrice("2026-11-08", today)).toBe(true);
     expect(readLabel("2026-12-09", today)).toContain("Read Dec 9, 2026");
     expect(readLabel("2026-11-08", today)).toContain("old — confirm");
+  });
+
+  it("adds saved page prices into a pack total, never into cents-sized dollars", () => {
+    expect(
+      packTotalText([
+        { quantity: 1, priceCents: 46900 },
+        { quantity: 2, priceCents: 3600 },
+        { quantity: 1, priceCents: null },
+      ]),
+    ).toBe("$541");
   });
 
   it("counts by month for the search budget", () => {

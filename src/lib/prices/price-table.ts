@@ -135,3 +135,20 @@ export function bestSavedMatch<T extends SavedPriceRow>(
 export function monthKey(today = new Date()): string {
   return `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, "0")}`;
 }
+
+/**
+ * The pack total is the sum of the saved page prices times quantity. It is not
+ * an estimate: each number behind it came from a store page.
+ */
+export function packTotalText(
+  items: ReadonlyArray<{ quantity: number; priceCents: number | null }>,
+): string {
+  const cents = items.reduce(
+    (sum, item) => sum + (item.priceCents ?? 0) * (item.quantity || 1),
+    0,
+  );
+  return `$${(cents / 100).toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
+}

@@ -172,7 +172,11 @@ function RootGate() {
   const [showAuth, setShowAuth] = useState(false);
   // A visitor can open the directory without an account; only matching, saving
   // and drafting are behind sign-in.
-  const [showPreview, setShowPreview] = useState(false);
+  const [showPreview, setShowPreview] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("try") === "1",
+  );
   const [authError, setAuthError] = useState("");
 
   useEffect(() => {

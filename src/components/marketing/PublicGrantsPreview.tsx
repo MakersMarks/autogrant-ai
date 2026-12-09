@@ -14,6 +14,10 @@ import {
 } from "../../lib/grants/preview-ranking";
 import { directoryPreviewPrograms, directoryUpdatedAt } from "../../lib/grants/directory";
 import { getLiveFederalPreview } from "../../lib/grants-gov/public-federal";
+import { getPublicStarterPack, type PublicPackItem } from "../../lib/prices/public-pack.functions";
+import { businessTypeFor, pickGrantsForBusiness, TRY_BUSINESSES } from "../../lib/marketing/try-business";
+import { PRICING, priceSummary } from "../../lib/pricing";
+import { packTotalText } from "../../lib/prices/price-table";
 
 /**
  * A visitor who will never make an account still needs to see that the
@@ -157,7 +161,13 @@ export function PublicGrantsPreview({
   const [query, setQuery] = useState("");
   const [state, setState] = useState("all");
   const [microOnly, setMicroOnly] = useState(false);
+  const [businessKey, setBusinessKey] = useState("salon");
+  const [pack, setPack] = useState<PublicPackItem[] | null>(null);
+  const [packNote, setPackNote] = useState("");
   const loadFederal = useServerFn(getLiveFederalPreview);
+  const loadPack = useServerFn(getPublicStarterPack);
+  const business = businessTypeFor(businessKey);
+  const packIndustry = business.packIndustry || "salon";
 
   useEffect(() => {
     let active = true;
@@ -184,6 +194,26 @@ export function PublicGrantsPreview({
       active = false;
     };
   }, [loadFederal]);
+
+  useEffect(() => {
+    let active = true;
+    setPack(null);
+    setPackNote("");
+    loadPack({ data: { industry: packIndustry } })
+      .then((result) => {
+        if (!active) return;
+        setPack(result.items);
+        setPackNote(result.reason);
+      })
+      .catch(() => {
+        if (!active) return;
+        setPack([]);
+        setPackNote("The price table is not reachable just now.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadPack, packIndustry]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -224,7 +254,11 @@ export function PublicGrantsPreview({
     return sortPreviewRows(filtered, state);
   }, [grants, betweenCycle, query, state, microOnly]);
 
-  const shown = visible.slice(0, 12);
+  const forBusiness = useMemo(
+    () => pickGrantsForBusiness(visible, microOnly ? [] : business.words),
+    [visible, business.words, microOnly],
+  );
+  const shown = forBusiness.rows.slice(0, 12);
   const visibleStateCount =
     state === "all" || state === "national"
       ? visible.length
@@ -244,10 +278,16 @@ export function PublicGrantsPreview({
             <p className="mt-1 text-sm text-slate-600">
               Federal opportunities come live from Grants.gov. The rest are checked by hand, each
               with the funder&apos;s own page, the date it was read, and a plain line about who
-              qualifies. A program that is not for your kind of business says so. Nationwide
-              programs are listed first; pick your state to put your own programs first. Browsing
-              is free — an account matches them to your business, saves them and drafts the
-              application.
+              qualifies. A program that is not for your kind of business says so. Pick your
+              business type and state to see the programs and real store prices that fit you, with
+              no account. An account is asked for only when you want to save, draft or keep the
+              work.
+            </p>
+            <p className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-full bg-teal-50 px-3 py-1 text-[11px] font-semibold text-teal-800">
+              {PRICING.betaLabel} · {PRICING.betaIsFree ? "Free to use now" : "Paid plan"}
+              <a href="/pricing" className="font-semibold text-teal-900 underline">
+                See the price
+              </a>
             </p>
           </div>
           <button
@@ -260,7 +300,19 @@ export function PublicGrantsPreview({
           </button>
         </div>
 
-        <div className="flex flex-col gap-2 border-b border-slate-200 bg-slate-50 px-6 py-3 sm:flex-row">
+        <div className="flex flex-col gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:px-6">
+          <select
+            value={businessKey}
+            onChange={(event) => setBusinessKey(event.target.value)}
+            aria-label="Business type"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
+          >
+            {TRY_BUSINESSES.map((type) => (
+              <option key={type.key} value={type.key}>
+                {type.label}
+              </option>
+            ))}
+          </select>
           <label className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <input
@@ -298,6 +350,12 @@ export function PublicGrantsPreview({
             Microgrants ≤ $25k
           </button>
         </div>
+
+        {forBusiness.narrowed && (
+          <p className="border-b border-slate-200 bg-white px-6 py-2 text-xs text-slate-500">
+            {`Showing ${forBusiness.rows.length} programs that name ${business.label.toLowerCase()}, plus national programs that fit a small business.`}
+          </p>
+        )}
 
         {state === "all" && stateCount > 0 && (
           <p className="border-b border-slate-200 bg-white px-6 py-2 text-xs text-slate-500">
@@ -384,6 +442,94 @@ export function PublicGrantsPreview({
           ))}
         </div>
 
+        <section aria-label="Real prices for this business type" className="border-t border-slate-200 px-4 py-5 sm:px-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-display text-base font-bold text-slate-900">
+              Real prices: salon starter pack
+            </h3>
+            <p className="text-[11px] text-slate-500">Read from the store page. Not estimates.</p>
+          </div>
+          {business.packIndustry === "" && (
+            <p className="mt-1 text-xs text-slate-600">
+              No price pack for this business type yet. The salon pack is shown as an example of
+              what a saved price looks like.
+            </p>
+          )}
+          {pack === null && !packNote && (
+            <p className="mt-2 text-sm text-slate-500">Loading saved prices…</p>
+          )}
+          {packNote && <p className="mt-2 text-sm text-slate-600">{packNote}</p>}
+          {pack !== null && pack.length > 0 && (
+            <>
+              <ul className="mt-3 divide-y divide-slate-100 border-y border-slate-100">
+                {pack.map((item) => (
+                  <li key={item.label} className="flex items-start justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-900">
+                        {item.label}
+                        {item.quantity > 1 ? ` × ${item.quantity}` : ""}
+                      </p>
+                      {item.price ? (
+                        <>
+                          <a
+                            href={item.price.productUrl}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="text-xs text-teal-700 underline"
+                          >
+                            {item.price.productName}
+                          </a>
+                          <p className="text-[11px] text-slate-500">
+                            {item.price.storeName}
+                            {item.price.variant ? ` · ${item.price.variant}` : ""} ·{" "}
+                            {item.price.old ? "old — confirm" : item.price.readLabel}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-xs text-slate-500">No price found yet.</p>
+                      )}
+                    </div>
+                    <div className="shrink-0 text-right">
+                      {item.price ? (
+                        <>
+                          <p className="text-sm font-semibold text-slate-900">
+                            {item.price.priceText}
+                          </p>
+                          {item.quantity > 1 && (
+                            <p className="text-[11px] text-slate-500">
+                              {item.price.priceText} each
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="text-xs text-slate-500">—</p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-sm text-slate-700">
+                <span className="font-semibold">
+                  {`Pack total: ${packTotalText(
+                    pack.map((item) => ({
+                      quantity: item.quantity,
+                      priceCents: item.price?.priceCents ?? null,
+                    })),
+                  )}`}
+                </span>{" "}
+                — the sum of these saved prices. Freight and tax are separate.
+              </p>
+            </>
+          )}
+          <p className="mt-3 text-xs text-slate-600">
+            {priceSummary()}{" "}
+            <a href="/pricing" className="font-semibold text-teal-800 underline">
+              What AutoGrant costs
+            </a>
+            . Prices and grants are open to everyone. An account adds saving and drafting.
+          </p>
+        </section>
+
         <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-slate-600">
             {grants === null
@@ -396,7 +542,7 @@ export function PublicGrantsPreview({
             onClick={onSignIn}
             className="inline-flex items-center justify-center gap-2 rounded-full bg-[#062e2f] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-teal-800"
           >
-            Sign in to match and draft
+            Save and draft with a free account
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>

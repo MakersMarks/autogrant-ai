@@ -102,7 +102,10 @@ export function LandingPage({
               </StartAction>
             </div>
             <p className="mt-8 text-xs text-teal-100/55">
-              Free to use · Save your profile once and reuse it on every application
+              Free during the open beta · No account needed to look at grants and real prices ·{" "}
+              <a href="/pricing" className="underline hover:text-white">
+                What it costs
+              </a>
             </p>
           </div>
           <div className="relative min-h-[300px] lg:min-h-[600px]">
@@ -153,6 +156,19 @@ export function LandingPage({
             funding. Your profile, evidence, drafts, budgets, and deadlines stay together, so
             everything you write once becomes a reusable block on the next application.
           </p>
+          <div className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-700">
+              <span className="font-semibold text-slate-900">Free during the open beta.</span>{" "}
+              After the beta, the price will be posted before anything is charged.
+            </p>
+            <a
+              href="/pricing"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition hover:border-teal-700"
+            >
+              See the price
+              <ArrowRight className="h-4 w-4" />
+            </a>
+          </div>
 
           <div className="mt-14 grid gap-10 md:grid-cols-3">
             {steps.map(({ icon: Icon, title, body, detail }) => (
