@@ -1,0 +1,4427 @@
+{
+  "updatedAt": "2026-12-09",
+  "note": "One checked directory. Every row has a source link and the date it was read. Grants and prizes only.",
+  "programs": [
+    {
+      "id": "ia-choose-iowa-value-added",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Choose Iowa Value-Added Grant",
+      "funderName": "Iowa Department of Agriculture and Land Stewardship",
+      "funderType": "government",
+      "awardFloor": 1000,
+      "awardCeiling": 25000,
+      "deadline": "Opened December 1, 2026 — confirm the close date with Choose Iowa",
+      "status": "open",
+      "isRolling": false,
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "IA"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.chooseiowa.com/grants/valueadded",
+      "isFreeToApply": true,
+      "summaryText": "Cost-share grants up to $25,000 to increase production capacity or market access for Iowa-grown, Iowa-made and Iowa-raised food, beverages and agricultural products, with a required one-to-one match from private sources and reimbursement after project completion.",
+      "industryTags": [
+        "food",
+        "beverage",
+        "agriculture",
+        "farm",
+        "bakery",
+        "restaurant",
+        "grocery"
+      ],
+      "sourceUrl": "https://www.chooseiowa.com/grants/valueadded",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Iowa food, beverage or farm producers; a salon cannot apply.",
+      "audienceNote": "Food and farm products only."
+    },
+    {
+      "id": "ia-manufacturing-4-0",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "status": "unknown",
+      "poolTier": "state_territory",
+      "title": "Iowa Manufacturing 4.0 Technology Investment",
+      "funderName": "Iowa Economic Development Authority",
+      "funderType": "government",
+      "awardFloor": 10000,
+      "awardCeiling": 75000,
+      "deadline": "Applications open January 4 and close January 29, 2027 on IowaGrants.gov",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "IA"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://opportunityiowa.gov/business/financial-assistance/manufacturing-40-technology-investment",
+      "isFreeToApply": true,
+      "prerequisites": [
+        "3 or more and fewer than 125 full-time employees",
+        "NAICS code in 31-33 and at least 51% of revenue from manufactured goods",
+        "Operating for at least three years"
+      ],
+      "summaryText": "Grants for Iowa manufacturers adopting Industry 4.0 technology — automation, robotics, IIoT sensors and specialized equipment — for firms with 3 to 124 employees, at least three years operating, and majority manufacturing revenue.",
+      "sourceUrl": "https://opportunityiowa.gov/business/financial-assistance/manufacturing-40-technology-investment",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Iowa manufacturers with 3 to 124 employees and mostly manufacturing revenue.",
+      "audienceNote": "Manufacturers only."
+    },
+    {
+      "id": "tn-taep",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Tennessee Agricultural Enhancement Program (TAEP)",
+      "funderName": "Tennessee Department of Agriculture",
+      "funderType": "government",
+      "awardFloor": 500,
+      "awardCeiling": 12000,
+      "deadline": "Annual window (Oct 1–7)",
+      "isRolling": false,
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "rural"
+      ],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "TN"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.tn.gov/agriculture/farms/taep.html",
+      "isFreeToApply": true,
+      "summaryText": "Tennessee 50% cost-share reimbursement program for eligible agricultural producers (requires Tennessee residency, Schedule F/farm operation, and program master certification; annual application window Oct 1–7).",
+      "industryTags": [
+        "agriculture",
+        "farming"
+      ],
+      "sourceUrl": "https://www.tn.gov/agriculture/farms/taep.html",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Tennessee farm producers only; a shop or salon cannot apply.",
+      "audienceNote": "Farm producers only."
+    },
+    {
+      "id": "tn-launchtn-innovation",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "LaunchTN SBIR/STTR Matching Grant",
+      "funderName": "LaunchTN / Tennessee ECD",
+      "funderType": "government",
+      "awardFloor": 25000,
+      "awardCeiling": 500000,
+      "deadline": "Rolling",
+      "isRolling": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "TN"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://launchtn.org/",
+      "isFreeToApply": true,
+      "summaryText": "Tennessee entrepreneurship, innovation, and SBIR/STTR matching programs; confirm current cycle rules with LaunchTN.",
+      "requiresPriorFederalAward": true,
+      "sourceUrl": "https://launchtn.org/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Tennessee technology companies that already hold a federal SBIR/STTR award.",
+      "audienceNote": "You must already hold a federal SBIR/STTR award."
+    },
+    {
+      "id": "ia-americas-seed-fund",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "America's Seed Fund: Iowa (SBIR/STTR Match)",
+      "funderName": "Iowa Economic Development Authority (IEDA)",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 75000,
+      "deadline": "Ongoing intake (paid only if a federal SBIR/STTR award is received)",
+      "isRolling": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "IA"
+        ]
+      },
+      "applicationMethod": "email_package",
+      "directApplyUrl": "https://opportunityiowa.gov/business/small-business-entrepreneurs/small-business-resources/americas-seed-fund-iowa-program",
+      "isFreeToApply": true,
+      "summaryText": "$50,000 grant on top of a federal SBIR/STTR Phase I award plus $25,000 when a Phase II proposal is submitted, for $75,000 total. IEDA also pays 100% of third-party proposal assistance. Industry agnostic; requires Iowa Secretary of State registration and fewer than 500 employees.",
+      "requiresPriorFederalAward": true,
+      "prerequisites": [
+        "Iowa-based company legally formed and registered with the Iowa Secretary of State",
+        "Fewer than 500 employees",
+        "A federal SBIR/STTR Phase I award (funds release only after the federal award)",
+        "Innovative technology with a path to commercialization"
+      ],
+      "sourceUrl": "https://opportunityiowa.gov/business/small-business-entrepreneurs/small-business-resources/americas-seed-fund-iowa-program",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in IA."
+    },
+    {
+      "id": "ny-esd-grants",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Empire State Development Grants",
+      "funderName": "Empire State Development",
+      "funderType": "government",
+      "awardFloor": 50000,
+      "awardCeiling": 1000000,
+      "deadline": "Rolling",
+      "isRolling": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "NY"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://esd.ny.gov/funding-opportunities",
+      "isFreeToApply": true,
+      "summaryText": "New York state economic-development, expansion, and revitalization funding.",
+      "sourceUrl": "https://esd.ny.gov/funding-opportunities",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in NY."
+    },
+    {
+      "id": "ia-main-street-open-4-business",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Main Street Iowa Open 4 Business",
+      "funderName": "Iowa Economic Development Authority (IEDA)",
+      "funderType": "government",
+      "awardFloor": 5000,
+      "awardCeiling": 25000,
+      "deadline": "Annual round (verify current window on IowaGrants.gov)",
+      "isRolling": false,
+      "costSharingRequired": true,
+      "costSharingPercentage": 25,
+      "minMonthsInBusiness": 12,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "IA"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://opportunityiowa.gov/topics/downtown",
+      "isFreeToApply": true,
+      "summaryText": "$5,000–$25,000 state grants for for-profit businesses in designated Main Street Iowa districts (at least 1 year in operation; requires a 25% owner investment).",
+      "requiresDesignatedDistrict": true,
+      "sourceUrl": "https://opportunityiowa.gov/topics/downtown",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Businesses in a participating Main Street Iowa community."
+    },
+    {
+      "id": "ne-step",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Nebraska State Trade Expansion Program (STEP)",
+      "funderName": "Nebraska Department of Economic Development",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Confirm the current STEP cycle and reimbursement limits on the Nebraska DED page",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "NE"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://opportunity.nebraska.gov/step/",
+      "isFreeToApply": true,
+      "summaryText": "SBA-funded export reimbursement for Nebraska small businesses: approved trade shows, trade missions, and market-entry costs are shared rather than paid in full.",
+      "industryTags": [
+        "export",
+        "international trade"
+      ],
+      "prerequisites": [
+        "Nebraska-based small business",
+        "Export-ready product or service",
+        "Activity approved before the cost is incurred"
+      ],
+      "sourceUrl": "https://opportunity.nebraska.gov/step/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in NE; export, international trade only."
+    },
+    {
+      "id": "wi-imag",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "International Market Access Grant (IMAG)",
+      "funderName": "Wisconsin Economic Development Corporation (WEDC)",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Confirm the current IMAG award cap and matching share on WEDC's page",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "WI"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://wedc.org/programs/international-market-access-grant/",
+      "isFreeToApply": true,
+      "summaryText": "WEDC export reimbursement for Wisconsin companies pursuing new international markets, covering approved export plans and market-entry activities on a cost-share basis.",
+      "industryTags": [
+        "export",
+        "international trade"
+      ],
+      "sourceUrl": "https://wedc.org/programs/international-market-access-grant/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in WI; export, international trade only."
+    },
+    {
+      "id": "ks-step",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Kansas State Trade Expansion Program (STEP)",
+      "funderName": "Kansas Department of Commerce",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Confirm the current STEP cycle with Kansas Commerce",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "KS"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.kansascommerce.gov/program/step/",
+      "isFreeToApply": true,
+      "summaryText": "Kansas export assistance for small businesses, reimbursing approved international trade shows, missions, and market development activities.",
+      "industryTags": [
+        "export",
+        "international trade"
+      ],
+      "sourceUrl": "https://www.kansascommerce.gov/program/step/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in KS; export, international trade only."
+    },
+    {
+      "id": "mo-step",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "MO STEP Export Grant",
+      "funderName": "Missouri Department of Economic Development",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Approved activities are reimbursed within the current STEP cycle (confirm dates on the DED page)",
+      "isRolling": true,
+      "status": "unknown",
+      "maxEmployees": 500,
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "MO"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://ded.mo.gov/programs/business/mo-step",
+      "isFreeToApply": true,
+      "summaryText": "Missouri cost-share reimbursement for export activities by small businesses with 500 or fewer employees, such as trade shows and foreign market development; apply before the activity takes place.",
+      "industryTags": [
+        "export",
+        "international trade"
+      ],
+      "prerequisites": [
+        "Missouri small business with 500 or fewer employees",
+        "Export-ready product or service",
+        "Application at least 15 business days before the trade activity"
+      ],
+      "sourceUrl": "https://ded.mo.gov/programs/business/mo-step",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in MO; export, international trade only; 500 employees or fewer."
+    },
+    {
+      "id": "co-step",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Colorado State Trade Expansion Program Grant",
+      "funderName": "Colorado Office of Economic Development and International Trade (OEDIT)",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 15000,
+      "deadline": "Application is open — confirm the current year's activity list on OEDIT's page",
+      "isRolling": true,
+      "status": "open",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "CO"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://oedit.colorado.gov/state-trade-expansion-program-grant",
+      "isFreeToApply": true,
+      "summaryText": "Up to $15,000 per company per year toward international business development: trade shows, foreign market research, marketing translation, and compliance testing.",
+      "industryTags": [
+        "export",
+        "international trade"
+      ],
+      "prerequisites": [
+        "Colorado small business",
+        "Export-ready product or service"
+      ],
+      "sourceUrl": "https://oedit.colorado.gov/state-trade-expansion-program-grant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in CO; export, international trade only."
+    },
+    {
+      "id": "va-export-programs",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Virginia Export Grants and Programs",
+      "funderName": "Virginia Economic Development Partnership (VEDP)",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Program terms change with each federal fiscal year — confirm on Export Virginia",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "VA"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.exportvirginia.org/service/programs-and-grants",
+      "isFreeToApply": true,
+      "summaryText": "Virginia's export grants, including the STEP grant and the Supply Chain Optimization Program, reimburse approved international sales and market-entry costs; terms vary by year.",
+      "industryTags": [
+        "export",
+        "international trade"
+      ],
+      "sourceUrl": "https://www.exportvirginia.org/service/programs-and-grants",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in VA; export, international trade only."
+    },
+    {
+      "id": "ky-bssc-grant-in-aid",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Bluegrass State Skills Corporation Grant-in-Aid",
+      "funderName": "Kentucky Cabinet for Economic Development",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Applications are accepted and reviewed at BSSC board meetings",
+      "isRolling": true,
+      "status": "open",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "KY"
+        ]
+      },
+      "applicationMethod": "email_package",
+      "directApplyUrl": "https://ced.ky.gov/workforce/BSSC",
+      "isFreeToApply": true,
+      "summaryText": "Cash reimbursement for occupational and skills-upgrade training at Kentucky businesses; applications are considered at BSSC board meetings, and the current reimbursement limits are in the GIA fact sheet.",
+      "industryTags": [
+        "manufacturing",
+        "agribusiness",
+        "technology"
+      ],
+      "prerequisites": [
+        "Kentucky business in an eligible sector",
+        "Training plan approved before training begins",
+        "One BSSC award per state fiscal year"
+      ],
+      "sourceUrl": "https://ced.ky.gov/workforce/BSSC",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in KY; manufacturing, agribusiness, technology only."
+    },
+    {
+      "id": "in-employer-training-grant",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Indiana Employer Training Grant",
+      "funderName": "Indiana Department of Workforce Development",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 50000,
+      "deadline": "Ongoing program — confirm the current guidelines and priority sectors before enrolling",
+      "isRolling": true,
+      "status": "unknown",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "IN"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.in.gov/dwd/business-services/etg",
+      "isFreeToApply": true,
+      "summaryText": "Reimbursement of up to $50,000 per Indiana employer for occupational skills training in priority sectors, paid after the employee is trained, hired, and retained; confirm current guidelines before enrolling.",
+      "industryTags": [
+        "advanced manufacturing",
+        "agriculture",
+        "information technology",
+        "healthcare"
+      ],
+      "prerequisites": [
+        "Indiana-based employer",
+        "Training plan submitted before training starts",
+        "Occupation in one of the program's high-demand fields",
+        "Employee retained for six months with a wage gain"
+      ],
+      "sourceUrl": "https://www.in.gov/dwd/business-services/etg",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in IN; advanced manufacturing, agriculture, information technology only."
+    },
+    {
+      "id": "il-grocery-initiative",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Illinois Grocery Initiative",
+      "funderName": "Illinois Department of Commerce and Economic Opportunity (DCEO)",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "closeDate": "2026-12-09",
+      "deadline": "New Stores in Food Deserts round closes December 9, 2026; rescue and equipment rounds run through June 30, 2027",
+      "isRolling": false,
+      "status": "open",
+      "maxEmployees": 499,
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "IL"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://dceo.illinois.gov/illinois-grocery-initiative.html",
+      "isFreeToApply": true,
+      "summaryText": "Illinois grants to open or reopen grocery stores in food deserts and to upgrade refrigeration, HVAC, and lighting; independent grocers must have under 500 employees and fewer than five locations, and stores must accept SNAP and WIC.",
+      "industryTags": [
+        "grocery",
+        "food retail"
+      ],
+      "prerequisites": [
+        "Independent grocery store or cooperative with fewer than 500 employees",
+        "Fewer than five existing grocery locations",
+        "Bricks-and-mortar site in a qualifying food desert",
+        "Store accepts or will accept SNAP and WIC"
+      ],
+      "sourceUrl": "https://dceo.illinois.gov/illinois-grocery-initiative.html",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in IL; grocery, food retail only; 499 employees or fewer."
+    },
+    {
+      "id": "wi-focus-on-energy-business",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Focus on Energy Business Rebates",
+      "funderName": "Focus on Energy (Wisconsin utilities)",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Rebates cover products purchased and installed within the current program year",
+      "isRolling": true,
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "WI"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://focusonenergy.com/business/rebates",
+      "isFreeToApply": true,
+      "summaryText": "Wisconsin business rebates and custom incentives for efficient lighting, refrigeration, HVAC, and other equipment, plus free Energy Advisor support; prescriptive rebates are claimed with the current year's application.",
+      "industryTags": [
+        "energy efficiency",
+        "facilities"
+      ],
+      "prerequisites": [
+        "Wisconsin business or farm",
+        "Qualifying equipment installed by an eligible contractor",
+        "Application filed within the current program year"
+      ],
+      "sourceUrl": "https://focusonenergy.com/business/rebates",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in WI; energy efficiency, facilities only."
+    },
+    {
+      "id": "or-export-promotion",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Oregon Export Promotion Program",
+      "funderName": "Business Oregon",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Funding is limited and allocated by round — confirm the next window with Business Oregon",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "OR"
+        ]
+      },
+      "applicationMethod": "email_package",
+      "directApplyUrl": "https://www.oregon.gov/biz/programs/export/pages/default.aspx",
+      "isFreeToApply": true,
+      "summaryText": "Business Oregon grants help Oregon companies attend international trade shows and missions or run other approved export activities; federal funding is limited, so awards are rationed by round.",
+      "industryTags": [
+        "export",
+        "international trade"
+      ],
+      "sourceUrl": "https://www.oregon.gov/biz/programs/export/pages/default.aspx",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in OR; export, international trade only."
+    },
+    {
+      "id": "nc-step-passport-to-export",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "NC Passport to Export Grant (STEP)",
+      "funderName": "North Carolina Department of Commerce",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Confirm the current cycle and reimbursement schedule on NC Commerce's page",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "NC"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.commerce.nc.gov/grants-incentives/tax-other-cost-savings/export-grants",
+      "isFreeToApply": true,
+      "summaryText": "North Carolina's STEP grant reimburses approved export activities for small businesses, including trade shows, missions, and export training, to increase the number of state firms selling abroad.",
+      "industryTags": [
+        "export",
+        "international trade"
+      ],
+      "sourceUrl": "https://www.commerce.nc.gov/grants-incentives/tax-other-cost-savings/export-grants",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in NC; export, international trade only."
+    },
+    {
+      "id": "az-step",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Arizona State Trade Expansion Program (AZSTEP)",
+      "funderName": "Arizona Commerce Authority",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Participation is coordinated with the ACA trade team — confirm current intake on their page",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "AZ"
+        ]
+      },
+      "applicationMethod": "email_package",
+      "directApplyUrl": "https://www.azcommerce.com/programs/arizona-state-trade-expansion-program",
+      "isFreeToApply": true,
+      "summaryText": "Arizona export support for small businesses entering new markets, including trade shows, B2B and B2G meetings, trade missions, export training, and website localisation.",
+      "industryTags": [
+        "export",
+        "international trade"
+      ],
+      "sourceUrl": "https://www.azcommerce.com/programs/arizona-state-trade-expansion-program",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in AZ; export, international trade only."
+    },
+    {
+      "id": "ga-export-grant",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Georgia Export Grant",
+      "funderName": "Georgia Department of Economic Development",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Competitive rounds — confirm the current application window on Georgia.org",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "GA"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://georgia.org/business-support/export-growth/georgia-export-grant",
+      "isFreeToApply": true,
+      "summaryText": "Georgia's competitive export grant reimburses a share of pre-approved export activities for current exporters and export-ready small businesses; the current cap and application window are on Georgia.org.",
+      "industryTags": [
+        "export",
+        "international trade"
+      ],
+      "prerequisites": [
+        "Georgia small business",
+        "Activity pre-approved by the grant team"
+      ],
+      "sourceUrl": "https://georgia.org/business-support/export-growth/georgia-export-grant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in GA; export, international trade only."
+    },
+    {
+      "id": "ma-step",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Massachusetts State Trade Expansion Program (STEP)",
+      "funderName": "Massachusetts Office of International Trade and Investment (MOITI)",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 20000,
+      "deadline": "Annual application round — confirm the current year's deadline on Mass.gov",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "MA"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.mass.gov/info-details/state-trade-expansion-program-step",
+      "isFreeToApply": true,
+      "summaryText": "Massachusetts STEP grants reimburse up to $20,000 per business for approved international business development and marketing costs, administered with the MSBDC Network and the Massachusetts Export Center.",
+      "industryTags": [
+        "export",
+        "international trade"
+      ],
+      "sourceUrl": "https://www.mass.gov/info-details/state-trade-expansion-program-step",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in MA; export, international trade only."
+    },
+    {
+      "id": "mn-step",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Minnesota STEP Export Assistance",
+      "funderName": "Minnesota Department of Employment and Economic Development (DEED)",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Reimbursement rounds run through the year — confirm what is still funded with DEED",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "MN"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://mn.gov/deed/export-financing/",
+      "isFreeToApply": true,
+      "summaryText": "Minnesota reimburses a share of qualified export costs for small businesses entering or expanding in foreign markets; the current caps are on the DEED export page.",
+      "industryTags": [
+        "export",
+        "international trade"
+      ],
+      "prerequisites": [
+        "Minnesota small business",
+        "Approved export activity",
+        "Expense documentation for reimbursement"
+      ],
+      "sourceUrl": "https://mn.gov/deed/export-financing/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Minnesota small businesses that already export.",
+      "audienceNote": "Exporters only."
+    },
+    {
+      "id": "ia-early-childhood-continuum-of-care",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "status": "unknown",
+      "poolTier": "state_territory",
+      "title": "Iowa Early Childhood Continuum of Care",
+      "funderName": "Iowa Department of Health and Human Services",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 300000,
+      "deadline": "Third round announced for fall 2026 — confirm the open window on IowaGrants.gov",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "IA"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://hhs.iowa.gov/programs/programs-and-services/child-care/child-care-funding-opportunities",
+      "isFreeToApply": true,
+      "summaryText": "Up to $300,000 over three years, capped at $100,000 a year, for a licensed Iowa child care center that partners with an approved Statewide Voluntary Preschool Program site to offer at least 10 hours of care a day. Reimbursement covers staffing needed to meet ratios and transportation between the two sites, and the center and preschool apply jointly. This pays for a full day of preschool-age care, not overnight or 24-hour care. The last round closed January 28, 2026, and HHS has announced a third round without posting its dates.",
+      "industryTags": [
+        "child care",
+        "child day care",
+        "daycare",
+        "preschool",
+        "early childhood"
+      ],
+      "prerequisites": [
+        "Currently licensed Iowa child care center",
+        "Approved Statewide Voluntary Preschool Program partner",
+        "Joint application through IowaGrants.gov",
+        "At least 10 hours of care a day, with 10 or more hours a week of preschool",
+        "The last round also required the center to take part in T.E.A.C.H. and WAGE$"
+      ],
+      "sourceUrl": "https://hhs.iowa.gov/programs/programs-and-services/child-care/child-care-funding-opportunities",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Child care providers and early childhood organizations in Iowa.",
+      "audienceNote": "Child care providers only."
+    },
+    {
+      "id": "ia-child-care-business-incentive",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "status": "unknown",
+      "poolTier": "state_territory",
+      "title": "Iowa Child Care Business Incentive Grant",
+      "funderName": "Iowa Workforce Development",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Last round closed December 23, 2024; awards announced January 6, 2025 — no new round posted",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "IA"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://workforce.iowa.gov/opportunities/grants/child-care",
+      "isFreeToApply": true,
+      "summaryText": "State matching money for Iowa employers and employer groups that build on-site child care or partner with a local provider to add or reserve slots for employees' children. The January 2025 awards totaled $14 million, and no new application round has been posted since. A person opening a daycare cannot apply alone; she would need an employer partner and a project that creates employee child care slots.",
+      "industryTags": [
+        "child care",
+        "child day care",
+        "daycare"
+      ],
+      "prerequisites": [
+        "An Iowa employer or employer consortium as the applicant",
+        "A project that builds or expands child care slots for employees",
+        "IowaGrants.gov account"
+      ],
+      "sourceUrl": "https://workforce.iowa.gov/opportunities/grants/child-care",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Iowa child care businesses only.",
+      "audienceNote": "Child care businesses only."
+    },
+    {
+      "id": "ia-ddp-entrepreneur-grant",
+      "grantTier": "Local",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Downtown Davenport Entrepreneur Grant",
+      "funderName": "Downtown Davenport Partnership",
+      "funderType": "nonprofit",
+      "awardFloor": 500,
+      "awardCeiling": 3000,
+      "deadline": "Rolling — contact the Downtown Davenport Partnership for the current round",
+      "isRolling": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "IA"
+        ],
+        "allowedCities": [
+          "Davenport"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.downtowndavenport.com/business/business-services-and-incentives",
+      "isFreeToApply": true,
+      "summaryText": "Up to $3,000 for relocation, operating or capital start-up costs for a new or expanding business inside Downtown Davenport's SSMID, with a stated priority for minority-owned businesses.",
+      "sourceUrl": "https://www.downtowndavenport.com/business/business-services-and-incentives",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Davenport."
+    },
+    {
+      "id": "ia-invest-dsm-commercial-grant",
+      "grantTier": "Local",
+      "directoryOnly": true,
+      "status": "unknown",
+      "poolTier": "state_territory",
+      "title": "Invest DSM Commercial Grant",
+      "funderName": "Invest DSM",
+      "funderType": "nonprofit",
+      "awardFloor": 1000,
+      "awardCeiling": 50000,
+      "deadline": "Check Invest DSM for the current round and district map",
+      "isRolling": false,
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "IA"
+        ],
+        "allowedCities": [
+          "Des Moines"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.investdsm.org/",
+      "isFreeToApply": true,
+      "summaryText": "Dollar-for-dollar matching grants up to $50,000 per retail bay for deferred maintenance, repairs, code upgrades and facade work by owners or tenants in an Invest DSM Special Investment District, plus up to $10,000 for pre-development costs.",
+      "sourceUrl": "https://www.investdsm.org/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Des Moines."
+    },
+    {
+      "id": "nashville-workforce-advancement-incentive",
+      "grantTier": "Local",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Nashville Workforce Advancement Incentive",
+      "funderName": "Nashville Mayor's Office of Economic Opportunity",
+      "funderType": "government",
+      "awardFloor": 1000,
+      "awardCeiling": 10000,
+      "deadline": "Verify current application window on Nashville.gov",
+      "isRolling": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "TN"
+        ],
+        "allowedCities": [
+          "Nashville"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
+      "isFreeToApply": true,
+      "summaryText": "Up to $10,000 ($1,000 per employee for up to 10 employees) for Davidson County businesses with under 100 employees globally.",
+      "sourceUrl": "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Nashville employers that hire through the program."
+    },
+    {
+      "id": "ia-greene-county-small-business-grant",
+      "grantTier": "Local",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Greene County Small Business Community Grant Program",
+      "funderName": "Greene County Development Corporation & Grow Greene County",
+      "funderType": "nonprofit",
+      "awardFloor": 500,
+      "awardCeiling": 25000,
+      "deadline": "Check funder cycle",
+      "isRolling": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "IA"
+        ],
+        "allowedCities": [
+          "Jefferson"
+        ],
+        "allowedCounties": [
+          "Greene County"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://grantedai.com/grants/small-business-community-grant-program-greene-county-greene-county-development-corporation-gc-66d6a6c8",
+      "isFreeToApply": true,
+      "summaryText": "Local small-business grant support for businesses in Greene County, Iowa communities around Jefferson.",
+      "sourceUrl": "https://grantedai.com/grants/small-business-community-grant-program-greene-county-greene-county-development-corporation-gc-66d6a6c8",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Jefferson."
+    },
+    {
+      "id": "ia-linn-county-economic-development-fund",
+      "grantTier": "Local",
+      "directoryOnly": true,
+      "status": "unknown",
+      "poolTier": "state_territory",
+      "title": "Linn County Economic & Community Development Fund",
+      "funderName": "Linn County Board of Supervisors",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "2026 cycles postponed; the county says to expect an update in early 2027",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "IA"
+        ],
+        "allowedCounties": [
+          "Linn County"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.linncountyiowa.gov/754/Economic-and-Community-Development-Fund",
+      "isFreeToApply": true,
+      "summaryText": "Linn County's economic and community development grant fund covers Linn County, which includes Cedar Rapids. The county postponed every 2026 grant cycle while it reviews how the programs are run and says to watch the page for an update in early 2027. The current page states no award amount and does not say whether for-profit businesses qualify, so confirm both with the county before planning around it.",
+      "sourceUrl": "https://www.linncountyiowa.gov/754/Economic-and-Community-Development-Fund",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Linn County."
+    },
+    {
+      "id": "sc-greenville-opportunity-microenterprise",
+      "grantTier": "Local",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "OpportUnity Community Development Microenterprise Grant",
+      "funderName": "City of Greenville Community Development & GCEDC",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 10000,
+      "deadline": "2027 cohort: March–August 2027 (apply for the bootcamp; 20 seats)",
+      "isRolling": true,
+      "status": "open",
+      "maxEmployees": 5,
+      "requiresLowIncome": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "SC"
+        ],
+        "allowedCities": [
+          "Greenville"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.greenvillesc.gov/2793/OpportUnity-Community-Development-Grant",
+      "isFreeToApply": true,
+      "summaryText": "Up to $10,000 for City of Greenville early-stage businesses with five or fewer employees after completing a free four-week CO.STARTERS bootcamp; HUD low/moderate-income eligibility applies.",
+      "prerequisites": [
+        "Physical home or business address in the City of Greenville",
+        "Household or business income within HUD's low/moderate-income limits",
+        "Five or fewer employees",
+        "Complete the four-week CO.STARTERS bootcamp and assignments",
+        "Business idea or existing business"
+      ],
+      "stageTags": [
+        "pre_launch",
+        "startup"
+      ],
+      "requiredDocuments": [
+        "photo_id",
+        "business_plan",
+        "financial_statement",
+        "personal_financial_statement"
+      ],
+      "sourceUrl": "https://www.greenvillesc.gov/2793/OpportUnity-Community-Development-Grant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Low-income Greenville, SC microenterprise owners."
+    },
+    {
+      "id": "sc-greenville-local-roots",
+      "grantTier": "Local",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Greenville Local Roots Grant",
+      "funderName": "Greenville City Economic Development Corporation",
+      "funderType": "government",
+      "awardFloor": 10000,
+      "awardCeiling": 25000,
+      "awardCount": 3,
+      "deadline": "Next pilot cycle TBA (applications open soon; 2026 cycle closed)",
+      "isRolling": false,
+      "status": "unknown",
+      "minMonthsInBusiness": 12,
+      "maxEmployees": 49,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "SC"
+        ],
+        "allowedCities": [
+          "Greenville"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.greenvillecityedc.org/local-roots-grant-program",
+      "isFreeToApply": true,
+      "summaryText": "Pilot-year grants of $25,000, $15,000, and $10,000 for established Greenville city businesses with fewer than 50 employees, current municipal taxes and fees, and a clear growth plan; at least one year in operation.",
+      "prerequisites": [
+        "Business operates within Greenville city limits",
+        "At least one year in operation",
+        "Fewer than 50 employees",
+        "Current on all municipal taxes and fees",
+        "Clear plans for growth and expansion"
+      ],
+      "stageTags": [
+        "established"
+      ],
+      "requiredDocuments": [
+        "business_plan",
+        "financial_statement",
+        "tax_returns"
+      ],
+      "sourceUrl": "https://www.greenvillecityedc.org/local-roots-grant-program",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Greenville, SC businesses in a target district."
+    },
+    {
+      "id": "chicago-sbif",
+      "grantTier": "Local",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Chicago Small Business Improvement Fund (SBIF)",
+      "funderName": "City of Chicago Department of Planning and Development",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 150000,
+      "deadline": "Each TIF district has its own application month — check the rollout schedule",
+      "isRolling": true,
+      "status": "open",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "IL"
+        ],
+        "allowedCities": [
+          "Chicago"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.chicago.gov/city/en/sites/small-business-improvement-fund/home.html",
+      "isFreeToApply": true,
+      "summaryText": "Reimbursement grants of 30–90% of permanent build-out and repair costs, up to $150,000 for commercial and $250,000 for industrial property, for businesses and owners in a TIF district where SBIF is open. Commercial applicants average up to $9 million in annual sales; industrial applicants may have up to 200 full-time employees.",
+      "prerequisites": [
+        "Property in a TIF district with SBIF applications open that month",
+        "Commercial sales averaging $9 million or less over three years, or an industrial business with 200 or fewer full-time employees",
+        "Work approved before it begins"
+      ],
+      "stageTags": [
+        "established"
+      ],
+      "requiredDocuments": [
+        "w9",
+        "vendor_quote",
+        "lease_agreement"
+      ],
+      "sourceUrl": "https://www.chicago.gov/city/en/sites/small-business-improvement-fund/home.html",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Chicago."
+    },
+    {
+      "id": "philly-catalyst-fund",
+      "grantTier": "Local",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Philadelphia Small Business Catalyst Fund",
+      "funderName": "City of Philadelphia Department of Commerce",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 50000,
+      "deadline": "Awards run in rounds — confirm the current round on the City's page",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "PA"
+        ],
+        "allowedCities": [
+          "Philadelphia"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.phila.gov/programs/the-catalyst-fund",
+      "isFreeToApply": true,
+      "summaryText": "Grants of up to $50,000 plus advisory services for growth-minded Philadelphia small businesses scaling production, service capacity, or market reach; selection weighs demonstrated need, growth potential, and economic impact.",
+      "prerequisites": [
+        "Philadelphia small business",
+        "A growth plan the funds would accelerate",
+        "Financial statements showing current operations"
+      ],
+      "stageTags": [
+        "established"
+      ],
+      "requiredDocuments": [
+        "business_plan",
+        "financial_statement",
+        "tax_returns"
+      ],
+      "sourceUrl": "https://www.phila.gov/programs/the-catalyst-fund",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Philadelphia."
+    },
+    {
+      "id": "seattle-storefront-security-fund",
+      "grantTier": "Local",
+      "directoryOnly": false,
+      "poolTier": "state_territory",
+      "title": "Seattle Storefront Security Fund",
+      "funderName": "Seattle Office of Economic Development",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 10000,
+      "deadline": "Applications are open through December 2027 or until funds run out — apply before starting the security work",
+      "isRolling": true,
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "WA"
+        ],
+        "allowedCities": [
+          "Seattle"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.seattle.gov/economic-development/grants-and-funding/back-to-business/storefront-security-fund",
+      "isFreeToApply": true,
+      "summaryText": "One-time reimbursement of up to $10,000 per Seattle business for security improvements that prevent vandalism and property damage, including security cameras.",
+      "prerequisites": [
+        "Seattle storefront business",
+        "Security expense documented after approval"
+      ],
+      "sourceUrl": "https://www.seattle.gov/economic-development/grants-and-funding/back-to-business/storefront-security-fund",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Seattle."
+    },
+    {
+      "id": "denver-bio-fund",
+      "grantTier": "Local",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Denver Business Impact Opportunity Fund",
+      "funderName": "Denver Economic Development & Opportunity (DEDO)",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Construction stabilization rounds — confirm the current intake on Denver's page",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "CO"
+        ],
+        "allowedCities": [
+          "Denver"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Economic-Development-Opportunity/Business-Support/Fund-and-Finance-Your-Business/Business-Impact-Opportunity-Fund-RD-4",
+      "isFreeToApply": true,
+      "summaryText": "Denver construction stabilization grants for small businesses whose sales were economically harmed by specified city-funded construction projects along their corridor.",
+      "prerequisites": [
+        "Denver small business near a qualifying city construction project",
+        "Documented revenue impact from the construction"
+      ],
+      "sourceUrl": "https://denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Economic-Development-Opportunity/Business-Support/Fund-and-Finance-Your-Business/Business-Impact-Opportunity-Fund-RD-4",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Denver."
+    },
+    {
+      "id": "detroit-legacy-business-project",
+      "grantTier": "Local",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Detroit Legacy Business Project Grants",
+      "funderName": "City of Detroit",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Award sizes and round dates are posted on the City's page",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "MI"
+        ],
+        "allowedCities": [
+          "Detroit"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://detroitmi.gov/opportunities/business/detroit-legacy-business-project/apply-grant",
+      "isFreeToApply": true,
+      "summaryText": "Reimbursement or prepayment grants for long-standing Detroit businesses that meet the program's legacy-business criteria; award sizes and round dates are posted on the City's page.",
+      "prerequisites": [
+        "Detroit business meeting the legacy-business age and ownership criteria",
+        "Eligible project costs documented before payment"
+      ],
+      "stageTags": [
+        "established"
+      ],
+      "sourceUrl": "https://detroitmi.gov/opportunities/business/detroit-legacy-business-project/apply-grant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Detroit."
+    },
+    {
+      "id": "detroit-startup-fund",
+      "grantTier": "Local",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Detroit Startup Fund",
+      "funderName": "City of Detroit / Detroit Economic Growth Corporation",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Award sizes and round dates are posted on the City's page",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "MI"
+        ],
+        "allowedCities": [
+          "Detroit"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://detroitmi.gov/government/mayors-office/mayors-initiatives-and-programs/detroit-startup-fund",
+      "isFreeToApply": true,
+      "summaryText": "Seed and scale grants for Detroit-based startups; the scale tier requires outside investment, and award sizes and round dates are posted on the City's page.",
+      "prerequisites": [
+        "Startup based in Detroit and registered as a Detroit business",
+        "For the scale grant: $100,000 raised in the prior 18 months and at least $250,000 actively being raised"
+      ],
+      "stageTags": [
+        "startup",
+        "established"
+      ],
+      "sourceUrl": "https://detroitmi.gov/government/mayors-office/mayors-initiatives-and-programs/detroit-startup-fund",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Detroit."
+    },
+    {
+      "id": "milwaukee-commercial-revitalization",
+      "grantTier": "Local",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Milwaukee Commercial Revitalization Grants",
+      "funderName": "City of Milwaukee Department of City Development",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Applications reviewed on a rolling basis — contact the fund before starting work",
+      "isRolling": true,
+      "status": "unknown",
+      "costSharingRequired": true,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "WI"
+        ],
+        "allowedCities": [
+          "Milwaukee"
+        ]
+      },
+      "applicationMethod": "email_package",
+      "directApplyUrl": "https://city.milwaukee.gov/dcd/business-toolbox/commercial-revitalization-fund",
+      "isFreeToApply": true,
+      "summaryText": "Four Milwaukee grant programs for businesses activating vacant storefronts and owners renovating commercial buildings, including signage and facade work in the city's commercial corridors; work must be approved before it starts.",
+      "prerequisites": [
+        "Milwaukee commercial property or business",
+        "Scope approved before construction begins"
+      ],
+      "sourceUrl": "https://city.milwaukee.gov/dcd/business-toolbox/commercial-revitalization-fund",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Milwaukee."
+    },
+    {
+      "id": "kalamazoo-micro-enterprise-grants",
+      "grantTier": "Local",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Kalamazoo Micro-Enterprise Grants",
+      "funderName": "City of Kalamazoo / United Way of South Central Michigan",
+      "funderType": "nonprofit",
+      "awardFloor": 5000,
+      "awardCeiling": 5000,
+      "deadline": "Applications are open until December 11, 2026 at 12:00 PM",
+      "isRolling": false,
+      "status": "open",
+      "minMonthsInBusiness": 12,
+      "maxEmployees": 10,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "MI"
+        ],
+        "allowedCities": [
+          "Kalamazoo"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://unitedforscmi.org/battle-creek-kalamazoo/kalamazoo-micro-enterprise-grants/",
+      "isFreeToApply": true,
+      "summaryText": "$5,000 grants for Kalamazoo microbusinesses in operation at least one year with ten or fewer employees, annual revenue of $1 million or less, and current local, state, and federal taxes; businesses in Eastside, Edison, and Northside are encouraged to apply.",
+      "prerequisites": [
+        "For-profit business operating in the City of Kalamazoo for at least one year",
+        "Ten or fewer employees and revenue of $1 million or less",
+        "Current on local, state, and federal taxes"
+      ],
+      "stageTags": [
+        "startup"
+      ],
+      "sourceUrl": "https://unitedforscmi.org/battle-creek-kalamazoo/kalamazoo-micro-enterprise-grants/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Kalamazoo; 10 employees or fewer."
+    },
+    {
+      "id": "johnson-city-downtown-micro-grant",
+      "grantTier": "Local",
+      "directoryOnly": true,
+      "poolTier": "state_territory",
+      "title": "Downtown Johnson City Micro-Grant",
+      "funderName": "Connect Downtown Johnson City (Main Street Program)",
+      "funderType": "nonprofit",
+      "awardFloor": 500,
+      "awardCeiling": 4000,
+      "deadline": "Annual round — confirm the current application window with Main Street",
+      "isRolling": false,
+      "status": "unknown",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "TN"
+        ],
+        "allowedCities": [
+          "Johnson City"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.downtownjctn.com/micro-grant",
+      "isFreeToApply": true,
+      "summaryText": "Micro-grants of $500 to $4,000 for downtown Johnson City businesses and property owners, sized by project scope and community impact; past awards funded patios, awnings, and exterior signage.",
+      "prerequisites": [
+        "Business or property owner in downtown Johnson City",
+        "Project visible from or serving the district"
+      ],
+      "sourceUrl": "https://www.downtownjctn.com/micro-grant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in Johnson City."
+    },
+    {
+      "id": "dc-aspire-entrepreneurship",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Aspire to Entrepreneurship",
+      "funderName": "DC Department of Small and Local Business Development",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Annual cycle; check the agency page for the current round",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "justice_impacted"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "state",
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "DC"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://dslbd.dc.gov/page/aspire-entrepreneurship",
+      "isFreeToApply": true,
+      "summaryText": "Annual program and grant support from the District of Columbia for returning-citizen-led small businesses and entrepreneurs building businesses in the District. Amounts and dates change each round and are not published on this page.",
+      "prerequisites": [
+        "Justice-involved founder",
+        "Business located in the District of Columbia",
+        "Apply in the agency's current annual round"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://dslbd.dc.gov/page/aspire-entrepreneurship",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in DC."
+    },
+    {
+      "id": "salon-suite-pathway-independence-grant",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Pathway to Independence Grant (salon suite)",
+      "funderName": "Pink Pewter Foundation / From Chair to Boss Live with My Salon Suite",
+      "funderType": "private_foundation",
+      "awardFloor": 1000,
+      "awardCeiling": 1000,
+      "deadline": "The funder published November 1 – December 31, 2026 for this round, but the application page also displays a closed notice; confirm a submission is accepted before counting on it",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.pinkpewter.com/pages/pathway-to-independence-grant",
+      "isFreeToApply": true,
+      "summaryText": "Two $1,000 grants for new, incoming licensed beauty and wellness professionals — hair stylists, barbers, estheticians, nail technicians and related — who are starting an independent suite. The money is paid to the chosen My Salon Suite location in the recipient's name toward the security deposit, with any balance applied to the first month's rent; current leaseholders and people who already paid a reservation deposit are not eligible.",
+      "prerequisites": [
+        "Licensed beauty or wellness professional; the form asks for a license or certification number and state",
+        "Not yet open and not a current My Salon Suite leaseholder, with no reservation deposit already paid",
+        "Name a My Salon Suite location: the award is paid to that location, never to the applicant",
+        "Short written story on readiness and how the grant starts the independent suite"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.pinkpewter.com/pages/pathway-to-independence-grant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "hiring-our-heroes-small-business-grant",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Hiring Our Heroes Small Business Grant",
+      "funderName": "U.S. Chamber of Commerce Foundation (Hiring Our Heroes)",
+      "funderType": "nonprofit",
+      "awardFloor": 10000,
+      "awardCeiling": 25000,
+      "deadline": "Applications must be submitted by December 15, 2026",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "veteran_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.hiringourheroes.org/small-business-grant/",
+      "isFreeToApply": true,
+      "summaryText": "Four $10,000 grants and one $25,000 grant to for-profit businesses at least 51% owned by a veteran or military spouse, funded by the FedEx Founder's Fund through the U.S. Chamber of Commerce Foundation.",
+      "prerequisites": [
+        "Business at least 51% owned by an honorably discharged veteran, Guard/Reserve member, or military spouse",
+        "3 to 20 employees including owners and 1099 contractors",
+        "Annual revenue under $5 million",
+        "Owner lives in the contiguous 48 states, Alaska, or Hawaii"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.hiringourheroes.org/small-business-grant/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "hey-helen-grant",
+      "directoryOnly": false,
+      "status": "open",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Hey Helen Grant",
+      "funderName": "Visionaries Media",
+      "funderType": "corporate",
+      "awardFloor": 10000,
+      "awardCeiling": 10000,
+      "deadline": "Monthly rounds; each closes on the last day of the month",
+      "isRolling": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://visionaries.co/helen-grant",
+      "isFreeToApply": false,
+      "summaryText": "$10,000 in unrestricted cash each month to one woman-founded U.S. business under $1 million in revenue; one application stays eligible for twelve monthly rounds and a $15 administrative fee applies.",
+      "prerequisites": [
+        "Woman or nonbinary founder holding at least 50% of the business",
+        "For-profit business legally registered in the United States",
+        "Under $1 million in annual revenue; pre-revenue businesses may apply",
+        "U.S. business bank account and a $15 administrative fee"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://visionaries.co/helen-grant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "hustlers-microgrant",
+      "directoryOnly": false,
+      "status": "open",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Hustler's MicroGrant",
+      "funderName": "HerSuiteSpot",
+      "funderType": "nonprofit",
+      "awardFloor": 1000,
+      "awardCeiling": 1000,
+      "deadline": "Applications open monthly — confirm the current month's deadline on the grant page",
+      "isRolling": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.hersuitespot.com/hustlersgrant/",
+      "isFreeToApply": false,
+      "summaryText": "$1,000 awarded monthly to one U.S. small business owner who describes a specific plan for the money; a $15 non-refundable administrative fee applies and only the winner is contacted.",
+      "prerequisites": [
+        "U.S. small business owner with a specific use for the funds",
+        "$15 non-refundable administrative fee"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.hersuitespot.com/hustlersgrant/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "seated-together-small-business-microgrant",
+      "directoryOnly": false,
+      "status": "open",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Seated Together Small Business Microgrant",
+      "funderName": "Seated Together",
+      "funderType": "nonprofit",
+      "awardFloor": 750,
+      "awardCeiling": 1000,
+      "deadline": "Rolling; reviewed in quarterly cycles",
+      "isRolling": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.seatedtogether.com/microgrant",
+      "isFreeToApply": false,
+      "summaryText": "$750 microgrant, or $1,000 for a business at least 51% veteran-owned, for U.S. for-profit businesses including startups and pre-revenue ventures; the program deliberately keeps its applicant pool small, charges a $5 non-refundable processing fee, and gives priority to Volusia County, Florida and Washington, D.C. businesses when applications are otherwise comparable.",
+      "prerequisites": [
+        "For-profit U.S. business, including startup, pre-revenue, home-based or online",
+        "Applicant at least 18 and authorized to act for the business",
+        "$5 non-refundable processing fee"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.seatedtogether.com/microgrant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "ifundwomen-startup-accelerator-grant",
+      "directoryOnly": false,
+      "status": "open",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "IFundWomen Startup Accelerator Grant",
+      "funderName": "IFundWomen",
+      "funderType": "nonprofit",
+      "awardFloor": 20000,
+      "awardCeiling": 20000,
+      "deadline": "Open through January 31, 2027; the site still shows a smaller $5,000 round that closed November 30, 2026, so confirm which amount the open form awards",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.ifundwomen.com/grants/startup-accelerator-grant",
+      "isFreeToApply": false,
+      "summaryText": "$20,000 in unrestricted funding to one woman founder, not a loan and with no equity taken; open to U.S.-based owners aged 18 or older who own at least half the business, including idea-stage and pre-revenue businesses, with applications through January 31, 2027. The site also still lists a $5,000 round that closed November 30, 2026, so read the open form before applying.",
+      "prerequisites": [
+        "U.S.-based owner aged 18 or older holding at least half the business",
+        "Business at any stage, including idea stage and pre-revenue",
+        "A short written pitch on the business and how the money would be used"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.ifundwomen.com/grants/startup-accelerator-grant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "honeycomb-celebration-grant",
+      "directoryOnly": false,
+      "status": "open",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Honeycomb Celebration Grant",
+      "funderName": "Honeycomb Credit via IFundWomen",
+      "funderType": "corporate",
+      "awardFloor": 5000,
+      "awardCeiling": 5000,
+      "deadline": "Open through January 15, 2027",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.ifundwomen.com/grants/ifw-honeycomb-celebration-grant",
+      "isFreeToApply": false,
+      "summaryText": "One $5,000 grant, paid directly to the winner, open to U.S.-based owners aged 18 or older who own at least half the business, with idea-stage, pre-revenue and service businesses all welcome; a one-time $5 application fee applies and applications close January 15, 2027.",
+      "prerequisites": [
+        "U.S.-based owner aged 18 or older owning at least 50% of the business",
+        "Business in any industry and at any stage",
+        "$5 application fee"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.ifundwomen.com/grants/ifw-honeycomb-celebration-grant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "doordash-local-business-disaster-relief-fund",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "DoorDash Local Business Disaster Relief Fund",
+      "funderName": "DoorDash",
+      "funderType": "corporate",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Rounds open through Hello Alice when a disaster is declared",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://merchants.doordash.com/en-us/about/disaster-relief-fund",
+      "isFreeToApply": true,
+      "summaryText": "Relief grants for local restaurants and food businesses affected by a declared disaster; the fund page links to the current round when one is open and does not publish a standing award amount.",
+      "prerequisites": [
+        "Local restaurant or food business in an area covered by a declared disaster",
+        "Hello Alice account for the current round"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://merchants.doordash.com/en-us/about/disaster-relief-fund",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "stacys-rise-project",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Stacy's Rise Project",
+      "funderName": "Stacy's (PepsiCo Foods)",
+      "funderType": "corporate",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Cycle dates and award sizes are posted on the program page",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.stacyssnacks.com/riseproject",
+      "isFreeToApply": true,
+      "summaryText": "Grants and mentorship for women-founded consumer businesses from the Stacy's snack brand; the program page carries the current round's award sizes and dates.",
+      "prerequisites": [
+        "Woman-founded business",
+        "Consumer product or service with a U.S. presence"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.stacyssnacks.com/riseproject",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "sheamoisture-community-commerce-fund",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "SheaMoisture Community Commerce Fund",
+      "funderName": "SheaMoisture",
+      "funderType": "corporate",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Cycle dates and award sizes are posted on the fund page",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.sheamoisture.com/pages/community-commerce-fund",
+      "isFreeToApply": true,
+      "summaryText": "Grants and business support for Black-owned and Black-led businesses from SheaMoisture's community fund; the fund page carries the current round's rules and amounts.",
+      "prerequisites": [
+        "Black-owned or Black-led business",
+        "U.S.-based for-profit business"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.sheamoisture.com/pages/community-commerce-fund",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "hrblock-fund-her-future",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Fund Her Future Grant",
+      "funderName": "H&R Block",
+      "funderType": "corporate",
+      "awardFloor": 45000,
+      "awardCeiling": 45000,
+      "deadline": "Confirm the current Fund Her Future round on the program page",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.hrblock.com/tax-center/community/fund-her-future/",
+      "isFreeToApply": true,
+      "summaryText": "Four $45,000 grants to woman-owned small businesses; the 2026 recipients are announced and the page has not posted the next application window.",
+      "prerequisites": [
+        "Woman-owned small business",
+        "U.S.-based for-profit business"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.hrblock.com/tax-center/community/fund-her-future/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "entreprenista-evolve-grant",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Entreprenista Evolve Grant",
+      "funderName": "Entreprenista",
+      "funderType": "corporate",
+      "awardFloor": 5000,
+      "awardCeiling": 5000,
+      "deadline": "The current window is posted on the program page",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.entreprenista.com/evolve-tc",
+      "isFreeToApply": true,
+      "summaryText": "$5,000 quarterly grants for women founders with proven revenue who are funding their next stage of growth; the page posts each window without a standing deadline.",
+      "prerequisites": [
+        "Woman founder",
+        "Business already generating revenue"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.entreprenista.com/evolve-tc",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "shophand-small-business-boost-grant",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Shophand $5K Small Business Boost Grant",
+      "funderName": "Shophand",
+      "funderType": "corporate",
+      "awardFloor": 2500,
+      "awardCeiling": 5000,
+      "deadline": "Two rounds a year: December 1–May 31 and June 1–November 30",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.shophand.com/small-business-boost-grant",
+      "isFreeToApply": true,
+      "summaryText": "$2,500 in unrestricted cash plus $2,500 in Shophand services, awarded twice a year to small businesses working on a specific growth challenge; the cash half is paid without conditions.",
+      "prerequisites": [
+        "U.S. for-profit business with under 50 employees and under $5 million in revenue",
+        "Actively operating business",
+        "Free application through the grant page"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.shophand.com/small-business-boost-grant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "nc-idea-seed",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "NC IDEA SEED Grant",
+      "funderName": "NC IDEA",
+      "funderType": "nonprofit",
+      "awardFloor": 50000,
+      "awardCeiling": 50000,
+      "deadline": "Applications open in late January and close in late February — confirm the year on the NC IDEA page",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "state",
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "NC"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://ncidea.org/nc-idea-seed/",
+      "isFreeToApply": true,
+      "summaryText": "$50,000 in milestone-based grant funding for North Carolina startups with a proven concept; the Spring 2027 round opens January 25, 2027.",
+      "prerequisites": [
+        "Startup headquartered in North Carolina",
+        "Founder working full time on the business",
+        "Proof of concept; revenue above $250,000 is less likely to be selected"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://ncidea.org/nc-idea-seed/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in NC."
+    },
+    {
+      "id": "small-business-readiness-for-resiliency",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Small Business Readiness for Resiliency Program",
+      "funderName": "U.S. Chamber of Commerce Foundation",
+      "funderType": "nonprofit",
+      "awardFloor": 5000,
+      "awardCeiling": 5000,
+      "deadline": "Opens after a qualifying disaster",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.uschamberfoundation.org/solutions/disaster-response-and-resiliency/small-business-readiness-for-resiliency",
+      "isFreeToApply": true,
+      "summaryText": "$5,000 to small businesses after a qualifying disaster, for repairs and recovery costs that insurance did not cover.",
+      "prerequisites": [
+        "U.S. for-profit with an EIN and up to 500 employees",
+        "Registered before the disaster",
+        "At least $5,000 in uninsured losses"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.uschamberfoundation.org/solutions/disaster-response-and-resiliency/small-business-readiness-for-resiliency",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "comcast-rise",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Comcast RISE Grant Package",
+      "funderName": "Comcast",
+      "funderType": "corporate",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "The program page lists no current round — confirm whether Comcast RISE is accepting applications",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://corporate.comcast.com/company/impact/project-up",
+      "isFreeToApply": true,
+      "summaryText": "Comcast RISE supported small businesses in past rounds; the program page lists no current round, so confirm availability before planning an application.",
+      "prerequisites": [
+        "For-profit small business in a region Comcast selects for the round",
+        "Applications only while a round is open"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://corporate.comcast.com/company/impact/project-up",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "veterans-business-battle",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Veterans Business Battle",
+      "funderName": "Rice University Jones Graduate School of Business",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Confirm the next application window on the program page",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "veteran_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://business.rice.edu/veterans-business-battle",
+      "isFreeToApply": true,
+      "summaryText": "A veteran pitch competition at Rice University; prize amounts and the application window are posted on the program page.",
+      "prerequisites": [
+        "A founding member is a U.S. military veteran or currently serving",
+        "Founder helps manage the company and can attend the competition in Houston"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://business.rice.edu/veterans-business-battle",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "warrior-rising-veteran-grants",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Warrior Rising Business Showers",
+      "funderName": "Warrior Rising",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Program dates and formats vary — see the programs page",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "veteran_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://warriorrising.org/programs/",
+      "isFreeToApply": true,
+      "summaryText": "Pitch competitions and mentorship for veteran-owned businesses, where selected companies may receive non-dilutive grant funding based on merit and readiness; participation is by invitation after joining the program.",
+      "prerequisites": [
+        "Veteran-owned business",
+        "Join the Warrior Rising program before pitch events"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://warriorrising.org/programs/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "halstead-grant",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Halstead Grant",
+      "funderName": "Halstead",
+      "funderType": "corporate",
+      "awardFloor": 7500,
+      "awardCeiling": 7500,
+      "deadline": "The call for entry opens each summer and the page says applications are currently accepted — confirm the deadline on the grant page",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.halsteadbead.com/articles/jewelry-business-grants",
+      "isFreeToApply": true,
+      "summaryText": "$7,500 in cash plus a $1,000 merchandise credit for a new jewelry business working mainly in silver and aiming to sell nationally.",
+      "prerequisites": [
+        "Jewelry business founded within the last five years",
+        "Works mainly in silver and intends to sell nationally",
+        "U.S. resident or permanent resident"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.halsteadbead.com/articles/jewelry-business-grants",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "fruitguys-community-fund",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "foundation",
+      "title": "The FruitGuys Community Fund",
+      "funderName": "The FruitGuys Community Fund",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 5000,
+      "deadline": "2027 applications open December 14, 2026 and close January 31, 2027",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "rural"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://fruitguyscommunityfund.org/apply/",
+      "isFreeToApply": true,
+      "summaryText": "Grants up to $5,000 (requests of $2,000 to $4,000 are encouraged) for sustainability projects on small U.S. farms of 250 acres or less; the 2027 window runs December 14, 2026 through January 31, 2027.",
+      "prerequisites": [
+        "Small U.S. farm of 250 acres or less",
+        "Farm owner/operator, or long-term legal land access with a landowner support letter",
+        "For-profit farms active at least two years; 501(c)(3) agricultural nonprofits at least three years",
+        "Farms that received this grant before are not eligible"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://fruitguyscommunityfund.org/apply/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "boundless-futures-empowher-grant",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "foundation",
+      "title": "EmpowHer Grant",
+      "funderName": "Boundless Futures Foundation",
+      "funderType": "private_foundation",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Award sizes and dates are posted on the program page",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://boundlessfutures.org/empowher-marketplace/",
+      "isFreeToApply": true,
+      "summaryText": "Grants for woman-owned early-stage businesses tackling a social or environmental problem; past rounds have been large, and the program page carries the current round's amount and dates.",
+      "prerequisites": [
+        "Woman founder aged 22 or older",
+        "U.S. for-profit business over 50% woman-owned, generating revenue",
+        "Business under five years old with a clear social or environmental impact",
+        "Winners must pass a credit check"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://boundlessfutures.org/empowher-marketplace/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "sogal-black-founder-startup-grant",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "foundation",
+      "title": "SoGal Black Founder Startup Grant",
+      "funderName": "SoGal Foundation",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Award amounts and cycle dates are posted on the grant page",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://sogal.foundation/black-founder-startup-grant",
+      "isFreeToApply": true,
+      "summaryText": "Unrestricted grants to Black founders from the SoGal Foundation, paired with visibility and mentoring; the grant page carries the current award amounts and application window.",
+      "prerequisites": [
+        "Black founder",
+        "U.S.-based for-profit business",
+        "Early-stage company or idea"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://sogal.foundation/black-founder-startup-grant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "binc-foundation-grants",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "foundation",
+      "title": "BINC Foundation Grants",
+      "funderName": "Book Industry Charitable Foundation",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Emergency and program grants; the current programs are posted on the foundation's site",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.bincfoundation.org/",
+      "isFreeToApply": true,
+      "summaryText": "Grants for booksellers and bookstore owners facing a financial emergency, plus matching and scholarship programs for the book industry; the foundation's site lists the current programs.",
+      "prerequisites": [
+        "Bookseller or bookstore owner in the U.S.",
+        "A documented financial emergency or an open program"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.bincfoundation.org/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "amber-grant-for-women",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Amber Grant for Women",
+      "funderName": "Amber Grant Foundation",
+      "funderType": "private_foundation",
+      "awardFloor": 15000,
+      "awardCeiling": 15000,
+      "deadline": "Monthly; three $15,000 grants; $75,000 year-end",
+      "isRolling": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://ambergrantsforwomen.com/get-an-amber-grant/apply-now/",
+      "isFreeToApply": false,
+      "feeWaivedOnRequest": true,
+      "prerequisites": [
+        "Woman applicant age 18 or older who owns at least 50% of the business",
+        "Business based in the United States or Canada",
+        "$15 application fee; request a hardship waiver by email before applying"
+      ],
+      "summaryText": "WomensNet awards three $15,000 grants every month (Amber, Startup, and Business Category) plus three $75,000 year-end grants; idea-stage and pre-revenue businesses qualify for the Startup Grant, one application covers the program, and a $15 fee applies with a hardship waiver available. August's Business Category Grant is Hair Care & Skincare, which the funder lists for hair stylists, cosmetology and spa salons, and a submitted application stays eligible for up to 11 later monthly category grants.",
+      "sourceSolicitationUrl": "https://ambergrantsforwomen.com/",
+      "publicWinnerHistoryUrl": "https://ambergrantsforwomen.com/business_category/amber-grant-winners/",
+      "countryScope": "US_CA",
+      "sourceUrl": "https://ambergrantsforwomen.com/get-an-amber-grant/apply-now/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "women-founders-grant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Women Founders Grant",
+      "funderName": "Women Founders Grant LLC",
+      "funderType": "corporate",
+      "awardFloor": 5000,
+      "awardCeiling": 5000,
+      "deadline": "Current round closes December 31, 2026",
+      "isRolling": false,
+      "closeDate": "2026-12-31",
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://womenfoundersgrant.com/apply-now-women-grants",
+      "isFreeToApply": false,
+      "prerequisites": [
+        "Woman founder or owner, 18 or older, based in the United States",
+        "Business or business idea at least 51% women-owned and operated",
+        "Any stage: idea, pre-revenue, or established, with no revenue minimum",
+        "Two short written answers about the business and use of funds",
+        "$25 non-refundable application fee"
+      ],
+      "summaryText": "$5,000 merit grants to U.S. women founders at any stage, including idea and pre-revenue stage; two short essay questions, a $25 application fee, and a December 31, 2026 deadline. It is a for-profit sponsor's prize, not a charity or government program.",
+      "sourceSolicitationUrl": "https://womenfoundersgrant.com/",
+      "countryScope": "US",
+      "sourceUrl": "https://womenfoundersgrant.com/apply-now-women-grants",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "galaxy-grant-women-minority",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Galaxy Grant for Women and Minority Founders",
+      "funderName": "Hidden Star (Galaxy of Stars)",
+      "funderType": "nonprofit",
+      "awardFloor": 3500,
+      "awardCeiling": 3500,
+      "deadline": "Current round closes January 31, 2027",
+      "isRolling": false,
+      "closeDate": "2027-01-31",
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "women_owned",
+        "minority_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://galaxyofstars.org/galaxy-grants/",
+      "isFreeToApply": true,
+      "prerequisites": [
+        "Woman or minority business owner, or an aspiring founder",
+        "Based in the United States at any business stage, including idea stage",
+        "Free short application; no revenue requirement"
+      ],
+      "summaryText": "$3,500 Galaxy Grant from Hidden Star, a nonprofit that has awarded more than $420,000 to women and minority founders since 2016; free, no-essay application open to idea-stage founders, with the current round closing January 31, 2027 and winners announced the following week.",
+      "sourceSolicitationUrl": "https://galaxyofstars.org/",
+      "countryScope": "US",
+      "sourceUrl": "https://galaxyofstars.org/galaxy-grants/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "herrise-microgrant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "HerRise MicroGrant",
+      "funderName": "HerSuiteSpot",
+      "funderType": "nonprofit",
+      "awardFloor": 1000,
+      "awardCeiling": 1000,
+      "deadline": "Monthly; apply by the last day of the month",
+      "isRolling": true,
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.hersuitespot.com/herrise-microgrant-application/",
+      "isFreeToApply": false,
+      "prerequisites": [
+        "Business at least 51% owned by women",
+        "Business currently registered in the United States",
+        "Less than $1 million in gross revenue",
+        "Not a nonprofit, franchise, direct seller, authorized reseller, or independent consultant",
+        "$15 administrative fee; only selected applicants are notified"
+      ],
+      "summaryText": "$1,000 awarded every month to an under-resourced woman-owned business, including women of color, from a written pitch and plan; applicants must be registered in the U.S. with under $1 million in revenue, and a $15 administrative fee applies.",
+      "sourceSolicitationUrl": "https://www.hersuitespot.com/herrise",
+      "countryScope": "US",
+      "sourceUrl": "https://www.hersuitespot.com/herrise-microgrant-application/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "verizon-digital-ready-grant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Verizon Small Business Digital Ready Grant",
+      "funderName": "Verizon / LISC",
+      "funderType": "corporate",
+      "awardFloor": 10000,
+      "awardCeiling": 10000,
+      "deadline": "Courses/events due Dec 7, 2026; decisions by Jan 12, 2027",
+      "isRolling": false,
+      "closeDate": "2026-12-07",
+      "status": "open",
+      "prerequisites": [
+        "Create a free Verizon Small Business Digital Ready account.",
+        "Complete any two free courses or events by December 7, 2026.",
+        "Be a U.S. for-profit business with an owner 18 or older.",
+        "Provide a W-9 and ACH banking details if selected as a finalist."
+      ],
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://digitalready.verizonwireless.com/funding/details",
+      "isFreeToApply": true,
+      "summaryText": "$10,000 grants awarded monthly June–December 2026 to U.S. for-profit small businesses after completing two free Digital Ready courses or events.",
+      "countryScope": "US",
+      "sourceUrl": "https://digitalready.verizonwireless.com/funding/details",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "awesome-foundation-microgrant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "foundation",
+      "title": "The Awesome Foundation Monthly Microgrant",
+      "funderName": "The Awesome Foundation",
+      "funderType": "private_foundation",
+      "awardFloor": 1000,
+      "awardCeiling": 1000,
+      "deadline": "Monthly; apply to a chapter near you",
+      "isRolling": true,
+      "status": "open",
+      "prerequisites": [
+        "Choose an Awesome Foundation chapter near you; chapter rules and deadlines vary."
+      ],
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.awesomefoundation.org/en",
+      "isFreeToApply": true,
+      "summaryText": "Monthly $1,000 no-strings-attached micro-grants awarded across local chapters to creative, tech, and community projects.",
+      "sourceUrl": "https://www.awesomefoundation.org/en",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "nase-growth-grant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "foundation",
+      "title": "NASE Growth Grants",
+      "funderName": "National Association for the Self-Employed (NASE)",
+      "funderType": "nonprofit",
+      "awardFloor": 1000,
+      "awardCeiling": 4000,
+      "deadline": "Rolling; quarterly review (January 2027 next)",
+      "isRolling": true,
+      "status": "open",
+      "prerequisites": [
+        "Join NASE before applying; annual members can apply immediately.",
+        "Monthly members must maintain 90 days of membership before review.",
+        "Funds cannot repay existing debt or pay rent or mortgage costs."
+      ],
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.nase.org/become-a-member/member-benefits/business-resources/growth-grants",
+      "isFreeToApply": false,
+      "summaryText": "Up to $4,000 quarterly grants for equipment, software, marketing, or part-time help; requires active NASE membership in good standing.",
+      "countryScope": "US",
+      "sourceUrl": "https://www.nase.org/become-a-member/member-benefits/business-resources/growth-grants",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "bob-woodruff-venture",
+      "directoryOnly": true,
+      "grantTier": "Foundation",
+      "poolTier": "foundation",
+      "title": "Bob Woodruff Foundation Veteran Grant",
+      "funderName": "Bob Woodruff Foundation",
+      "funderType": "private_foundation",
+      "awardFloor": 25000,
+      "awardCeiling": 100000,
+      "deadline": "Rolling",
+      "isRolling": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3"
+      ],
+      "demographicSetAsides": [
+        "veteran_owned"
+      ],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://bobwoodrufffoundation.org/grants/",
+      "isFreeToApply": true,
+      "summaryText": "Funding and service support for veterans, families, and communities (marked directoryOnly above the $25k micro-grant tier).",
+      "countryScope": "US",
+      "sourceUrl": "https://bobwoodrufffoundation.org/grants/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "skys-the-limit-friends-family-fund",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "foundation",
+      "title": "Sky's the Limit Friends & Family Fund",
+      "funderName": "Sky's the Limit",
+      "funderType": "nonprofit",
+      "awardFloor": 2500,
+      "awardCeiling": 2500,
+      "deadline": "Monthly pitch rounds (rolling)",
+      "isRolling": true,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.skysthelimit.org/friends-family-fund",
+      "isFreeToApply": true,
+      "summaryText": "$2,500 monthly startup grants for early-stage U.S. founders; complete a funding pitch with a budget and short video, then collect community boosts to reach the live pitch round.",
+      "prerequisites": [
+        "U.S.-based founder with a completed Sky's the Limit profile",
+        "Early-stage business or idea",
+        "Funding pitch with a line-item budget and 1–2 minute video"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.skysthelimit.org/friends-family-fund",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "freed-fellowship-grant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "foundation",
+      "title": "Freed Fellowship Grant",
+      "funderName": "Freed Fellowship",
+      "funderType": "corporate",
+      "awardFloor": 500,
+      "awardCeiling": 2500,
+      "deadline": "Monthly; apply by the last day of the month",
+      "isRolling": true,
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://freedfellowship.com/grant",
+      "isFreeToApply": false,
+      "summaryText": "$500 monthly no-strings grant plus eligibility for a $2,500 year-end grant, written feedback on every application, and mentorship; $19 application fee.",
+      "prerequisites": [
+        "U.S.-based micro or small business owner",
+        "For-profit business (nonprofits are not eligible)",
+        "$19 application fee",
+        "Apply by the last day of the month for that month's review"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://freedfellowship.com/grant",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "the-hustle-grant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "The Hustle Grant",
+      "funderName": "The Hustle Grant",
+      "funderType": "corporate",
+      "awardFloor": 1000,
+      "awardCeiling": 1000,
+      "deadline": "Monthly; apply by the last day of the month, winner announced on the 15th of the next month",
+      "isRolling": true,
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://thehustlegrant.com/pages/the-hustle-grant-application",
+      "isFreeToApply": false,
+      "prerequisites": [
+        "Woman applicant aged 18 or older",
+        "Business at least 50% women-owned and operating in the United States",
+        "Short written answers on the business and what the money would do",
+        "$15 non-refundable application fee; applications do not roll over, so reapply each month"
+      ],
+      "summaryText": "$1,000 microgrant awarded every month to a woman-owned U.S. business of any type, nonprofits included, judged on a short written answer about the business and the use of funds; the cutoff is the last day of each month, the winner is announced on the 15th of the following month, and a $15 application fee applies.",
+      "sourceSolicitationUrl": "https://thehustlegrant.com/",
+      "countryScope": "US",
+      "sourceUrl": "https://thehustlegrant.com/pages/the-hustle-grant-application",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "yippitydoo-big-idea-grant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "YippityDoo Big Idea Grant",
+      "funderName": "Yippity Doo LLC",
+      "funderType": "corporate",
+      "awardFloor": 1000,
+      "awardCeiling": 1000,
+      "deadline": "Monthly; applications due 11:59 PM Pacific on the last day of the month",
+      "isRolling": true,
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.yippitydoo.com/",
+      "isFreeToApply": false,
+      "prerequisites": [
+        "Woman applicant aged 18 or older living and operating in the United States",
+        "For-profit business at least 50% woman-owned and woman-run",
+        "Idea-stage and pre-revenue businesses are explicitly welcome",
+        "$15 non-refundable application fee"
+      ],
+      "summaryText": "$1,000 awarded every month to one woman-owned U.S. for-profit business, judged 40% on the idea, 40% on why it matters and 20% on how the money would be used; idea-stage founders with no revenue can apply, the cutoff is the last day of the month, and a $15 application fee applies.",
+      "sourceSolicitationUrl": "https://www.yippitydoo.com/big-idea-grant-terms-and-conditions/",
+      "countryScope": "US",
+      "sourceUrl": "https://www.yippitydoo.com/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "business-freedom-grant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Business Freedom Grant",
+      "funderName": "Darcy's Business",
+      "funderType": "corporate",
+      "awardFloor": 1000,
+      "awardCeiling": 1000,
+      "deadline": "Final review round closes December 31, 2026; winner announced January 15, 2027",
+      "isRolling": false,
+      "closeDate": "2026-12-31",
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://businessfreedomgrant.com/",
+      "isFreeToApply": true,
+      "prerequisites": [
+        "For-profit business or a business idea still in the planning or pre-launch stage",
+        "Free application with four short written answers; one entry per person",
+        "A verified business checking account is required to receive the funds"
+      ],
+      "summaryText": "$1,000 to one entrepreneur per cycle from business coach Darcy's Business, open to an existing business or a pre-launch idea in any industry, with a free application and no ownership or revenue requirement; the final round closes December 31, 2026 and the winner is announced January 15, 2027.",
+      "sourceSolicitationUrl": "https://businessfreedomgrant.com/",
+      "countryScope": "US",
+      "sourceUrl": "https://businessfreedomgrant.com/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "secretsos-small-business-grant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "SecretSoS Small Business Grant",
+      "funderName": "SecretSoS",
+      "funderType": "corporate",
+      "awardFloor": 2500,
+      "awardCeiling": 2500,
+      "deadline": "Quarterly; the current round closes December 31, 2026",
+      "isRolling": false,
+      "closeDate": "2026-12-31",
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [
+        "women_owned",
+        "minority_owned",
+        "veteran_owned"
+      ],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://secretsos.com/grants",
+      "isFreeToApply": false,
+      "prerequisites": [
+        "U.S. resident aged 21 or older with a registered U.S. business",
+        "Business is woman-, veteran- or minority-owned, financially distressed, or in an economic development zone",
+        "One $2,500 grant awarded per quarter",
+        "$15 application fee; read the current official rules at secretsos.com/grant-rules-s before paying"
+      ],
+      "summaryText": "One $2,500 grant per quarter for U.S. businesses that are woman-, veteran- or minority-owned, financially distressed, or located in an economic development zone; the current round closes December 31, 2026 and a $15 application fee applies.",
+      "sourceSolicitationUrl": "https://secretsos.com/grants",
+      "countryScope": "US",
+      "sourceUrl": "https://secretsos.com/grants",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "her-agenda-breakthrough-grant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Her Agenda Breakthrough Grant",
+      "funderName": "Her Agenda",
+      "funderType": "corporate",
+      "awardFloor": 5000,
+      "awardCeiling": 5000,
+      "deadline": "Volume IV closes January 19, 2027; winner announced March 2027",
+      "isRolling": false,
+      "closeDate": "2027-01-19",
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "geographicScope": {
+        "level": "national"
+      },
+      "minMonthsInBusiness": 12,
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://grant.heragenda.com/",
+      "isFreeToApply": false,
+      "prerequisites": [
+        "Woman entrepreneur running a U.S.-based or U.S.-serving for-profit business",
+        "Business has operated for at least one year; idea-stage and pre-launch businesses are not eligible",
+        "Active subscriber to the free Her Agenda newsletter before applying",
+        "$25 application fee, or $12.50 for Her Agenda INSIDER members"
+      ],
+      "summaryText": "$5,000 unrestricted cash from a community-funded grant, awarded to one woman entrepreneur per volume with no restrictions on how the money is used; the business must have operated for at least a year and the Volume IV deadline is January 19, 2027, with a $25 application fee.",
+      "sourceSolicitationUrl": "https://grant.heragenda.com/",
+      "countryScope": "US",
+      "sourceUrl": "https://grant.heragenda.com/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "outta-excuses-small-business-grant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Outta Excuses Small Business Empowerment Grant",
+      "funderName": "Outta Excuses",
+      "funderType": "corporate",
+      "awardFloor": 3000,
+      "awardCeiling": 3000,
+      "deadline": "Quarterly; the current round closes December 31, 2026",
+      "isRolling": false,
+      "closeDate": "2026-12-31",
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.outtaexcuses.com/general-5-1",
+      "isFreeToApply": false,
+      "prerequisites": [
+        "Registered LLC or registered 501(c)(3) — a sole proprietorship does not qualify until it is registered",
+        "Annual revenue under $500,000",
+        "U.S. resident aged 18 or older (19 in Alabama and Nebraska)",
+        "$15 non-refundable entry fee"
+      ],
+      "summaryText": "$3,000 awarded each quarter to a registered U.S. small business with under $500,000 in revenue, plus 30 days in the funder's mastermind; the current round runs through December 31, 2026 and a $15 entry fee applies.",
+      "sourceSolicitationUrl": "https://www.outtaexcuses.com/general-5-1",
+      "countryScope": "US",
+      "sourceUrl": "https://www.outtaexcuses.com/general-5-1",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "poolTier": "state_territory",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "status": "unknown",
+      "isRolling": false,
+      "deadline": "Check iowagrants.gov for the current round",
+      "costSharingRequired": false,
+      "awardFloor": 0,
+      "eligibleEntityTypes": [
+        "nonprofit_501c3",
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "summaryText": "Iowa workforce training money of up to $250,000 for training partners and employers. The money pays for worker training, not for equipment.",
+      "prerequisites": [],
+      "id": "ia-ampd",
+      "title": "AMP'D Iowa",
+      "funderName": "Iowa Workforce Development",
+      "funderType": "government",
+      "awardCeiling": 250000,
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "IA"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://workforce.iowa.gov/opportunities/grants",
+      "isFreeToApply": true,
+      "audienceNote": "Awards go to training and workforce partners, not to one small business.",
+      "sourceUrl": "https://workforce.iowa.gov/opportunities/grants",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in IA."
+    },
+    {
+      "poolTier": "state_territory",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "status": "open",
+      "isRolling": false,
+      "deadline": "FY27 opens July 1, 2026",
+      "costSharingRequired": false,
+      "awardFloor": 2500,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3"
+      ],
+      "demographicSetAsides": [
+        "rural"
+      ],
+      "summaryText": "Grants of $2,500 to $25,000 for energy improvements at businesses with 100 employees or fewer in northeast Minnesota.",
+      "prerequisites": [],
+      "id": "mn-business-energy-retrofit",
+      "title": "Business Energy Retrofit",
+      "funderName": "Iron Range Resources and Rehabilitation Board with AEOA",
+      "funderType": "government",
+      "awardCeiling": 25000,
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "MN"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://mn.gov/irrrb/",
+      "isFreeToApply": true,
+      "maxEmployees": 100,
+      "sourceUrl": "https://mn.gov/irrrb/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in MN; 100 employees or fewer."
+    },
+    {
+      "poolTier": "state_territory",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "status": "open",
+      "isRolling": true,
+      "deadline": "Rolling; apply before the project starts",
+      "costSharingRequired": false,
+      "awardFloor": 0,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "summaryText": "Up to $1 million for Minnesota businesses that create at least 10 jobs and invest at least $500,000, with local government support. Apply before the project starts.",
+      "prerequisites": [
+        "Create at least 10 jobs",
+        "Invest at least $500,000",
+        "Local government support"
+      ],
+      "id": "mn-job-creation-fund",
+      "title": "Job Creation Fund",
+      "funderName": "Minnesota Department of Employment and Economic Development",
+      "funderType": "government",
+      "awardCeiling": 1000000,
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "MN"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://mn.gov/deed/programs-services/business/jobcreation/",
+      "isFreeToApply": true,
+      "industryTags": [],
+      "sourceUrl": "https://mn.gov/deed/programs-services/business/jobcreation/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in MN."
+    },
+    {
+      "poolTier": "state_territory",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "status": "open",
+      "isRolling": true,
+      "deadline": "FY27 funds open; first come",
+      "costSharingRequired": false,
+      "awardFloor": 0,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "summaryText": "A $400,000 cost-share pool for Minnesota food, beverage and pet food makers. The funder does not state a per-business amount on the program page.",
+      "prerequisites": [],
+      "id": "mn-make-it-minnesota",
+      "title": "Make It Minnesota Cost-Share (AGRI)",
+      "funderName": "Minnesota Department of Agriculture",
+      "funderType": "government",
+      "awardCeiling": 0,
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "MN"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.mda.state.mn.us/business-dev-loans-grants/make-it-minnesota-cost-share-program",
+      "isFreeToApply": true,
+      "industryTags": [
+        "food",
+        "beverage",
+        "pet food",
+        "manufacturing"
+      ],
+      "sourceUrl": "https://www.mda.state.mn.us/business-dev-loans-grants/make-it-minnesota-cost-share-program",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in MN; food, beverage, pet food only."
+    },
+    {
+      "poolTier": "state_territory",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "status": "open",
+      "isRolling": true,
+      "deadline": "Rolling",
+      "costSharingRequired": false,
+      "awardFloor": 0,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "summaryText": "Up to $500,000 with a one-to-one match. The money goes to a college that trains your staff, not to the business.",
+      "prerequisites": [],
+      "id": "mn-mjsp-partnership",
+      "title": "MJSP Partnership Program",
+      "funderName": "Minnesota Department of Employment and Economic Development",
+      "funderType": "government",
+      "awardCeiling": 500000,
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "MN"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://mn.gov/deed/business/financing-business/training-grant/partnership",
+      "isFreeToApply": true,
+      "audienceNote": "The award goes to a college that trains your staff, not to you.",
+      "sourceUrl": "https://mn.gov/deed/business/financing-business/training-grant/partnership",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in MN."
+    },
+    {
+      "poolTier": "state_territory",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "status": "open",
+      "isRolling": false,
+      "deadline": "Closes December 18, 2026",
+      "costSharingRequired": false,
+      "awardFloor": 0,
+      "eligibleEntityTypes": [
+        "nonprofit_501c3"
+      ],
+      "demographicSetAsides": [],
+      "summaryText": "General operating support of up to $100,000 for Tennessee arts organizations, allocated by the Tennessee Arts Commission.",
+      "prerequisites": [],
+      "id": "tn-arts-partnership-support",
+      "title": "Partnership Support",
+      "funderName": "Tennessee Arts Commission",
+      "funderType": "government",
+      "awardCeiling": 100000,
+      "closeDate": "2026-12-18",
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "TN"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.tn.gov/artscommission.html",
+      "isFreeToApply": true,
+      "audienceNote": "Arts organizations only. A salon cannot apply.",
+      "sourceUrl": "https://www.tn.gov/artscommission.html",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Nonprofits and other organizations in TN."
+    },
+    {
+      "poolTier": "state_territory",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "status": "unknown",
+      "isRolling": false,
+      "deadline": "2027 funding round",
+      "costSharingRequired": false,
+      "awardFloor": 0,
+      "eligibleEntityTypes": [
+        "nonprofit_501c3",
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "summaryText": "Up to $50,000 or $75,000 with a one-to-one match for organizations that help South Carolina businesses, not for one business.",
+      "prerequisites": [],
+      "id": "sc-relentless-challenge",
+      "title": "Relentless Challenge Grant",
+      "funderName": "South Carolina Department of Commerce",
+      "funderType": "government",
+      "awardCeiling": 75000,
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "SC"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.sccommerce.com/incentives-grants/grants/relentless-challenge-grant-program",
+      "isFreeToApply": true,
+      "audienceNote": "The award goes to organizations that help businesses, not to a single business.",
+      "sourceUrl": "https://www.sccommerce.com/incentives-grants/grants/relentless-challenge-grant-program",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in SC."
+    },
+    {
+      "poolTier": "state_territory",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "status": "open",
+      "isRolling": false,
+      "deadline": "Closes January 8, 2027",
+      "costSharingRequired": false,
+      "awardFloor": 0,
+      "eligibleEntityTypes": [
+        "nonprofit_501c3"
+      ],
+      "demographicSetAsides": [
+        "rural"
+      ],
+      "summaryText": "Up to $200,000 for building and renovation of rural arts facilities in Tennessee, awarded by the Tennessee Arts Commission.",
+      "prerequisites": [],
+      "id": "tn-arts-rural-arts-facilities",
+      "title": "Rural Arts Facilities Fund",
+      "funderName": "Tennessee Arts Commission",
+      "funderType": "government",
+      "awardCeiling": 200000,
+      "closeDate": "2027-01-08",
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "TN"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.tn.gov/artscommission.html",
+      "isFreeToApply": true,
+      "audienceNote": "Rural arts facilities only. A shop or salon cannot apply.",
+      "sourceUrl": "https://www.tn.gov/artscommission.html",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "Nonprofits and other organizations in TN."
+    },
+    {
+      "poolTier": "state_territory",
+      "grantTier": "State",
+      "directoryOnly": false,
+      "status": "open",
+      "isRolling": true,
+      "deadline": "Rolling",
+      "costSharingRequired": false,
+      "awardFloor": 0,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "summaryText": "Grants of up to $25,000 or $50,000 for South Carolina technology startups. The company must join SCRA first.",
+      "prerequisites": [],
+      "id": "sc-scra-startup-grant",
+      "title": "SCRA Startup and Acceleration Grant",
+      "funderName": "South Carolina Research Authority",
+      "funderType": "nonprofit",
+      "awardCeiling": 50000,
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "SC"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://scra.org/get-support/get-startup-funding",
+      "isFreeToApply": true,
+      "industryTags": [
+        "technology",
+        "software",
+        "life sciences"
+      ],
+      "sourceUrl": "https://scra.org/get-support/get-startup-funding",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in SC; technology, software, life sciences only."
+    },
+    {
+      "poolTier": "state_territory",
+      "grantTier": "State",
+      "directoryOnly": true,
+      "status": "unknown",
+      "isRolling": false,
+      "deadline": "Check SC Commerce for the current year",
+      "costSharingRequired": false,
+      "awardFloor": 0,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "summaryText": "Reimburses part of the cost of taking a South Carolina product to a foreign market. The business must be at least two years old and already exporting.",
+      "prerequisites": [],
+      "id": "sc-step",
+      "title": "State Trade Expansion Program (STEP)",
+      "funderName": "South Carolina Department of Commerce",
+      "funderType": "government",
+      "awardCeiling": 0,
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "SC"
+        ]
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.sccommerce.com/incentives-grants/incentives/state-trade-expansion-program-step",
+      "isFreeToApply": true,
+      "minMonthsInBusiness": 24,
+      "industryTags": [
+        "export",
+        "wholesale"
+      ],
+      "sourceUrl": "https://www.sccommerce.com/incentives-grants/incentives/state-trade-expansion-program-step",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses in SC; export, wholesale only."
+    },
+    {
+      "id": "bia-ibip",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "BIA Indian Business Incubators Program",
+      "funderName": "U.S. Bureau of Indian Affairs",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "indigenous_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.bia.gov",
+      "isFreeToApply": true,
+      "summaryText": "BIA Indian Business Incubators Program is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://www.bia.gov",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "black-girl-ventures",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Black Girl Ventures Programs",
+      "funderName": "Black Girl Ventures",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora",
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://blackgirlventures.org",
+      "isFreeToApply": true,
+      "summaryText": "Black Girl Ventures Programs is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://blackgirlventures.org",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "coalition-back-black-business",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Coalition to Back Black Businesses",
+      "funderName": "Coalition to Back Black Businesses",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.coalitiontobackblackbusinesses.com",
+      "isFreeToApply": true,
+      "summaryText": "Coalition to Back Black Businesses is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://www.coalitiontobackblackbusinesses.com",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "digitalundivided-programs",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "digitalundivided Programs",
+      "funderName": "digitalundivided",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora",
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://digitalundivided.com/programs",
+      "isFreeToApply": true,
+      "summaryText": "digitalundivided Programs is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://digitalundivided.com/programs",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "first-nations",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "First Nations Development Institute Grants",
+      "funderName": "First Nations Development Institute",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "indigenous_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.firstnations.org",
+      "isFreeToApply": true,
+      "summaryText": "First Nations Development Institute Grants is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://www.firstnations.org",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "founders-first-cdc-grants",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Founders First CDC Grant Programs",
+      "funderName": "Founders First CDC",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://foundersfirstcdc.org/",
+      "isFreeToApply": true,
+      "summaryText": "Founders First CDC Grant Programs is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://foundersfirstcdc.org/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "gold-house-ventures",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Gold House Ventures",
+      "funderName": "Gold House",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "asian_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://goldhouse.org",
+      "isFreeToApply": true,
+      "summaryText": "Gold House Ventures is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://goldhouse.org",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "grants-gov-small-business",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Grants.gov Small Business Opportunities",
+      "funderName": "U.S. Federal Agencies",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "minority_owned",
+        "rural"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.grants.gov",
+      "isFreeToApply": true,
+      "summaryText": "Grants.gov Small Business Opportunities is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://www.grants.gov",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "hello-alice",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Hello Alice Grant Programs",
+      "funderName": "Hello Alice",
+      "funderType": "corporate",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "minority_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.helloalice.com",
+      "isFreeToApply": true,
+      "summaryText": "Hello Alice Grant Programs is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "sourceUrl": "https://www.helloalice.com",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "ifundwomen",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "iFundWomen Grants",
+      "funderName": "iFundWomen",
+      "funderType": "corporate",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "women_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://ifundwomen.com",
+      "isFreeToApply": true,
+      "summaryText": "iFundWomen Grants is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://ifundwomen.com",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "lban",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Latino Business Action Network Programs",
+      "funderName": "Latino Business Action Network",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "hispanic_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://lbaf.org",
+      "isFreeToApply": true,
+      "summaryText": "Latino Business Action Network Programs is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://lbaf.org",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "wes-mariam-assefa",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Mariam Assefa Fund",
+      "funderName": "World Education Services",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "minority_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.wes.org/mariam-assefa-fund",
+      "isFreeToApply": true,
+      "summaryText": "Mariam Assefa Fund is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US_CA",
+      "sourceUrl": "https://www.wes.org/mariam-assefa-fund",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "mbda",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "MBDA Financial Resources",
+      "funderName": "Minority Business Development Agency",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "minority_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.mbda.gov/financial-resources/grants",
+      "isFreeToApply": true,
+      "summaryText": "MBDA Financial Resources is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://www.mbda.gov/financial-resources/grants",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "naacp-grants",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "NAACP Grants and Business Resources",
+      "funderName": "NAACP",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "african_diaspora"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://naacp.org/find-resources/grants",
+      "isFreeToApply": true,
+      "summaryText": "NAACP Grants and Business Resources is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "sourceUrl": "https://naacp.org/find-resources/grants",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "national-ace",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "National ACE Programs",
+      "funderName": "National Asian/Pacific Islander American Chamber of Commerce and Entrepreneurship",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "asian_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.nationalace.org",
+      "isFreeToApply": true,
+      "summaryText": "National ACE Programs is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://www.nationalace.org",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "nglcc",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "National LGBT Chamber of Commerce Programs",
+      "funderName": "National LGBT Chamber of Commerce",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "lgbtq"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://nglcc.org",
+      "isFreeToApply": true,
+      "summaryText": "National LGBT Chamber of Commerce Programs is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://nglcc.org",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "native-cdfi-network",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Native CDFI Network Programs",
+      "funderName": "Native CDFI Network",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "indigenous_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://nativecdfi.net",
+      "isFreeToApply": true,
+      "summaryText": "Native CDFI Network Programs is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://nativecdfi.net",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "startout",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "StartOut Programs",
+      "funderName": "StartOut",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "lgbtq"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://startout.org",
+      "isFreeToApply": true,
+      "summaryText": "StartOut Programs is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://startout.org",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "us-chamber-foundation-programs",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "U.S. Chamber of Commerce Foundation Small Business Programs",
+      "funderName": "U.S. Chamber of Commerce Foundation",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.uschamberfoundation.org/",
+      "isFreeToApply": true,
+      "summaryText": "U.S. Chamber of Commerce Foundation Small Business Programs is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://www.uschamberfoundation.org/",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "ushcc",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "U.S. Hispanic Chamber of Commerce Programs",
+      "funderName": "U.S. Hispanic Chamber of Commerce",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "hispanic_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.ushcc.com",
+      "isFreeToApply": true,
+      "summaryText": "U.S. Hispanic Chamber of Commerce Programs is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://www.ushcc.com",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "upwardly-global",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Upwardly Global Entrepreneur Resources",
+      "funderName": "Upwardly Global",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "minority_owned"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.upwardlyglobal.org",
+      "isFreeToApply": true,
+      "summaryText": "Upwardly Global Entrepreneur Resources is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://www.upwardlyglobal.org",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "usda-rdbg",
+      "directoryOnly": true,
+      "status": "unknown",
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "USDA Rural Business Development Grants",
+      "funderName": "USDA Rural Development",
+      "funderType": "government",
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Check official portal for current programs",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "nonprofit_501c3",
+        "individual"
+      ],
+      "demographicSetAsides": [
+        "rural"
+      ],
+      "requiresStrictDemographic": true,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.rd.usda.gov/programs-services/business-programs/rural-business-development-grants",
+      "isFreeToApply": true,
+      "summaryText": "USDA Rural Business Development Grants is a research directory. Confirm current opportunities, eligibility, deadlines, and application requirements with the official organization.",
+      "prerequisites": [],
+      "countryScope": "US",
+      "sourceUrl": "https://www.rd.usda.gov/programs-services/business-programs/rural-business-development-grants",
+      "checkedOn": "2026-12-09",
+      "eligibilityLine": "For-profit businesses nationwide."
+    }
+  ]
+}

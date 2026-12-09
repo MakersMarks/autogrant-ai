@@ -30,9 +30,17 @@ export type PreviewProgram = PreviewScopeFields & {
   /** The funder's own wording when the row carries no machine-readable date. */
   deadline_text: string | null;
   /** A live directory row, or a curated national programme loaded on open. */
-  origin?: "live" | "curated";
+  origin?: "live" | "curated" | "federal";
   /** The program's own industry tags, so a trade word finds it. */
   keywords?: readonly string[];
+  /** The funder's own page, so the founder can check the card. */
+  source_url?: string | null;
+  /** ISO date the row was last read against the funder's page. */
+  checked_on?: string | null;
+  /** One plain sentence: who this money is for. */
+  eligibility_line?: string | null;
+  /** Short sentence when the award is not for a single business. */
+  audience_note?: string | null;
 };
 
 function scopedStates(states: readonly string[] | null): readonly string[] {

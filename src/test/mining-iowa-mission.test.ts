@@ -124,11 +124,10 @@ describe("U.S.-only and state-only programs fail closed", () => {
       .sort();
     expect(visible).toEqual([
       "ia-americas-seed-fund",
+      "ia-ampd",
       "ia-child-care-business-incentive",
       "ia-choose-iowa-value-added",
       "ia-early-childhood-continuum-of-care",
-      "ia-ieda-demonstration-fund",
-      "ia-ieda-pocr",
       "ia-main-street-open-4-business",
       "ia-manufacturing-4-0",
     ]);
@@ -160,14 +159,11 @@ describe("mining Vault checklist", () => {
 });
 
 describe("Cedar Rapids mining profile", () => {
-  it("does not present the Iowa tech programs as eligible for a mine", () => {
-    const pocr = scoreRegistryGrant("ia-ieda-pocr", CEDAR_RAPIDS_MINING);
-    expect(pocr.eligible).toBe(false);
-    expect(pocr.hardDisqualifiers.join(" ")).toMatch(/targets advanced manufacturing/i);
-
-    const demonstration = scoreRegistryGrant("ia-ieda-demonstration-fund", CEDAR_RAPIDS_MINING);
-    expect(demonstration.eligible).toBe(false);
-    expect(demonstration.hardDisqualifiers.join(" ")).toMatch(/targets advanced manufacturing/i);
+  it("does not carry the repayable Iowa tech programs at all", () => {
+    expect(stateRegistry.find((entry) => entry.id === "ia-ieda-pocr")).toBeUndefined();
+    expect(
+      stateRegistry.find((entry) => entry.id === "ia-ieda-demonstration-fund"),
+    ).toBeUndefined();
   });
 
   it("does not present an SBIR matching program without a federal award", () => {
@@ -211,13 +207,11 @@ describe("Cedar Rapids mining profile", () => {
     expect(toronto.eligible).toBe(true);
   });
 
-  it("marks loan programs as repayable and excludes them from the grant feed", () => {
+  it("keeps loan programs out of the grant feed", () => {
     const pocr = stateRegistry.find((entry) => entry.id === "ia-ieda-pocr");
     const demonstration = stateRegistry.find((entry) => entry.id === "ia-ieda-demonstration-fund");
-    expect(pocr?.requiresRepayment).toBe(true);
-    expect(demonstration?.requiresRepayment).toBe(true);
-    if (pocr) expect(isNonDilutiveGrant(pocr)).toBe(false);
-    if (demonstration) expect(isNonDilutiveGrant(demonstration)).toBe(false);
+    expect(pocr).toBeUndefined();
+    expect(demonstration).toBeUndefined();
     const amber = corporateRegistry.find((grant) => grant.id === "amber-grant-for-women");
     if (amber) expect(isNonDilutiveGrant(amber)).toBe(true);
 

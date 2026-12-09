@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, Search, X } from "lucide-react";
 import {
-  curatedPreviewRows,
   decodePreviewText,
   dedupePreviewRows,
   hasPreviewFacts,
@@ -12,15 +12,8 @@ import {
   sortPreviewRows,
   type PreviewProgram,
 } from "../../lib/grants/preview-ranking";
-import {
-  PREVIEW_SNAPSHOT_TIMEOUT_MS,
-  PREVIEW_SNAPSHOT_URL,
-  parsePreviewSnapshot,
-  readCachedPreviewSnapshot,
-  writeCachedPreviewSnapshot,
-  type PreviewSnapshot,
-} from "../../lib/grants/preview-snapshot";
-import { withTimeout } from "../../lib/async-timeout";
+import { directoryPreviewPrograms, directoryUpdatedAt } from "../../lib/grants/directory";
+import { getLiveFederalPreview } from "../../lib/grants-gov/public-federal";
 
 /**
  * A visitor who will never make an account still needs to see that the
@@ -44,10 +37,8 @@ function formatUpdated(iso: string | null): string {
 type PreviewLoad = {
   rows: PreviewGrant[];
   updatedAt: string | null;
-  /** Served from this browser's last good copy. */
-  stale: boolean;
-  /** The snapshot itself could not be read. */
-  liveFailed: boolean;
+  /** Grants.gov did not answer, so only the checked file is shown. */
+  federalFailed: boolean;
 };
 
 function closeLabel(grant: PreviewGrant): string {
@@ -76,19 +67,12 @@ function amountLabel(amount: number | null): string {
 }
 
 /**
- * Curated programs, loaded as their own chunk only when the preview opens.
- * The nightly crawlers cover Iowa, Tennessee, Minnesota and South Carolina;
- * the curated state registry adds the states whose programs are checked by
- * hand, so the directory is not four states wide for a visitor elsewhere.
+ * The checked directory, the same file the signed-in feed reads. Curated rows
+ * carry a source link, the date they were read and a plain line about who
+ * qualifies, so the card itself answers "can I apply?"
  */
 async function readCurated(): Promise<PreviewGrant[]> {
-  const [{ corporateRegistry }, { stateRegistry }] = await Promise.all([
-    import("../../lib/grants/sources/corporate-registry"),
-    import("../../lib/grants/sources/state-registry"),
-  ]);
-  return curatedPreviewRows([...corporateRegistry, ...stateRegistry], undefined, {
-    includeStateDirectories: true,
-  });
+  return directoryPreviewPrograms();
 }
 
 /**
@@ -114,46 +98,21 @@ function liveScope(row: PreviewGrant): Pick<PreviewGrant, "scope_stated" | "titl
 }
 
 /**
- * The small snapshot first; this browser's last good copy if that file is slow
- * or missing. Only when both fail does the hand-checked registry stand alone,
- * so a visitor never waits on the whole database or sees an empty panel.
+ * The checked file plus live federal opportunities. If Grants.gov does not
+ * answer, the checked file still opens; the panel says the federal list is
+ * missing rather than pretending the directory is empty.
  */
-async function readSnapshot(): Promise<{ snapshot: PreviewSnapshot; stale: boolean }> {
-  try {
-    const response = await withTimeout(
-      fetch(PREVIEW_SNAPSHOT_URL, { headers: { accept: "application/json" } }),
-      PREVIEW_SNAPSHOT_TIMEOUT_MS,
-      "The directory took too long to load.",
-    );
-    if (!response.ok) throw new Error(`The directory answered ${response.status}.`);
-    const snapshot = parsePreviewSnapshot(await response.json());
-    if (!snapshot) throw new Error("The directory file could not be read.");
-    writeCachedPreviewSnapshot(snapshot);
-    return { snapshot, stale: false };
-  } catch (error) {
-    const cached = readCachedPreviewSnapshot();
-    if (cached) return { snapshot: cached, stale: true };
-    throw error;
-  }
-}
-
-async function readPool(): Promise<PreviewLoad> {
-  const [liveResult, curatedResult] = await Promise.allSettled([readSnapshot(), readCurated()]);
+async function readPool(loadFederal: () => Promise<PreviewGrant[]>): Promise<PreviewLoad> {
+  const [federalResult, curatedResult] = await Promise.allSettled([loadFederal(), readCurated()]);
   const curated = curatedResult.status === "fulfilled" ? curatedResult.value : [];
-  if (liveResult.status !== "fulfilled") {
-    return { rows: dedupePreviewRows(curated), updatedAt: null, stale: false, liveFailed: true };
-  }
-  const { snapshot, stale } = liveResult.value;
-  const live: PreviewGrant[] = snapshot.programs.map((row) => ({
-    ...row,
-    origin: "live" as const,
-    ...liveScope(row),
-  }));
+  const federal =
+    federalResult.status === "fulfilled"
+      ? federalResult.value.map((row) => ({ ...row, ...liveScope(row) }))
+      : [];
   return {
-    rows: dedupePreviewRows([...live, ...curated]),
-    updatedAt: snapshot.updatedAt,
-    stale,
-    liveFailed: false,
+    rows: dedupePreviewRows([...federal, ...curated]),
+    updatedAt: directoryUpdatedAt,
+    federalFailed: federalResult.status === "rejected",
   };
 }
 
@@ -193,10 +152,11 @@ export function PublicGrantsPreview({
   const [query, setQuery] = useState("");
   const [state, setState] = useState("all");
   const [microOnly, setMicroOnly] = useState(false);
+  const loadFederal = useServerFn(getLiveFederalPreview);
 
   useEffect(() => {
     let active = true;
-    readPool()
+    readPool(async () => (await loadFederal()).rows)
       .then((result) => {
         if (!active) return;
         const rows = usablePreviewRows(result.rows);
@@ -218,7 +178,7 @@ export function PublicGrantsPreview({
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadFederal]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -260,6 +220,10 @@ export function PublicGrantsPreview({
   }, [grants, betweenCycle, query, state, microOnly]);
 
   const shown = visible.slice(0, 12);
+  const visibleStateCount =
+    state === "all" || state === "national"
+      ? visible.length
+      : visible.filter((grant) => (grant.states ?? []).includes(state)).length;
 
   return (
     <div
@@ -273,9 +237,11 @@ export function PublicGrantsPreview({
           <div>
             <h2 className="font-display text-2xl font-bold text-slate-900">Live grant directory</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Nationwide programs are listed first; pick your state to put your own programs first.
-              Amounts and deadlines are the funder&apos;s own, and a program between cycles says so.
-              Browsing is free — an account matches them to your business, saves them and drafts the
+              Federal opportunities come live from Grants.gov. The rest are checked by hand, each
+              with the funder&apos;s own page, the date it was read, and a plain line about who
+              qualifies. A program that is not for your kind of business says so. Nationwide
+              programs are listed first; pick your state to put your own programs first. Browsing
+              is free — an account matches them to your business, saves them and drafts the
               application.
             </p>
           </div>
@@ -339,13 +305,14 @@ export function PublicGrantsPreview({
             role="status"
             className="border-b border-slate-200 bg-white px-6 py-2 text-xs text-slate-500"
           >
-            {load.stale
-              ? `Showing the last directory we saved${formatUpdated(load.updatedAt) ? ` (${formatUpdated(load.updatedAt)})` : ""}; the live refresh was unavailable.`
-              : load.liveFailed
-                ? "The live directory could not be reached, so these are curated programs."
-                : load.updatedAt
-                  ? `Directory updated ${formatUpdated(load.updatedAt)}.`
-                  : "Curated programs."}
+            {`${visible.length} programs match this view. Checked ${formatUpdated(load.updatedAt) || load.updatedAt}.`}
+            {load.federalFailed && " Grants.gov did not answer just now, so the federal list is missing."}
+          </p>
+        )}
+
+        {state !== "all" && state !== "national" && visibleStateCount < 3 && (
+          <p className="border-b border-amber-200 bg-amber-50 px-6 py-2 text-xs text-amber-900">
+            {`Few ${state} programs are open. National prizes and city programs below also apply to you.`}
           </p>
         )}
 
@@ -370,8 +337,17 @@ export function PublicGrantsPreview({
                 <p className="mt-1 text-xs text-slate-500">
                   {grant.funder_name || grant.funder || "Funder listed on the record"} ·{" "}
                   {previewScopeLabel(grant.states, grant.scope_stated !== false)}
-                  {grant.origin === "curated" ? " · Curated program" : ""}
+                  {grant.origin === "curated" ? " · Checked program" : ""}
+                  {grant.origin === "federal" ? " · Live from Grants.gov" : ""}
                 </p>
+                {grant.eligibility_line && (
+                  <p className="mt-1 text-xs font-medium text-slate-700">{grant.eligibility_line}</p>
+                )}
+                {grant.audience_note && (
+                  <p className="mt-1 text-xs font-semibold text-amber-800">
+                    {grant.audience_note}
+                  </p>
+                )}
                 {isBetweenCyclesProgram(grant) && (
                   <p className="mt-1.5 w-fit rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
                     Between rounds · check the next cycle
@@ -383,6 +359,21 @@ export function PublicGrantsPreview({
                   {amountLabel(grant.amount_max)}
                 </p>
                 <p className="text-xs text-slate-500">{closeLabel(grant)}</p>
+                {grant.source_url && (
+                  <a
+                    href={grant.source_url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-[11px] font-medium text-teal-700 underline"
+                  >
+                    Funder&apos;s page
+                  </a>
+                )}
+                {grant.checked_on && (
+                  <p className="text-[11px] text-slate-400">
+                    Checked {formatUpdated(grant.checked_on)}
+                  </p>
+                )}
               </div>
             </article>
           ))}
@@ -392,7 +383,7 @@ export function PublicGrantsPreview({
           <p className="text-xs text-slate-600">
             {grants === null
               ? "Preview only."
-              : `${shown.length} of ${visible.length} programs shown · preview only.`}{" "}
+              : `${visible.length} programs · preview only.`}{" "}
             Matching, saving and proposal drafting need an account.
           </p>
           <button

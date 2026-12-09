@@ -188,16 +188,6 @@ export const LOCAL_FOUNDATION_SOURCES = [
     note: "Downtown Wilmington façade improvement grant, run by the downtown nonprofit.",
   },
   // --- Ohio ---------------------------------------------------------------
-  {
-    id: "oh-cleveland-steelyard-tif",
-    funder: "City of Cleveland Economic Development",
-    state: "OH",
-    city: "Cleveland",
-    url: "https://makeitincleveland.org/incentives/steelyard-tif-grant-placemaking-and-small-business-grant",
-    funderType: "government",
-    kind: "local",
-    note: "Storefront and placemaking grants in six Cleveland neighbourhoods.",
-  },
   // --- Pennsylvania -------------------------------------------------------
   {
     id: "pa-philadelphia-catalyst-fund",
@@ -233,16 +223,6 @@ export const LOCAL_FOUNDATION_SOURCES = [
     note: "Local Roots pilot grants for established Greenville city businesses.",
   },
   // --- Tennessee ----------------------------------------------------------
-  {
-    id: "tn-nashville-business-incentives",
-    funder: "Nashville Mayor's Office of Economic Opportunity",
-    state: "TN",
-    city: "Nashville",
-    url: "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
-    funderType: "government",
-    kind: "local",
-    note: "Metro Nashville small business growth incentives.",
-  },
   {
     id: "tn-johnson-city-downtown-micro-grant",
     funder: "Connect Downtown Johnson City",

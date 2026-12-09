@@ -26,13 +26,11 @@ function localGrant(id: string) {
 }
 
 describe("curated grant feed policy", () => {
-  it("keeps closed South Carolina programs visible as directories, not live matches", () => {
-    const acreCurriculum = stateGrant("sc-acre-curriculum");
-    const acreAdvanced = stateGrant("sc-acre-advanced");
+  it("keeps a between-round South Carolina program a directory, not a live match", () => {
     const localRoots = localGrant("sc-greenville-local-roots");
     const opportunity = localGrant("sc-greenville-opportunity-microenterprise");
 
-    for (const grant of [acreCurriculum, acreAdvanced, localRoots]) {
+    for (const grant of [localRoots]) {
       expect(isProgramDirectoryGrant(grant), grant.id).toBe(true);
       expect(isActionableGrant(grant, true), grant.id).toBe(false);
       expect(isCurrentOrDirectoryGrant(grant), grant.id).toBe(true);
@@ -66,8 +64,11 @@ describe("curated grant feed policy", () => {
   });
 
   it("never treats a repayable or dilutive program as a grant", () => {
-    expect(isNonDilutiveGrant(stateGrant("ia-ieda-pocr"))).toBe(false);
-    expect(isNonDilutiveGrant(stateGrant("ia-ieda-demonstration-fund"))).toBe(false);
+    // Repayable programmes are not carried in the directory at all.
+    expect(stateRegistry.find((entry) => entry.id === "ia-ieda-pocr")).toBeUndefined();
+    expect(
+      stateRegistry.find((entry) => entry.id === "ia-ieda-demonstration-fund"),
+    ).toBeUndefined();
 
     const opportunity = localGrant("sc-greenville-opportunity-microenterprise");
     expect(isNonDilutiveGrant(opportunity)).toBe(true);

@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 import { searchSiteGrantListings, selectRegistryPools } from "@/lib/grants-gov/grants.functions";
 
 const SOUTH_CAROLINA_IDS = [
-  "sc-acre-curriculum",
-  "sc-acre-advanced",
+  "sc-scra-startup-grant",
   "sc-greenville-local-roots",
   "sc-greenville-opportunity-microenterprise",
 ];
@@ -41,35 +40,34 @@ describe("multi-pool directory location filtering", () => {
   it("keeps statewide programs in Columbia but not Greenville-only programs", () => {
     const ids = registryIds("SC", "Columbia, SC").map((grant) => grant.id);
 
-    expect(ids).toContain("sc-acre-curriculum");
-    expect(ids).toContain("sc-acre-advanced");
+    expect(ids).toContain("sc-scra-startup-grant");
     expect(ids).not.toContain("sc-greenville-local-roots");
     expect(ids).not.toContain("sc-greenville-opportunity-microenterprise");
   });
 });
 
 describe("Stark directory search", () => {
-  it("finds closed directory programs for the matching location", async () => {
+  it("finds a South Carolina program for the matching location", async () => {
     const results = await searchSiteGrantListings({
-      query: "ACRE",
+      query: "startup",
       state: "SC",
       location: "Greenville, SC",
       lifecycleStage: "Idea / Pre-Launch Founder",
       includeFederal: false,
     });
 
-    expect(results.some((grant) => grant.id === "sc-acre-curriculum")).toBe(true);
+    expect(results.some((grant) => grant.id === "sc-scra-startup-grant")).toBe(true);
   });
 
   it("does not return South Carolina programs for a Nashville search", async () => {
     const results = await searchSiteGrantListings({
-      query: "ACRE",
+      query: "startup",
       state: "TN",
       location: "Nashville, TN",
       lifecycleStage: "Idea / Pre-Launch Founder",
       includeFederal: false,
     });
 
-    expect(results.some((grant) => grant.id === "sc-acre-curriculum")).toBe(false);
+    expect(results.some((grant) => grant.id === "sc-scra-startup-grant")).toBe(false);
   });
 });

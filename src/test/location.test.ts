@@ -188,12 +188,12 @@ describe("location parsing", () => {
 
 describe("city and county grant matching", () => {
   it("matches a municipal program only when the applicant's city is in its area", () => {
-    const nashville = localRegistry.find(
-      (grant) => grant.id === "metro-arts-nashville-microgrant",
+    const davenport = localRegistry.find(
+      (grant) => grant.id === "ia-ddp-entrepreneur-grant",
     )!;
-    expect(grantMatchesLocation(nashville, "Nashville, TN")).toBe(true);
-    expect(grantMatchesLocation(nashville, "Memphis, TN")).toBe(false);
-    expect(grantMatchesLocation(nashville, "Davenport, IA")).toBe(false);
+    expect(grantMatchesLocation(davenport, "Davenport, IA")).toBe(true);
+    expect(grantMatchesLocation(davenport, "Des Moines, IA")).toBe(false);
+    expect(grantMatchesLocation(davenport, "Nashville, TN")).toBe(false);
   });
 
   it("keeps a county program for a matching county and hides it for another city", () => {
@@ -208,10 +208,10 @@ describe("city and county grant matching", () => {
   });
 
   it("does not hide a grant when the applicant has not entered a city yet", () => {
-    const nashville = localRegistry.find(
-      (grant) => grant.id === "metro-arts-nashville-microgrant",
+    const davenport = localRegistry.find(
+      (grant) => grant.id === "ia-ddp-entrepreneur-grant",
     )!;
-    expect(grantMatchesLocation(nashville, "Tennessee")).toBe(true);
+    expect(grantMatchesLocation(davenport, "Iowa")).toBe(true);
   });
 
   it("detects a titled city program that serves a different city", () => {

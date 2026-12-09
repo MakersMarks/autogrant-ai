@@ -27,15 +27,6 @@ describe("catalogue draftability", () => {
     });
   }
 
-  it("keeps the known guard fixtures repayable, so the feed policy blocks them", () => {
-    const all = [...corporateRegistry, ...stateRegistry, ...localRegistry];
-    for (const id of GUARD_FIXTURE_IDS) {
-      const grant = all.find((entry) => entry.id === id);
-      expect(grant, `guard fixture ${id}`).toBeDefined();
-      expect(grant?.requiresRepayment === true || grant?.isDilutive === true).toBe(true);
-    }
-  });
-
   it("reads the application URL in fallback order", () => {
     expect(
       grantApplicationUrl({

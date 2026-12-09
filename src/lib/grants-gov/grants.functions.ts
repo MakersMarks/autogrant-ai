@@ -453,7 +453,17 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
   const noKeywordMatch =
     queryTerms.length > 0 && keywordMatches.length === 0 && regionalPool.length > 0;
 
-  const regional = (noKeywordMatch ? regionalPool : keywordMatches).map((grant) => ({
+  // Her own state, city and county programs rank above nationwide prizes: a
+  // dozen national micro-grants used to fill the result window and push the one
+  // Greenville program she could actually win off the end of the list.
+  const matched = noKeywordMatch ? regionalPool : keywordMatches;
+  const scopedFirst = [...matched].sort(
+    (a, b) =>
+      Number(b.geographicScope.level !== "national") -
+      Number(a.geographicScope.level !== "national"),
+  );
+
+  const regional = scopedFirst.map((grant) => ({
     id: grant.id,
     source: "AutoGrant program directory",
     directoryOnly: grant.directoryOnly === true,
@@ -489,7 +499,7 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
 }
 
 const MAX_SEARCH_RESULTS = 12;
-const MAX_DIRECTORY_TAIL = 3;
+const MAX_DIRECTORY_TAIL = 2;
 
 /**
  * Results are what the Copilot treats as programs the applicant can apply to, so
@@ -598,6 +608,10 @@ export async function getSiteGrantDetails(grantId: string) {
     requirementsSource:
       "Grants.gov listing details. The requirements reader downloads the full NOFO and its attachments separately.",
   };
+}
+
+export async function federalOpportunityDetail(id: string) {
+  return detail(id);
 }
 
 const searchSchema = z.object({
