@@ -43,6 +43,8 @@ import { BudgetBuilder } from "./BudgetBuilder";
 import { FunderRubricPanel } from "./FunderRubricPanel";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { loadDraftFacts, saveDraftFacts } from "@/lib/drafting/proof-notes";
+import { findBracketPlaceholders } from "@/lib/drafting/submission-checklist";
+import { studioTodos, type StudioTodo } from "@/lib/drafting/studio-todos";
 import { seedApplicationDeadlineOnCreate } from "@/lib/application-plan-store";
 
 type Section = { title: string; body: string };
@@ -276,6 +278,65 @@ export function ProposalStudio({
       }),
     [docs, requiredDocuments, parsedBOM, budgetInput, budgetCalculation],
   );
+  /** The steps only the founder can finish, shown before any drafting starts. */
+  const studioTodoList = useMemo(() => {
+    const placeholderCount = new Set(
+      Object.values(docs).flatMap((doc) =>
+        (doc?.sections ?? []).flatMap((section) => findBracketPlaceholders(section.body)),
+      ),
+    ).size;
+    return studioTodos({
+      noticeRead: Boolean(parsedBOM),
+      savedRead,
+      documents: requiredDocuments.map((document) => ({
+        type: document.type,
+        label: document.label,
+        drafted:
+          Boolean(docs[document.type]) ||
+          (document.type === "budget_justification" && Boolean(budgetCalculation?.valid)),
+      })),
+      evidence: (parsedBOM?.userRequiredEvidence ?? [])
+        .filter((item) => item.isMandatory)
+        .map((item) => ({
+          name: item.name,
+          available:
+            availableEvidenceIds.includes(item.evidenceId) ||
+            availableEvidenceIds.includes(item.autoMatchVaultTag),
+        })),
+      budgetRequired: requiredDocuments.some(
+        (document) => document.type === "budget_justification",
+      ),
+      budgetValid: Boolean(budgetCalculation?.valid),
+      factsCount: proofFacts.split("\n").filter((line) => line.trim()).length,
+      placeholderCount,
+    });
+  }, [
+    docs,
+    requiredDocuments,
+    parsedBOM,
+    availableEvidenceIds,
+    budgetCalculation,
+    proofFacts,
+    savedRead,
+  ]);
+  const todoDone = studioTodoList.filter((todo) => todo.done).length;
+  const openTodo = (todo: StudioTodo) => {
+    if (todo.kind === "notice") {
+      setView("requirements");
+      return;
+    }
+    if (todo.kind === "budget") {
+      setView("budget");
+      return;
+    }
+    if (todo.kind === "document") {
+      const documentType = todo.id.slice("document:".length);
+      if (isDocumentType(documentType)) {
+        setType(documentType);
+        setView("documents");
+      }
+    }
+  };
   const winnerResearch = winnerResearchForProgram(grant.id);
   const publicProgramGuidance = programGuidanceForProgram(grant.id);
   const chooseRequirementDocument = (documentType: string) => {
@@ -964,6 +1025,49 @@ export function ProposalStudio({
         {/* min-h-0 lets this pane shrink inside the max-height modal, so the
             Generate / Continue footer below it stays on screen and clickable. */}
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
+          {view === "documents" && (
+            <section className="space-y-2 rounded-xl border border-border bg-background p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="text-sm font-bold">What this grant needs from you</h4>
+                <span className="text-[11px] text-muted-foreground">
+                  {todoDone} of {studioTodoList.length} ready
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                AutoGrant writes the documents. These steps are yours, and every draft uses what
+                you put here.
+              </p>
+              <ul className="space-y-1.5">
+                {studioTodoList.map((todo) => {
+                  const canOpen =
+                    todo.kind === "notice" || todo.kind === "budget" || todo.kind === "document";
+                  return (
+                    <li key={todo.id} className="text-xs">
+                      <span className={todo.done ? "text-success" : "text-amber-600"}>
+                        {todo.done ? "✓" : "•"}
+                      </span>{" "}
+                      {!todo.done && canOpen ? (
+                        <button
+                          type="button"
+                          onClick={() => openTodo(todo)}
+                          className="font-semibold text-primary underline-offset-2 hover:underline"
+                        >
+                          {todo.label}
+                        </button>
+                      ) : (
+                        <span className="font-semibold">{todo.label}</span>
+                      )}{" "}
+                      <span className="text-muted-foreground">{todo.detail}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="text-[11px] text-muted-foreground">
+                A bracket in a draft is a fact AutoGrant does not have. It never fills one with a
+                guess.
+              </p>
+            </section>
+          )}
           {(view === "documents" || view === "requirements") && (
             <FunderRubricPanel
               read={parsedBOM !== null}
@@ -1166,20 +1270,10 @@ export function ProposalStudio({
                 ))}
               </div>
               {bom.userRequiredEvidence.some((item) => item.isMandatory) && (
-                <div className="rounded-lg border border-border p-3 space-y-1">
-                  <p className="text-xs font-semibold">You must supply</p>
-                  {bom.userRequiredEvidence
-                    .filter((item) => item.isMandatory)
-                    .map((item) => (
-                      <p key={item.evidenceId} className="text-xs text-muted-foreground">
-                        {availableEvidenceIds.includes(item.evidenceId) ||
-                        availableEvidenceIds.includes(item.autoMatchVaultTag)
-                          ? "✓"
-                          : "!"}{" "}
-                        {item.name}
-                      </p>
-                    ))}
-                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  {bom.userRequiredEvidence.filter((item) => item.isMandatory).length} file(s) from
+                  you are listed above and on the Requirements tab; upload each one to the Vault.
+                </p>
               )}
             </section>
           )}

@@ -121,6 +121,23 @@ describe("Proposal studio document selection", () => {
     serverFns.saveProposalDraft.mockResolvedValue({ applicationId: "app-1" });
   });
 
+  it("tells you what this grant needs from you before you draft", async () => {
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    expect(screen.getByText("What this grant needs from you")).toBeInTheDocument();
+    // Nothing has been read or typed yet, so the first step is still open.
+    expect(
+      screen.getAllByRole("button", { name: "Read the official notice" }).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText(/standard outline/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Facts and proof to use in this draft"), {
+      target: { value: "$18,400 equipment quote from Iowa Machinery" },
+    });
+
+    expect(await screen.findByText(/1 fact saved for this grant/)).toBeInTheDocument();
+  });
+
   it("sends the facts typed in the studio to the writer", async () => {
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 
