@@ -152,3 +152,23 @@ export function packTotalText(
     maximumFractionDigits: 2,
   })}`;
 }
+
+/**
+ * A price belongs to one product page. A category list, brand page or search
+ * result prints several products' prices, so its first amount is not the price
+ * of the item someone asked for and must never be saved under that name.
+ */
+const LISTING_PATH =
+  /\/(?:category|categories|collections?|product-category|search|catalogsearch|brands?|blogs?)\b/iu;
+
+export function isProductPageUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    if (parsed.searchParams.has("s")) return false;
+    if (LISTING_PATH.test(parsed.pathname)) return false;
+    return /\/(?:product|products|p)\//iu.test(parsed.pathname) || /\.html?$/iu.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}

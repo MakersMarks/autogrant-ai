@@ -7,6 +7,7 @@ import {
   bestSavedMatch,
   centsFromPriceText,
   isOldPrice,
+  isProductPageUrl,
   monthKey,
   MONTHLY_SEARCH_CAP,
   priceText,
@@ -148,7 +149,9 @@ export const findEquipmentPrice = createServerFn({ method: "POST" })
       return { status: "search_failed" as const, used };
     }
 
-    const candidates = productResultsFromBrave(payload, 6);
+    const candidates = productResultsFromBrave(payload, 6).filter((candidate) =>
+      isProductPageUrl(candidate.url),
+    );
     for (const candidate of candidates) {
       let page: Awaited<ReturnType<typeof pageFor>> = null;
       try {

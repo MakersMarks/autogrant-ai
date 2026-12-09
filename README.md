@@ -64,6 +64,8 @@ bun x wrangler login   # once per machine
 bun run deploy:cloudflare
 ```
 
+The visitor tracker address is a build variable, not a code change. Set `VITE_TRACKER_ADDRESS` to the Marketing AI app's public address (for example `https://traffic.example.com`) before `bun run build`; the HTML shell then loads `<address>/track.js` once, async, on every route. Without the variable the `APP-ADDRESS` placeholder is used and that request returns 404. The `data-key` in `src/routes/__root.tsx` identifies this site and must not change.
+
 The Worker is named `makersmarks-autogrant-ai`; the current deployment is <https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev>. `wrangler.jsonc` at the repository root is the deploy target (its `name` must stay `makersmarks-autogrant-ai`), and Cloudflare Workers Builds uses it with build command `npm run build` and deploy command `npx wrangler deploy`.
 
 #### Point Workers Builds at the right Worker

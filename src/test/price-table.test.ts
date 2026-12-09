@@ -4,6 +4,7 @@ import {
   bestSavedMatch,
   centsFromPriceText,
   isOldPrice,
+  isProductPageUrl,
   monthKey,
   packTotalText,
   priceText,
@@ -71,6 +72,19 @@ describe("price freshness", () => {
         { quantity: 1, priceCents: null },
       ]),
     ).toBe("$541");
+  });
+
+  it("accepts only a single product page, never a list of products", () => {
+    expect(isProductPageUrl("https://www.minervabeauty.com/product/lunet-salon-styling-chair")).toBe(true);
+    expect(isProductPageUrl("https://shop.example.com/products/barber-chair")).toBe(true);
+    expect(
+      isProductPageUrl(
+        "https://www.minervabeauty.com/category/salon-barber-equipment/salon-hooded-dryers-hair-steamers",
+      ),
+    ).toBe(false);
+    expect(isProductPageUrl("https://shop.example.com/collections/all")).toBe(false);
+    expect(isProductPageUrl("https://shop.example.com/?s=chair")).toBe(false);
+    expect(isProductPageUrl("not a url")).toBe(false);
   });
 
   it("counts by month for the search budget", () => {
