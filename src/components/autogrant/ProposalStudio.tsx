@@ -38,6 +38,7 @@ import {
   winnerResearchForProgram,
 } from "@/lib/grants/sources/winner-research";
 import { BudgetBuilder } from "./BudgetBuilder";
+import { FunderRubricPanel } from "./FunderRubricPanel";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { seedApplicationDeadlineOnCreate } from "@/lib/application-plan-store";
 
@@ -912,6 +913,19 @@ export function ProposalStudio({
         {/* min-h-0 lets this pane shrink inside the max-height modal, so the
             Generate / Continue footer below it stays on screen and clickable. */}
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
+          {(view === "documents" || view === "requirements") && (
+            <FunderRubricPanel
+              read={parsedBOM !== null}
+              criteria={parsedBOM?.rubricCriteria}
+              extractionStatus={parsedBOM?.extractionStatus}
+              sourceUrl={parsedBOM?.guidelinesUrl ?? (guidelinesUrl.trim() || undefined)}
+              summary={grant.summaryText}
+              canRead={guidelinesUrl.trim().length > 0 || solicitationText.trim().length >= 100}
+              onRead={() => void parseSolicitation()}
+              readBusy={parseBusy}
+              readError={parseError}
+            />
+          )}
           {view === "documents" && preflight && (
             <section className="rounded-xl border border-amber-600/40 bg-background p-4 space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">

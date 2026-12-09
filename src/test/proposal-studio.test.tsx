@@ -163,6 +163,51 @@ describe("Proposal studio document selection", () => {
     expect(screen.getByText(/Verify exact prompt wording/)).toBeInTheDocument();
   });
 
+  it("shows the funder's published rubric and weights before any draft", async () => {
+    serverFns.analyzeGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      extractionStatus: "full",
+      rubricCriteria: [
+        {
+          criterion: "Nature of the venture",
+          weightPercent: 30,
+          evidenceQuote: "Nature of the venture (30 points)",
+        },
+        {
+          criterion: "Key personnel and qualifications",
+          weightPercent: 20,
+          evidenceQuote: "Key personnel and qualifications (20 points)",
+        },
+      ],
+    });
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    expect(screen.getByText("What you're judged on")).toBeInTheDocument();
+    expect(screen.getByText(/No rubric has been read for this grant yet/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Read the notice and show the rubric" }));
+
+    expect(await screen.findByText("Nature of the venture")).toBeInTheDocument();
+    expect(screen.getByText("30%")).toBeInTheDocument();
+    expect(screen.getByText(/Weights total 50% across these criteria/)).toBeInTheDocument();
+    expect(screen.getByText(/Copied from the notice, not inferred/)).toBeInTheDocument();
+  });
+
+  it("says when the notice published no rubric instead of inventing one", async () => {
+    serverFns.analyzeGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      extractionStatus: "full",
+      rubricCriteria: [],
+    });
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Read the notice and show the rubric" }));
+
+    expect(
+      await screen.findByText(/The notice AutoGrant read published no list of scored criteria/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("No published rubric found")).toBeInTheDocument();
+  });
+
   it("drafts every required document and reports the standards result", async () => {
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 

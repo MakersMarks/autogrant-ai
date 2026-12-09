@@ -1849,6 +1849,23 @@ export function LiveGrantsFeed({
                         {detail.description || "No description provided in the listing."}
                       </p>
                     </section>
+                    <section>
+                      <h4 className="font-semibold mb-1">What you're judged on</h4>
+                      <p className="text-xs leading-relaxed">
+                        The Grants.gov listing does not publish the funder's review criteria, so
+                        AutoGrant will not guess them. Open the proposal studio to read the notice:
+                        it shows each scored criterion and weight before you draft. Confirm them in
+                        the official announcement.
+                      </p>
+                      <a
+                        className="mt-1 inline-block text-xs text-primary underline"
+                        href={detail.moreInfoUrl || open.url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Read the official announcement
+                      </a>
+                    </section>
                     <p className="text-[11px] text-muted-foreground">
                       The Grants.gov synopsis may omit mandatory forms, attachment formats,
                       evaluation criteria, or other application instructions. Verify those in the
