@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  bestSavedMatch,
+  centsFromPriceText,
+  isOldPrice,
+  monthKey,
+  priceText,
+  productKey,
+  readLabel,
+  type SavedPriceRow,
+} from "@/lib/prices/price-table";
+
+const row = (over: Partial<SavedPriceRow>): SavedPriceRow => ({
+  product_key: "styling-chair",
+  product_name: "Lunet Salon Styling Chair",
+  industry: "salon",
+  store_name: "minervabeauty.com",
+  product_url: "https://www.minervabeauty.com/product/lunet-salon-styling-chair",
+  price_cents: 46900,
+  currency: "USD",
+  variant: "",
+  checked_on: "2026-12-09",
+  ...over,
+});
+
+describe("product key", () => {
+  it("ignores filler words so a founder's phrase finds the saved row", () => {
+    expect(productKey("Salon styling chair")).toBe("styling-chair");
+    expect(productKey("Professional Hydraulic Styling Chair")).toBe("hydraulic-styling-chair");
+    expect(productKey("  — ")).toBe("");
+  });
+
+  it("matches a saved row when the words overlap enough", () => {
+    const rows = [row({}), row({ product_key: "hair-clipper", product_name: "Clipper" })];
+    expect(bestSavedMatch(rows, "hydraulic styling chair")?.product_key).toBe("styling-chair");
+    expect(bestSavedMatch(rows, "salon styling chair")?.product_key).toBe("styling-chair");
+    expect(bestSavedMatch(rows, "hair clipper")?.product_key).toBe("hair-clipper");
+    expect(bestSavedMatch(rows, "pedicure spa")).toBeNull();
+  });
+});
+
+describe("price text", () => {
+  it("reads a printed price as cents and prints it back", () => {
+    expect(centsFromPriceText("$469")).toBe(46900);
+    expect(centsFromPriceText("$1,679.10")).toBe(167910);
+    expect(centsFromPriceText("free")).toBeNull();
+    expect(centsFromPriceText("$0")).toBeNull();
+    expect(priceText(46900)).toBe("$469");
+    expect(priceText(167910)).toBe("$1,679.10");
+    expect(priceText(100000, "USD")).toBe("$1,000");
+  });
+});
+
+describe("price freshness", () => {
+  it("marks a row older than thirty days as old instead of hiding it", () => {
+    const today = new Date("2026-12-09T12:00:00Z");
+    expect(isOldPrice("2026-12-09", today)).toBe(false);
+    expect(isOldPrice("2026-11-10", today)).toBe(false);
+    expect(isOldPrice("2026-11-08", today)).toBe(true);
+    expect(readLabel("2026-12-09", today)).toContain("Read Dec 9, 2026");
+    expect(readLabel("2026-11-08", today)).toContain("old — confirm");
+  });
+
+  it("counts by month for the search budget", () => {
+    expect(monthKey(new Date("2026-12-09T12:00:00Z"))).toBe("2026-12");
+  });
+});

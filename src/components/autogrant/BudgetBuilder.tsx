@@ -7,6 +7,12 @@ import {
   type ProductPageReading,
 } from "@/lib/grants/product-page";
 import type { ProductSearchResult } from "@/lib/grants/product-search";
+import {
+  findEquipmentPrice,
+  getStarterPack,
+  getStarterPackIndustries,
+  type FoundPrice,
+} from "@/lib/prices/price.functions";
 import type { VaultDocument } from "@/lib/vault";
 import {
   buildBudgetJustification,
@@ -152,6 +158,18 @@ export function BudgetBuilder({
   };
   const readPrice = useServerFn(readProductPrice);
   const searchStorePages = useServerFn(searchProductPages);
+  const findSavedPrice = useServerFn(findEquipmentPrice);
+  const readStarterPack = useServerFn(getStarterPack);
+  const readPackIndustries = useServerFn(getStarterPackIndustries);
+  /** The shared price table flow: find, save, reuse. */
+  const [findQuery, setFindQuery] = useState("");
+  const [findBusy, setFindBusy] = useState(false);
+  const [findNote, setFindNote] = useState("");
+  const [foundPrice, setFoundPrice] = useState<FoundPrice | null>(null);
+  const [packBusy, setPackBusy] = useState(false);
+  const [packNote, setPackNote] = useState("");
+  const [packIndustry, setPackIndustry] = useState("salon");
+  const [packIndustries, setPackIndustries] = useState<string[]>(["salon"]);
   const [priceBusy, setPriceBusy] = useState<number | null>(null);
   const [priceResults, setPriceResults] = useState<Record<number, ProductPageReading>>({});
   /** Links pasted for the wish list, and what each page answered. */
@@ -258,6 +276,96 @@ export function BudgetBuilder({
       setReadingUrl(null);
     }
   };
+  /** Add a shared-price row as a budget line. Freight, tax and purpose stay blank. */
+  const addFoundLine = (price: FoundPrice, quantity = 1) => {
+    const line: EquipmentDraft = {
+      ...newEquipment(),
+      vendor: price.storeName,
+      quantity: String(quantity),
+      unitCost: String(price.priceCents / 100),
+      priceLink: price.productUrl,
+      priceSource: `${price.storeName}, “${price.productName.slice(0, 120)}”, ${price.productUrl}, ${price.readLabel}${price.old ? " (old — confirm)" : ""}${price.variant ? `, ${price.variant}` : ""}`,
+    };
+    setEquipment((items) => [...items, line]);
+    setFoundPrice(null);
+    toast.success(`Added ${price.productName.slice(0, 40)} at ${price.priceText}.`);
+  };
+
+  const findPriceNow = async () => {
+    const query = findQuery.trim();
+    if (query.length < 3) return;
+    setFindBusy(true);
+    setFindNote("");
+    setFoundPrice(null);
+    try {
+      const result = await findSavedPrice({ data: { query, industry: "salon" } });
+      if (result.status === "saved" || result.status === "found") {
+        setFoundPrice(result.price);
+        setFindNote(
+          result.status === "saved"
+            ? `Saved price from another search. ${result.price.old ? "It is old — confirm it on the store page." : "Read from the store page."}`
+            : "Found on a store page and saved to the shared table.",
+        );
+      } else if (result.status === "no_key") {
+        setFindNote(
+          "No search key is set, so AutoGrant cannot look this up. Paste the store link below, or ask the owner to add BRAVE_SEARCH_API_KEY.",
+        );
+      } else if (result.status === "key_refused") {
+        setFindNote("The search key was refused. Paste the store link below.");
+      } else if (result.status === "budget") {
+        setFindNote(
+          `The free search budget is used (${result.used} of ${result.cap} this month). Paste a store link, or read a saved price.`,
+        );
+      } else if (result.status === "not_found") {
+        setFindNote(
+          "No price found yet. Tell us the exact model, or paste the store link below.",
+        );
+      } else {
+        setFindNote("The search did not answer. Paste the store link below.");
+      }
+    } catch (error) {
+      setFindNote(
+        error instanceof Error ? error.message : "The price lookup could not run just now.",
+      );
+    } finally {
+      setFindBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    readPackIndustries()
+      .then((result) => {
+        if (active && result.industries.length) setPackIndustries(result.industries);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [readPackIndustries]);
+
+  const loadStarterPack = async () => {
+    setPackBusy(true);
+    setPackNote("");
+    try {
+      const pack = await readStarterPack({ data: { industry: packIndustry } });
+      const withPrice = pack.items.filter((item) => item.price);
+      const missing = pack.items.filter((item) => !item.price).map((item) => item.label);
+      for (const item of withPrice) addFoundLine(item.price!, item.quantity);
+      setPackNote(
+        withPrice.length
+          ? `Added ${withPrice.length} ${packIndustry} items with real prices and links.${missing.length ? ` No price yet for: ${missing.join(", ")}.` : ""}`
+          : "The Salon pack has no prices yet. Add the items from store links.",
+      );
+    } catch (error) {
+      setPackNote(
+        error instanceof Error ? error.message : "The Salon pack could not be read just now.",
+      );
+    } finally {
+      setPackBusy(false);
+    }
+  };
+
   /** Add a line from a page the founder linked: store, price and basis only. */
   const addProductLine = (reading: ProductPageReading, price: string) => {
     const readOn = new Date().toLocaleDateString("en-US", {
@@ -481,6 +589,89 @@ export function BudgetBuilder({
                 Add equipment cost
               </button>
             </div>
+            <div className="rounded-lg border border-emerald-700/60 bg-slate-900/60 p-3 space-y-2">
+              <p className="text-sm font-semibold">Find a real price (saved for every user)</p>
+              <p className="text-xs text-slate-300">
+                AutoGrant looks for the store page, reads the price the page publishes, and saves
+                it with the link and the date. The same product is not searched twice. If it cannot
+                find a price, it says so and asks for the model or a store link.
+              </p>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="min-w-[13rem] flex-1 space-y-1 text-xs">
+                  <span className="block font-medium">Item</span>
+                  <input
+                    aria-label="Find a price"
+                    value={findQuery}
+                    onChange={(event) => setFindQuery(event.target.value)}
+                    maxLength={120}
+                    placeholder="hydraulic styling chair"
+                    className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={findBusy || findQuery.trim().length < 3}
+                  onClick={() => void findPriceNow()}
+                  className="rounded-lg border border-emerald-600 px-3 py-2 text-xs font-semibold text-emerald-100 disabled:opacity-40"
+                >
+                  {findBusy ? "Looking…" : "Find price"}
+                </button>
+                <label className="space-y-1 text-xs">
+                  <span className="block font-medium">Pack</span>
+                  <select
+                    aria-label="Starter pack industry"
+                    value={packIndustry}
+                    onChange={(event) => setPackIndustry(event.target.value)}
+                    className="rounded-lg border border-border bg-card px-2 py-2 text-sm"
+                  >
+                    {packIndustries.map((industry) => (
+                      <option key={industry} value={industry}>
+                        {industry.charAt(0).toUpperCase() + industry.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  disabled={packBusy}
+                  onClick={() => void loadStarterPack()}
+                  className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"
+                >
+                  {packBusy ? "Loading pack…" : "Add starter pack"}
+                </button>
+              </div>
+              {findNote && <p className="text-xs text-amber-300">{findNote}</p>}
+              {packNote && <p className="text-xs text-slate-300">{packNote}</p>}
+              {foundPrice && (
+                <div className="rounded border border-emerald-700 bg-slate-950 p-2 text-xs">
+                  <p className="font-semibold text-emerald-200">
+                    {foundPrice.priceText} · {foundPrice.productName}
+                  </p>
+                  <p className="text-slate-300">
+                    {foundPrice.storeName}
+                    {foundPrice.variant ? ` · ${foundPrice.variant}` : ""} · {foundPrice.readLabel}
+                  </p>
+                  <a
+                    href={foundPrice.productUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-emerald-300 underline"
+                  >
+                    Store page
+                  </a>
+                  <div className="mt-1">
+                    <button
+                      type="button"
+                      onClick={() => addFoundLine(foundPrice)}
+                      className="rounded border border-emerald-700 px-2 py-1 text-[11px] text-emerald-200"
+                    >
+                      Use {foundPrice.priceText} and add the line
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="rounded-lg border border-primary/40 bg-slate-900/60 p-3 space-y-2">
               <p className="text-sm font-semibold">Read prices from store links</p>
               <p className="text-xs text-slate-300">

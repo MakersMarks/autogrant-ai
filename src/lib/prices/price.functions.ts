@@ -1,0 +1,255 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { readProductPage } from "@/lib/grants/product-page";
+import { productResultsFromBrave } from "@/lib/grants/product-search";
+import {
+  bestSavedMatch,
+  centsFromPriceText,
+  isOldPrice,
+  monthKey,
+  MONTHLY_SEARCH_CAP,
+  priceText,
+  productKey,
+  readLabel,
+  type SavedPriceRow,
+} from "./price-table";
+
+/**
+ * One shared price table, written by whoever finds the price first.
+ *
+ * The search happens only when the table has no usable row. Every saved price
+ * keeps the store, the page link, the price, the currency, the size the price
+ * is for and the date it was read. A row older than thirty days is returned as
+ * "old — confirm" rather than searched again, so the free search budget is
+ * spent on products no one has priced yet.
+ */
+type Row = SavedPriceRow & { id: string; created_at?: string };
+
+type Db = {
+  from: (table: string) => {
+    select: (columns: string, options?: Record<string, unknown>) => any;
+    insert: (value: unknown) => any;
+    upsert: (value: unknown, options?: Record<string, unknown>) => any;
+  };
+};
+
+const database = (supabase: unknown): Db => supabase as Db;
+
+const BROWSER_UA =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36";
+
+export type FoundPrice = {
+  productName: string;
+  storeName: string;
+  productUrl: string;
+  priceCents: number;
+  priceText: string;
+  currency: string;
+  variant: string;
+  checkedOn: string;
+  readLabel: string;
+  old: boolean;
+};
+
+function toFoundPrice(row: Row): FoundPrice {
+  return {
+    productName: row.product_name,
+    storeName: row.store_name,
+    productUrl: row.product_url,
+    priceCents: row.price_cents,
+    priceText: priceText(row.price_cents, row.currency),
+    currency: row.currency,
+    variant: row.variant ?? "",
+    checkedOn: row.checked_on,
+    readLabel: readLabel(row.checked_on),
+    old: isOldPrice(row.checked_on),
+  };
+}
+
+async function pageFor(url: string) {
+  const response = await fetch(url, {
+    redirect: "follow",
+    signal: AbortSignal.timeout(12_000),
+    headers: {
+      "user-agent": BROWSER_UA,
+      accept: "text/html,application/xhtml+xml",
+      "accept-language": "en-US,en;q=0.9",
+    },
+  });
+  if (!response.ok) return null;
+  const type = response.headers.get("content-type") ?? "";
+  if (!/text\/html|application\/xhtml/iu.test(type)) return null;
+  return readProductPage(url, (await response.text()).slice(0, 2_000_000));
+}
+
+async function logSearch(
+  client: Db,
+  query: string,
+  month: string,
+  found: boolean,
+): Promise<void> {
+  await client.from("price_searches").insert({ query: query.slice(0, 200), month, found });
+}
+
+const findSchema = z.object({
+  query: z.string().trim().min(3).max(120),
+  industry: z.string().trim().min(2).max(40).default("salon"),
+});
+
+export const findEquipmentPrice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => findSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const client = database(context.supabase);
+    const { data: rows, error } = await client
+      .from("product_prices")
+      .select("*")
+      .eq("industry", data.industry)
+      .limit(500);
+    if (error) throw new Error("The shared price table could not be read just now.");
+
+    const saved = bestSavedMatch((rows ?? []) as Row[], data.query);
+    if (saved) return { status: "saved" as const, price: toFoundPrice(saved) };
+
+    const month = monthKey();
+    const { count } = await client
+      .from("price_searches")
+      .select("id", { count: "exact", head: true })
+      .eq("month", month);
+    const used = typeof count === "number" ? count : 0;
+    if (used >= MONTHLY_SEARCH_CAP) {
+      return { status: "budget" as const, used, cap: MONTHLY_SEARCH_CAP };
+    }
+
+    const key = process.env["BRAVE_SEARCH_API_KEY"]?.trim();
+    if (!key) return { status: "no_key" as const };
+
+    let payload: unknown;
+    try {
+      const response = await fetch(
+        `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(
+          `${data.query} buy price`,
+        )}&count=6&safesearch=moderate`,
+        {
+          headers: { accept: "application/json", "X-Subscription-Token": key },
+          signal: AbortSignal.timeout(12_000),
+        },
+      );
+      if (response.status === 401 || response.status === 403) {
+        return { status: "key_refused" as const };
+      }
+      if (response.status === 429) {
+        return { status: "budget" as const, used: MONTHLY_SEARCH_CAP, cap: MONTHLY_SEARCH_CAP };
+      }
+      if (!response.ok) throw new Error(`The search answered ${response.status}.`);
+      payload = await response.json();
+    } catch {
+      return { status: "search_failed" as const, used };
+    }
+
+    const candidates = productResultsFromBrave(payload, 6);
+    for (const candidate of candidates) {
+      let page: Awaited<ReturnType<typeof pageFor>> = null;
+      try {
+        page = await pageFor(candidate.url);
+      } catch {
+        page = null;
+      }
+      if (!page || page.blocked || !page.prices.length) continue;
+      const cents = centsFromPriceText(page.prices[0] ?? "");
+      if (!cents) continue;
+      const row = {
+        product_key: productKey(data.query),
+        product_name: page.title || candidate.title,
+        industry: data.industry,
+        store_name: page.store,
+        product_url: page.url,
+        price_cents: cents,
+        currency: "USD",
+        variant: "",
+        checked_on: new Date().toISOString().slice(0, 10),
+      };
+      const saved = await client
+        .from("product_prices")
+        .upsert(row, { onConflict: "product_url" })
+        .select("*")
+        .single();
+      await logSearch(client, data.query, month, true);
+      const stored = (saved?.data ?? (row as unknown as Row)) as Row;
+      return { status: "found" as const, price: toFoundPrice(stored), used: used + 1 };
+    }
+
+    await logSearch(client, data.query, month, false);
+    return { status: "not_found" as const, used: used + 1 };
+  });
+
+const packSchema = z.object({
+  industry: z.string().trim().min(2).max(40).default("salon"),
+});
+
+export type PackItem = {
+  label: string;
+  quantity: number;
+  price: FoundPrice | null;
+};
+
+/**
+ * A starter pack is rows in `starter_pack_items`. Adding a food truck or a
+ * landscaping pack is an insert in that table, not a code change.
+ */
+export const getStarterPack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => packSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const client = database(context.supabase);
+    const { data: items, error } = await client
+      .from("starter_pack_items")
+      .select("*")
+      .eq("industry", data.industry)
+      .order("sort_order", { ascending: true });
+    if (error) throw new Error("The starter pack could not be read just now.");
+    if (!items?.length) return { industry: data.industry, items: [] as PackItem[] };
+
+    const keys = (items as Array<{ item_key: string }>).map((item) => item.item_key);
+    const { data: prices } = await client
+      .from("product_prices")
+      .select("*")
+      .in("product_key", keys)
+      .eq("industry", data.industry);
+
+    const byKey = new Map<string, Row>();
+    for (const row of (prices ?? []) as Row[]) byKey.set(row.product_key, row);
+
+    const packed: PackItem[] = (items as Array<Record<string, unknown>>).map((item) => {
+      const row = byKey.get(String(item["item_key"]));
+      return {
+        label: String(item["label"]),
+        quantity: Number(item["quantity"] ?? 1) || 1,
+        price: row ? toFoundPrice(row) : null,
+      };
+    });
+    return { industry: data.industry, items: packed };
+  });
+
+/** The packs that exist, so a new industry needs a row, not a code change. */
+export const getStarterPackIndustries = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const client = database(context.supabase);
+    const { data } = await client.from("starter_pack_items").select("industry");
+    const industries = [...new Set(((data ?? []) as Array<{ industry: string }>).map((row) => row.industry))];
+    return { industries: industries.length ? industries.sort() : ["salon"] };
+  });
+
+/** How many searches this month's budget has used. */
+export const getSearchBudget = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const client = database(context.supabase);
+    const { count } = await client
+      .from("price_searches")
+      .select("id", { count: "exact", head: true })
+      .eq("month", monthKey());
+    return { used: typeof count === "number" ? count : 0, cap: MONTHLY_SEARCH_CAP };
+  });

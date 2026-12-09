@@ -1,0 +1,137 @@
+/**
+ * Shared price rows.
+ *
+ * A saved price belongs to the product, not to the person who found it: the
+ * table is read by every user and written once, so the same chair is not
+ * searched twice. A row older than thirty days stays visible and is marked
+ * "old — confirm", because hiding a real price is also a lie.
+ */
+
+export type SavedPriceRow = {
+  id?: string;
+  product_key: string;
+  product_name: string;
+  industry: string;
+  store_name: string;
+  product_url: string;
+  price_cents: number;
+  currency: string;
+  variant: string;
+  checked_on: string;
+};
+
+export const PRICE_OLD_AFTER_DAYS = 30;
+/** Brave's free plan allows about 2,000 searches a month; keep a margin. */
+export const MONTHLY_SEARCH_CAP = 1_900;
+
+/** Words that do not change which product is meant. */
+const FILLER = new Set([
+  "a",
+  "an",
+  "and",
+  "the",
+  "for",
+  "with",
+  "of",
+  "salon",
+  "professional",
+  "pro",
+  "commercial",
+  "new",
+  "buy",
+  "price",
+]);
+
+export function productKey(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, " ")
+    .trim()
+    .split(/\s+/u)
+    .filter((word) => word && !FILLER.has(word))
+    .join("-")
+    .slice(0, 120);
+}
+
+/** "$1,679.10" to cents. Anything without a positive amount is null. */
+export function centsFromPriceText(value: string): number | null {
+  const cleaned = value.replace(/[^0-9.]/gu, "");
+  if (!cleaned) return null;
+  const amount = Number(cleaned);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  return Math.round(amount * 100);
+}
+
+export function priceText(cents: number, currency = "USD"): string {
+  const amount = cents / 100;
+  const text = amount.toLocaleString("en-US", {
+    minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+  return currency === "USD" ? `$${text}` : `${text} ${currency}`;
+}
+
+export function daysSince(checkedOn: string, today = new Date()): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(checkedOn);
+  if (!match) return null;
+  const read = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const now = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  return Math.round((now - read) / 86_400_000);
+}
+
+export function isOldPrice(checkedOn: string, today = new Date()): boolean {
+  const days = daysSince(checkedOn, today);
+  return days === null || days > PRICE_OLD_AFTER_DAYS;
+}
+
+/** "Read Dec 9, 2026" or "Read Dec 9, 2026 · old — confirm". */
+export function readLabel(checkedOn: string, today = new Date()): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(checkedOn);
+  if (!match) return "Read date not stated";
+  const date = new Date(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    12,
+    0,
+    0,
+  );
+  const text = `Read ${date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  })}`;
+  return isOldPrice(checkedOn, today) ? `${text} · old — confirm` : text;
+}
+
+function tokens(key: string): string[] {
+  return key.split("-").filter(Boolean);
+}
+
+/**
+ * The saved row that best matches the words the founder used. "Hydraulic
+ * styling chair" finds the saved "styling-chair" row without another search.
+ */
+export function bestSavedMatch<T extends SavedPriceRow>(
+  rows: readonly T[],
+  query: string,
+): T | null {
+  const wanted = new Set(tokens(productKey(query)));
+  if (wanted.size === 0) return null;
+  let best: T | null = null;
+  let bestScore = 0;
+  for (const row of rows) {
+    const shared = tokens(row.product_key).filter((token) => wanted.has(token)).length;
+    const score = shared / Math.max(tokens(row.product_key).length, 1);
+    if (shared >= 1 && score > bestScore) {
+      best = row;
+      bestScore = score;
+    }
+  }
+  return best && bestScore >= 0.5 ? best : null;
+}
+
+/** The month key used to count searches, e.g. "2026-12". */
+export function monthKey(today = new Date()): string {
+  return `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, "0")}`;
+}

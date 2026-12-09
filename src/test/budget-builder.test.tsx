@@ -1,9 +1,18 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { readProductPriceMock, searchProductPagesMock } = vi.hoisted(() => ({
+const {
+  readProductPriceMock,
+  searchProductPagesMock,
+  findEquipmentPriceMock,
+  getStarterPackMock,
+  getStarterPackIndustriesMock,
+} = vi.hoisted(() => ({
   readProductPriceMock: vi.fn(),
   searchProductPagesMock: vi.fn(),
+  findEquipmentPriceMock: vi.fn(),
+  getStarterPackMock: vi.fn(),
+  getStarterPackIndustriesMock: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -16,6 +25,12 @@ vi.mock("@/lib/ai/ai.functions", () => ({
   readProductPrice: readProductPriceMock,
   searchProductPages: searchProductPagesMock,
 }));
+
+vi.mock("@/lib/prices/price.functions", () => ({
+  findEquipmentPrice: findEquipmentPriceMock,
+  getStarterPack: getStarterPackMock,
+  getStarterPackIndustries: getStarterPackIndustriesMock,
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() } }));
 
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
@@ -25,6 +40,105 @@ describe("BudgetBuilder", () => {
   beforeEach(() => {
     readProductPriceMock.mockReset();
     searchProductPagesMock.mockReset();
+    findEquipmentPriceMock.mockReset();
+    getStarterPackMock.mockReset();
+    getStarterPackIndustriesMock.mockReset();
+    getStarterPackIndustriesMock.mockResolvedValue({ industries: ["salon"] });
+  });
+
+  it("reads a saved shared price first and adds the line with its link and date", async () => {
+    findEquipmentPriceMock.mockResolvedValue({
+      status: "saved",
+      price: {
+        productName: "Lunet Salon Styling Chair",
+        storeName: "minervabeauty.com",
+        productUrl: "https://www.minervabeauty.com/product/lunet-salon-styling-chair",
+        priceCents: 46900,
+        priceText: "$469",
+        currency: "USD",
+        variant: "",
+        checkedOn: "2026-12-09",
+        readLabel: "Read Dec 9, 2026",
+        old: false,
+      },
+    });
+    render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} />);
+
+    fireEvent.change(screen.getByLabelText("Find a price"), {
+      target: { value: "salon styling chair" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Find price" }));
+
+    expect(await screen.findByText(/Lunet Salon Styling Chair/)).toBeInTheDocument();
+    expect(screen.getByText(/Read Dec 9, 2026/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Use \$469 and add the line/ }));
+
+    expect(screen.getByDisplayValue("469")).toBeInTheDocument();
+    expect(screen.getByDisplayValue(/lunet-salon-styling-chair/)).toBeInTheDocument();
+    expect(findEquipmentPriceMock).toHaveBeenCalledWith({
+      data: { query: "salon styling chair", industry: "salon" },
+    });
+  });
+
+  it("says no price was found instead of showing a guess", async () => {
+    findEquipmentPriceMock.mockResolvedValue({ status: "not_found", used: 1 });
+    render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} />);
+
+    fireEvent.change(screen.getByLabelText("Find a price"), {
+      target: { value: "hood dryer" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Find price" }));
+
+    expect(await screen.findByText(/No price found yet/)).toBeInTheDocument();
+  });
+
+  it("adds the Salon starter pack with one real price per item", async () => {
+    getStarterPackMock.mockResolvedValue({
+      industry: "salon",
+      items: [
+        {
+          label: "Styling chair",
+          quantity: 1,
+          price: {
+            productName: "Lunet Salon Styling Chair",
+            storeName: "minervabeauty.com",
+            productUrl: "https://www.minervabeauty.com/product/lunet-salon-styling-chair",
+            priceCents: 46900,
+            priceText: "$469",
+            currency: "USD",
+            variant: "",
+            checkedOn: "2026-12-09",
+            readLabel: "Read Dec 9, 2026",
+            old: false,
+          },
+        },
+        {
+          label: "Salon towels (50 per pack)",
+          quantity: 2,
+          price: {
+            productName: "Scrummi Original Waffle Towels",
+            storeName: "minervabeauty.com",
+            productUrl: "https://www.minervabeauty.com/product/scrummi-towels",
+            priceCents: 2900,
+            priceText: "$29",
+            currency: "USD",
+            variant: "Pack of 50",
+            checkedOn: "2026-12-09",
+            readLabel: "Read Dec 9, 2026",
+            old: false,
+          },
+        },
+        { label: "Hood dryer", quantity: 1, price: null },
+      ],
+    });
+    render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add starter pack" }));
+
+    expect(await screen.findByText(/Added 2 salon items/)).toBeInTheDocument();
+    expect(screen.getByText(/No price yet for: Hood dryer/)).toBeInTheDocument();
+    expect(screen.getByDisplayValue("469")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("29")).toBeInTheDocument();
   });
 
   it("finds store pages by name and reads the price of the one you pick", async () => {
