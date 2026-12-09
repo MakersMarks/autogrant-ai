@@ -12,6 +12,7 @@ import {
   analyzeGrantRequirements,
   checkDraftReadiness,
   draftDocumentStep,
+  loadGrantRequirements,
   saveProposalDraft,
 } from "@/lib/ai/ai.functions";
 import type { DraftReadinessWarning } from "@/lib/drafting/readiness";
@@ -165,6 +166,8 @@ export function ProposalStudio({
     grant.guidelinesUrl ?? grant.officialUrl ?? grant.portalUrl ?? "",
   );
   const [parsedBOM, setParsedBOM] = useState<GrantRequirementBOM | null>(null);
+  /** True when the checklist came back from the Vault, not this session's read. */
+  const [savedRead, setSavedRead] = useState(false);
   const [parseBusy, setParseBusy] = useState(false);
   const [parseError, setParseError] = useState("");
   const [draftError, setDraftError] = useState("");
@@ -180,6 +183,7 @@ export function ProposalStudio({
   const genStep = useServerFn(draftDocumentStep);
   const readinessStep = useServerFn(checkDraftReadiness);
   const parseRequirements = useServerFn(analyzeGrantRequirements);
+  const loadRequirements = useServerFn(loadGrantRequirements);
   const saveDraft = useServerFn(saveProposalDraft);
   const [dirty, setDirty] = useState(false);
   /** Private audit of the applicant's inputs. Shown here, never written into a draft. */
@@ -221,6 +225,25 @@ export function ProposalStudio({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one check per program and per extraction
   }, [grant.id, parsedBOM]);
+  // A read already saved in the Vault comes back on open, so the funder's
+  // rubric is there before drafting instead of after a second paid read.
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve()
+      .then(() => loadRequirements({ data: { grantId: grant.id } }))
+      .then((saved) => {
+        if (!active || !saved) return;
+        setParsedBOM((current) => current ?? saved);
+        setSavedRead(true);
+      })
+      .catch(() => {
+        // No saved read is normal: the panel then offers to read the notice.
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one load per program
+  }, [grant.id]);
   const current = docs[type];
   const requiredDocuments = useMemo(
     () => requiredDocumentsFromNotice(parsedBOM, defaultDocumentType(grant)),
@@ -290,6 +313,7 @@ export function ProposalStudio({
         },
       });
       setParsedBOM(result);
+      setSavedRead(false);
       const identified = requiredDocumentsFromNotice(result, defaultDocumentType(grant));
       if (identified[0]) {
         setType(identified[0].type);
@@ -920,6 +944,7 @@ export function ProposalStudio({
               extractionStatus={parsedBOM?.extractionStatus}
               sourceUrl={parsedBOM?.guidelinesUrl ?? (guidelinesUrl.trim() || undefined)}
               summary={grant.summaryText}
+              fromSavedRead={savedRead && Boolean(parsedBOM)}
               canRead={guidelinesUrl.trim().length > 0 || solicitationText.trim().length >= 100}
               onRead={() => void parseSolicitation()}
               readBusy={parseBusy}

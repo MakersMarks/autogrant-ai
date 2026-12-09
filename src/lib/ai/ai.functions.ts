@@ -1982,6 +1982,36 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
     return requirements;
   });
 
+/**
+ * The checklist a read produced stays in the Vault. When the studio reopens it
+ * loads that saved read back, so the funder's rubric does not vanish until the
+ * applicant pays for another read. A missing or unreadable file returns null
+ * and the panel says the notice is not read yet.
+ */
+export const loadGrantRequirements = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ grantId: z.string().trim().min(1).max(200) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const slotKey = await grantRequirementsSlotKey(data.grantId);
+    const { data: saved, error } = await context.supabase
+      .from("vault_documents")
+      .select("storage_path")
+      .eq("user_id", context.userId)
+      .eq("slot_key", slotKey)
+      .maybeSingle();
+    if (error || !saved) return null;
+    const { data: file, error: downloadError } = await context.supabase.storage
+      .from("vault")
+      .download(saved.storage_path);
+    if (downloadError || !file) return null;
+    try {
+      const parsed = grantRequirementBOMSchema.safeParse(JSON.parse(await file.text()));
+      return parsed.success ? parsed.data : null;
+    } catch {
+      return null;
+    }
+  });
+
 export const generateExecutiveSummary = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => summarySchema.parse(input))

@@ -6,6 +6,7 @@ const serverFns = vi.hoisted(() => ({
   checkDraftReadiness: vi.fn(),
   draftDocumentStep: vi.fn(),
   generateGrantDocument: vi.fn(),
+  loadGrantRequirements: vi.fn(),
   saveProposalDraft: vi.fn(),
 }));
 
@@ -97,6 +98,7 @@ describe("Proposal studio document selection", () => {
     serverFns.analyzeGrantRequirements.mockResolvedValue(noticeBom);
     // The pre-draft audit is advice only; these tests are about document selection.
     serverFns.checkDraftReadiness.mockResolvedValue({ ready: true, warnings: [] });
+    serverFns.loadGrantRequirements.mockResolvedValue(null);
     // The studio now asks for one section per call; finishing on the first call
     // keeps these tests about document selection rather than pacing.
     serverFns.draftDocumentStep.mockImplementation(async ({ data }: { data: { type: string } }) => {
@@ -206,6 +208,26 @@ describe("Proposal studio document selection", () => {
       await screen.findByText(/The notice AutoGrant read published no list of scored criteria/),
     ).toBeInTheDocument();
     expect(screen.getByText("No published rubric found")).toBeInTheDocument();
+  });
+
+  it("brings back the saved rubric when the studio is opened again", async () => {
+    serverFns.loadGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      extractionStatus: "full",
+      rubricCriteria: [
+        {
+          criterion: "Community need",
+          weightPercent: 40,
+          evidenceQuote: "Community need (40 points)",
+        },
+      ],
+    });
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    expect(await screen.findByText("Community need")).toBeInTheDocument();
+    expect(screen.getByText("40%")).toBeInTheDocument();
+    expect(screen.getByText(/From your saved read of this grant/)).toBeInTheDocument();
+    expect(screen.queryByText(/No rubric has been read for this grant yet/)).toBeNull();
   });
 
   it("drafts every required document and reports the standards result", async () => {

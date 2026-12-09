@@ -15,6 +15,7 @@ export function FunderRubricPanel({
   extractionStatus,
   sourceUrl,
   summary,
+  fromSavedRead = false,
   canRead = true,
   onRead,
   readBusy = false,
@@ -25,6 +26,8 @@ export function FunderRubricPanel({
   extractionStatus?: GrantRequirementBOM["extractionStatus"] | undefined;
   sourceUrl?: string | undefined;
   summary?: string | undefined;
+  /** The read shown comes from the Vault, not from this session. */
+  fromSavedRead?: boolean;
   /** False when no URL or pasted text can be read yet. */
   canRead?: boolean;
   onRead?: (() => void) | undefined;
@@ -42,8 +45,8 @@ export function FunderRubricPanel({
         <span className="text-[11px] text-muted-foreground">
           {read
             ? criteria.length
-              ? `${criteria.length} published ${criteria.length === 1 ? "criterion" : "criteria"}`
-              : "No published rubric found"
+              ? `${criteria.length} published ${criteria.length === 1 ? "criterion" : "criteria"}${fromSavedRead ? " · saved read" : ""}`
+              : `No published rubric found${fromSavedRead ? " · saved read" : ""}`
             : "Not read yet"}
         </span>
       </div>
@@ -98,6 +101,21 @@ export function FunderRubricPanel({
                 : `${weighted.length} of ${criteria.length} criteria publish a weight; they total ${totalWeight}%.`}{" "}
             Copied from the notice, not inferred.
           </p>
+          {fromSavedRead && (
+            <p className="text-[11px] text-muted-foreground">
+              From your saved read of this grant. Read the notice again if the funder changed it.
+            </p>
+          )}
+          {fromSavedRead && canRead && onRead && (
+            <button
+              type="button"
+              onClick={onRead}
+              disabled={readBusy}
+              className="rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold disabled:opacity-40"
+            >
+              {readBusy ? "Reading the notice…" : "Read the notice again"}
+            </button>
+          )}
           {sourceUrl && (
             <a
               className="text-[11px] text-primary underline"
