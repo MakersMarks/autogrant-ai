@@ -210,7 +210,9 @@ describe("table-shaped rubrics", () => {
   });
 
   it("does not report rejected lines as criteria that were omitted", () => {
-    const report = extractSectionRequirements("REVIEW CRITERIA\n11 | P a g e\na.\nNot a scored row\n");
+    const report = extractSectionRequirements(
+      "REVIEW CRITERIA\n11 | P a g e\na.\nNot a scored row\n",
+    );
     expect(report.omitted.criteria).toBe(0);
   });
 });

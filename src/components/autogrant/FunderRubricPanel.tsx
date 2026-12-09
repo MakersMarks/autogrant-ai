@@ -120,7 +120,7 @@ export function FunderRubricPanel({
               : weighted.length === criteria.length
                 ? `Weights total ${totalWeight}% across these criteria.`
                 : `${weighted.length} of ${criteria.length} criteria publish a weight; they total ${totalWeight}%.`}{" "}
-            Copied from the notice, not inferred.
+            These are the funder's own criteria; AutoGrant did not invent them.
           </p>
           {fromSavedRead && (
             <p className="text-[11px] text-muted-foreground">

@@ -137,7 +137,10 @@ export function cleanCriterionText(value: string): string {
       "",
     )
     // "5 points possible", "30 points maximum", "20 pts".
-    .replace(/\s*(?:-|\u2013|\u2014)?\s*\d{1,3}\s*(?:points?|pts?\.?)(?:\s+(?:possible|maximum|max\.?))?\s*$/iu, "")
+    .replace(
+      /\s*(?:-|\u2013|\u2014)?\s*\d{1,3}\s*(?:points?|pts?\.?)(?:\s+(?:possible|maximum|max\.?))?\s*$/iu,
+      "",
+    )
     .replace(/[\s:;,.-]+$/u, "")
     .trim();
   if (cleaned.length < 6 || cleaned.length > 220) return "";

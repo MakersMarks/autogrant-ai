@@ -3,8 +3,16 @@ import { describe, expect, it, vi } from "vitest";
 import { FunderRubricPanel } from "@/components/autogrant/FunderRubricPanel";
 
 const criteria = [
-  { criterion: "Nature of the venture", weightPercent: 30, evidenceQuote: "Nature of the venture (30 points)" },
-  { criterion: "Work plan and budget", weightPercent: 20, evidenceQuote: "Work plan and budget (20 points)" },
+  {
+    criterion: "Nature of the venture",
+    weightPercent: 30,
+    evidenceQuote: "Nature of the venture (30 points)",
+  },
+  {
+    criterion: "Work plan and budget",
+    weightPercent: 20,
+    evidenceQuote: "Work plan and budget (20 points)",
+  },
 ];
 
 describe("FunderRubricPanel", () => {

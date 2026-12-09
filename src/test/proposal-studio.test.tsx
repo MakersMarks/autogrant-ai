@@ -193,7 +193,9 @@ describe("Proposal studio document selection", () => {
     expect(await screen.findByText("Nature of the venture")).toBeInTheDocument();
     expect(screen.getByText("30%")).toBeInTheDocument();
     expect(screen.getByText(/Weights total 50% across these criteria/)).toBeInTheDocument();
-    expect(screen.getByText(/Copied from the notice, not inferred/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/These are the funder's own criteria; AutoGrant did not invent them/),
+    ).toBeInTheDocument();
   });
 
   it("says when the notice published no rubric instead of inventing one", async () => {
