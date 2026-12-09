@@ -128,14 +128,16 @@ export function cleanCriterionText(value: string): string {
     .trim()
     // A rubric row often ends in a full stop ("Nature of the venture (30 points).").
     .replace(/[.;:,]+$/u, "")
-    .replace(/^(?:\d{1,2}|[a-z]|[ivxlc]{1,5})\s*[.)]\s+/iu, "")
+    // "a. Nature of the venture", "1 — Project information", "2: Innovation".
+    .replace(/^(?:\d{1,2}|[a-z]|[ivxlc]{1,5})\s*[.):\u2013\u2014-]\s+/iu, "")
     // "(0 to 30 points)", "(0 - 10 points)", "(up to 5 points)",
     // "(graduated score 0 to 20 points)", "(30%)".
     .replace(
       /\s*\(\s*(?:[a-z][a-z ]{0,24})?\d{1,3}(?:\s*(?:-|\u2013|to)\s*\d{1,3})?\s*(?:points?|pts?\.?|%)\s*\)\s*$/iu,
       "",
     )
-    .replace(/\s*(?:-|\u2013|\u2014)?\s*\d{1,3}\s*(?:points?|pts?\.?)\s*$/iu, "")
+    // "5 points possible", "30 points maximum", "20 pts".
+    .replace(/\s*(?:-|\u2013|\u2014)?\s*\d{1,3}\s*(?:points?|pts?\.?)(?:\s+(?:possible|maximum|max\.?))?\s*$/iu, "")
     .replace(/[\s:;,.-]+$/u, "")
     .trim();
   if (cleaned.length < 6 || cleaned.length > 220) return "";

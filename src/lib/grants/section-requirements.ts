@@ -130,11 +130,95 @@ function criterionRow(value: string): CriterionRow | null {
   };
 }
 
+/** A line that opens a scored row: a numbered subject or a prompt to answer. */
+const ROW_START =
+  /^(?:\d{1,2}\s*[.:\u2013\u2014-]\s+|(?:describe|explain|provide|discuss|outline|identify|summari[sz]e|list|detail|articulate|demonstrate|show)\b)/iu;
+
+/** A weight printed at the end of a row: "20 points", "5 points possible", "(20 pts)". */
+function finalWeight(value: string): number | undefined {
+  const match =
+    /\(?\s*(\d{1,3})\s*(?:points?|pts?\.?)(?:\s+(?:possible|maximum|max\.?))?\s*\)?\s*$/iu.exec(
+      value.trim(),
+    );
+  const points = match ? Number(match[1]) : NaN;
+  return Number.isFinite(points) && points > 0 && points <= 100 ? points : undefined;
+}
+
+/**
+ * Read a rubric printed as a table. Each row opens with the funder's prompt or
+ * a numbered subject, the explanation follows, and the row ends with its weight
+ * ("20 points", "5 points possible"). A word table puts that weight on its own
+ * line or at the end of the last bullet, so the row is read as a block instead
+ * of one sentence; otherwise a table-shaped rubric returns no criteria at all.
+ */
+function tabulatedRows(text: string): CriterionRow[] {
+  const rows: CriterionRow[] = [];
+  let open: { start: string; lines: string[]; weight?: number } | null = null;
+  const flush = () => {
+    if (!open) return;
+    const { start, lines, weight } = open;
+    open = null;
+    if (weight === undefined) return;
+    const clean = cleanCriterionText(start);
+    if (!clean) return;
+    rows.push({
+      text: clean.slice(0, 480),
+      level: "none",
+      points: weight,
+      quote: lines.join(" ").slice(0, 980),
+    });
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\s+/gu, " ").trim();
+    if (!line) continue;
+    const weight = finalWeight(line);
+    if (ROW_START.test(line) && line.length >= 12 && line.length <= 400) {
+      flush();
+      open = { start: line, lines: [line], ...(weight !== undefined ? { weight } : {}) };
+      if (weight !== undefined) flush();
+      continue;
+    }
+    if (!open) continue;
+    open.lines.push(line);
+    if (weight !== undefined) {
+      open.weight = weight;
+      flush();
+      continue;
+    }
+    // An explanation that runs longer than a paragraph is not a scored row.
+    if (open.lines.length > 14) open = null;
+  }
+  flush();
+  return rows;
+}
+
 /** A published percentage: "(30%)", "40 percent of the score". */
 function statedPercent(text: string): number | undefined {
   const match = /\b(\d{1,3}(?:\.\d+)?)\s*(?:%|percent\b)/iu.exec(text);
   const percent = match ? Number(match[1]) : NaN;
   return Number.isFinite(percent) && percent > 0 && percent <= 100 ? percent : undefined;
+}
+
+/**
+ * Convert published point values to integer percentages that add up to 100.
+ * Rounding each row alone can report a 45-point rubric as 99%, which looks like
+ * a missing criterion to the founder; the largest remainder keeps the total.
+ */
+function percentShares(points: readonly number[]): number[] | null {
+  const total = points.reduce((sum, value) => sum + value, 0);
+  if (!(total >= 10 && total <= 400)) return null;
+  const raw = points.map((value) => (value / total) * 100);
+  const shares = raw.map((value) => Math.floor(value));
+  let left = 100 - shares.reduce((sum, value) => sum + value, 0);
+  const order = raw
+    .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((a, b) => b.fraction - a.fraction);
+  for (const { index } of order) {
+    if (left <= 0) break;
+    shares[index] = (shares[index] ?? 0) + 1;
+    left -= 1;
+  }
+  return shares;
 }
 
 export type SectionRequirementReport = {
@@ -531,10 +615,9 @@ export function extractSectionRequirements(
       // Criteria" heading is not a criterion. Drop it here, so neither the
       // outline nor the scorecard can be built from junk.
       const row = criterionRow(cleanPrompt(span.value));
-      if (!row || !row.text) {
-        omitted.criteria += 1;
-        continue;
-      }
+      // A rejected line is not an omitted criterion. `omitted` counts only
+      // findings past the display cap, and the note that reads it says so.
+      if (!row || !row.text) continue;
       if (rows.some((item) => item.text.toLowerCase() === row.text.toLowerCase())) continue;
       if (rows.length >= 80) {
         omitted.criteria += 1;
@@ -590,6 +673,23 @@ export function extractSectionRequirements(
       }
       rows.push(row);
     }
+    // A rubric laid out as a table states its weight at the end of the row, not
+    // in the sentence that names the criterion.
+    for (const row of tabulatedRows(section.text)) {
+      const existing = rows.findIndex((item) => item.text.toLowerCase() === row.text.toLowerCase());
+      if (existing >= 0) {
+        const kept = rows[existing]!;
+        if (kept.points === undefined && row.points !== undefined) {
+          rows[existing] = { ...kept, points: row.points, quote: row.quote };
+        }
+        continue;
+      }
+      if (rows.length >= 80) {
+        omitted.criteria += 1;
+        continue;
+      }
+      rows.push(row);
+    }
   }
 
   /*
@@ -604,15 +704,15 @@ export function extractSectionRequirements(
   const chosen =
     letterRows.length >= 2 ? letterRows : weightedRows.length >= 2 ? weightedRows : rows;
   const pointTotal = chosen.reduce((sum, row) => sum + (row.points ?? 0), 0);
-  for (const row of chosen) {
+  const shares =
+    chosen.every((row) => row.points !== undefined) && pointTotal >= 10 && pointTotal <= 400
+      ? percentShares(chosen.map((row) => row.points ?? 0))
+      : null;
+  for (const [index, row] of chosen.entries()) {
     const key = row.text.toLowerCase().slice(0, 200);
     if (criteriaSeen.has(key)) continue;
     criteriaSeen.add(key);
-    const weight =
-      row.percent ??
-      (row.points !== undefined && pointTotal >= 10 && pointTotal <= 400
-        ? Math.round((row.points / pointTotal) * 100)
-        : undefined);
+    const weight = row.percent ?? shares?.[index];
     criteria.push({
       criterion: row.text,
       evidenceQuote: row.quote,

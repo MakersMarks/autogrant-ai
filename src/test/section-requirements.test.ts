@@ -163,6 +163,58 @@ Include budget support for personnel and travel.
   });
 });
 
+describe("table-shaped rubrics", () => {
+  it("reads a weight that sits at the end of a table row, not in the sentence", () => {
+    const report = extractSectionRequirements(
+      [
+        "SCORING CRITERIA MAXIMUM SCORE",
+        "Describe your project in detail and how it addresses the goals of the grant",
+        "- Increases sales of the product.",
+        "- Increases market access. 20 points",
+        "Describe the budget and how you will fund the private match",
+        "- Budget details every cost. 20 points",
+        "Describe the timeline for the project",
+        "- Work plan is realistic. 15 points",
+        "TOTAL 55 POINTS",
+      ].join("\n"),
+    );
+    expect(report.criteria.map((item) => item.criterion)).toEqual([
+      "Describe your project in detail and how it addresses the goals of the grant",
+      "Describe the budget and how you will fund the private match",
+      "Describe the timeline for the project",
+    ]);
+    const weights = report.criteria.map((item) => item.weightPercent ?? 0);
+    expect(weights.reduce((sum, value) => sum + value, 0)).toBe(100);
+    expect(weights[0]).toBeGreaterThan(weights[2] ?? 0);
+  });
+
+  it("reads a numbered row that states its weight as points possible", () => {
+    const report = extractSectionRequirements(
+      [
+        "SCORING RUBRIC",
+        "1 — GRANTSMANSHIP AND CASE FOR SUPPORT: 5 points possible",
+        "5",
+        "Application is clear, concise and well-composed.",
+        "3",
+        "Application is clear.",
+        "2 — APPLICANT PROFILE: 5 points possible",
+        "5",
+        "Applicant identifies strategic priorities.",
+      ].join("\n"),
+    );
+    expect(report.criteria.map((item) => item.criterion)).toEqual([
+      "GRANTSMANSHIP AND CASE FOR SUPPORT",
+      "APPLICANT PROFILE",
+    ]);
+    expect(report.criteria.map((item) => item.weightPercent)).toEqual([50, 50]);
+  });
+
+  it("does not report rejected lines as criteria that were omitted", () => {
+    const report = extractSectionRequirements("REVIEW CRITERIA\n11 | P a g e\na.\nNot a scored row\n");
+    expect(report.omitted.criteria).toBe(0);
+  });
+});
+
 describe("real-world reading", () => {
   it("joins a prompt that a PDF wrapped across two lines", () => {
     const report = extractSectionRequirements(
