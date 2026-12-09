@@ -6,6 +6,7 @@ const serverFns = vi.hoisted(() => ({
   checkDraftReadiness: vi.fn(),
   draftDocumentStep: vi.fn(),
   generateGrantDocument: vi.fn(),
+  loadGrantNoticeText: vi.fn(),
   loadGrantRequirements: vi.fn(),
   saveProposalDraft: vi.fn(),
 }));
@@ -99,6 +100,7 @@ describe("Proposal studio document selection", () => {
     // The pre-draft audit is advice only; these tests are about document selection.
     serverFns.checkDraftReadiness.mockResolvedValue({ ready: true, warnings: [] });
     serverFns.loadGrantRequirements.mockResolvedValue(null);
+    serverFns.loadGrantNoticeText.mockResolvedValue(null);
     // The studio now asks for one section per call; finishing on the first call
     // keeps these tests about document selection rather than pacing.
     serverFns.draftDocumentStep.mockImplementation(async ({ data }: { data: { type: string } }) => {
@@ -208,6 +210,19 @@ describe("Proposal studio document selection", () => {
       await screen.findByText(/The notice AutoGrant read published no list of scored criteria/),
     ).toBeInTheDocument();
     expect(screen.getByText("No published rubric found")).toBeInTheDocument();
+  });
+
+  it("shows the notice text AutoGrant read, not only quotes", async () => {
+    serverFns.loadGrantNoticeText.mockResolvedValue({
+      text: "SOURCE: https://example.org/program\n\nApplicants must describe the community need.",
+    });
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Read the notice and show the rubric" }));
+
+    expect(await screen.findByText("The notice AutoGrant read")).toBeInTheDocument();
+    expect(screen.getByText(/Applicants must describe the community need/)).toBeInTheDocument();
   });
 
   it("brings back the saved rubric when the studio is opened again", async () => {

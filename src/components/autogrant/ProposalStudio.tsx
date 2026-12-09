@@ -12,6 +12,7 @@ import {
   analyzeGrantRequirements,
   checkDraftReadiness,
   draftDocumentStep,
+  loadGrantNoticeText,
   loadGrantRequirements,
   saveProposalDraft,
 } from "@/lib/ai/ai.functions";
@@ -168,6 +169,8 @@ export function ProposalStudio({
   const [parsedBOM, setParsedBOM] = useState<GrantRequirementBOM | null>(null);
   /** True when the checklist came back from the Vault, not this session's read. */
   const [savedRead, setSavedRead] = useState(false);
+  /** The funder's own text AutoGrant read, so the founder can read it too. */
+  const [noticeText, setNoticeText] = useState<string | null>(null);
   const [parseBusy, setParseBusy] = useState(false);
   const [parseError, setParseError] = useState("");
   const [draftError, setDraftError] = useState("");
@@ -184,6 +187,7 @@ export function ProposalStudio({
   const readinessStep = useServerFn(checkDraftReadiness);
   const parseRequirements = useServerFn(analyzeGrantRequirements);
   const loadRequirements = useServerFn(loadGrantRequirements);
+  const loadNoticeText = useServerFn(loadGrantNoticeText);
   const saveDraft = useServerFn(saveProposalDraft);
   const [dirty, setDirty] = useState(false);
   /** Private audit of the applicant's inputs. Shown here, never written into a draft. */
@@ -235,6 +239,13 @@ export function ProposalStudio({
         if (!active || !saved) return;
         setParsedBOM((current) => current ?? saved);
         setSavedRead(true);
+        void loadNoticeText({ data: { grantId: grant.id } })
+          .then((reading) => {
+            if (active) setNoticeText(reading?.text ?? null);
+          })
+          .catch(() => {
+            if (active) setNoticeText(null);
+          });
       })
       .catch(() => {
         // No saved read is normal: the panel then offers to read the notice.
@@ -314,6 +325,9 @@ export function ProposalStudio({
       });
       setParsedBOM(result);
       setSavedRead(false);
+      void loadNoticeText({ data: { grantId: grant.id } })
+        .then((reading) => setNoticeText(reading?.text ?? null))
+        .catch(() => setNoticeText(null));
       const identified = requiredDocumentsFromNotice(result, defaultDocumentType(grant));
       if (identified[0]) {
         setType(identified[0].type);
@@ -951,6 +965,28 @@ export function ProposalStudio({
               readBusy={parseBusy}
               readError={parseError}
             />
+          )}
+          {(view === "documents" || view === "requirements") && noticeText && (
+            <section className="space-y-2 rounded-xl border border-border bg-background p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="text-sm font-bold">The notice AutoGrant read</h4>
+                <span className="text-[11px] text-muted-foreground">
+                  {noticeText.length.toLocaleString()} characters · saved in your Vault
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                This is the funder's own text, not a summary. Every prompt, limit and criterion
+                above was copied from it.
+              </p>
+              <details>
+                <summary className="cursor-pointer text-xs font-semibold text-primary">
+                  Read the notice text
+                </summary>
+                <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted/30 p-3 text-[11px] leading-relaxed">
+                  {noticeText}
+                </pre>
+              </details>
+            </section>
           )}
           {view === "documents" && preflight && (
             <section className="rounded-xl border border-amber-600/40 bg-background p-4 space-y-2">

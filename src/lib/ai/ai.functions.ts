@@ -978,6 +978,15 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
       const fetched = await fetchGrantGuidelineSources(data.guidelinesUrl);
       if (!fetched.sources.length)
         throw new Error("No readable public guidelines text was found at that URL.");
+      await saveGrantNoticeTextToVault(context.supabase, context.userId, {
+        grantId: data.grantId,
+        grantTitle: data.grantTitle,
+        text: fetched.sources
+          .map((source) => `SOURCE: ${source.url}\n\n${source.text}`)
+          .join("\n\n---\n\n"),
+      }).catch((error) => {
+        console.error("Could not save the notice text", error);
+      });
       const bom = await extractGrantRequirements({
         grantId: data.grantId,
         grantTitle: data.grantTitle,
@@ -1799,6 +1808,85 @@ async function grantRequirementsSlotKey(grantId: string) {
   return `grant-requirements-${key}`;
 }
 
+async function grantNoticeTextSlotKey(grantId: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(grantId));
+  const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
+  return `grant-notice-text-${key}`;
+}
+
+/** A saved copy of the notice is for reading, so it is capped, not summarized. */
+const NOTICE_TEXT_CAP = 1_000_000;
+
+/**
+ * Keep the text AutoGrant read, so the founder can read the funder's own words
+ * instead of trusting a list of quotes. A failed save never fails the read.
+ */
+async function saveGrantNoticeTextToVault(
+  supabase: import("@supabase/supabase-js").SupabaseClient<
+    import("@/integrations/supabase/types").Database
+  >,
+  userId: string,
+  input: { grantId: string; grantTitle: string; text: string },
+) {
+  const slotKey = await grantNoticeTextSlotKey(input.grantId);
+  const { data: existing } = await supabase
+    .from("vault_documents")
+    .select("id, storage_path")
+    .eq("user_id", userId)
+    .eq("slot_key", slotKey)
+    .maybeSingle();
+  const body = input.text.slice(0, NOTICE_TEXT_CAP);
+  const coverage =
+    input.text.length > body.length
+      ? `Showing the first ${body.length.toLocaleString("en-US")} of ${input.text.length.toLocaleString("en-US")} characters. Open the source links for the rest.`
+      : "Complete text of every source AutoGrant read.";
+  const title =
+    input.grantTitle
+      .replace(/[^a-z0-9 -]/giu, "")
+      .trim()
+      .slice(0, 80) || "Grant";
+  const bytes = new TextEncoder().encode(`${input.grantTitle}\n\n${coverage}\n\n${body}`);
+  const storagePath = `${userId}/${slotKey}-${crypto.randomUUID()}.txt`;
+  const { error: uploadError } = await supabase.storage
+    .from("vault")
+    .upload(storagePath, bytes, { contentType: "text/plain" });
+  if (uploadError) throw new Error(uploadError.message);
+  const indexResult = existing
+    ? await supabase
+        .from("vault_documents")
+        .update({
+          file_name: `Grant Notice Text - ${title}.txt`,
+          storage_path: storagePath,
+          mime_type: "text/plain",
+          size_bytes: bytes.byteLength,
+        })
+        .eq("id", existing.id)
+        .eq("user_id", userId)
+        .select("id")
+        .maybeSingle()
+    : await supabase
+        .from("vault_documents")
+        .insert({
+          user_id: userId,
+          file_name: `Grant Notice Text - ${title}.txt`,
+          storage_path: storagePath,
+          slot_key: slotKey,
+          mime_type: "text/plain",
+          size_bytes: bytes.byteLength,
+        })
+        .select("id")
+        .single();
+  if (indexResult.error || !indexResult.data) {
+    await supabase.storage.from("vault").remove([storagePath]);
+    throw new Error(indexResult.error?.message ?? "record was not returned");
+  }
+  if (existing?.storage_path && existing.storage_path !== storagePath) {
+    await supabase.storage.from("vault").remove([existing.storage_path]);
+  }
+}
+
 async function saveGrantRequirementsToVault(
   supabase: import("@supabase/supabase-js").SupabaseClient<
     import("@/integrations/supabase/types").Database
@@ -1992,6 +2080,14 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
       await saveGrantRequirementsToVault(context.supabase, context.userId, requirements);
       return requirements;
     }
+    await saveGrantNoticeTextToVault(context.supabase, context.userId, {
+      grantId: data.grantId,
+      grantTitle: data.grantTitle,
+      text: sources.map((source) => `SOURCE: ${source.url}\n\n${source.text}`).join("\n\n---\n\n"),
+    }).catch((error) => {
+      // The checklist is the deliverable; a missing reading copy must not lose it.
+      console.error("Could not save the notice text", error);
+    });
     const requirements = await extractGrantRequirements({
       grantId: data.grantId,
       grantTitle: data.grantTitle,
@@ -2033,6 +2129,29 @@ export const loadGrantRequirements = createServerFn({ method: "POST" })
     } catch {
       return null;
     }
+  });
+
+/**
+ * The notice text AutoGrant read, for the founder to read in the studio. It is
+ * the same text the checklist was built from, not a summary.
+ */
+export const loadGrantNoticeText = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ grantId: z.string().trim().min(1).max(200) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const slotKey = await grantNoticeTextSlotKey(data.grantId);
+    const { data: saved, error } = await context.supabase
+      .from("vault_documents")
+      .select("storage_path")
+      .eq("user_id", context.userId)
+      .eq("slot_key", slotKey)
+      .maybeSingle();
+    if (error || !saved) return null;
+    const { data: file, error: downloadError } = await context.supabase.storage
+      .from("vault")
+      .download(saved.storage_path);
+    if (downloadError || !file) return null;
+    return { text: await file.text() };
   });
 
 export const generateExecutiveSummary = createServerFn({ method: "POST" })
