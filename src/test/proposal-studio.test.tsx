@@ -212,6 +212,30 @@ describe("Proposal studio document selection", () => {
     expect(screen.getByText("No published rubric found")).toBeInTheDocument();
   });
 
+  it("shows which planned section answers each criterion", async () => {
+    serverFns.checkDraftReadiness.mockResolvedValue({
+      ready: true,
+      warnings: [],
+      outline: { source: "notice-criteria", sections: ["Community Need", "Approach"] },
+    });
+    serverFns.analyzeGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      extractionStatus: "full",
+      rubricCriteria: [
+        {
+          criterion: "Community need",
+          weightPercent: 40,
+          evidenceQuote: "Community need (40 points)",
+        },
+      ],
+    });
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Read the notice and show the rubric" }));
+
+    expect(await screen.findByText(/Answered in “Community Need”/)).toBeInTheDocument();
+  });
+
   it("shows the notice text AutoGrant read, not only quotes", async () => {
     serverFns.loadGrantNoticeText.mockResolvedValue({
       text: "SOURCE: https://example.org/program\n\nApplicants must describe the community need.",

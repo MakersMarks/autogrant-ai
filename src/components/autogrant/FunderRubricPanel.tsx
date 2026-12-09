@@ -1,4 +1,5 @@
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
+import { criterionSectionIndex } from "@/lib/ai/proposal-policy";
 
 type Criteria = NonNullable<GrantRequirementBOM["rubricCriteria"]>;
 
@@ -14,6 +15,7 @@ export function FunderRubricPanel({
   criteria = [],
   extractionStatus,
   periodMonths,
+  outline,
   sourceUrl,
   summary,
   fromSavedRead = false,
@@ -27,6 +29,8 @@ export function FunderRubricPanel({
   extractionStatus?: GrantRequirementBOM["extractionStatus"] | undefined;
   /** The period of performance the notice states, in months. */
   periodMonths?: number | undefined;
+  /** The planned section headings, so each criterion shows where it is answered. */
+  outline?: readonly string[] | undefined;
   sourceUrl?: string | undefined;
   summary?: string | undefined;
   /** The read shown comes from the Vault, not from this session. */
@@ -84,17 +88,31 @@ export function FunderRubricPanel({
       ) : criteria.length ? (
         <>
           <ul className="space-y-1.5">
-            {criteria.map((item, index) => (
-              <li key={`${index}-${item.criterion}`} className="flex gap-2 text-xs">
-                <span className="w-4 shrink-0 text-right text-muted-foreground">{index + 1}.</span>
-                <span className="flex-1 font-medium">{item.criterion}</span>
-                {item.weightPercent === undefined ? null : (
-                  <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
-                    {item.weightPercent}%
+            {criteria.map((item, index) => {
+              const owner = outline?.length ? criterionSectionIndex(outline, item.criterion) : -1;
+              return (
+                <li key={`${index}-${item.criterion}`} className="flex gap-2 text-xs">
+                  <span className="w-4 shrink-0 text-right text-muted-foreground">
+                    {index + 1}.
                   </span>
-                )}
-              </li>
-            ))}
+                  <span className="flex-1">
+                    <span className="font-medium">{item.criterion}</span>
+                    {outline?.length ? (
+                      <span className="block text-[11px] text-muted-foreground">
+                        {owner >= 0
+                          ? `Answered in “${outline[owner]}”`
+                          : "No planned section names this; answer it across the draft."}
+                      </span>
+                    ) : null}
+                  </span>
+                  {item.weightPercent === undefined ? null : (
+                    <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+                      {item.weightPercent}%
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           <p className="text-[11px] text-muted-foreground">
             {weighted.length === 0
