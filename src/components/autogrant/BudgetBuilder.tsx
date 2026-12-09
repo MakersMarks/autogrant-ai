@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { readProductPrice } from "@/lib/ai/ai.functions";
-import type { ProductPageReading } from "@/lib/grants/product-page";
+import {
+  parseProductLinks,
+  type ProductPageReading,
+} from "@/lib/grants/product-page";
 import type { VaultDocument } from "@/lib/vault";
 import {
   buildBudgetJustification,
@@ -149,6 +152,12 @@ export function BudgetBuilder({
   const readPrice = useServerFn(readProductPrice);
   const [priceBusy, setPriceBusy] = useState<number | null>(null);
   const [priceResults, setPriceResults] = useState<Record<number, ProductPageReading>>({});
+  /** Links pasted for the wish list, and what each page answered. */
+  const [storeLinks, setStoreLinks] = useState("");
+  const [linksBusy, setLinksBusy] = useState(false);
+  const [linkResults, setLinkResults] = useState<
+    { url: string; reading?: ProductPageReading; error?: string }[]
+  >([]);
   /** Read the linked product page and show its prices for the founder to pick. */
   const checkPrice = async (index: number) => {
     const url = equipment[index]?.priceLink.trim() ?? "";
@@ -170,6 +179,68 @@ export function BudgetBuilder({
     } finally {
       setPriceBusy(null);
     }
+  };
+  /** Read every pasted store link, one page at a time, and report each result. */
+  const readStoreLinks = async () => {
+    const urls = parseProductLinks(storeLinks);
+    if (!urls.length) {
+      toast.error("Paste at least one product link that starts with https://");
+      return;
+    }
+    setLinksBusy(true);
+    const results: { url: string; reading?: ProductPageReading; error?: string }[] = [];
+    for (const url of urls) {
+      try {
+        results.push({ url, reading: await readPrice({ data: { url } }) });
+      } catch (error) {
+        results.push({
+          url,
+          error: error instanceof Error ? error.message : "That page could not be read.",
+        });
+      }
+    }
+    setLinkResults(results);
+    setLinksBusy(false);
+    const read = results.filter((item) => item.reading).length;
+    toast.success(
+      `${read} of ${urls.length} page${urls.length === 1 ? "" : "s"} read. Pick a price for each item you will buy.`,
+    );
+  };
+  /** Add a line from a page the founder linked: store, price and basis only. */
+  const addProductLine = (reading: ProductPageReading, price: string) => {
+    const readOn = new Date().toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+    const line: EquipmentDraft = {
+      ...newEquipment(),
+      vendor: reading.store,
+      quantity: "1",
+      unitCost: price.replace(/[$,]/gu, ""),
+      priceLink: reading.url,
+      priceSource: `${reading.store}${reading.title ? `, “${reading.title.slice(0, 120)}”` : ""}, ${reading.url}, price read ${readOn}`,
+    };
+    setEquipment((items) => {
+      // An untouched starter row is replaced by the first real item.
+      const kept = items.filter(
+        (item) =>
+          [
+            item.vendor,
+            item.quantity,
+            item.unitCost,
+            item.freight,
+            item.tax,
+            item.purpose,
+            item.milestone,
+          ].some((value) => value.trim()),
+      );
+      return [...kept, line];
+    });
+    setLinkResults((items) => items.filter((item) => item.reading !== reading));
+    toast.success(
+      "Line added with the store, price and basis. Add freight, tax, purpose and milestone.",
+    );
   };
   /** Use a price the page printed, and keep the store, link and read date as the basis. */
   const usePrice = (index: number, price: string) => {
@@ -357,6 +428,68 @@ export function BudgetBuilder({
               >
                 Add equipment cost
               </button>
+            </div>
+            <div className="rounded-lg border border-primary/40 bg-slate-900/60 p-3 space-y-2">
+              <p className="text-sm font-semibold">Read prices from store links</p>
+              <p className="text-xs text-slate-300">
+                Paste one product link per line. AutoGrant reads the price the page publishes and
+                adds a line with the store, the price and the basis. Freight, tax, purpose and
+                milestone are still yours to enter.
+              </p>
+              <textarea
+                aria-label="Store product links"
+                rows={3}
+                maxLength={4000}
+                value={storeLinks}
+                onChange={(event) => setStoreLinks(event.target.value)}
+                placeholder={"https://www.minervabeauty.com/product/…\nhttps://www.sallybeauty.com/…"}
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-xs"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={linksBusy || !storeLinks.trim()}
+                  onClick={() => void readStoreLinks()}
+                  className="rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40"
+                >
+                  {linksBusy ? "Reading links…" : "Read prices from links"}
+                </button>
+              </div>
+              {linkResults.map((result) => {
+                const reading = result.reading;
+                return (
+                  <div
+                    key={result.url}
+                    className="space-y-1 rounded border border-slate-700 bg-slate-950 p-2 text-xs"
+                  >
+                    <p className="truncate text-slate-400">{result.url}</p>
+                    {reading ? (
+                      <>
+                        <p className="font-semibold text-slate-100">
+                          {reading.title || reading.store}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {reading.store} · pick the price you will use:
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {reading.prices.map((price) => (
+                            <button
+                              key={price}
+                              type="button"
+                              onClick={() => addProductLine(reading, price)}
+                              className="rounded border border-emerald-700 px-2 py-1 text-[11px] text-emerald-200"
+                            >
+                              Use {price} and add the line
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-amber-700">{result.error}</p>
+                    )}
+                  </div>
+                );
+              })}
             </div>
             {equipment.map((item, index) => (
               <div key={index} className="border-t border-slate-600 pt-3 space-y-2">

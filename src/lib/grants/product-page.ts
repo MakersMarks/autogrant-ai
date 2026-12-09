@@ -52,6 +52,21 @@ function decodeEntities(value: string) {
     .replace(/&#(?:39|x27|8217);/giu, "'");
 }
 
+/**
+ * The links a founder pastes, in order, without duplicates. Only public HTTPS
+ * links are kept; anything else is ignored rather than guessed at.
+ */
+export function parseProductLinks(text: string, limit = 6): string[] {
+  const urls = new Set<string>();
+  for (const token of text.split(/[\s,]+/u)) {
+    const value = token.trim();
+    if (!/^https:\/\/[^\s]+$/iu.test(value)) continue;
+    urls.add(value);
+    if (urls.size >= limit) break;
+  }
+  return [...urls];
+}
+
 export function storeLabelFromUrl(url: string): string {
   try {
     const host = new URL(url).hostname.toLowerCase();

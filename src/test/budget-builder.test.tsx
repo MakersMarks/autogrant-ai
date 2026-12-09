@@ -1,9 +1,64 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { readProductPriceMock } = vi.hoisted(() => ({ readProductPriceMock: vi.fn() }));
+
+vi.mock("@tanstack/react-start", () => ({
+  useServerFn:
+    (serverFn: (...args: unknown[]) => unknown) =>
+    (...args: unknown[]) =>
+      serverFn(...args),
+}));
+vi.mock("@/lib/ai/ai.functions", () => ({ readProductPrice: readProductPriceMock }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() } }));
+
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
 import type { BudgetCalculation, BudgetInput } from "@/lib/budget";
 
 describe("BudgetBuilder", () => {
+  beforeEach(() => {
+    readProductPriceMock.mockReset();
+  });
+
+  it("reads each pasted store link and adds a line from the price the page publishes", async () => {
+    readProductPriceMock.mockImplementation(async ({ data }: { data: { url: string } }) => {
+      if (data.url.includes("amazon"))
+        throw new Error(
+          "amazon.com blocks automated reads. Open the page, then type the price and the store name on the line.",
+        );
+      return {
+        url: data.url,
+        store: "minervabeauty.com",
+        title: "Lunet Salon Styling Chair",
+        prices: ["$469", "$534"],
+        blocked: false,
+      };
+    });
+    render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} />);
+
+    fireEvent.change(screen.getByLabelText("Store product links"), {
+      target: {
+        value:
+          "https://www.minervabeauty.com/product/chair\nhttps://www.amazon.com/s?k=dryer",
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Read prices from links" }));
+
+    expect(await screen.findByText("Lunet Salon Styling Chair")).toBeInTheDocument();
+    expect(screen.getByText(/amazon\.com blocks automated reads/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Use $469 and add the line" }));
+
+    expect((screen.getByLabelText("Vendor") as HTMLInputElement).value).toBe("minervabeauty.com");
+    expect((screen.getByLabelText("Quantity") as HTMLInputElement).value).toBe("1");
+    expect((screen.getByLabelText("Unit cost ($)") as HTMLInputElement).value).toBe("469");
+    // The basis is kept so the justification can cite the page and the read date.
+    expect(screen.getByText(/Basis: minervabeauty\.com/)).toBeInTheDocument();
+    // Freight and tax are not guessed from the page.
+    expect((screen.getByLabelText("Freight ($)") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Tax ($)") as HTMLInputElement).value).toBe("");
+  });
+
   it("keeps each line item's purpose and milestone when validating the budget", async () => {
     const onChange = vi.fn<(input: BudgetInput, calculation: BudgetCalculation | null) => void>();
     render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} onChange={onChange} />);

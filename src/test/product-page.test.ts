@@ -1,12 +1,29 @@
 import { describe, expect, it } from "vitest";
 import {
   pageTitleFromHtml,
+  parseProductLinks,
   pricesFromHtml,
   readProductPage,
   storeLabelFromUrl,
 } from "@/lib/grants/product-page";
 
 describe("product page reading", () => {
+  it("keeps the pasted store links, once each, and stops at six", () => {
+    expect(
+      parseProductLinks(
+        "https://www.minervabeauty.com/chair https://www.minervabeauty.com/chair,\nnot a link https://www.sallybeauty.com/dryer",
+      ),
+    ).toEqual([
+      "https://www.minervabeauty.com/chair",
+      "https://www.sallybeauty.com/dryer",
+    ]);
+    expect(
+      parseProductLinks(
+        Array.from({ length: 9 }, (_, index) => `https://store.example/item-${index}`).join(" "),
+      ),
+    ).toHaveLength(6);
+  });
+
   it("names the store from the link", () => {
     expect(storeLabelFromUrl("https://www.minervabeauty.com/styling-chair")).toBe(
       "minervabeauty.com",

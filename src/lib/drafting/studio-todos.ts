@@ -82,7 +82,7 @@ export function studioTodos(input: {
       label: "Budget with a vendor and a quote or estimate per line",
       detail: input.budgetValid
         ? "Every cost line has a vendor and a stated basis, and the request is within the ceiling."
-        : "Fill the budget worksheet. Each nonzero cost needs a vendor, a quote or estimate, a purpose and a milestone.",
+        : "Fill the budget worksheet, or paste a store link so the price comes from the seller. Each nonzero cost needs a vendor, a quote or estimate, a purpose and a milestone.",
       done: input.budgetValid,
     });
   }
