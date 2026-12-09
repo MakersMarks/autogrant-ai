@@ -45,6 +45,7 @@ import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { loadDraftFacts, saveDraftFacts } from "@/lib/drafting/proof-notes";
 import { findBracketPlaceholders } from "@/lib/drafting/submission-checklist";
 import { studioTodos, type StudioTodo } from "@/lib/drafting/studio-todos";
+import { factLine, factQuestionsFromText } from "@/lib/drafting/fact-questions";
 import { seedApplicationDeadlineOnCreate } from "@/lib/application-plan-store";
 
 type Section = { title: string; body: string };
@@ -187,6 +188,8 @@ export function ProposalStudio({
   const [includeVaultEvidence, setIncludeVaultEvidence] = useState(false);
   /** Facts and proof the founder types just before drafting this grant. */
   const [proofFacts, setProofFacts] = useState("");
+  /** Answers to the brackets the draft left, before they become saved facts. */
+  const [factAnswers, setFactAnswers] = useState<Record<string, string>>({});
   useEffect(() => {
     setProofFacts(loadDraftFacts(grant.id).join("\n"));
   }, [grant.id]);
@@ -319,6 +322,39 @@ export function ProposalStudio({
     proofFacts,
     savedRead,
   ]);
+  const draftText = useMemo(
+    () =>
+      Object.values(docs)
+        .flatMap((doc) => (doc?.sections ?? []).map((section) => `## ${section.title}\n${section.body}`))
+        .join("\n\n"),
+    [docs],
+  );
+  /** One question per bracket the draft left, minus the facts already saved. */
+  const factQuestions = useMemo(
+    () => factQuestionsFromText(draftText, proofFacts.split("\n")),
+    [draftText, proofFacts],
+  );
+  const saveFactAnswers = () => {
+    const entries = factQuestions
+      .map((question) => ({ question, answer: (factAnswers[question.id] ?? "").trim() }))
+      .filter((entry) => entry.answer);
+    if (!entries.length) return;
+    const existing = loadDraftFacts(grant.id);
+    const labels = new Set(
+      existing
+        .map((line) => /^([^:]{1,80}):/u.exec(line.trim())?.[1]?.trim().toLowerCase())
+        .filter((label): label is string => Boolean(label)),
+    );
+    const lines = entries
+      .filter((entry) => !labels.has(entry.question.label.toLowerCase()))
+      .map((entry) => factLine(entry.question, entry.answer));
+    saveDraftFacts(grant.id, [...existing, ...lines]);
+    setProofFacts(loadDraftFacts(grant.id).join("\n"));
+    setFactAnswers({});
+    toast.success(
+      `${entries.length} fact${entries.length === 1 ? "" : "s"} saved. Draft the document again to use ${entries.length === 1 ? "it" : "them"}.`,
+    );
+  };
   const todoDone = studioTodoList.filter((todo) => todo.done).length;
   const openTodo = (todo: StudioTodo) => {
     if (todo.kind === "notice") {
@@ -1066,6 +1102,48 @@ export function ProposalStudio({
                 A bracket in a draft is a fact AutoGrant does not have. It never fills one with a
                 guess.
               </p>
+            </section>
+          )}
+          {view === "documents" && factQuestions.length > 0 && (
+            <section className="space-y-2 rounded-xl border border-primary/40 bg-background p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="text-sm font-bold">Questions this draft still needs</h4>
+                <span className="text-[11px] text-muted-foreground">
+                  {factQuestions.length} fact{factQuestions.length === 1 ? "" : "s"} missing
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                AutoGrant left a bracket instead of a guess. Answer here; each answer is saved as a
+                fact for this grant, and the next draft uses it.
+              </p>
+              {factQuestions.map((question) => (
+                <label key={question.id} className="block space-y-1 text-xs">
+                  <span className="font-semibold">{question.question}</span>
+                  <input
+                    aria-label={question.question}
+                    value={factAnswers[question.id] ?? ""}
+                    onChange={(event) =>
+                      setFactAnswers((current) => ({
+                        ...current,
+                        [question.id]: event.target.value,
+                      }))
+                    }
+                    maxLength={300}
+                    placeholder={`Fact for ${question.placeholder}`}
+                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                  />
+                </label>
+              ))}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={!Object.values(factAnswers).some((value) => value.trim())}
+                  onClick={saveFactAnswers}
+                  className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
+                >
+                  Save answers to facts
+                </button>
+              </div>
             </section>
           )}
           {(view === "documents" || view === "requirements") && (

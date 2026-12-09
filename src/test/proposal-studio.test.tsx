@@ -96,6 +96,7 @@ const body = (label: string) =>
 describe("Proposal studio document selection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     serverFns.analyzeGrantRequirements.mockResolvedValue(noticeBom);
     // The pre-draft audit is advice only; these tests are about document selection.
     serverFns.checkDraftReadiness.mockResolvedValue({ ready: true, warnings: [] });
@@ -136,6 +137,46 @@ describe("Proposal studio document selection", () => {
     });
 
     expect(await screen.findByText(/1 fact saved for this grant/)).toBeInTheDocument();
+  });
+
+  it("asks for the exact facts a draft left as brackets and saves the answers", async () => {
+    serverFns.draftDocumentStep.mockImplementation(async () => ({
+      done: true,
+      total: 1,
+      drafted: [
+        {
+          title: "Community & Market Need",
+          body: "We serve [City] families and will buy equipment for [$X,XXX].",
+        },
+      ],
+      applicationId: "app-1",
+      fileName: "Statement of Need",
+    }));
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: "Open Statement of Need" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+
+    expect(await screen.findByText("Questions this draft still needs")).toBeInTheDocument();
+    expect(screen.getByText("Which city and state?")).toBeInTheDocument();
+    expect(screen.getByText("What dollar amount?")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Which city and state?"), {
+      target: { value: "Cedar Rapids, Iowa" },
+    });
+    fireEvent.change(screen.getByLabelText("What dollar amount?"), {
+      target: { value: "$18,400" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save answers to facts" }));
+
+    const facts = screen.getByLabelText("Facts and proof to use in this draft") as HTMLTextAreaElement;
+    expect(facts.value).toContain("City: Cedar Rapids, Iowa");
+    expect(facts.value).toContain("Amount: $18,400");
+    // A saved answer is not asked a second time.
+    expect(screen.queryByText("Which city and state?")).toBeNull();
   });
 
   it("sends the facts typed in the studio to the writer", async () => {
