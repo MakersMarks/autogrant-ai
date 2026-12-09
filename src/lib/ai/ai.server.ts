@@ -13,10 +13,28 @@ const LOVABLE_MODEL = "google/gemini-3.8-flash";
 
 // This deployment runs on an OpenRouter account without purchased credits, so
 // the paid models answer 402 on every request. OpenRouter's `:free` catalogue
-// speaks the same API at no cost with a daily cap, so drafting falls back to one
-// of those before it gives up. Override with AI_FREE_MODEL; "" disables it.
-const DEFAULT_FREE_MODEL = "google/gemma-4-31b-it:free";
-const FREE_MODEL = process.env["AI_FREE_MODEL"]?.trim() ?? DEFAULT_FREE_MODEL;
+// speaks the same API at no cost with a daily cap, so drafting falls back to
+// those before it gives up. The free catalogue churns — slugs get delisted and
+// providers rate-limit one model at a time — so one busy upstream must not fail
+// the request. AI_FREE_MODEL names the first choice; "" disables the fallback.
+const DEFAULT_FREE_MODELS = [
+  "particle-ai/particle-1:free",
+  "nvidia/nemotron-3.5-super-vl:free",
+  "baidu/ernie-5.5-flash-preview:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "google/gemma-4-31b-it:free",
+  // Reasoning models spend a small token budget thinking and return nothing, so
+  // they sit last, after the models measured to write prose.
+  "nvidia/nemotron-3.5-lightning:free",
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+];
+
+function freeModelChain(): string[] {
+  const configured = process.env["AI_FREE_MODEL"];
+  if (configured !== undefined && !configured.trim()) return [];
+  const first = configured?.trim();
+  return [...new Set([...(first ? [first] : []), ...DEFAULT_FREE_MODELS])];
+}
 
 type AiTask = "draft" | "copilot";
 
@@ -31,9 +49,9 @@ function resolveAiProvider(task: AiTask) {
     return {
       provider: createOpenRouterProvider(openRouterKey),
       model: modelOverride || (task === "draft" ? DEFAULT_DRAFT_MODEL : DEFAULT_COPILOT_MODEL),
-      // Lovable's gateway catalogue has no free tier, so only OpenRouter gets a
-      // fallback model.
-      freeModel: FREE_MODEL || null,
+      // Lovable's gateway catalogue has no free tier, so only OpenRouter gets
+      // fallback models.
+      freeModels: freeModelChain(),
     };
   }
   const lovableKey = process.env["LOVABLE_API_KEY"]?.trim();
@@ -43,7 +61,7 @@ function resolveAiProvider(task: AiTask) {
         baseURL: "https://ai.gateway.lovable.dev",
       }),
       model: modelOverride || LOVABLE_MODEL,
-      freeModel: null,
+      freeModels: [] as string[],
     };
   }
   throw new Error("AI is not configured yet.");
@@ -250,7 +268,19 @@ async function pausedReason(model: string): Promise<string | null> {
 type AiProvider = ReturnType<typeof resolveAiProvider>["provider"];
 
 /**
- * Run one request against the configured model, then against the free fallback
+ * A rate limit, a delisted slug or a provider outage on one free model says
+ * nothing about the next one, so the chain steps past it. A rejected key or a
+ * policy block stops the chain, because every model would answer the same.
+ */
+function shouldTryNextFreeModel(error: unknown): boolean {
+  if (!APICallError.isInstance(error)) return false;
+  const status = error.statusCode;
+  if (status === 429 || status === 404 || status === 408 || status === 504) return true;
+  return typeof status === "number" && status >= 500;
+}
+
+/**
+ * Run one request against the configured model, then against the free models
  * when the configured model refuses for billing or quota reasons. A 402 from the
  * paid model is not something an applicant can fix, so it must not end the
  * request while a zero-cost model can still answer.
@@ -259,23 +289,41 @@ async function runWithFreeFallback(
   task: AiTask,
   run: (provider: AiProvider, model: string) => Promise<string>,
 ): Promise<string> {
-  const { provider, model, freeModel } = resolveAiProvider(task);
+  const { provider, model, freeModels } = resolveAiProvider(task);
   const primaryPaused = await pausedReason(model);
   if (!primaryPaused) {
     try {
       return await run(provider, model);
     } catch (error) {
-      if (!freeModel || !shouldFallBackToFree(error)) await failAiRequest(error, model);
+      if (!freeModels.length || !shouldFallBackToFree(error)) await failAiRequest(error, model);
     }
   }
-  if (!freeModel) throw new Error(primaryPaused ?? "AI is unavailable right now.");
-  const freePaused = await pausedReason(freeModel);
-  if (freePaused) throw new Error(freePaused);
-  try {
-    return await run(provider, freeModel);
-  } catch (error) {
-    await failAiRequest(error, freeModel);
+  if (!freeModels.length) throw new Error(primaryPaused ?? "AI is unavailable right now.");
+  let lastError: unknown = null;
+  let everyFreeModelPaused = true;
+  for (const freeModel of freeModels) {
+    const freePaused = await pausedReason(freeModel);
+    if (freePaused) {
+      lastError ??= new Error(freePaused);
+      continue;
+    }
+    everyFreeModelPaused = false;
+    try {
+      return await run(provider, freeModel);
+    } catch (error) {
+      lastError = error;
+      if (shouldTryNextFreeModel(error)) continue;
+      await failAiRequest(error, freeModel);
+    }
   }
+  // A stored pause is already the human sentence, so it is thrown as it stands.
+  if (everyFreeModelPaused && lastError instanceof Error) throw lastError;
+  // Every free model refused. The last failure carries the honest reason, and
+  // its pause row is what stops the next request from repeating the same walk.
+  await failAiRequest(
+    lastError ?? new Error("AI is unavailable right now."),
+    freeModels[freeModels.length - 1]!,
+  );
   throw new Error("AI is unavailable right now.");
 }
 

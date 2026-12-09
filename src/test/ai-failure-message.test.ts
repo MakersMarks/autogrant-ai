@@ -6,6 +6,8 @@ const state = vi.hoisted(() => ({
   // Failure used only when the request runs on a `:free` model, so the paid-model
   // fallback can be tested without a live provider.
   freeFailure: null as unknown,
+  // Failures for named free models, so the chain can be tested model by model.
+  freeFailures: {} as Record<string, unknown>,
   pauseRow: null as Record<string, unknown> | null,
   // Per-model pause rows, so a paused paid model can be tested while the free
   // fallback stays available.
@@ -18,8 +20,10 @@ vi.mock("ai", async (importOriginal) => {
   return {
     ...actual,
     streamText: (options: { model?: unknown }) => {
-      const isFree = JSON.stringify(options?.model ?? "").includes(":free");
-      const failure = isFree ? state.freeFailure : state.failure;
+      const model = JSON.stringify(options?.model ?? "");
+      const isFree = model.includes(":free");
+      const keyed = Object.entries(state.freeFailures).find(([slug]) => model.includes(slug))?.[1];
+      const failure = isFree ? (keyed ?? state.freeFailure) : state.failure;
       return { text: failure ? Promise.reject(failure) : Promise.resolve("ok") };
     },
   };
@@ -198,6 +202,7 @@ describe("generateWithGemini failure wiring", () => {
   beforeEach(() => {
     state.failure = null;
     state.freeFailure = null;
+    state.freeFailures = {};
     state.pauseRow = null;
     state.pauseRows = {};
     state.upserts = [];
@@ -218,6 +223,18 @@ describe("generateWithGemini failure wiring", () => {
 
   it("answers on the free model when the paid model has no credit", async () => {
     state.failure = apiError(402, { error: { message: "Insufficient credits" } });
+    await expect(generateWithGemini("system", "prompt")).resolves.toBe("ok");
+    expect(state.upserts).toHaveLength(0);
+  });
+
+  it("steps past a rate-limited free model to the next one", async () => {
+    vi.stubEnv("AI_FREE_MODEL", "particle-ai/particle-1:free");
+    state.failure = apiError(402, { error: { message: "Insufficient credits" } });
+    state.freeFailures = {
+      "particle-ai/particle-1:free": apiError(429, {
+        error: { message: "particle-ai/particle-1:free is temporarily rate-limited upstream" },
+      }),
+    };
     await expect(generateWithGemini("system", "prompt")).resolves.toBe("ok");
     expect(state.upserts).toHaveLength(0);
   });
@@ -298,6 +315,7 @@ describe("generateCopilotWithTools failure wiring", () => {
   beforeEach(() => {
     state.failure = null;
     state.freeFailure = null;
+    state.freeFailures = {};
     state.pauseRow = null;
     state.pauseRows = {};
     state.upserts = [];

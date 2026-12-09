@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,14 +28,16 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## Project rules
+
 - Public sitemap paths derive from required route-level staticData.sitemap decisions; omit lastmod without authoritative page timestamps to keep discovery accurate.
 - Resolve public Supabase build defaults in the Vite configuration, preserving explicit environment overrides as a pair; this keeps publishes working without tracked env files or edits to generated clients.
 - AutoGrant UI lives in `src/components/autogrant/`; `/` renders it client-only (`ssr: false`) because the session is in localStorage.
 - AI calls go through `src/lib/ai/ai.functions.ts` (auth-protected server fns) → `ai.server.ts`, which prefers OpenRouter when `OPENROUTER_API_KEY` is set and falls back to the Lovable AI Gateway.
-- A billing or quota refusal from the paid model retries once on `AI_FREE_MODEL` (default `google/gemma-4-31b-it:free`) before failing; the free daily limit is reported honestly and never as "buy credits". `geolocation=(self)` stays in the permissions policy because onboarding offers device location. Drafting/OCR defaults to `anthropic/claude-sonnet-5.5`, the copilot to `openai/gpt-5.6-terra` (override with `AI_DRAFT_MODEL` / `AI_COPILOT_MODEL`); never ship provider keys to the browser.
+- A billing or quota refusal from the paid model walks a free OpenRouter chain (`AI_FREE_MODEL` names the first choice; the measured ladder follows) and steps past a 429, 404 or 5xx on one model instead of failing the request; the free daily limit is reported honestly and never as "buy credits". `geolocation=(self)` stays in the permissions policy because onboarding offers device location. Drafting/OCR defaults to `anthropic/claude-sonnet-5.5`, the copilot to `openai/gpt-5.6-terra` (override with `AI_DRAFT_MODEL` / `AI_COPILOT_MODEL`); never ship provider keys to the browser.
 - Vault files live in the private `vault` bucket under `<user_id>/...`; upload rules are in `validateVaultFile` (covered by tests).
 - Both drafting entry points use the shared proposal policy and server-side profile/Vault reads; persisted application rows are the tracker source of truth to prevent template-only or session-only drafts.
 - Parse Vault PDF/DOCX/TXT evidence on the server with edge-compatible libraries; JPG/PNG are transcribed via Gemini vision (generateWithGemini image arg); fail explicitly rather than silently omit unreadable evidence.
