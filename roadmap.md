@@ -1,4 +1,5 @@
 # Today's roadmap
+- [ ] Finish Google Search Console verification and submit the published sitemap after approved publication.
 - [x] Add resumable drafting tables, owner-only permissions, defaults, cascade cleanup, and verify schema regression tests.
 - [x] Repair published Supabase connection while preserving Cloudflare overrides and saved data; clear publishing blockers and verify.
 - [x] P1: Live Grants.gov search, real deadlines, Last Chance (2–7 days), low-competition, amount/eligibility filters, Grant Reader, AI Summarize, Grants.gov links

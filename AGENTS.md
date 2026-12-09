@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
+- Public sitemap paths derive from required route-level staticData.sitemap decisions; omit lastmod without authoritative page timestamps to keep discovery accurate.
 - Resolve public Supabase build defaults in the Vite configuration, preserving explicit environment overrides as a pair; this keeps publishes working without tracked env files or edits to generated clients.
 - AutoGrant UI lives in `src/components/autogrant/`; `/` renders it client-only (`ssr: false`) because the session is in localStorage.
 - AI calls go through `src/lib/ai/ai.functions.ts` (auth-protected server fns) → `ai.server.ts`, which prefers OpenRouter when `OPENROUTER_API_KEY` is set and falls back to the Lovable AI Gateway.

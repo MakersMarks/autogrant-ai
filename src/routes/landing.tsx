@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LandingPage } from "@/components/marketing/LandingPage";
 
 export const Route = createFileRoute("/landing")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "AutoGrant AI — The Funding Catalyst" },

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SmartMatchQuiz } from "@/components/autogrant/SmartMatchQuiz";
 
 export const Route = createFileRoute("/discover-profile")({
+  staticData: { sitemap: true },
   ssr: false,
   head: () => ({
     meta: [

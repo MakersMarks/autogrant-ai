@@ -129,6 +129,7 @@ const DEFAULT_BANK_ACCOUNT: LinkedBusinessBankAccount = {
 };
 
 export const Route = createFileRoute("/")({
+  staticData: { sitemap: true },
   // Serve `/` as a client-rendered shell. This route statically imports the whole
   // workspace, and server-rendering that tree cost more CPU than the free Worker
   // plan allows, which is what produced the intermittent 1102s on the home page.
