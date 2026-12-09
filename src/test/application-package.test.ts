@@ -490,6 +490,45 @@ describe("application package export", () => {
     expect(text.match(/Deliverable/gu)?.length ?? 0).toBeGreaterThan(1);
   }, 20_000);
 
+  it("never prints Markdown markers in the funder's copy", () => {
+    const files = unzipSync(
+      buildApplicationPackage({
+        grantTitle: "Community Grant",
+        funder: "Example Funder",
+        amount: "$5,000",
+        documents: [
+          {
+            fileName: "Need.txt",
+            sections: [
+              {
+                title: "Project Need",
+                body: [
+                  "## Why this matters",
+                  "**Twelve** families need care.",
+                  "We serve *working parents* in Davenport.",
+                  "- **Now** we wait [for the notice](https://example.org).",
+                  "| Line | Cost |",
+                  "| --- | --- |",
+                  "| **Care** | $1,200 |",
+                ].join("\n"),
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const entry = Object.entries(files).find(
+      ([name, bytes]) => name.endsWith(".txt") && strFromU8(bytes).includes("families need care"),
+    );
+    expect(entry).toBeDefined();
+    const text = strFromU8(entry![1]);
+    expect(text).toContain("Twelve families need care.");
+    expect(text).toContain("We serve working parents in Davenport.");
+    expect(text).toContain("Now we wait for the notice.");
+    expect(text).toContain("Care");
+    expect(text).not.toMatch(/\*\*|##|\]\(/u);
+  });
+
   it("carries review notes into the internal action list", () => {
     const files = unzipSync(
       buildApplicationPackage({

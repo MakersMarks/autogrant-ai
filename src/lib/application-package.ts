@@ -179,6 +179,24 @@ type BodyPart =
   | { kind: "table"; table: PackageTable };
 
 /**
+ * Remove inline Markdown a writer leaves in a body: headings, bold, italics,
+ * code and links. The exporter lays text out itself, so a marker that survives
+ * would print as literal asterisks or hashes in a funder's copy.
+ */
+function stripInlineMarkup(text: string) {
+  return text
+    .replace(/^#{1,6}\s+/u, "")
+    .replace(/\*\*(.+?)\*\*/gu, "$1")
+    .replace(/__(.+?)__/gu, "$1")
+    .replace(/(^|\s)\*(\S(?:.*?\S)?)\*/gu, "$1$2")
+    .replace(/(^|\s)_(\S(?:.*?\S)?)_(\s|$)/gu, "$1$2$3")
+    .replace(/`([^`]+)`/gu, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/gu, "$1")
+    .replace(/^\s{0,3}>\s?/u, "")
+    .trim();
+}
+
+/**
  * Read the small amount of Markdown that narrative generators emit: block
  * paragraphs, dash bullets, and pipe tables. A pipe table is rendered as a real
  * table rather than a row of literal pipes, which is the difference between a
@@ -194,7 +212,7 @@ function parseBody(body: string): BodyPart[] {
     paragraph = [];
   };
   for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index]!.trim();
+    const line = stripInlineMarkup(lines[index]!.trim());
     if (!line) {
       flush();
       continue;
@@ -205,14 +223,14 @@ function parseBody(body: string): BodyPart[] {
       const first = line
         .split("|")
         .slice(1, -1)
-        .map((cell) => cell.trim());
+        .map((cell) => stripInlineMarkup(cell.trim()));
       index += 2;
       while (index < lines.length && /^\|.*\|$/u.test(lines[index]!.trim())) {
         rows.push(
           lines[index]!.trim()
             .split("|")
             .slice(1, -1)
-            .map((cell) => cell.trim()),
+            .map((cell) => stripInlineMarkup(cell.trim())),
         );
         index += 1;
       }
