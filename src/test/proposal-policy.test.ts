@@ -508,6 +508,18 @@ describe("Day 2 document engine", () => {
     expect(grant.requirements.formatting.pageLimit).toBe(5);
     expect(grant.requirements.extractedPrompts[0].question).toBe("How will results be measured?");
   });
+  it("anchors the work plan to the period of performance the notice states", () => {
+    const request = buildDocumentPrompt(
+      "timeline_workplan",
+      {},
+      [],
+      { requirements: { periodOfPerformance: { months: 12 } } },
+      "VOICE",
+    );
+    expect(request.system).toContain("12-month period of performance");
+    expect(request.system).toContain("Never date work before the award");
+  });
+
   it("uses sourced winner stories only as non-causal structural examples", () => {
     const request = buildDocumentPrompt(
       "executive_summary",

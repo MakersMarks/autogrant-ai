@@ -141,6 +141,8 @@ export type SectionRequirementReport = {
   prompts: SectionPrompt[];
   criteria: SectionCriterion[];
   documents: SectionDocument[];
+  /** The window the funder gives the work, when the notice states one. */
+  period?: { months?: number; evidenceQuote: string; sourceUrl?: string };
   sectionsScanned: number;
   /** Findings beyond the per-document display caps, reported by count. */
   omitted: { prompts: number; criteria: number; headings: number };
@@ -429,6 +431,37 @@ const REQUIRED_COMPONENTS: Array<{
 ];
 
 /**
+ * Read the window the funder gives the work: "a period of performance of 12
+ * months", "12-month project period". A work plan dated before the award or
+ * after that window loses points, so the writer is told the real length.
+ */
+export function findPeriodOfPerformance(
+  text: string,
+  sourceUrl?: string,
+): { months?: number; evidenceQuote: string; sourceUrl?: string } | undefined {
+  const patterns = [
+    /\b(?:period of performance|performance period|project period|grant period|project duration)\b[^.;\n]{0,40}?\b(\d{1,2})\s*[-– ]?\s*(months?|years?)\b/iu,
+    /\b(\d{1,2})\s*[-– ]\s*(months?|years?)\s+(?:period of performance|performance period|project period|grant period)\b/iu,
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(text);
+    if (!match || match.index === undefined) continue;
+    const value = Number(match[1]);
+    const months = /^year/iu.test(match[2] ?? "") ? value * 12 : value;
+    if (!Number.isFinite(months) || months <= 0 || months > 120) continue;
+    // Quote the sentence that states it, verbatim, so a reader can check it.
+    const start = Math.max(0, text.lastIndexOf(".", match.index - 1) + 1);
+    const endIndex = text.indexOf(".", match.index + match[0].length);
+    const end =
+      endIndex === -1 ? Math.min(text.length, match.index + match[0].length + 120) : endIndex + 1;
+    const evidenceQuote = text.slice(start, end).replace(/\s+/gu, " ").trim().slice(0, 980);
+    if (evidenceQuote.length < 5) continue;
+    return { months, evidenceQuote, ...(sourceUrl ? { sourceUrl } : {}) };
+  }
+  return undefined;
+}
+
+/**
  * Scan an entire document for response prompts, required headings, and the
  * limits attached to each one. Every result carries a verbatim quote.
  */
@@ -450,6 +483,7 @@ export function extractSectionRequirements(
 
   const sections = splitDocumentSections(text);
   const spans = sentenceSpans(text);
+  const period = findPeriodOfPerformance(text, options.sourceUrl);
 
   const pushPrompt = (question: string, quote: string, context: string, section: string) => {
     if (prompts.length >= maxPrompts) {
@@ -820,6 +854,7 @@ export function extractSectionRequirements(
     prompts,
     criteria,
     documents: cleanedDocuments.slice(0, maxDocuments),
+    ...(period ? { period } : {}),
     sectionsScanned,
     omitted,
   };

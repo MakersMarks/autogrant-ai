@@ -58,7 +58,10 @@ import { extractDocumentText } from "./documents.server";
 import { performCopilotVaultDelete } from "./copilot-delete.server";
 import { stateChangeWithoutCity } from "@/lib/location/location-edit";
 import { extractAdministrativeRequirementsReport } from "@/lib/grants/admin-requirements";
-import { extractSectionRequirements } from "@/lib/grants/section-requirements";
+import {
+  extractSectionRequirements,
+  findPeriodOfPerformance,
+} from "@/lib/grants/section-requirements";
 import {
   chunkDocumentSections,
   selectChunksForAi,
@@ -1754,10 +1757,30 @@ export async function extractGrantRequirements(input: {
     notes: readerNotes,
   };
 
+  // The period of performance is a property of the whole notice, so it rides
+  // on the first part; a notice that yields nothing else still keeps it.
+  const mergedParts: GrantRequirementBOM[] = [...deterministicParts, ...parts];
+  const period = deterministicReports.find((item) => item.report.period)?.report.period;
+  if (period) {
+    if (mergedParts.length) {
+      mergedParts[0] = { ...mergedParts[0]!, periodOfPerformance: period };
+    } else {
+      mergedParts.push({
+        grantId: input.grantId,
+        grantTitle: input.grantTitle,
+        extractionStatus: "partial",
+        periodOfPerformance: period,
+        formatting: { submissionMedium: "not_stated" },
+        aiDraftableDocuments: [],
+        userRequiredEvidence: [],
+      });
+    }
+  }
+
   return mergeRequirementBOMs({
     grantId: input.grantId,
     grantTitle: input.grantTitle,
-    parts: [...deterministicParts, ...parts],
+    parts: mergedParts,
     administrativeRequirements,
     coverage,
     ...(input.sourceDocuments ? { sourceDocuments: input.sourceDocuments } : {}),

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { extractSectionRequirements, findLimitsInText } from "@/lib/grants/section-requirements";
+import {
+  extractSectionRequirements,
+  findLimitsInText,
+  findPeriodOfPerformance,
+} from "@/lib/grants/section-requirements";
 
 const NOTICE = `PROJECT NARRATIVE
 Describe the need for your project and the population you serve. No more than 500 words.
@@ -22,6 +26,24 @@ describe("findLimitsInText", () => {
 
   it("returns nothing when no limit is stated", () => {
     expect(findLimitsInText("Describe your project.")).toEqual({});
+  });
+});
+
+describe("findPeriodOfPerformance", () => {
+  it("reads the stated window and quotes the sentence", () => {
+    const period = findPeriodOfPerformance(
+      "The period of performance is 12 months from the award date. Reports are due quarterly.",
+    );
+    expect(period?.months).toBe(12);
+    expect(period?.evidenceQuote).toContain("period of performance is 12 months");
+  });
+
+  it("converts a stated project period in years to months", () => {
+    expect(findPeriodOfPerformance("This is a 2-year project period.")?.months).toBe(24);
+  });
+
+  it("returns nothing when the notice states no window", () => {
+    expect(findPeriodOfPerformance("Describe your project.")).toBeUndefined();
   });
 });
 

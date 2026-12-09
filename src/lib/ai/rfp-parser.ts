@@ -70,6 +70,14 @@ export const grantRequirementBOMSchema = z.object({
     )
     .max(150)
     .optional(),
+  /** The window the funder gives the work, when the notice states one. */
+  periodOfPerformance: z
+    .object({
+      months: z.number().int().positive().max(120).optional(),
+      evidenceQuote: z.string().trim().min(5).max(1000),
+      sourceUrl: z.string().url().max(2048).optional(),
+    })
+    .optional(),
   formatting: z.object({
     pageLimit: z.number().int().positive().optional(),
     wordCountLimit: z.number().int().positive().optional(),
@@ -905,6 +913,24 @@ export function mergeRequirementBOMs(input: {
       : "portal_only";
   const guidelinesUrl =
     input.guidelinesUrl ?? parts.find((part) => part.guidelinesUrl)?.guidelinesUrl;
+  // The period of performance is a fact of the notice, not a merge target: the
+  // first source that states one wins, and a second, different statement is
+  // flagged rather than silently resolved.
+  const periods = uniqueBy(
+    parts.flatMap((part) => (part.periodOfPerformance ? [part.periodOfPerformance] : [])),
+    (item) => `${item.months ?? ""}|${item.evidenceQuote}`,
+  );
+  const periodOfPerformance = periods[0];
+  if (periods.length > 1) {
+    const months = [
+      ...new Set(periods.map((item) => item.months).filter((value) => value !== undefined)),
+    ];
+    if (months.length > 1) {
+      notes.push(
+        `The notice states more than one period of performance (${months.join(", ")} months); confirm which applies.`,
+      );
+    }
+  }
 
   return {
     grantId: input.grantId,
@@ -912,6 +938,7 @@ export function mergeRequirementBOMs(input: {
     ...(guidelinesUrl ? { guidelinesUrl } : {}),
     extractionStatus,
     ...(notes.length ? { extractionNotes: notes } : {}),
+    ...(periodOfPerformance ? { periodOfPerformance } : {}),
     extractedPrompts: cappedPrompts,
     rubricCriteria: cappedCriteria,
     formatting,

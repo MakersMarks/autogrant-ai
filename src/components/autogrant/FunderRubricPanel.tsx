@@ -13,6 +13,7 @@ export function FunderRubricPanel({
   read,
   criteria = [],
   extractionStatus,
+  periodMonths,
   sourceUrl,
   summary,
   fromSavedRead = false,
@@ -24,6 +25,8 @@ export function FunderRubricPanel({
   read: boolean;
   criteria?: Criteria | undefined;
   extractionStatus?: GrantRequirementBOM["extractionStatus"] | undefined;
+  /** The period of performance the notice states, in months. */
+  periodMonths?: number | undefined;
   sourceUrl?: string | undefined;
   summary?: string | undefined;
   /** The read shown comes from the Vault, not from this session. */
@@ -116,6 +119,12 @@ export function FunderRubricPanel({
               {readBusy ? "Reading the notice…" : "Read the notice again"}
             </button>
           )}
+          {periodMonths ? (
+            <p className="text-[11px] text-muted-foreground">
+              Period of performance: {periodMonths} months. Plan the work from the award date
+              through that window.
+            </p>
+          ) : null}
           {sourceUrl && (
             <a
               className="text-[11px] text-primary underline"

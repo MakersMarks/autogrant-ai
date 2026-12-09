@@ -942,6 +942,7 @@ export function ProposalStudio({
               read={parsedBOM !== null}
               criteria={parsedBOM?.rubricCriteria}
               extractionStatus={parsedBOM?.extractionStatus}
+              periodMonths={parsedBOM?.periodOfPerformance?.months}
               sourceUrl={parsedBOM?.guidelinesUrl ?? (guidelinesUrl.trim() || undefined)}
               summary={grant.summaryText}
               fromSavedRead={savedRead && Boolean(parsedBOM)}
