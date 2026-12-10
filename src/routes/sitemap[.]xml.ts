@@ -24,8 +24,11 @@ export const Route = createFileRoute("/sitemap.xml")({
             { status: 404, headers: { "Cache-Control": "no-store" } },
           );
         }
+        // Keep the sitemap out of edge caches. A cached copy from a deploy
+        // window can outlive the deploy and show Google an error page for an
+        // hour, which looks like a broken sitemap even after the site is fixed.
         return new Response(sitemapXML(BASE_URL, entries), {
-          headers: { "Content-Type": "application/xml", "Cache-Control": "public, max-age=3600" },
+          headers: { "Content-Type": "application/xml", "Cache-Control": "no-store" },
         });
       },
     },
