@@ -13,15 +13,6 @@ import { Toaster } from "@/components/ui/sonner";
 
 import appCss from "../styles.css?url";
 
-// Visitor tracker. The address is a build-time setting: set
-// VITE_TRACKER_ADDRESS in the build environment and this line needs no code
-// change. Until then the "APP-ADDRESS" placeholder is used. The key below
-// identifies this site and must not be edited. The script loads once per visit
-// in the HTML shell, so every route is covered, and it stays async.
-const TRACKER_ADDRESS =
-  (import.meta.env as Record<string, string | undefined>)["VITE_TRACKER_ADDRESS"]?.trim() ||
-  "APP-ADDRESS";
-const TRACKER_KEY = "sk_6c5a2a304b9f3c27e4291857174e6eba";
 import { describeLoadError } from "../lib/error-page";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -123,7 +114,6 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
-        <script async src={`${TRACKER_ADDRESS}/track.js`} data-key={TRACKER_KEY} />
       </head>
       <body>
         {children}
