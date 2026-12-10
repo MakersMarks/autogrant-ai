@@ -1,0 +1,308 @@
+/**
+ * The eligibility screen that runs before a draft.
+ *
+ * Seven facts decide most small-business rules: legal entity, EIN, years in
+ * business, employees, state and city, owner type, and a SAM.gov UEI. The
+ * answers are saved once on the account (auth user metadata) and reused for
+ * every program. A program is blocked only on a rule it actually publishes; a
+ * missing answer never blocks, it asks for the fact.
+ */
+
+export type OwnerType = "" | "woman" | "veteran" | "minority" | "none";
+
+export type OwnerFacts = {
+  entityType: string;
+  hasEin: boolean | null;
+  yearsInBusiness: number | null;
+  employeeCount: number | null;
+  state: string;
+  city: string;
+  ownerType: OwnerType;
+  hasUei: boolean | null;
+};
+
+export const EMPTY_OWNER_FACTS: OwnerFacts = {
+  entityType: "",
+  hasEin: null,
+  yearsInBusiness: null,
+  employeeCount: null,
+  state: "",
+  city: "",
+  ownerType: "",
+  hasUei: null,
+};
+
+export const OWNER_TYPE_OPTIONS: ReadonlyArray<{ value: OwnerType; label: string }> = [
+  { value: "", label: "Not stated" },
+  { value: "woman", label: "Woman-owned" },
+  { value: "veteran", label: "Veteran-owned" },
+  { value: "minority", label: "Minority-owned" },
+  { value: "none", label: "None of these" },
+];
+
+export const OWNER_FACT_LABELS: Record<keyof OwnerFacts, string> = {
+  entityType: "legal entity type",
+  hasEin: "EIN",
+  yearsInBusiness: "years in business",
+  employeeCount: "employee count",
+  state: "state",
+  city: "city",
+  ownerType: "owner type",
+  hasUei: "SAM.gov UEI",
+};
+
+/** The published rules a program carries, when the data states them. */
+export type ScreenProgram = {
+  title: string;
+  /** A federal notice: applying needs an active SAM.gov registration (UEI). */
+  federal?: boolean;
+  /** State codes the program is limited to; empty or missing means nationwide. */
+  states?: readonly string[];
+  /** Published set-asides, e.g. WOSB, Veteran, Minority. */
+  setAsides?: readonly string[];
+  /** Entity labels the program accepts, when it names them. */
+  allowedEntityTypes?: readonly string[];
+  /** A published cap on years in business or employees. */
+  maxYearsInBusiness?: number;
+  maxEmployees?: number;
+  /** The program states that a UEI or EIN is required. */
+  requiresUei?: boolean;
+  requiresEin?: boolean;
+};
+
+export type EligibilityVerdict = {
+  status: "eligible" | "blocked" | "unknown";
+  /** One plain sentence the owner can act on. */
+  reason: string;
+  /** Facts the screen still needs before it can answer. */
+  missing: Array<keyof OwnerFacts>;
+};
+
+const STATE_NAMES: Record<string, string> = {
+  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California",
+  CO: "Colorado", CT: "Connecticut", DE: "Delaware", FL: "Florida", GA: "Georgia",
+  HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas",
+  KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts",
+  MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana",
+  NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico",
+  NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma",
+  OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina",
+  SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont",
+  VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
+  DC: "District of Columbia",
+};
+
+export function stateName(code: string): string {
+  return STATE_NAMES[code.trim().toUpperCase()] ?? code.trim().toUpperCase();
+}
+
+const US_STATE = /^[A-Z]{2}$/u;
+
+/** State code from a saved location line, or "" when it is not a US state. */
+export function stateCodeFromLocation(location: string): string {
+  const parts = location
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const last = parts.at(-1) ?? "";
+  const zipMatch = /^([A-Za-z]{2})\s+\d{5}(?:-\d{4})?$/u.exec(last);
+  const candidate = (zipMatch?.[1] ?? last).toUpperCase();
+  return US_STATE.test(candidate) ? candidate : "";
+}
+
+function ownerNeeds(setAside: string): OwnerType | null {
+  if (/wosb|women|woman|female/iu.test(setAside)) return "woman";
+  if (/veteran|sdvosb|vosb/iu.test(setAside)) return "veteran";
+  if (/minority|hubzone|8\(a\)|tribal/iu.test(setAside)) return "minority";
+  return null;
+}
+
+function ownerLabel(owner: OwnerType): string {
+  if (owner === "woman") return "woman-owned";
+  if (owner === "veteran") return "veteran-owned";
+  if (owner === "minority") return "minority-owned";
+  return "this owner type";
+}
+
+/**
+ * The verdict. A published rule that the saved facts contradict blocks the
+ * program; a rule the facts cannot answer yet returns "unknown" and asks for
+ * exactly those answers. Nothing is inferred from a missing field.
+ */
+export function screenEligibility(
+  facts: OwnerFacts,
+  program: ScreenProgram,
+): EligibilityVerdict {
+  const missing: Array<keyof OwnerFacts> = [];
+  const state = facts.state.trim().toUpperCase();
+  const scoped = (program.states ?? []).filter(
+    (code) => Boolean(code) && code.toUpperCase() !== "ALL",
+  );
+
+  if (scoped.length && !state) missing.push("state");
+  if (scoped.length && state && !scoped.some((code) => code.toUpperCase() === state)) {
+    return {
+      status: "blocked",
+      reason: `Limited to ${scoped.map(stateName).join(", ")}. Your business is in ${stateName(state)}.`,
+      missing: [],
+    };
+  }
+
+  for (const setAside of program.setAsides ?? []) {
+    const needed = ownerNeeds(setAside);
+    if (!needed) continue;
+    if (!facts.ownerType) {
+      missing.push("ownerType");
+      continue;
+    }
+    if (facts.ownerType !== needed) {
+      return {
+        status: "blocked",
+        reason: `This program is for ${ownerLabel(needed)} businesses only.`,
+        missing: [],
+      };
+    }
+  }
+
+  if (program.allowedEntityTypes?.length && !facts.entityType.trim()) {
+    missing.push("entityType");
+  } else if (program.allowedEntityTypes?.length) {
+    const allowed = program.allowedEntityTypes.map((value) => value.toLowerCase());
+    if (!allowed.includes(facts.entityType.trim().toLowerCase())) {
+      return {
+        status: "blocked",
+        reason: `The program accepts ${program.allowedEntityTypes.join(", ")}; your entity is ${facts.entityType}.`,
+        missing: [],
+      };
+    }
+  }
+
+  if (program.maxYearsInBusiness !== undefined) {
+    if (facts.yearsInBusiness === null) missing.push("yearsInBusiness");
+    else if (facts.yearsInBusiness > program.maxYearsInBusiness) {
+      return {
+        status: "blocked",
+        reason: `The program is for businesses ${program.maxYearsInBusiness} years old or younger.`,
+        missing: [],
+      };
+    }
+  }
+
+  if (program.maxEmployees !== undefined) {
+    if (facts.employeeCount === null) missing.push("employeeCount");
+    else if (facts.employeeCount > program.maxEmployees) {
+      return {
+        status: "blocked",
+        reason: `The program is for businesses with ${program.maxEmployees} employees or fewer.`,
+        missing: [],
+      };
+    }
+  }
+
+  if ((program.requiresUei || program.federal) && facts.hasUei === null) missing.push("hasUei");
+  if (program.requiresUei && facts.hasUei === false) {
+    return {
+      status: "blocked",
+      reason: "The program needs an active SAM.gov registration (UEI).",
+      missing: [],
+    };
+  }
+
+  if (program.requiresEin && facts.hasEin === null) missing.push("hasEin");
+  if (program.requiresEin && facts.hasEin === false) {
+    return { status: "blocked", reason: "The program needs an EIN.", missing: [] };
+  }
+
+  if (missing.length) {
+    const unique = [...new Set(missing)];
+    return {
+      status: "unknown",
+      reason: `Answer ${unique.map((key) => OWNER_FACT_LABELS[key]).join(", ")} to check this program.`,
+      missing: unique,
+    };
+  }
+
+  return { status: "eligible", reason: "No published rule you entered rules you out.", missing: [] };
+}
+
+/** What the screen can read from a saved profile row, without inventing values. */
+export function factsFromProfile(
+  profile: Record<string, unknown> | null | undefined,
+): OwnerFacts {
+  if (!profile) return EMPTY_OWNER_FACTS;
+  const number = (value: unknown): number | null => {
+    if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? value : null;
+    if (typeof value !== "string" || !value.trim()) return null;
+    const parsed = Number(value.replace(/[^0-9.]/gu, ""));
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+  const months = number(profile["months_in_business"]);
+  const demographics = Array.isArray(profile["demographics"])
+    ? (profile["demographics"] as unknown[]).map((item) => String(item).toLowerCase())
+    : [];
+  const ownerType: OwnerType = demographics.some((item) => /women|woman|female/.test(item))
+    ? "woman"
+    : demographics.some((item) => /veteran/.test(item))
+      ? "veteran"
+      : demographics.some((item) => /minority/.test(item))
+        ? "minority"
+        : "";
+  return {
+    entityType: String(profile["entity_type"] ?? ""),
+    hasEin: null,
+    yearsInBusiness: months === null ? null : Math.floor(months / 12),
+    employeeCount: number(profile["employee_count"]),
+    state: stateCodeFromLocation(String(profile["location"] ?? "")),
+    city: "",
+    ownerType,
+    hasUei: null,
+  };
+}
+
+/** The saved answers, merged over the profile facts. Saved values win. */
+export function factsFromSaved(
+  profile: Record<string, unknown> | null | undefined,
+  saved: unknown,
+): OwnerFacts {
+  const base = factsFromProfile(profile);
+  if (!saved || typeof saved !== "object") return base;
+  const input = saved as Record<string, unknown>;
+  const bool = (value: unknown) => (typeof value === "boolean" ? value : null);
+  const number = (value: unknown) => {
+    if (value === null || value === undefined || value === "") return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  };
+  const owner = String(input["ownerType"] ?? "");
+  const ownerType: OwnerType = ["woman", "veteran", "minority", "none"].includes(owner)
+    ? (owner as OwnerType)
+    : base.ownerType;
+  return {
+    entityType: String(input["entityType"] ?? "") || base.entityType,
+    hasEin: bool(input["hasEin"]) ?? base.hasEin,
+    yearsInBusiness: number(input["yearsInBusiness"]) ?? base.yearsInBusiness,
+    employeeCount: number(input["employeeCount"]) ?? base.employeeCount,
+    state: String(input["state"] ?? "").trim().toUpperCase() || base.state,
+    city: String(input["city"] ?? "").trim() || base.city,
+    ownerType,
+    hasUei: bool(input["hasUei"]) ?? base.hasUei,
+  };
+}
+
+/** The value saved on the account, unchanged shape. */
+export function savedFacts(facts: OwnerFacts): Record<string, unknown> {
+  return { ...facts };
+}
+
+export function missingFacts(facts: OwnerFacts): Array<keyof OwnerFacts> {
+  const missing: Array<keyof OwnerFacts> = [];
+  if (!facts.entityType.trim()) missing.push("entityType");
+  if (facts.hasEin === null) missing.push("hasEin");
+  if (facts.yearsInBusiness === null) missing.push("yearsInBusiness");
+  if (facts.employeeCount === null) missing.push("employeeCount");
+  if (!facts.state) missing.push("state");
+  if (!facts.city) missing.push("city");
+  if (!facts.ownerType) missing.push("ownerType");
+  if (facts.hasUei === null) missing.push("hasUei");
+  return missing;
+}

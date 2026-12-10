@@ -10,6 +10,7 @@ import {
   nextOpenTask,
   parseApplicationPlan,
   readApplicationPlan,
+  withOutcome,
   removeTask,
   saveApplicationPlan,
   toggleTask,
@@ -101,5 +102,26 @@ describe("application plan", () => {
 
     window.localStorage.setItem(applicationPlanStorageKey("broken"), "{not json");
     expect(readApplicationPlan("broken")).toEqual({ tasks: [] });
+  });
+});
+
+describe("post-submission record", () => {
+  it("keeps a result, a debrief note and the next cycle date with the application", () => {
+    const plan = withOutcome({ tasks: [] }, {
+      result: "lost",
+      note: "Funder wanted two years of books; add them next time.",
+      resubmitOn: "2027-03-01",
+    });
+    saveApplicationPlan("app-outcome", plan);
+    expect(readApplicationPlan("app-outcome").outcome).toEqual({
+      result: "lost",
+      note: "Funder wanted two years of books; add them next time.",
+      decidedOn: expect.any(String) as unknown as string,
+      resubmitOn: "2027-03-01",
+    });
+  });
+
+  it("ignores a result the app does not write", () => {
+    expect(readApplicationPlan("app-bad").outcome).toBeUndefined();
   });
 });

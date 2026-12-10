@@ -1,6 +1,7 @@
 import raw from "@/data/grant-directory.json";
 import type { UnifiedGrant } from "@/lib/grants";
 import { curatedPreviewRows, type PreviewProgram } from "@/lib/grants/preview-ranking";
+import { regionFromScope } from "@/lib/grants/preview-fit";
 
 /**
  * The one checked directory.
@@ -20,6 +21,16 @@ export type DirectoryProgram = UnifiedGrant & {
   eligibilityLine: string;
   /** Present when the award is not for one business (arts body, college, city). */
   audienceNote?: string;
+  /** The funder's own applicant types. */
+  eligibleEntityTypes?: string[];
+  /** Women-owned, veteran-owned and similar set-asides. */
+  demographicSetAsides?: string[];
+  /** True when the funder requires the owner to put money in. */
+  costSharingRequired?: boolean;
+  /** Documents the funder names, in the funder's words. */
+  prerequisites?: string[];
+  /** The page where the application is filed. */
+  directApplyUrl?: string;
 };
 
 type DirectoryFile = {
@@ -31,6 +42,8 @@ const file = raw as DirectoryFile;
 
 export const directoryUpdatedAt: string = file.updatedAt;
 export const directoryPrograms: DirectoryProgram[] = file.programs;
+/** How many checked programs the file holds, so the preview can say "21 of 113". */
+export const directoryProgramCount: number = file.programs.length;
 
 const byId = new Map(directoryPrograms.map((program) => [program.id, program]));
 
@@ -52,6 +65,12 @@ export function directoryPreviewPrograms(
       checked_on: program?.checkedOn ?? null,
       eligibility_line: program?.eligibilityLine ?? null,
       audience_note: program?.audienceNote ?? null,
+      region: regionFromScope(program?.geographicScope?.level, program?.geographicScope?.allowedStates),
+      eligible_entity_types: program?.eligibleEntityTypes ?? [],
+      set_asides: program?.demographicSetAsides ?? [],
+      match_required: program?.costSharingRequired ?? null,
+      documents: program?.prerequisites ?? [],
+      apply_url: program?.directApplyUrl ?? null,
     };
   });
 }

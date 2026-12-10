@@ -11,6 +11,7 @@ import {
   saveApplicationPlan,
   toggleTask,
   withDeadline,
+  withOutcome,
   type ApplicationPlan,
 } from "../lib/application-plan";
 import {
@@ -571,6 +572,70 @@ export const ApplicationTracker = ({
               <span className="font-mono">{selectedProposal.confirmation}</span>
             </p>
           )}
+          <section className="space-y-2 rounded border border-slate-800 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-xs font-semibold">After you hear back</h4>
+              <span className="text-[10px] text-slate-500">Your account</span>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Record the result, one debrief note and the date to resubmit. It stays with this
+              application for the next cycle.
+            </p>
+            <label className="flex flex-wrap items-center gap-2 text-xs">
+              Result
+              <select
+                aria-label="Application result"
+                value={selectedPlan.outcome?.result ?? ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  updateSelectedPlan(
+                    withOutcome(selectedPlan, {
+                      ...(value
+                        ? { result: value as "won" | "lost" | "withdrawn", decidedOn: new Date().toISOString().slice(0, 10) }
+                        : {}),
+                    }),
+                  );
+                }}
+                className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
+              >
+                <option value="">No result yet</option>
+                <option value="won">Won</option>
+                <option value="lost">Not funded</option>
+                <option value="withdrawn">Withdrawn</option>
+              </select>
+            </label>
+            <label className="block space-y-1 text-xs">
+              Debrief note
+              <textarea
+                aria-label="Debrief note"
+                rows={2}
+                maxLength={1000}
+                value={selectedPlan.outcome?.note ?? ""}
+                onChange={(event) =>
+                  updateSelectedPlan(withOutcome(selectedPlan, { note: event.target.value }))
+                }
+                placeholder="What the funder said, and what to change next time."
+                className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
+              />
+            </label>
+            <label className="flex flex-wrap items-center gap-2 text-xs">
+              Resubmit for the next cycle
+              <input
+                type="date"
+                aria-label="Resubmit date"
+                value={selectedPlan.outcome?.resubmitOn ?? ""}
+                onChange={(event) =>
+                  updateSelectedPlan(withOutcome(selectedPlan, { resubmitOn: event.target.value }))
+                }
+                className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
+              />
+            </label>
+            {selectedPlan.outcome?.resubmitOn && (
+              <p className="text-[11px] text-amber-300/90">
+                Reminder: prepare the resubmission for {formatDeadline(selectedPlan.outcome.resubmitOn)}.
+              </p>
+            )}
+          </section>
           <p className="rounded border border-slate-800 bg-slate-900 p-2 text-xs text-slate-300">
             <strong className="text-slate-100">Next step:</strong>{" "}
             {applicationNextStep(selectedProposal.status)}

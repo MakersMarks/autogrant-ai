@@ -13,7 +13,7 @@ const steps = [
   {
     icon: Search,
     title: "Discover",
-    body: "Search live federal opportunities alongside curated state, local, corporate, and foundation programs — filtered by your location, stage, and funding goal.",
+    body: "Search live federal opportunities alongside checked state, local, corporate and foundation programs — filtered by your business type and your state.",
     detail: "Federal + regional programs",
   },
   {

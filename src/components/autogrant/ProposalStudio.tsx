@@ -41,6 +41,7 @@ import {
 } from "@/lib/grants/sources/winner-research";
 import { BudgetBuilder } from "./BudgetBuilder";
 import { FunderRubricPanel } from "./FunderRubricPanel";
+import { EligibilityScreenPanel } from "./EligibilityScreenPanel";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { loadDraftFacts, saveDraftFacts } from "@/lib/drafting/proof-notes";
 import { findBracketPlaceholders } from "@/lib/drafting/submission-checklist";
@@ -1146,6 +1147,7 @@ export function ProposalStudio({
               </div>
             </section>
           )}
+          {(view === "documents" || view === "requirements") && <EligibilityScreenPanel />}
           {(view === "documents" || view === "requirements") && (
             <FunderRubricPanel
               read={parsedBOM !== null}
@@ -2004,6 +2006,22 @@ export function ProposalStudio({
                         </span>
                       )}
                     </div>
+                    {(() => {
+                      const weak = [...audit.funderRubric.criteria]
+                        .filter((criterion) => criterion.score < 60)
+                        .sort((a, b) => a.score - b.score)
+                        .slice(0, 3);
+                      if (!weak.length) return null;
+                      return (
+                        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                          <span className="font-semibold">Weak criteria: </span>
+                          {weak
+                            .map((criterion) => `${criterion.criterion} (${criterion.score}/100)`)
+                            .join(", ")}
+                          . These lose the most points.
+                        </p>
+                      );
+                    })()}
                     <ul className="space-y-2">
                       {audit.funderRubric.criteria.map((criterion) => (
                         <li key={criterion.criterion} className="space-y-1">

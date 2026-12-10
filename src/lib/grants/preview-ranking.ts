@@ -20,6 +20,15 @@ export type PreviewScopeFields = {
   scope_stated?: boolean;
 };
 
+/** Where a program can be used. Never guess "nationwide" from a missing field. */
+export type PreviewRegion = {
+  scope: "nationwide" | "state" | "states" | "unstated";
+  states: string[];
+};
+
+/** How the money reaches the winner, only when the record says so. */
+export type FundingForm = "cash" | "reimbursement" | "unstated";
+
 export type PreviewProgram = PreviewScopeFields & {
   id: string;
   title: string;
@@ -41,6 +50,20 @@ export type PreviewProgram = PreviewScopeFields & {
   eligibility_line?: string | null;
   /** Short sentence when the award is not for a single business. */
   audience_note?: string | null;
+  /** Who may apply, in the funder's own categories. */
+  eligible_entity_types?: readonly string[];
+  /** Women-owned, veteran-owned and similar set-asides. */
+  set_asides?: readonly string[];
+  /** True when the funder requires the owner to put money in. */
+  match_required?: boolean | null;
+  /** Cash, reimbursement, or not stated. */
+  funding_form?: FundingForm;
+  /** Documents the funder names, in the funder's words. */
+  documents?: readonly string[];
+  /** The page where the application is filed, when the record has one. */
+  apply_url?: string | null;
+  /** Where the work must happen, with the states that are allowed. */
+  region?: PreviewRegion;
 };
 
 function scopedStates(states: readonly string[] | null): readonly string[] {

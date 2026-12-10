@@ -4,6 +4,12 @@ import { federalOpportunityDetail } from "./grants.functions";
 import { parseGrantsGovSearchResponse } from "./search-response";
 import { isNonDilutiveListing } from "@/lib/grants/feed-policy";
 import type { PreviewProgram } from "@/lib/grants/preview-ranking";
+import {
+  localToday,
+  regionFromText,
+  setAsidesFromText,
+} from "@/lib/grants/preview-fit";
+import type { PreviewRegion } from "@/lib/grants/preview-ranking";
 
 /**
  * Live federal opportunities for the public directory.
@@ -29,14 +35,26 @@ function isoDate(value: string): string | null {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-function whoApplies(types: string[]): string {
-  const named = [...new Set(types.map((type) => type.trim()).filter(Boolean))];
-  if (!named.length) return "Applicant types are on the Grants.gov listing; read it before you apply.";
-  // Put the applicant types a founder cares about first: a listing that allows
-  // small businesses was showing three government types and nothing else.
-  const business = named.filter((type) => /small business|for.?profit organization/i.test(type));
-  const rest = named.filter((type) => !business.includes(type));
-  return `Who applies: ${[...business, ...rest].slice(0, 4).join(", ")}.`;
+/**
+ * One plain sentence about who may apply. The federal text "Others (see text
+ * field entitled ...)" is not a sentence a founder can use, so it becomes the
+ * honest line and a link instead.
+ */
+function eligibilitySentence(types: string[], notes: string): string {
+  const named = [...new Set(types.map((type) => type.trim()).filter(Boolean))].filter(
+    (type) => !/^others?\b/i.test(type),
+  );
+  const business = named.some((type) => /small business|for.?profit|commercial/i.test(type));
+  const other = named.find((type) => /nonprofit|non-profit/i.test(type));
+  if (!named.length) return "Eligibility unclear — read the funder page";
+  if (business && other) return "Open to for-profit small businesses and nonprofits.";
+  if (business) return "Open to for-profit small businesses.";
+  if (/others?\s*\(see text field/i.test(notes)) return "Eligibility unclear — read the funder page";
+  return `Open to ${named.slice(0, 2).join(" and ").toLowerCase()}.`;
+}
+
+function federalRegion(title: string, description: string, notes: string): PreviewRegion {
+  return regionFromText(`${title} ${description} ${notes}`);
 }
 
 async function loadFederalRows(): Promise<PreviewProgram[]> {
@@ -101,6 +119,9 @@ async function loadFederalRows(): Promise<PreviewProgram[]> {
     );
     if (!appliesToBusiness) continue;
     const close = isoDate(String(hit["closeDate"] ?? ""));
+    const description = detail?.description ?? "";
+    const notes = detail?.eligibilityNotes ?? "";
+    const region = federalRegion(title, description, notes);
     rows.push({
       id: `federal-${id}`,
       title,
@@ -109,18 +130,25 @@ async function loadFederalRows(): Promise<PreviewProgram[]> {
       amount_max: detail?.awardCeiling ?? null,
       close_date: close,
       is_rolling: false,
-      states: ["ALL"],
-      summary_text: detail?.description ?? "",
+      states: region.scope === "nationwide" ? ["ALL"] : region.states,
+      summary_text: description,
       deadline_text: detail?.responseDate ?? null,
-      scope_stated: true,
+      scope_stated: region.scope !== "unstated",
       origin: "federal",
       keywords: [],
       source_url: grantUrl(id),
-      checked_on: new Date().toISOString().slice(0, 10),
-      eligibility_line: whoApplies(detail?.eligibility ?? []),
+      checked_on: localToday(),
+      eligibility_line: eligibilitySentence(detail?.eligibility ?? [], notes),
       audience_note: /\bSBIR\b|\bSTTR\b|research|clinical trial/i.test(title)
         ? "Research and development program. A shop or salon usually cannot use this."
         : null,
+      region,
+      eligible_entity_types: detail?.eligibility ?? [],
+      set_asides: setAsidesFromText(`${notes} ${description}`),
+      match_required: detail?.costSharing ?? null,
+      funding_form: /\breimburs/iu.test(`${description} ${notes}`) ? "reimbursement" : "unstated",
+      documents: [],
+      apply_url: detail?.assistUrl ?? null,
     });
   }
   return rows;

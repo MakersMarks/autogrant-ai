@@ -1,0 +1,160 @@
+import { describe, expect, it } from "vitest";
+
+import type { PreviewProgram } from "@/lib/grants/preview-ranking";
+import { directoryPreviewPrograms } from "@/lib/grants/directory";
+import {
+  applicantAllowsForProfit,
+  applyFilters,
+  businessFor,
+  checkedLabel,
+  classify,
+  closeLabel,
+  eligibilityLine,
+  regionFromText,
+  regionFromScope,
+  regionLabel,
+  restrictionLine,
+  tradeFits,
+  type PreviewFilters,
+} from "@/lib/grants/preview-fit";
+
+const row = (over: Partial<PreviewProgram> = {}): PreviewProgram => ({
+  id: "test",
+  title: "Small business equipment grant",
+  funder_name: "Test funder",
+  funder: "Test funder",
+  amount_max: 5000,
+  close_date: "2027-05-01",
+  is_rolling: false,
+  states: ["ALL"],
+  summary_text: "For small businesses.",
+  deadline_text: null,
+  origin: "curated",
+  eligibility_line: "Open to for-profit small businesses.",
+  eligible_entity_types: ["for_profit"],
+  region: { scope: "nationwide", states: [] },
+  match_required: false,
+  ...over,
+});
+
+const filters = (over: Partial<PreviewFilters> = {}): PreviewFilters => ({
+  business: businessFor("salon"),
+  state: "all",
+  owner: "any",
+  matchRequired: "any",
+  closesThisMonth: false,
+  fundingForm: "any",
+  sort: "closing",
+  today: "2026-12-10",
+  ...over,
+});
+
+describe("region", () => {
+  it("reads a place-limited federal description as that state, never national", () => {
+    expect(regionFromText("Proposed projects must be conducted in Alaska.")).toEqual({
+      scope: "state",
+      states: ["AK"],
+    });
+    expect(regionFromScope(undefined, undefined)).toEqual({ scope: "unstated", states: [] });
+    expect(regionLabel(row({ region: { scope: "state", states: ["AK"] } }))).toBe("AK only");
+    expect(regionLabel(row({ region: { scope: "unstated", states: [] } }))).toBe(
+      "Scope not stated",
+    );
+  });
+
+  it("treats explicit nationwide wording as nationwide", () => {
+    expect(regionFromText("Open to businesses nationwide.").scope).toBe("nationwide");
+  });
+});
+
+describe("the two match tests", () => {
+  it("requires a for-profit applicant type", () => {
+    expect(applicantAllowsForProfit(row())).toBe(true);
+    expect(
+      applicantAllowsForProfit(row({ eligible_entity_types: ["Others (see text field)"], eligibility_line: "Others (see text field)" })),
+    ).toBe(false);
+  });
+
+  it("excludes a trade a salon cannot use", () => {
+    expect(tradeFits(row({ title: "Alaska marine education mini-grant" }), businessFor("salon"))).toBe(false);
+    expect(tradeFits(row({ title: "SBIR matching grant" }), businessFor("salon"))).toBe(false);
+    expect(tradeFits(row({ title: "Salon equipment grant" }), businessFor("salon"))).toBe(true);
+  });
+
+  it("never puts an Alaskan marine program in an Iowa salon's match list", () => {
+    const alaska = row({
+      id: "federal-362034",
+      title: "2026 Alaska Marine Education and Training Mini-Grant Program",
+      states: ["AK"],
+      region: { scope: "state", states: ["AK"] },
+      summary_text: "Projects must be conducted in Alaska.",
+    });
+    expect(classify(alaska, filters({ state: "IA" }))).toBe("no");
+    expect(classify(alaska, filters({ state: "AK" }))).toBe("no");
+  });
+
+  it("separates an owner-restricted program instead of calling it a match", () => {
+    const women = row({
+      title: "Amber Grant for Women",
+      set_asides: ["women_owned"],
+      match_required: false,
+    });
+    expect(restrictionLine(women)).toBe("Women-owned businesses only.");
+    expect(classify(women, filters())).toBe("hard");
+    expect(classify(women, filters({ owner: "woman" }))).toBe("match");
+  });
+});
+
+describe("plain words and dates", () => {
+  it("replaces the raw federal eligibility string", () => {
+    expect(
+      eligibilityLine(
+        row({
+          eligibility_line:
+            'Others (see text field entitled "Additional Information on Eligibility" for clarification)',
+        }),
+      ),
+    ).toBe("Eligibility unclear — read the funder page");
+  });
+
+  it("shows a real date, and a day count only inside ninety days", () => {
+    expect(closeLabel("2028-05-01", "2026-12-10")).toBe("Closes May 1, 2028");
+    expect(closeLabel("2026-12-21", "2026-12-10")).toBe("Closes Dec 21, 2026 · in 11 days");
+    expect(closeLabel("2026-12-10", "2026-12-10")).toBe("Closes today · Dec 10, 2026");
+    expect(closeLabel(null, "2026-12-10")).toBe("Deadline not stated");
+  });
+
+  it("reads a checked date as a calendar date in the reader's own day", () => {
+    expect(checkedLabel("2026-12-09")).toBe("Checked Dec 9, 2026");
+    expect(checkedLabel("2026-12-09")).not.toContain("Dec 8");
+  });
+});
+
+describe("the real directory", () => {
+  const rows = directoryPreviewPrograms("2026-12-10");
+
+  it("gives a salon and a daycare different lists", () => {
+    const salon = applyFilters(rows, filters({ state: "IA", business: businessFor("salon") }));
+    const daycare = applyFilters(rows, filters({ state: "IA", business: businessFor("childcare") }));
+    const salonIds = salon.matches.map((item) => item.id).sort().join(",");
+    const daycareIds = daycare.matches.map((item) => item.id).sort().join(",");
+    expect(salonIds).not.toBe(daycareIds);
+  });
+
+  it("keeps an Iowa salon's matches to Iowa or nationwide programs", () => {
+    const result = applyFilters(rows, filters({ state: "IA" }));
+    for (const item of result.matches) {
+      const region = item.region;
+      if (region && region.scope !== "nationwide") {
+        expect(region.states).toContain("IA");
+      }
+      expect(item.title).not.toMatch(/marine|SBIR|STTR/iu);
+    }
+  });
+
+  it("states the women-only rule on the Amber Grant", () => {
+    const amber = rows.find((item) => /amber grant/i.test(item.title));
+    expect(amber).toBeTruthy();
+    expect(restrictionLine(amber!)).toContain("Women-owned");
+  });
+});

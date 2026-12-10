@@ -14,6 +14,7 @@ import {
   type FoundPrice,
 } from "@/lib/prices/price.functions";
 import type { VaultDocument } from "@/lib/vault";
+import { unallowableCostFindings, unallowableSummary, type UnallowableFinding } from "@/lib/budget/unallowable";
 import {
   buildBudgetJustification,
   calculateBudget,
@@ -994,6 +995,34 @@ export function BudgetBuilder({
           documented estimate as your source.
         </p>
       )}
+      {(() => {
+        const lines = [
+          ...equipment
+            .map((line) => ({
+              label: `${line.vendor} ${line.purpose}`.trim(),
+              amount: (Number(line.quantity) || 0) * (Number(line.unitCost) || 0),
+            }))
+            .filter((line) => line.label),
+          ...institutional
+            .map((line) => ({ label: `${line.category} ${line.basis}`.trim(), amount: Number(line.amount) || 0 }))
+            .filter((line) => line.label),
+        ];
+        const findings = unallowableCostFindings(lines);
+        if (!findings.length) return null;
+        return (
+          <section role="alert" className="bg-amber-950 border border-amber-600 rounded-xl p-4 space-y-2 text-amber-100">
+            <h5 className="font-semibold text-sm">Costs to check before you submit</h5>
+            <p className="text-xs">{unallowableSummary(findings)}</p>
+            <ul className="space-y-1">
+              {findings.map((finding: UnallowableFinding) => (
+                <li key={`${finding.rule}:${finding.label}`} className="text-xs">
+                  <span className="font-semibold">{finding.rule}:</span> {finding.label} — {finding.detail}
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
       {!termsComplete || !costsComplete ? null : calculation && !calculation.valid ? (
         <section
           role="alert"

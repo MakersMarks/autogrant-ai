@@ -1,7 +1,27 @@
 import { daysUntil, isIsoDate } from "@/lib/grants/deadlines";
 
 export type ApplicationTask = { id: string; label: string; done: boolean };
-export type ApplicationPlan = { deadline?: string; tasks: ApplicationTask[] };
+
+export type ApplicationResult = "won" | "lost" | "withdrawn";
+
+/** What happened after filing, and when the next round opens. */
+export type ApplicationOutcome = {
+  result?: ApplicationResult;
+  /** The owner's own debrief note: what the funder said, what to change next time. */
+  note?: string;
+  /** The day the result was recorded. */
+  decidedOn?: string;
+  /** The next cycle date to resubmit for, when the funder names one. */
+  resubmitOn?: string;
+};
+
+export type ApplicationPlan = {
+  deadline?: string;
+  tasks: ApplicationTask[];
+  outcome?: ApplicationOutcome;
+};
+
+const RESULTS: readonly ApplicationResult[] = ["won", "lost", "withdrawn"];
 
 const STORAGE_PREFIX = "autogrant.applicationPlan.v1";
 const MAX_TASK_ID = 120;
@@ -44,7 +64,46 @@ export function parseApplicationPlan(value: unknown): ApplicationPlan {
   const deadlineValue = record["deadline"];
   const deadline =
     typeof deadlineValue === "string" && isIsoDate(deadlineValue) ? deadlineValue : undefined;
-  return { ...(deadline ? { deadline } : {}), tasks };
+  const outcome = parseOutcome(record["outcome"]);
+  return {
+    ...(deadline ? { deadline } : {}),
+    tasks,
+    ...(outcome ? { outcome } : {}),
+  };
+}
+
+/** Only the fields this app writes survive; a note is capped so the row stays small. */
+export function parseOutcome(value: unknown): ApplicationOutcome | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const record = value as Record<string, unknown>;
+  const result = RESULTS.includes(record["result"] as ApplicationResult)
+    ? (record["result"] as ApplicationResult)
+    : undefined;
+  const note =
+    typeof record["note"] === "string" && record["note"].trim()
+      ? record["note"].trim().slice(0, 1000)
+      : undefined;
+  const decidedOn =
+    typeof record["decidedOn"] === "string" && isIsoDate(record["decidedOn"])
+      ? record["decidedOn"]
+      : undefined;
+  const resubmitOn =
+    typeof record["resubmitOn"] === "string" && isIsoDate(record["resubmitOn"])
+      ? record["resubmitOn"]
+      : undefined;
+  if (!result && !note && !resubmitOn) return undefined;
+  return {
+    ...(result ? { result } : {}),
+    ...(note ? { note } : {}),
+    ...(decidedOn ? { decidedOn } : {}),
+    ...(resubmitOn ? { resubmitOn } : {}),
+  };
+}
+
+/** Save a result, a debrief note or the next cycle date without touching tasks. */
+export function withOutcome(plan: ApplicationPlan, patch: ApplicationOutcome): ApplicationPlan {
+  const merged = parseOutcome({ ...plan.outcome, ...patch });
+  return { ...plan, ...(merged ? { outcome: merged } : {}) };
 }
 
 /** True when a plan carries a deadline or at least one task. */
@@ -81,6 +140,7 @@ export function saveApplicationPlan(applicationId: string, plan: ApplicationPlan
       JSON.stringify({
         ...(plan.deadline ? { deadline: plan.deadline } : {}),
         tasks: plan.tasks.slice(0, MAX_APPLICATION_TASKS),
+        ...(plan.outcome ? { outcome: parseOutcome(plan.outcome) } : {}),
       }),
     );
     window.dispatchEvent(new Event(APPLICATION_PLANS_CHANGED_EVENT));

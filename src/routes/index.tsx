@@ -87,6 +87,7 @@ import { NonDilutiveFundingPanel } from "@/components/autogrant/NonDilutiveFundi
 import { DeadlineStrip } from "@/components/autogrant/DeadlineStrip";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
 import { grantFromPool } from "@/lib/grants/draft-grant";
+import { screenEligibility, factsFromSaved } from "@/lib/grants/eligibility-screen";
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
 import { composeLocation, parseLocation, type LiveGrant } from "@/lib/grants-gov/rules";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
@@ -1205,6 +1206,19 @@ function IndexComponent() {
         "Complete the mission-critical profile fields before opening the proposal studio.",
       );
       return;
+    }
+    // A federal notice needs an active SAM.gov registration. When the owner has
+    // told us there is no UEI, say so now instead of after a draft is written.
+    const savedEligibility = userSession.user.user_metadata?.["grant_eligibility"];
+    if (/federal/iu.test(grant.tier ?? "")) {
+      const verdict = screenEligibility(
+        factsFromSaved({ entity_type: intake!.entity_type, location: intake!.location }, savedEligibility),
+        { title: grant.title, federal: true, requiresUei: true },
+      );
+      if (verdict.status === "blocked") {
+        setStatusMessage(`${grant.title}: ${verdict.reason}`);
+        return;
+      }
     }
     setDrafting(true);
     try {

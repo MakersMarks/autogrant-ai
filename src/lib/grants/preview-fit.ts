@@ -1,0 +1,365 @@
+import type { FundingForm, PreviewProgram, PreviewRegion } from "@/lib/grants/preview-ranking";
+
+/**
+ * Whether a real program fits a real business.
+ *
+ * Two tests must both pass before a card is offered as a match: the program's
+ * applicant types include a for-profit small business, and the program's trade
+ * is not one this business cannot use. A program that passes those but is
+ * fenced to another state, or reserved for an owner type the visitor did not
+ * pick, is not shown as a match either.
+ */
+export type PreviewBusiness = {
+  key: string;
+  label: string;
+  /** Words that describe this trade in a funder's text. */
+  words: string[];
+  /** Topics this business cannot use; a program about them is not a match. */
+  excluded: RegExp | null;
+};
+
+export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
+  {
+    key: "salon",
+    label: "Salon, barber or spa",
+    words: ["salon", "beauty", "barber", "cosmetolog", "stylist", "spa", "personal care"],
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bmanufactur|\bagricultur|\bfarm(?:er|ing)?\b|\bfood\b|\bexport\b|\bconstruction\b|\bchild ?care\b|\bdaycare\b|\bpreschool\b|\bhealth ?care\b|\bmedical\b|\bmining\b|\benergy\b|\btransit\b/iu,
+  },
+  {
+    key: "bakery",
+    label: "Bakery or cafe",
+    words: ["bakery", "baker", "cafe", "coffee", "pastry", "restaurant", "food"],
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bmanufactur|\bchild ?care\b|\bdaycare\b|\bconstruction\b|\bmining\b|\bexport\b/iu,
+  },
+  {
+    key: "restaurant",
+    label: "Restaurant or food truck",
+    words: ["restaurant", "food truck", "catering", "kitchen", "food", "hospitality"],
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bmanufactur|\bchild ?care\b|\bdaycare\b|\bconstruction\b|\bmining\b|\bexport\b/iu,
+  },
+  {
+    key: "auto",
+    label: "Auto repair or detailing",
+    words: ["auto", "automotive", "repair shop", "mechanic", "car wash", "detailing", "tire"],
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bmanufactur|\bagricultur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b|\bexport\b/iu,
+  },
+  {
+    key: "childcare",
+    label: "Daycare or preschool",
+    words: ["child care", "childcare", "daycare", "preschool", "early childhood", "education"],
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bmanufactur|\bconstruction\b|\bmining\b|\bexport\b/iu,
+  },
+  {
+    key: "landscaping",
+    label: "Landscaping or lawn care",
+    words: ["landscap", "lawn", "garden", "nursery", "tree service", "outdoor"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bmining\b|\bexport\b/iu,
+  },
+  {
+    key: "retail",
+    label: "Retail shop",
+    words: ["retail", "storefront", "shop", "boutique", "merchant"],
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bmanufactur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b|\bmining\b|\bexport\b/iu,
+  },
+  {
+    key: "construction",
+    label: "Construction or trades",
+    words: ["construction", "contractor", "trades", "plumbing", "electrical", "hvac"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bexport\b/iu,
+  },
+  {
+    key: "any",
+    label: "Another small business",
+    words: ["small business", "business"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b/iu,
+  },
+];
+
+export function businessFor(key: string): PreviewBusiness {
+  return PREVIEW_BUSINESSES.find((type) => type.key === key) ?? PREVIEW_BUSINESSES[0]!;
+}
+
+/** Text the trade test reads: title, summary, funder, keywords. */
+function tradeText(row: PreviewProgram): string {
+  return `${row.title} ${row.summary_text ?? ""} ${row.funder_name ?? ""} ${row.funder ?? ""} ${(
+    row.keywords ?? []
+  ).join(" ")}`;
+}
+
+/** Test one: the funder's applicant list includes a for-profit business. */
+export function applicantAllowsForProfit(row: PreviewProgram): boolean {
+  const types = row.eligible_entity_types ?? [];
+  if (types.length) {
+    return types.some((type) => /for.?profit|small business|commercial|business/i.test(type));
+  }
+  // Older records carry only the plain line, so read that.
+  return /for.?profit|small business|business/i.test(row.eligibility_line ?? "");
+}
+
+/** Test two: this business's trade is not excluded by the program's topic. */
+export function tradeFits(row: PreviewProgram, business: PreviewBusiness): boolean {
+  if (!business.excluded) return true;
+  return !business.excluded.test(tradeText(row));
+}
+
+const OWNER_LABELS: Record<string, string> = {
+  women_owned: "Women-owned businesses only",
+  woman_owned: "Women-owned businesses only",
+  women: "Women-owned businesses only",
+  veteran_owned: "Veteran-owned businesses only",
+  veteran: "Veteran-owned businesses only",
+  minority_owned: "Minority-owned businesses only",
+  minority: "Minority-owned businesses only",
+  student: "Students only",
+  youth: "Young founders only",
+};
+
+/** One plain sentence for a set-aside, or null when there is none. */
+export function restrictionLine(row: PreviewProgram): string | null {
+  const labels = [...new Set(
+    (row.set_asides ?? []).map((value) => OWNER_LABELS[value.toLowerCase()] ?? null).filter(Boolean),
+  )] as string[];
+  return labels.length ? `${labels.join("; ")}.` : null;
+}
+
+export type OwnerType = "any" | "woman" | "veteran" | "minority";
+
+export function ownerFits(row: PreviewProgram, owner: OwnerType): boolean {
+  const restriction = restrictionLine(row);
+  if (!restriction) return true;
+  // A restricted prize is not a match for someone who has not said they fit it.
+  if (owner === "any") return false;
+  return new RegExp(owner === "woman" ? "women-owned" : `${owner}-owned`, "iu").test(restriction);
+}
+
+/** Turn a directory scope object into a region. A missing scope is not national. */
+export function regionFromScope(
+  level: string | undefined,
+  states: readonly string[] | undefined,
+): PreviewRegion {
+  const codes = (states ?? []).filter((code) => code && code.toUpperCase() !== "ALL");
+  if (!level) return { scope: "unstated", states: [] };
+  if (level === "national") return { scope: "nationwide", states: [] };
+  if (codes.length > 1) return { scope: "states", states: codes };
+  if (codes.length === 1) return { scope: "state", states: codes };
+  return { scope: "unstated", states: [] };
+}
+
+/** Set-asides a funder names in its own eligibility text. */
+export function setAsidesFromText(text: string): string[] {
+  const found = new Set<string>();
+  if (/\bwomen[- ]owned\b|\bwoman[- ]owned\b|\bwomen entrepreneurs?\b/iu.test(text)) found.add("women_owned");
+  if (/\bveteran[- ]owned\b|\bservice-disabled veteran/iu.test(text)) found.add("veteran_owned");
+  if (/\bminority[- ]owned\b|\bsocially and economically disadvantaged\b/iu.test(text)) found.add("minority_owned");
+  return [...found];
+}
+
+export function regionFor(row: PreviewProgram): PreviewRegion {
+  if (row.region) return row.region;
+  const scoped = (row.states ?? []).filter((code) => code && code.toUpperCase() !== "ALL");
+  if (scoped.length > 1) return { scope: "states", states: scoped };
+  if (scoped.length === 1) return { scope: "state", states: scoped };
+  return { scope: row.scope_stated === false ? "unstated" : "nationwide", states: [] };
+}
+
+const STATE_NAMES: Record<string, string> = {
+  alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA", colorado: "CO",
+  connecticut: "CT", delaware: "DE", florida: "FL", georgia: "GA", hawaii: "HI", idaho: "ID",
+  illinois: "IL", indiana: "IN", iowa: "IA", kansas: "KS", kentucky: "KY", louisiana: "LA",
+  maine: "ME", maryland: "MD", massachusetts: "MA", michigan: "MI", minnesota: "MN",
+  mississippi: "MS", missouri: "MO", montana: "MT", nebraska: "NE", nevada: "NV",
+  "new hampshire": "NH", "new jersey": "NJ", "new mexico": "NM", "new york": "NY",
+  "north carolina": "NC", "north dakota": "ND", ohio: "OH", oklahoma: "OK", oregon: "OR",
+  pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD",
+  tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT", virginia: "VA", washington: "WA",
+  "west virginia": "WV", wisconsin: "WI", wyoming: "WY",
+};
+
+/**
+ * Where the work must happen, taken from the program's own words. A single named
+ * state is a state program; a sentence that names many states is multi-state;
+ * explicit nationwide wording is nationwide. Anything else is "unstated", which
+ * is never presented as national.
+ */
+export function regionFromText(text: string): PreviewRegion {
+  if (/\bnationwide\b|\bnation-wide\b|\ball (?:50 )?states\b|\banywhere in the (?:us|u\.s\.|united states)\b/iu.test(text)) {
+    return { scope: "nationwide", states: [] };
+  }
+  const found = new Set<string>();
+  for (const [name, code] of Object.entries(STATE_NAMES)) {
+    if (new RegExp(`\\b${name.replace(" ", "\\s+")}\\b`, "iu").test(text)) found.add(code);
+  }
+  if (found.size === 1) return { scope: "state", states: [...found] };
+  if (found.size > 1) return { scope: "states", states: [...found] };
+  return { scope: "unstated", states: [] };
+}
+
+export function regionLabel(row: PreviewProgram): string {
+  const region = regionFor(row);
+  if (region.scope === "nationwide") return "Nationwide";
+  if (region.scope === "unstated") return "Scope not stated";
+  return `${region.states.join(", ")} only`;
+}
+
+export function regionFits(row: PreviewProgram, state: string): boolean {
+  const chosen = state.trim().toUpperCase();
+  if (!chosen || chosen === "ALL") return true;
+  const region = regionFor(row);
+  if (region.scope === "nationwide") return true;
+  if (region.scope === "unstated") return false;
+  return region.states.includes(chosen);
+}
+
+/** The date rule: dates are read as calendar dates, in the reader's own zone. */
+export function localToday(now = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function localDate(iso: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(iso);
+  if (!match) return null;
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0);
+}
+
+/** "Checked Dec 9, 2026" — always read as the reader's own date. */
+export function checkedLabel(iso: string | null | undefined): string {
+  if (!iso) return "Checked date not stated";
+  const date = localDate(iso);
+  if (!date) return "Checked date not stated";
+  return `Checked ${date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+}
+
+export function daysLeft(iso: string | null | undefined, today = localToday()): number | null {
+  const date = iso ? localDate(iso) : null;
+  const now = localDate(today);
+  if (!date || !now) return null;
+  return Math.round((date.getTime() - now.getTime()) / 86_400_000);
+}
+
+/** "Closes May 1, 2028", with a day count only inside ninety days. */
+export function closeLabel(
+  iso: string | null | undefined,
+  today = localToday(),
+  rolling = false,
+): string {
+  if (!iso) return rolling ? "Rolling applications — check the next cycle" : "Deadline not stated";
+  const date = localDate(iso);
+  if (!date) return "Deadline not stated";
+  const left = daysLeft(iso, today);
+  const written = date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  if (left === null) return `Closes ${written}`;
+  if (left < 0) return "Closed — check the next cycle";
+  if (left === 0) return `Closes today · ${written}`;
+  if (left <= 90) return `Closes ${written} · in ${left} day${left === 1 ? "" : "s"}`;
+  return `Closes ${written}`;
+}
+
+/** Cash only when the record says cash; reimbursement only when it says so. */
+export function fundingFormFor(row: PreviewProgram): FundingForm {
+  if (row.funding_form && row.funding_form !== "unstated") return row.funding_form;
+  const text = `${row.title} ${row.summary_text ?? ""} ${(row.documents ?? []).join(" ")}`;
+  if (/\breimburs/iu.test(text)) return "reimbursement";
+  if (/\bupfront\b|\bpaid in advance\b|\badvance payment\b/iu.test(text)) return "cash";
+  return "unstated";
+}
+
+export function fundingFormLabel(row: PreviewProgram): string {
+  const form = fundingFormFor(row);
+  if (form === "reimbursement") return "Reimbursement after you spend";
+  if (form === "cash") return "Cash, paid to you";
+  return "Cash or reimbursement: not stated";
+}
+
+export function matchLabel(row: PreviewProgram): string {
+  if (row.match_required === true) return "Match required — you must put in money too";
+  if (row.match_required === false) return "No match required";
+  return "Match: not stated";
+}
+
+export function eligibilityLine(row: PreviewProgram): string {
+  const raw = (row.eligibility_line ?? "").trim();
+  if (!raw || /others?\s*\(see text field/i.test(raw)) {
+    return "Eligibility unclear — read the funder page";
+  }
+  const sentence = raw.split(/(?<=\.)\s/u)[0] ?? raw;
+  return sentence.length > 180 ? `${sentence.slice(0, 177)}…` : sentence;
+}
+
+export function documentsFor(row: PreviewProgram): string[] {
+  return [...new Set((row.documents ?? []).map((item) => item.trim()).filter(Boolean))];
+}
+
+export type MatchSection = "match" | "hard" | "no";
+
+export type PreviewFilters = {
+  business: PreviewBusiness;
+  state: string;
+  owner: OwnerType;
+  matchRequired: "any" | "required" | "none";
+  closesThisMonth: boolean;
+  fundingForm: "any" | "cash" | "reimbursement";
+  sort: "closing" | "amount";
+  today?: string;
+};
+
+/** Why a program is a match, hard to win, or not for this visitor at all. */
+export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSection {
+  if (!applicantAllowsForProfit(row)) return "no";
+  if (!tradeFits(row, filters.business)) return "no";
+  const region = regionFor(row);
+  if (region.scope === "unstated") return "hard";
+  if (!regionFits(row, filters.state)) return "no";
+  if (!ownerFits(row, filters.owner)) return "hard";
+  const form = fundingFormFor(row);
+  if (filters.fundingForm === "reimbursement" && form !== "reimbursement") return "no";
+  if (filters.fundingForm === "cash" && form !== "cash") return "no";
+  if (filters.matchRequired === "required" && row.match_required !== true) return "no";
+  if (filters.matchRequired === "none" && row.match_required === true) return "no";
+  if (filters.closesThisMonth) {
+    if (!row.close_date) return "no";
+    if (row.close_date.slice(0, 7) !== (filters.today ?? localToday()).slice(0, 7)) return "no";
+  }
+  return "match";
+}
+
+export function applyFilters<T extends PreviewProgram>(
+  rows: readonly T[],
+  filters: PreviewFilters,
+): { matches: T[]; hard: T[]; total: number } {
+  const matches: T[] = [];
+  const hard: T[] = [];
+  for (const row of rows) {
+    const section = classify(row, filters);
+    if (section === "match") matches.push(row);
+    else if (section === "hard") hard.push(row);
+  }
+  const byAmount = (a: PreviewProgram, b: PreviewProgram) =>
+    (b.amount_max ?? 0) - (a.amount_max ?? 0);
+  const byClosing = (a: PreviewProgram, b: PreviewProgram) =>
+    String(a.close_date ?? "9999").localeCompare(String(b.close_date ?? "9999"));
+  const sort = filters.sort === "amount" ? byAmount : byClosing;
+  matches.sort(sort);
+  hard.sort(sort);
+  return { matches, hard, total: rows.length };
+}
+
+/** States with at least one checked, state-fenced program. */
+export function verifiedStates(rows: readonly PreviewProgram[]): Set<string> {
+  const codes = new Set<string>();
+  for (const row of rows) {
+    const region = regionFor(row);
+    if (region.scope === "state" || region.scope === "states") {
+      for (const code of region.states) codes.add(code);
+    }
+  }
+  return codes;
+}

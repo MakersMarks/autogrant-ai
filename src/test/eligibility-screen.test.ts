@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  EMPTY_OWNER_FACTS,
+  factsFromProfile,
+  factsFromSaved,
+  missingFacts,
+  screenEligibility,
+  stateCodeFromLocation,
+  type OwnerFacts,
+} from "@/lib/grants/eligibility-screen";
+
+const facts = (over: Partial<OwnerFacts> = {}): OwnerFacts => ({
+  entityType: "LLC",
+  hasEin: true,
+  yearsInBusiness: 4,
+  employeeCount: 3,
+  state: "IA",
+  city: "Des Moines",
+  ownerType: "none",
+  hasUei: true,
+  ...over,
+});
+
+describe("eligibility screen", () => {
+  it("reads the state code from a saved location", () => {
+    expect(stateCodeFromLocation("Des Moines, IA 50309")).toBe("IA");
+    expect(stateCodeFromLocation("Austin, TX")).toBe("TX");
+    expect(stateCodeFromLocation("Toronto, ON")).toBe("ON");
+    expect(stateCodeFromLocation("")).toBe("");
+  });
+
+  it("blocks a program limited to another state, with the state named", () => {
+    const verdict = screenEligibility(facts(), { title: "Alaska marine", states: ["AK"] });
+    expect(verdict.status).toBe("blocked");
+    expect(verdict.reason).toContain("Alaska");
+    expect(verdict.reason).toContain("Iowa");
+  });
+
+  it("blocks a women-only program for a business that is not woman-owned", () => {
+    const verdict = screenEligibility(facts({ ownerType: "none" }), {
+      title: "Amber Grant for Women",
+      setAsides: ["WOSB"],
+    });
+    expect(verdict.status).toBe("blocked");
+    expect(verdict.reason).toContain("woman-owned");
+  });
+
+  it("allows a women-only program when the owner says she is woman-owned", () => {
+    expect(
+      screenEligibility(facts({ ownerType: "woman" }), {
+        title: "Amber Grant for Women",
+        setAsides: ["WOSB"],
+      }).status,
+    ).toBe("eligible");
+  });
+
+  it("blocks a veteran program for a business with no veteran owner", () => {
+    expect(
+      screenEligibility(facts({ ownerType: "woman" }), {
+        title: "Veteran fund",
+        setAsides: ["Veteran"],
+      }).status,
+    ).toBe("blocked");
+  });
+
+  it("asks for the owner type instead of guessing when it is unknown", () => {
+    const verdict = screenEligibility(facts({ ownerType: "" }), {
+      title: "Women's prize",
+      setAsides: ["WOSB"],
+    });
+    expect(verdict.status).toBe("unknown");
+    expect(verdict.missing).toContain("ownerType");
+  });
+
+  it("asks for the UEI for a federal notice and blocks when there is none", () => {
+    expect(screenEligibility(facts({ hasUei: null }), { title: "Federal", federal: true }).missing).toContain(
+      "hasUei",
+    );
+    const blocked = screenEligibility(facts({ hasUei: false }), {
+      title: "Federal",
+      federal: true,
+      requiresUei: true,
+    });
+    expect(blocked.status).toBe("blocked");
+    expect(blocked.reason).toContain("SAM.gov");
+  });
+
+  it("blocks an over-age business and an over-size employer", () => {
+    expect(
+      screenEligibility(facts({ yearsInBusiness: 9 }), { title: "Young business", maxYearsInBusiness: 5 })
+        .status,
+    ).toBe("blocked");
+    expect(
+      screenEligibility(facts({ employeeCount: 60 }), { title: "Small team", maxEmployees: 20 }).status,
+    ).toBe("blocked");
+  });
+
+  it("keeps an entity type the program does not accept out", () => {
+    expect(
+      screenEligibility(facts({ entityType: "Nonprofit" }), {
+        title: "Shop only",
+        allowedEntityTypes: ["LLC", "Sole Proprietor"],
+      }).status,
+    ).toBe("blocked");
+  });
+
+  it("says eligible only when every published rule passes", () => {
+    const verdict = screenEligibility(facts(), { title: "Iowa small business grant", states: ["IA"] });
+    expect(verdict.status).toBe("eligible");
+    expect(verdict.missing).toEqual([]);
+  });
+
+  it("names the facts that are still missing", () => {
+    expect(missingFacts(EMPTY_OWNER_FACTS)).toContain("hasEin");
+    expect(missingFacts(EMPTY_OWNER_FACTS)).toContain("hasUei");
+    expect(missingFacts(facts())).toEqual([]);
+  });
+});
+
+describe("saved facts", () => {
+  it("reads what the profile can answer and never invents an EIN or a UEI", () => {
+    const fromProfile = factsFromProfile({
+      entity_type: "LLC",
+      location: "Des Moines, IA 50309",
+      employee_count: 4,
+      months_in_business: 38,
+      demographics: ["women-owned"],
+    });
+    expect(fromProfile.state).toBe("IA");
+    expect(fromProfile.yearsInBusiness).toBe(3);
+    expect(fromProfile.ownerType).toBe("woman");
+    expect(fromProfile.hasEin).toBeNull();
+    expect(fromProfile.hasUei).toBeNull();
+  });
+
+  it("lays saved answers over the profile facts", () => {
+    const merged = factsFromSaved(
+      { entity_type: "LLC", location: "Des Moines, IA 50309", months_in_business: 12 },
+      { hasEin: true, hasUei: false, ownerType: "veteran", yearsInBusiness: 2, city: "Ames" },
+    );
+    expect(merged.hasEin).toBe(true);
+    expect(merged.hasUei).toBe(false);
+    expect(merged.ownerType).toBe("veteran");
+    expect(merged.yearsInBusiness).toBe(2);
+    expect(merged.city).toBe("Ames");
+    expect(merged.state).toBe("IA");
+  });
+});
