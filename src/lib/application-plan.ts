@@ -100,9 +100,18 @@ export function parseOutcome(value: unknown): ApplicationOutcome | undefined {
   };
 }
 
+function localToday(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 /** Save a result, a debrief note or the next cycle date without touching tasks. */
 export function withOutcome(plan: ApplicationPlan, patch: ApplicationOutcome): ApplicationPlan {
-  const merged = parseOutcome({ ...plan.outcome, ...patch });
+  const raw = { ...plan.outcome, ...patch };
+  // The day a result is first recorded is part of the record; a later edit
+  // keeps the original day.
+  const dated = raw.result && !raw.decidedOn ? { ...raw, decidedOn: localToday() } : raw;
+  const merged = parseOutcome(dated);
   return { ...plan, ...(merged ? { outcome: merged } : {}) };
 }
 

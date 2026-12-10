@@ -1147,7 +1147,9 @@ export function ProposalStudio({
               </div>
             </section>
           )}
-          {(view === "documents" || view === "requirements") && <EligibilityScreenPanel />}
+          {(view === "documents" || view === "requirements") && (
+            <EligibilityScreenPanel grant={grant} applicant={applicant} />
+          )}
           {(view === "documents" || view === "requirements") && (
             <FunderRubricPanel
               read={parsedBOM !== null}

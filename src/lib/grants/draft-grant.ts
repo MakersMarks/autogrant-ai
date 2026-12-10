@@ -1,4 +1,5 @@
 import type { Grant, UnifiedGrant } from "@/lib/grants";
+import { screenProgramForPool } from "@/lib/grants/draft-fit";
 
 /**
  * Converts a curated/pooled opportunity into the Grant shape the proposal studio
@@ -36,5 +37,6 @@ export function grantFromPool(pool: UnifiedGrant, sectorCode: string): Grant {
     officialUrl: pool.officialApplicationUrl || pool.directApplyUrl,
     ...(pool.sourceSolicitationUrl ? { guidelinesUrl: pool.sourceSolicitationUrl } : {}),
     ...(pool.publicWinnerHistoryUrl ? { publicWinnerHistoryUrl: pool.publicWinnerHistoryUrl } : {}),
+    screen: screenProgramForPool(pool),
   };
 }

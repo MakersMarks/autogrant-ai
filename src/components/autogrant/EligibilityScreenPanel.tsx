@@ -7,10 +7,10 @@ import {
   OWNER_FACT_LABELS,
   OWNER_TYPE_OPTIONS,
   savedFacts,
-  screenEligibility,
   type OwnerFacts,
-  type ScreenProgram,
 } from "@/lib/grants/eligibility-screen";
+import { draftVerdictForFacts } from "@/lib/grants/draft-fit";
+import type { Grant } from "@/lib/grants";
 
 /**
  * Ask the eligibility questions once and save the answers on the account.
@@ -19,7 +19,18 @@ import {
  * before hours of writing. A missing answer is asked for; it never blocks and
  * it is never guessed.
  */
-export function EligibilityScreenPanel({ program }: { program?: ScreenProgram | null }) {
+export function EligibilityScreenPanel({
+  grant,
+  applicant,
+}: {
+  grant?: Grant | null;
+  applicant?: {
+    entityType?: string | undefined;
+    location?: string | undefined;
+    industry?: string | undefined;
+    demographics?: readonly string[] | undefined;
+  } | null | undefined;
+}) {
   const [facts, setFacts] = useState<OwnerFacts>(EMPTY_OWNER_FACTS);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -33,7 +44,16 @@ export function EligibilityScreenPanel({ program }: { program?: ScreenProgram | 
         const session = await supabase.auth?.getSession?.();
         if (!active) return;
         const saved = session?.data?.session?.user?.user_metadata?.["grant_eligibility"];
-        setFacts(factsFromSaved(null, saved));
+        setFacts(
+          factsFromSaved(
+            {
+              entity_type: applicant?.entityType ?? "",
+              location: applicant?.location ?? "",
+              demographics: applicant?.demographics ?? [],
+            },
+            saved,
+          ),
+        );
       } catch {
         // No signed-in session (or no client): the answers start blank.
       } finally {
@@ -43,12 +63,14 @@ export function EligibilityScreenPanel({ program }: { program?: ScreenProgram | 
     return () => {
       active = false;
     };
+    // The saved answers load once; the applicant profile is static here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const missing = useMemo(() => missingFacts(facts), [facts]);
   const verdict = useMemo(
-    () => (program ? screenEligibility(facts, program) : null),
-    [facts, program],
+    () => (grant ? draftVerdictForFacts(facts, grant, applicant?.industry ?? "") : null),
+    [facts, grant, applicant?.industry],
   );
 
   const update = <K extends keyof OwnerFacts>(key: K, value: OwnerFacts[K]) => {
@@ -100,7 +122,7 @@ export function EligibilityScreenPanel({ program }: { program?: ScreenProgram | 
         </span>
       </div>
       <p className="text-xs text-muted-foreground">
-        These seven answers block a program you cannot win, with the reason in one line, before
+        These answers block a program you cannot win, with the reason in one line, before
         you write anything. A missing answer is asked for, never guessed.
       </p>
 

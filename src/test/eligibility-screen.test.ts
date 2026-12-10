@@ -147,3 +147,72 @@ describe("saved facts", () => {
     expect(merged.state).toBe("IA");
   });
 });
+
+describe("eligibility screen, new published rules", () => {
+  it("blocks a city-limited program outside its city", () => {
+    const verdict = screenEligibility(facts({ city: "Des Moines" }), {
+      title: "Nashville storefront grant",
+      cities: ["Nashville"],
+    });
+    expect(verdict.status).toBe("blocked");
+    expect(verdict.reason).toContain("Nashville");
+    expect(verdict.reason).toContain("Des Moines");
+  });
+
+  it("accepts a city-limited program in the owner's city", () => {
+    expect(
+      screenEligibility(facts({ city: "Nashville" }), {
+        title: "Nashville storefront grant",
+        cities: ["Nashville"],
+      }).status,
+    ).toBe("eligible");
+  });
+
+  it("asks for the city when the program is city-limited", () => {
+    const verdict = screenEligibility(facts({ city: "" }), {
+      title: "Nashville storefront grant",
+      cities: ["Nashville"],
+    });
+    expect(verdict.status).toBe("unknown");
+    expect(verdict.missing).toContain("city");
+  });
+
+  it("keeps a program that leaves out for-profit businesses out", () => {
+    const verdict = screenEligibility(facts(), {
+      title: "Nonprofit community fund",
+      allowsForProfit: false,
+    });
+    expect(verdict.status).toBe("blocked");
+    expect(verdict.reason).toContain("for-profit");
+  });
+
+  it("uses exact months for a minimum-age rule", () => {
+    expect(
+      screenEligibility(facts({ monthsInBusiness: 30 }), {
+        title: "Two-year program",
+        minMonthsInBusiness: 24,
+      }).status,
+    ).toBe("eligible");
+    expect(
+      screenEligibility(facts({ monthsInBusiness: 30 }), {
+        title: "Three-year program",
+        minMonthsInBusiness: 36,
+      }).status,
+    ).toBe("blocked");
+  });
+
+  it("blocks a business below a minimum employee count", () => {
+    expect(
+      screenEligibility(facts({ employeeCount: 1 }), {
+        title: "Hiring program",
+        minEmployees: 2,
+      }).status,
+    ).toBe("blocked");
+  });
+
+  it("does not block a program that publishes no rules", () => {
+    expect(screenEligibility(facts(), { title: "General small business grant" }).status).toBe(
+      "eligible",
+    );
+  });
+});

@@ -85,6 +85,23 @@ export function businessFor(key: string): PreviewBusiness {
   return PREVIEW_BUSINESSES.find((type) => type.key === key) ?? PREVIEW_BUSINESSES[0]!;
 }
 
+/** The trade a profile's own industry words describe, for the same two tests. */
+export function businessForIndustry(industry: string): PreviewBusiness {
+  const text = industry.trim().toLowerCase();
+  if (!text) return businessFor("any");
+  let best = businessFor("any");
+  let bestScore = 0;
+  for (const type of PREVIEW_BUSINESSES) {
+    if (type.key === "any") continue;
+    const score = type.words.filter((word) => text.includes(word)).length;
+    if (score > bestScore) {
+      best = type;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 /** Text the trade test reads: title, summary, funder, keywords. */
 function tradeText(row: PreviewProgram): string {
   return `${row.title} ${row.summary_text ?? ""} ${row.funder_name ?? ""} ${row.funder ?? ""} ${(

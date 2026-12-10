@@ -6,6 +6,8 @@ export const OFFICIAL_SECTORS = [
   { code: "CD", name: "CD - Community & Regional Development" },
 ] as const;
 
+import type { ScreenProgram } from "@/lib/grants/eligibility-screen";
+
 export type Grant = {
   id: string;
   title: string;
@@ -22,6 +24,8 @@ export type Grant = {
   guidelinesUrl?: string;
   officialUrl?: string;
   publicWinnerHistoryUrl?: string;
+  /** The published rules this program carries, when the record states them. */
+  screen?: ScreenProgram;
 };
 
 export type GrantPoolTier = "federal" | "state_territory" | "corporate_diversity" | "foundation";

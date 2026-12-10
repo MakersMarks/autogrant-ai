@@ -19,6 +19,8 @@ export type OwnerFacts = {
   city: string;
   ownerType: OwnerType;
   hasUei: boolean | null;
+  /** Precise operating age when the profile states months; never required in the form. */
+  monthsInBusiness?: number | null;
 };
 
 export const EMPTY_OWNER_FACTS: OwnerFacts = {
@@ -30,6 +32,7 @@ export const EMPTY_OWNER_FACTS: OwnerFacts = {
   city: "",
   ownerType: "",
   hasUei: null,
+  monthsInBusiness: null,
 };
 
 export const OWNER_TYPE_OPTIONS: ReadonlyArray<{ value: OwnerType; label: string }> = [
@@ -49,6 +52,7 @@ export const OWNER_FACT_LABELS: Record<keyof OwnerFacts, string> = {
   city: "city",
   ownerType: "owner type",
   hasUei: "SAM.gov UEI",
+  monthsInBusiness: "months in business",
 };
 
 /** The published rules a program carries, when the data states them. */
@@ -58,13 +62,19 @@ export type ScreenProgram = {
   federal?: boolean;
   /** State codes the program is limited to; empty or missing means nationwide. */
   states?: readonly string[];
+  /** Cities the program is limited to, when the record names them. */
+  cities?: readonly string[];
   /** Published set-asides, e.g. WOSB, Veteran, Minority. */
   setAsides?: readonly string[];
   /** Entity labels the program accepts, when it names them. */
   allowedEntityTypes?: readonly string[];
   /** A published cap on years in business or employees. */
   maxYearsInBusiness?: number;
+  minMonthsInBusiness?: number;
   maxEmployees?: number;
+  minEmployees?: number;
+  /** False when the published applicant list leaves out for-profit businesses. */
+  allowsForProfit?: boolean;
   /** The program states that a UEI or EIN is required. */
   requiresUei?: boolean;
   requiresEin?: boolean;
@@ -134,6 +144,14 @@ export function screenEligibility(
   program: ScreenProgram,
 ): EligibilityVerdict {
   const missing: Array<keyof OwnerFacts> = [];
+  if (program.allowsForProfit === false) {
+    return {
+      status: "blocked",
+      reason: "This program does not accept for-profit businesses.",
+      missing: [],
+    };
+  }
+
   const state = facts.state.trim().toUpperCase();
   const scoped = (program.states ?? []).filter(
     (code) => Boolean(code) && code.toUpperCase() !== "ALL",
@@ -146,6 +164,19 @@ export function screenEligibility(
       reason: `Limited to ${scoped.map(stateName).join(", ")}. Your business is in ${stateName(state)}.`,
       missing: [],
     };
+  }
+
+  const cities = (program.cities ?? []).map((city) => city.trim().toLowerCase()).filter(Boolean);
+  if (cities.length) {
+    const home = facts.city.trim().toLowerCase();
+    if (!home) missing.push("city");
+    else if (!cities.some((city) => home === city || home.includes(city))) {
+      return {
+        status: "blocked",
+        reason: `Limited to ${cities.map((city) => city.replace(/\b\w/gu, (letter) => letter.toUpperCase())).join(", ")}. Your business is in ${facts.city.trim()}.`,
+        missing: [],
+      };
+    }
   }
 
   for (const setAside of program.setAsides ?? []) {
@@ -183,6 +214,29 @@ export function screenEligibility(
       return {
         status: "blocked",
         reason: `The program is for businesses ${program.maxYearsInBusiness} years old or younger.`,
+        missing: [],
+      };
+    }
+  }
+
+  if (program.minMonthsInBusiness !== undefined) {
+    const months = facts.monthsInBusiness ?? (facts.yearsInBusiness === null ? null : facts.yearsInBusiness * 12);
+    if (months === null) missing.push("yearsInBusiness");
+    else if (months < program.minMonthsInBusiness) {
+      return {
+        status: "blocked",
+        reason: `The program is for businesses open at least ${program.minMonthsInBusiness} months.`,
+        missing: [],
+      };
+    }
+  }
+
+  if (program.minEmployees !== undefined) {
+    if (facts.employeeCount === null) missing.push("employeeCount");
+    else if (facts.employeeCount < program.minEmployees) {
+      return {
+        status: "blocked",
+        reason: `The program is for businesses with at least ${program.minEmployees} employees.`,
         missing: [],
       };
     }
@@ -256,6 +310,7 @@ export function factsFromProfile(
     city: "",
     ownerType,
     hasUei: null,
+    monthsInBusiness: months,
   };
 }
 
@@ -277,15 +332,18 @@ export function factsFromSaved(
   const ownerType: OwnerType = ["woman", "veteran", "minority", "none"].includes(owner)
     ? (owner as OwnerType)
     : base.ownerType;
+  const years = number(input["yearsInBusiness"]) ?? base.yearsInBusiness;
   return {
     entityType: String(input["entityType"] ?? "") || base.entityType,
     hasEin: bool(input["hasEin"]) ?? base.hasEin,
-    yearsInBusiness: number(input["yearsInBusiness"]) ?? base.yearsInBusiness,
+    yearsInBusiness: years,
     employeeCount: number(input["employeeCount"]) ?? base.employeeCount,
     state: String(input["state"] ?? "").trim().toUpperCase() || base.state,
     city: String(input["city"] ?? "").trim() || base.city,
     ownerType,
     hasUei: bool(input["hasUei"]) ?? base.hasUei,
+    monthsInBusiness:
+      number(input["monthsInBusiness"]) ?? base.monthsInBusiness ?? (years === null ? null : years * 12),
   };
 }
 

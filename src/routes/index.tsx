@@ -87,7 +87,7 @@ import { NonDilutiveFundingPanel } from "@/components/autogrant/NonDilutiveFundi
 import { DeadlineStrip } from "@/components/autogrant/DeadlineStrip";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
 import { grantFromPool } from "@/lib/grants/draft-grant";
-import { screenEligibility, factsFromSaved } from "@/lib/grants/eligibility-screen";
+import { draftVerdict } from "@/lib/grants/draft-fit";
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
 import { composeLocation, parseLocation, type LiveGrant } from "@/lib/grants-gov/rules";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
@@ -1207,18 +1207,28 @@ function IndexComponent() {
       );
       return;
     }
-    // A federal notice needs an active SAM.gov registration. When the owner has
-    // told us there is no UEI, say so now instead of after a draft is written.
-    const savedEligibility = userSession.user.user_metadata?.["grant_eligibility"];
-    if (/federal/iu.test(grant.tier ?? "")) {
-      const verdict = screenEligibility(
-        factsFromSaved({ entity_type: intake!.entity_type, location: intake!.location }, savedEligibility),
-        { title: grant.title, federal: true, requiresUei: true },
-      );
-      if (verdict.status === "blocked") {
-        setStatusMessage(`${grant.title}: ${verdict.reason}`);
-        return;
-      }
+    // Every published rule is checked before the studio opens: the trade the
+    // program serves, the state or city it is limited to, owner set-asides,
+    // entity type, age, employees and a federal UEI. A rule the record does not
+    // state is never guessed. Read the saved answers fresh so a just-saved
+    // eligibility screen takes effect at once.
+    let savedEligibility = userSession.user.user_metadata?.["grant_eligibility"];
+    try {
+      const session = await supabase.auth.getSession();
+      savedEligibility =
+        session.data.session?.user?.user_metadata?.["grant_eligibility"] ?? savedEligibility;
+    } catch {
+      // Keep the answers already loaded with the session.
+    }
+    const verdict = draftVerdict(
+      grant,
+      intake as unknown as Record<string, unknown>,
+      savedEligibility,
+      intake?.industry ?? "",
+    );
+    if (verdict.status === "blocked") {
+      setStatusMessage(`${grant.title}: ${verdict.reason}`);
+      return;
     }
     setDrafting(true);
     try {
@@ -1948,6 +1958,7 @@ function IndexComponent() {
                     deadline: federal.closeDate,
                     officialUrl: federal.url,
                     guidelinesUrl: federal.url,
+                    screen: { title: federal.title, federal: true, requiresUei: true },
                   });
                 } else {
                   void handleDraftProposal(grantFromPool(g as UnifiedGrant, selectedSector));
