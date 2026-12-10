@@ -315,6 +315,8 @@ export type PreviewFilters = {
 export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSection {
   if (!applicantAllowsForProfit(row)) return "no";
   if (!tradeFits(row, filters.business)) return "no";
+  // A card with no amount and no close date is not money an owner can plan on.
+  if (!row.amount_max && !row.close_date) return "hard";
   const region = regionFor(row);
   if (region.scope === "unstated") return "hard";
   if (!regionFits(row, filters.state)) return "no";
