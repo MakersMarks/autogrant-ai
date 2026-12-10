@@ -4,7 +4,6 @@ import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 export const Route = createFileRoute("/discover-profile")({
   staticData: { sitemap: true },
-  ssr: false,
   head: () => ({
     meta: [
       { title: "Free Grant Match Quiz for Small Businesses | AutoGrant AI" },

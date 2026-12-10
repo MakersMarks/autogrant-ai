@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AuthScreen } from "./AuthScreen";
 import { useSmartYesNoQuiz } from "@/hooks/useSmartYesNoQuiz";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
+import { JsonLd } from "@/components/marketing/JsonLd";
+import { pageGraph } from "@/lib/seo";
 
 export function SmartMatchQuiz() {
   const {
@@ -59,9 +61,27 @@ export function SmartMatchQuiz() {
   }
 
   if (loading) {
+    // The server and the first client render show this block. It carries the
+    // H1 and the page description, so a crawler reads a real page even before
+    // the saved profile arrives from the browser.
     return (
-      <main className="min-h-screen bg-slate-950 p-8 text-white">
-        Loading your saved quiz profile…
+      <main className="min-h-screen bg-slate-950 px-4 py-8 text-white">
+        <JsonLd
+          data={pageGraph({
+            path: "/discover-profile",
+            title: "Free Grant Match Quiz for Small Businesses",
+            description:
+              "Answer a few questions about your business and see grants that fit. Free during the open beta.",
+          })}
+        />
+        <div className="mx-auto max-w-xl space-y-4">
+          <p className="text-xs uppercase tracking-[0.2em] text-emerald-300">Smart match quiz</p>
+          <h1 className="text-2xl font-bold">Discover grants that fit you</h1>
+          <p className="text-sm text-slate-300">
+            Answer a few questions about your business and see non-dilutive grants that fit.
+            Loading your saved quiz profile…
+          </p>
+        </div>
       </main>
     );
   }
