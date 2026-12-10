@@ -76,6 +76,12 @@ describe("draft eligibility gate", () => {
     expect(check(broad, "daycare and preschool").status).toBe("eligible");
   });
 
+  it("does not treat HUBZone as a minority-owner rule", () => {
+    expect(
+      check({ setAsides: ["HUBZone"], demographicSetAsides: ["hubzone_or_low_income"] }).status,
+    ).toBe("eligible");
+  });
+
   it("blocks a women-only program for an owner who is not woman-owned", () => {
     expect(check({ demographicSetAsides: ["women_owned"] }).status).toBe("blocked");
     expect(
@@ -115,6 +121,17 @@ describe("draft eligibility gate", () => {
     });
     expect(verdict.status).toBe("blocked");
     expect(verdict.reason).toContain("Nashville");
+  });
+
+  it("re-reads the answers passed at the moment the draft starts", () => {
+    const womenOnly = { demographicSetAsides: ["women_owned"] as UnifiedGrant["demographicSetAsides"] };
+    const grant = grantFromPool(pool(womenOnly), "BC");
+    expect(draftVerdict(grant, owner, { ...saved, ownerType: "woman" }, "hair salon").status).toBe(
+      "eligible",
+    );
+    expect(draftVerdict(grant, owner, { ...saved, ownerType: "none" }, "hair salon").status).toBe(
+      "blocked",
+    );
   });
 
   it("blocks a federal program when the saved answer says there is no UEI", () => {

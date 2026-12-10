@@ -26,6 +26,7 @@ import {
   type DocumentType,
 } from "@/lib/ai/proposal-policy";
 import type { Grant } from "@/lib/grants";
+import { draftVerdict } from "@/lib/grants/draft-fit";
 import { evaluateProposalRedTeam } from "@/lib/ai/red-team";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
 import { standardTemplate } from "@/lib/ai/standard-template";
@@ -542,7 +543,40 @@ export function ProposalStudio({
    * section rather than the whole document, and the click never has to outlive
    * a five-minute request. The last section saves the document to the Vault.
    */
+  /**
+   * A draft can start long after the studio opened, and a saved answer can
+   * change in between. Read the answers again at the moment of writing and
+   * refuse a program the owner can no longer win. Mutates nothing.
+   */
+  const eligibilityAtDraft = async (): Promise<string | null> => {
+    let saved: unknown = null;
+    try {
+      const session = await supabase.auth?.getSession?.();
+      saved = session?.data?.session?.user?.user_metadata?.["grant_eligibility"];
+    } catch {
+      // No session or no client: the published rules still decide.
+    }
+    const verdict = draftVerdict(
+      grant,
+      {
+        entity_type: applicant?.entityType ?? "",
+        location: applicant?.location ?? "",
+        demographics: applicant?.demographics ?? [],
+      },
+      saved,
+      applicant?.industry ?? "",
+    );
+    return verdict.status === "blocked" ? verdict.reason : null;
+  };
+
   const run = async () => {
+    const blocked = await eligibilityAtDraft();
+    if (blocked) {
+      const message = `${grant.title}: ${blocked}`;
+      setDraftError(message);
+      toast.error(message);
+      return;
+    }
     setBusy(true);
     setDraftError("");
     try {
@@ -599,6 +633,13 @@ export function ProposalStudio({
     const pending = requiredDocuments.filter((document) => !docs[document.type]);
     if (!pending.length) {
       toast.success("Every required document is already drafted.");
+      return;
+    }
+    const blocked = await eligibilityAtDraft();
+    if (blocked) {
+      const message = `${grant.title}: ${blocked}`;
+      setDraftError(message);
+      toast.error(message);
       return;
     }
     setBusy(true);

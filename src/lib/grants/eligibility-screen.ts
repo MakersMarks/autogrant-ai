@@ -123,7 +123,9 @@ export function stateCodeFromLocation(location: string): string {
 function ownerNeeds(setAside: string): OwnerType | null {
   if (/wosb|women|woman|female/iu.test(setAside)) return "woman";
   if (/veteran|sdvosb|vosb/iu.test(setAside)) return "veteran";
-  if (/minority|hubzone|8\(a\)|tribal/iu.test(setAside)) return "minority";
+  // HUBZone is a place test, not an owner test: it must never be read as a
+  // minority set-aside. Location rules the profile cannot confirm do not block.
+  if (/minority|8\(a\)|tribal/iu.test(setAside)) return "minority";
   return null;
 }
 
