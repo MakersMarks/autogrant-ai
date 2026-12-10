@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   pageTitleFromHtml,
   parseProductLinks,
+  productLinksFromHtml,
   pricesFromHtml,
   readProductPage,
   storeLabelFromUrl,
@@ -22,6 +23,39 @@ describe("product page reading", () => {
         Array.from({ length: 9 }, (_, index) => `https://store.example/item-${index}`).join(" "),
       ),
     ).toHaveLength(6);
+  });
+
+  it("finds one product page inside a store's category page, best match first", () => {
+    const html = `
+      <a href="/collections/barber-chairs">All barber chairs</a>
+      <a href="/products/knox-gold-barber-chair">Knox Gold Barber Chair</a>
+      <a href="https://other-store.example/products/barber-chair">Elsewhere</a>
+      <a href="/products/barber-cape">Barber cape</a>
+      <a href="/cart">Cart</a>`;
+    expect(
+      productLinksFromHtml(html, "https://keller4salon.com/collections/barber-chairs", [
+        "barber",
+        "chair",
+      ]),
+    ).toEqual([
+      "https://keller4salon.com/products/knox-gold-barber-chair",
+      "https://keller4salon.com/products/barber-cape",
+    ]);
+  });
+
+  it("does not follow a link that names none of the item's words", () => {
+    const html = `<a href="/products/hood-dryer">Hood dryer</a>`;
+    expect(
+      productLinksFromHtml(html, "https://shop.example.com/category/dryers", ["pedicure", "tub"]),
+    ).toEqual([]);
+  });
+
+  it("marks a page whose data says it is one product", () => {
+    const page = readProductPage(
+      "https://shop.example.com/products/chair",
+      '<script type="application/ld+json">{"@type":"Product","name":"Chair"}</script><p>$469</p>',
+    );
+    expect(page.productSchema).toBe(true);
   });
 
   it("names the store from the link", () => {

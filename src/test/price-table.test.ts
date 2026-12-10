@@ -35,10 +35,13 @@ describe("product key", () => {
 
   it("matches a saved row when the words overlap enough", () => {
     const rows = [row({}), row({ product_key: "hair-clipper", product_name: "Clipper" })];
-    expect(bestSavedMatch(rows, "hydraulic styling chair")?.product_key).toBe("styling-chair");
     expect(bestSavedMatch(rows, "salon styling chair")?.product_key).toBe("styling-chair");
+    expect(bestSavedMatch(rows, "styling chairs")?.product_key).toBe("styling-chair");
     expect(bestSavedMatch(rows, "hair clipper")?.product_key).toBe("hair-clipper");
     expect(bestSavedMatch(rows, "pedicure spa")).toBeNull();
+    // A different product with one shared word must not reuse this price.
+    expect(bestSavedMatch(rows, "pedicure chair")).toBeNull();
+    expect(bestSavedMatch(rows, "hydraulic styling chair")).toBeNull();
   });
 });
 

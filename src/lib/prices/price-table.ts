@@ -108,27 +108,40 @@ function tokens(key: string): string[] {
   return key.split("-").filter(Boolean);
 }
 
+/** A plural is the same product: "chairs" and "chair" must match. */
+function normalizeToken(token: string): string {
+  return token.length > 3 && token.endsWith("s") ? token.slice(0, -1) : token;
+}
+
 /**
- * The saved row that best matches the words the founder used. "Hydraulic
- * styling chair" finds the saved "styling-chair" row without another search.
+ * The saved row that matches the words the founder used. Every word of the
+ * query must name the saved product, so "salon styling chair" finds
+ * "styling-chair", while "pedicure chair" and "hydraulic styling chair" do not:
+ * those are different products with their own price, and reusing the styling
+ * chair's number would put the wrong price in a budget.
  */
 export function bestSavedMatch<T extends SavedPriceRow>(
   rows: readonly T[],
   query: string,
 ): T | null {
-  const wanted = new Set(tokens(productKey(query)));
+  const wanted = new Set(tokens(productKey(query)).map(normalizeToken));
   if (wanted.size === 0) return null;
   let best: T | null = null;
   let bestScore = 0;
   for (const row of rows) {
-    const shared = tokens(row.product_key).filter((token) => wanted.has(token)).length;
-    const score = shared / Math.max(tokens(row.product_key).length, 1);
-    if (shared >= 1 && score > bestScore) {
+    const available = new Set(
+      tokens(`${row.product_key}-${productKey(row.product_name)}`).map(normalizeToken),
+    );
+    const covered = [...wanted].filter((token) => available.has(token)).length;
+    if (covered < wanted.size) continue;
+    // Fewer extra words means a closer match: "chair" beats "salon-chair".
+    const score = wanted.size / Math.max(available.size, 1);
+    if (score > bestScore) {
       best = row;
       bestScore = score;
     }
   }
-  return best && bestScore >= 0.5 ? best : null;
+  return best;
 }
 
 /** The month key used to count searches, e.g. "2026-12". */

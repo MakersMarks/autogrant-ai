@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { readProductPage } from "@/lib/grants/product-page";
+import { productLinksFromHtml, readProductPage, type ProductPageReading } from "@/lib/grants/product-page";
 import { productResultsFromBrave } from "@/lib/grants/product-search";
 import {
   bestSavedMatch,
@@ -68,7 +68,9 @@ function toFoundPrice(row: Row): FoundPrice {
   };
 }
 
-async function pageFor(url: string) {
+type FetchedPage = { page: ProductPageReading; html: string };
+
+async function pageFor(url: string): Promise<FetchedPage | null> {
   const response = await fetch(url, {
     redirect: "follow",
     signal: AbortSignal.timeout(12_000),
@@ -81,7 +83,16 @@ async function pageFor(url: string) {
   if (!response.ok) return null;
   const type = response.headers.get("content-type") ?? "";
   if (!/text\/html|application\/xhtml/iu.test(type)) return null;
-  return readProductPage(url, (await response.text()).slice(0, 2_000_000));
+  const html = (await response.text()).slice(0, 2_000_000);
+  return { page: readProductPage(url, html), html };
+}
+
+/** One page prints the price of one product, or it is not usable. */
+function pagePublishesOneProduct(page: ProductPageReading): boolean {
+  if (page.blocked || !page.prices.length) return false;
+  // A page with many prices and no product record is a list, so its first
+  // amount belongs to another product.
+  return page.prices.length <= 3 || page.productSchema;
 }
 
 async function logSearch(
@@ -149,22 +160,20 @@ export const findEquipmentPrice = createServerFn({ method: "POST" })
       return { status: "search_failed" as const, used };
     }
 
-    const candidates = productResultsFromBrave(payload, 6).filter((candidate) =>
-      isProductPageUrl(candidate.url),
-    );
-    for (const candidate of candidates) {
-      let page: Awaited<ReturnType<typeof pageFor>> = null;
-      try {
-        page = await pageFor(candidate.url);
-      } catch {
-        page = null;
-      }
-      if (!page || page.blocked || !page.prices.length) continue;
+    const candidates = productResultsFromBrave(payload, 6);
+    const words = productKey(data.query).split("-").filter(Boolean);
+    const seen = new Set<string>();
+
+    const saveFrom = async (
+      page: ProductPageReading,
+      fallbackTitle: string,
+    ): Promise<FoundPrice | null> => {
+      if (!pagePublishesOneProduct(page)) return null;
       const cents = centsFromPriceText(page.prices[0] ?? "");
-      if (!cents) continue;
+      if (!cents) return null;
       const row = {
         product_key: productKey(data.query),
-        product_name: page.title || candidate.title,
+        product_name: page.title || fallbackTitle,
         industry: data.industry,
         store_name: page.store,
         product_url: page.url,
@@ -173,14 +182,55 @@ export const findEquipmentPrice = createServerFn({ method: "POST" })
         variant: "",
         checked_on: new Date().toISOString().slice(0, 10),
       };
-      const saved = await client
+      const stored = await client
         .from("product_prices")
         .upsert(row, { onConflict: "product_url" })
         .select("*")
         .single();
-      await logSearch(client, data.query, month, true);
-      const stored = (saved?.data ?? (row as unknown as Row)) as Row;
-      return { status: "found" as const, price: toFoundPrice(stored), used: used + 1 };
+      return toFoundPrice((stored?.data ?? (row as unknown as Row)) as Row);
+    };
+
+    const readOne = async (url: string, fallbackTitle: string): Promise<FoundPrice | null> => {
+      const key = url.split("#")[0] ?? url;
+      if (seen.has(key)) return null;
+      seen.add(key);
+      let fetched: FetchedPage | null = null;
+      try {
+        fetched = await pageFor(key);
+      } catch {
+        fetched = null;
+      }
+      if (!fetched) return null;
+      return saveFrom(fetched.page, fallbackTitle);
+    };
+
+    // A single product page first. When the search only answers with the
+    // store's category page, that page's own product links are followed once,
+    // so a real product page is still reached without guessing a price.
+    for (const candidate of candidates) {
+      if (!isProductPageUrl(candidate.url)) continue;
+      const found = await readOne(candidate.url, candidate.title);
+      if (found) {
+        await logSearch(client, data.query, month, true);
+        return { status: "found" as const, price: found, used: used + 1 };
+      }
+    }
+
+    for (const listing of candidates.filter((c) => !isProductPageUrl(c.url)).slice(0, 2)) {
+      let fetched: FetchedPage | null = null;
+      try {
+        fetched = await pageFor(listing.url);
+      } catch {
+        fetched = null;
+      }
+      if (!fetched || fetched.page.blocked) continue;
+      for (const link of productLinksFromHtml(fetched.html, listing.url, words)) {
+        const found = await readOne(link, listing.title);
+        if (found) {
+          await logSearch(client, data.query, month, true);
+          return { status: "found" as const, price: found, used: used + 1 };
+        }
+      }
     }
 
     await logSearch(client, data.query, month, false);

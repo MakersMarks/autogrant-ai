@@ -16,6 +16,8 @@ export type ProductPageReading = {
   title: string;
   /** Distinct money amounts as printed, in page order. */
   prices: string[];
+  /** The page carries a product structured-data record, so it is one product. */
+  productSchema: boolean;
   blocked: boolean;
 };
 
@@ -160,6 +162,49 @@ export function readProductPage(url: string, html: string): ProductPageReading {
     store: storeLabelFromUrl(url),
     title,
     prices: blocked ? [] : pricesFromHtml(html),
+    productSchema: /"@type"\s*:\s*"Product"/iu.test(html),
     blocked,
   };
+}
+
+/**
+ * Product links inside a store page, best first.
+ *
+ * Search engines usually answer an item name with the store's category page,
+ * not one product. The category page does list the products, so its own links
+ * are followed one level down. Only same-store links that look like a single
+ * product are kept, and a link whose address contains the item's words comes
+ * first. Nothing is guessed from a price on the category page itself.
+ */
+export function productLinksFromHtml(
+  html: string,
+  baseUrl: string,
+  words: readonly string[],
+  limit = 3,
+): string[] {
+  const wanted = words.map((word) => word.toLowerCase()).filter(Boolean);
+  const scored = new Map<string, number>();
+  for (const match of html.matchAll(/<a\b[^>]*href=["']([^"']{2,500})["'][^>]*>([\s\S]{0,200}?)<\/a>/giu)) {
+    let resolved: URL;
+    try {
+      resolved = new URL(decodeEntities(match[1] ?? ""), baseUrl);
+    } catch {
+      continue;
+    }
+    if (resolved.protocol !== "https:" && resolved.protocol !== "http:") continue;
+    if (resolved.hostname !== new URL(baseUrl).hostname) continue;
+    const path = resolved.pathname;
+    const looksLikeProduct =
+      /\/(?:product|products|p)\//iu.test(path) || /\.html?$/iu.test(path);
+    if (!looksLikeProduct) continue;
+    const text = `${path} ${match[2] ?? ""}`.toLowerCase();
+    const hits = wanted.filter((word) => word.length > 2 && text.includes(word)).length;
+    if (hits === 0) continue;
+    const key = `${resolved.origin}${path}`;
+    scored.set(key, Math.max(scored.get(key) ?? 0, hits));
+  }
+  return [...scored.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([url]) => url)
+    .slice(0, limit);
 }
