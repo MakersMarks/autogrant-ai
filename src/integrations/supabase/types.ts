@@ -169,6 +169,74 @@ export type Database = {
           },
         ]
       }
+      price_searches: {
+        Row: {
+          created_at: string
+          found: boolean
+          id: number
+          month: string
+          query: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          found?: boolean
+          id?: number
+          month: string
+          query: string
+        }
+        Update: {
+          created_at?: string
+          found?: boolean
+          id?: number
+          month?: string
+          query?: string
+        }
+        Relationships: []
+      }
+      product_prices: {
+        Row: {
+          checked_on: string
+          created_at: string
+          currency: string
+          id: string
+          industry: string
+          price_cents: number
+          product_key: string
+          product_name: string
+          product_url: string
+          store_name: string
+          variant: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_on: string
+          created_at?: string
+          currency?: string
+          id?: string
+          industry: string
+          price_cents: number
+          product_key: string
+          product_name: string
+          product_url: string
+          store_name: string
+          variant?: string
+        }
+        Update: {
+          checked_on?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          industry?: string
+          price_cents?: number
+          product_key?: string
+          product_name?: string
+          product_url?: string
+          store_name?: string
+          variant?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           annual_revenue: number | null
@@ -393,6 +461,37 @@ export type Database = {
           summary_text?: string | null
           title?: string
           updated_at?: string | null
+        }
+        Relationships: []
+      }
+      starter_pack_items: {
+        Row: {
+          id: string
+          industry: string
+          item_key: string
+          label: string
+          quantity: number
+          search_query: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          industry: string
+          item_key: string
+          label: string
+          quantity?: number
+          search_query: string
+          sort_order?: number
+        }
+        Update: {
+          id?: string
+          industry?: string
+          item_key?: string
+          label?: string
+          quantity?: number
+          search_query?: string
+          sort_order?: number
         }
         Relationships: []
       }
