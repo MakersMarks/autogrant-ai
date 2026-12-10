@@ -47,6 +47,9 @@ export function MarketingHeader({
           AutoGrant <span className="text-teal-700">AI</span>
         </Link>
         <nav className="flex items-center gap-2 text-[11px] font-medium text-slate-600 sm:gap-4 sm:text-sm md:gap-8">
+          <a href="/?try=1" className="hidden transition hover:text-slate-900 sm:inline">
+            Find grants
+          </a>
           <Link
             to="/pricing"
             className={
@@ -96,6 +99,12 @@ export function MarketingFooter() {
           <Link to="/pricing" className="transition hover:text-white">
             Pricing
           </Link>
+          <Link to="/discover-profile" className="transition hover:text-white">
+            Grant match quiz
+          </Link>
+          <a href="/?try=1" className="transition hover:text-white">
+            Browse grants
+          </a>
           <a href="/landing#trust" className="transition hover:text-white">
             Trust
           </a>

@@ -1,5 +1,7 @@
 import { Check } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
+import { JsonLd } from "@/components/marketing/JsonLd";
+import { pageGraph } from "@/lib/seo";
 import { PRICING, PRICE_PLACEHOLDER, monthlyPriceLabel, yearlyPriceLabel } from "@/lib/pricing";
 
 const freeNow = [
@@ -18,6 +20,13 @@ export function PricingPage() {
   const yearly = yearlyPriceLabel();
   return (
     <div className="min-h-screen bg-white text-slate-900">
+      <JsonLd
+        data={pageGraph({
+          path: "/pricing",
+          title: "AutoGrant AI pricing",
+          description: "AutoGrant AI is free during the open beta. The paid plan is posted before anything is charged.",
+        })}
+      />
       <MarketingHeader active="pricing" />
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-16">
         <span className="inline-flex items-center rounded-full bg-teal-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-teal-800">

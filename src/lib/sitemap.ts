@@ -63,6 +63,20 @@ function isSafeSitemapPath(pathname: string): boolean {
   }
 }
 
+/**
+ * The public origin for absolute sitemap URLs. The live request wins, so a
+ * custom domain or the Workers address each publish correct links; SITE_URL is
+ * only a fallback for a caller that has no request.
+ */
+export function publicSiteOrigin(requestUrl: string, configured?: string | null): string {
+  const chosen = (configured ?? "").trim() || requestUrl;
+  const url = new URL(chosen);
+  if (!/^https?:$/u.test(url.protocol) || url.username || url.password) {
+    throw new Error("The sitemap base URL must be the public site origin");
+  }
+  return url.origin;
+}
+
 export function sitemapXML(baseURL: string, entries: SitemapEntry[]): string {
   const origin = new URL(baseURL);
   if (!/^https?:$/.test(origin.protocol) || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) {

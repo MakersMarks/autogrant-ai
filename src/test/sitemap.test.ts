@@ -1,6 +1,6 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
-import { sitemapStaticPaths, sitemapXML } from "@/lib/sitemap";
+import { publicSiteOrigin, sitemapStaticPaths, sitemapXML } from "@/lib/sitemap";
 
 describe("public sitemap", () => {
   it("includes public static pages but excludes private subtrees and parameterized routes", () => {
@@ -20,6 +20,17 @@ describe("public sitemap", () => {
     expect(xml).toContain("<loc>https://autograntai.lovable.app/about</loc>");
     expect(xml).not.toContain("lastmod");
     expect(xml).not.toContain("preview");
+  });
+
+  it("uses the request origin so every domain publishes its own links", () => {
+    expect(publicSiteOrigin("https://www.example.com/sitemap.xml")).toBe("https://www.example.com");
+    expect(publicSiteOrigin("http://localhost:3000/sitemap.xml")).toBe("http://localhost:3000");
+    expect(
+      publicSiteOrigin("https://request.example/sitemap.xml", "https://configured.example/"),
+    ).toBe("https://configured.example");
+    expect(() => publicSiteOrigin("ftp://example.com/sitemap.xml")).toThrow(
+      "The sitemap base URL must be the public site origin",
+    );
   });
 
   it("rejects paths outside the public origin", () => {

@@ -1,14 +1,7 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
+# Public pages are open. The owner dashboard and API are not.
 User-agent: *
 Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+Sitemap: https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/sitemap.xml

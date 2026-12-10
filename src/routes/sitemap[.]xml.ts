@@ -1,15 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getRouterInstance } from "@tanstack/react-start";
-import { sitemapStaticPaths, sitemapXML, type SitemapEntry } from "@/lib/sitemap";
-
-const BASE_URL = "https://autograntai.lovable.app";
+import { publicSiteOrigin, sitemapStaticPaths, sitemapXML, type SitemapEntry } from "@/lib/sitemap";
 
 export const Route = createFileRoute("/sitemap.xml")({
   staticData: { sitemap: false },
   server: {
     handlers: {
-      GET: async () => {
-        if (!BASE_URL) {
+      GET: async ({ request }) => {
+        let BASE_URL: string;
+        try {
+          BASE_URL = publicSiteOrigin(request.url, process.env["SITE_URL"]);
+        } catch {
           return new Response("Sitemap domain not configured", {
             status: 503,
             headers: { "Cache-Control": "no-store" },

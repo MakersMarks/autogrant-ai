@@ -110,6 +110,7 @@ import {
 } from "@/lib/support-access";
 import type { CopilotAction } from "@/lib/ai/ai.functions";
 import { WORKSPACE_VIEWS } from "@/lib/workspace-views";
+import { SITE_DESCRIPTION, SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 export interface LinkedBusinessBankAccount {
   connected: boolean;
@@ -139,29 +140,28 @@ const DEFAULT_BANK_ACCOUNT: LinkedBusinessBankAccount = {
 
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
-  // Serve `/` as a client-rendered shell. This route statically imports the whole
-  // workspace, and server-rendering that tree cost more CPU than the free Worker
-  // plan allows, which is what produced the intermittent 1102s on the home page.
-  // The shell ships from the Worker (or static assets) and the app renders in the
-  // browser, where the session already lives.
-  ssr: false,
+  // The server renders the signed-out marketing page, so search engines and
+  // link previews get a real H1, copy and structured data. The session lives in
+  // the browser; after hydration a signed-in visitor gets the workspace. Keep
+  // the first render on the marketing tree, which is what the server returns.
+
   head: () => ({
     meta: [
-      { title: "AutoGrant AI — The Funding Catalyst" },
-      {
-        name: "description",
-        content:
-          "AI-powered grant discovery and proposal generation for small businesses. Find non-dilutive funding and prepare submission-ready applications in one workspace.",
-      },
-      { property: "og:title", content: "AutoGrant AI — The Funding Catalyst" },
-      {
-        property: "og:description",
-        content:
-          "Grant discovery and proposal preparation for small businesses. Non-dilutive funding only.",
-      },
+      { title: "Small Business Grants and Proposal Help | AutoGrant AI" },
+      { name: "description", content: SITE_DESCRIPTION },
+      { property: "og:title", content: "Small Business Grants and Proposal Help | AutoGrant AI" },
+      { property: "og:description", content: SITE_DESCRIPTION },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: SITE_URL },
+      { property: "og:site_name", content: SITE_NAME },
+      { property: "og:image", content: SITE_IMAGE },
+      { property: "og:image:alt", content: SITE_IMAGE_ALT },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Small Business Grants and Proposal Help | AutoGrant AI" },
+      { name: "twitter:description", content: SITE_DESCRIPTION },
+      { name: "twitter:image", content: SITE_IMAGE },
     ],
+    links: [{ rel: "canonical", href: "/" }],
   }),
   component: RootGate,
 });

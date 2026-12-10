@@ -9,6 +9,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
+import { JsonLd } from "@/components/marketing/JsonLd";
+import { pageGraph } from "@/lib/seo";
 
 const supportEmail = "autograntsupport@gmail.com";
 
@@ -33,6 +35,15 @@ const helpItems = [
 export function AboutPage() {
   return (
     <div className="min-h-screen bg-white text-slate-900">
+      <JsonLd
+        data={pageGraph({
+          path: "/about",
+          title: "About AutoGrant AI",
+          description:
+            "AutoGrant AI helps small businesses find non-dilutive grants and prepare submission-ready applications.",
+          type: "AboutPage",
+        })}
+      />
       <MarketingHeader active="about" />
 
       <section className="bg-[#062e2f] text-white">

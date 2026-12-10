@@ -3,6 +3,8 @@ import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { ArrowRight, FileText, Landmark, Lock, Search, ShieldCheck, Trophy } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { PublicGrantsPreview } from "@/components/marketing/PublicGrantsPreview";
+import { JsonLd } from "@/components/marketing/JsonLd";
+import { landingGraph } from "@/lib/seo";
 
 const trustBadges = [
   { icon: ShieldCheck, label: "Grants only — no loans" },
@@ -69,6 +71,7 @@ export function LandingPage({
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
+      <JsonLd data={landingGraph()} />
       <MarketingHeader onStart={onStart} />
 
       <section className="bg-[#062e2f] text-white">
@@ -111,13 +114,36 @@ export function LandingPage({
                 What it costs
               </a>
             </p>
+            <p className="mt-3 text-xs text-teal-100/60">
+              New to grants?{" "}
+              <a href="/discover-profile" className="underline hover:text-white">
+                Take the free grant match quiz
+              </a>{" "}
+              or{" "}
+              <a href="/about" className="underline hover:text-white">
+                read how AutoGrant works
+              </a>
+              .
+            </p>
           </div>
           <div className="relative min-h-[300px] lg:min-h-[600px]">
-            <img
-              src="/images/landing-team.jpg?v=3"
-              alt="A bakery owner reading a printed grant application at her shop counter beside a laptop and calculator"
-              className="h-full w-full object-cover"
-            />
+            <picture>
+              <source
+                type="image/webp"
+                srcSet="/images/landing-team-640.webp 640w, /images/landing-team.webp 1248w"
+                sizes="(min-width: 1024px) 46vw, 100vw"
+              />
+              <img
+                src="/images/landing-team.jpg?v=4"
+                alt="Bakery owner in a flour-dusted kitchen reading a grant application beside her laptop and calculator"
+                width={1248}
+                height={832}
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
+                className="h-full w-full object-cover"
+              />
+            </picture>
             <div className="absolute inset-0 bg-gradient-to-t from-[#062e2f]/45 via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#062e2f]/55 lg:via-[#062e2f]/10 lg:to-transparent" />
           </div>
         </div>
