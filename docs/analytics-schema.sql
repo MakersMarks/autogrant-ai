@@ -7,7 +7,7 @@
 create table if not exists public.analytics_events (
   id uuid primary key default gen_random_uuid(),
   session_id text not null check (char_length(session_id) between 8 and 64),
-  user_id uuid references auth.users (id) on delete set null,
+  user_id uuid,
   event_type text not null check (event_type in ('pageview', 'funnel_step', 'grant_interaction', 'draft_action')),
   event_name text not null check (char_length(event_name) between 1 and 80),
   path text not null check (char_length(path) between 1 and 300),
@@ -21,6 +21,9 @@ create table if not exists public.analytics_events (
   created_at timestamptz not null default now()
 );
 
+grant all on public.analytics_events to service_role;
+revoke all on public.analytics_events from public, anon, authenticated;
+
 create index if not exists analytics_events_created_at_idx
   on public.analytics_events (created_at desc);
 create index if not exists analytics_events_event_name_idx
@@ -30,6 +33,9 @@ create index if not exists analytics_events_session_id_idx
 create index if not exists analytics_events_user_id_idx
   on public.analytics_events (user_id);
 
--- Row level security stays on with no policy: only the server's service role
--- can read or write. The owner-only check lives in loadAnalytics.
+-- Only the server's service role can read or write.
+-- The owner-only check lives in loadAnalytics.
 alter table public.analytics_events enable row level security;
+create policy "Server manages analytics events"
+  on public.analytics_events for all to service_role
+  using (true) with check (true);

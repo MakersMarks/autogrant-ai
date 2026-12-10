@@ -113,7 +113,9 @@ export const findEquipmentPrice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => findSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const client = database(context.supabase);
+    // Authentication above is mandatory before privileged shared writes/log access.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const client = database(supabaseAdmin);
     const { data: rows, error } = await client
       .from("product_prices")
       .select("*")
@@ -298,8 +300,9 @@ export const getStarterPackIndustries = createServerFn({ method: "POST" })
 /** How many searches this month's budget has used. */
 export const getSearchBudget = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const client = database(context.supabase);
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const client = database(supabaseAdmin);
     const { count } = await client
       .from("price_searches")
       .select("id", { count: "exact", head: true })

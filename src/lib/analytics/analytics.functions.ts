@@ -21,10 +21,6 @@ type LooseClient = {
   };
 };
 
-const OWNER_EMAIL = (process.env["ANALYTICS_OWNER_EMAIL"] ?? "magoneesupport@gmail.com")
-  .trim()
-  .toLowerCase();
-
 async function adminClient(): Promise<LooseClient> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin as unknown as LooseClient;
@@ -104,15 +100,8 @@ export const recordAnalytics = createServerFn({ method: "POST" })
         })),
       );
       if (error) return { recorded: 0, reason: "Analytics could not store the events." };
-      // A visitor who later signs in is linked to the events already stored
-      // for this browser session, when the token identifies the caller.
-      if (userId && data.sessionId && /^[A-Za-z0-9_-]{8,64}$/u.test(data.sessionId)) {
-        await admin
-          .from("analytics_events")
-          .update({ user_id: userId })
-          .eq("session_id", data.sessionId)
-          .is("user_id", null);
-      }
+      // Session IDs are untrusted traffic labels, not proof of account ownership.
+      // Never reassign earlier visits based on a browser-supplied session ID.
       return { recorded: rows.length, reason: "" };
     } catch {
       return { recorded: 0, reason: "Analytics is not set up yet." };
@@ -131,6 +120,9 @@ export const loadAnalytics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => loadInput.parse(input ?? {}))
   .handler(async ({ data, context }) => {
+    const ownerEmail = (process.env["ANALYTICS_OWNER_EMAIL"] ?? "magoneesupport@gmail.com")
+      .trim()
+      .toLowerCase();
     const claims = context.claims as { email?: unknown } | undefined;
     let email = String(claims?.email ?? "").trim().toLowerCase();
     let admin: LooseClient;
@@ -147,30 +139,39 @@ export const loadAnalytics = createServerFn({ method: "POST" })
         // Fall through to the refusal below.
       }
     }
-    if (!isAnalyticsOwner(email, OWNER_EMAIL)) {
+    if (!isAnalyticsOwner(email, ownerEmail)) {
       return { ok: false, configured: true, reason: "Only the owner can read analytics.", events: [] };
     }
 
     const since = new Date(Date.now() - data.days * 86_400_000).toISOString();
     try {
-      const { data: rows, error } = await admin
-        .from("analytics_events")
-        .select("*")
-        .gte("created_at", since)
-        .order("created_at", { ascending: true })
-        .limit(10_000);
-      if (error) {
-        return {
-          ok: false,
-          configured: false,
-          reason:
-            error.code === "42P01"
+      const rows: Array<Record<string, unknown>> = [];
+      // PostgREST caps each response at 1,000 rows, even with a larger limit.
+      for (let offset = 0; offset <= 10_000; offset += 1_000) {
+        const { data: page, error } = await admin
+          .from("analytics_events")
+          .select("*")
+          .gte("created_at", since)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(offset, offset + 999);
+        if (error) {
+          return {
+            ok: false,
+            configured: false,
+            reason: error.code === "42P01"
               ? "The analytics table is not created yet."
               : "Analytics could not be read just now.",
-          events: [],
-        };
+            events: [],
+          };
+        }
+        if (offset === 10_000 && page?.length) {
+          return { ok: false, configured: true, reason: "This window has too many events. Choose a shorter date range.", events: [] };
+        }
+        rows.push(...(page ?? []));
+        if (!page || page.length < 1_000) break;
       }
-      const events = (rows as Array<Record<string, unknown>>)
+      const events = rows
         .map(rowToEvent)
         .filter((event): event is AnalyticsEvent => event !== null);
       return { ok: true, configured: true, reason: "", events };

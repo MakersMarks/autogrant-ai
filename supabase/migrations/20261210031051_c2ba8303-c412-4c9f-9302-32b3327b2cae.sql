@@ -1,0 +1,2 @@
+CREATE POLICY "Server manages analytics events" ON public.analytics_events FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY "Server manages price searches" ON public.price_searches FOR ALL TO service_role USING (true) WITH CHECK (true);

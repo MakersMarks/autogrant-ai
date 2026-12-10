@@ -1,6 +1,7 @@
 # Today's roadmap
-- [ ] Install private analytics storage, secure attribution, and verify event recording and owner-only reports.
-- [ ] Protect shared price updates and private search logs while preserving price lookup.
+- [x] Install private analytics storage, secure attribution, verify live event recording and unsigned visitor denial, and test owner-only report checks.
+- [x] Protect shared price updates and private search logs while preserving price lookup.
+- [ ] Owner must check /admin/analytics while signed in; automated owner sessions are unavailable for this external account service.
 - [ ] Finish Google Search Console verification and submit the published sitemap after approved publication.
 - [x] Add resumable drafting tables, owner-only permissions, defaults, cascade cleanup, and verify schema regression tests.
 - [x] Repair published Supabase connection while preserving Cloudflare overrides and saved data; clear publishing blockers and verify.

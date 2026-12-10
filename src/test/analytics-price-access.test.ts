@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  request: new Request("https://example.com"),
+  insert: vi.fn(), update: vi.fn(), getUser: vi.fn(), from: vi.fn(),
+  page: vi.fn(), callerFrom: vi.fn(),
+}));
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => {
+    let protectedCall = false;
+    const builder = {
+      middleware: () => { protectedCall = true; return builder; },
+      inputValidator: () => builder,
+      handler: (handler: (arg: any) => Promise<unknown>) => async (arg: any) => {
+        if (protectedCall && !arg.context?.userId) throw new Error("Unauthorized");
+        return handler(arg);
+      },
+    };
+    return builder;
+  },
+}));
+vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => state.request }));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    from: state.from,
+    auth: { getUser: state.getUser, admin: { getUserById: vi.fn() } },
+  },
+}));
+import { recordAnalytics, loadAnalytics } from "@/lib/analytics/analytics.functions";
+import { findEquipmentPrice, getSearchBudget } from "@/lib/prices/price.functions";
+
+// Handler tests supply already-verified middleware context; real role grants
+// and unsigned/other-account access are checked against the running app.
+const call = (fn: unknown, data: unknown, context?: unknown): Promise<any> =>
+  (fn as (arg: unknown) => Promise<any>)({ data, context });
+const context = (email: string) => ({
+  userId: "verified-user", claims: { email }, supabase: { from: state.callerFrom },
+});
+const input = { sessionId: "session-0001", eventType: "pageview", eventName: "page_view", path: "/" };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.request = new Request("https://example.com");
+  state.insert.mockResolvedValue({ error: null });
+  state.getUser.mockResolvedValue({ data: { user: { id: "verified-user" } } });
+  const chain: any = {
+    insert: state.insert, update: state.update,
+    select: () => chain, gte: () => chain, order: () => chain,
+    range: state.page,
+    eq: async () => ({ count: 3, error: null }),
+  };
+  state.from.mockReturnValue(chain);
+  state.page.mockResolvedValue({ data: [], error: null });
+});
+
+describe("private analytics", () => {
+  it("refuses another account without reading events", async () => {
+    const result = await call(loadAnalytics, { days: 30 }, context("other@example.com"));
+    expect(result).toMatchObject({ ok: false, events: [], reason: "Only the owner can read analytics." });
+    expect(state.from).not.toHaveBeenCalled();
+  });
+  it("refuses an unsigned report request", async () => {
+    await expect(call(loadAnalytics, { days: 30 })).rejects.toThrow("Unauthorized");
+  });
+  it("does not accept client identity or reassign historical visits", async () => {
+    state.request = new Request("https://example.com", { headers: { authorization: "Bearer test" } });
+    await call(recordAnalytics, { events: [{ ...input, userId: "someone-else" }], sessionId: input.sessionId });
+    expect(state.insert.mock.calls[0]?.[0]?.[0]?.user_id).toBe("verified-user");
+    expect(state.update).not.toHaveBeenCalled();
+  });
+  it("keeps unsigned traffic anonymous", async () => {
+    await call(recordAnalytics, { events: [{ ...input, userId: "someone-else" }] });
+    expect(state.insert.mock.calls[0]?.[0]?.[0]?.user_id).toBeNull();
+  });
+  it("reads beyond the first 1000 rows", async () => {
+    const row = { id: "event", session_id: input.sessionId, event_type: "pageview", event_name: "page_view", path: "/", created_at: new Date().toISOString() };
+    state.page.mockResolvedValueOnce({ data: Array.from({ length: 1000 }, () => row), error: null });
+    state.page.mockResolvedValueOnce({ data: [row], error: null });
+    const result = await call(loadAnalytics, { days: 30 }, context("magoneesupport@gmail.com"));
+    expect(result.events).toHaveLength(1001);
+    expect(state.page).toHaveBeenNthCalledWith(2, 1000, 1999);
+  });
+  it("refuses oversized reports instead of showing truncated totals", async () => {
+    state.page.mockResolvedValue({ data: Array.from({ length: 1000 }, () => ({})), error: null });
+    const result = await call(loadAnalytics, { days: 30 }, context("magoneesupport@gmail.com"));
+    expect(result).toMatchObject({ ok: false, configured: true, events: [] });
+    expect(result.reason).toContain("Choose a shorter date range");
+  });
+});
+
+describe("protected price operations", () => {
+  it("returns only aggregate usage through the server client", async () => {
+    const result = await call(getSearchBudget, {}, context("other@example.com"));
+    expect(result.used).toBe(3);
+    expect(state.from).toHaveBeenCalledWith("price_searches");
+    expect(state.callerFrom).not.toHaveBeenCalled();
+  });
+  it("keeps shared price lookup working through the server", async () => {
+    const row = { id: "price", product_key: "styling-chair", product_name: "Styling chair", industry: "salon", store_name: "Shop", product_url: "https://example.com/chair", price_cents: 10000, currency: "USD", variant: "", checked_on: "2026-12-10" };
+    state.from.mockReturnValue({ select: () => ({ eq: () => ({ limit: async () => ({ data: [row], error: null }) }) }) });
+    const result = await call(findEquipmentPrice, { query: "styling chair", industry: "salon" }, context("other@example.com"));
+    expect(result).toMatchObject({ status: "saved", price: { priceCents: 10000 } });
+    expect(state.callerFrom).not.toHaveBeenCalled();
+  });
+  it("requires authentication for search and usage", async () => {
+    await expect(call(findEquipmentPrice, { query: "chair", industry: "salon" })).rejects.toThrow("Unauthorized");
+    await expect(call(getSearchBudget, {})).rejects.toThrow("Unauthorized");
+  });
+});
