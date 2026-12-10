@@ -1,0 +1,357 @@
+/**
+ * First-party product analytics, computed from rows the app writes itself.
+ *
+ * Every number a report prints is a count of stored events. Nothing is
+ * estimated, modelled or filled from a sample. A report with too little data
+ * says so instead of guessing.
+ */
+
+export type AnalyticsEventType = "pageview" | "funnel_step" | "grant_interaction" | "draft_action";
+
+export type AnalyticsEventInput = {
+  sessionId: string;
+  userId?: string | null;
+  eventType: AnalyticsEventType;
+  eventName: string;
+  path: string;
+  referrer?: string | null;
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
+  utmTerm?: string | null;
+  utmContent?: string | null;
+  properties?: Record<string, string | number | boolean | null>;
+};
+
+export type AnalyticsEvent = AnalyticsEventInput & {
+  id: string;
+  createdAt: string;
+};
+
+export type AnalyticsRange = 7 | 30 | 90;
+
+const EVENT_TYPES: readonly AnalyticsEventType[] = [
+  "pageview",
+  "funnel_step",
+  "grant_interaction",
+  "draft_action",
+];
+
+const SESSION_ID = /^[A-Za-z0-9_-]{8,64}$/u;
+const MAX_TEXT = 300;
+const MAX_PROPERTIES = 16;
+const MAX_PROPERTY_KEYS = 240;
+
+function text(value: unknown, limit = MAX_TEXT): string {
+  return typeof value === "string" ? value.trim().slice(0, limit) : "";
+}
+
+function nullableText(value: unknown, limit = MAX_TEXT): string | null {
+  const clean = text(value, limit);
+  return clean || null;
+}
+
+/** A shallow, JSON-safe property bag. Unknown shapes are dropped, never stored. */
+export function cleanProperties(
+  value: unknown,
+): Record<string, string | number | boolean | null> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: Record<string, string | number | boolean | null> = {};
+  let keys = 0;
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (keys >= MAX_PROPERTIES) break;
+    if (!key || key.length > MAX_PROPERTY_KEYS) continue;
+    if (typeof raw === "string") {
+      out[key] = raw.slice(0, 300);
+    } else if (typeof raw === "number" && Number.isFinite(raw)) {
+      out[key] = raw;
+    } else if (typeof raw === "boolean" || raw === null) {
+      out[key] = raw;
+    }
+    keys += 1;
+  }
+  return out;
+}
+
+/**
+ * A stored event, or null. The function accepts untrusted input from a browser
+ * and keeps only the fields the table allows.
+ */
+export function sanitizeEvent(value: unknown): AnalyticsEventInput | null {
+  if (!value || typeof value !== "object") return null;
+  const input = value as Record<string, unknown>;
+  const sessionId = text(input["sessionId"], 64);
+  if (!SESSION_ID.test(sessionId)) return null;
+  const eventType = text(input["eventType"], 32) as AnalyticsEventType;
+  if (!EVENT_TYPES.includes(eventType)) return null;
+  const eventName = text(input["eventName"], 80);
+  if (!eventName) return null;
+  const path = text(input["path"], MAX_TEXT) || "/";
+  const userId = text(input["userId"], 64);
+  return {
+    sessionId,
+    ...(userId ? { userId } : {}),
+    eventType,
+    eventName,
+    path,
+    ...(nullableText(input["referrer"], 500)
+      ? { referrer: nullableText(input["referrer"], 500) }
+      : {}),
+    ...(nullableText(input["utmSource"], 120)
+      ? { utmSource: nullableText(input["utmSource"], 120) }
+      : {}),
+    ...(nullableText(input["utmMedium"], 120)
+      ? { utmMedium: nullableText(input["utmMedium"], 120) }
+      : {}),
+    ...(nullableText(input["utmCampaign"], 160)
+      ? { utmCampaign: nullableText(input["utmCampaign"], 160) }
+      : {}),
+    ...(nullableText(input["utmTerm"], 160)
+      ? { utmTerm: nullableText(input["utmTerm"], 160) }
+      : {}),
+    ...(nullableText(input["utmContent"], 160)
+      ? { utmContent: nullableText(input["utmContent"], 160) }
+      : {}),
+    properties: cleanProperties(input["properties"]),
+  };
+}
+
+/** True only for the one account named as the analytics owner. */
+export function isAnalyticsOwner(
+  email: string | null | undefined,
+  ownerEmail: string | null | undefined,
+): boolean {
+  const mine = (email ?? "").trim().toLowerCase();
+  const owner = (ownerEmail ?? "").trim().toLowerCase();
+  return Boolean(mine && owner && mine === owner);
+}
+
+/** Where a visit came from, using only the stored source and referrer. */
+export function channelFor(utmSource: string | null | undefined, referrer: string | null | undefined): string {
+  const source = (utmSource ?? "").trim().toLowerCase();
+  if (source) return source;
+  const ref = (referrer ?? "").trim().toLowerCase();
+  if (!ref) return "Direct";
+  let host = "";
+  try {
+    host = new URL(ref).hostname.replace(/^www\./u, "");
+  } catch {
+    host = ref;
+  }
+  if (/chatgpt|openai|perplexity|claude|copilot|gemini|you\.com/u.test(host)) return "Search / AI";
+  if (/google|bing|duckduckgo|yahoo|ecosia|brave/u.test(host)) return "Organic search";
+  if (/facebook|instagram|linkedin|tiktok|x\.com|twitter|reddit|pinterest|youtube/u.test(host)) {
+    return "Social";
+  }
+  return host || "Referral";
+}
+
+const dayKey = (iso: string) => iso.slice(0, 10);
+
+export type TrafficReport = {
+  visits: number;
+  pageviews: number;
+  viewsPerVisit: number;
+  bounceRate: number | null;
+  byDay: Array<{ date: string; visits: number; pageviews: number }>;
+  devices: Array<{ key: string; count: number }>;
+  channels: Array<{ key: string; count: number }>;
+  countries: Array<{ key: string; count: number }>;
+};
+
+function counted(values: Iterable<string>): Array<{ key: string; count: number }> {
+  const map = new Map<string, number>();
+  for (const value of values) map.set(value, (map.get(value) ?? 0) + 1);
+  return [...map.entries()]
+    .map(([key, count]) => ({ key, count }))
+    .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+}
+
+export function trafficReport(
+  events: readonly AnalyticsEvent[],
+  range: AnalyticsRange = 30,
+): TrafficReport {
+  const pageviews = events.filter((event) => event.eventType === "pageview");
+  const visitSessions = new Set(events.map((event) => event.sessionId));
+  const pageviewsBySession = new Map<string, number>();
+  for (const view of pageviews) {
+    pageviewsBySession.set(view.sessionId, (pageviewsBySession.get(view.sessionId) ?? 0) + 1);
+  }
+  const sessionsWithPages = pageviewsBySession.size;
+  const bounced = [...pageviewsBySession.values()].filter((count) => count === 1).length;
+
+  const days = new Map<string, { visits: Set<string>; pageviews: number }>();
+  const today = new Date();
+  for (let offset = 0; offset < range; offset += 1) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - offset);
+    const key = date.toISOString().slice(0, 10);
+    days.set(key, { visits: new Set(), pageviews: 0 });
+  }
+  for (const event of events) {
+    const bucket = days.get(dayKey(event.createdAt));
+    if (!bucket) continue;
+    bucket.visits.add(event.sessionId);
+    if (event.eventType === "pageview") bucket.pageviews += 1;
+  }
+
+  const sessionFirst = new Map<string, AnalyticsEvent>();
+  for (const event of [...events].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    if (!sessionFirst.has(event.sessionId)) sessionFirst.set(event.sessionId, event);
+  }
+  const firsts = [...sessionFirst.values()];
+
+  return {
+    visits: visitSessions.size,
+    pageviews: pageviews.length,
+    viewsPerVisit: sessionsWithPages ? Math.round((pageviews.length / sessionsWithPages) * 100) / 100 : 0,
+    bounceRate: sessionsWithPages ? Math.round((bounced / sessionsWithPages) * 1000) / 10 : null,
+    byDay: [...days.entries()]
+      .map(([date, bucket]) => ({ date, visits: bucket.visits.size, pageviews: bucket.pageviews }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    devices: counted(
+      firsts.map((event) => String(event.properties?.["device"] ?? "Not recorded")),
+    ),
+    channels: counted(firsts.map((event) => channelFor(event.utmSource, event.referrer))),
+    countries: counted(
+      firsts.map((event) => String(event.properties?.["country"] ?? "Not recorded")),
+    ),
+  };
+}
+
+export type FunnelStepKey =
+  | "visited"
+  | "explore_grants"
+  | "quiz_start"
+  | "quiz_done"
+  | "profile_saved"
+  | "draft_start"
+  | "zip_export";
+
+export type FunnelStep = {
+  key: FunnelStepKey;
+  label: string;
+  sessions: number;
+  /** Percent of the previous step that reached this step; null on the first step. */
+  keptFromPrevious: number | null;
+};
+
+const FUNNEL: ReadonlyArray<{ key: FunnelStepKey; label: string; reached: (event: AnalyticsEvent) => boolean }> = [
+  { key: "visited", label: "Visited the site", reached: () => true },
+  {
+    key: "explore_grants",
+    label: "Opened the grant directory",
+    reached: (event) => event.eventName === "grant_directory_opened",
+  },
+  {
+    key: "quiz_start",
+    label: "Started the match quiz",
+    reached: (event) => event.eventName === "smart_match_quiz_started",
+  },
+  {
+    key: "quiz_done",
+    label: "Finished the match quiz",
+    reached: (event) => event.eventName === "smart_match_quiz_completed",
+  },
+  {
+    key: "profile_saved",
+    label: "Saved a profile",
+    reached: (event) => event.eventName === "profile_saved",
+  },
+  {
+    key: "draft_start",
+    label: "Started a proposal",
+    reached: (event) => event.eventName === "grant_proposal_started",
+  },
+  {
+    key: "zip_export",
+    label: "Exported an application package",
+    reached: (event) => event.eventName === "application_package_exported",
+  },
+];
+
+export function funnelReport(events: readonly AnalyticsEvent[]): FunnelStep[] {
+  const sessionsByStep = FUNNEL.map((step) => {
+    const sessions = new Set<string>();
+    for (const event of events) if (step.reached(event)) sessions.add(event.sessionId);
+    return sessions.size;
+  });
+  return FUNNEL.map((step, index) => ({
+    key: step.key,
+    label: step.label,
+    sessions: sessionsByStep[index] ?? 0,
+    keptFromPrevious:
+      index === 0 || !sessionsByStep[index - 1]
+        ? null
+        : Math.round(((sessionsByStep[index] ?? 0) / (sessionsByStep[index - 1] ?? 1)) * 1000) / 10,
+  }));
+}
+
+export type GrantDemand = {
+  name: string;
+  views: number;
+  saves: number;
+  drafts: number;
+};
+
+export function grantLeaderboard(events: readonly AnalyticsEvent[]): GrantDemand[] {
+  const rows = new Map<string, GrantDemand>();
+  const add = (name: string, key: "views" | "saves" | "drafts") => {
+    const row = rows.get(name) ?? { name, views: 0, saves: 0, drafts: 0 };
+    row[key] += 1;
+    rows.set(name, row);
+  };
+  for (const event of events) {
+    const name = String(
+      event.properties?.["grantName"] ?? event.properties?.["grantTitle"] ?? "",
+    ).trim();
+    if (!name) continue;
+    if (event.eventName === "grant_view" || event.eventName === "grant_details_opened") {
+      add(name, "views");
+    } else if (event.eventName === "grant_saved_toggled" && event.properties?.["saved"] === true) {
+      add(name, "saves");
+    } else if (event.eventName === "grant_proposal_started") {
+      add(name, "drafts");
+    }
+  }
+  return [...rows.values()]
+    .sort((a, b) => b.views + b.saves + b.drafts - (a.views + a.saves + a.drafts))
+    .slice(0, 12);
+}
+
+/** Rule-based advice, each sentence tied to a counted fact. */
+export function growthSuggestions(
+  traffic: TrafficReport,
+  funnel: readonly FunnelStep[],
+  demand: readonly GrantDemand[],
+): string[] {
+  if (traffic.visits < 30) {
+    return [
+      `Only ${traffic.visits} visit${traffic.visits === 1 ? "" : "s"} in this window. Advice starts after 30, when a pattern can be seen.`,
+    ];
+  }
+  const out: string[] = [];
+  if (traffic.bounceRate !== null && traffic.bounceRate >= 70) {
+    const mobile = traffic.devices.find((device) => /mobile|phone/i.test(device.key));
+    out.push(
+      `${traffic.bounceRate}% of visits ended on the first page.${mobile ? ` ${mobile.count} visits came from a phone; check the first screen on a phone.` : ""}`,
+    );
+  }
+  const drop = funnel
+    .map((step, index) => ({ step, previous: funnel[index - 1] }))
+    .filter((entry) => entry.previous && entry.previous.sessions >= 5)
+    .sort((a, b) => (a.step.keptFromPrevious ?? 100) - (b.step.keptFromPrevious ?? 100))[0];
+  if (drop && drop.step.keptFromPrevious !== null && drop.step.keptFromPrevious < 70) {
+    out.push(
+      `Biggest drop: ${drop.step.keptFromPrevious}% continue to "${drop.step.label}". ${drop.previous?.sessions ?? 0} sessions reached the step before.`,
+    );
+  }
+  const top = demand[0];
+  if (top) {
+    out.push(
+      `Most interest: ${top.name} with ${top.views} view${top.views === 1 ? "" : "s"}, ${top.saves} save${top.saves === 1 ? "" : "s"} and ${top.drafts} draft${top.drafts === 1 ? "" : "s"}.`,
+    );
+  }
+  if (!out.length) out.push("No clear bottleneck in this window. Keep collecting events.");
+  return out;
+}

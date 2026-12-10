@@ -47,6 +47,7 @@ import {
 } from "@/lib/grants-gov/rules";
 import { standardizedDemographicTags } from "@/lib/grants-gov/scoring";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
+import { trackEvent } from "@/lib/analytics/tracker";
 
 type Answer = "yes" | "no" | "skip";
 type SiteGrantRow = {
@@ -479,6 +480,9 @@ export function useSmartYesNoQuiz() {
         nextAnswers,
       );
       const nextPosition = nextQuestions.findIndex((question) => question.id === current.id);
+      trackEvent("quiz_step_complete", {
+        properties: { question: current.id, step: index + 1 },
+      });
       setIndex(Math.max(0, nextPosition + 1));
       if (nextQuestions.length === 0) trackLovableEvent("smart_match_quiz_completed");
 

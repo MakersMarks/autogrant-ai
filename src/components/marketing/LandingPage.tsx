@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { ArrowRight, FileText, Landmark, Lock, Search, ShieldCheck, Trophy } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { PublicGrantsPreview } from "@/components/marketing/PublicGrantsPreview";
@@ -88,7 +89,10 @@ export function LandingPage({
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <StartAction
-                onStart={explore}
+                onStart={() => {
+                  trackLovableEvent("grant_directory_opened", { source: "landing" });
+                  explore();
+                }}
                 className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 shadow-lg shadow-amber-900/20 transition hover:bg-amber-200"
               >
                 Explore Grants

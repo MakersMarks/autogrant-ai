@@ -575,6 +575,7 @@ export function ProposalStudio({
       const message = `${grant.title}: ${blocked}`;
       setDraftError(message);
       toast.error(message);
+      trackLovableEvent("draft_blocked", { grantName: grant.title, reason: blocked });
       return;
     }
     setBusy(true);

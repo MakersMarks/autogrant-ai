@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
+import { usePageviewTracking } from "@/hooks/usePageviewTracking";
 
 import appCss from "../styles.css?url";
 
@@ -125,6 +126,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  usePageviewTracking();
 
   return (
     <QueryClientProvider client={queryClient}>

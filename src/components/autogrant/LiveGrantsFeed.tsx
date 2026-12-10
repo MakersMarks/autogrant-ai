@@ -628,7 +628,11 @@ export function LiveGrantsFeed({
   ).length;
 
   const openReader = async (g: LiveGrant) => {
-    trackLovableEvent("grant_details_opened", { source: "grants_gov" });
+    trackLovableEvent("grant_details_opened", {
+      source: "grants_gov",
+      grantName: g.title,
+      grantId: g.id,
+    });
     setOpen(g);
     setDetail(null);
     setDetailErr("");
@@ -1207,7 +1211,12 @@ export function LiveGrantsFeed({
                             href={portalUrl}
                             target="_blank"
                             rel="noreferrer"
-                            onClick={() => trackLovableEvent("grant_directory_opened")}
+                            onClick={() =>
+                              trackLovableEvent("grant_portal_opened", {
+                                grantName: grant.title,
+                                grantId: grant.id,
+                              })
+                            }
                             className="text-emerald-300 underline underline-offset-2"
                           >
                             Official program page
@@ -1217,7 +1226,10 @@ export function LiveGrantsFeed({
                           <button
                             type="button"
                             onClick={() => {
-                              trackLovableEvent("grant_proposal_started");
+                              trackLovableEvent("grant_proposal_started", {
+                                grantName: grant.title,
+                                grantId: grant.id,
+                              });
                               onDraft(grant);
                             }}
                             className="text-emerald-300 underline underline-offset-2"
@@ -1548,7 +1560,10 @@ export function LiveGrantsFeed({
                   <Button
                     disabled={drafting || !enabled}
                     onClick={() => {
-                      trackLovableEvent("grant_proposal_started");
+                      trackLovableEvent("grant_proposal_started", {
+                        grantName: grant.title,
+                        grantId: grant.id,
+                      });
                       onDraft(grant);
                     }}
                     className="text-xs h-8"

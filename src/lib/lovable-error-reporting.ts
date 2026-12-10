@@ -57,6 +57,11 @@ export function trackLovableEvent(event: string, properties?: Record<string, unk
   } catch (error) {
     console.warn("Lovable telemetry could not record an event.", error);
   }
+  // Mirror the product event into AutoGrant's own table. The import is lazy so
+  // an analytics failure can never delay or break the UI.
+  void import("./analytics/tracker")
+    .then(({ trackEvent }) => trackEvent(event, properties ? { properties } : {}))
+    .catch(() => {});
 }
 
 const MAX_SERIALIZED_LENGTH = 2000;

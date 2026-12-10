@@ -88,6 +88,7 @@ import { DeadlineStrip } from "@/components/autogrant/DeadlineStrip";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
 import { grantFromPool } from "@/lib/grants/draft-grant";
 import { draftVerdict } from "@/lib/grants/draft-fit";
+import { trackEvent } from "@/lib/analytics/tracker";
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
 import { composeLocation, parseLocation, type LiveGrant } from "@/lib/grants-gov/rules";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
@@ -1228,6 +1229,9 @@ function IndexComponent() {
     );
     if (verdict.status === "blocked") {
       setStatusMessage(`${grant.title}: ${verdict.reason}`);
+      trackEvent("draft_blocked", {
+        properties: { grantName: grant.title, grantId: grant.id, reason: verdict.reason },
+      });
       return;
     }
     setDrafting(true);
@@ -1422,6 +1426,9 @@ function IndexComponent() {
                 calibrate: (sample) => calibrateProfileVoice({ data: { sample } }),
               });
               const data = saved.row;
+              trackEvent("profile_saved", {
+                properties: { entityType: data.entity_type ?? "", state: data.location ?? "" },
+              });
               setIntake({
                 project_name: data.project_name ?? "",
                 industry: data.industry ?? "",
