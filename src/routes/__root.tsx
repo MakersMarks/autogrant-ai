@@ -81,7 +81,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { name: "google-site-verification", content: "98dA-SUDzB7n7u--Zx__QrGjWDgq3nmFFdyHlBkLW_U" },
+      { name: "google-site-verification", content: "6fV2fzMArU78qPmMwtIxkxLWNG7-UtMVsbhXdNVSA8I" },
       { name: "theme-color", content: "#062e2f" },
       { title: "AutoGrant.ai" },
       {
