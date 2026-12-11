@@ -19,6 +19,8 @@ export type PackageApplicant = {
   sector?: string;
   lifecycleStage?: string;
   location?: string;
+  state?: string;
+  county?: string;
   fundingGoal?: string;
   fundingPurpose?: string;
   demographics?: readonly string[];

@@ -58,7 +58,8 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
     key: "landscaping",
     label: "Landscaping or lawn care",
     words: ["landscap", "lawn", "garden", "nursery", "tree service", "outdoor"],
-    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bmining\b|\bexport\b/iu,
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bmining\b|\bexport\b/iu,
   },
   {
     key: "retail",
@@ -139,9 +140,13 @@ const OWNER_LABELS: Record<string, string> = {
 
 /** One plain sentence for a set-aside, or null when there is none. */
 export function restrictionLine(row: PreviewProgram): string | null {
-  const labels = [...new Set(
-    (row.set_asides ?? []).map((value) => OWNER_LABELS[value.toLowerCase()] ?? null).filter(Boolean),
-  )] as string[];
+  const labels = [
+    ...new Set(
+      (row.set_asides ?? [])
+        .map((value) => OWNER_LABELS[value.toLowerCase()] ?? null)
+        .filter(Boolean),
+    ),
+  ] as string[];
   return labels.length ? `${labels.join("; ")}.` : null;
 }
 
@@ -171,9 +176,11 @@ export function regionFromScope(
 /** Set-asides a funder names in its own eligibility text. */
 export function setAsidesFromText(text: string): string[] {
   const found = new Set<string>();
-  if (/\bwomen[- ]owned\b|\bwoman[- ]owned\b|\bwomen entrepreneurs?\b/iu.test(text)) found.add("women_owned");
+  if (/\bwomen[- ]owned\b|\bwoman[- ]owned\b|\bwomen entrepreneurs?\b/iu.test(text))
+    found.add("women_owned");
   if (/\bveteran[- ]owned\b|\bservice-disabled veteran/iu.test(text)) found.add("veteran_owned");
-  if (/\bminority[- ]owned\b|\bsocially and economically disadvantaged\b/iu.test(text)) found.add("minority_owned");
+  if (/\bminority[- ]owned\b|\bsocially and economically disadvantaged\b/iu.test(text))
+    found.add("minority_owned");
   return [...found];
 }
 
@@ -186,16 +193,56 @@ export function regionFor(row: PreviewProgram): PreviewRegion {
 }
 
 const STATE_NAMES: Record<string, string> = {
-  alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA", colorado: "CO",
-  connecticut: "CT", delaware: "DE", florida: "FL", georgia: "GA", hawaii: "HI", idaho: "ID",
-  illinois: "IL", indiana: "IN", iowa: "IA", kansas: "KS", kentucky: "KY", louisiana: "LA",
-  maine: "ME", maryland: "MD", massachusetts: "MA", michigan: "MI", minnesota: "MN",
-  mississippi: "MS", missouri: "MO", montana: "MT", nebraska: "NE", nevada: "NV",
-  "new hampshire": "NH", "new jersey": "NJ", "new mexico": "NM", "new york": "NY",
-  "north carolina": "NC", "north dakota": "ND", ohio: "OH", oklahoma: "OK", oregon: "OR",
-  pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD",
-  tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT", virginia: "VA", washington: "WA",
-  "west virginia": "WV", wisconsin: "WI", wyoming: "WY",
+  alabama: "AL",
+  alaska: "AK",
+  arizona: "AZ",
+  arkansas: "AR",
+  california: "CA",
+  colorado: "CO",
+  connecticut: "CT",
+  delaware: "DE",
+  florida: "FL",
+  georgia: "GA",
+  hawaii: "HI",
+  idaho: "ID",
+  illinois: "IL",
+  indiana: "IN",
+  iowa: "IA",
+  kansas: "KS",
+  kentucky: "KY",
+  louisiana: "LA",
+  maine: "ME",
+  maryland: "MD",
+  massachusetts: "MA",
+  michigan: "MI",
+  minnesota: "MN",
+  mississippi: "MS",
+  missouri: "MO",
+  montana: "MT",
+  nebraska: "NE",
+  nevada: "NV",
+  "new hampshire": "NH",
+  "new jersey": "NJ",
+  "new mexico": "NM",
+  "new york": "NY",
+  "north carolina": "NC",
+  "north dakota": "ND",
+  ohio: "OH",
+  oklahoma: "OK",
+  oregon: "OR",
+  pennsylvania: "PA",
+  "rhode island": "RI",
+  "south carolina": "SC",
+  "south dakota": "SD",
+  tennessee: "TN",
+  texas: "TX",
+  utah: "UT",
+  vermont: "VT",
+  virginia: "VA",
+  washington: "WA",
+  "west virginia": "WV",
+  wisconsin: "WI",
+  wyoming: "WY",
 };
 
 /**
@@ -205,7 +252,11 @@ const STATE_NAMES: Record<string, string> = {
  * is never presented as national.
  */
 export function regionFromText(text: string): PreviewRegion {
-  if (/\bnationwide\b|\bnation-wide\b|\ball (?:50 )?states\b|\banywhere in the (?:us|u\.s\.|united states)\b/iu.test(text)) {
+  if (
+    /\bnationwide\b|\bnation-wide\b|\ball (?:50 )?states\b|\banywhere in the (?:us|u\.s\.|united states)\b/iu.test(
+      text,
+    )
+  ) {
     return { scope: "nationwide", states: [] };
   }
   const found = new Set<string>();
@@ -272,12 +323,35 @@ export function closeLabel(
   const date = localDate(iso);
   if (!date) return "Deadline not stated";
   const left = daysLeft(iso, today);
-  const written = date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const written = date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
   if (left === null) return `Closes ${written}`;
   if (left < 0) return "Closed — check the next cycle";
   if (left === 0) return `Closes today · ${written}`;
   if (left <= 90) return `Closes ${written} · in ${left} day${left === 1 ? "" : "s"}`;
   return `Closes ${written}`;
+}
+
+/**
+ * The largest published maximum award, and how many rows publish one. Awards
+ * are never added together: six separate grants are not one pot of money.
+ */
+export function publishedAwardMaximum(rows: readonly Pick<PreviewProgram, "amount_max">[]): {
+  count: number;
+  largest: number | null;
+} {
+  let count = 0;
+  let largest: number | null = null;
+  for (const row of rows) {
+    const value = row.amount_max;
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) continue;
+    count += 1;
+    largest = largest === null ? value : Math.max(largest, value);
+  }
+  return { count, largest };
 }
 
 /** Cash only when the record says cash; reimbursement only when it says so. */

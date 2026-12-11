@@ -2888,6 +2888,8 @@ function IndexComponent() {
             ...(intake?.sector_code ? { sector: sectorName(intake.sector_code) } : {}),
             ...(intake?.lifecycle_stage ? { lifecycleStage: intake.lifecycle_stage } : {}),
             ...(intake?.location ? { location: intake.location } : {}),
+            ...(settingsCounty ? { county: settingsCounty } : {}),
+            ...(settingsStateCode ? { state: settingsStateCode } : {}),
             ...(intake?.funding_goal ? { fundingGoal: intake.funding_goal } : {}),
             ...(intake?.funding_purpose ? { fundingPurpose: intake.funding_purpose } : {}),
             ...(intake?.demographics?.length ? { demographics: intake.demographics } : {}),

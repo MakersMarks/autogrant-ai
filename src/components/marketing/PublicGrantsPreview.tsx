@@ -14,6 +14,7 @@ import {
 import { getLiveFederalPreview } from "../../lib/grants-gov/public-federal";
 import { getPublicStarterPack, type PublicPackItem } from "../../lib/prices/public-pack.functions";
 import { US_STATE_OPTIONS } from "../../lib/intake-choices";
+import { businessTypeFor } from "../../lib/marketing/try-business";
 import { PRICING, priceSummary } from "../../lib/pricing";
 import { packTotalText } from "../../lib/prices/price-table";
 import {
@@ -27,6 +28,7 @@ import {
   localToday,
   matchLabel,
   PREVIEW_BUSINESSES,
+  publishedAwardMaximum,
   regionLabel,
   restrictionLine,
   verifiedStates,
@@ -100,7 +102,7 @@ export function PublicGrantsPreview({
   const loadFederal = useServerFn(getLiveFederalPreview);
   const loadPack = useServerFn(getPublicStarterPack);
   const business = businessFor(businessKey);
-  const packIndustry = "salon";
+  const packIndustry = businessTypeFor(businessKey).packIndustry;
   const today = localToday();
 
   useEffect(() => {
@@ -125,6 +127,15 @@ export function PublicGrantsPreview({
     let active = true;
     setPack(null);
     setPackNote("");
+    if (!packIndustry) {
+      setPack([]);
+      setPackNote(
+        "No saved starter pack exists for this business yet. In the studio, name your items and AutoGrant reads a real price for each.",
+      );
+      return () => {
+        active = false;
+      };
+    }
     loadPack({ data: { industry: packIndustry } })
       .then((result) => {
         if (!active) return;
@@ -178,6 +189,7 @@ export function PublicGrantsPreview({
   const stateUnverified = state !== "all" && !checkedStates.has(state);
   const total = directoryProgramCount + (load?.federalCount ?? 0);
   const shownCount = filtered.matches.length + filtered.hard.length;
+  const award = publishedAwardMaximum(filtered.matches);
   const shown = filtered.matches.slice(0, 12);
   const hardShown = filtered.hard.slice(0, 6);
 
@@ -368,9 +380,18 @@ export function PublicGrantsPreview({
               ? "Loading programs…"
               : `${shownCount} of ${total} programs match your filters. ${filtered.matches.length} are open to a ${businessLabel(
                   business,
-                ).toLowerCase()}.`}
-            {load?.federalFailed ? " Grants.gov did not answer just now, so the federal rows are missing." : ""}
+                ).toLowerCase()}${state === "all" ? " across all states" : ` in ${stateName(state)}`}.`}
+            {load?.federalFailed
+              ? " Grants.gov did not answer just now, so the federal rows are missing."
+              : ""}
           </p>
+          {rows !== null && filtered.matches.length > 0 && (
+            <p>
+              {award.count
+                ? `Of the open programs, ${award.count} publish a maximum award; the largest is $${award.largest?.toLocaleString("en-US")}.`
+                : "None of the open programs publish a maximum award."}
+            </p>
+          )}
           <p>{`Directory checked ${checkedLabel(directoryUpdatedAt).replace("Checked ", "")}. Dates are shown as your own calendar dates.`}</p>
           {stateUnverified && (
             <p className="font-medium text-amber-800">
@@ -379,7 +400,9 @@ export function PublicGrantsPreview({
               )} programs are not in our checked list.`}
             </p>
           )}
-          {error && <p className="text-amber-800">{`The directory could not be read just now (${error}).`}</p>}
+          {error && (
+            <p className="text-amber-800">{`The directory could not be read just now (${error}).`}</p>
+          )}
         </div>
 
         <div className="max-h-[52vh] overflow-y-auto">
@@ -402,9 +425,13 @@ export function PublicGrantsPreview({
                     {grant.funder_name || "Funder listed on the record"} · {regionLabel(grant)}
                     {grant.origin === "federal" ? " · Live from Grants.gov" : " · Checked program"}
                   </p>
-                  <p className="mt-1 text-xs font-medium text-slate-700">{eligibilityLine(grant)}</p>
+                  <p className="mt-1 text-xs font-medium text-slate-700">
+                    {eligibilityLine(grant)}
+                  </p>
                   {restrictionLine(grant) && (
-                    <p className="mt-1 text-xs font-semibold text-amber-800">{restrictionLine(grant)}</p>
+                    <p className="mt-1 text-xs font-semibold text-amber-800">
+                      {restrictionLine(grant)}
+                    </p>
                   )}
                   {grant.audience_note && (
                     <p className="mt-1 text-xs text-slate-500">{grant.audience_note}</p>
@@ -416,7 +443,9 @@ export function PublicGrantsPreview({
                       ? `Up to $${grant.amount_max.toLocaleString("en-US")}`
                       : "Amount not listed"}
                   </p>
-                  <p className="text-xs text-slate-600">{closeLabel(grant.close_date, today, grant.is_rolling === true)}</p>
+                  <p className="text-xs text-slate-600">
+                    {closeLabel(grant.close_date, today, grant.is_rolling === true)}
+                  </p>
                 </div>
               </div>
               <dl className="mt-2 grid gap-1 text-[11px] text-slate-600 sm:grid-cols-2">
@@ -484,7 +513,8 @@ export function PublicGrantsPreview({
                       {decodePreviewText(grant.title)}
                     </p>
                     <p className="text-[11px] text-slate-600">
-                      {regionLabel(grant)} · {closeLabel(grant.close_date, today, grant.is_rolling === true)} ·{" "}
+                      {regionLabel(grant)} ·{" "}
+                      {closeLabel(grant.close_date, today, grant.is_rolling === true)} ·{" "}
                       {restrictionLine(grant) ?? eligibilityLine(grant)}
                     </p>
                     {grant.source_url && (
@@ -509,9 +539,13 @@ export function PublicGrantsPreview({
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-display text-base font-bold text-slate-900">
-              Real prices: salon starter pack
+              {packIndustry
+                ? `Real prices: starter pack for ${business.label}`
+                : "Real prices for what you need"}
             </h3>
-            <p className="text-[11px] text-slate-500">Read from the store page. Not estimates.</p>
+            {packIndustry && (
+              <p className="text-[11px] text-slate-500">Read from the store page. Not estimates.</p>
+            )}
           </div>
           {pack === null && !packNote && (
             <p className="mt-2 text-sm text-slate-500">Loading saved prices…</p>

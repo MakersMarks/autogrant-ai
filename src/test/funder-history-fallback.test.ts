@@ -132,6 +132,25 @@ describe("funder-history Candid fallback", () => {
     expect(freeLookup).not.toHaveBeenCalled();
   });
 
+  it("explains a corporate program instead of searching for a 990-PF", async () => {
+    const freeLookup = vi.fn(async () => freeResult());
+    const fetchImpl = vi.fn() as unknown as typeof fetch;
+
+    const result = await lookupFunderHistoryWithFallback(
+      { funderName: "Example Company", funderType: "corporate" },
+      { candidKey: "owner-key", fetchImpl, freeLookup },
+    );
+
+    expect(result.status).toBe("not_applicable");
+    if (result.status === "not_applicable") {
+      expect(result.reason).toMatch(/corporate program/i);
+      expect(result.reason).toMatch(/990-PF/);
+      expect(result.reason).toMatch(/not a failed search/i);
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(freeLookup).not.toHaveBeenCalled();
+  });
+
   it("does not call either source for a government grant", async () => {
     const freeLookup = vi.fn(async () => freeResult());
     const fetchImpl = vi.fn() as unknown as typeof fetch;

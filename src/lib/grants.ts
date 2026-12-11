@@ -140,6 +140,22 @@ export function isUnifiedGrantOpen(
   return closeDate.toISOString().slice(0, 10) >= now.toISOString().slice(0, 10);
 }
 
+/**
+ * A strict calendar deadline in the past blocks a new draft. Text such as
+ * "Rolling" or "Check current cycle" never becomes a closed date.
+ */
+export function grantDeadlinePassed(
+  grant: Pick<Grant, "deadline">,
+  today: Date = new Date(),
+): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(grant.deadline.trim());
+  if (!match) return false;
+  const close = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0);
+  if (Number.isNaN(close.getTime())) return false;
+  const now = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12, 0, 0);
+  return close.getTime() < now.getTime();
+}
+
 export const grantPoolBadge: Record<GrantPoolTier, string> = {
   federal: "Federal",
   state_territory: "State",

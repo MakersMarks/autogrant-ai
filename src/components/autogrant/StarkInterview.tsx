@@ -1,21 +1,59 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ReadinessTrack } from "@/lib/drafting/readiness-interview";
 import {
   starkAnswerPushback,
-  starkQuestionsFor,
+  starkCriterionKey,
+  starkEligibilityGate,
+  starkInterviewPlan,
   type StarkCriterion,
 } from "@/lib/drafting/stark-interview";
 
+type SkipState = { questions: string[]; criteria: string[] };
+
+const EMPTY_SKIPS: SkipState = { questions: [], criteria: [] };
+
+function skipKey(storageKey: string | undefined): string | null {
+  return storageKey ? `autogrant:stark-interview-skip:${storageKey}` : null;
+}
+
+function loadSkips(storageKey: string | undefined): SkipState {
+  const key = skipKey(storageKey);
+  if (!key || typeof localStorage === "undefined") return EMPTY_SKIPS;
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    const record = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+    const clean = (value: unknown) =>
+      Array.isArray(value)
+        ? value.filter((item): item is string => typeof item === "string").slice(-40)
+        : [];
+    return { questions: clean(record["questions"]), criteria: clean(record["criteria"]) };
+  } catch {
+    return EMPTY_SKIPS;
+  }
+}
+
+function storeSkips(storageKey: string | undefined, value: SkipState) {
+  const key = skipKey(storageKey);
+  if (!key || typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // The interview still works without the saved copy.
+  }
+}
+
 /**
- * Stark's three-question interview before drafting. Each question comes from
- * the existing readiness bank and is ordered by the funder's own rubric. The
- * founder can skip, but a vague answer gets a plain-language nudge first.
+ * Stark's pre-draft interview. Each question comes from the existing readiness
+ * bank. With a weighted rubric, the interview keeps going until every criterion
+ * worth at least 20% has a saved answer or a Not sure. The founder can skip,
+ * but a vague answer gets a plain-language nudge first.
  */
 export function StarkInterview({
   track,
   factsText,
   criteria = [],
+  storageKey,
   onSaveFact,
   onDraft,
   draftBusy = false,
@@ -23,25 +61,48 @@ export function StarkInterview({
   track: ReadinessTrack;
   factsText: string;
   criteria?: readonly StarkCriterion[] | undefined;
+  /** The grant id, so Not sure stays with this grant between visits. */
+  storageKey?: string | undefined;
   onSaveFact: (label: string, answer: string) => void;
   onDraft?: (() => void) | undefined;
   draftBusy?: boolean;
 }) {
-  const [draft, setDraft] = useState("");
-  const [skipped, setSkipped] = useState<string[]>([]);
-  const questions = useMemo(
-    () => starkQuestionsFor({ track, factsText, criteria }),
+  const plan = useMemo(
+    () => starkInterviewPlan({ track, factsText, criteria }),
     [track, factsText, criteria],
   );
-  const remaining = questions.filter((question) => !skipped.includes(question.id));
-  const current = remaining[0];
-  const warning = current ? starkAnswerPushback(current, draft) : null;
-  const position = current ? questions.findIndex((question) => question.id === current.id) + 1 : 0;
-  const allSkipped = !current && questions.length > 0;
+  const gate = useMemo(() => starkEligibilityGate({ track, factsText }), [track, factsText]);
+  const [draft, setDraft] = useState("");
+  const [skips, setSkips] = useState<SkipState>(() => loadSkips(storageKey));
+  const storedKey = useRef(storageKey);
 
   useEffect(() => {
-    setDraft("");
-  }, [current?.id]);
+    if (storedKey.current === storageKey) return;
+    storedKey.current = storageKey;
+    setSkips(loadSkips(storageKey));
+  }, [storageKey]);
+
+  const highKeys = useMemo(
+    () => new Set(plan.highWeight.map((item) => starkCriterionKey(item.criterion))),
+    [plan.highWeight],
+  );
+  const remaining = useMemo(() => {
+    const skippedQuestions = new Set(skips.questions);
+    const skippedCriteria = new Set(skips.criteria);
+    return plan.questions.filter((question) => {
+      if (skippedQuestions.has(question.id)) return false;
+      const matchedHigh = question.matchedCriteria
+        .map((item) => starkCriterionKey(item.criterion))
+        .filter((key) => highKeys.has(key));
+      if (!matchedHigh.length) return true;
+      return matchedHigh.some((key) => !skippedCriteria.has(key));
+    });
+  }, [plan.questions, highKeys, skips]);
+
+  const current = remaining[0];
+  const warning = current ? starkAnswerPushback(current, draft) : null;
+  const hasSkips = skips.questions.length > 0 || skips.criteria.length > 0;
+  const allSkipped = !current && plan.questions.length > 0;
 
   const clean = draft.replace(/\s+/gu, " ").trim();
   const save = () => {
@@ -52,7 +113,20 @@ export function StarkInterview({
   };
   const skip = () => {
     if (!current) return;
-    setSkipped((value) => [...value, current.id]);
+    const criteriaKeys = current.matchedCriteria
+      .map((item) => starkCriterionKey(item.criterion))
+      .filter((key) => highKeys.has(key));
+    const next: SkipState = {
+      questions: [...new Set([...skips.questions, current.id])].slice(-40),
+      criteria: [...new Set([...skips.criteria, ...criteriaKeys])].slice(-40),
+    };
+    setSkips(next);
+    storeSkips(storageKey, next);
+    setDraft("");
+  };
+  const reset = () => {
+    setSkips(EMPTY_SKIPS);
+    storeSkips(storageKey, EMPTY_SKIPS);
     setDraft("");
   };
 
@@ -61,22 +135,49 @@ export function StarkInterview({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="text-sm font-bold">Stark's questions before you draft</h4>
         <span className="text-[11px] text-muted-foreground">
-          {current ? `${remaining.length} left` : allSkipped ? "Not answered" : "Ready"}
+          {current ? `${remaining.length} left` : hasSkips ? "Not sure noted" : "Ready"}
         </span>
       </div>
 
       {!current ? (
         <div className="space-y-3">
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {allSkipped
-              ? "You marked these as not sure. Stark will not invent an answer. The full readiness interview below has more prompts, and you can come back to these."
-              : "Stark has the answers he needs for this pass. They are saved as facts, and the next draft will use them."}
-          </p>
+          {plan.highWeight.length > 0 ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Every high-weight scored area now has a saved answer or a Not sure. Saved answers go
+              to the writer. Stark will not invent the ones you marked Not sure.
+            </p>
+          ) : allSkipped ? null : (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Stark has the answers he needs for this pass. They are saved as facts, and the next
+              draft will use them.
+            </p>
+          )}
+          {plan.unaskable.length > 0 && (
+            <p className="text-xs leading-relaxed text-amber-300">
+              The notice also scores{" "}
+              {plan.unaskable.map((item) => `“${item.criterion}”`).join(", ")}. This interview has
+              no question for {plan.unaskable.length === 1 ? "it" : "them"}, so check{" "}
+              {plan.unaskable.length === 1 ? "it" : "them"} in the funder rubric.
+            </p>
+          )}
+          {allSkipped && (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              You marked these as not sure, so Stark will not invent an answer. The full readiness
+              interview below has more prompts, and you can come back to these.
+            </p>
+          )}
+          {!gate.open && gate.question && (
+            <p className="rounded-lg border border-amber-600/40 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+              <span className="font-semibold">Before drafting:</span> answer “{gate.question.label}”
+              with a real answer. Stark cannot write an eligibility claim you have not confirmed,
+              and Not sure does not unlock the draft.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
-            {allSkipped && (
+            {hasSkips && (
               <button
                 type="button"
-                onClick={() => setSkipped([])}
+                onClick={reset}
                 className="rounded-lg border border-border px-3 py-2 text-xs font-semibold"
               >
                 Return to the questions
@@ -85,7 +186,7 @@ export function StarkInterview({
             {!allSkipped && onDraft && (
               <button
                 type="button"
-                disabled={draftBusy}
+                disabled={draftBusy || !gate.open}
                 onClick={onDraft}
                 className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
               >
@@ -98,13 +199,14 @@ export function StarkInterview({
         <div className="space-y-3">
           <p className="text-xs leading-relaxed text-muted-foreground">
             Stark is your grant strategist. He asks the questions a reviewer will care about most,
-            using this funder's published rubric. Give the real number. If you do not have it,
-            choose Not sure. He will not make one up.
+            using this funder's published rubric. With a weighted rubric, he keeps going until each
+            scored area worth 20% or more has an answer or a Not sure. Give the real number. If you
+            do not have it, choose Not sure. He will not make one up.
           </p>
 
           <div className="space-y-1">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
-              Question {position} of {questions.length} · {current.label}
+              Next question · {current.label}
             </p>
             <h5 className="text-base font-semibold leading-snug">{current.question}</h5>
             <p className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">

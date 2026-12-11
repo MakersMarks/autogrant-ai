@@ -76,9 +76,9 @@ export function FunderHistoryPanel({ grant }: { grant: Grant }) {
         <h4 className="text-sm font-bold">Funder history</h4>
         <p className="mt-1 text-xs text-muted-foreground">
           AutoGrant uses Candid only when the owner has a key. Otherwise, or if Candid cannot
-          answer, it uses free IRS 990-PF records. You do not need to open another site, copy a
-          record, or enter anything. This is a historical record, not a current deadline or a
-          promise of funding.
+          answer, it uses free IRS 990-PF records. Private foundations file that form; companies and
+          government agencies do not. You do not need to open another site, copy a record, or enter
+          anything. This is a historical record, not a current deadline or a promise of funding.
         </p>
       </div>
 
@@ -152,7 +152,14 @@ export function FunderHistoryPanel({ grant }: { grant: Grant }) {
         </div>
       )}
 
-      {!loading && result && result.status !== "ok" && (
+      {!loading && result?.status === "not_applicable" && (
+        <div className="rounded-xl border border-border bg-background p-4">
+          <p className="text-sm font-semibold">No 990-PF grant list for this funder</p>
+          <p className="mt-1 text-xs text-muted-foreground">{result.reason}</p>
+        </div>
+      )}
+
+      {!loading && result && result.status !== "ok" && result.status !== "not_applicable" && (
         <div className="rounded-xl border border-border bg-background p-4">
           <p className="text-xs text-muted-foreground">{result.reason}</p>
         </div>

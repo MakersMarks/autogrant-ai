@@ -12,6 +12,7 @@ import {
   eligibilityLine,
   regionFromText,
   regionFromScope,
+  publishedAwardMaximum,
   regionLabel,
   restrictionLine,
   tradeFits,
@@ -71,12 +72,19 @@ describe("the two match tests", () => {
   it("requires a for-profit applicant type", () => {
     expect(applicantAllowsForProfit(row())).toBe(true);
     expect(
-      applicantAllowsForProfit(row({ eligible_entity_types: ["Others (see text field)"], eligibility_line: "Others (see text field)" })),
+      applicantAllowsForProfit(
+        row({
+          eligible_entity_types: ["Others (see text field)"],
+          eligibility_line: "Others (see text field)",
+        }),
+      ),
     ).toBe(false);
   });
 
   it("excludes a trade a salon cannot use", () => {
-    expect(tradeFits(row({ title: "Alaska marine education mini-grant" }), businessFor("salon"))).toBe(false);
+    expect(
+      tradeFits(row({ title: "Alaska marine education mini-grant" }), businessFor("salon")),
+    ).toBe(false);
     expect(tradeFits(row({ title: "SBIR matching grant" }), businessFor("salon"))).toBe(false);
     expect(tradeFits(row({ title: "Salon equipment grant" }), businessFor("salon"))).toBe(true);
   });
@@ -130,14 +138,37 @@ describe("plain words and dates", () => {
   });
 });
 
+describe("published awards", () => {
+  it("reports the largest single maximum and never adds awards together", () => {
+    expect(
+      publishedAwardMaximum([
+        row({ amount_max: 10_000 }),
+        row({ amount_max: 35_000 }),
+        row({ amount_max: null }),
+      ]),
+    ).toEqual({ count: 2, largest: 35_000 });
+    expect(publishedAwardMaximum([row({ amount_max: 0 })])).toEqual({ count: 0, largest: null });
+    expect(publishedAwardMaximum([])).toEqual({ count: 0, largest: null });
+  });
+});
+
 describe("the real directory", () => {
   const rows = directoryPreviewPrograms("2026-12-10");
 
   it("gives a salon and a daycare different lists", () => {
     const salon = applyFilters(rows, filters({ state: "IA", business: businessFor("salon") }));
-    const daycare = applyFilters(rows, filters({ state: "IA", business: businessFor("childcare") }));
-    const salonIds = salon.matches.map((item) => item.id).sort().join(",");
-    const daycareIds = daycare.matches.map((item) => item.id).sort().join(",");
+    const daycare = applyFilters(
+      rows,
+      filters({ state: "IA", business: businessFor("childcare") }),
+    );
+    const salonIds = salon.matches
+      .map((item) => item.id)
+      .sort()
+      .join(",");
+    const daycareIds = daycare.matches
+      .map((item) => item.id)
+      .sort()
+      .join(",");
     expect(salonIds).not.toBe(daycareIds);
   });
 

@@ -63,6 +63,21 @@ describe("FinalSummaryPanel", () => {
     expect(screen.queryByRole("button", { name: "Write executive summary" })).toBeNull();
   });
 
+  it("does not write the summary after the stated deadline", () => {
+    render(
+      <FinalSummaryPanel
+        grant={{ ...grant, deadline: "2020-01-01" }}
+        budget={budget}
+        draft="WHO WE ARE\nWe make bread."
+        onOpenBudget={vi.fn()}
+        onOpenDocuments={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Write executive summary" })).toBeDisabled();
+    expect(screen.getByText(/deadline \(2020-01-01\) has passed/)).toBeInTheDocument();
+  });
+
   it("uses the finished budget and shows the plain-text summary", async () => {
     const onSummarySaved = vi.fn();
     vi.mocked(generateExecutiveSummary).mockResolvedValue({

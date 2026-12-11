@@ -11,6 +11,7 @@ const serverFns = vi.hoisted(() => ({
   loadGrantRequirements: vi.fn(),
   saveProposalDraft: vi.fn(),
   lookupFunderHistory: vi.fn(),
+  lookupCensusNeedServer: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -24,6 +25,10 @@ vi.mock("@/lib/ai/ai.functions", () => serverFns);
 
 vi.mock("@/lib/grants/funder-history.functions", () => ({
   lookupFunderHistory: serverFns.lookupFunderHistory,
+}));
+
+vi.mock("@/lib/grants/census-need.functions", () => ({
+  lookupCensusNeedServer: serverFns.lookupCensusNeedServer,
 }));
 
 vi.mock("sonner", () => ({
@@ -98,6 +103,16 @@ const noticeBom = {
 
 const body = (label: string) =>
   Array.from({ length: 40 }, (_, index) => `${label}${index}`).join(" ");
+
+/** The studio will not draft until Stark has the pass/fail legal answer. */
+const seedLegalFact = () => {
+  window.localStorage.setItem(
+    "autogrant:draft-proof-notes",
+    JSON.stringify({
+      "test-grant": ["Legal status and EIN: Iowa LLC, registered May 2026"],
+    }),
+  );
+};
 
 describe("Proposal studio document selection", () => {
   beforeEach(() => {
@@ -174,6 +189,70 @@ describe("Proposal studio document selection", () => {
     expect(screen.queryByLabelText(/I checked Candid/)).toBeNull();
   });
 
+  it("explains why a corporate program has no 990-PF history", async () => {
+    serverFns.lookupFunderHistory.mockResolvedValue({
+      status: "not_applicable",
+      reason:
+        "This is a corporate program, not a private foundation. Companies do not file IRS Form 990-PF private-foundation returns, so there is no 990-PF grant list to show. This is a legal difference, not a failed search. Check the company's own program page for past winners.",
+    });
+    render(
+      <ProposalStudio
+        grant={{ ...grant, tier: "[Corporate]" }}
+        voiceCalibrated
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+    await waitFor(() => expect(serverFns.loadGrantRequirements).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Funder History" }));
+
+    expect(await screen.findByText("No 990-PF grant list for this funder")).toBeInTheDocument();
+    expect(screen.getByText(/corporate program/)).toBeInTheDocument();
+    expect(serverFns.lookupFunderHistory).toHaveBeenCalledWith({
+      data: { funderName: grant.funder, funderType: "corporate" },
+    });
+  });
+
+  it("adds real local Census figures as a fact", async () => {
+    serverFns.lookupCensusNeedServer.mockResolvedValue({
+      status: "ok",
+      place: "Linn County, IA",
+      countyMatched: true,
+      releaseName: "ACS 2024 1-year",
+      releaseYears: "2024",
+      povertyRate: 9.2,
+      povertyCount: 20_968,
+      povertyUniverse: 226_923,
+      medianHouseholdIncome: 74_709,
+      statePovertyRate: 11.3,
+      stateMedianHouseholdIncome: 75_501,
+      sourceUrl: "https://data.census.gov/",
+      checkedOn: "2026-12-11",
+    });
+    render(
+      <ProposalStudio
+        grant={grant}
+        voiceCalibrated
+        applicant={{ state: "IA", county: "Linn County" }}
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+
+    expect(await screen.findByText("Linn County, IA")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add these figures as a fact" }));
+
+    const facts = screen.getByLabelText(
+      "Facts and proof to use in this draft",
+    ) as HTMLTextAreaElement;
+    expect(facts.value).toContain("Local need evidence:");
+    expect(facts.value).toContain("9.2%");
+    expect(serverFns.lookupCensusNeedServer).toHaveBeenCalledWith({
+      data: { state: "IA", county: "Linn County" },
+    });
+  });
+
   it("tells you what this grant needs from you before you draft", async () => {
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 
@@ -192,6 +271,7 @@ describe("Proposal studio document selection", () => {
   });
 
   it("asks for the exact facts a draft left as brackets and saves the answers", async () => {
+    seedLegalFact();
     serverFns.draftDocumentStep.mockImplementation(async () => ({
       done: true,
       total: 1,
@@ -234,10 +314,14 @@ describe("Proposal studio document selection", () => {
   });
 
   it("sends the facts typed in the studio to the writer", async () => {
+    seedLegalFact();
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 
     fireEvent.change(screen.getByLabelText("Facts and proof to use in this draft"), {
-      target: { value: "$18,400 equipment quote from Iowa Machinery, valid to March 2027" },
+      target: {
+        value:
+          "Legal status and EIN: Iowa LLC, registered May 2026\n$18,400 equipment quote from Iowa Machinery, valid to March 2027",
+      },
     });
     fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
 
@@ -267,6 +351,7 @@ describe("Proposal studio document selection", () => {
   });
 
   it("puts the funder rubric first and shows the 5 Cs review", async () => {
+    seedLegalFact();
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
@@ -420,6 +505,7 @@ describe("Proposal studio document selection", () => {
   });
 
   it("drafts every required document and reports the standards result", async () => {
+    seedLegalFact();
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));

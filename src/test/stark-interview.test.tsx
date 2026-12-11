@@ -9,6 +9,7 @@ import { StarkInterview } from "@/components/autogrant/StarkInterview";
 
 afterEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
 });
 
 describe("StarkInterview", () => {
@@ -64,5 +65,85 @@ describe("StarkInterview", () => {
       "Local need evidence",
       "We turn away 12 clients a week, from our booking log",
     );
+  });
+
+  it("keeps asking past three questions until each high-weight area has a Not sure", () => {
+    render(
+      <StarkInterview
+        track="new"
+        factsText=""
+        criteria={[
+          { criterion: "Personnel and management capacity", weightPercent: 40 },
+          { criterion: "Community need and data", weightPercent: 30 },
+          { criterion: "Legal eligibility", weightPercent: 25 },
+          { criterion: "Budget and match", weightPercent: 20 },
+          { criterion: "Innovation and creativity", weightPercent: 20 },
+        ]}
+        onSaveFact={vi.fn()}
+      />,
+    );
+
+    let clicks = 0;
+    while (clicks < 12) {
+      const button = screen.queryByRole("button", { name: "Not sure" });
+      if (!button) break;
+      fireEvent.click(button);
+      clicks += 1;
+    }
+
+    expect(clicks).toBeGreaterThan(3);
+    expect(screen.queryByRole("button", { name: "Not sure" })).toBeNull();
+    expect(screen.getByText(/now has a saved answer or a Not sure/)).toBeInTheDocument();
+    expect(screen.getByText(/Innovation and creativity/)).toBeInTheDocument();
+  });
+
+  it("keeps Draft locked until the legal status fact is saved", () => {
+    const onDraft = vi.fn();
+    const view = (factsText: string) => (
+      <StarkInterview
+        track="new"
+        factsText={factsText}
+        criteria={[{ criterion: "Innovation and creativity", weightPercent: 40 }]}
+        onSaveFact={vi.fn()}
+        onDraft={onDraft}
+      />
+    );
+
+    const viewport = render(view(""));
+    const locked = screen.getByRole("button", { name: "Draft with these answers" });
+    expect(locked).toBeDisabled();
+    expect(screen.getByText(/answer “Legal status and EIN”/)).toBeInTheDocument();
+    fireEvent.click(locked);
+    expect(onDraft).not.toHaveBeenCalled();
+
+    viewport.rerender(view("Legal status and EIN: Iowa LLC, registered May 2026"));
+    const open = screen.getByRole("button", { name: "Draft with these answers" });
+    expect(open).toBeEnabled();
+    fireEvent.click(open);
+    expect(onDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it("remembers a Not sure for the grant after the panel closes", () => {
+    const view = () => (
+      <StarkInterview
+        track="new"
+        factsText=""
+        storageKey="grant-1"
+        criteria={[
+          { criterion: "Personnel and management capacity", weightPercent: 40 },
+          { criterion: "Community need and data", weightPercent: 30 },
+        ]}
+        onSaveFact={vi.fn()}
+      />
+    );
+
+    const first = render(view());
+    expect(screen.getByText(/People served and delivery/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Not sure" }));
+    first.unmount();
+
+    render(view());
+    expect(screen.queryByText(/People served and delivery/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Not sure" })).toBeInTheDocument();
   });
 });

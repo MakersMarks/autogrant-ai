@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { generateExecutiveSummary } from "@/lib/ai/ai.functions";
-import type { Grant } from "@/lib/grants";
+import { grantDeadlinePassed, type Grant } from "@/lib/grants";
 
 export type FinalSummaryLimit = {
   maxWords?: number;
@@ -42,7 +42,7 @@ export function FinalSummaryPanel({
   onOpenDocuments,
   onSummarySaved,
 }: {
-  grant: Pick<Grant, "id" | "title" | "funder">;
+  grant: Pick<Grant, "id" | "title" | "funder"> & { deadline?: string };
   budget: FinalSummaryBudget | null;
   draft: string;
   limit?: FinalSummaryLimit | null;
@@ -70,6 +70,7 @@ export function FinalSummaryPanel({
   ]
     .filter(Boolean)
     .join(" ");
+  const closed = grant.deadline ? grantDeadlinePassed({ deadline: grant.deadline }) : false;
 
   if (missing) {
     return (
@@ -127,10 +128,18 @@ export function FinalSummaryPanel({
         </p>
       </div>
 
+      {closed && (
+        <p role="alert" className="text-xs text-amber-700">
+          The stated deadline ({grant.deadline}) has passed. Check the funder page for a new cycle
+          before you write the summary.
+        </p>
+      )}
+
       {!narrative && (
         <Button
-          disabled={busy}
+          disabled={busy || closed}
           onClick={async () => {
+            if (closed) return;
             setBusy(true);
             setError("");
             try {

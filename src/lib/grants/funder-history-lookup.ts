@@ -24,11 +24,19 @@ export async function lookupFunderHistoryWithFallback(
   input: FunderHistoryInput,
   options: LookupOptions = {},
 ): Promise<FunderHistoryLookup> {
-  if ((input.funderType ?? "").toLowerCase() === "government") {
+  const funderType = (input.funderType ?? "").toLowerCase();
+  if (funderType === "government") {
     return {
       status: "not_applicable",
       reason:
-        "Candid and the IRS 990-PF data cover foundations and nonprofits, not government agencies. AutoGrant uses public award data for this funder.",
+        "This is a government program, not a private foundation. Government agencies do not file IRS Form 990-PF private-foundation returns, so there is no 990-PF grant list to show. This is a legal difference, not a failed search. Use the public award data on the grant card.",
+    };
+  }
+  if (funderType === "corporate") {
+    return {
+      status: "not_applicable",
+      reason:
+        "This is a corporate program, not a private foundation. Companies do not file IRS Form 990-PF private-foundation returns, so there is no 990-PF grant list to show. This is a legal difference, not a failed search. Check the company's own program page for past winners.",
     };
   }
 

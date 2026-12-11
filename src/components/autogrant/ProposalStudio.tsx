@@ -25,7 +25,7 @@ import {
   wordCount,
   type DocumentType,
 } from "@/lib/ai/proposal-policy";
-import type { Grant } from "@/lib/grants";
+import { grantDeadlinePassed, type Grant } from "@/lib/grants";
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import { hasEinEvidence } from "@/lib/grants/eligibility-screen";
 import { evaluateProposalRedTeam, redTeamFindingIsProblem } from "@/lib/ai/red-team";
@@ -48,12 +48,14 @@ import { FunderRubricPanel } from "./FunderRubricPanel";
 import { EligibilityScreenPanel } from "./EligibilityScreenPanel";
 import { ReadinessInterview } from "./ReadinessInterview";
 import { StarkInterview } from "./StarkInterview";
+import { LocalNeedDataPanel } from "./LocalNeedDataPanel";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { loadDraftFacts, saveDraftFacts } from "@/lib/drafting/proof-notes";
 import { findBracketPlaceholders } from "@/lib/drafting/submission-checklist";
 import { studioTodos, type StudioTodo } from "@/lib/drafting/studio-todos";
 import { factLine, factQuestionsFromText } from "@/lib/drafting/fact-questions";
 import { readinessTrackFor } from "@/lib/drafting/readiness-interview";
+import { starkEligibilityGate } from "@/lib/drafting/stark-interview";
 import { seedApplicationDeadlineOnCreate } from "@/lib/application-plan-store";
 
 type Section = { title: string; body: string };
@@ -633,7 +635,34 @@ export function ProposalStudio({
     return verdict.status === "blocked" ? verdict.reason : null;
   };
 
+  /** The pass/fail interview answer Stark needs before any document is written. */
+  const draftGate = useMemo(
+    () =>
+      starkEligibilityGate({
+        track: readinessTrackFor(applicant?.lifecycleStage, applicant?.entityType),
+        factsText: proofFacts,
+      }),
+    [applicant?.lifecycleStage, applicant?.entityType, proofFacts],
+  );
+  const draftGateMessage = draftGate.question
+    ? `Answer “${draftGate.question.label}” in Stark's questions before drafting. Stark cannot write an eligibility claim you have not confirmed.`
+    : "Confirm the legal route before drafting.";
+  const deadlinePassed = grantDeadlinePassed(grant);
+  const deadlineMessage = `The stated deadline (${grant.deadline}) has passed. Check the funder page for a new cycle before you draft.`;
+
   const run = async () => {
+    if (deadlinePassed) {
+      const message = `${grant.title}: ${deadlineMessage}`;
+      setDraftError(message);
+      toast.error(message);
+      return;
+    }
+    if (!draftGate.open) {
+      const message = `${grant.title}: ${draftGateMessage}`;
+      setDraftError(message);
+      toast.error(message);
+      return;
+    }
     const blocked = await eligibilityAtDraft();
     if (blocked) {
       const message = `${grant.title}: ${blocked}`;
@@ -698,6 +727,18 @@ export function ProposalStudio({
     const pending = requiredDocuments.filter((document) => !docs[document.type]);
     if (!pending.length) {
       toast.success("Every required document is already drafted.");
+      return;
+    }
+    if (deadlinePassed) {
+      const message = `${grant.title}: ${deadlineMessage}`;
+      setDraftError(message);
+      toast.error(message);
+      return;
+    }
+    if (!draftGate.open) {
+      const message = `${grant.title}: ${draftGateMessage}`;
+      setDraftError(message);
+      toast.error(message);
       return;
     }
     const blocked = await eligibilityAtDraft();
@@ -1194,9 +1235,17 @@ export function ProposalStudio({
               track={readinessTrackFor(applicant?.lifecycleStage, applicant?.entityType)}
               factsText={proofFacts}
               criteria={parsedBOM?.rubricCriteria}
+              storageKey={grant.id}
               onSaveFact={saveReadinessFact}
               onDraft={() => void run()}
               draftBusy={busy}
+            />
+          )}
+          {view === "documents" && (
+            <LocalNeedDataPanel
+              state={applicant?.state ?? ""}
+              county={applicant?.county ?? ""}
+              onSaveFact={saveReadinessFact}
             />
           )}
           {view === "documents" && (
@@ -1490,7 +1539,7 @@ export function ProposalStudio({
                   </button>
                 )}
                 <button
-                  disabled={busy}
+                  disabled={busy || !draftGate.open || deadlinePassed}
                   onClick={() => void draftRequired()}
                   className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-40"
                 >
@@ -1512,6 +1561,13 @@ export function ProposalStudio({
                   </button>
                 ))}
               </div>
+              {deadlinePassed && <p className="text-[11px] text-amber-700">{deadlineMessage}</p>}
+              {!draftGate.open && draftGate.question && (
+                <p className="text-[11px] text-amber-700">
+                  Before drafting, answer “{draftGate.question.label}” in Stark's questions. A Not
+                  sure does not unlock the draft.
+                </p>
+              )}
               {bom.userRequiredEvidence.some((item) => item.isMandatory) && (
                 <p className="text-[11px] text-muted-foreground">
                   {bom.userRequiredEvidence.filter((item) => item.isMandatory).length} file(s) from
@@ -2450,8 +2506,15 @@ export function ProposalStudio({
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs leading-relaxed"
               />
             </label>
+            {deadlinePassed && <p className="w-full text-xs text-amber-700">{deadlineMessage}</p>}
+            {!draftGate.open && (
+              <p className="w-full text-xs text-amber-700">
+                Before you draft, answer “{draftGate.question?.label ?? "the legal status question"}
+                ” in Stark's questions above. A Not sure does not unlock the draft.
+              </p>
+            )}
             <button
-              disabled={busy}
+              disabled={busy || !draftGate.open || deadlinePassed}
               onClick={run}
               className="flex-1 py-2.5 bg-primary text-primary-foreground font-bold rounded-lg text-sm disabled:opacity-40"
             >

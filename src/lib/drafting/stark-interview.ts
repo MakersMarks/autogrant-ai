@@ -5,7 +5,8 @@
  * founder the few questions a reviewer will score, explain why each one
  * matters, and push back when an answer is too vague to check. This module
  * picks those questions from the existing readiness bank. It uses only the
- * applicant's own facts; the funder's published criteria decide the order.
+ * applicant's own facts; the funder's published criteria decide the order and
+ * when the interview can stop.
  */
 
 import {
@@ -27,6 +28,18 @@ export type StarkQuestion = ReadinessQuestion & {
   /** Published criteria this answer speaks to, highest weight first. */
   matchedCriteria: readonly StarkCriterion[];
 };
+
+export type StarkInterviewPlan = {
+  /** Unanswered questions that still stand between the founder and a covered rubric. */
+  questions: StarkQuestion[];
+  /** Every published criterion at or above the high-weight line. */
+  highWeight: readonly StarkCriterion[];
+  /** High-weight criteria the readiness bank has no question for. */
+  unaskable: readonly StarkCriterion[];
+};
+
+/** A criterion is high-weight when the notice gives it at least 20% of the score. */
+export const HIGH_WEIGHT_PERCENT = 20;
 
 const WHY: Record<string, string> = {
   "legal-route":
@@ -125,48 +138,176 @@ function factLabels(factsText: string): Set<string> {
   );
 }
 
+/** Shared key so the panel and the plan compare the same criterion text. */
+export function starkCriterionKey(value: string): string {
+  return value.replace(/\s+/gu, " ").trim().toLowerCase();
+}
+
+type ScoredQuestion = {
+  question: ReadinessQuestion;
+  index: number;
+  score: number;
+  matched: StarkCriterion[];
+};
+
+/** The bank plus the rubric match and base priority for each question. */
+function scoreQuestions(
+  track: ReadinessTrack,
+  criteria: readonly StarkCriterion[],
+): ScoredQuestion[] {
+  return readinessQuestionsFor(track).map((question, index) => {
+    const hint = RUBRIC_HINT[question.id];
+    const matched = hint
+      ? criteria
+          .filter((item) => hint.test(item.criterion))
+          .sort((left, right) => (right.weightPercent ?? 0) - (left.weightPercent ?? 0))
+      : [];
+    const weight = matched.reduce((sum, item) => sum + (item.weightPercent ?? 10), 0);
+    return { question, index, score: (BASE_PRIORITY[question.id] ?? 50) + weight, matched };
+  });
+}
+
+function publicQuestion(item: ScoredQuestion): StarkQuestion {
+  return {
+    ...item.question,
+    why:
+      WHY[item.question.id] ??
+      "Reviewers look for a clear, checkable answer. A general promise loses points.",
+    proof: PROOF[item.question.id] ?? "detail",
+    matchedCriteria: item.matched,
+  };
+}
+
 /**
- * The three highest-value unanswered questions. A published criterion moves a
- * question up by its weight. Ties keep the bank's own order, so a person sees a
- * stable list each time they open the studio.
+ * The interview plan. Without a weighted rubric it keeps the old behaviour:
+ * the three highest-value unanswered questions. With a weighted rubric it
+ * returns every unanswered question needed to cover each criterion at or above
+ * 20%, strongest criterion first. A question leaves the queue when its fact is
+ * saved; the component tracks Not sure. Ties keep the bank's own order, so a
+ * person sees a stable list each time they open the studio.
  */
+export function starkInterviewPlan(input: {
+  track: ReadinessTrack;
+  factsText: string;
+  criteria?: readonly StarkCriterion[] | undefined;
+}): StarkInterviewPlan {
+  const answered = factLabels(input.factsText);
+  const criteria = (input.criteria ?? [])
+    .map((item) => ({ ...item, criterion: item.criterion.trim() }))
+    .filter((item) => item.criterion.length > 0);
+  const scored = scoreQuestions(input.track, criteria);
+  const unanswered = scored.filter((item) => !answered.has(item.question.label.toLowerCase()));
+
+  const seen = new Set<string>();
+  const highWeight = criteria
+    .filter((item) => (item.weightPercent ?? 0) >= HIGH_WEIGHT_PERCENT)
+    .sort((left, right) => (right.weightPercent ?? 0) - (left.weightPercent ?? 0))
+    .filter((item) => {
+      const key = starkCriterionKey(item.criterion);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+  if (!highWeight.length) {
+    return {
+      questions: [...unanswered]
+        .sort((left, right) => right.score - left.score || left.index - right.index)
+        .slice(0, 3)
+        .map(publicQuestion),
+      highWeight: [],
+      unaskable: [],
+    };
+  }
+
+  const covered = new Set(
+    scored
+      .filter((item) => answered.has(item.question.label.toLowerCase()))
+      .flatMap((item) => item.matched.map((match) => starkCriterionKey(match.criterion))),
+  );
+  const askableKeys = new Set(
+    highWeight
+      .filter((criterion) =>
+        scored.some((item) =>
+          item.matched.some(
+            (match) =>
+              starkCriterionKey(match.criterion) === starkCriterionKey(criterion.criterion),
+          ),
+        ),
+      )
+      .map((criterion) => starkCriterionKey(criterion.criterion)),
+  );
+  const unaskable = highWeight.filter(
+    (criterion) => !askableKeys.has(starkCriterionKey(criterion.criterion)),
+  );
+  const open = new Set(
+    highWeight
+      .filter(
+        (criterion) =>
+          askableKeys.has(starkCriterionKey(criterion.criterion)) &&
+          !covered.has(starkCriterionKey(criterion.criterion)),
+      )
+      .map((criterion) => starkCriterionKey(criterion.criterion)),
+  );
+
+  const weightFor = (item: ScoredQuestion) =>
+    Math.max(
+      0,
+      ...item.matched
+        .filter((match) => open.has(starkCriterionKey(match.criterion)))
+        .map((match) => match.weightPercent ?? 0),
+    );
+  const questions = unanswered
+    .filter((item) => item.matched.some((match) => open.has(starkCriterionKey(match.criterion))))
+    .sort(
+      (left, right) =>
+        weightFor(right) - weightFor(left) || right.score - left.score || left.index - right.index,
+    )
+    .map(publicQuestion);
+
+  return { questions, highWeight, unaskable };
+}
+
+/** Questions that decide whether the applicant can receive the money at all. */
+const ELIGIBILITY_GATE_IDS = ["legal-route", "legal-status"] as const;
+
+export type StarkEligibilityGate = {
+  /** True when the legal route to the money is confirmed, or the track asks no such question. */
+  open: boolean;
+  /** The pass/fail question that still needs a real answer. */
+  question: ReadinessQuestion | null;
+};
+
+/**
+ * The gate in front of drafting. A saved "Not sure" does not open it: Stark
+ * cannot write an eligibility claim the founder has not confirmed.
+ */
+export function starkEligibilityGate(input: {
+  track: ReadinessTrack;
+  factsText: string;
+}): StarkEligibilityGate {
+  const question = readinessQuestionsFor(input.track).find((item) =>
+    (ELIGIBILITY_GATE_IDS as readonly string[]).includes(item.id),
+  );
+  if (!question) return { open: true, question: null };
+
+  const prefix = `${question.label}:`.toLowerCase();
+  const line = input.factsText
+    .split(/\r?\n/u)
+    .map((item) => item.trim())
+    .find((item) => item.toLowerCase().startsWith(prefix));
+  const answer = line?.slice(prefix.length).replace(/\s+/gu, " ").trim() ?? "";
+  const open = answer.length > 0 && !/^(?:not sure|unsure|unknown)$/iu.test(answer);
+  return { open, question };
+}
+
+/** The unanswered questions, in the order Stark should ask them. */
 export function starkQuestionsFor(input: {
   track: ReadinessTrack;
   factsText: string;
   criteria?: readonly StarkCriterion[] | undefined;
 }): StarkQuestion[] {
-  const answered = factLabels(input.factsText);
-  const criteria = (input.criteria ?? [])
-    .map((item) => ({ ...item, criterion: item.criterion.trim() }))
-    .filter((item) => item.criterion.length > 0);
-
-  return readinessQuestionsFor(input.track)
-    .filter((question) => !answered.has(question.label.toLowerCase()))
-    .map((question, index) => {
-      const hint = RUBRIC_HINT[question.id];
-      const matched = hint
-        ? criteria
-            .filter((item) => hint.test(item.criterion))
-            .sort((left, right) => (right.weightPercent ?? 0) - (left.weightPercent ?? 0))
-        : [];
-      const weight = matched.reduce((sum, item) => sum + (item.weightPercent ?? 10), 0);
-      return {
-        question,
-        index,
-        score: (BASE_PRIORITY[question.id] ?? 50) + weight,
-        matched,
-      };
-    })
-    .sort((left, right) => right.score - left.score || left.index - right.index)
-    .slice(0, 3)
-    .map(({ question, matched }) => ({
-      ...question,
-      why:
-        WHY[question.id] ??
-        "Reviewers look for a clear, checkable answer. A general promise loses points.",
-      proof: PROOF[question.id] ?? "detail",
-      matchedCriteria: matched,
-    }));
+  return starkInterviewPlan(input).questions;
 }
 
 /**
