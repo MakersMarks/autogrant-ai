@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 
 import type { Grant } from "@/lib/grants";
-import type { CandidHistoryLookup } from "@/lib/grants/candid-history";
-import { lookupCandidHistory } from "@/lib/grants/candid-history.functions";
+import type { FunderHistoryLookup } from "@/lib/grants/funder-history";
+import { lookupFunderHistory } from "@/lib/grants/funder-history.functions";
 
 const money = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -19,15 +19,16 @@ function funderTypeFor(grant: Grant): string {
 }
 
 /**
- * Candid history, fetched on the server while the applicant stays in AutoGrant.
- * There are no links, no fields and no "mark this done" action. The only
- * missing piece is the owner's Candid subscription key; without it the panel
- * says the connection is not configured and never invents a grant.
+ * Funder history, fetched on the server while the applicant stays in AutoGrant.
+ * Candid runs when the owner has a key. Without a key, or after a Candid
+ * failure, the free IRS 990-PF record runs. There are no links, no fields and
+ * no "mark this done" action. A missing or ambiguous funder name never becomes
+ * an invented grant.
  */
 export function FunderHistoryPanel({ grant }: { grant: Grant }) {
-  const lookup = useServerFn(lookupCandidHistory);
+  const lookup = useServerFn(lookupFunderHistory);
   const lookupRef = useRef(lookup);
-  const [result, setResult] = useState<CandidHistoryLookup | null>(null);
+  const [result, setResult] = useState<FunderHistoryLookup | null>(null);
   const [loading, setLoading] = useState(true);
   const funder = grant.funder;
   const funderType = funderTypeFor(grant);
@@ -50,7 +51,7 @@ export function FunderHistoryPanel({ grant }: { grant: Grant }) {
           setResult({
             status: "unavailable",
             reason:
-              "Candid grant history could not be checked. AutoGrant will retry when you reopen this tab.",
+              "Funder history could not be checked. AutoGrant will retry when you reopen this tab.",
           });
         }
       })
@@ -74,16 +75,17 @@ export function FunderHistoryPanel({ grant }: { grant: Grant }) {
       <div>
         <h4 className="text-sm font-bold">Funder history</h4>
         <p className="mt-1 text-xs text-muted-foreground">
-          AutoGrant checks Candid&apos;s grant records on the server. You do not need to open
-          another site, copy a record, or enter anything. This is a historical record, not a current
-          deadline or a promise of funding.
+          AutoGrant uses Candid only when the owner has a key. Otherwise, or if Candid cannot
+          answer, it uses free IRS 990-PF records. You do not need to open another site, copy a
+          record, or enter anything. This is a historical record, not a current deadline or a
+          promise of funding.
         </p>
       </div>
 
       {loading && (
         <div className="rounded-xl border border-border bg-background p-4">
           <p role="status" className="text-xs text-muted-foreground">
-            AutoGrant is checking Candid&apos;s grant records…
+            AutoGrant is checking public grant records…
           </p>
         </div>
       )}
@@ -91,11 +93,18 @@ export function FunderHistoryPanel({ grant }: { grant: Grant }) {
       {!loading && result?.status === "ok" && (
         <div className="space-y-3">
           <div className="rounded-xl border border-border bg-background p-4">
-            <p className="text-sm font-semibold">Grant history from Candid</p>
+            <p className="text-sm font-semibold">
+              Grant history from {result.source === "candid" ? "Candid" : "IRS Form 990-PF filings"}
+            </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Candid returned {result.totalMatched} matching grant row
-              {result.totalMatched === 1 ? "" : "s"} from {grant.funder} in this lookup. Checked{" "}
-              {result.checkedOn}.
+              {result.totalMatched} matching {result.source === "irs_990pf" ? "paid " : ""}grant row
+              {result.totalMatched === 1 ? "" : "s"} for {result.funderName || grant.funder} in this
+              lookup. Checked {result.checkedOn}.
+            </p>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              {result.source === "candid"
+                ? "Source: Candid."
+                : "Source: IRS Form 990-PF, via DataDawn's open 990 database. Free public record."}
             </p>
             <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
               <div>
@@ -130,6 +139,7 @@ export function FunderHistoryPanel({ grant }: { grant: Grant }) {
                 </div>
                 <p className="mt-1 text-[11px] text-muted-foreground">
                   {item.purpose || "Purpose not stated"}
+                  {item.recipientLocation ? ` · ${item.recipientLocation}` : ""}
                 </p>
               </li>
             ))}
@@ -142,16 +152,7 @@ export function FunderHistoryPanel({ grant }: { grant: Grant }) {
         </div>
       )}
 
-      {!loading && result?.status === "not_configured" && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4">
-          <p className="text-xs text-amber-900">{result.reason}</p>
-          <p className="mt-1 text-[11px] text-amber-800">
-            This is an AutoGrant connection, not a task for you. No action is needed.
-          </p>
-        </div>
-      )}
-
-      {!loading && result && result.status !== "ok" && result.status !== "not_configured" && (
+      {!loading && result && result.status !== "ok" && (
         <div className="rounded-xl border border-border bg-background p-4">
           <p className="text-xs text-muted-foreground">{result.reason}</p>
         </div>

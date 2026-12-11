@@ -10,7 +10,7 @@ const serverFns = vi.hoisted(() => ({
   loadGrantNoticeText: vi.fn(),
   loadGrantRequirements: vi.fn(),
   saveProposalDraft: vi.fn(),
-  lookupCandidHistory: vi.fn(),
+  lookupFunderHistory: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -22,8 +22,8 @@ vi.mock("@tanstack/react-start", () => ({
 
 vi.mock("@/lib/ai/ai.functions", () => serverFns);
 
-vi.mock("@/lib/grants/candid-history.functions", () => ({
-  lookupCandidHistory: serverFns.lookupCandidHistory,
+vi.mock("@/lib/grants/funder-history.functions", () => ({
+  lookupFunderHistory: serverFns.lookupFunderHistory,
 }));
 
 vi.mock("sonner", () => ({
@@ -126,7 +126,7 @@ describe("Proposal studio document selection", () => {
       };
     });
     serverFns.saveProposalDraft.mockResolvedValue({ applicationId: "app-1" });
-    serverFns.lookupCandidHistory.mockResolvedValue({
+    serverFns.lookupFunderHistory.mockResolvedValue({
       status: "ok",
       grants: [
         {
@@ -139,6 +139,8 @@ describe("Proposal studio document selection", () => {
       ],
       totalMatched: 1,
       checkedOn: "2026-12-11",
+      source: "irs_990pf",
+      funderName: "Example Foundation",
     });
   });
 
@@ -157,14 +159,16 @@ describe("Proposal studio document selection", () => {
     await waitFor(() => expect(serverFns.loadGrantRequirements).toHaveBeenCalled());
   });
 
-  it("loads Candid history automatically without applicant links or forms", async () => {
+  it("loads public funder history automatically without applicant links or forms", async () => {
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
     await waitFor(() => expect(serverFns.loadGrantRequirements).toHaveBeenCalled());
 
     fireEvent.click(screen.getByRole("button", { name: "Funder History" }));
-    await waitFor(() => expect(serverFns.lookupCandidHistory).toHaveBeenCalled());
+    await waitFor(() => expect(serverFns.lookupFunderHistory).toHaveBeenCalled());
 
-    expect(await screen.findByText("Grant history from Candid")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Grant history from IRS Form 990-PF filings"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Iowa Makers LLC")).toBeInTheDocument();
     expect(screen.queryByText("Candid Foundation Directory")).toBeNull();
     expect(screen.queryByLabelText(/I checked Candid/)).toBeNull();

@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  candidAccessReason,
-  candidTransactionsUrl,
-  parseCandidTransactions,
-} from "@/lib/grants/candid-history";
+import { candidTransactionsUrl, parseCandidTransactions } from "@/lib/grants/candid-history";
 
 const payload = {
   data: {
@@ -47,6 +43,27 @@ describe("Candid grant history", () => {
     expect(parsed?.grants[0]?.amountUsd).toBe(50_000);
   });
 
+  it("matches a legal suffix the same way the free source does", () => {
+    const parsed = parseCandidTransactions(
+      {
+        data: {
+          rows: [
+            {
+              funder_name: "Example Foundation, Inc.",
+              recip_name: "Cedar Food Hub",
+              amount_usd: 10_000,
+              year_issued: "2024",
+              grant_description: "Operating support",
+            },
+          ],
+        },
+      },
+      "The Example Foundation",
+    );
+
+    expect(parsed?.totalMatched).toBe(1);
+  });
+
   it("does not invent an amount when Candid does not state one", () => {
     const parsed = parseCandidTransactions(
       {
@@ -81,11 +98,5 @@ describe("Candid grant history", () => {
     expect(url).toContain("query=Example+Foundation+%26+Trust");
     expect(url).toContain("include_gov=no");
     expect(url.startsWith("https://api.candid.org/grants/v1/transactions?")).toBe(true);
-  });
-
-  it("tells the difference between refused access and a busy service", () => {
-    expect(candidAccessReason(new Error("Candid answered 401"))).toContain("subscription key");
-    expect(candidAccessReason(new Error("Candid answered 429"))).toContain("busy");
-    expect(candidAccessReason(new Error("network down"))).toContain("unavailable");
   });
 });
