@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AuthScreen } from "./AuthScreen";
 import { useSmartYesNoQuiz } from "@/hooks/useSmartYesNoQuiz";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { pageGraph } from "@/lib/seo";
+import { US_STATE_OPTIONS } from "@/lib/intake-choices";
+import { PREVIEW_BUSINESSES } from "@/lib/grants/preview-fit";
 
 export function SmartMatchQuiz() {
   const {
@@ -15,7 +16,10 @@ export function SmartMatchQuiz() {
     loading,
     matchCount,
     matchCountError,
-    needsAuth,
+    guest,
+    guestReady,
+    guestSetup = { state: "", businessKey: "" },
+    chooseGuestSetup,
     questionCount,
     saving,
   } = useSmartYesNoQuiz();
@@ -44,22 +48,6 @@ export function SmartMatchQuiz() {
     else if (distance < -80) void answer("no");
   };
 
-  // Signing in is required here, but arriving on this page must never be a dead
-  // end: the sign-in screen renders full-page, so give it a way back.
-  if (needsAuth) {
-    return (
-      <div className="relative">
-        <a
-          href="/"
-          className="absolute left-4 top-4 z-10 rounded-lg border border-slate-700 bg-slate-950/80 px-3 py-1.5 text-xs font-semibold text-slate-300 underline underline-offset-4 hover:text-white"
-        >
-          Back to AutoGrant
-        </a>
-        <AuthScreen />
-      </div>
-    );
-  }
-
   if (loading) {
     // The server and the first client render show this block. It carries the
     // H1 and the page description, so a crawler reads a real page even before
@@ -79,18 +67,23 @@ export function SmartMatchQuiz() {
           <h1 className="text-2xl font-bold">Discover grants that fit you</h1>
           <p className="text-sm text-slate-300">
             Answer a few questions about your business and see non-dilutive grants that fit.
-            Loading your saved quiz profile…
+            Loading…
           </p>
         </div>
       </main>
     );
   }
 
+  const matchesHref = `/?try=1&business=${encodeURIComponent(
+    guestSetup.businessKey,
+  )}&state=${encodeURIComponent(guestSetup.state)}`;
+  const setupIncomplete = guest && !guestReady;
+
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-8 text-white">
       <div className="mx-auto max-w-xl space-y-5">
-        <header className="flex items-start justify-between gap-4">
-          <div>
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="min-w-0">
             <p className="text-xs uppercase tracking-[0.2em] text-emerald-300">Smart match quiz</p>
             <h1 className="mt-1 text-2xl font-bold">Discover grants that fit you</h1>
             <p className="mt-1 text-xs text-slate-400">
@@ -98,10 +91,12 @@ export function SmartMatchQuiz() {
               searched separately in your main feed.
             </p>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-2">
-            <span className="rounded-full border border-emerald-700 bg-emerald-950 px-3 py-1 text-xs font-bold text-emerald-200">
-              {matchCount} non-federal matches
-            </span>
+          <div className="flex shrink-0 flex-row items-center gap-3 sm:flex-col sm:items-end sm:gap-2">
+            {!setupIncomplete && (
+              <span className="rounded-full border border-emerald-700 bg-emerald-950 px-3 py-1 text-xs font-bold text-emerald-200">
+                {matchCount} non-federal matches
+              </span>
+            )}
             {/* Answering is optional. Without this the page had no way out until
                 the last question, on a route with no workspace navigation. */}
             <a
@@ -112,9 +107,11 @@ export function SmartMatchQuiz() {
             </a>
           </div>
         </header>
+
         <p className="text-[11px] leading-relaxed text-slate-500">
-          Every answer saves to your profile as you go, so you can leave and come back. Nothing here
-          is required to use the workspace.
+          {guest
+            ? "Your answers stay in this browser. A free account is needed to save them, search the live federal feed and draft an application."
+            : "Every answer saves to your profile as you go, so you can leave and come back. Nothing here is required to use the workspace."}
         </p>
 
         {matchCountError && (
@@ -123,7 +120,59 @@ export function SmartMatchQuiz() {
           </p>
         )}
 
-        {currentQuestion ? (
+        {setupIncomplete ? (
+          <section
+            aria-labelledby="guest-setup-heading"
+            className="space-y-4 rounded-3xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:p-7"
+          >
+            <div>
+              <h2 id="guest-setup-heading" className="text-lg font-bold">
+                Start here: two questions
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-slate-300">
+                Pick your state and the kind of business you run. We count the checked programs
+                that fit you, then you can answer more questions.
+              </p>
+            </div>
+            <label className="block space-y-1 text-xs">
+              <span className="block font-semibold text-slate-200">Your state</span>
+              <select
+                aria-label="Your state"
+                value={guestSetup.state}
+                onChange={(event) => chooseGuestSetup({ state: event.target.value })}
+                className="w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-3 text-base text-white"
+              >
+                <option value="">Choose your state</option>
+                {US_STATE_OPTIONS.map(([code, name]) => (
+                  <option key={code} value={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="block font-semibold text-slate-200">Kind of business</span>
+              <select
+                aria-label="Kind of business"
+                value={guestSetup.businessKey}
+                onChange={(event) => chooseGuestSetup({ businessKey: event.target.value })}
+                className="w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-3 text-base text-white"
+              >
+                <option value="">Choose a business type</option>
+                {PREVIEW_BUSINESSES.map((type) => (
+                  <option key={type.key} value={type.key}>
+                    {type.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-[11px] text-slate-500">
+              {guestSetup.state && guestSetup.businessKey
+                ? "Loading the checked programs that fit…"
+                : "The questions start when you pick both."}
+            </p>
+          </section>
+        ) : currentQuestion ? (
           <>
             <section
               aria-labelledby="smart-match-question"
@@ -205,20 +254,50 @@ export function SmartMatchQuiz() {
             >
               Finish now and see my matches
             </button>
+            {guest && (
+              <button
+                type="button"
+                onClick={() => chooseGuestSetup({ state: "", businessKey: "" })}
+                className="w-full text-xs font-semibold text-slate-400 underline underline-offset-4 hover:text-slate-100"
+              >
+                Change my state or business type
+              </button>
+            )}
           </>
         ) : (
-          <section className="rounded-3xl border border-emerald-800 bg-slate-900 p-8 text-center">
+          <section className="rounded-3xl border border-emerald-800 bg-slate-900 p-6 text-center sm:p-8">
             <h2 className="text-2xl font-bold">Your matches are ready</h2>
             <p className="mt-2 text-sm text-slate-300">
-              {matchCount} current non-federal listings match your saved profile and quiz answers.
-              Federal results appear separately in your main feed.
+              {matchCount} checked non-federal programs match your answers. Federal results appear
+              separately in your main feed.
             </p>
-            <a
-              href="/"
-              className="mt-6 inline-flex rounded-xl bg-emerald-600 px-5 py-3 font-bold text-white"
-            >
-              View My Matches
-            </a>
+            {guest ? (
+              <>
+                <a
+                  href={matchesHref}
+                  className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 font-bold text-white sm:w-auto"
+                >
+                  See these programs
+                </a>
+                <p className="mt-4 text-xs text-slate-400">
+                  The directory is free to look at.{" "}
+                  <a
+                    href="/?signin=1"
+                    className="font-semibold text-slate-200 underline underline-offset-4"
+                  >
+                    Make a free account
+                  </a>{" "}
+                  to save these answers and draft an application.
+                </p>
+              </>
+            ) : (
+              <a
+                href="/"
+                className="mt-6 inline-flex rounded-xl bg-emerald-600 px-5 py-3 font-bold text-white"
+              >
+                View My Matches
+              </a>
+            )}
           </section>
         )}
       </div>

@@ -76,21 +76,22 @@ export function LandingPage({
 
       <section className="bg-[#062e2f] text-white">
         <div className="mx-auto grid max-w-[90rem] lg:grid-cols-[1.05fr_0.95fr]">
-          <div className="px-6 py-16 sm:py-20 lg:py-24 lg:pl-[max(1.5rem,calc((100vw-72rem)/2+1.5rem))] lg:pr-14">
+          <div className="px-6 py-8 sm:py-20 lg:py-24 lg:pl-[max(1.5rem,calc((100vw-72rem)/2+1.5rem))] lg:pr-14">
             <span className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-teal-200">
               Non-dilutive funding only
             </span>
-            <h1 className="mt-7 font-display text-5xl font-bold leading-[0.92] tracking-tight sm:text-6xl lg:text-7xl">
+            <h1 className="mt-5 font-display text-4xl font-bold leading-[0.95] tracking-tight sm:mt-7 sm:text-6xl lg:text-7xl">
               THE FUNDING
               <br />
               CATALYST.
             </h1>
-            <p className="mt-6 max-w-md text-base leading-relaxed text-teal-50/75">
-              AI-powered grant discovery and proposal generation. Find federal, state, and
-              foundation funding that fits your business, then draft the application in the same
-              workspace. Grants and prizes — never loans or equity.
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-teal-50/75 sm:mt-6 sm:text-base">
+              AI-powered grant discovery and proposal drafting. Find federal, state and foundation
+              funding that fits your business, then draft the application in the same workspace.
             </p>
-            <div className="mt-9 flex flex-wrap items-center gap-3">
+            {/* One primary action on a phone. Signing in stays in the header, and
+                the quiz link below is the second, quieter path. */}
+            <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-9">
               <StartAction
                 onStart={() => {
                   trackLovableEvent("grant_directory_opened", { source: "landing" });
@@ -103,18 +104,18 @@ export function LandingPage({
               </StartAction>
               <StartAction
                 onStart={onStart}
-                className="inline-flex items-center gap-2 rounded-full bg-teal-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-teal-400"
+                className="hidden items-center gap-2 rounded-full bg-teal-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-teal-400 sm:inline-flex"
               >
                 Get Started
               </StartAction>
             </div>
-            <p className="mt-8 text-xs text-teal-100/55">
+            <p className="mt-5 text-xs text-teal-100/55 sm:mt-8">
               Free during the open beta · No account needed to look at grants and real prices ·{" "}
               <a href="/pricing" className="underline hover:text-white">
                 What it costs
               </a>
             </p>
-            <p className="mt-3 text-xs text-teal-100/60">
+            <p className="mt-2 text-xs text-teal-100/60">
               New to grants?{" "}
               <a href="/discover-profile" className="underline hover:text-white">
                 Take the free grant match quiz
@@ -126,7 +127,7 @@ export function LandingPage({
               .
             </p>
           </div>
-          <div className="relative min-h-[300px] lg:min-h-[600px]">
+          <div className="relative h-[210px] sm:h-auto sm:min-h-[300px] lg:min-h-[600px]">
             <picture>
               <source
                 type="image/webp"

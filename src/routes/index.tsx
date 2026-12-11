@@ -100,6 +100,7 @@ import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
 import { grantFromPool } from "@/lib/grants/draft-grant";
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import { trackEvent } from "@/lib/analytics/tracker";
+import { ownerAccess } from "@/lib/analytics/analytics.functions";
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
 import { composeLocation, parseLocation, type LiveGrant } from "@/lib/grants-gov/rules";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
@@ -250,6 +251,13 @@ function RootGate() {
       active = false;
       subscription.unsubscribe();
     };
+  }, []);
+
+  // A server render has no window, so the link /?try=1 (pricing, the quiz result
+  // and Find grants) must also open the directory after hydration.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("try") === "1") setShowPreview(true);
   }, []);
 
   useEffect(() => {
@@ -423,6 +431,27 @@ function IndexComponent() {
   const deadlineOverview = useDeadlineOverview(proposals, userSession?.user?.id);
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [cockpitView, setCockpitView] = useState<WorkspaceView>(DEFAULT_WORKSPACE_VIEW);
+  // The owner link is decided on the server from the verified session, so the
+  // address is never listed in the browser bundle and no other account sees it.
+  const [ownerOnly, setOwnerOnly] = useState(false);
+  const checkOwnerAccess = useServerFn(ownerAccess);
+  useEffect(() => {
+    if (!userSession) {
+      setOwnerOnly(false);
+      return;
+    }
+    let active = true;
+    checkOwnerAccess({ data: {} })
+      .then((result) => {
+        if (active) setOwnerOnly(result?.owner === true);
+      })
+      .catch(() => {
+        if (active) setOwnerOnly(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [checkOwnerAccess, userSession]);
   function changeWorkspaceView(value: unknown) {
     const entry = WORKSPACE_VIEWS.find((item) => item.key === value);
     if (!entry) throw new Error("Unknown workspace page.");
@@ -1698,6 +1727,7 @@ function IndexComponent() {
           current={cockpitView}
           deadlineCount={deadlineOverview.outlook.overdue + deadlineOverview.outlook.thisWeek}
           onSelect={changeWorkspaceView}
+          owner={ownerOnly}
         />
 
         <div className="min-w-0 space-y-4">

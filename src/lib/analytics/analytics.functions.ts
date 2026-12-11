@@ -9,6 +9,37 @@ import {
   type AnalyticsEvent,
   type AnalyticsEventInput,
 } from "./events";
+import {
+  applicationSummary,
+  founderSummary,
+  type ApplicationSummary,
+  type FounderRow,
+  type FounderSummary,
+} from "./board";
+import {
+  acknowledgeOwnerAlerts as markOwnerAlertsRead,
+  readOwnerInbox,
+  recordUnauthorizedAttempt,
+} from "./owner-alert";
+import { directoryPreviewPrograms } from "@/lib/grants/directory";
+
+type DirectoryFacts = { programs: number; largestAward: number | null; programsWithAward: number };
+
+function directoryFacts(): DirectoryFacts {
+  const rows = directoryPreviewPrograms();
+  let largest: number | null = null;
+  let withAward = 0;
+  for (const row of rows) {
+    if (typeof row.amount_max !== "number" || row.amount_max <= 0) continue;
+    withAward += 1;
+    largest = largest === null ? row.amount_max : Math.max(largest, row.amount_max);
+  }
+  return { programs: rows.length, largestAward: largest, programsWithAward: withAward };
+}
+
+function ownerEmail(): string {
+  return (process.env["ANALYTICS_OWNER_EMAIL"] ?? "magoneesupport@gmail.com").trim().toLowerCase();
+}
 
 /** The generated Supabase types do not know this table until Lovable creates it. */
 type LooseClient = {
@@ -120,16 +151,23 @@ export const loadAnalytics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => loadInput.parse(input ?? {}))
   .handler(async ({ data, context }) => {
-    const ownerEmail = (process.env["ANALYTICS_OWNER_EMAIL"] ?? "magoneesupport@gmail.com")
-      .trim()
-      .toLowerCase();
     const claims = context.claims as { email?: unknown } | undefined;
     let email = String(claims?.email ?? "").trim().toLowerCase();
     let admin: LooseClient;
     try {
       admin = await adminClient();
     } catch {
-      return { ok: false, configured: false, reason: "Analytics is not set up yet.", events: [] };
+      return {
+        ok: false,
+        configured: false,
+        status: 503,
+        reason: "Analytics is not set up yet.",
+        events: [],
+        founders: null,
+        applications: null,
+        directory: null,
+        security: null,
+      };
     }
     if (!email) {
       try {
@@ -139,8 +177,34 @@ export const loadAnalytics = createServerFn({ method: "POST" })
         // Fall through to the refusal below.
       }
     }
-    if (!isAnalyticsOwner(email, ownerEmail)) {
-      return { ok: false, configured: true, reason: "Only the owner can read analytics.", events: [] };
+    if (!isAnalyticsOwner(email, ownerEmail())) {
+      // Anyone else is refused before a single row is read, and the attempt is
+      // flagged on their account with an email to the owner. Nothing about the
+      // dashboard is returned, not even a count.
+      const request = (() => {
+        try {
+          return getRequest();
+        } catch {
+          return undefined;
+        }
+      })();
+      const security = await recordUnauthorizedAttempt({
+        userId: context.userId,
+        email,
+        path: "/admin/analytics",
+        userAgent: request?.headers.get("user-agent") ?? "",
+      });
+      return {
+        ok: false,
+        configured: true,
+        status: 403,
+        reason: "This dashboard is private. Your account was flagged and the owner was notified.",
+        events: [],
+        founders: null,
+        applications: null,
+        directory: null,
+        security,
+      };
     }
 
     const since = new Date(Date.now() - data.days * 86_400_000).toISOString();
@@ -159,14 +223,29 @@ export const loadAnalytics = createServerFn({ method: "POST" })
           return {
             ok: false,
             configured: false,
+            status: 503,
             reason: error.code === "42P01"
               ? "The analytics table is not created yet."
               : "Analytics could not be read just now.",
             events: [],
+            founders: null,
+            applications: null,
+            directory: null,
+            security: null,
           };
         }
         if (offset === 10_000 && page?.length) {
-          return { ok: false, configured: true, reason: "This window has too many events. Choose a shorter date range.", events: [] };
+          return {
+            ok: false,
+            configured: true,
+            status: 413,
+            reason: "This window has too many events. Choose a shorter date range.",
+            events: [],
+            founders: null,
+            applications: null,
+            directory: null,
+            security: null,
+          };
         }
         rows.push(...(page ?? []));
         if (!page || page.length < 1_000) break;
@@ -174,8 +253,145 @@ export const loadAnalytics = createServerFn({ method: "POST" })
       const events = rows
         .map(rowToEvent)
         .filter((event): event is AnalyticsEvent => event !== null);
-      return { ok: true, configured: true, reason: "", events };
+      const [founders, applications, inbox] = await Promise.all([
+        readFounders(admin, since),
+        readApplications(admin),
+        readOwnerInbox(context.userId),
+      ]);
+      return {
+        ok: true,
+        configured: true,
+        status: 200,
+        reason: "",
+        events,
+        founders,
+        applications,
+        directory: directoryFacts(),
+        security: null,
+        inbox,
+        ownerEmail: ownerEmail(),
+        // Email alerts need a key the owner has not added yet. The board says so.
+        emailAlerts: Boolean(process.env["RESEND_API_KEY"]),
+      };
     } catch {
-      return { ok: false, configured: false, reason: "Analytics is not set up yet.", events: [] };
+      return {
+        ok: false,
+        configured: false,
+        status: 503,
+        reason: "Analytics is not set up yet.",
+        events: [],
+        founders: null,
+        applications: null,
+        directory: null,
+        security: null,
+      };
     }
+  });
+
+/**
+ * Founder profiles, read on the server with the service role. A failed read
+ * returns null so the page says "not available", never a zero that looks real.
+ */
+async function readFounders(admin: LooseClient, since: string): Promise<FounderSummary | null> {
+  try {
+    const rows: FounderRow[] = [];
+    for (let offset = 0; offset <= 5_000; offset += 1_000) {
+      const { data: page, error } = await admin
+        .from("profiles")
+        .select("id, entity_type, sector_code, funding_goal, demographics, onboarded, created_at")
+        .order("created_at", { ascending: true })
+        .range(offset, offset + 999);
+      if (error) return null;
+      for (const row of page ?? []) {
+        const id = String(row?.["id"] ?? "");
+        if (!id) continue;
+        rows.push({
+          id,
+          entityType: row?.["entity_type"] ? String(row["entity_type"]) : null,
+          sectorCode: row?.["sector_code"] ? String(row["sector_code"]) : null,
+          goal: row?.["funding_goal"] ? String(row["funding_goal"]) : null,
+          demographics: Array.isArray(row?.["demographics"])
+            ? (row["demographics"] as unknown[]).map((value) => String(value))
+            : [],
+          onboarded: row?.["onboarded"] === true,
+          createdAt: row?.["created_at"] ? String(row["created_at"]) : null,
+        });
+      }
+      if (!page || page.length < 1_000) break;
+    }
+    return founderSummary(rows, since);
+  } catch {
+    return null;
+  }
+}
+
+async function readApplications(admin: LooseClient): Promise<ApplicationSummary | null> {
+  try {
+    const rows: Array<{ userId: string | null; status: string | null; narrativeLength: number; createdAt: string | null }> = [];
+    for (let offset = 0; offset <= 5_000; offset += 1_000) {
+      const { data: page, error } = await admin
+        .from("applications")
+        .select("user_id, status, narrative, created_at")
+        .order("created_at", { ascending: true })
+        .range(offset, offset + 999);
+      if (error) return null;
+      for (const row of page ?? []) {
+        rows.push({
+          userId: row?.["user_id"] ? String(row["user_id"]) : null,
+          status: row?.["status"] ? String(row["status"]) : null,
+          narrativeLength: String(row?.["narrative"] ?? "").length,
+          createdAt: row?.["created_at"] ? String(row["created_at"]) : null,
+        });
+      }
+      if (!page || page.length < 1_000) break;
+    }
+    return applicationSummary(rows);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Mark the owner's blocked-attempt alerts as read. Refuses every other account,
+ * so only the owner can clear the inbox.
+ */
+export const acknowledgeOwnerAlerts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({}).passthrough().parse(input ?? {}))
+  .handler(async ({ context }) => {
+    const claims = context.claims as { email?: unknown } | undefined;
+    let email = String(claims?.email ?? "").trim().toLowerCase();
+    if (!email) {
+      try {
+        const admin = await adminClient();
+        const { data: found } = await admin.auth.admin.getUserById(context.userId);
+        email = String(found?.user?.email ?? "").trim().toLowerCase();
+      } catch {
+        return { cleared: 0 };
+      }
+    }
+    if (!isAnalyticsOwner(email, ownerEmail())) return { cleared: 0 };
+    return markOwnerAlertsRead(context.userId);
+  });
+
+/**
+ * Whether the signed-in account owns the analytics page. The workspace rail calls
+ * it to decide about one button; opening the page is what the guard checks.
+ */
+export const ownerAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({}).passthrough().parse(input ?? {}))
+  .handler(async ({ context }) => {
+    const claims = context.claims as { email?: unknown } | undefined;
+    let email = String(claims?.email ?? "").trim().toLowerCase();
+    if (!email) {
+      try {
+        const admin = await adminClient();
+        const { data: found } = await admin.auth.admin.getUserById(context.userId);
+        email = String(found?.user?.email ?? "").trim().toLowerCase();
+      } catch {
+        return { owner: false };
+      }
+    }
+    return { owner: isAnalyticsOwner(email, ownerEmail()) };
   });

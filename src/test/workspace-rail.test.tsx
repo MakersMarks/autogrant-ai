@@ -36,6 +36,19 @@ describe("WorkspaceRail", () => {
     expect(tracker).toHaveTextContent("3 deadlines due or overdue");
   });
 
+  it("shows the owner analytics link only when the server says the account owns it", () => {
+    const { rerender } = render(<WorkspaceRail current="Dashboard" onSelect={() => {}} />);
+
+    expect(screen.queryByRole("link", { name: "Owner analytics" })).toBeNull();
+
+    rerender(<WorkspaceRail current="Dashboard" onSelect={() => {}} owner />);
+
+    expect(screen.getByRole("link", { name: "Owner analytics" })).toHaveAttribute(
+      "href",
+      "/admin/analytics",
+    );
+  });
+
   it("keeps the smart match quiz reachable beside the pages", () => {
     render(<WorkspaceRail current="Dashboard" onSelect={() => {}} />);
 

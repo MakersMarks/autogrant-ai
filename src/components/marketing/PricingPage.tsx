@@ -63,7 +63,7 @@ export function PricingPage() {
             href="/?try=1"
             className="mt-6 flex w-full items-center justify-center rounded-full bg-[#062e2f] px-5 py-3 text-sm font-bold text-white transition hover:bg-teal-800 sm:w-auto"
           >
-            Look at grants and prices now — no account
+            Browse the directory free
           </a>
           <p className="mt-2 text-center text-xs text-slate-500 sm:text-left">
             An account is asked for only when you want to save, draft or keep the work.

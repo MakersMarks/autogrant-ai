@@ -46,6 +46,8 @@ import {
   stateCodeFromLocation,
 } from "@/lib/grants-gov/rules";
 import { standardizedDemographicTags } from "@/lib/grants-gov/scoring";
+import { directoryPreviewPrograms } from "@/lib/grants/directory";
+import { applyFilters, businessFor, type OwnerType } from "@/lib/grants/preview-fit";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
 
@@ -310,6 +312,45 @@ export function buildQuestionSequence(
   });
 }
 
+/** The two answers a guest gives before the questions start. */
+export type GuestSetup = { state: string; businessKey: string };
+
+/**
+ * The guest count: checked non-federal programs in the one local directory that
+ * fit the state and trade the visitor picked. It reads no network, asks for no
+ * account and never adds federal rows. A program that needs a profile, or that
+ * is fenced to another owner type, is not counted as a match.
+ *
+ * Throws when the directory cannot be read, so the caller can show a plain
+ * error instead of a silent zero.
+ */
+/** A visitor who says they fit a set-aside also sees that set-aside's programs. */
+function ownerFromTags(tags: readonly string[]): OwnerType {
+  if (tags.includes("women_owned")) return "woman";
+  if (tags.includes("veteran_owned")) return "veteran";
+  if (tags.includes("minority_owned")) return "minority";
+  return "any";
+}
+
+export function guestMatchCount(
+  state: string,
+  businessKey: string,
+  tags: readonly string[] = [],
+): number {
+  if (!state || !businessKey) throw new Error("Choose a state and a business type first.");
+  const rows = directoryPreviewPrograms();
+  const { matches } = applyFilters(rows, {
+    business: businessFor(businessKey),
+    state,
+    owner: ownerFromTags(tags),
+    matchRequired: "any",
+    fundingForm: "any",
+    closesThisMonth: false,
+    sort: "closing",
+  });
+  return matches.length;
+}
+
 export function useSmartYesNoQuiz() {
   const [tags, setTags] = useState<string[]>([]);
   const [documentKeys, setDocumentKeys] = useState<string[]>([]);
@@ -323,8 +364,12 @@ export function useSmartYesNoQuiz() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [matchCountError, setMatchCountError] = useState("");
-  const [needsAuth, setNeedsAuth] = useState(false);
-  const needsAuthRef = useRef(false);
+  // A visitor with no account can use the quiz. Their answers stay in this
+  // browser; only the state and trade they pick decide the checked count, and
+  // nothing is written to their profile until they sign in.
+  const [guest, setGuest] = useState(false);
+  const guestRef = useRef(false);
+  const [guestSetup, setGuestSetup] = useState<GuestSetup>({ state: "", businessKey: "" });
   const [profileContext, setProfileContext] = useState({
     state: "",
     location: "",
@@ -332,9 +377,9 @@ export function useSmartYesNoQuiz() {
     entityType: "",
   });
 
-  const markNeedsAuth = useCallback((value: boolean) => {
-    needsAuthRef.current = value;
-    setNeedsAuth(value);
+  const markGuest = useCallback((value: boolean) => {
+    guestRef.current = value;
+    setGuest(value);
   }, []);
 
   const loadProfileAndVault = useCallback(async () => {
@@ -345,16 +390,16 @@ export function useSmartYesNoQuiz() {
       } = await supabase.auth.getUser();
       if (authError) {
         if (/auth session missing|not authenticated/i.test(authError.message)) {
-          markNeedsAuth(true);
+          markGuest(true);
           return;
         }
         throw authError;
       }
       if (!user) {
-        markNeedsAuth(true);
+        markGuest(true);
         return;
       }
-      markNeedsAuth(false);
+      markGuest(false);
 
       const [{ data: profile, error: profileError }, { data: documents, error: docsError }] =
         await Promise.all([
@@ -401,14 +446,14 @@ export function useSmartYesNoQuiz() {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not load your quiz profile.";
       if (/sign in|auth session missing|not authenticated/i.test(message)) {
-        markNeedsAuth(true);
+        markGuest(true);
       } else {
         toast.error(message);
       }
     } finally {
       setLoading(false);
     }
-  }, [markNeedsAuth]);
+  }, [markGuest]);
 
   useEffect(() => {
     void loadProfileAndVault();
@@ -423,7 +468,7 @@ export function useSmartYesNoQuiz() {
     // after a fresh login. Reloading the page on it looped forever, so refresh
     // the quiz's own data instead, and only when the quiz was waiting to sign in.
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session && needsAuthRef.current) {
+      if (event === "SIGNED_IN" && session && guestRef.current) {
         void loadProfileAndVault();
       }
     });
@@ -434,6 +479,24 @@ export function useSmartYesNoQuiz() {
       data.subscription.unsubscribe();
     };
   }, [loadProfileAndVault]);
+
+  const guestReady = guest && Boolean(guestSetup.state && guestSetup.businessKey);
+
+  useEffect(() => {
+    if (!guestReady) return;
+    try {
+      setMatchCount(guestMatchCount(guestSetup.state, guestSetup.businessKey, tags));
+      setMatchCountError("");
+    } catch (error) {
+      setMatchCountError(
+        `Could not count the checked programs: ${
+          error instanceof Error ? error.message : "the directory could not be read."
+        }`,
+      );
+    }
+    // Every identity answer can add or remove set-aside programs, so the count
+    // follows the answers and never stays stale.
+  }, [guestReady, guestSetup.state, guestSetup.businessKey, tags]);
 
   const questions = useMemo(
     () => buildQuestionSequence(new Set(tags), new Set(documentKeys), answers),
@@ -449,7 +512,7 @@ export function useSmartYesNoQuiz() {
       const nextTags = applyDemographicAnswer(tags, current.tag, value);
       const tagsChanged =
         nextTags.length !== tags.length || nextTags.some((tag, tagIndex) => tag !== tags[tagIndex]);
-      if (tagsChanged) {
+      if (tagsChanged && !guestRef.current) {
         setSaving(true);
         try {
           const {
@@ -486,7 +549,7 @@ export function useSmartYesNoQuiz() {
       setIndex(Math.max(0, nextPosition + 1));
       if (nextQuestions.length === 0) trackLovableEvent("smart_match_quiz_completed");
 
-      if (tagsChanged) {
+      if (tagsChanged && !guestRef.current) {
         try {
           setMatchCount(
             await loadMatchCount(
@@ -517,6 +580,10 @@ export function useSmartYesNoQuiz() {
     setFinished(true);
   }, []);
 
+  const chooseGuestSetup = useCallback((patch: Partial<GuestSetup>) => {
+    setGuestSetup((current) => ({ ...current, ...patch }));
+  }, []);
+
   return {
     answer,
     currentQuestion,
@@ -526,7 +593,10 @@ export function useSmartYesNoQuiz() {
     loading,
     matchCount,
     matchCountError,
-    needsAuth,
+    guest,
+    guestReady,
+    guestSetup,
+    chooseGuestSetup,
     questionCount: questions.length,
     saving,
   };

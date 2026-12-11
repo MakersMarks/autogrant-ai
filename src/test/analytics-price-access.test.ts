@@ -27,7 +27,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     auth: { getUser: state.getUser, admin: { getUserById: vi.fn() } },
   },
 }));
-import { recordAnalytics, loadAnalytics } from "@/lib/analytics/analytics.functions";
+import { recordAnalytics, loadAnalytics, ownerAccess } from "@/lib/analytics/analytics.functions";
 import { findEquipmentPrice, getSearchBudget } from "@/lib/prices/price.functions";
 
 // Handler tests supply already-verified middleware context; real role grants
@@ -55,10 +55,17 @@ beforeEach(() => {
 });
 
 describe("private analytics", () => {
-  it("refuses another account without reading events", async () => {
+  it("refuses another account, flags it, and reads no analytics rows", async () => {
     const result = await call(loadAnalytics, { days: 30 }, context("other@example.com"));
-    expect(result).toMatchObject({ ok: false, events: [], reason: "Only the owner can read analytics." });
+    expect(result).toMatchObject({ ok: false, status: 403, events: [] });
+    expect(result.reason).toContain("private");
+    expect(result.security).toBeTruthy();
+    // The refusal happens before any analytics table read.
     expect(state.from).not.toHaveBeenCalled();
+  });
+  it("tells the rail the owner flag only from the verified email", async () => {
+    expect(await call(ownerAccess, {}, context("magoneesupport@gmail.com"))).toEqual({ owner: true });
+    expect(await call(ownerAccess, {}, context("other@example.com"))).toEqual({ owner: false });
   });
   it("refuses an unsigned report request", async () => {
     await expect(call(loadAnalytics, { days: 30 })).rejects.toThrow("Unauthorized");

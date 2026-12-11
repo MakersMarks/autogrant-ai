@@ -5,6 +5,7 @@ import {
   PenLine,
   Search,
   Settings,
+  ShieldCheck,
   Sparkles,
   UserRound,
   Wallet,
@@ -16,6 +17,8 @@ type WorkspaceRailProps = {
   current: WorkspaceView;
   onSelect: (view: WorkspaceView) => void;
   deadlineCount?: number;
+  /** True only for the analytics owner; the link is absent for every other account. */
+  owner?: boolean;
 };
 
 const VIEW_ICONS: Record<WorkspaceView, LucideIcon> = {
@@ -33,11 +36,16 @@ const VIEW_ICONS: Record<WorkspaceView, LucideIcon> = {
  * The workspace's only navigation. It renders the shared page registry, so a
  * page's rail label and its heading can never disagree.
  */
-export function WorkspaceRail({ current, onSelect, deadlineCount = 0 }: WorkspaceRailProps) {
+export function WorkspaceRail({
+  current,
+  onSelect,
+  deadlineCount = 0,
+  owner = false,
+}: WorkspaceRailProps) {
   return (
     <nav
       aria-label="Workspace pages"
-      className="operator-rail md:sticky md:top-4 flex md:min-h-[calc(100vh-2rem)] md:flex-col gap-1 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+      className="operator-rail grid grid-cols-2 gap-1 rounded-2xl border border-slate-200/80 bg-white p-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:sticky md:top-4 md:flex md:min-h-[calc(100vh-2rem)] md:flex-col md:gap-1 md:p-2.5"
     >
       <p className="hidden px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 md:block">
         Workspace · follow in order
@@ -50,7 +58,7 @@ export function WorkspaceRail({ current, onSelect, deadlineCount = 0 }: Workspac
             type="button"
             aria-current={current === view ? "page" : undefined}
             onClick={() => onSelect(view)}
-            className={`group flex shrink-0 items-center gap-2.5 rounded-xl border border-transparent px-3 py-2.5 text-left text-[13px] font-semibold transition md:w-full ${
+            className={`group flex min-w-0 items-center gap-2 rounded-xl border border-transparent px-2.5 py-2 text-left text-[12px] font-semibold leading-snug transition md:w-full md:gap-2.5 md:px-3 md:py-2.5 md:text-[13px] ${
               view === "Settings" ? "md:mt-auto" : ""
             } ${
               current === view
@@ -62,7 +70,7 @@ export function WorkspaceRail({ current, onSelect, deadlineCount = 0 }: Workspac
               className={`h-4 w-4 shrink-0 ${current === view ? "text-[#fcd34d]" : "text-slate-400 group-hover:text-teal-700"}`}
               aria-hidden
             />
-            {label}
+            <span className="min-w-0">{label}</span>
             {view === "Tracker" && deadlineCount > 0 && (
               <>
                 <span className="ml-auto rounded-full bg-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-[#062e2f]">
@@ -76,11 +84,20 @@ export function WorkspaceRail({ current, onSelect, deadlineCount = 0 }: Workspac
       })}
       <a
         href="/discover-profile"
-        className="mt-1 flex items-center gap-2.5 rounded-xl border border-dashed border-slate-200 px-3 py-2.5 text-left text-[13px] font-semibold text-slate-600 transition hover:border-teal-300 hover:bg-teal-50/60 hover:text-teal-900"
+        className="flex min-w-0 items-center gap-2 rounded-xl border border-dashed border-slate-200 px-2.5 py-2 text-left text-[12px] font-semibold leading-snug text-slate-600 transition hover:border-teal-300 hover:bg-teal-50/60 hover:text-teal-900 md:mt-1 md:gap-2.5 md:px-3 md:py-2.5 md:text-[13px]"
       >
         <Sparkles className="h-4 w-4 shrink-0 text-teal-600" aria-hidden />
         Smart match quiz
       </a>
+      {owner && (
+        <a
+          href="/admin/analytics"
+          className="flex min-w-0 items-center gap-2 rounded-xl bg-[#062e2f] px-2.5 py-2 text-left text-[12px] font-semibold leading-snug text-amber-100 transition hover:bg-[#0b3d3a] md:mt-1 md:gap-2.5 md:px-3 md:py-2.5 md:text-[13px]"
+        >
+          <ShieldCheck className="h-4 w-4 shrink-0 text-amber-300" aria-hidden />
+          Owner analytics
+        </a>
+      )}
     </nav>
   );
 }

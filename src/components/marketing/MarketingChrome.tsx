@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { Menu, X } from "lucide-react";
 
 export const MARKETING_TEAL = "#062e2f";
 
@@ -33,9 +34,16 @@ export function MarketingHeader({
   active?: "about" | "pricing" | "try";
   onStart?: (() => void) | undefined;
 }) {
+  // On a phone the header keeps only the name, Pricing and this menu. Before,
+  // Login and Get Started sat 8px apart with no menu, and About, Trust and How
+  // it works could not be reached at all.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const close = () => setMenuOpen(false);
   const onLanding = active === undefined;
   const trustHref = onLanding ? "#trust" : "/landing#trust";
   const howHref = onLanding ? "#how" : "/landing#how";
+  const mobileLink =
+    "block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50";
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur">
@@ -46,7 +54,7 @@ export function MarketingHeader({
         >
           AutoGrant <span className="text-teal-700">AI</span>
         </Link>
-        <nav className="flex items-center gap-2 text-[11px] font-medium text-slate-600 sm:gap-4 sm:text-sm md:gap-8">
+        <nav className="flex items-center gap-3 text-[11px] font-medium text-slate-600 sm:gap-4 sm:text-sm md:gap-8">
           <a href="/?try=1" className="hidden transition hover:text-slate-900 sm:inline">
             Find grants
           </a>
@@ -72,17 +80,62 @@ export function MarketingHeader({
           <a href={howHref} className="hidden transition hover:text-slate-900 md:inline">
             How it works
           </a>
-          <a href="/?signin=1" className="transition hover:text-slate-900">
+          <a href="/?signin=1" className="hidden transition hover:text-slate-900 sm:inline">
             Login
           </a>
           <HeaderCta
             onStart={onStart}
-            className="rounded-full bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-teal-600 sm:px-5 sm:py-2.5 sm:text-sm"
+            className="hidden rounded-full bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-teal-600 sm:inline-flex sm:px-5 sm:py-2.5 sm:text-sm"
           >
             Get Started
           </HeaderCta>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={menuOpen}
+            aria-controls="marketing-mobile-menu"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 sm:hidden"
+          >
+            {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </nav>
       </div>
+      {menuOpen && (
+        <div
+          id="marketing-mobile-menu"
+          className="border-t border-slate-200 bg-white px-4 pb-4 pt-2 sm:hidden"
+        >
+          <a href="/?try=1" onClick={close} className={mobileLink}>
+            Find grants
+          </a>
+          <Link
+            to="/about"
+            onClick={close}
+            className={active === "about" ? `${mobileLink} font-semibold` : mobileLink}
+          >
+            About
+          </Link>
+          <a href={trustHref} onClick={close} className={mobileLink}>
+            Trust
+          </a>
+          <a href={howHref} onClick={close} className={mobileLink}>
+            How it works
+          </a>
+          <a href="/?signin=1" onClick={close} className={mobileLink}>
+            Login
+          </a>
+          <HeaderCta
+            onStart={() => {
+              close();
+              onStart?.();
+            }}
+            className="mt-2 flex w-full items-center justify-center rounded-full bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-600"
+          >
+            Get Started
+          </HeaderCta>
+        </div>
+      )}
     </header>
   );
 }
