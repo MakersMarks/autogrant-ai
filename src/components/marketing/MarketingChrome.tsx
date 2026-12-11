@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
+import { trackEvent } from "@/lib/analytics/tracker";
 
 export const MARKETING_TEAL = "#062e2f";
 
@@ -17,9 +18,7 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
   // could not be reached at all.
   const [menuOpen, setMenuOpen] = useState(false);
   const close = () => setMenuOpen(false);
-  const onLanding = active === undefined;
   const trustHref = "/trust";
-  const howHref = onLanding ? "#how" : "/landing#how";
   const mobileLink =
     "block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50";
 
@@ -33,12 +32,6 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
           AutoGrant <span className="text-teal-700">AI</span>
         </Link>
         <nav className="flex items-center gap-3 text-[11px] font-medium text-slate-600 sm:gap-4 sm:text-sm md:gap-8">
-          <a href="/?try=1" className="hidden transition hover:text-slate-900 sm:inline">
-            Find grants
-          </a>
-          <a href={QUIZ_HREF} className="hidden transition hover:text-slate-900 sm:inline">
-            Grant quiz
-          </a>
           <Link
             to="/about"
             className={`${active === "about" ? "font-semibold text-slate-900" : "transition hover:text-slate-900"} hidden sm:inline`}
@@ -51,14 +44,12 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
           >
             Trust
           </a>
-          <a href={howHref} className="hidden transition hover:text-slate-900 md:inline">
-            How it works
-          </a>
           <a href="/?signin=1" className="hidden transition hover:text-slate-900 sm:inline">
             Login
           </a>
           <a
             href={QUIZ_HREF}
+            onClick={() => trackEvent("get_started_click", { properties: { placement: "header" } })}
             className="hidden rounded-full bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-teal-600 sm:inline-flex sm:px-5 sm:py-2.5 sm:text-sm"
           >
             Get Started
@@ -80,12 +71,6 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
           id="marketing-mobile-menu"
           className="border-t border-slate-200 bg-white px-4 pb-4 pt-2 sm:hidden"
         >
-          <a href="/?try=1" onClick={close} className={mobileLink}>
-            Find grants
-          </a>
-          <a href={QUIZ_HREF} onClick={close} className={mobileLink}>
-            Grant quiz
-          </a>
           <Link
             to="/about"
             onClick={close}
@@ -100,15 +85,15 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
           >
             Trust
           </a>
-          <a href={howHref} onClick={close} className={mobileLink}>
-            How it works
-          </a>
           <a href="/?signin=1" onClick={close} className={mobileLink}>
             Login
           </a>
           <a
             href={QUIZ_HREF}
-            onClick={close}
+            onClick={() => {
+              close();
+              trackEvent("get_started_click", { properties: { placement: "menu" } });
+            }}
             className="mt-2 flex w-full items-center justify-center rounded-full bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-600"
           >
             Get Started

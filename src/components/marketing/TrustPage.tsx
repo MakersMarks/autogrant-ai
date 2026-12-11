@@ -1,7 +1,22 @@
 import { ArrowRight, Database, Lock, ShieldCheck, Sparkles } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { JsonLd } from "@/components/marketing/JsonLd";
+import { directoryProgramCount, directoryUpdatedAt } from "@/lib/grants/directory";
 import { pageGraph } from "@/lib/seo";
+
+const SUPPORT_EMAIL = "autograntsupport@gmail.com";
+
+/** "December 9, 2026", built from the ISO date so the server and browser agree. */
+function writtenDate(iso: string): string {
+  const [year, month, day] = iso.slice(0, 10).split("-").map(Number);
+  if (!year || !month || !day) return "date not recorded";
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
 
 const facts = [
   {
@@ -71,6 +86,10 @@ export function TrustPage() {
             No award amount, deadline or eligibility rule is guessed. When the record does not say
             it, the page says so.
           </p>
+          <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-teal-200/80">
+            {directoryProgramCount} checked programs · directory last updated{" "}
+            {writtenDate(directoryUpdatedAt)}
+          </p>
         </div>
       </section>
 
@@ -104,6 +123,14 @@ export function TrustPage() {
               apply only at the funder&apos;s own site.
             </p>
           </section>
+
+          <p className="text-sm leading-relaxed text-slate-600">
+            A question about any of this? Email{" "}
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-teal-800 underline">
+              {SUPPORT_EMAIL}
+            </a>
+            .
+          </p>
 
           <div className="flex flex-wrap gap-3">
             <a

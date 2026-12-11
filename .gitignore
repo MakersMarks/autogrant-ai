@@ -49,6 +49,8 @@ practice/*.pid
 
 # Local screenshots and page captures produced while checking the app.
 artifacts/
+shots/
+sitemap-status.png
 
 # Supabase CLI local state
 supabase/.temp/

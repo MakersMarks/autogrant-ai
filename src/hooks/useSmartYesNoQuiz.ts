@@ -47,7 +47,15 @@ import {
 } from "@/lib/grants-gov/rules";
 import { standardizedDemographicTags } from "@/lib/grants-gov/scoring";
 import { directoryPreviewPrograms } from "@/lib/grants/directory";
-import { applyFilters, businessFor, regionLabel, type OwnerType } from "@/lib/grants/preview-fit";
+import {
+  applyFilters,
+  businessFor,
+  closeLabel,
+  eligibilityLine,
+  localToday,
+  regionLabel,
+  type OwnerType,
+} from "@/lib/grants/preview-fit";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
 
@@ -356,14 +364,26 @@ export function guestMatchCount(
 }
 
 /** One named program, so a guest can read which ones fit, not only a count. */
-export type GuestMatch = { id: string; title: string; funder: string; region: string };
+export type GuestMatch = {
+  id: string;
+  title: string;
+  funder: string;
+  region: string;
+  /** "Closes Mar 1, 2027", or a plain line when the funder stated no date. */
+  deadline: string;
+  /** One plain sentence: who this money is for. */
+  reason: string;
+  /** The funder's own page, or the page where the application is filed. */
+  url: string | null;
+};
 
 export function guestMatchList(
   state: string,
   businessKey: string,
   tags: readonly string[] = [],
-  limit = 5,
+  limit = Number.POSITIVE_INFINITY,
 ): GuestMatch[] {
+  const today = localToday();
   return filteredGuestMatches(state, businessKey, tags)
     .slice(0, limit)
     .map((row) => ({
@@ -371,6 +391,9 @@ export function guestMatchList(
       title: row.title,
       funder: row.funder_name ?? row.funder ?? "",
       region: regionLabel(row),
+      deadline: closeLabel(row.close_date, today, row.is_rolling === true),
+      reason: eligibilityLine(row),
+      url: row.apply_url ?? row.source_url ?? null,
     }));
 }
 
@@ -601,6 +624,7 @@ export function useSmartYesNoQuiz() {
 
   const finish = useCallback(() => {
     setFinished(true);
+    trackEvent("quiz_finished", { properties: { guest: guestRef.current } });
   }, []);
 
   const guestMatches = useMemo(() => {

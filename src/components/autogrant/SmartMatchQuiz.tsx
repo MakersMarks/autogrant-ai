@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSmartYesNoQuiz } from "@/hooks/useSmartYesNoQuiz";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
+import { trackEvent } from "@/lib/analytics/tracker";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { pageGraph } from "@/lib/seo";
 import { US_STATE_OPTIONS } from "@/lib/intake-choices";
@@ -32,6 +33,7 @@ export function SmartMatchQuiz() {
     if (loading || trackedStart.current) return;
     trackedStart.current = true;
     trackLovableEvent("smart_match_quiz_started");
+    trackEvent("quiz_started");
   }, [loading]);
 
   const stamp = useMemo(() => {
@@ -273,23 +275,46 @@ export function SmartMatchQuiz() {
               separately in your main feed.
             </p>
             {guest && guestMatches.length > 0 && (
-              <ul className="mt-4 space-y-2 text-left">
-                {guestMatches.map((match) => (
-                  <li
-                    key={match.id}
-                    className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2"
-                  >
-                    <p className="text-sm font-semibold text-white">{match.title}</p>
-                    <p className="mt-0.5 text-xs text-slate-400">
-                      {[match.funder, match.region].filter(Boolean).join(" · ")}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <p className="mt-4 text-xs text-slate-400">
+                  Every checked program that fits, with its own deadline and the funder&apos;s page:
+                </p>
+                <ul className="mt-2 space-y-2 text-left">
+                  {guestMatches.map((match) => (
+                    <li
+                      key={match.id}
+                      className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-3"
+                    >
+                      <p className="text-sm font-semibold text-white">{match.title}</p>
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        {[match.funder, match.region].filter(Boolean).join(" · ")}
+                      </p>
+                      <p className="mt-1 text-xs font-semibold text-emerald-200">
+                        {match.deadline}
+                      </p>
+                      {match.reason && (
+                        <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                          {match.reason}
+                        </p>
+                      )}
+                      {match.url && (
+                        <a
+                          href={match.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-2 inline-block text-xs font-semibold text-emerald-300 underline underline-offset-4"
+                        >
+                          Open the funder page
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
-            {guest && guestMatches.length > 0 && (
-              <p className="mt-2 text-xs text-slate-400">
-                The first {guestMatches.length} matches. The full list opens in the directory.
+            {guest && guestMatches.length === 0 && (
+              <p className="mt-4 text-sm text-slate-300">
+                No checked program fits those answers yet. Try another state or business type.
               </p>
             )}
             {guest ? (

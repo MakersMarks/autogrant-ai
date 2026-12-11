@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { legacyRedirectTarget } from "./lib/legacy-redirects";
 import { withSecurityHeaders } from "./lib/security-headers";
 import { installSupabaseBuildEnvFallback } from "./lib/supabase-build-env.server";
 
@@ -68,6 +69,10 @@ function installBuildTimeSupabaseEnvOnce(): void {
 
 async function handleRequest(request: Request, env: unknown, ctx: unknown): Promise<Response> {
   installBuildTimeSupabaseEnvOnce();
+  const redirectTarget = legacyRedirectTarget(new URL(request.url).pathname);
+  // A removed page answers with a permanent redirect at the edge, before the
+  // router runs, so an old link never reaches the 404 handler.
+  if (redirectTarget) return Response.redirect(new URL(redirectTarget, request.url), 301);
   try {
     const handler = await getServerEntry();
     const response = await handler.fetch(request, env, ctx);

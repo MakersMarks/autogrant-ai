@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
+import { trackEvent } from "@/lib/analytics/tracker";
 import { ArrowRight, FileText, Search, Trophy } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { PublicGrantsPreview } from "@/components/marketing/PublicGrantsPreview";
@@ -75,6 +76,9 @@ export function LandingPage({
               </button>
               <a
                 href="/discover-profile"
+                onClick={() =>
+                  trackEvent("get_started_click", { properties: { placement: "hero" } })
+                }
                 className="hidden items-center gap-2 rounded-full bg-teal-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-teal-400 sm:inline-flex"
               >
                 Get Started
