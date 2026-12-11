@@ -10,6 +10,7 @@ const serverFns = vi.hoisted(() => ({
   loadGrantNoticeText: vi.fn(),
   loadGrantRequirements: vi.fn(),
   saveProposalDraft: vi.fn(),
+  lookupCandidHistory: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -20,6 +21,10 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 
 vi.mock("@/lib/ai/ai.functions", () => serverFns);
+
+vi.mock("@/lib/grants/candid-history.functions", () => ({
+  lookupCandidHistory: serverFns.lookupCandidHistory,
+}));
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() },
@@ -121,6 +126,20 @@ describe("Proposal studio document selection", () => {
       };
     });
     serverFns.saveProposalDraft.mockResolvedValue({ applicationId: "app-1" });
+    serverFns.lookupCandidHistory.mockResolvedValue({
+      status: "ok",
+      grants: [
+        {
+          funder: "Example Foundation",
+          recipient: "Iowa Makers LLC",
+          amountUsd: 50_000,
+          year: "2024",
+          purpose: "Equipment for a maker space",
+        },
+      ],
+      totalMatched: 1,
+      checkedOn: "2026-12-11",
+    });
   });
 
   it("opens at the step the application path sends it to", async () => {
@@ -138,21 +157,17 @@ describe("Proposal studio document selection", () => {
     await waitFor(() => expect(serverFns.loadGrantRequirements).toHaveBeenCalled());
   });
 
-  it("shows the Candid history step and saves a checked record", async () => {
+  it("loads Candid history automatically without applicant links or forms", async () => {
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
     await waitFor(() => expect(serverFns.loadGrantRequirements).toHaveBeenCalled());
 
     fireEvent.click(screen.getByRole("button", { name: "Funder History" }));
-    expect(screen.getByText("Candid Foundation Directory")).toBeInTheDocument();
-    expect(screen.getAllByText(/no Candid API key/).length).toBeGreaterThan(0);
+    await waitFor(() => expect(serverFns.lookupCandidHistory).toHaveBeenCalled());
 
-    fireEvent.change(screen.getByLabelText("Past awards to businesses like yours"), {
-      target: { value: "2024 — $25,000 to a Cedar Rapids food business." },
-    });
-    fireEvent.click(screen.getByLabelText(/I checked Candid/));
-    fireEvent.click(screen.getByRole("button", { name: "Save funder history" }));
-
-    await waitFor(() => expect(screen.getByText(/Funder history saved/)).toBeInTheDocument());
+    expect(await screen.findByText("Grant history from Candid")).toBeInTheDocument();
+    expect(screen.getByText("Iowa Makers LLC")).toBeInTheDocument();
+    expect(screen.queryByText("Candid Foundation Directory")).toBeNull();
+    expect(screen.queryByLabelText(/I checked Candid/)).toBeNull();
   });
 
   it("tells you what this grant needs from you before you draft", async () => {
@@ -260,7 +275,6 @@ describe("Proposal studio document selection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Audit & readiness" }));
 
     expect(await screen.findByText("Funder rubric score")).toBeInTheDocument();
-    expect(screen.getByText("Funder history not checked")).toBeInTheDocument();
     expect(screen.getByText("AutoGrant readiness check")).toBeInTheDocument();
     expect(screen.getByText("AutoGrant readiness modules")).toBeInTheDocument();
     expect(screen.getByText("5 Cs rapid review")).toBeInTheDocument();

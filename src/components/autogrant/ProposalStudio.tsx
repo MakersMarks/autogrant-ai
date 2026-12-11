@@ -27,7 +27,6 @@ import {
 } from "@/lib/ai/proposal-policy";
 import type { Grant } from "@/lib/grants";
 import { draftVerdict } from "@/lib/grants/draft-fit";
-import { hasFunderHistory } from "@/lib/grants/funder-history";
 import { hasEinEvidence } from "@/lib/grants/eligibility-screen";
 import { evaluateProposalRedTeam, redTeamFindingIsProblem } from "@/lib/ai/red-team";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
@@ -165,10 +164,8 @@ export function ProposalStudio({
   availableEvidenceIds = [],
   vaultAttachments = [],
   applicant,
-  userId,
   initialView,
   onAskMissingDetails,
-  onResearchSaved,
   onClose,
   onSaved,
 }: {
@@ -179,17 +176,13 @@ export function ProposalStudio({
   availableEvidenceIds?: readonly string[];
   vaultAttachments?: readonly { fileName: string; storagePath: string }[];
   applicant?: PackageApplicant;
-  /** Scopes the browser-saved funder history to the signed-in account. */
-  userId?: string;
   initialView?: ProposalStudioView;
   onAskMissingDetails?: () => void;
-  onResearchSaved?: () => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [type, setType] = useState<DocumentType>(() => defaultDocumentType(grant));
   const [view, setView] = useState<ProposalStudioView>(initialView ?? "documents");
-  const funderHistoryChecked = hasFunderHistory(grant.id, userId);
   useEffect(() => {
     if (initialView) setView(initialView);
   }, [initialView]);
@@ -1166,8 +1159,8 @@ export function ProposalStudio({
             </button>
           )}
           <p className="w-full text-[11px] text-muted-foreground">
-            Start with Funder History, then Grant Requirements. Then draft, build the budget, and
-            write the executive summary last.
+            Funder History loads automatically. Then read Grant Requirements, draft, build the
+            budget, and write the executive summary last.
           </p>
           {view === "documents" && (
             <details className="w-full">
@@ -2030,11 +2023,7 @@ export function ProposalStudio({
               </p>
             </section>
           ) : view === "history" ? (
-            <FunderHistoryPanel
-              grant={grant}
-              {...(userId ? { userId } : {})}
-              onSaved={onResearchSaved ?? onSaved}
-            />
+            <FunderHistoryPanel grant={grant} />
           ) : view === "winners" ? (
             <section className="space-y-4">
               <div>
@@ -2116,22 +2105,6 @@ export function ProposalStudio({
           ) : view === "audit" ? (
             audit ? (
               <div className="space-y-5">
-                {!funderHistoryChecked && (
-                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs">
-                    <p className="font-semibold text-amber-900">Funder history not checked</p>
-                    <p className="mt-1 text-amber-800">
-                      Open Funder History and record what Candid and the public records show. Write
-                      “No public awards found” if the record is empty.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setView("history")}
-                      className="mt-2 font-semibold text-primary underline underline-offset-2"
-                    >
-                      Open Funder History
-                    </button>
-                  </div>
-                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="p-5 bg-background border border-border rounded-xl">
                     <p className="text-xs font-bold uppercase text-muted-foreground">

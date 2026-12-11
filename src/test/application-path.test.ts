@@ -9,7 +9,6 @@ import {
 const empty = {
   hasProfile: false,
   hasGrant: false,
-  hasResearch: false,
   hasApplication: false,
   hasSummary: false,
   hasSubmitted: false,
@@ -25,7 +24,6 @@ describe("buildApplicationPath", () => {
 
     expect(statusOf(steps, "profile")).toBe("current");
     expect(statusOf(steps, "grant")).toBe("next");
-    expect(statusOf(steps, "research")).toBe("next");
     expect(statusOf(steps, "track")).toBe("next");
     expect(steps.filter((step) => step.status === "done")).toHaveLength(0);
   });
@@ -35,22 +33,16 @@ describe("buildApplicationPath", () => {
 
     expect(statusOf(steps, "profile")).toBe("done");
     expect(statusOf(steps, "grant")).toBe("current");
-    expect(statusOf(steps, "research")).toBe("next");
     expect(statusOf(steps, "build")).toBe("next");
     expect(steps.filter((step) => step.status === "current")).toHaveLength(1);
   });
 
-  it("puts funder research before the build", () => {
-    const steps = buildApplicationPath({
-      ...empty,
-      hasProfile: true,
-      hasGrant: true,
-    });
+  it("keeps the automatic funder check inside the build step", () => {
+    const steps = buildApplicationPath({ ...empty, hasProfile: true, hasGrant: true });
 
     expect(statusOf(steps, "grant")).toBe("done");
-    expect(statusOf(steps, "research")).toBe("current");
-    expect(statusOf(steps, "build")).toBe("next");
-    expect(statusOf(steps, "summary")).toBe("next");
+    expect(statusOf(steps, "build")).toBe("current");
+    expect(steps.some((step) => step.key === ("research" as ApplicationStepKey))).toBe(false);
   });
 
   it("puts the summary after the application is started", () => {
@@ -58,15 +50,13 @@ describe("buildApplicationPath", () => {
       ...empty,
       hasProfile: true,
       hasGrant: true,
-      hasResearch: true,
       hasApplication: true,
     });
 
-    expect(statusOf(steps, "research")).toBe("done");
     expect(statusOf(steps, "build")).toBe("done");
     expect(statusOf(steps, "summary")).toBe("current");
     expect(statusOf(steps, "submit")).toBe("next");
-    expect(steps.filter((step) => step.status === "done")).toHaveLength(4);
+    expect(steps.filter((step) => step.status === "done")).toHaveLength(3);
   });
 
   it("moves to submission after the summary is saved", () => {
@@ -74,7 +64,6 @@ describe("buildApplicationPath", () => {
       ...empty,
       hasProfile: true,
       hasGrant: true,
-      hasResearch: true,
       hasApplication: true,
       hasSummary: true,
     });
@@ -89,7 +78,6 @@ describe("buildApplicationPath", () => {
       ...empty,
       hasProfile: true,
       hasGrant: true,
-      hasResearch: true,
       hasApplication: true,
       hasSummary: true,
       hasSubmitted: true,
@@ -109,7 +97,6 @@ describe("buildApplicationPath", () => {
     const base = {
       hasProfile: true,
       hasGrant: true,
-      hasResearch: true,
       hasApplication: true,
       hasSummary: false,
       hasSubmitted: false,
@@ -138,7 +125,6 @@ describe("buildApplicationPath", () => {
     const steps = buildApplicationPath({
       hasProfile: true,
       hasGrant: true,
-      hasResearch: true,
       hasApplication: true,
       hasSummary: true,
       hasSubmitted: true,
@@ -154,7 +140,6 @@ describe("buildApplicationPath", () => {
       ...empty,
       hasProfile: true,
       hasGrant: true,
-      hasResearch: true,
       hasApplication: true,
       hasSubmitted: true,
     });

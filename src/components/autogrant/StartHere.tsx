@@ -52,22 +52,13 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
             3.
           </span>
           <span>
-            <strong className="text-slate-100">Research the funder.</strong> Check Candid, 990
-            filings and the funder&apos;s own award history before you write.
-          </span>
-        </li>
-        <li className="flex gap-2">
-          <span aria-hidden="true" className="font-mono text-slate-500">
-            4.
-          </span>
-          <span>
             <strong className="text-slate-100">Add your evidence.</strong> Put the documents that
             prove your costs and claims in the Vault.
           </span>
         </li>
         <li className="flex gap-2">
           <span aria-hidden="true" className="font-mono text-slate-500">
-            5.
+            4.
           </span>
           <span>
             <strong className="text-slate-100">Build the budget.</strong> The summary cannot state
@@ -76,7 +67,7 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
         </li>
         <li className="flex gap-2">
           <span aria-hidden="true" className="font-mono text-slate-500">
-            6.
+            5.
           </span>
           <span>
             <strong className="text-slate-100">Draft, then summarize.</strong> Write the narrative,

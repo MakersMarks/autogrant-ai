@@ -50,7 +50,6 @@ import {
   summarySavedForGrant,
   type ApplicationStepKey,
 } from "@/lib/application-path";
-import { hasFunderHistory } from "@/lib/grants/funder-history";
 import { AUTOPILOT_REQUIREMENTS, AUTOPILOT_REQUIREMENTS_SENTENCE } from "@/lib/autopilot-readiness";
 import { WorkspaceRail } from "@/components/autogrant/WorkspaceRail";
 import { StartHere } from "@/components/autogrant/StartHere";
@@ -346,7 +345,6 @@ function IndexComponent() {
   // the Studio page can resume it without making the applicant choose again.
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioInitialView, setStudioInitialView] = useState<ProposalStudioView | undefined>();
-  const [, setResearchTick] = useState(0);
   // The feed's first-ranked directory match, so the studio's empty state can start it.
   const [topMatch, setTopMatch] = useState<UnifiedGrant | null>(null);
   // One restore per account: the saved grant loads once and does not fight a
@@ -444,17 +442,6 @@ function IndexComponent() {
     }
     if (step === "grant") {
       changeWorkspaceView("Grants");
-      return;
-    }
-    if (step === "research") {
-      if (!selectedGrant) {
-        changeWorkspaceView("Grants");
-        setStatusMessage("Choose a grant, then check the funder's history.");
-        return;
-      }
-      changeWorkspaceView("Studio");
-      setStudioInitialView("history");
-      setStudioOpen(true);
       return;
     }
     if (step === "track") {
@@ -1350,13 +1337,9 @@ function IndexComponent() {
   const hasOutcome = activeProposal
     ? activeProposal.status === "awarded" || activeProposal.status === "not_selected"
     : false;
-  const hasResearch = selectedGrant
-    ? hasFunderHistory(selectedGrant.id, userSession?.user?.id)
-    : true;
   const applicationPath = buildApplicationPath({
     hasProfile: intakeComplete,
     hasGrant: Boolean(selectedGrant) || proposals.length > 0,
-    hasResearch,
     hasApplication: Boolean(activeProposal?.generatedContent.trim()),
     hasSummary,
     hasSubmitted,
@@ -2887,8 +2870,6 @@ function IndexComponent() {
         <ProposalStudio
           grant={selectedGrant}
           {...(studioInitialView ? { initialView: studioInitialView } : {})}
-          {...(userSession?.user?.id ? { userId: userSession.user.id } : {})}
-          onResearchSaved={() => setResearchTick((value) => value + 1)}
           voiceCalibrated={!!voiceProfile}
           businessFactsText={businessFactLines(businessAnswers).join("\n")}
           availableEvidenceIds={vaultDocs.flatMap((doc) =>

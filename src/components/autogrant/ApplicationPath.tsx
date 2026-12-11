@@ -81,8 +81,8 @@ export function ApplicationPath({
         ))}
       </ol>
       <p className="mt-2 text-[11px] text-slate-500">
-        The research step comes before drafting. The executive summary is last. AutoGrant prepares
-        the package; you submit in the funder&apos;s portal.
+        AutoGrant checks the funder history for you. The executive summary is last. AutoGrant
+        prepares the package; you submit in the funder&apos;s portal.
       </p>
     </section>
   );

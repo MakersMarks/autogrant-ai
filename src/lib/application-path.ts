@@ -9,8 +9,7 @@ export function summarySavedForGrant(
   );
 }
 
-export type ApplicationStepKey =
-  "profile" | "grant" | "research" | "build" | "summary" | "submit" | "track";
+export type ApplicationStepKey = "profile" | "grant" | "build" | "summary" | "submit" | "track";
 
 export type ApplicationStepStatus = "done" | "current" | "next";
 
@@ -38,18 +37,11 @@ const STEPS: Omit<ApplicationStep, "status">[] = [
     description: "Check eligibility and fit. Choose the program you will apply to.",
   },
   {
-    key: "research",
-    label: "Research the funder's history",
-    shortLabel: "Research",
-    description:
-      "Check Candid and the public records for past awards, priorities and any relationship before you write.",
-  },
-  {
     key: "build",
     label: "Build the application",
     shortLabel: "Build",
     description:
-      "Read the notice, add proof to the Vault, build the budget and draft the narrative.",
+      "AutoGrant checks the funder history. Then read the notice, add proof to the Vault, build the budget and draft the narrative.",
   },
   {
     key: "summary",
@@ -79,7 +71,6 @@ const STEPS: Omit<ApplicationStep, "status">[] = [
 export function buildApplicationPath(input: {
   hasProfile: boolean;
   hasGrant: boolean;
-  hasResearch: boolean;
   hasApplication: boolean;
   hasSummary: boolean;
   hasSubmitted: boolean;
@@ -88,7 +79,6 @@ export function buildApplicationPath(input: {
   const done = [
     input.hasProfile,
     input.hasGrant,
-    input.hasResearch,
     input.hasApplication,
     input.hasSummary,
     input.hasSubmitted,

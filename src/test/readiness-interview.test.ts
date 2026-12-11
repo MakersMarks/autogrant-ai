@@ -33,14 +33,14 @@ describe("readiness interview questions", () => {
     expect(labels).toContain("Indirect cost rate and match");
   });
 
-  it("asks every stage for local need, capacity, 990-PF history, and confirmed partners", () => {
+  it("asks every stage for local need, capacity, and confirmed partners", () => {
     for (const track of ["pre_launch", "new", "established"] as const) {
       const labels = readinessQuestionsFor(track).map((question) => question.label);
       expect(labels).toContain("Local need evidence");
       expect(labels).toContain("People served and delivery");
       expect(labels).toContain("Budget and capacity");
-      expect(labels).toContain("Funder award history");
       expect(labels).toContain("Confirmed partners");
+      expect(labels).not.toContain("Funder award history");
     }
   });
 

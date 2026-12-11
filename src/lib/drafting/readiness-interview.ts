@@ -99,16 +99,6 @@ const commonQuestions: readonly ReadinessQuestion[] = [
     kind: "text",
   },
   {
-    id: "funder-history",
-    label: "Funder award history",
-    question:
-      "What did this funder actually award in the last three years? Record the median award, whether it funded applicants in your state, and whether it mostly renewed past grantees.",
-    help: "Check the funder’s latest IRS Form 990-PF, Part XV (Grants and Contributions Paid). If you cannot verify it, write “not verified”. Do not rely on the funder’s marketing.",
-    placeholder:
-      "e.g. 12 grants, median $15,000; 10 of 12 to Iowa; 9 of 12 were repeat grantees (990-PF 2024).",
-    kind: "text",
-  },
-  {
     id: "confirmed-partners",
     label: "Confirmed partners",
     question: "Which partners have agreed in writing to a role, and what will each one do?",

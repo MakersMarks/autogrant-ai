@@ -10,7 +10,6 @@ describe("ApplicationPath", () => {
     const steps = buildApplicationPath({
       hasProfile: true,
       hasGrant: false,
-      hasResearch: false,
       hasApplication: false,
       hasSummary: false,
       hasSubmitted: false,
@@ -22,7 +21,7 @@ describe("ApplicationPath", () => {
     expect(
       screen.getByRole("heading", { name: "Next: Choose a grant that fits" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/research step comes before drafting/)).toBeInTheDocument();
+    expect(screen.getByText(/checks the funder history for you/)).toBeInTheDocument();
     expect(screen.getByText(/you submit in the funder's portal/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -34,7 +33,6 @@ describe("ApplicationPath", () => {
     const steps = buildApplicationPath({
       hasProfile: true,
       hasGrant: true,
-      hasResearch: true,
       hasApplication: true,
       hasSummary: false,
       hasSubmitted: false,
@@ -55,7 +53,6 @@ describe("ApplicationPath", () => {
     const steps = buildApplicationPath({
       hasProfile: true,
       hasGrant: true,
-      hasResearch: true,
       hasApplication: true,
       hasSummary: true,
       hasSubmitted: true,
