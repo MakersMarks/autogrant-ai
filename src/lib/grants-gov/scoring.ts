@@ -110,11 +110,13 @@ export type CompetitionComponent = {
     | "award_rate"
     | "applicant_scarcity"
     | "awards_per_cycle"
-    | "niche_advantage"
+    | "unspent_funds"
     | "geographic_fence"
     | "friction_passed"
     | "fast_turnaround"
     | "set_aside_lock";
+  /** Measured counts change the score. Context facts never do. */
+  kind: "measured" | "context";
   label: string;
   score: number;
   source: "reported" | "estimated";
@@ -134,7 +136,7 @@ export type GrantScore = {
   personalLowCompetitionScore: number | null;
   lowCompetitionScore: number | null;
   lowCompetitionTier: "Low" | "Moderate" | "High" | "Insufficient data";
-  dataConfidence: "Reported" | "Estimated";
+  dataConfidence: "Reported" | "Estimated" | "Not estimable";
   whyLowCompetition: string[];
   qualificationProof: string[];
   historicalAwardRatePct: number | null;
@@ -186,15 +188,10 @@ export function standardizedDemographicTags(tags: readonly string[]): string[] {
   ];
 }
 
+/** Only reported award and applicant counts can change the competition score. */
 const COMPETITION_WEIGHTS = {
-  award_rate: 25,
-  applicant_scarcity: 25,
-  awards_per_cycle: 25,
-  niche_advantage: 25,
-  geographic_fence: 45,
-  friction_passed: 30,
-  fast_turnaround: 15,
-  set_aside_lock: 20,
+  award_rate: 60,
+  applicant_scarcity: 40,
 } as const;
 
 const normalize = (value: string) =>
@@ -419,33 +416,36 @@ function buildCompetitionComponents(
     const sourceUrl = historicalAwards.sourceUrl;
     result.push({
       id: "award_rate",
-      label: "Historical award rate",
+      kind: "measured",
+      label: "Reported award rate",
       score: Math.round(Math.max(0, Math.min(awardCount / applications, 1)) * 100),
       source: "reported",
-      explanation: `${awardCount} awards / ${applications} applications`,
+      explanation: `${awardCount} awards / ${applications} applications reported`,
       sourceUrl,
     });
   }
 
-  if (metrics?.applicantCount) {
+  if (metrics?.applicantCount && metrics.applicantCount.value > 0) {
     const applicantCount = Math.max(0, metrics.applicantCount.value);
     result.push({
       id: "applicant_scarcity",
-      label: "Applicant-volume scarcity",
+      kind: "measured",
+      label: "Reported applicant volume",
       score: Math.round((1 - Math.min(applicantCount, 1000) / 1000) * 100),
       source: "reported",
-      explanation: `${applicantCount} applicants reported; scale is 0 applicants = 100 and 1,000 or more = 0`,
+      explanation: `${applicantCount} applicants reported; the scale is a signal, not odds: 0 applicants = 100 and 1,000 or more = 0`,
       sourceUrl: metrics.applicantCount.sourceUrl,
     });
   }
 
   if (metrics?.unspentFunds && metrics.unspentFunds.value > 0) {
     result.push({
-      id: "award_rate",
+      id: "unspent_funds",
+      kind: "context",
       label: "Unspent program funds",
       score: 100,
       source: "reported",
-      explanation: `${metrics.unspentFunds.value.toLocaleString("en-US")} in reported unspent funds`,
+      explanation: `${metrics.unspentFunds.value.toLocaleString("en-US")} in reported unspent funds; this is a fact, not an award rate`,
       sourceUrl: metrics.unspentFunds.sourceUrl,
     });
   }
@@ -471,9 +471,10 @@ function buildCompetitionComponents(
     }
     result.push({
       id: "geographic_fence",
-      label: "Geographic fence",
+      kind: "context",
+      label: "Geographic scope",
       score: geographicScore,
-      source: geographicScore > 0 ? "reported" : "estimated",
+      source: "estimated",
       explanation: geographicExplanation,
     });
   }
@@ -511,9 +512,10 @@ function buildCompetitionComponents(
       ].filter(Boolean);
       result.push({
         id: "friction_passed",
-        label: "Competitor-blocking friction passed",
+        kind: "context",
+        label: "Requirements you already meet",
         score: Math.min(30, 15 + passedCount * 5),
-        source: "reported",
+        source: "estimated",
         explanation: `Your intake/Vault confirms: ${passedLabels.join(", ")}`,
       });
     }
@@ -536,9 +538,10 @@ function buildCompetitionComponents(
       );
       result.push({
         id: "fast_turnaround",
-        label: "Fast-turnaround window",
+        kind: "context",
+        label: "Short application window",
         score: coreReady ? 15 : 0,
-        source: "reported",
+        source: "estimated",
         explanation: `${windowDays}-day open-to-close window${coreReady ? "; required core Vault assets are ready" : "; core Vault assets are not yet confirmed"}`,
       });
     }
@@ -557,9 +560,10 @@ function buildCompetitionComponents(
     if (matchedSetAside || matchedNaics) {
       result.push({
         id: "set_aside_lock",
-        label: "Narrow NAICS/set-aside lock",
+        kind: "context",
+        label: "Narrow set-aside",
         score: 20,
-        source: "reported",
+        source: "estimated",
         explanation: matchedSetAside
           ? "A profile-matched statutory set-aside narrows the applicant pool"
           : "Your profile matches a listed NAICS/sector lock",
@@ -571,27 +575,14 @@ function buildCompetitionComponents(
   if (awardsPerCycle !== null && Number.isFinite(awardsPerCycle)) {
     result.push({
       id: "awards_per_cycle",
-      label: "Awards per cycle",
+      kind: "context",
+      label: "Awards listed per cycle",
       score: Math.round((Math.min(Math.max(awardsPerCycle, 0), 10) / 10) * 100),
-      source: metrics?.awardsPerCycle ? "reported" : "reported",
-      explanation: `${awardsPerCycle} awards listed; scale is 0 awards = 0 and 10 or more = 100`,
+      source: "reported",
+      explanation: `${awardsPerCycle} awards listed; a fact, not an applicant count`,
       ...(metrics?.awardsPerCycle?.sourceUrl
         ? { sourceUrl: metrics.awardsPerCycle.sourceUrl }
         : {}),
-    });
-  }
-
-  const applicantTypes =
-    opportunity.eligibility?.filter((type) => !/unrestricted|^others?\b/i.test(type.trim())) ??
-    opportunity.eligibleEntityTypes ??
-    [];
-  if (applicantTypes.length > 0) {
-    result.push({
-      id: "niche_advantage",
-      label: "Niche eligibility advantage",
-      score: Math.round(100 / applicantTypes.length),
-      source: "estimated",
-      explanation: `${applicantTypes.length} listed applicant group(s); narrower eligibility is treated as a possible niche advantage, not proof of lower competition`,
     });
   }
   return result;
@@ -925,35 +916,27 @@ export function scoreGrantOpportunity(input: {
   const fitScore = eligible ? honestFit.fitScore : 0;
 
   const competitionComponents = buildCompetitionComponents(opportunity, profile, evidence);
-  const legacyComponents = competitionComponents.filter((component) =>
-    ["award_rate", "applicant_scarcity", "awards_per_cycle", "niche_advantage"].includes(
-      component.id,
-    ),
+  const measuredComponents = competitionComponents.filter(
+    (
+      component,
+    ): component is CompetitionComponent & {
+      id: "award_rate" | "applicant_scarcity";
+    } => component.kind === "measured",
   );
-  const legacyWeight = legacyComponents.reduce(
+  const measuredWeight = measuredComponents.reduce(
     (total, component) => total + COMPETITION_WEIGHTS[component.id],
     0,
   );
-  const legacyScore = legacyWeight
-    ? Math.round(
-        legacyComponents.reduce(
-          (total, component) => total + component.score * COMPETITION_WEIGHTS[component.id],
-          0,
-        ) / legacyWeight,
-      )
-    : null;
-  const structuralComponents = competitionComponents.filter((component) =>
-    ["geographic_fence", "friction_passed", "fast_turnaround", "set_aside_lock"].includes(
-      component.id,
-    ),
-  );
-  const structuralPoints = structuralComponents.reduce(
-    (total, component) => total + component.score,
-    0,
-  );
+  // A competition score needs both an award rate and applicant volume. One
+  // reported count is useful context, but it is not a score.
   const lowCompetitionScore =
-    legacyScore !== null || structuralPoints > 0
-      ? Math.min(100, (legacyScore ?? 35) + structuralPoints)
+    measuredComponents.length === 2 && measuredWeight > 0
+      ? Math.round(
+          measuredComponents.reduce(
+            (total, component) => total + component.score * COMPETITION_WEIGHTS[component.id],
+            0,
+          ) / measuredWeight,
+        )
       : null;
   const personalLowCompetitionScore =
     eligible && lowCompetitionScore !== null
@@ -961,14 +944,11 @@ export function scoreGrantOpportunity(input: {
       : null;
   const awardRate = competitionComponents.find((component) => component.id === "award_rate");
   const historicalAwardRatePct = eligible && awardRate ? awardRate.score : null;
-  const dataSources = new Set(competitionComponents.map((component) => component.source));
-  const competitionDataStatus = !competitionComponents.length
+  const competitionDataStatus = !measuredComponents.length
     ? "insufficient data"
-    : dataSources.size > 1
-      ? "mixed"
-      : competitionComponents.length < 4 && [...dataSources][0] === "reported"
-        ? "partial"
-        : [...dataSources][0]!;
+    : measuredComponents.length < 2
+      ? "partial"
+      : "reported";
   const lowCompetitionTier =
     lowCompetitionScore === null
       ? "Insufficient data"
@@ -977,27 +957,21 @@ export function scoreGrantOpportunity(input: {
         : lowCompetitionScore >= 40
           ? "Moderate"
           : "High";
-  const hasReportedData = competitionComponents.some(
-    (component) => component.source === "reported",
-  );
-  const dataConfidence: "Reported" | "Estimated" = hasReportedData ? "Reported" : "Estimated";
-  const whyLowCompetition = competitionComponents
-    .filter(
-      (component) =>
-        [
-          "geographic_fence",
-          "friction_passed",
-          "fast_turnaround",
-          "set_aside_lock",
-          "award_rate",
-        ].includes(component.id) && component.score > 0,
-    )
-    .map((component) => `${component.label}: ${component.explanation}.`);
-  if (!whyLowCompetition.length) {
-    whyLowCompetition.push(
-      "Estimated low-competition score; verify applicant volume and current award history on the official source.",
-    );
-  }
+  const dataConfidence: "Reported" | "Estimated" | "Not estimable" =
+    lowCompetitionScore === null ? "Not estimable" : "Reported";
+  const whyLowCompetition =
+    lowCompetitionScore === null
+      ? [
+          measuredComponents.length > 0
+            ? "Only one reported count is available; a competition score needs both an award rate and applicant volume. Eligibility limits and deadlines are context, not odds."
+            : "No reported award or applicant counts; competition is not estimable. Eligibility limits and deadlines are context, not odds.",
+        ]
+      : [
+          ...measuredComponents
+            .filter((component) => component.score > 0)
+            .map((component) => `${component.label}: ${component.explanation}.`),
+          "Only reported award and applicant counts change this score. Eligibility limits and deadlines are context, not odds.",
+        ];
   const qualificationProof = [
     ...eligibilityReasons,
     ...vault.reasons.filter((reason) => !reason.startsWith("Required Vault evidence is missing")),
@@ -1069,9 +1043,6 @@ export function scoringInputFromLiveGrant(grant: LiveGrant): ScoringOpportunity 
         : {}),
       ...(reportedAwards !== undefined
         ? { historicalAwards: { value: reportedAwards, sourceUrl: grant.url } }
-        : {}),
-      ...(reportedApplicantCount !== undefined && reportedAwards !== undefined
-        ? { historicalApplications: { value: reportedApplicantCount, sourceUrl: grant.url } }
         : {}),
       ...(grant.numberOfAwards !== null
         ? { awardsPerCycle: { value: grant.numberOfAwards, sourceUrl: grant.url } }

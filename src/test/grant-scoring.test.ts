@@ -365,23 +365,27 @@ describe("grant eligibility and competition scoring", () => {
       evidence,
     });
 
-    expect(result.lowCompetitionScore).toBe(40);
+    expect(result.lowCompetitionScore).toBe(26);
     expect(result.personalLowCompetitionScore).toBe(
-      Math.round((40 * result.fitScore) / MAX_FIT_SCORE),
+      Math.round((26 * result.fitScore) / MAX_FIT_SCORE),
     );
-    expect(result.competitionDataStatus).toBe("mixed");
+    expect(result.competitionDataStatus).toBe("reported");
     expect(result.historicalAwardRatePct).toBe(10);
-    expect(result.lowCompetitionTier).toBe("Moderate");
+    expect(result.lowCompetitionTier).toBe("High");
   });
 
   it("does not invent a historical award rate when applicant history is unavailable", () => {
     const result = scoreGrantOpportunity({ opportunity, profile, evidence });
 
     expect(result.historicalAwardRatePct).toBeNull();
-    expect(result.competitionDataStatus).toBe("estimated");
+    expect(result.lowCompetitionScore).toBeNull();
+    expect(result.lowCompetitionTier).toBe("Insufficient data");
+    expect(result.competitionDataStatus).toBe("insufficient data");
+    expect(result.dataConfidence).toBe("Not estimable");
+    expect(result.whyLowCompetition.join(" ")).toMatch(/not estimable/i);
   });
 
-  it("adds real-world structural low-competition signals for a matching state grant", () => {
+  it("keeps structural signals as context instead of lifting the competition score", () => {
     const result = scoreGrantOpportunity({
       opportunity: {
         ...opportunity,
@@ -405,11 +409,66 @@ describe("grant eligibility and competition scoring", () => {
     });
 
     expect(result.eligible).toBe(true);
-    expect(result.lowCompetitionScore).toBeGreaterThanOrEqual(70);
-    expect(result.dataConfidence).toBe("Reported");
-    expect(result.whyLowCompetition.join(" ")).toMatch(
-      /Geographic fence|Fast-turnaround|SAM.gov|Historical award/,
-    );
+    expect(result.lowCompetitionScore).toBeNull();
+    expect(result.lowCompetitionTier).toBe("Insufficient data");
+    expect(result.dataConfidence).toBe("Not estimable");
+    expect(result.competitionDataStatus).toBe("partial");
+    expect(result.whyLowCompetition.join(" ")).toMatch(/Only one reported count/);
+    expect(
+      result.competitionComponents.find((component) => component.id === "geographic_fence")?.kind,
+    ).toBe("context");
+  });
+
+  it("does not score a program from one reported count", () => {
+    const result = scoreGrantOpportunity({
+      opportunity: {
+        ...opportunity,
+        competitionMetrics: {
+          applicantCount: { value: 100, sourceUrl: "https://state.gov/applicants" },
+        },
+      },
+      profile,
+      evidence,
+    });
+
+    expect(result.lowCompetitionScore).toBeNull();
+    expect(result.competitionDataStatus).toBe("partial");
+    expect(result.lowCompetitionTier).toBe("Insufficient data");
+  });
+
+  it("treats a zero applicant count as unknown", () => {
+    const result = scoreGrantOpportunity({
+      opportunity: {
+        ...opportunity,
+        competitionMetrics: {
+          applicantCount: { value: 0, sourceUrl: "https://state.gov/applicants" },
+        },
+      },
+      profile,
+      evidence,
+    });
+
+    expect(result.lowCompetitionScore).toBeNull();
+    expect(result.competitionDataStatus).toBe("insufficient data");
+  });
+
+  it("does not treat unspent funds as an award rate", () => {
+    const result = scoreGrantOpportunity({
+      opportunity: {
+        ...opportunity,
+        competitionMetrics: {
+          unspentFunds: { value: 50_000, sourceUrl: "https://state.gov/unspent" },
+        },
+      },
+      profile,
+      evidence,
+    });
+
+    expect(result.lowCompetitionScore).toBeNull();
+    expect(result.historicalAwardRatePct).toBeNull();
+    expect(
+      result.competitionComponents.find((component) => component.id === "unspent_funds")?.kind,
+    ).toBe("context");
   });
 });
 

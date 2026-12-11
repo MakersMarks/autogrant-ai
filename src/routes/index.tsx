@@ -2510,101 +2510,103 @@ function IndexComponent() {
                   className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
                 />
               </label>
-              <div className="border-t border-slate-800 pt-4 space-y-3">
-                <p className="text-xs font-bold text-slate-200">
-                  Business bank details (manual reference for payout tracking — no live connection)
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block space-y-1 text-xs">
-                    <span>Bank / Institution name</span>
-                    <input
-                      value={bankAccount.institutionName}
-                      onChange={(event) =>
-                        setBankAccount((cur) => ({
-                          ...cur,
-                          institutionName: event.target.value,
-                          connected: Boolean(event.target.value.trim() && cur.mask.trim()),
-                        }))
-                      }
-                      placeholder="e.g., Chase Business Checking"
-                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-                    />
-                  </label>
-                  <label className="block space-y-1 text-xs">
-                    <span>Account type</span>
-                    <select
-                      value={bankAccount.accountType}
-                      onChange={(event) =>
-                        setBankAccount((cur) => ({
-                          ...cur,
-                          accountType: event.target.value as "checking" | "savings",
-                        }))
-                      }
-                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+              <details className="border-t border-slate-800 pt-4">
+                <summary className="cursor-pointer text-xs font-bold text-slate-200">
+                  Business bank details (optional — manual payout reference)
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block space-y-1 text-xs">
+                      <span>Bank / Institution name</span>
+                      <input
+                        value={bankAccount.institutionName}
+                        onChange={(event) =>
+                          setBankAccount((cur) => ({
+                            ...cur,
+                            institutionName: event.target.value,
+                            connected: Boolean(event.target.value.trim() && cur.mask.trim()),
+                          }))
+                        }
+                        placeholder="e.g., Chase Business Checking"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                      />
+                    </label>
+                    <label className="block space-y-1 text-xs">
+                      <span>Account type</span>
+                      <select
+                        value={bankAccount.accountType}
+                        onChange={(event) =>
+                          setBankAccount((cur) => ({
+                            ...cur,
+                            accountType: event.target.value as "checking" | "savings",
+                          }))
+                        }
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                      >
+                        <option value="checking">Business Checking</option>
+                        <option value="savings">Business Savings</option>
+                      </select>
+                    </label>
+                    <label className="block space-y-1 text-xs">
+                      <span>Account last 4 digits</span>
+                      <input
+                        value={bankAccount.mask}
+                        maxLength={4}
+                        inputMode="numeric"
+                        onChange={(event) => {
+                          const mask = event.target.value.replace(/\D/g, "").slice(0, 4);
+                          setBankAccount((cur) => ({
+                            ...cur,
+                            mask,
+                            connected: Boolean(cur.institutionName.trim() && mask),
+                          }));
+                        }}
+                        placeholder="1234"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono"
+                      />
+                    </label>
+                    <label className="block space-y-1 text-xs">
+                      <span>Routing last 4 digits (optional)</span>
+                      <input
+                        value={bankAccount.routingLast4}
+                        maxLength={4}
+                        inputMode="numeric"
+                        onChange={(event) =>
+                          setBankAccount((cur) => ({
+                            ...cur,
+                            routingLast4: event.target.value.replace(/\D/g, "").slice(0, 4),
+                          }))
+                        }
+                        placeholder="0000"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void linkBusinessBankAccount(bankAccount)}
+                      className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold"
                     >
-                      <option value="checking">Business Checking</option>
-                      <option value="savings">Business Savings</option>
-                    </select>
-                  </label>
-                  <label className="block space-y-1 text-xs">
-                    <span>Account last 4 digits</span>
-                    <input
-                      value={bankAccount.mask}
-                      maxLength={4}
-                      inputMode="numeric"
-                      onChange={(event) => {
-                        const mask = event.target.value.replace(/\D/g, "").slice(0, 4);
-                        setBankAccount((cur) => ({
-                          ...cur,
-                          mask,
-                          connected: Boolean(cur.institutionName.trim() && mask),
-                        }));
+                      Save bank details
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rawAmt = window.prompt("Enter incoming grant deposit amount ($):");
+                        const amount = rawAmt ? Number(rawAmt.replace(/[^0-9.]/g, "")) : 0;
+                        if (!amount || amount <= 0) return;
+                        const sourceLabel =
+                          window.prompt("Enter grant / deposit source label:") ?? "Grant Deposit";
+                        void recordBankDeposit({ amount, sourceLabel });
                       }}
-                      placeholder="1234"
-                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono"
-                    />
-                  </label>
-                  <label className="block space-y-1 text-xs">
-                    <span>Routing last 4 digits (optional)</span>
-                    <input
-                      value={bankAccount.routingLast4}
-                      maxLength={4}
-                      inputMode="numeric"
-                      onChange={(event) =>
-                        setBankAccount((cur) => ({
-                          ...cur,
-                          routingLast4: event.target.value.replace(/\D/g, "").slice(0, 4),
-                        }))
-                      }
-                      placeholder="0000"
-                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono"
-                    />
-                  </label>
+                      className="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold"
+                    >
+                      Record grant deposit
+                    </button>
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void linkBusinessBankAccount(bankAccount)}
-                    className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold"
-                  >
-                    Save bank details
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const rawAmt = window.prompt("Enter incoming grant deposit amount ($):");
-                      const amount = rawAmt ? Number(rawAmt.replace(/[^0-9.]/g, "")) : 0;
-                      if (!amount || amount <= 0) return;
-                      const sourceLabel =
-                        window.prompt("Enter grant / deposit source label:") ?? "Grant Deposit";
-                      void recordBankDeposit({ amount, sourceLabel });
-                    }}
-                    className="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold"
-                  >
-                    Record grant deposit
-                  </button>
-                </div>
-              </div>
+              </details>
               <label className="flex items-start gap-2 text-xs">
                 <input
                   type="checkbox"
@@ -2622,210 +2624,213 @@ function IndexComponent() {
               {!userSession && <p className="text-xs text-amber-600">Sign in to save settings.</p>}
             </form>
 
-            <section className="max-w-2xl space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-4">
-              <div>
-                <h3 className="text-sm font-bold">Tech support access</h3>
-                <p className="mt-1 text-xs text-slate-400">{SUPPORT_ACCESS_SCOPE}</p>
-              </div>
+            <details className="max-w-2xl rounded-lg border border-slate-800 bg-slate-900">
+              <summary className="cursor-pointer p-4 text-sm font-bold">
+                Tech support access
+              </summary>
+              <section className="space-y-4 p-4 pt-0">
+                <p className="text-xs text-slate-400">{SUPPORT_ACCESS_SCOPE}</p>
+                <form
+                  className="space-y-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void saveSupportAccess(supportEmailDraft);
+                  }}
+                >
+                  <label className="block space-y-1 text-xs">
+                    <span>Support person&apos;s sign-in email</span>
+                    <input
+                      type="email"
+                      aria-label="Support person email"
+                      value={supportEmailDraft}
+                      onChange={(event) => setSupportEmailDraft(event.target.value)}
+                      maxLength={254}
+                      placeholder="support@yourcompany.com"
+                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <p className="text-[11px] text-slate-400">
+                    They must use this exact email on their own AutoGrant account. If they do not
+                    have one yet, ask them to create it before using this grant. Granting access
+                    does not give them your password or let them see your Vault documents.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="submit"
+                      disabled={supportSaving || !userSession}
+                      className="rounded bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50"
+                    >
+                      {supportSaving ? "Saving…" : supportEmail ? "Update access" : "Grant access"}
+                    </button>
+                    {supportEmail && (
+                      <button
+                        type="button"
+                        disabled={supportSaving}
+                        onClick={() => void saveSupportAccess("")}
+                        className="rounded border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                      >
+                        Revoke access
+                      </button>
+                    )}
+                  </div>
+                </form>
+                <p className="rounded border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs text-slate-300">
+                  {supportEmail ? (
+                    <>
+                      <span
+                        className={`font-semibold ${supportReady === false ? "text-amber-300" : "text-emerald-300"}`}
+                      >
+                        {supportReady === false
+                          ? "Grant saved (support service unavailable)"
+                          : "Grant saved"}
+                      </span>{" "}
+                      for <span className="font-mono">{supportEmail}</span>
+                    </>
+                  ) : (
+                    "No one currently has support access to this account."
+                  )}
+                </p>
+                {supportEmail && supportReady === false && (
+                  <p
+                    role="alert"
+                    className="rounded border border-amber-800 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
+                  >
+                    The support service is not available on this deployment yet.{" "}
+                    {supportUnavailableReason || "Ask an administrator to configure it."}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {supportLastAccessAt ? (
+                    <p className="text-[11px] text-slate-400">
+                      Last support access: {new Date(supportLastAccessAt).toLocaleString()}
+                      {supportLastAccessBy ? ` by ${supportLastAccessBy}` : ""}.
+                    </p>
+                  ) : (
+                    <span />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void reloadWorkspace()}
+                    className="rounded border border-slate-700 px-2 py-1 text-[10px] font-semibold text-slate-300 hover:bg-slate-800"
+                  >
+                    Refresh support requests
+                  </button>
+                </div>
+                {supportStatusRequest && (
+                  <div className="space-y-2 rounded border border-amber-800 bg-amber-950/20 p-3">
+                    <p className="text-xs text-amber-100">
+                      Support requested a status change for{" "}
+                      <span className="font-semibold">{supportStatusRequest.applicationName}</span>{" "}
+                      to{" "}
+                      <span className="capitalize">
+                        {supportStatusRequest.nextStatus.replace(/_/g, " ")}
+                      </span>
+                      . Nothing changes until you approve it.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={settlingSupportRequest}
+                        onClick={() => void settleSupportStatusRequest(true)}
+                        className="rounded bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-50"
+                      >
+                        {settlingSupportRequest ? "Saving…" : "Approve status change"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={settlingSupportRequest}
+                        onClick={() => void settleSupportStatusRequest(false)}
+                        className="rounded border border-slate-600 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-amber-200/70">
+                      The request was sent by {supportStatusRequest.requestedBy} on{" "}
+                      {new Date(supportStatusRequest.requestedAt).toLocaleString()}. Approval still
+                      follows the application&apos;s normal status rules.
+                    </p>
+                  </div>
+                )}
+                {supportStatus && (
+                  <p
+                    role={supportStatus.kind === "error" ? "alert" : "status"}
+                    className={`rounded border px-3 py-2 text-xs ${supportStatus.kind === "error" ? "border-red-800 text-red-300" : "border-emerald-800 text-emerald-300"}`}
+                  >
+                    {supportStatus.text}
+                  </p>
+                )}
+                <div className="border-t border-slate-800 pt-4">
+                  <h4 className="text-sm font-bold">Helping a client?</h4>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Open the non-Vault parts of a client&apos;s account with their permission. You
+                    will need the client&apos;s sign-in email and an active grant from them.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={!userSession}
+                    onClick={() => setShowSupportConsole(true)}
+                    className="mt-3 rounded border border-cyan-700 bg-cyan-950/40 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-900/50 disabled:opacity-50"
+                  >
+                    Open support view
+                  </button>
+                </div>
+              </section>
+            </details>
+
+            <details className="max-w-2xl rounded-lg border border-slate-800 bg-slate-900">
+              <summary className="cursor-pointer p-4 text-sm font-bold">Password</summary>
               <form
-                className="space-y-3"
+                className="space-y-4 p-4 pt-0"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void saveSupportAccess(supportEmailDraft);
+                  void savePassword();
                 }}
               >
-                <label className="block space-y-1 text-xs">
-                  <span>Support person&apos;s sign-in email</span>
-                  <input
-                    type="email"
-                    aria-label="Support person email"
-                    value={supportEmailDraft}
-                    onChange={(event) => setSupportEmailDraft(event.target.value)}
-                    maxLength={254}
-                    placeholder="support@yourcompany.com"
-                    className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-                  />
-                </label>
-                <p className="text-[11px] text-slate-400">
-                  They must use this exact email on their own AutoGrant account. If they do not have
-                  one yet, ask them to create it before using this grant. Granting access does not
-                  give them your password or let them see your Vault documents.
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="submit"
-                    disabled={supportSaving || !userSession}
-                    className="rounded bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50"
-                  >
-                    {supportSaving ? "Saving…" : supportEmail ? "Update access" : "Grant access"}
-                  </button>
-                  {supportEmail && (
-                    <button
-                      type="button"
-                      disabled={supportSaving}
-                      onClick={() => void saveSupportAccess("")}
-                      className="rounded border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
-                    >
-                      Revoke access
-                    </button>
-                  )}
-                </div>
-              </form>
-              <p className="rounded border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs text-slate-300">
-                {supportEmail ? (
-                  <>
-                    <span
-                      className={`font-semibold ${supportReady === false ? "text-amber-300" : "text-emerald-300"}`}
-                    >
-                      {supportReady === false
-                        ? "Grant saved (support service unavailable)"
-                        : "Grant saved"}
-                    </span>{" "}
-                    for <span className="font-mono">{supportEmail}</span>
-                  </>
-                ) : (
-                  "No one currently has support access to this account."
-                )}
-              </p>
-              {supportEmail && supportReady === false && (
-                <p
-                  role="alert"
-                  className="rounded border border-amber-800 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
-                >
-                  The support service is not available on this deployment yet.{" "}
-                  {supportUnavailableReason || "Ask an administrator to configure it."}
-                </p>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {supportLastAccessAt ? (
-                  <p className="text-[11px] text-slate-400">
-                    Last support access: {new Date(supportLastAccessAt).toLocaleString()}
-                    {supportLastAccessBy ? ` by ${supportLastAccessBy}` : ""}.
-                  </p>
-                ) : (
-                  <span />
-                )}
-                <button
-                  type="button"
-                  onClick={() => void reloadWorkspace()}
-                  className="rounded border border-slate-700 px-2 py-1 text-[10px] font-semibold text-slate-300 hover:bg-slate-800"
-                >
-                  Refresh support requests
-                </button>
-              </div>
-              {supportStatusRequest && (
-                <div className="space-y-2 rounded border border-amber-800 bg-amber-950/20 p-3">
-                  <p className="text-xs text-amber-100">
-                    Support requested a status change for{" "}
-                    <span className="font-semibold">{supportStatusRequest.applicationName}</span> to{" "}
-                    <span className="capitalize">
-                      {supportStatusRequest.nextStatus.replace(/_/g, " ")}
-                    </span>
-                    . Nothing changes until you approve it.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={settlingSupportRequest}
-                      onClick={() => void settleSupportStatusRequest(true)}
-                      className="rounded bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-50"
-                    >
-                      {settlingSupportRequest ? "Saving…" : "Approve status change"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={settlingSupportRequest}
-                      onClick={() => void settleSupportStatusRequest(false)}
-                      className="rounded border border-slate-600 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                  <p className="text-[10px] text-amber-200/70">
-                    The request was sent by {supportStatusRequest.requestedBy} on{" "}
-                    {new Date(supportStatusRequest.requestedAt).toLocaleString()}. Approval still
-                    follows the application&apos;s normal status rules.
-                  </p>
-                </div>
-              )}
-              {supportStatus && (
-                <p
-                  role={supportStatus.kind === "error" ? "alert" : "status"}
-                  className={`rounded border px-3 py-2 text-xs ${supportStatus.kind === "error" ? "border-red-800 text-red-300" : "border-emerald-800 text-emerald-300"}`}
-                >
-                  {supportStatus.text}
-                </p>
-              )}
-              <div className="border-t border-slate-800 pt-4">
-                <h4 className="text-sm font-bold">Helping a client?</h4>
-                <p className="mt-1 text-xs text-slate-400">
-                  Open the non-Vault parts of a client&apos;s account with their permission. You
-                  will need the client&apos;s sign-in email and an active grant from them.
-                </p>
-                <button
-                  type="button"
-                  disabled={!userSession}
-                  onClick={() => setShowSupportConsole(true)}
-                  className="mt-3 rounded border border-cyan-700 bg-cyan-950/40 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-900/50 disabled:opacity-50"
-                >
-                  Open support view
-                </button>
-              </div>
-            </section>
-
-            <form
-              className="max-w-2xl space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void savePassword();
-              }}
-            >
-              <div>
-                <h3 className="text-sm font-bold">Password</h3>
                 <p className="text-xs text-slate-400">
                   Set a new password for {userSession?.user.email ?? "your account"}. You stay
                   signed in on this device.
                 </p>
-              </div>
-              <label className="block space-y-1 text-xs">
-                <span>New password</span>
-                <input
-                  type="password"
-                  minLength={6}
-                  required
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(event) => setNewPassword(event.target.value)}
-                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="block space-y-1 text-xs">
-                <span>Confirm new password</span>
-                <input
-                  type="password"
-                  minLength={6}
-                  required
-                  autoComplete="new-password"
-                  value={confirmNewPassword}
-                  onChange={(event) => setConfirmNewPassword(event.target.value)}
-                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-                />
-              </label>
-              <Button type="submit" disabled={savingPassword || !userSession}>
-                {savingPassword ? "Updating…" : "Update password"}
-              </Button>
-              {passwordStatus && (
-                <p
-                  role={passwordStatus.kind === "error" ? "alert" : "status"}
-                  className={`rounded border px-3 py-2 text-xs ${passwordStatus.kind === "error" ? "border-red-800 text-red-400" : "border-emerald-800 text-emerald-400"}`}
-                >
-                  {passwordStatus.text}
-                </p>
-              )}
-              {!userSession && (
-                <p className="text-xs text-amber-600">Sign in to change your password.</p>
-              )}
-            </form>
+                <label className="block space-y-1 text-xs">
+                  <span>New password</span>
+                  <input
+                    type="password"
+                    minLength={6}
+                    required
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="block space-y-1 text-xs">
+                  <span>Confirm new password</span>
+                  <input
+                    type="password"
+                    minLength={6}
+                    required
+                    autoComplete="new-password"
+                    value={confirmNewPassword}
+                    onChange={(event) => setConfirmNewPassword(event.target.value)}
+                    className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                  />
+                </label>
+                <Button type="submit" disabled={savingPassword || !userSession}>
+                  {savingPassword ? "Updating…" : "Update password"}
+                </Button>
+                {passwordStatus && (
+                  <p
+                    role={passwordStatus.kind === "error" ? "alert" : "status"}
+                    className={`rounded border px-3 py-2 text-xs ${passwordStatus.kind === "error" ? "border-red-800 text-red-400" : "border-emerald-800 text-emerald-400"}`}
+                  >
+                    {passwordStatus.text}
+                  </p>
+                )}
+                {!userSession && (
+                  <p className="text-xs text-amber-600">Sign in to change your password.</p>
+                )}
+              </form>
+            </details>
 
             <DeleteAccountPanel email={userSession?.user.email ?? undefined} />
           </section>

@@ -211,7 +211,6 @@ export function LiveGrantsFeed({
     "All" | "Federal" | "State" | "Local" | "Corporate" | "Foundation"
   >("All");
   const includeFederal = tierFilter === "All" || tierFilter === "Federal";
-  const [lowCompOnly, setLowCompOnly] = useState(false);
   const [showEligibilityReasons, setShowEligibilityReasons] = useState(false);
   const [grants, setGrants] = useState<LiveGrant[]>([]);
   const [loading, setLoading] = useState(false);
@@ -259,7 +258,11 @@ export function LiveGrantsFeed({
   useEffect(() => {
     let active = true;
     const entity = siteGrantEntityType(profile?.entityType);
-    const topics = industryTopicTerms(profile?.industry, profile?.sector, profile?.problemStatement);
+    const topics = industryTopicTerms(
+      profile?.industry,
+      profile?.sector,
+      profile?.problemStatement,
+    );
     // Narrow in Postgres first: the applicant's state plus national programs,
     // and only programs that have not already closed. Scoring still happens in
     // memory, but over a page instead of the whole directory.
@@ -327,7 +330,13 @@ export function LiveGrantsFeed({
     return () => {
       active = false;
     };
-  }, [registryStateCode, profile?.location, profile?.industry, profile?.sector, profile?.problemStatement]);
+  }, [
+    registryStateCode,
+    profile?.location,
+    profile?.industry,
+    profile?.sector,
+    profile?.problemStatement,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -504,7 +513,6 @@ export function LiveGrantsFeed({
           if (savedOnly && !savedIds.has(g.id)) return false;
           if (!scoreById.get(g.id)?.eligible) return false;
           if (tierFilter !== "All" && tierFilter !== "Federal") return false;
-          if (lowCompOnly && (scoreById.get(g.id)?.lowCompetitionScore ?? 0) < 70) return false;
           if (deadline === "last" && !isLastChance(g.daysLeft)) return false;
           if (
             (deadline === "30" || deadline === "90") &&
@@ -537,7 +545,6 @@ export function LiveGrantsFeed({
       savedIds,
       savedOnly,
       tierFilter,
-      lowCompOnly,
     ],
   );
 
@@ -546,7 +553,6 @@ export function LiveGrantsFeed({
     if (suppressedIds.has(grant.id)) return false;
     if (savedOnly && !savedIds.has(grant.id)) return false;
     if (!isActionableGrant(grant, score?.eligible === true)) return false;
-    if (lowCompOnly && (score?.lowCompetitionScore ?? 0) < 70) return false;
     if (tierFilter === "All") return true;
     const tier =
       grant.grantTier ??
@@ -928,14 +934,6 @@ export function LiveGrantsFeed({
             {tier}
           </button>
         ))}
-        <label className="ml-auto flex items-center gap-2 text-xs text-slate-300">
-          <input
-            type="checkbox"
-            checked={lowCompOnly}
-            onChange={(event) => setLowCompOnly(event.target.checked)}
-          />
-          Low-Comp Only
-        </label>
       </div>
 
       <details className="rounded-lg border border-slate-800 bg-slate-950 p-3">
@@ -1769,9 +1767,11 @@ export function LiveGrantsFeed({
                     <p>
                       <strong>Grant Type:</strong> Federal ·{" "}
                       <strong>
-                        {openScore.lowCompetitionScore && openScore.lowCompetitionScore >= 70
-                          ? "Low Competition"
-                          : "Competition Level"}
+                        {openScore.lowCompetitionScore === null
+                          ? "Competition not estimable"
+                          : openScore.lowCompetitionTier === "Low"
+                            ? "Low Competition"
+                            : "Competition Level"}
                       </strong>
                     </p>
                     <p>
@@ -1899,6 +1899,27 @@ export function LiveGrantsFeed({
 
 function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
   if (!score) return null;
+  const measured = score.competitionComponents.filter((component) => component.kind === "measured");
+  const context = score.competitionComponents.filter((component) => component.kind === "context");
+  const componentRow = (component: GrantScore["competitionComponents"][number]) => (
+    <li key={component.id}>
+      <span className="font-medium">
+        {component.label}: {component.kind === "measured" ? `${component.score}/100` : "context"} (
+        {component.source})
+      </span>
+      {" — "}
+      {component.explanation}
+      {component.sourceUrl && (
+        <>
+          {" "}
+          ·{" "}
+          <a className="underline" href={component.sourceUrl} target="_blank" rel="noreferrer">
+            source
+          </a>
+        </>
+      )}
+    </li>
+  );
   const dimensions = [
     ["Operating stage & tenure", score.fitBreakdown.operatingStage, 15],
     ["Award size & match burden", score.fitBreakdown.awardAndMatchBurden, 15],
@@ -1914,15 +1935,12 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
           Small-business fit {score.fitScore}/{MAX_FIT_SCORE}
         </span>
         <span>
-          Low-competition: {score.lowCompetitionScore ?? "Not estimable"}
+          Low-competition score: {score.lowCompetitionScore ?? "Not estimable"}
           {score.lowCompetitionTier !== "Insufficient data" ? ` · ${score.lowCompetitionTier}` : ""}
+          {score.competitionDataStatus === "partial" ? " · Partial data" : ""}
         </span>
         <span>
-          Profile-adjusted competition signal:{" "}
-          {score.personalLowCompetitionScore ?? "Not estimable"}
-        </span>
-        <span>
-          Reported historical award rate:{" "}
+          Reported award rate (awards / applications):{" "}
           {score.historicalAwardRatePct === null
             ? "Not estimable"
             : `${score.historicalAwardRatePct}%`}
@@ -1937,9 +1955,17 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
           ))}
         </div>
         <p>
-          Legal eligibility is evaluated separately. Fit and competition signals are not award
-          probabilities; any award rate shown is historical, not a prediction.
+          Legal eligibility is evaluated separately. Only reported award and applicant counts change
+          the competition score; eligibility limits and deadlines are context, not odds. Any award
+          rate shown is historical, not a prediction.
         </p>
+        {score.competitionDataStatus === "partial" && (
+          <p>
+            Only one reported count is available; a competition score needs both an award rate and
+            applicant volume. The reported count is still shown below.
+          </p>
+        )}
+        <p>When both counts are reported, award rate is weighted 60% and applicant volume 40%.</p>
         {score.fitWarnings.length > 0 && (
           <ul className="list-disc space-y-0.5 pl-4 text-amber-300">
             {score.fitWarnings.map((warning) => (
@@ -1954,37 +1980,19 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
             ))}
           </ul>
         )}
-        {score.competitionComponents.length > 0 ? (
-          <ul className="space-y-1">
-            {score.competitionComponents.map((component) => (
-              <li key={component.id}>
-                <span className="font-medium">
-                  {component.label}: {component.score}/100 ({component.source})
-                </span>
-                {" — "}
-                {component.explanation}
-                {component.sourceUrl && (
-                  <>
-                    {" "}
-                    ·{" "}
-                    <a
-                      className="underline"
-                      href={component.sourceUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      source
-                    </a>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
+        {measured.length > 0 ? (
+          <div className="space-y-1">
+            <p className="font-semibold">Measured competition</p>
+            <ul className="space-y-1">{measured.map(componentRow)}</ul>
+          </div>
         ) : (
-          <p>
-            No reported award, applicant, or award-cycle counts are available; low-competition score
-            and estimated win rate are not shown.
-          </p>
+          <p>No reported award or applicant counts are available; competition is not estimable.</p>
+        )}
+        {context.length > 0 && (
+          <div className="space-y-1">
+            <p className="font-semibold">Context, not measured competition</p>
+            <ul className="space-y-1">{context.map(componentRow)}</ul>
+          </div>
         )}
       </div>
     </details>

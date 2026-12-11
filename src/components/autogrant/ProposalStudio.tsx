@@ -1122,9 +1122,9 @@ export function ProposalStudio({
   };
 
   return (
-    <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-card border border-border rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl">
-        <div className="flex justify-between items-start border-b border-border p-5 gap-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-0 backdrop-blur-sm sm:p-4">
+      <div className="flex h-[100dvh] w-full max-w-4xl flex-col rounded-none border border-border bg-card shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
+        <div className="flex shrink-0 justify-between items-start gap-4 border-b border-border p-4 sm:p-5">
           <div>
             <h3 className="text-lg font-display font-bold">Proposal studio</h3>
             <p className="text-xs text-muted-foreground">
@@ -1150,63 +1150,67 @@ export function ProposalStudio({
             ✕
           </button>
         </div>
-        <div className="flex gap-2 px-5 pt-4 flex-wrap">
+        <div className="flex shrink-0 gap-2 overflow-x-auto px-4 pb-1 pt-3 sm:px-5 sm:pt-4">
           <button
             onClick={() => setView("history")}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "history" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "history" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
           >
             Funder History
           </button>
           <button
             onClick={() => setView("requirements")}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "requirements" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "requirements" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
           >
             Grant Requirements
           </button>
           <button
             onClick={() => setView("documents")}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "documents" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "documents" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
           >
             Proposal documents
           </button>
           <button
             onClick={() => setView("budget")}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "budget" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "budget" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
           >
             Budget
           </button>
           <button
             onClick={() => setView("summary")}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "summary" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "summary" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
           >
             Executive summary (last)
           </button>
           <button
             onClick={() => setView("audit")}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "audit" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "audit" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
           >
             Audit &amp; readiness
           </button>
           <button
             onClick={() => setView("submit")}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "submit" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "submit" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
           >
             Prepare to Submit
           </button>
           {grant.publicWinnerHistoryUrl && (
             <button
               onClick={() => setView("winners")}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "winners" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+              className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "winners" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
             >
               Winner Research
             </button>
           )}
-          <p className="w-full text-[11px] text-muted-foreground">
+        </div>
+        {/* min-h-0 lets this pane shrink inside the max-height modal, so the
+            Generate / Continue footer below it stays on screen and clickable. */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
+          <p className="text-[11px] text-muted-foreground">
             Funder History loads automatically. Then read Grant Requirements, draft, build the
             budget, and write the executive summary last.
           </p>
           {view === "documents" && (
-            <details className="w-full">
+            <details>
               <summary className="cursor-pointer text-xs text-muted-foreground">
                 Add a document the notice did not require
               </summary>
@@ -1217,7 +1221,7 @@ export function ProposalStudio({
                     <button
                       key={t}
                       onClick={() => setType(t)}
-                      className={`px-3 py-2 rounded-lg text-xs font-semibold border ${t === type ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+                      className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${t === type ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
                     >
                       {documentSpecs[t].label}
                       {docs[t] ? " ✓" : ""}
@@ -1226,10 +1230,6 @@ export function ProposalStudio({
               </div>
             </details>
           )}
-        </div>
-        {/* min-h-0 lets this pane shrink inside the max-height modal, so the
-            Generate / Continue footer below it stays on screen and clickable. */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
           {view === "documents" && (
             <StarkInterview
               track={readinessTrackFor(applicant?.lifecycleStage, applicant?.entityType)}
@@ -1447,6 +1447,7 @@ export function ProposalStudio({
               }
               draft={toCleanText(draftText)}
               limit={summaryLimitFromNotice(parsedBOM)}
+              legalBlockedReason={draftGate.open ? "" : draftGateMessage}
               onOpenBudget={() => setView("budget")}
               onOpenDocuments={() => setView("documents")}
               onSummarySaved={onSaved}

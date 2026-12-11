@@ -63,6 +63,24 @@ describe("FinalSummaryPanel", () => {
     expect(screen.queryByRole("button", { name: "Write executive summary" })).toBeNull();
   });
 
+  it("does not write the summary before the legal status is confirmed", () => {
+    render(
+      <FinalSummaryPanel
+        grant={grant}
+        budget={budget}
+        draft="WHO WE ARE\nWe make bread."
+        legalBlockedReason="Answer the legal status question before drafting."
+        onOpenBudget={vi.fn()}
+        onOpenDocuments={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Write executive summary" })).toBeDisabled();
+    expect(
+      screen.getByText("Answer the legal status question before drafting."),
+    ).toBeInTheDocument();
+  });
+
   it("does not write the summary after the stated deadline", () => {
     render(
       <FinalSummaryPanel

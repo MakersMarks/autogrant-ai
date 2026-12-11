@@ -38,6 +38,7 @@ export function FinalSummaryPanel({
   budget,
   draft,
   limit = null,
+  legalBlockedReason = "",
   onOpenBudget,
   onOpenDocuments,
   onSummarySaved,
@@ -46,6 +47,7 @@ export function FinalSummaryPanel({
   budget: FinalSummaryBudget | null;
   draft: string;
   limit?: FinalSummaryLimit | null;
+  legalBlockedReason?: string;
   onOpenBudget: () => void;
   onOpenDocuments: () => void;
   onSummarySaved?: () => void;
@@ -135,11 +137,17 @@ export function FinalSummaryPanel({
         </p>
       )}
 
+      {legalBlockedReason && (
+        <p role="alert" className="text-xs text-amber-700">
+          {legalBlockedReason}
+        </p>
+      )}
+
       {!narrative && (
         <Button
-          disabled={busy || closed}
+          disabled={busy || closed || Boolean(legalBlockedReason)}
           onClick={async () => {
-            if (closed) return;
+            if (closed || legalBlockedReason) return;
             setBusy(true);
             setError("");
             try {

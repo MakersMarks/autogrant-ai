@@ -132,9 +132,16 @@ describe("mission: the business facts decide her eligibility", () => {
     expect(result.eligibilityReasons.join(" ")).not.toMatch(/reports 0 employees/);
   });
 
-  it("scales the profile-adjusted competition signal to the same maximum as fit", () => {
+  it("scales the fit-adjusted signal only when reported competition counts exist", () => {
     const result = scoreGrantOpportunity({
-      opportunity: opportunity(),
+      opportunity: {
+        ...opportunity(),
+        competitionMetrics: {
+          historicalAwards: { value: 30, sourceUrl: "https://example.gov/awards" },
+          historicalApplications: { value: 100, sourceUrl: "https://example.gov/awards" },
+          applicantCount: { value: 700, sourceUrl: "https://example.gov/applicants" },
+        },
+      },
       profile: {
         ...scoringProfile,
         lifecycleStage: "Established business, 3 years",
@@ -147,8 +154,9 @@ describe("mission: the business facts decide her eligibility", () => {
     });
 
     expect(result.fitScore).toBeLessThanOrEqual(MAX_FIT_SCORE);
+    expect(result.lowCompetitionScore).toBe(30);
     expect(result.personalLowCompetitionScore).toBe(
-      Math.round(((result.lowCompetitionScore ?? 0) * result.fitScore) / MAX_FIT_SCORE),
+      Math.round((30 * result.fitScore) / MAX_FIT_SCORE),
     );
   });
 
@@ -268,7 +276,9 @@ describe("mission: Greenville bakery founder seeking $50k", () => {
   it("refuses a repayable program by id at the Copilot tool boundary", async () => {
     // The repayable programmes are not in the directory at all, so the detail
     // lookup refuses them by id instead of offering them as grants.
-    await expect(getSiteGrantDetails("ia-ieda-pocr")).rejects.toThrow(/not in the live or directory/i);
+    await expect(getSiteGrantDetails("ia-ieda-pocr")).rejects.toThrow(
+      /not in the live or directory/i,
+    );
     await expect(getSiteGrantDetails("ia-ieda-demonstration-fund")).rejects.toThrow(
       /not in the live or directory/i,
     );
