@@ -5,7 +5,11 @@ import { trackEvent } from "@/lib/analytics/tracker";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { pageGraph } from "@/lib/seo";
 import { US_STATE_OPTIONS } from "@/lib/intake-choices";
-import { PREVIEW_BUSINESSES } from "@/lib/grants/preview-fit";
+import {
+  OTHER_BUSINESS_KEY,
+  OTHER_BUSINESS_LABEL,
+  PREVIEW_BUSINESSES,
+} from "@/lib/grants/preview-fit";
 
 export function SmartMatchQuiz() {
   const {
@@ -20,7 +24,7 @@ export function SmartMatchQuiz() {
     guest,
     guestMatches = [],
     guestReady,
-    guestSetup = { state: "", businessKey: "" },
+    guestSetup = { state: "", businessKey: "", businessDescription: "" },
     chooseGuestSetup,
     questionCount,
     saving,
@@ -79,7 +83,11 @@ export function SmartMatchQuiz() {
 
   const matchesHref = `/?try=1&business=${encodeURIComponent(
     guestSetup.businessKey,
-  )}&state=${encodeURIComponent(guestSetup.state)}`;
+  )}&state=${encodeURIComponent(guestSetup.state)}${
+    guestSetup.businessKey === OTHER_BUSINESS_KEY && guestSetup.businessDescription.trim()
+      ? `&businessText=${encodeURIComponent(guestSetup.businessDescription.trim())}`
+      : ""
+  }`;
   const setupIncomplete = guest && !guestReady;
 
   return (
@@ -167,12 +175,37 @@ export function SmartMatchQuiz() {
                     {type.label}
                   </option>
                 ))}
+                <option value={OTHER_BUSINESS_KEY}>{OTHER_BUSINESS_LABEL}</option>
               </select>
             </label>
+            {guestSetup.businessKey === OTHER_BUSINESS_KEY && (
+              <label className="block space-y-1 text-xs">
+                <span className="block font-semibold text-slate-200">
+                  Your business, in your own words
+                </span>
+                <input
+                  type="text"
+                  aria-label="Your business, in your own words"
+                  value={guestSetup.businessDescription}
+                  maxLength={80}
+                  onChange={(event) =>
+                    chooseGuestSetup({ businessDescription: event.target.value })
+                  }
+                  placeholder="e.g. mobile dog grooming or HVAC repair"
+                  className="w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-3 text-base text-white"
+                />
+                <span className="block text-[11px] text-slate-500">
+                  We match your words to the closest trade, then use that trade&apos;s rules.
+                </span>
+              </label>
+            )}
             <p className="text-[11px] text-slate-500">
-              {guestSetup.state && guestSetup.businessKey
-                ? "Loading the checked programs that fit…"
-                : "The questions start when you pick both."}
+              {setupIncomplete
+                ? guestSetup.businessKey === OTHER_BUSINESS_KEY &&
+                  guestSetup.businessDescription.trim().length < 2
+                  ? "Type your business to start the questions."
+                  : "The questions start when you pick both."
+                : "Loading the checked programs that fit…"}
             </p>
           </section>
         ) : currentQuestion ? (
@@ -260,7 +293,9 @@ export function SmartMatchQuiz() {
             {guest && (
               <button
                 type="button"
-                onClick={() => chooseGuestSetup({ state: "", businessKey: "" })}
+                onClick={() =>
+                  chooseGuestSetup({ state: "", businessKey: "", businessDescription: "" })
+                }
                 className="w-full text-xs font-semibold text-slate-400 underline underline-offset-4 hover:text-slate-100"
               >
                 Change my state or business type

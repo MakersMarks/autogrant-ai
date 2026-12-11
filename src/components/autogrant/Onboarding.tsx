@@ -34,6 +34,7 @@ import {
   saveQuizNotes,
 } from "@/lib/quiz/storage";
 import type { QuizAnswers } from "@/lib/quiz/types";
+import { loadQuizBusiness } from "@/lib/quiz/business-choice";
 
 export type ProfileInput = {
   project_name?: string;
@@ -149,7 +150,10 @@ export function Onboarding({
     mergeOnboardingDraft(
       {
         ...initial,
-        industry: initial.industry ?? "",
+        // A trade the visitor typed in the quiz fills a blank Industry field, so
+        // the saved profile starts from what they already told us. A saved value
+        // still wins, and the field stays editable.
+        industry: initial.industry?.trim() || loadQuizBusiness()?.description || "",
         lifecycle_stage: initial.lifecycle_stage ?? "",
         location: initial.location ?? "",
         funding_purpose: initial.funding_purpose ?? "",

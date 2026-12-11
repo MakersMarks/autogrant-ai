@@ -49,13 +49,15 @@ import { standardizedDemographicTags } from "@/lib/grants-gov/scoring";
 import { directoryPreviewPrograms } from "@/lib/grants/directory";
 import {
   applyFilters,
-  businessFor,
+  businessFromInput,
   closeLabel,
   eligibilityLine,
   localToday,
+  OTHER_BUSINESS_KEY,
   regionLabel,
   type OwnerType,
 } from "@/lib/grants/preview-fit";
+import { loadQuizBusiness, saveQuizBusiness } from "@/lib/quiz/business-choice";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
 
@@ -320,8 +322,15 @@ export function buildQuestionSequence(
   });
 }
 
-/** The two answers a guest gives before the questions start. */
-export type GuestSetup = { state: string; businessKey: string };
+/**
+ * The two answers a guest gives before the questions start. A visitor who
+ * picks "Other" also types the trade in their own words.
+ */
+export type GuestSetup = {
+  state: string;
+  businessKey: string;
+  businessDescription: string;
+};
 
 /**
  * The guest count: checked non-federal programs in the one local directory that
@@ -340,11 +349,19 @@ function ownerFromTags(tags: readonly string[]): OwnerType {
   return "any";
 }
 
-function filteredGuestMatches(state: string, businessKey: string, tags: readonly string[]) {
+function filteredGuestMatches(
+  state: string,
+  businessKey: string,
+  tags: readonly string[],
+  businessDescription = "",
+) {
   if (!state || !businessKey) throw new Error("Choose a state and a business type first.");
+  if (businessKey === OTHER_BUSINESS_KEY && !businessDescription.trim()) {
+    throw new Error("Type your business in your own words first.");
+  }
   const rows = directoryPreviewPrograms();
   const { matches } = applyFilters(rows, {
-    business: businessFor(businessKey),
+    business: businessFromInput(businessKey, businessDescription),
     state,
     owner: ownerFromTags(tags),
     matchRequired: "any",
@@ -359,8 +376,9 @@ export function guestMatchCount(
   state: string,
   businessKey: string,
   tags: readonly string[] = [],
+  businessDescription = "",
 ): number {
-  return filteredGuestMatches(state, businessKey, tags).length;
+  return filteredGuestMatches(state, businessKey, tags, businessDescription).length;
 }
 
 /** One named program, so a guest can read which ones fit, not only a count. */
@@ -381,10 +399,11 @@ export function guestMatchList(
   state: string,
   businessKey: string,
   tags: readonly string[] = [],
+  businessDescription = "",
   limit = Number.POSITIVE_INFINITY,
 ): GuestMatch[] {
   const today = localToday();
-  return filteredGuestMatches(state, businessKey, tags)
+  return filteredGuestMatches(state, businessKey, tags, businessDescription)
     .slice(0, limit)
     .map((row) => ({
       id: row.id,
@@ -415,7 +434,14 @@ export function useSmartYesNoQuiz() {
   // nothing is written to their profile until they sign in.
   const [guest, setGuest] = useState(false);
   const guestRef = useRef(false);
-  const [guestSetup, setGuestSetup] = useState<GuestSetup>({ state: "", businessKey: "" });
+  // A trade typed in this tab comes back when the quiz reopens, so a returning
+  // visitor does not have to type it again.
+  const [guestSetup, setGuestSetup] = useState<GuestSetup>(() => {
+    const saved = loadQuizBusiness();
+    return saved
+      ? { state: "", businessKey: saved.key, businessDescription: saved.description }
+      : { state: "", businessKey: "", businessDescription: "" };
+  });
   const [profileContext, setProfileContext] = useState({
     state: "",
     location: "",
@@ -526,12 +552,31 @@ export function useSmartYesNoQuiz() {
     };
   }, [loadProfileAndVault]);
 
-  const guestReady = guest && Boolean(guestSetup.state && guestSetup.businessKey);
+  const guestReady =
+    guest &&
+    Boolean(guestSetup.state && guestSetup.businessKey) &&
+    (guestSetup.businessKey !== OTHER_BUSINESS_KEY ||
+      guestSetup.businessDescription.trim().length > 1);
+
+  useEffect(() => {
+    if (!guestSetup.businessKey) return;
+    saveQuizBusiness({
+      key: guestSetup.businessKey,
+      description: guestSetup.businessDescription,
+    });
+  }, [guestSetup.businessKey, guestSetup.businessDescription]);
 
   useEffect(() => {
     if (!guestReady) return;
     try {
-      setMatchCount(guestMatchCount(guestSetup.state, guestSetup.businessKey, tags));
+      setMatchCount(
+        guestMatchCount(
+          guestSetup.state,
+          guestSetup.businessKey,
+          tags,
+          guestSetup.businessDescription,
+        ),
+      );
       setMatchCountError("");
     } catch (error) {
       setMatchCountError(
@@ -542,7 +587,13 @@ export function useSmartYesNoQuiz() {
     }
     // Every identity answer can add or remove set-aside programs, so the count
     // follows the answers and never stays stale.
-  }, [guestReady, guestSetup.state, guestSetup.businessKey, tags]);
+  }, [
+    guestReady,
+    guestSetup.state,
+    guestSetup.businessKey,
+    guestSetup.businessDescription,
+    tags,
+  ]);
 
   const questions = useMemo(
     () => buildQuestionSequence(new Set(tags), new Set(documentKeys), answers),
@@ -628,13 +679,18 @@ export function useSmartYesNoQuiz() {
   }, []);
 
   const guestMatches = useMemo(() => {
-    if (!guest || !guestSetup.state || !guestSetup.businessKey) return [] as GuestMatch[];
+    if (!guest || !guestReady) return [] as GuestMatch[];
     try {
-      return guestMatchList(guestSetup.state, guestSetup.businessKey, tags);
+      return guestMatchList(
+        guestSetup.state,
+        guestSetup.businessKey,
+        tags,
+        guestSetup.businessDescription,
+      );
     } catch {
       return [] as GuestMatch[];
     }
-  }, [guest, guestSetup.state, guestSetup.businessKey, tags]);
+  }, [guest, guestReady, guestSetup, tags]);
 
   const chooseGuestSetup = useCallback((patch: Partial<GuestSetup>) => {
     setGuestSetup((current) => ({ ...current, ...patch }));

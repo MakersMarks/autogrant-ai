@@ -75,12 +75,137 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
     excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bexport\b/iu,
   },
   {
+    key: "cleaning",
+    label: "Cleaning or janitorial",
+    words: ["cleaning", "janitor", "maid", "housekeeping", "pressure wash", "window cleaning"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bagricultur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b/iu,
+  },
+  {
+    key: "professional",
+    label: "Consulting or professional services",
+    words: [
+      "consulting",
+      "consultant",
+      "accounting",
+      "bookkeeping",
+      "law firm",
+      "marketing",
+      "advertising",
+      "design",
+      "architect",
+      "engineer",
+    ],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b/iu,
+  },
+  {
+    key: "healthcare",
+    label: "Clinic, dental or health practice",
+    words: ["clinic", "dental", "dentist", "medical", "health", "therapy", "therapist", "pharmacy", "chiropract"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bconstruction\b/iu,
+  },
+  {
+    key: "fitness",
+    label: "Gym, studio or fitness",
+    words: ["gym", "fitness", "yoga", "pilates", "personal training", "martial arts", "dance studio"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b/iu,
+  },
+  {
+    key: "ecommerce",
+    label: "Online shop or e-commerce",
+    words: ["ecommerce", "e-commerce", "online store", "etsy", "shopify", "dropship", "marketplace"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b/iu,
+  },
+  {
+    key: "creative",
+    label: "Artist, photographer or creative",
+    words: [
+      "artist",
+      "photograph",
+      "creative",
+      "designer",
+      "illustrator",
+      "musician",
+      "maker",
+      "craft",
+      "videograph",
+    ],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b/iu,
+  },
+  {
+    key: "tech",
+    label: "Software or tech company",
+    words: ["software", "saas", "app", "technology", "developer", "it services", "data"],
+    excluded: /\bmarine\b|\bfisher|\bagricultur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b/iu,
+  },
+  {
+    key: "transportation",
+    label: "Trucking, delivery or transport",
+    words: ["trucking", "truck", "delivery", "courier", "freight", "logistics", "transportation", "rideshare", "taxi"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b/iu,
+  },
+  {
+    key: "manufacturing",
+    label: "Manufacturer or maker",
+    words: ["manufactur", "factory", "production", "assembly", "fabrication"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b/iu,
+  },
+  {
+    key: "farm",
+    label: "Farm, ranch or agriculture",
+    words: ["farm", "farmer", "ranch", "agricultur", "livestock", "crop", "dairy", "greenhouse", "vineyard", "orchard"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b/iu,
+  },
+  {
+    key: "realestate",
+    label: "Real estate or property",
+    words: ["real estate", "property management", "landlord", "rental", "realtor", "apartment"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bagricultur|\bfarm(?:er|ing)?\b/iu,
+  },
+  {
+    key: "pets",
+    label: "Pet care or grooming",
+    words: ["pet", "dog", "cat", "grooming", "kennel", "veterinary", "vet clinic", "animal"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b/iu,
+  },
+  {
+    key: "events",
+    label: "Event planning or catering",
+    words: ["event", "wedding", "planner", "catering", "venue", "party", "florist"],
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bconstruction\b/iu,
+  },
+  {
     key: "any",
     label: "Another small business",
     words: ["small business", "business"],
     excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b/iu,
   },
 ];
+
+/** The pick that lets a visitor type a trade the list does not name. */
+export const OTHER_BUSINESS_KEY = "other";
+export const OTHER_BUSINESS_LABEL = "Other — type your business";
+
+/**
+ * The business rules for a pick, or for the visitor's own words.
+ *
+ * A typed trade is matched to the closest named trade, so its real exclusion
+ * rules still apply. A trade no word matches keeps the plain small-business
+ * rule instead of claiming every program fits.
+ */
+export function businessFromInput(key: string, description = ""): PreviewBusiness {
+  const text = description.trim().slice(0, 80);
+  if (key !== OTHER_BUSINESS_KEY) return businessFor(key);
+  if (!text) return businessFor("any");
+  const detected = businessForIndustry(text);
+  if (detected.key !== "any") return { ...detected, key: OTHER_BUSINESS_KEY, label: text };
+  const fallback = businessFor("any");
+  return {
+    key: OTHER_BUSINESS_KEY,
+    label: text,
+    words: text.toLowerCase().split(/\s+/u).filter(Boolean).slice(0, 8),
+    excluded: fallback.excluded,
+  };
+}
 
 export function businessFor(key: string): PreviewBusiness {
   return PREVIEW_BUSINESSES.find((type) => type.key === key) ?? PREVIEW_BUSINESSES[0]!;

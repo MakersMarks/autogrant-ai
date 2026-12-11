@@ -6,6 +6,8 @@ import {
   applicantAllowsForProfit,
   applyFilters,
   businessFor,
+  businessFromInput,
+  OTHER_BUSINESS_KEY,
   checkedLabel,
   classify,
   closeLabel,
@@ -65,6 +67,28 @@ describe("region", () => {
 
   it("treats explicit nationwide wording as nationwide", () => {
     expect(regionFromText("Open to businesses nationwide.").scope).toBe("nationwide");
+  });
+});
+
+describe("business picks", () => {
+  it("keeps every original trade, in its original order", () => {
+    const keys = ["salon", "bakery", "restaurant", "auto", "childcare", "landscaping", "retail", "construction", "any"];
+    for (const key of keys) expect(businessFor(key).key).toBe(key);
+    expect(businessFor("salon").label).toBe("Salon, barber or spa");
+  });
+
+  it("reads a typed trade and keeps that trade's real exclusion rules", () => {
+    const grooming = businessFromInput(OTHER_BUSINESS_KEY, "mobile dog grooming");
+    expect(grooming.label).toBe("mobile dog grooming");
+    expect(grooming.excluded).toBe(businessFor("pets").excluded);
+    expect(tradeFits(row({ title: "Alaska marine education mini-grant" }), grooming)).toBe(false);
+  });
+
+  it("still applies the plain small-business rule to words no trade matches", () => {
+    const odd = businessFromInput(OTHER_BUSINESS_KEY, "balloon sculpture studio");
+    expect(odd.label).toBe("balloon sculpture studio");
+    expect(tradeFits(row({ title: "SBIR matching grant" }), odd)).toBe(false);
+    expect(tradeFits(row({ title: "Small business equipment grant" }), odd)).toBe(true);
   });
 });
 

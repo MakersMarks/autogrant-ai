@@ -18,7 +18,7 @@ import { businessTypeFor } from "../../lib/marketing/try-business";
 import { packTotalText } from "../../lib/prices/price-table";
 import {
   applyFilters,
-  businessFor,
+  businessFromInput,
   checkedLabel,
   closeLabel,
   documentsFor,
@@ -26,6 +26,8 @@ import {
   fundingFormLabel,
   localToday,
   matchLabel,
+  OTHER_BUSINESS_KEY,
+  OTHER_BUSINESS_LABEL,
   PREVIEW_BUSINESSES,
   publishedAwardMaximum,
   regionLabel,
@@ -84,6 +86,12 @@ function pickFromLink(key: "business" | "state", allowed: readonly string[], fal
   return allowed.includes(value) ? value : fallback;
 }
 
+/** The trade typed on the quiz, carried in the link for the "Other" pick. */
+function businessTextFromLink(): string {
+  if (typeof window === "undefined") return "";
+  return (new URLSearchParams(window.location.search).get("businessText") ?? "").slice(0, 80);
+}
+
 export function PublicGrantsPreview({
   onClose,
   onSignIn,
@@ -98,10 +106,11 @@ export function PublicGrantsPreview({
   const [businessKey, setBusinessKey] = useState(() =>
     pickFromLink(
       "business",
-      PREVIEW_BUSINESSES.map((type) => type.key),
+      [...PREVIEW_BUSINESSES.map((type) => type.key), OTHER_BUSINESS_KEY],
       "salon",
     ),
   );
+  const [businessDescription, setBusinessDescription] = useState(businessTextFromLink);
   const [state, setState] = useState(() =>
     pickFromLink("state", US_STATE_OPTIONS.map(([code]) => code), "all"),
   );
@@ -118,8 +127,10 @@ export function PublicGrantsPreview({
   const [packNote, setPackNote] = useState("");
   const loadFederal = useServerFn(getLiveFederalPreview);
   const loadPack = useServerFn(getPublicStarterPack);
-  const business = businessFor(businessKey);
-  const packIndustry = businessTypeFor(businessKey).packIndustry;
+  const business = businessFromInput(businessKey, businessDescription);
+  // "Other" has no saved price pack yet, so it must not fall back to a named one.
+  const packIndustry =
+    businessKey === OTHER_BUSINESS_KEY ? "" : businessTypeFor(businessKey).packIndustry;
   const today = localToday();
 
   useEffect(() => {
@@ -257,8 +268,25 @@ export function PublicGrantsPreview({
                   {type.label}
                 </option>
               ))}
+              <option value={OTHER_BUSINESS_KEY}>{OTHER_BUSINESS_LABEL}</option>
             </select>
           </label>
+          {businessKey === OTHER_BUSINESS_KEY && (
+            <label className="min-w-0 space-y-0.5 text-xs sm:space-y-1">
+              <span className="hidden font-medium text-slate-700 sm:block">
+                Your business, in your own words
+              </span>
+              <input
+                type="text"
+                aria-label="Your business, in your own words"
+                value={businessDescription}
+                maxLength={80}
+                onChange={(event) => setBusinessDescription(event.target.value)}
+                placeholder="e.g. mobile dog grooming or HVAC repair"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              />
+            </label>
+          )}
           <label className="min-w-0 space-y-0.5 text-xs sm:space-y-1">
             <span className="hidden font-medium text-slate-700 sm:block">State</span>
             <select
