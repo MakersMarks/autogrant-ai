@@ -47,11 +47,13 @@ import { FunderHistoryPanel } from "./FunderHistoryPanel";
 import { FunderRubricPanel } from "./FunderRubricPanel";
 import { EligibilityScreenPanel } from "./EligibilityScreenPanel";
 import { ReadinessInterview } from "./ReadinessInterview";
+import { StarkInterview } from "./StarkInterview";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { loadDraftFacts, saveDraftFacts } from "@/lib/drafting/proof-notes";
 import { findBracketPlaceholders } from "@/lib/drafting/submission-checklist";
 import { studioTodos, type StudioTodo } from "@/lib/drafting/studio-todos";
 import { factLine, factQuestionsFromText } from "@/lib/drafting/fact-questions";
+import { readinessTrackFor } from "@/lib/drafting/readiness-interview";
 import { seedApplicationDeadlineOnCreate } from "@/lib/application-plan-store";
 
 type Section = { title: string; body: string };
@@ -1187,6 +1189,16 @@ export function ProposalStudio({
         {/* min-h-0 lets this pane shrink inside the max-height modal, so the
             Generate / Continue footer below it stays on screen and clickable. */}
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
+          {view === "documents" && (
+            <StarkInterview
+              track={readinessTrackFor(applicant?.lifecycleStage, applicant?.entityType)}
+              factsText={proofFacts}
+              criteria={parsedBOM?.rubricCriteria}
+              onSaveFact={saveReadinessFact}
+              onDraft={() => void run()}
+              draftBusy={busy}
+            />
+          )}
           {view === "documents" && (
             <section className="space-y-2 rounded-xl border border-border bg-background p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -2399,12 +2411,19 @@ export function ProposalStudio({
         )}
         {view === "documents" && (
           <div className="border-t border-border px-5 py-4">
-            <ReadinessInterview
-              stage={applicant?.lifecycleStage}
-              entityType={applicant?.entityType}
-              factsText={proofFacts}
-              onSaveFact={saveReadinessFact}
-            />
+            <details>
+              <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
+                Full readiness interview, documents and data sources
+              </summary>
+              <div className="mt-3">
+                <ReadinessInterview
+                  stage={applicant?.lifecycleStage}
+                  entityType={applicant?.entityType}
+                  factsText={proofFacts}
+                  onSaveFact={saveReadinessFact}
+                />
+              </div>
+            </details>
           </div>
         )}
         {view === "documents" && (

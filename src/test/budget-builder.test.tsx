@@ -92,6 +92,34 @@ describe("BudgetBuilder", () => {
     expect(await screen.findByText(/No price found yet/)).toBeInTheDocument();
   });
 
+  it("names several items once and adds a real published price for each", async () => {
+    findEquipmentPriceMock.mockImplementation(async ({ data }: { data: { query: string } }) => ({
+      status: "saved",
+      price: {
+        productName: data.query,
+        storeName: "minervabeauty.com",
+        productUrl: `https://www.minervabeauty.com/product/${data.query.replace(/\s+/gu, "-")}`,
+        priceCents: 46900,
+        priceText: "$469",
+        currency: "USD",
+        variant: "",
+        checkedOn: "2026-12-09",
+        readLabel: "Read Dec 9, 2026",
+        old: false,
+      },
+    }));
+    render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} />);
+
+    fireEvent.change(screen.getByLabelText("Items you need"), {
+      target: { value: "styling chair\nhood dryer" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Find real prices for these items" }));
+
+    expect(await screen.findByText(/Added 2 items with a real store price/)).toBeInTheDocument();
+    expect(findEquipmentPriceMock).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByDisplayValue("469")).toHaveLength(2);
+  });
+
   it("adds the Salon starter pack with one real price per item", async () => {
     getStarterPackMock.mockResolvedValue({
       industry: "salon",
@@ -208,8 +236,7 @@ describe("BudgetBuilder", () => {
 
     fireEvent.change(screen.getByLabelText("Store product links"), {
       target: {
-        value:
-          "https://www.minervabeauty.com/product/chair\nhttps://www.amazon.com/s?k=dryer",
+        value: "https://www.minervabeauty.com/product/chair\nhttps://www.amazon.com/s?k=dryer",
       },
     });
     fireEvent.click(screen.getByRole("button", { name: "Read prices from links" }));

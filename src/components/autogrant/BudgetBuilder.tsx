@@ -2,10 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { readProductPrice, searchProductPages } from "@/lib/ai/ai.functions";
-import {
-  parseProductLinks,
-  type ProductPageReading,
-} from "@/lib/grants/product-page";
+import { parseProductLinks, type ProductPageReading } from "@/lib/grants/product-page";
 import type { ProductSearchResult } from "@/lib/grants/product-search";
 import {
   findEquipmentPrice,
@@ -15,7 +12,11 @@ import {
 } from "@/lib/prices/price.functions";
 import type { VaultDocument } from "@/lib/vault";
 import { IndirectCostHelper } from "./IndirectCostHelper";
-import { unallowableCostFindings, unallowableSummary, type UnallowableFinding } from "@/lib/budget/unallowable";
+import {
+  unallowableCostFindings,
+  unallowableSummary,
+  type UnallowableFinding,
+} from "@/lib/budget/unallowable";
 import {
   buildBudgetJustification,
   calculateBudget,
@@ -168,6 +169,10 @@ export function BudgetBuilder({
   const [findBusy, setFindBusy] = useState(false);
   const [findNote, setFindNote] = useState("");
   const [foundPrice, setFoundPrice] = useState<FoundPrice | null>(null);
+  /** The founder's own wish list: one item per line, each priced from a real page. */
+  const [wantedItems, setWantedItems] = useState("");
+  const [wantedBusy, setWantedBusy] = useState(false);
+  const [wantedNote, setWantedNote] = useState("");
   const [packBusy, setPackBusy] = useState(false);
   const [packNote, setPackNote] = useState("");
   const [packIndustry, setPackIndustry] = useState("salon");
@@ -201,9 +206,7 @@ export function BudgetBuilder({
         `Read ${reading.prices.length} price${reading.prices.length === 1 ? "" : "s"} from ${reading.store}. Pick the one you will use.`,
       );
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "That product page could not be read.",
-      );
+      toast.error(error instanceof Error ? error.message : "That product page could not be read.");
     } finally {
       setPriceBusy(null);
     }
@@ -250,9 +253,7 @@ export function BudgetBuilder({
       else if (!result.results.length)
         setSearchNote("No store page came back. Try a shorter item name, or paste a link.");
     } catch (error) {
-      setSearchNote(
-        error instanceof Error ? error.message : "The store search could not run.",
-      );
+      setSearchNote(error instanceof Error ? error.message : "The store search could not run.");
     } finally {
       setSearchBusy(false);
     }
@@ -262,10 +263,7 @@ export function BudgetBuilder({
     setReadingUrl(url);
     try {
       const reading = await readPrice({ data: { url } });
-      setLinkResults((items) => [
-        ...items.filter((item) => item.url !== url),
-        { url, reading },
-      ]);
+      setLinkResults((items) => [...items.filter((item) => item.url !== url), { url, reading }]);
     } catch (error) {
       setLinkResults((items) => [
         ...items.filter((item) => item.url !== url),
@@ -279,7 +277,7 @@ export function BudgetBuilder({
     }
   };
   /** Add a shared-price row as a budget line. Freight, tax and purpose stay blank. */
-  const addFoundLine = (price: FoundPrice, quantity = 1) => {
+  const addFoundLine = (price: FoundPrice, quantity = 1, notify = true) => {
     const line: EquipmentDraft = {
       ...newEquipment(),
       vendor: price.storeName,
@@ -290,7 +288,7 @@ export function BudgetBuilder({
     };
     setEquipment((items) => [...items, line]);
     setFoundPrice(null);
-    toast.success(`Added ${price.productName.slice(0, 40)} at ${price.priceText}.`);
+    if (notify) toast.success(`Added ${price.productName.slice(0, 40)} at ${price.priceText}.`);
   };
 
   const findPriceNow = async () => {
@@ -319,9 +317,7 @@ export function BudgetBuilder({
           `The free search budget is used (${result.used} of ${result.cap} this month). Paste a store link, or read a saved price.`,
         );
       } else if (result.status === "not_found") {
-        setFindNote(
-          "No price found yet. Tell us the exact model, or paste the store link below.",
-        );
+        setFindNote("No price found yet. Tell us the exact model, or paste the store link below.");
       } else {
         setFindNote("The search did not answer. Paste the store link below.");
       }
@@ -331,6 +327,65 @@ export function BudgetBuilder({
       );
     } finally {
       setFindBusy(false);
+    }
+  };
+
+  /**
+   * Name several items once. Each line goes through the same shared price table
+   * as a single search: a real store page, a real price, and the read date. It
+   * never produces an estimate or a market guess.
+   */
+  const findWantedItems = async () => {
+    const items = [
+      ...new Set(
+        wantedItems
+          .split(/\r?\n|,/u)
+          .map((item) => item.replace(/\s+/gu, " ").trim())
+          .filter((item) => item.length >= 3),
+      ),
+    ].slice(0, 5);
+    if (!items.length) {
+      toast.error("Name at least one item, one per line.");
+      return;
+    }
+    setWantedBusy(true);
+    setWantedNote("");
+    const found: string[] = [];
+    const missing: string[] = [];
+    let blocker = "";
+    for (const item of items) {
+      try {
+        const result = await findSavedPrice({ data: { query: item, industry: packIndustry } });
+        if (result.status === "saved" || result.status === "found") {
+          addFoundLine(result.price, 1, false);
+          found.push(item);
+        } else {
+          missing.push(item);
+          if (result.status === "no_key")
+            blocker =
+              "No search key is set. Paste a store link for each item, or ask the owner to add BRAVE_SEARCH_API_KEY.";
+          else if (result.status === "budget")
+            blocker = `The free search budget is used (${result.used} of ${result.cap} this month). Paste a store link for the items still missing.`;
+          else if (result.status === "key_refused")
+            blocker = "The search key was refused. Paste a store link for each item.";
+        }
+      } catch {
+        missing.push(item);
+      }
+    }
+    setWantedBusy(false);
+    if (found.length) {
+      toast.success(
+        `Added ${found.length} item${found.length === 1 ? "" : "s"} with a real store price and basis.`,
+      );
+      setWantedNote(
+        `Added ${found.length} item${found.length === 1 ? "" : "s"} with a real store price and basis.${missing.length ? ` No price found for: ${missing.join(", ")}. Paste a store link for each.` : " Add freight, tax, purpose and milestone to each line."}`,
+      );
+    } else {
+      setWantedNote(
+        blocker ||
+          `No real price found for: ${missing.join(", ")}. Paste a store link for each item, and AutoGrant will read the price from the page.`,
+      );
     }
   };
 
@@ -385,17 +440,16 @@ export function BudgetBuilder({
     };
     setEquipment((items) => {
       // An untouched starter row is replaced by the first real item.
-      const kept = items.filter(
-        (item) =>
-          [
-            item.vendor,
-            item.quantity,
-            item.unitCost,
-            item.freight,
-            item.tax,
-            item.purpose,
-            item.milestone,
-          ].some((value) => value.trim()),
+      const kept = items.filter((item) =>
+        [
+          item.vendor,
+          item.quantity,
+          item.unitCost,
+          item.freight,
+          item.tax,
+          item.purpose,
+          item.milestone,
+        ].some((value) => value.trim()),
       );
       return [...kept, line];
     });
@@ -405,7 +459,7 @@ export function BudgetBuilder({
     );
   };
   /** Use a price the page printed, and keep the store, link and read date as the basis. */
-  const usePrice = (index: number, price: string) => {
+  const applyPrice = (index: number, price: string) => {
     const reading = priceResults[index];
     if (!reading) return;
     const readOn = new Date().toLocaleDateString("en-US", {
@@ -592,10 +646,38 @@ export function BudgetBuilder({
               </button>
             </div>
             <div className="rounded-lg border border-emerald-700/60 bg-slate-900/60 p-3 space-y-2">
+              <p className="text-sm font-semibold">Name what you need. We find the real prices.</p>
+              <p className="text-xs text-slate-300">
+                Put one item per line. AutoGrant finds a store page, reads the published price, and
+                adds the line with the link and the read date. It never guesses a market price.
+              </p>
+              <textarea
+                aria-label="Items you need"
+                rows={3}
+                maxLength={600}
+                value={wantedItems}
+                onChange={(event) => setWantedItems(event.target.value)}
+                placeholder={"commercial shampoo bowl\n2 hood dryers\nbooking POS system"}
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-xs"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={wantedBusy || wantedItems.trim().length < 3}
+                  onClick={() => void findWantedItems()}
+                  className="rounded-lg border border-emerald-600 px-3 py-2 text-xs font-semibold text-emerald-100 disabled:opacity-40"
+                >
+                  {wantedBusy ? "Finding real prices…" : "Find real prices for these items"}
+                </button>
+              </div>
+              {wantedNote && <p className="text-xs text-amber-300">{wantedNote}</p>}
+            </div>
+
+            <div className="rounded-lg border border-emerald-700/60 bg-slate-900/60 p-3 space-y-2">
               <p className="text-sm font-semibold">Find a real price (saved for every user)</p>
               <p className="text-xs text-slate-300">
-                AutoGrant looks for the store page, reads the price the page publishes, and saves
-                it with the link and the date. The same product is not searched twice. If it cannot
+                AutoGrant looks for the store page, reads the price the page publishes, and saves it
+                with the link and the date. The same product is not searched twice. If it cannot
                 find a price, it says so and asks for the model or a store link.
               </p>
               <div className="flex flex-wrap items-end gap-2">
@@ -732,7 +814,9 @@ export function BudgetBuilder({
                 maxLength={4000}
                 value={storeLinks}
                 onChange={(event) => setStoreLinks(event.target.value)}
-                placeholder={"https://www.minervabeauty.com/product/…\nhttps://www.sallybeauty.com/…"}
+                placeholder={
+                  "https://www.minervabeauty.com/product/…\nhttps://www.sallybeauty.com/…"
+                }
                 className="w-full rounded-lg border border-border bg-card px-3 py-2 text-xs"
               />
               <div className="flex justify-end">
@@ -784,56 +868,56 @@ export function BudgetBuilder({
             {equipment.map((item, index) => (
               <div key={index} className="border-t border-slate-600 pt-3 space-y-2">
                 <div className="grid gap-3 md:grid-cols-4 items-end">
-                <TextField
-                  label="Vendor"
-                  value={item.vendor}
-                  onChange={(vendor) => updateEquipment(index, { vendor })}
-                />
-                <NumberField
-                  label="Quantity"
-                  value={item.quantity}
-                  onChange={(quantity) => updateEquipment(index, { quantity })}
-                />
-                <NumberField
-                  label="Unit cost ($)"
-                  value={item.unitCost}
-                  onChange={(unitCost) => updateEquipment(index, { unitCost })}
-                />
-                <NumberField
-                  label="Freight ($)"
-                  value={item.freight}
-                  onChange={(freight) => updateEquipment(index, { freight })}
-                />
-                <NumberField
-                  label="Tax ($)"
-                  value={item.tax}
-                  onChange={(tax) => updateEquipment(index, { tax })}
-                />
-                <TextField
-                  label="What will this cost support?"
-                  value={item.purpose}
-                  onChange={(purpose) => updateEquipment(index, { purpose })}
-                />
-                <TextField
-                  label="Goal or milestone"
-                  value={item.milestone}
-                  onChange={(milestone) => updateEquipment(index, { milestone })}
-                />
-                <button
-                  type="button"
-                  onClick={() => onAskMissingDetails?.(`equipment item ${index + 1}`)}
-                  className="py-2 text-xs text-primary underline"
-                >
-                  Ask Copilot about this line
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Remove equipment item ${index + 1}`}
-                  onClick={() => setEquipment((items) => items.filter((_, row) => row !== index))}
-                  className="py-2 text-xs text-muted-foreground"
-                >
-                  Remove
-                </button>
+                  <TextField
+                    label="Vendor"
+                    value={item.vendor}
+                    onChange={(vendor) => updateEquipment(index, { vendor })}
+                  />
+                  <NumberField
+                    label="Quantity"
+                    value={item.quantity}
+                    onChange={(quantity) => updateEquipment(index, { quantity })}
+                  />
+                  <NumberField
+                    label="Unit cost ($)"
+                    value={item.unitCost}
+                    onChange={(unitCost) => updateEquipment(index, { unitCost })}
+                  />
+                  <NumberField
+                    label="Freight ($)"
+                    value={item.freight}
+                    onChange={(freight) => updateEquipment(index, { freight })}
+                  />
+                  <NumberField
+                    label="Tax ($)"
+                    value={item.tax}
+                    onChange={(tax) => updateEquipment(index, { tax })}
+                  />
+                  <TextField
+                    label="What will this cost support?"
+                    value={item.purpose}
+                    onChange={(purpose) => updateEquipment(index, { purpose })}
+                  />
+                  <TextField
+                    label="Goal or milestone"
+                    value={item.milestone}
+                    onChange={(milestone) => updateEquipment(index, { milestone })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onAskMissingDetails?.(`equipment item ${index + 1}`)}
+                    className="py-2 text-xs text-primary underline"
+                  >
+                    Ask Copilot about this line
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove equipment item ${index + 1}`}
+                    onClick={() => setEquipment((items) => items.filter((_, row) => row !== index))}
+                    className="py-2 text-xs text-muted-foreground"
+                  >
+                    Remove
+                  </button>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
                   <label className="min-w-[16rem] flex-1 space-y-1 text-xs">
@@ -873,7 +957,7 @@ export function BudgetBuilder({
                         <button
                           key={price}
                           type="button"
-                          onClick={() => usePrice(index, price)}
+                          onClick={() => applyPrice(index, price)}
                           className="rounded border border-emerald-700 px-2 py-1 text-[11px] text-emerald-200"
                         >
                           {price}
@@ -988,9 +1072,7 @@ export function BudgetBuilder({
             ))}
           </div>
           <IndirectCostHelper
-            onUse={(amount) =>
-              setFederalCosts((costs) => ({ ...costs, "Indirect costs": amount }))
-            }
+            onUse={(amount) => setFederalCosts((costs) => ({ ...costs, "Indirect costs": amount }))}
           />
         </section>
       )}
@@ -1010,19 +1092,26 @@ export function BudgetBuilder({
             }))
             .filter((line) => line.label),
           ...institutional
-            .map((line) => ({ label: `${line.category} ${line.basis}`.trim(), amount: Number(line.amount) || 0 }))
+            .map((line) => ({
+              label: `${line.category} ${line.basis}`.trim(),
+              amount: Number(line.amount) || 0,
+            }))
             .filter((line) => line.label),
         ];
         const findings = unallowableCostFindings(lines);
         if (!findings.length) return null;
         return (
-          <section role="alert" className="bg-amber-950 border border-amber-600 rounded-xl p-4 space-y-2 text-amber-100">
+          <section
+            role="alert"
+            className="bg-amber-950 border border-amber-600 rounded-xl p-4 space-y-2 text-amber-100"
+          >
             <h5 className="font-semibold text-sm">Costs to check before you submit</h5>
             <p className="text-xs">{unallowableSummary(findings)}</p>
             <ul className="space-y-1">
               {findings.map((finding: UnallowableFinding) => (
                 <li key={`${finding.rule}:${finding.label}`} className="text-xs">
-                  <span className="font-semibold">{finding.rule}:</span> {finding.label} — {finding.detail}
+                  <span className="font-semibold">{finding.rule}:</span> {finding.label} —{" "}
+                  {finding.detail}
                 </li>
               ))}
             </ul>
