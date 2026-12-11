@@ -10,11 +10,12 @@ const grant = (title: string, summary = "", keywords: string[] = []) => ({
 });
 
 describe("public business picker", () => {
-  it("offers the salon pack first and marks the types with no pack", () => {
+  it("gives every type its own pack and never borrows the salon pack", () => {
     expect(TRY_BUSINESSES[0]?.key).toBe("salon");
     expect(TRY_BUSINESSES[0]?.packIndustry).toBe("salon");
-    expect(businessTypeFor("bakery").packIndustry).toBe("");
-    expect(businessTypeFor("nope").key).toBe("salon");
+    expect(businessTypeFor("bakery").packIndustry).toBe("bakery");
+    expect(businessTypeFor("pets").packIndustry).toBe("pets");
+    expect(businessTypeFor("nope").key).toBe("any");
   });
 
   it("narrows the real list to a business type when enough programs match", () => {

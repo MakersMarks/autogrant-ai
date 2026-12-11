@@ -123,6 +123,7 @@ describe("BudgetBuilder", () => {
   it("adds the Salon starter pack with one real price per item", async () => {
     getStarterPackMock.mockResolvedValue({
       industry: "salon",
+      packLabel: "Salon",
       items: [
         {
           label: "Styling chair",

@@ -1,69 +1,28 @@
+import { PREVIEW_BUSINESSES } from "@/lib/grants/preview-fit";
+import { starterPackFor } from "@/lib/prices/starter-packs";
+
 /**
  * The business types a visitor can pick without an account.
  *
- * Each type carries the words used to narrow the real grant list and the
- * industry key of its price pack, when one exists. A type with no pack yet
- * shows no pack and points to the studio's item lookup; nothing is invented.
+ * Each type carries the words used to narrow the real grant list and the key of
+ * its own starter pack. Built from `PREVIEW_BUSINESSES` so the two lists can
+ * never drift apart. An unknown pick gets the general small-business pack,
+ * never another trade's pack.
  */
 export type TryBusiness = {
   key: string;
   label: string;
   words: string[];
-  /** The `industry` value in starter_pack_items, or "" when no pack exists. */
+  /** The starter pack key for this trade. */
   packIndustry: string;
 };
 
-export const TRY_BUSINESSES: TryBusiness[] = [
-  {
-    key: "salon",
-    label: "Salon, barber or spa",
-    words: ["salon", "beauty", "barber", "cosmetolog", "stylist", "spa"],
-    packIndustry: "salon",
-  },
-  {
-    key: "bakery",
-    label: "Bakery or cafe",
-    words: ["bakery", "baker", "cafe", "coffee", "pastry", "food"],
-    packIndustry: "",
-  },
-  {
-    key: "restaurant",
-    label: "Restaurant or food truck",
-    words: ["restaurant", "food truck", "catering", "kitchen", "food service"],
-    packIndustry: "",
-  },
-  {
-    key: "auto",
-    label: "Auto repair or detailing",
-    words: ["auto", "automotive", "repair shop", "mechanic", "car wash", "detailing"],
-    packIndustry: "",
-  },
-  {
-    key: "childcare",
-    label: "Daycare or preschool",
-    words: ["child care", "childcare", "daycare", "preschool", "early childhood"],
-    packIndustry: "",
-  },
-  {
-    key: "landscaping",
-    label: "Landscaping or lawn care",
-    words: ["landscap", "lawn", "garden", "nursery", "tree service"],
-    packIndustry: "",
-  },
-  {
-    key: "retail",
-    label: "Retail shop",
-    words: ["retail", "storefront", "shop", "boutique", "merchant"],
-    packIndustry: "",
-  },
-  {
-    key: "construction",
-    label: "Construction or trades",
-    words: ["construction", "contractor", "trades", "plumbing", "electrical", "hvac"],
-    packIndustry: "",
-  },
-  { key: "any", label: "Another small business", words: [], packIndustry: "" },
-];
+export const TRY_BUSINESSES: TryBusiness[] = PREVIEW_BUSINESSES.map((type) => ({
+  key: type.key,
+  label: type.label,
+  words: type.words,
+  packIndustry: starterPackFor(type.key).key,
+}));
 
 export type BusinessMatchable = {
   title: string;
@@ -94,5 +53,7 @@ export function pickGrantsForBusiness<T extends BusinessMatchable>(
 }
 
 export function businessTypeFor(key: string): TryBusiness {
-  return TRY_BUSINESSES.find((type) => type.key === key) ?? TRY_BUSINESSES[0]!;
+  const found = TRY_BUSINESSES.find((type) => type.key === key.trim().toLowerCase());
+  if (found) return found;
+  return TRY_BUSINESSES.find((type) => type.key === "any")!;
 }

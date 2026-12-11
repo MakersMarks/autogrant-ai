@@ -8,7 +8,7 @@ import { US_STATE_OPTIONS } from "@/lib/intake-choices";
 import {
   OTHER_BUSINESS_KEY,
   OTHER_BUSINESS_LABEL,
-  PREVIEW_BUSINESSES,
+  sortedBusinessOptions,
 } from "@/lib/grants/preview-fit";
 
 export function SmartMatchQuiz() {
@@ -65,8 +65,7 @@ export function SmartMatchQuiz() {
           data={pageGraph({
             path: "/discover-profile",
             title: "Grant Match Quiz for Small Businesses",
-            description:
-              "Answer a few questions about your business and see grants that fit.",
+            description: "Answer a few questions about your business and see grants that fit.",
           })}
         />
         <div className="mx-auto max-w-xl space-y-4">
@@ -141,8 +140,8 @@ export function SmartMatchQuiz() {
                 Start here: two questions
               </h2>
               <p className="mt-1 text-sm leading-6 text-slate-300">
-                Pick your state and the kind of business you run. We count the checked programs
-                that fit you, then you can answer more questions.
+                Pick your state and the kind of business you run. We count the checked programs that
+                fit you, then you can answer more questions.
               </p>
             </div>
             <label className="block space-y-1 text-xs">
@@ -170,7 +169,7 @@ export function SmartMatchQuiz() {
                 className="w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-3 text-base text-white"
               >
                 <option value="">Choose a business type</option>
-                {PREVIEW_BUSINESSES.map((type) => (
+                {sortedBusinessOptions().map((type) => (
                   <option key={type.key} value={type.key}>
                     {type.label}
                   </option>

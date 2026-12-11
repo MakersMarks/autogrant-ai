@@ -78,7 +78,8 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
     key: "cleaning",
     label: "Cleaning or janitorial",
     words: ["cleaning", "janitor", "maid", "housekeeping", "pressure wash", "window cleaning"],
-    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bagricultur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b/iu,
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bagricultur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b/iu,
   },
   {
     key: "professional",
@@ -100,19 +101,46 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
   {
     key: "healthcare",
     label: "Clinic, dental or health practice",
-    words: ["clinic", "dental", "dentist", "medical", "health", "therapy", "therapist", "pharmacy", "chiropract"],
-    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bconstruction\b/iu,
+    words: [
+      "clinic",
+      "dental",
+      "dentist",
+      "medical",
+      "health",
+      "therapy",
+      "therapist",
+      "pharmacy",
+      "chiropract",
+    ],
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bconstruction\b/iu,
   },
   {
     key: "fitness",
     label: "Gym, studio or fitness",
-    words: ["gym", "fitness", "yoga", "pilates", "personal training", "martial arts", "dance studio"],
+    words: [
+      "gym",
+      "fitness",
+      "yoga",
+      "pilates",
+      "personal training",
+      "martial arts",
+      "dance studio",
+    ],
     excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b/iu,
   },
   {
     key: "ecommerce",
     label: "Online shop or e-commerce",
-    words: ["ecommerce", "e-commerce", "online store", "etsy", "shopify", "dropship", "marketplace"],
+    words: [
+      "ecommerce",
+      "e-commerce",
+      "online store",
+      "etsy",
+      "shopify",
+      "dropship",
+      "marketplace",
+    ],
     excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b/iu,
   },
   {
@@ -140,7 +168,17 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
   {
     key: "transportation",
     label: "Trucking, delivery or transport",
-    words: ["trucking", "truck", "delivery", "courier", "freight", "logistics", "transportation", "rideshare", "taxi"],
+    words: [
+      "trucking",
+      "truck",
+      "delivery",
+      "courier",
+      "freight",
+      "logistics",
+      "transportation",
+      "rideshare",
+      "taxi",
+    ],
     excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b/iu,
   },
   {
@@ -152,14 +190,26 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
   {
     key: "farm",
     label: "Farm, ranch or agriculture",
-    words: ["farm", "farmer", "ranch", "agricultur", "livestock", "crop", "dairy", "greenhouse", "vineyard", "orchard"],
+    words: [
+      "farm",
+      "farmer",
+      "ranch",
+      "agricultur",
+      "livestock",
+      "crop",
+      "dairy",
+      "greenhouse",
+      "vineyard",
+      "orchard",
+    ],
     excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b/iu,
   },
   {
     key: "realestate",
     label: "Real estate or property",
     words: ["real estate", "property management", "landlord", "rental", "realtor", "apartment"],
-    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bagricultur|\bfarm(?:er|ing)?\b/iu,
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bagricultur|\bfarm(?:er|ing)?\b/iu,
   },
   {
     key: "pets",
@@ -171,7 +221,8 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
     key: "events",
     label: "Event planning or catering",
     words: ["event", "wedding", "planner", "catering", "venue", "party", "florist"],
-    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bconstruction\b/iu,
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bconstruction\b/iu,
   },
   {
     key: "any",
@@ -208,7 +259,24 @@ export function businessFromInput(key: string, description = ""): PreviewBusines
 }
 
 export function businessFor(key: string): PreviewBusiness {
-  return PREVIEW_BUSINESSES.find((type) => type.key === key) ?? PREVIEW_BUSINESSES[0]!;
+  const found = PREVIEW_BUSINESSES.find((type) => type.key === key.trim().toLowerCase());
+  if (found) return found;
+  // An unknown pick is the plain small-business rule, never another trade's
+  // rules or another trade's pack.
+  return PREVIEW_BUSINESSES.find((type) => type.key === "any")!;
+}
+
+/**
+ * The picks in the order a person reads them: named trades A to Z, then the
+ * general pick. The stored order above is the history of the list, not the
+ * order a visitor should have to scan.
+ */
+export function sortedBusinessOptions(): PreviewBusiness[] {
+  return [...PREVIEW_BUSINESSES].sort((a, b) => {
+    if (a.key === "any") return 1;
+    if (b.key === "any") return -1;
+    return a.label.localeCompare(b.label, "en");
+  });
 }
 
 /** The trade a profile's own industry words describe, for the same two tests. */

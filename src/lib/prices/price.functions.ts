@@ -1,7 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { productLinksFromHtml, readProductPage, type ProductPageReading } from "@/lib/grants/product-page";
+import {
+  productLinksFromHtml,
+  readProductPage,
+  type ProductPageReading,
+} from "@/lib/grants/product-page";
 import { productResultsFromBrave } from "@/lib/grants/product-search";
 import {
   bestSavedMatch,
@@ -15,6 +19,7 @@ import {
   readLabel,
   type SavedPriceRow,
 } from "./price-table";
+import { resolveStarterPack, STARTER_PACKS } from "./starter-packs";
 
 /**
  * One shared price table, written by whoever finds the price first.
@@ -95,12 +100,7 @@ function pagePublishesOneProduct(page: ProductPageReading): boolean {
   return page.prices.length <= 3 || page.productSchema;
 }
 
-async function logSearch(
-  client: Db,
-  query: string,
-  month: string,
-  found: boolean,
-): Promise<void> {
+async function logSearch(client: Db, query: string, month: string, found: boolean): Promise<void> {
   await client.from("price_searches").insert({ query: query.slice(0, 200), month, found });
 }
 
@@ -250,51 +250,66 @@ export type PackItem = {
 };
 
 /**
- * A starter pack is rows in `starter_pack_items`. Adding a food truck or a
- * landscaping pack is an insert in that table, not a code change.
+ * A starter pack is a list of items for one trade. The list comes from
+ * `starter_pack_items` when that trade has rows there, and from the code pack
+ * (src/lib/prices/starter-packs.ts) otherwise, so every trade has its own
+ * pack. Prices are always real saved rows.
  */
 export const getStarterPack = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => packSchema.parse(input))
   .handler(async ({ data, context }) => {
     const client = database(context.supabase);
+    const { pack } = resolveStarterPack({ industry: data.industry });
     const { data: items, error } = await client
       .from("starter_pack_items")
       .select("*")
-      .eq("industry", data.industry)
+      .eq("industry", pack.key)
       .order("sort_order", { ascending: true });
     if (error) throw new Error("The starter pack could not be read just now.");
-    if (!items?.length) return { industry: data.industry, items: [] as PackItem[] };
 
-    const keys = (items as Array<{ item_key: string }>).map((item) => item.item_key);
+    const lines = (items ?? []).length
+      ? (items as Array<Record<string, unknown>>).map((item) => ({
+          key: String(item["item_key"]),
+          label: String(item["label"]),
+          quantity: Number(item["quantity"] ?? 1) || 1,
+        }))
+      : pack.lines;
+    if (!lines.length) {
+      return { industry: pack.key, packLabel: pack.label, items: [] as PackItem[] };
+    }
+
+    const keys = lines.map((line) => line.key);
     const { data: prices } = await client
       .from("product_prices")
       .select("*")
-      .in("product_key", keys)
-      .eq("industry", data.industry);
+      .in("product_key", keys);
 
     const byKey = new Map<string, Row>();
-    for (const row of (prices ?? []) as Row[]) byKey.set(row.product_key, row);
+    for (const row of (prices ?? []) as Row[]) {
+      if (!byKey.has(row.product_key)) byKey.set(row.product_key, row);
+    }
 
-    const packed: PackItem[] = (items as Array<Record<string, unknown>>).map((item) => {
-      const row = byKey.get(String(item["item_key"]));
+    const packed: PackItem[] = lines.map((line) => {
+      const row = byKey.get(line.key);
       return {
-        label: String(item["label"]),
-        quantity: Number(item["quantity"] ?? 1) || 1,
+        label: line.label,
+        quantity: line.quantity,
         price: row ? toFoundPrice(row) : null,
       };
     });
-    return { industry: data.industry, items: packed };
+    return { industry: pack.key, packLabel: pack.label, items: packed };
   });
 
-/** The packs that exist, so a new industry needs a row, not a code change. */
+/** Every pack that exists, for the Budget tab's picker. */
 export const getStarterPackIndustries = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const client = database(context.supabase);
     const { data } = await client.from("starter_pack_items").select("industry");
-    const industries = [...new Set(((data ?? []) as Array<{ industry: string }>).map((row) => row.industry))];
-    return { industries: industries.length ? industries.sort() : ["salon"] };
+    const stored = ((data ?? []) as Array<{ industry: string }>).map((row) => row.industry);
+    const keys = [...new Set([...STARTER_PACKS.map((pack) => pack.key), ...stored])].sort();
+    return { industries: keys.length ? keys : ["salon"] };
   });
 
 /** How many searches this month's budget has used. */

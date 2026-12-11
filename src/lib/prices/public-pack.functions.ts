@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { isOldPrice, priceText, readLabel } from "./price-table";
+import { resolveStarterPack } from "./starter-packs";
 
 /**
  * The starter pack for a visitor who has no account.
@@ -8,8 +9,9 @@ import { isOldPrice, priceText, readLabel } from "./price-table";
  * A founder needs to see that a real price is real before making an account,
  * so this reads the same `starter_pack_items` and `product_prices` rows the
  * signed-in Budget tab uses, through the server-only client. It returns only
- * shop facts: no user, profile or draft data. When the read fails it returns
- * an empty pack with a plain reason, never an estimated number.
+ * shop facts: no user, profile or draft data. A trade with no table rows uses
+ * its code pack (src/lib/prices/starter-packs.ts), so every trade has its own
+ * item list. A line with no saved price says so; nothing is estimated.
  */
 export type PublicPackPrice = {
   productName: string;
@@ -30,6 +32,17 @@ export type PublicPackItem = {
   price: PublicPackPrice | null;
 };
 
+export type PublicStarterPack = {
+  industry: string;
+  packLabel: string;
+  /** True when a named trade's pack was used. */
+  matched: boolean;
+  items: PublicPackItem[];
+  /** Lines that carry a saved store price. */
+  priced: number;
+  reason: string;
+};
+
 type Row = {
   product_key: string;
   product_name: string;
@@ -42,13 +55,23 @@ type Row = {
 };
 
 const schema = z.object({
-  industry: z.string().trim().min(2).max(40).default("salon"),
+  business: z.string().trim().max(40).optional(),
+  words: z.string().trim().max(80).optional(),
+  industry: z.string().trim().max(40).optional(),
 });
 
 export const getPublicStarterPack = createServerFn({ method: "POST" })
   .inputValidator((input) => schema.parse(input ?? {}))
-  .handler(async ({ data }) => {
-    const empty = { industry: data.industry, items: [] as PublicPackItem[], reason: "" };
+  .handler(async ({ data }): Promise<PublicStarterPack> => {
+    const { pack, matched } = resolveStarterPack(data);
+    const empty: PublicStarterPack = {
+      industry: pack.key,
+      packLabel: pack.label,
+      matched,
+      items: [],
+      priced: 0,
+      reason: "",
+    };
     let client: { from: (table: string) => any };
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -57,28 +80,40 @@ export const getPublicStarterPack = createServerFn({ method: "POST" })
       return { ...empty, reason: "The price table is not reachable just now." };
     }
 
-    const { data: items, error } = await client
+    // A hand-checked row in starter_pack_items wins over the code pack.
+    const { data: stored, error } = await client
       .from("starter_pack_items")
       .select("*")
-      .eq("industry", data.industry)
+      .eq("industry", pack.key)
       .order("sort_order", { ascending: true });
     if (error) return { ...empty, reason: "The price table could not be read just now." };
-    if (!items?.length) return empty;
 
-    const keys = (items as Array<{ item_key: string }>).map((item) => item.item_key);
+    const lines = (stored ?? []).length
+      ? (stored as Array<Record<string, unknown>>).map((item) => ({
+          key: String(item["item_key"]),
+          label: String(item["label"]),
+          quantity: Number(item["quantity"] ?? 1) || 1,
+        }))
+      : pack.lines;
+    if (!lines.length) return empty;
+
+    const keys = lines.map((line) => line.key);
+    // The same product key is the same product, so a price read for another
+    // trade's pack still prices this line.
     const { data: prices } = await client
       .from("product_prices")
       .select("*")
-      .in("product_key", keys)
-      .eq("industry", data.industry);
+      .in("product_key", keys);
     const byKey = new Map<string, Row>();
-    for (const row of (prices ?? []) as Row[]) byKey.set(row.product_key, row);
+    for (const row of (prices ?? []) as Row[]) {
+      if (!byKey.has(row.product_key)) byKey.set(row.product_key, row);
+    }
 
-    const packed: PublicPackItem[] = (items as Array<Record<string, unknown>>).map((item) => {
-      const row = byKey.get(String(item["item_key"]));
+    const packed: PublicPackItem[] = lines.map((line) => {
+      const row = byKey.get(line.key);
       return {
-        label: String(item["label"]),
-        quantity: Number(item["quantity"] ?? 1) || 1,
+        label: line.label,
+        quantity: line.quantity,
         price: row
           ? {
               productName: row.product_name,
@@ -95,5 +130,12 @@ export const getPublicStarterPack = createServerFn({ method: "POST" })
           : null,
       };
     });
-    return { industry: data.industry, items: packed, reason: "" };
+    return {
+      industry: pack.key,
+      packLabel: pack.label,
+      matched,
+      items: packed,
+      priced: packed.filter((item) => item.price).length,
+      reason: "",
+    };
   });

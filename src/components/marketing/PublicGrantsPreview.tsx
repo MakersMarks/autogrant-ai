@@ -14,7 +14,7 @@ import {
 import { getLiveFederalPreview } from "../../lib/grants-gov/public-federal";
 import { getPublicStarterPack, type PublicPackItem } from "../../lib/prices/public-pack.functions";
 import { US_STATE_OPTIONS } from "../../lib/intake-choices";
-import { businessTypeFor } from "../../lib/marketing/try-business";
+
 import { packTotalText } from "../../lib/prices/price-table";
 import {
   applyFilters,
@@ -29,6 +29,7 @@ import {
   OTHER_BUSINESS_KEY,
   OTHER_BUSINESS_LABEL,
   PREVIEW_BUSINESSES,
+  sortedBusinessOptions,
   publishedAwardMaximum,
   regionLabel,
   restrictionLine,
@@ -112,7 +113,11 @@ export function PublicGrantsPreview({
   );
   const [businessDescription, setBusinessDescription] = useState(businessTextFromLink);
   const [state, setState] = useState(() =>
-    pickFromLink("state", US_STATE_OPTIONS.map(([code]) => code), "all"),
+    pickFromLink(
+      "state",
+      US_STATE_OPTIONS.map(([code]) => code),
+      "all",
+    ),
   );
   const [owner, setOwner] = useState<OwnerType>("any");
   const [matchRequired, setMatchRequired] = useState<"any" | "required" | "none">("any");
@@ -124,13 +129,12 @@ export function PublicGrantsPreview({
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<"programs" | "prices">("programs");
   const [pack, setPack] = useState<PublicPackItem[] | null>(null);
+  const [packMeta, setPackMeta] = useState<{ label: string; matched: boolean } | null>(null);
   const [packNote, setPackNote] = useState("");
   const loadFederal = useServerFn(getLiveFederalPreview);
   const loadPack = useServerFn(getPublicStarterPack);
   const business = businessFromInput(businessKey, businessDescription);
-  // "Other" has no saved price pack yet, so it must not fall back to a named one.
-  const packIndustry =
-    businessKey === OTHER_BUSINESS_KEY ? "" : businessTypeFor(businessKey).packIndustry;
+  const businessOptions = useMemo(() => sortedBusinessOptions(), []);
   const today = localToday();
 
   useEffect(() => {
@@ -151,34 +155,32 @@ export function PublicGrantsPreview({
     };
   }, [loadFederal]);
 
+  // One pack per trade, and the typed trade is read on the server, so "Other"
+  // finds a real pack instead of holding back every price.
   useEffect(() => {
     let active = true;
     setPack(null);
+    setPackMeta(null);
     setPackNote("");
-    if (!packIndustry) {
-      setPack([]);
-      setPackNote(
-        "No saved starter pack exists for this business yet. In the studio, name your items and AutoGrant reads a real price for each.",
-      );
-      return () => {
-        active = false;
-      };
-    }
-    loadPack({ data: { industry: packIndustry } })
-      .then((result) => {
-        if (!active) return;
-        setPack(result.items);
-        setPackNote(result.reason);
-      })
-      .catch(() => {
-        if (!active) return;
-        setPack([]);
-        setPackNote("The price table is not reachable just now.");
-      });
+    const timer = setTimeout(() => {
+      loadPack({ data: { business: businessKey, words: businessDescription.slice(0, 80) } })
+        .then((result) => {
+          if (!active) return;
+          setPack(result.items);
+          setPackMeta({ label: result.packLabel, matched: result.matched });
+          setPackNote(result.reason);
+        })
+        .catch(() => {
+          if (!active) return;
+          setPack([]);
+          setPackNote("The price table is not reachable just now.");
+        });
+    }, 300);
     return () => {
       active = false;
+      clearTimeout(timer);
     };
-  }, [loadPack, packIndustry]);
+  }, [loadPack, businessKey, businessDescription]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -228,7 +230,7 @@ export function PublicGrantsPreview({
       aria-label="Live grant directory preview"
       className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/60 sm:items-start sm:overflow-y-auto sm:p-8"
     >
-            <div className="flex h-[100dvh] w-full max-w-3xl flex-col bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
+      <div className="flex h-[100dvh] w-full max-w-3xl flex-col bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
         {/* On a phone every fixed row steals height from the program list, so
             the title row, the filters and the footer each stay as short as they
             can and the list keeps the rest. */}
@@ -263,7 +265,7 @@ export function PublicGrantsPreview({
               onChange={(event) => setBusinessKey(event.target.value)}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
             >
-              {PREVIEW_BUSINESSES.map((type) => (
+              {businessOptions.map((type) => (
                 <option key={type.key} value={type.key}>
                   {type.label}
                 </option>
@@ -637,22 +639,28 @@ export function PublicGrantsPreview({
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-display text-base font-bold text-slate-900">
-                {packIndustry
-                  ? `Real prices: starter pack for ${business.label}`
-                  : "Real prices for what you need"}
+                {`Starter pack for ${business.label}`}
               </h3>
-              {packIndustry && (
-                <p className="text-[11px] text-slate-500">
-                  Read from the store page. Not estimates.
-                </p>
-              )}
+              <p className="text-[11px] text-slate-500">Read from the store page. Not estimates.</p>
             </div>
+            {packMeta && businessKey === OTHER_BUSINESS_KEY && (
+              <p className="mt-1 text-[11px] text-slate-600">
+                {!businessDescription.trim()
+                  ? "Type your business above and we will read it and pick its pack."
+                  : packMeta.matched
+                    ? `We read \u201c${businessDescription.trim()}\u201d as ${packMeta.label.toLowerCase()} and used that pack.`
+                    : `We could not place \u201c${businessDescription.trim()}\u201d in a named trade, so this is our general small-business pack.`}
+              </p>
+            )}
             {pack === null && !packNote && (
               <p className="mt-2 text-sm text-slate-500">Loading saved prices…</p>
             )}
             {packNote && <p className="mt-2 text-sm text-slate-600">{packNote}</p>}
             {pack !== null && pack.length > 0 && (
               <>
+                <p className="mt-1 text-[11px] text-slate-600">
+                  {`${pack.filter((item) => item.price).length} of ${pack.length} lines have a saved store price. A line with no price says so; we never guess one.`}
+                </p>
                 <ul className="mt-3 divide-y divide-slate-100 border-y border-slate-100">
                   {pack.map((item) => (
                     <li key={item.label} className="flex items-start justify-between gap-3 py-2.5">
@@ -722,7 +730,9 @@ export function PublicGrantsPreview({
             keeps one short button and gives the list the rest of the screen. */}
         <div className="flex shrink-0 flex-col gap-2 border-t border-slate-200 bg-slate-50 p-2.5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <p className="hidden text-xs text-slate-600 sm:block">
-            {rows === null ? "Preview only." : `${shownCount} of ${total} programs match your filters.`}{" "}
+            {rows === null
+              ? "Preview only."
+              : `${shownCount} of ${total} programs match your filters.`}{" "}
             Matching, saving and proposal drafting need an account.
           </p>
           <button

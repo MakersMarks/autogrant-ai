@@ -10,6 +10,7 @@ import {
   getStarterPackIndustries,
   type FoundPrice,
 } from "@/lib/prices/price.functions";
+import { starterPackFor } from "@/lib/prices/starter-packs";
 import type { VaultDocument } from "@/lib/vault";
 import { IndirectCostHelper } from "./IndirectCostHelper";
 import {
@@ -411,12 +412,12 @@ export function BudgetBuilder({
       for (const item of withPrice) addFoundLine(item.price!, item.quantity);
       setPackNote(
         withPrice.length
-          ? `Added ${withPrice.length} ${packIndustry} items with real prices and links.${missing.length ? ` No price yet for: ${missing.join(", ")}.` : ""}`
-          : "The Salon pack has no prices yet. Add the items from store links.",
+          ? `Added ${withPrice.length} ${pack.packLabel.toLowerCase()} items with real prices and links.${missing.length ? ` No price yet for: ${missing.join(", ")}.` : ""}`
+          : `The ${pack.packLabel} pack has no prices yet. Add the items from store links.`,
       );
     } catch (error) {
       setPackNote(
-        error instanceof Error ? error.message : "The Salon pack could not be read just now.",
+        error instanceof Error ? error.message : "The starter pack could not be read just now.",
       );
     } finally {
       setPackBusy(false);
@@ -710,7 +711,7 @@ export function BudgetBuilder({
                   >
                     {packIndustries.map((industry) => (
                       <option key={industry} value={industry}>
-                        {industry.charAt(0).toUpperCase() + industry.slice(1)}
+                        {starterPackFor(industry).label}
                       </option>
                     ))}
                   </select>
