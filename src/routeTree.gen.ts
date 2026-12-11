@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as DiscoverProfileRouteImport } from './routes/discover-profile'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TrustRouteImport } from './routes/trust'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +42,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TrustRoute = TrustRouteImport.update({
+  id: '/trust',
+  path: '/trust',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
   id: '/admin/analytics',
   path: '/admin/analytics',
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/discover-profile': typeof DiscoverProfileRoute
   '/landing': typeof LandingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/trust': typeof TrustRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/discover-profile': typeof DiscoverProfileRoute
   '/landing': typeof LandingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/trust': typeof TrustRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
 }
 export interface FileRoutesById {
@@ -70,6 +78,7 @@ export interface FileRoutesById {
   '/discover-profile': typeof DiscoverProfileRoute
   '/landing': typeof LandingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/trust': typeof TrustRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
 }
 export interface FileRouteTypes {
@@ -80,6 +89,7 @@ export interface FileRouteTypes {
     | '/discover-profile'
     | '/landing'
     | '/sitemap.xml'
+    | '/trust'
     | '/admin/analytics'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -88,6 +98,7 @@ export interface FileRouteTypes {
     | '/discover-profile'
     | '/landing'
     | '/sitemap.xml'
+    | '/trust'
     | '/admin/analytics'
   id:
     | '__root__'
@@ -96,6 +107,7 @@ export interface FileRouteTypes {
     | '/discover-profile'
     | '/landing'
     | '/sitemap.xml'
+    | '/trust'
     | '/admin/analytics'
   fileRoutesById: FileRoutesById
 }
@@ -105,6 +117,7 @@ export interface RootRouteChildren {
   DiscoverProfileRoute: typeof DiscoverProfileRoute
   LandingRoute: typeof LandingRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TrustRoute: typeof TrustRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
 }
 
@@ -145,6 +158,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/trust': {
+      id: '/trust'
+      path: '/trust'
+      fullPath: '/trust'
+      preLoaderRoute: typeof TrustRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/analytics': {
       id: '/admin/analytics'
       path: '/admin/analytics'
@@ -161,6 +181,7 @@ const rootRouteChildren: RootRouteChildren = {
   DiscoverProfileRoute: DiscoverProfileRoute,
   LandingRoute: LandingRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TrustRoute: TrustRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
 }
 export const routeTree = rootRouteImport

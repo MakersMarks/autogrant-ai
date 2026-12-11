@@ -1,16 +1,10 @@
 import { useState } from "react";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
-import { ArrowRight, FileText, Landmark, Lock, Search, ShieldCheck, Trophy } from "lucide-react";
+import { ArrowRight, FileText, Search, Trophy } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { PublicGrantsPreview } from "@/components/marketing/PublicGrantsPreview";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { landingGraph } from "@/lib/seo";
-
-const trustBadges = [
-  { icon: ShieldCheck, label: "Grants only — no loans" },
-  { icon: Lock, label: "Private, user-scoped Vault" },
-  { icon: Landmark, label: "Official federal sources" },
-];
 
 const steps = [
   {
@@ -114,30 +108,6 @@ export function LandingPage({
         </div>
       </section>
 
-      <section id="trust" className="scroll-mt-20 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-8 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-3">
-            <Landmark className="mt-0.5 h-5 w-5 shrink-0 text-teal-700" aria-hidden />
-            <p className="max-w-xl text-sm leading-relaxed text-slate-600">
-              <span className="font-semibold text-slate-900">Powered by official federal data</span>{" "}
-              — live opportunities from Grants.gov, plus SAM.gov entity checks when that optional
-              integration is enabled.
-            </p>
-          </div>
-          <ul className="flex flex-wrap gap-2">
-            {trustBadges.map(({ icon: Icon, label }) => (
-              <li
-                key={label}
-                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-600"
-              >
-                <Icon className="h-3.5 w-3.5 text-teal-700" aria-hidden />
-                {label}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
       <section id="how" className="scroll-mt-20 bg-white py-20 sm:py-24">
         <div className="mx-auto max-w-6xl px-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
@@ -147,9 +117,12 @@ export function LandingPage({
             One workspace, from first search to filed application.
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
-            AutoGrant AI helps small businesses, researchers, and nonprofits pursue non-dilutive
-            funding. Your profile, evidence, drafts, budgets, and deadlines stay together, so
-            everything you write once becomes a reusable block on the next application.
+            Your profile, drafts, budgets and deadlines stay in one place. Write it once and reuse
+            it on the next application.{" "}
+            <a href="/trust" className="font-semibold text-teal-800 underline">
+              Read the facts
+            </a>
+            .
           </p>
           <div className="mt-14 grid gap-10 md:grid-cols-3">
             {steps.map(({ icon: Icon, title, body, detail }) => (

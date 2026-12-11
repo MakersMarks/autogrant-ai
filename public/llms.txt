@@ -24,6 +24,7 @@ Same site on Cloudflare: https://makersmarks-autogrant-ai.jeremiahdaniels95.work
 - [Home](https://autograntai.lovable.app/): product overview and the start of the workspace. The workspace itself needs an account.
 - [Landing](https://autograntai.lovable.app/landing): how the product works, in three steps.
 - [About](https://autograntai.lovable.app/about): why it exists, who builds it, data handling and support contact.
+- [Trust and facts](https://autograntai.lovable.app/trust): the non-dilutive rule, the data sources, how a draft is grounded and what the product does not claim.
 - [Grant match profile](https://autograntai.lovable.app/discover-profile): a short quiz that matches a business to funding.
 
 ## Contact

@@ -11,14 +11,14 @@ export const MARKETING_TEAL = "#062e2f";
  */
 const QUIZ_HREF = "/discover-profile";
 
-export function MarketingHeader({ active }: { active?: "about" | "try" }) {
+export function MarketingHeader({ active }: { active?: "about" | "trust" | "try" }) {
   // On a phone the header keeps only the name and this menu. Before, Login and
   // Get Started sat 8px apart with no menu, and About, Trust and How it works
   // could not be reached at all.
   const [menuOpen, setMenuOpen] = useState(false);
   const close = () => setMenuOpen(false);
   const onLanding = active === undefined;
-  const trustHref = onLanding ? "#trust" : "/landing#trust";
+  const trustHref = "/trust";
   const howHref = onLanding ? "#how" : "/landing#how";
   const mobileLink =
     "block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50";
@@ -45,7 +45,10 @@ export function MarketingHeader({ active }: { active?: "about" | "try" }) {
           >
             About
           </Link>
-          <a href={trustHref} className="hidden transition hover:text-slate-900 sm:inline">
+          <a
+            href={trustHref}
+            className={`${active === "trust" ? "font-semibold text-slate-900" : "transition hover:text-slate-900"} hidden sm:inline`}
+          >
             Trust
           </a>
           <a href={howHref} className="hidden transition hover:text-slate-900 md:inline">
@@ -90,7 +93,11 @@ export function MarketingHeader({ active }: { active?: "about" | "try" }) {
           >
             About
           </Link>
-          <a href={trustHref} onClick={close} className={mobileLink}>
+          <a
+            href={trustHref}
+            onClick={close}
+            className={active === "trust" ? `${mobileLink} font-semibold` : mobileLink}
+          >
             Trust
           </a>
           <a href={howHref} onClick={close} className={mobileLink}>
@@ -127,9 +134,9 @@ export function MarketingFooter() {
           <a href="/?try=1" className="transition hover:text-white">
             Browse grants
           </a>
-          <a href="/landing#trust" className="transition hover:text-white">
+          <Link to="/trust" className="transition hover:text-white">
             Trust
-          </a>
+          </Link>
           <a href="/?signin=1" className="transition hover:text-white">
             Login
           </a>
