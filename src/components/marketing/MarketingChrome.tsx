@@ -1,42 +1,20 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 
 export const MARKETING_TEAL = "#062e2f";
 
-function HeaderCta({
-  onStart,
-  className,
-  children,
-}: {
-  onStart?: (() => void) | undefined;
-  className: string;
-  children: ReactNode;
-}) {
-  if (onStart) {
-    return (
-      <button type="button" onClick={onStart} className={className}>
-        {children}
-      </button>
-    );
-  }
-  return (
-    <a href="/?signin=1" className={className}>
-      {children}
-    </a>
-  );
-}
+/**
+ * The guest path is the quiz, not the sign-in dialog. "Get Started" asks two
+ * questions and shows real matching programs; Login stays the separate way in
+ * for an account someone already has.
+ */
+const QUIZ_HREF = "/discover-profile";
 
-export function MarketingHeader({
-  active,
-  onStart,
-}: {
-  active?: "about" | "pricing" | "try";
-  onStart?: (() => void) | undefined;
-}) {
-  // On a phone the header keeps only the name, Pricing and this menu. Before,
-  // Login and Get Started sat 8px apart with no menu, and About, Trust and How
-  // it works could not be reached at all.
+export function MarketingHeader({ active }: { active?: "about" | "try" }) {
+  // On a phone the header keeps only the name and this menu. Before, Login and
+  // Get Started sat 8px apart with no menu, and About, Trust and How it works
+  // could not be reached at all.
   const [menuOpen, setMenuOpen] = useState(false);
   const close = () => setMenuOpen(false);
   const onLanding = active === undefined;
@@ -58,16 +36,9 @@ export function MarketingHeader({
           <a href="/?try=1" className="hidden transition hover:text-slate-900 sm:inline">
             Find grants
           </a>
-          <Link
-            to="/pricing"
-            className={
-              active === "pricing"
-                ? "font-semibold text-slate-900"
-                : "transition hover:text-slate-900"
-            }
-          >
-            Pricing
-          </Link>
+          <a href={QUIZ_HREF} className="hidden transition hover:text-slate-900 sm:inline">
+            Grant quiz
+          </a>
           <Link
             to="/about"
             className={`${active === "about" ? "font-semibold text-slate-900" : "transition hover:text-slate-900"} hidden sm:inline`}
@@ -83,12 +54,12 @@ export function MarketingHeader({
           <a href="/?signin=1" className="hidden transition hover:text-slate-900 sm:inline">
             Login
           </a>
-          <HeaderCta
-            onStart={onStart}
+          <a
+            href={QUIZ_HREF}
             className="hidden rounded-full bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-teal-600 sm:inline-flex sm:px-5 sm:py-2.5 sm:text-sm"
           >
             Get Started
-          </HeaderCta>
+          </a>
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
@@ -109,6 +80,9 @@ export function MarketingHeader({
           <a href="/?try=1" onClick={close} className={mobileLink}>
             Find grants
           </a>
+          <a href={QUIZ_HREF} onClick={close} className={mobileLink}>
+            Grant quiz
+          </a>
           <Link
             to="/about"
             onClick={close}
@@ -125,15 +99,13 @@ export function MarketingHeader({
           <a href="/?signin=1" onClick={close} className={mobileLink}>
             Login
           </a>
-          <HeaderCta
-            onStart={() => {
-              close();
-              onStart?.();
-            }}
+          <a
+            href={QUIZ_HREF}
+            onClick={close}
             className="mt-2 flex w-full items-center justify-center rounded-full bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-600"
           >
             Get Started
-          </HeaderCta>
+          </a>
         </div>
       )}
     </header>
@@ -148,9 +120,6 @@ export function MarketingFooter() {
         <nav className="flex items-center gap-6">
           <Link to="/about" className="transition hover:text-white">
             About
-          </Link>
-          <Link to="/pricing" className="transition hover:text-white">
-            Pricing
           </Link>
           <Link to="/discover-profile" className="transition hover:text-white">
             Grant match quiz

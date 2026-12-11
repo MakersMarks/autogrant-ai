@@ -47,7 +47,7 @@ import {
 } from "@/lib/grants-gov/rules";
 import { standardizedDemographicTags } from "@/lib/grants-gov/scoring";
 import { directoryPreviewPrograms } from "@/lib/grants/directory";
-import { applyFilters, businessFor, type OwnerType } from "@/lib/grants/preview-fit";
+import { applyFilters, businessFor, regionLabel, type OwnerType } from "@/lib/grants/preview-fit";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
 
@@ -332,11 +332,7 @@ function ownerFromTags(tags: readonly string[]): OwnerType {
   return "any";
 }
 
-export function guestMatchCount(
-  state: string,
-  businessKey: string,
-  tags: readonly string[] = [],
-): number {
+function filteredGuestMatches(state: string, businessKey: string, tags: readonly string[]) {
   if (!state || !businessKey) throw new Error("Choose a state and a business type first.");
   const rows = directoryPreviewPrograms();
   const { matches } = applyFilters(rows, {
@@ -348,7 +344,34 @@ export function guestMatchCount(
     closesThisMonth: false,
     sort: "closing",
   });
-  return matches.length;
+  return matches;
+}
+
+export function guestMatchCount(
+  state: string,
+  businessKey: string,
+  tags: readonly string[] = [],
+): number {
+  return filteredGuestMatches(state, businessKey, tags).length;
+}
+
+/** One named program, so a guest can read which ones fit, not only a count. */
+export type GuestMatch = { id: string; title: string; funder: string; region: string };
+
+export function guestMatchList(
+  state: string,
+  businessKey: string,
+  tags: readonly string[] = [],
+  limit = 5,
+): GuestMatch[] {
+  return filteredGuestMatches(state, businessKey, tags)
+    .slice(0, limit)
+    .map((row) => ({
+      id: row.id,
+      title: row.title,
+      funder: row.funder_name ?? row.funder ?? "",
+      region: regionLabel(row),
+    }));
 }
 
 export function useSmartYesNoQuiz() {
@@ -580,6 +603,15 @@ export function useSmartYesNoQuiz() {
     setFinished(true);
   }, []);
 
+  const guestMatches = useMemo(() => {
+    if (!guest || !guestSetup.state || !guestSetup.businessKey) return [] as GuestMatch[];
+    try {
+      return guestMatchList(guestSetup.state, guestSetup.businessKey, tags);
+    } catch {
+      return [] as GuestMatch[];
+    }
+  }, [guest, guestSetup.state, guestSetup.businessKey, tags]);
+
   const chooseGuestSetup = useCallback((patch: Partial<GuestSetup>) => {
     setGuestSetup((current) => ({ ...current, ...patch }));
   }, []);
@@ -594,6 +626,7 @@ export function useSmartYesNoQuiz() {
     matchCount,
     matchCountError,
     guest,
+    guestMatches,
     guestReady,
     guestSetup,
     chooseGuestSetup,

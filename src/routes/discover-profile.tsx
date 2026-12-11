@@ -6,17 +6,17 @@ export const Route = createFileRoute("/discover-profile")({
   staticData: { sitemap: true },
   head: () => ({
     meta: [
-      { title: "Free Grant Match Quiz for Small Businesses | AutoGrant AI" },
+      { title: "Grant Match Quiz for Small Businesses | AutoGrant AI" },
       {
         name: "description",
         content:
-          "Answer a few questions about your business and see grants that fit. Federal, state and foundation programs. No loans or equity. Free during the beta.",
+          "Answer a few questions about your business and see grants that fit. Federal, state and foundation programs. No loans or equity.",
       },
-      { property: "og:title", content: "Free Grant Match Quiz | AutoGrant AI" },
+      { property: "og:title", content: "Grant Match Quiz | AutoGrant AI" },
       {
         property: "og:description",
         content:
-          "Answer a few questions about your business and see grants that fit. Free during the open beta.",
+          "Answer a few questions about your business and see grants that fit.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${SITE_URL}/discover-profile` },

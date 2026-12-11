@@ -253,7 +253,7 @@ function RootGate() {
     };
   }, []);
 
-  // A server render has no window, so the link /?try=1 (pricing, the quiz result
+  // A server render has no window, so the link /?try=1 (the quiz result
   // and Find grants) must also open the directory after hydration.
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -275,13 +275,7 @@ function RootGate() {
     // users who are signed in.
     return (
       <>
-        <LandingPage
-          onStart={() => {
-            setAuthError("");
-            setShowAuth(true);
-          }}
-          onExplore={() => setShowPreview(true)}
-        />
+        <LandingPage onExplore={() => setShowPreview(true)} />
         {showPreview && (
           <PublicGrantsPreview
             onClose={() => setShowPreview(false)}
@@ -300,13 +294,7 @@ function RootGate() {
 
   return (
     <>
-      <LandingPage
-        onStart={() => {
-          setAuthError("");
-          setShowAuth(true);
-        }}
-        onExplore={() => setShowPreview(true)}
-      />
+      <LandingPage onExplore={() => setShowPreview(true)} />
       {showPreview && (
         <PublicGrantsPreview
           onClose={() => setShowPreview(false)}

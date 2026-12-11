@@ -46,7 +46,7 @@ describe("Smart Match quiz for a signed-out visitor", () => {
         screen.getByText(/\d+ checked non-federal programs match your answers/),
       ).toBeTruthy(),
     );
-    expect(screen.getByRole("link", { name: "Make a free account" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Make an account" }).getAttribute("href")).toBe(
       "/?signin=1",
     );
   });

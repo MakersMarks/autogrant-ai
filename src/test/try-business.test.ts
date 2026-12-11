@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { PRICE_PLACEHOLDER, PRICING, monthlyPriceLabel, priceSummary } from "@/lib/pricing";
 import { pickGrantsForBusiness, TRY_BUSINESSES, businessTypeFor } from "@/lib/marketing/try-business";
 
 const grant = (title: string, summary = "", keywords: string[] = []) => ({
@@ -8,15 +7,6 @@ const grant = (title: string, summary = "", keywords: string[] = []) => ({
   summary_text: summary,
   funder_name: "Test funder",
   keywords,
-});
-
-describe("product price", () => {
-  it("says the price is to be announced while the owner has not set one", () => {
-    expect(PRICING.monthlyPriceUsd).toBeNull();
-    expect(monthlyPriceLabel()).toBe(PRICE_PLACEHOLDER);
-    expect(priceSummary()).toContain("Free during the open beta");
-    expect(priceSummary()).toContain("price to be announced");
-  });
 });
 
 describe("public business picker", () => {

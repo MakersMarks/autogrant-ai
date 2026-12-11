@@ -62,8 +62,8 @@ export function AboutPage() {
               application.
             </p>
             <p>
-              We built AutoGrant AI to make that work faster, more organized, and free to start —
-              without pretending it guarantees an award.
+              We built AutoGrant AI to make that work faster and more organized — without
+              pretending it guarantees an award.
             </p>
           </div>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -71,7 +71,7 @@ export function AboutPage() {
               href="/?signin=1"
               className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 transition hover:bg-amber-200"
             >
-              Start Your Free Grant Package
+              Start Your Grant Package
               <ArrowRight className="h-4 w-4" />
             </a>
             <a
@@ -184,15 +184,14 @@ export function AboutPage() {
             </span>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
-                Free while we build together
+                Tell us what to fix
               </p>
               <h2 className="mt-3 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-                Open beta. 100% free.
+                We read every note.
               </h2>
               <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
-                AutoGrant AI is currently in open beta and free to use. In return, we simply ask for
-                your honest feedback and reviews so we can keep refining the platform and making
-                grant funding simpler for small businesses everywhere.
+                We keep refining the platform so grant funding is simpler for small businesses
+                everywhere. Tell us where the work gets stuck and what you would change.
               </p>
               <p className="mt-6 flex flex-wrap items-center gap-2 text-sm text-slate-600">
                 <Mail className="h-4 w-4 text-teal-700" aria-hidden />
@@ -214,17 +213,17 @@ export function AboutPage() {
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-6 sm:flex-row sm:items-center">
           <div>
             <h2 className="font-display text-2xl font-bold sm:text-3xl">
-              Ready to stop paying for paperwork?
+              Ready to put the paperwork in one place?
             </h2>
             <p className="mt-2 text-sm text-teal-50/70">
-              Start your free grant package — no card, no paywall.
+              Set up your profile, find a program and start a draft.
             </p>
           </div>
           <a
             href="/?signin=1"
             className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 transition hover:bg-amber-200"
           >
-            Start Your Free Grant Package
+            Start Your Grant Package
             <ArrowRight className="h-4 w-4" />
           </a>
         </div>

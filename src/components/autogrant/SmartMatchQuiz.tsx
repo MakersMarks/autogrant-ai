@@ -17,6 +17,7 @@ export function SmartMatchQuiz() {
     matchCount,
     matchCountError,
     guest,
+    guestMatches = [],
     guestReady,
     guestSetup = { state: "", businessKey: "" },
     chooseGuestSetup,
@@ -57,9 +58,9 @@ export function SmartMatchQuiz() {
         <JsonLd
           data={pageGraph({
             path: "/discover-profile",
-            title: "Free Grant Match Quiz for Small Businesses",
+            title: "Grant Match Quiz for Small Businesses",
             description:
-              "Answer a few questions about your business and see grants that fit. Free during the open beta.",
+              "Answer a few questions about your business and see grants that fit.",
           })}
         />
         <div className="mx-auto max-w-xl space-y-4">
@@ -110,7 +111,7 @@ export function SmartMatchQuiz() {
 
         <p className="text-[11px] leading-relaxed text-slate-500">
           {guest
-            ? "Your answers stay in this browser. A free account is needed to save them, search the live federal feed and draft an application."
+            ? "Your answers stay in this browser. An account is needed to save them, search the live federal feed and draft an application."
             : "Every answer saves to your profile as you go, so you can leave and come back. Nothing here is required to use the workspace."}
         </p>
 
@@ -271,6 +272,26 @@ export function SmartMatchQuiz() {
               {matchCount} checked non-federal programs match your answers. Federal results appear
               separately in your main feed.
             </p>
+            {guest && guestMatches.length > 0 && (
+              <ul className="mt-4 space-y-2 text-left">
+                {guestMatches.map((match) => (
+                  <li
+                    key={match.id}
+                    className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2"
+                  >
+                    <p className="text-sm font-semibold text-white">{match.title}</p>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      {[match.funder, match.region].filter(Boolean).join(" · ")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {guest && guestMatches.length > 0 && (
+              <p className="mt-2 text-xs text-slate-400">
+                The first {guestMatches.length} matches. The full list opens in the directory.
+              </p>
+            )}
             {guest ? (
               <>
                 <a
@@ -280,12 +301,12 @@ export function SmartMatchQuiz() {
                   See these programs
                 </a>
                 <p className="mt-4 text-xs text-slate-400">
-                  The directory is free to look at.{" "}
+                  The directory is open to look at.{" "}
                   <a
                     href="/?signin=1"
                     className="font-semibold text-slate-200 underline underline-offset-4"
                   >
-                    Make a free account
+                    Make an account
                   </a>{" "}
                   to save these answers and draft an application.
                 </p>

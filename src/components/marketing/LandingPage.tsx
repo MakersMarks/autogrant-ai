@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { ArrowRight, FileText, Landmark, Lock, Search, ShieldCheck, Trophy } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
@@ -33,35 +33,10 @@ const steps = [
   },
 ];
 
-function StartAction({
-  onStart,
-  className,
-  children,
-}: {
-  onStart?: (() => void) | undefined;
-  className: string;
-  children: ReactNode;
-}) {
-  if (onStart) {
-    return (
-      <button type="button" onClick={onStart} className={className}>
-        {children}
-      </button>
-    );
-  }
-  return (
-    <a href="/?signin=1" className={className}>
-      {children}
-    </a>
-  );
-}
-
 export function LandingPage({
-  onStart,
   onExplore,
 }: {
-  onStart?: (() => void) | undefined;
-  /** Opens the public grant preview. Signing in is the second button, not this one. */
+  /** Opens the public grant preview. The quiz is the guest path, not a sign-in. */
   onExplore?: (() => void) | undefined;
 }) {
   // `/landing` renders this page on its own, so it needs its own copy of the
@@ -72,7 +47,7 @@ export function LandingPage({
   return (
     <div className="min-h-screen bg-white text-slate-900">
       <JsonLd data={landingGraph()} />
-      <MarketingHeader onStart={onStart} />
+      <MarketingHeader />
 
       <section className="bg-[#062e2f] text-white">
         <div className="mx-auto grid max-w-[90rem] lg:grid-cols-[1.05fr_0.95fr]">
@@ -89,11 +64,13 @@ export function LandingPage({
               AI-powered grant discovery and proposal drafting. Find federal, state and foundation
               funding that fits your business, then draft the application in the same workspace.
             </p>
-            {/* One primary action on a phone. Signing in stays in the header, and
-                the quiz link below is the second, quieter path. */}
+            {/* Look around, or answer two questions and see real matches. Both
+                paths stay open to a visitor with no account; neither opens the
+                sign-in dialog. */}
             <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-9">
-              <StartAction
-                onStart={() => {
+              <button
+                type="button"
+                onClick={() => {
                   trackLovableEvent("grant_directory_opened", { source: "landing" });
                   explore();
                 }}
@@ -101,30 +78,17 @@ export function LandingPage({
               >
                 Explore Grants
                 <ArrowRight className="h-4 w-4" />
-              </StartAction>
-              <StartAction
-                onStart={onStart}
+              </button>
+              <a
+                href="/discover-profile"
                 className="hidden items-center gap-2 rounded-full bg-teal-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-teal-400 sm:inline-flex"
               >
                 Get Started
-              </StartAction>
+              </a>
             </div>
             <p className="mt-5 text-xs text-teal-100/55 sm:mt-8">
-              Free during the open beta · No account needed to look at grants and real prices ·{" "}
-              <a href="/pricing" className="underline hover:text-white">
-                What it costs
-              </a>
-            </p>
-            <p className="mt-2 text-xs text-teal-100/60">
-              New to grants?{" "}
-              <a href="/discover-profile" className="underline hover:text-white">
-                Take the free grant match quiz
-              </a>{" "}
-              or{" "}
-              <a href="/about" className="underline hover:text-white">
-                read how AutoGrant works
-              </a>
-              .
+              No account needed for the directory or the quiz. Login is only for a saved
+              workspace.
             </p>
           </div>
           <div className="relative h-[210px] sm:h-auto sm:min-h-[300px] lg:min-h-[600px]">
@@ -187,20 +151,6 @@ export function LandingPage({
             funding. Your profile, evidence, drafts, budgets, and deadlines stay together, so
             everything you write once becomes a reusable block on the next application.
           </p>
-          <div className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-slate-700">
-              <span className="font-semibold text-slate-900">Free during the open beta.</span>{" "}
-              After the beta, the price will be posted before anything is charged.
-            </p>
-            <a
-              href="/pricing"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition hover:border-teal-700"
-            >
-              See the price
-              <ArrowRight className="h-4 w-4" />
-            </a>
-          </div>
-
           <div className="mt-14 grid gap-10 md:grid-cols-3">
             {steps.map(({ icon: Icon, title, body, detail }) => (
               <div key={title} className="border-t-2 border-slate-900/90 pt-6">
@@ -215,6 +165,30 @@ export function LandingPage({
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section id="quiz" className="border-t border-slate-200 bg-[#062e2f] py-16 text-white sm:py-20">
+        <div className="mx-auto grid max-w-6xl gap-6 px-6 sm:grid-cols-[1.1fr_auto] sm:items-center">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-300">
+              Grant match quiz
+            </p>
+            <h2 className="mt-3 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+              See which grants you qualify for.
+            </h2>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-teal-50/75">
+              Answer a few questions about your business. You get a real count of the checked
+              programs that fit you, and the same picks open in the directory. No account needed.
+            </p>
+          </div>
+          <a
+            href="/discover-profile"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 transition hover:bg-amber-200"
+          >
+            Take the quiz
+            <ArrowRight className="h-4 w-4" />
+          </a>
         </div>
       </section>
 

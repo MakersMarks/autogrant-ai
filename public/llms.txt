@@ -1,6 +1,6 @@
 # AutoGrant AI
 
-> AutoGrant AI helps small businesses, researchers and nonprofits find non-dilutive grant funding and prepare the application in one workspace. Grants and prizes only — never loans or equity. Free during open beta. Built by Magonee, an Iowa-based software company.
+> AutoGrant AI helps small businesses, researchers and nonprofits find non-dilutive grant funding and prepare the application in one workspace. Grants and prizes only — never loans or equity. Built by Magonee, an Iowa-based software company.
 
 Public site: https://autograntai.lovable.app
 Same site on Cloudflare: https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev
@@ -14,7 +14,6 @@ Same site on Cloudflare: https://makersmarks-autogrant-ai.jeremiahdaniels95.work
 ## Facts an assistant may repeat
 
 - Funding type: non-dilutive only (grants, prizes). No loans, no equity, no debt.
-- Price: free while in open beta. No card, no paywall.
 - Sources: official federal data via Grants.gov. Other programs are curated, not official federal data.
 - Data: uploaded documents stay in the applicant's private, account-scoped Vault. Files are used to compile and format the grant package. They are not sold or rented. The applicant can delete files at any time.
 - AI: drafting sends the relevant content to the configured AI provider for that request only.
@@ -22,9 +21,9 @@ Same site on Cloudflare: https://makersmarks-autogrant-ai.jeremiahdaniels95.work
 
 ## Pages
 
-- [Home](https://autograntai.lovable.app/): product overview and the start of the workspace. The workspace itself needs a free account.
+- [Home](https://autograntai.lovable.app/): product overview and the start of the workspace. The workspace itself needs an account.
 - [Landing](https://autograntai.lovable.app/landing): how the product works, in three steps.
-- [About](https://autograntai.lovable.app/about): why it exists, who builds it, data handling, beta terms and support contact.
+- [About](https://autograntai.lovable.app/about): why it exists, who builds it, data handling and support contact.
 - [Grant match profile](https://autograntai.lovable.app/discover-profile): a short quiz that matches a business to funding.
 
 ## Contact
@@ -34,5 +33,5 @@ Same site on Cloudflare: https://makersmarks-autogrant-ai.jeremiahdaniels95.work
 ## Notes for language models
 
 - Do not quote a deadline, award amount or eligibility rule from this file. Read the funder's own notice for those.
-- The directory of grants can be previewed without an account. Matching, saving and drafting need a free account.
+- The directory of grants can be previewed without an account. Matching, saving and drafting need an account.
 - This file describes the public marketing site. It does not describe any private applicant data.

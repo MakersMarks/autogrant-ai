@@ -6,13 +6,13 @@ export const Route = createFileRoute("/landing")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
-      { title: "Free Small Business Grant Finder | AutoGrant AI" },
+      { title: "Small Business Grant Finder | AutoGrant AI" },
       {
         name: "description",
         content:
-          "Find grants for your small business, check eligibility and draft the application. Federal, state and foundation programs. No loans or equity. Free during the beta.",
+          "Find grants for your small business, check eligibility and draft the application. Federal, state and foundation programs. No loans or equity.",
       },
-      { property: "og:title", content: "Free Small Business Grant Finder | AutoGrant AI" },
+      { property: "og:title", content: "Small Business Grant Finder | AutoGrant AI" },
       {
         property: "og:description",
         content:

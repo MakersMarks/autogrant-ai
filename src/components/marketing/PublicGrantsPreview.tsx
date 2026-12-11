@@ -15,7 +15,6 @@ import { getLiveFederalPreview } from "../../lib/grants-gov/public-federal";
 import { getPublicStarterPack, type PublicPackItem } from "../../lib/prices/public-pack.functions";
 import { US_STATE_OPTIONS } from "../../lib/intake-choices";
 import { businessTypeFor } from "../../lib/marketing/try-business";
-import { PRICING, priceSummary } from "../../lib/pricing";
 import { packTotalText } from "../../lib/prices/price-table";
 import {
   applyFilters,
@@ -232,12 +231,6 @@ export function PublicGrantsPreview({
               program appears as a match only if a for-profit business like yours may apply and the
               work is for your trade. An account is asked for only when you want to save, match or
               draft.
-            </p>
-            <p className="mt-2 hidden flex-wrap items-center gap-2 rounded-full bg-teal-50 px-3 py-1 text-[11px] font-semibold text-teal-800 sm:inline-flex">
-              {PRICING.betaLabel} · {PRICING.betaIsFree ? "Free to use now" : "Paid plan"}
-              <a href="/pricing" className="font-semibold text-teal-900 underline">
-                See the price
-              </a>
             </p>
           </div>
           <button
@@ -693,11 +686,7 @@ export function PublicGrantsPreview({
               </>
             )}
             <p className="mt-3 text-xs text-slate-600">
-              {priceSummary()}{" "}
-              <a href="/pricing" className="font-semibold text-teal-800 underline">
-                What AutoGrant costs
-              </a>
-              . Prices and grants are open to everyone. An account adds saving and drafting.
+              Store prices and grants are open to everyone. An account adds saving and drafting.
             </p>
           </section>
         </div>
@@ -713,7 +702,7 @@ export function PublicGrantsPreview({
             onClick={onSignIn}
             className="inline-flex items-center justify-center gap-2 rounded-full bg-[#062e2f] px-4 py-2 text-sm font-bold text-white transition hover:bg-teal-800 sm:px-5 sm:py-2.5"
           >
-            Save and draft with a free account
+            Save and draft with an account
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
