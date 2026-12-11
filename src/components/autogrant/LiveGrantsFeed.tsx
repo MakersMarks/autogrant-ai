@@ -1644,7 +1644,7 @@ export function LiveGrantsFeed({
                     )}
                     {score && (
                       <p>
-                        <strong className="text-slate-300">Competition signal, not odds:</strong>{" "}
+                        <strong className="text-slate-300">Competition, not odds:</strong>{" "}
                         {score.whyLowCompetition.join(" ")}
                       </p>
                     )}
@@ -1765,18 +1765,13 @@ export function LiveGrantsFeed({
                 {openScore && (
                   <section className="rounded-lg border border-emerald-800 bg-emerald-950/30 p-3 text-xs space-y-2">
                     <p>
-                      <strong>Grant Type:</strong> Federal ·{" "}
-                      <strong>
-                        {openScore.lowCompetitionScore === null
-                          ? "Competition not estimable"
-                          : openScore.lowCompetitionTier === "Low"
-                            ? "Low Competition"
-                            : "Competition Level"}
-                      </strong>
+                      <strong>Grant Type:</strong> Federal
                     </p>
                     <p>
-                      <strong>Competition signal (not eligibility):</strong>{" "}
-                      {openScore.whyLowCompetition.join(" ")}
+                      <strong>Competition:</strong>{" "}
+                      {openScore.lowCompetitionScore === null
+                        ? "Not estimable. This listing publishes no applicant or application counts."
+                        : `Reported score ${openScore.lowCompetitionScore}/100 · ${openScore.lowCompetitionTier}`}
                     </p>
                     <p>
                       <strong>Match evidence:</strong>{" "}
@@ -1935,9 +1930,10 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
           Small-business fit {score.fitScore}/{MAX_FIT_SCORE}
         </span>
         <span>
-          Low-competition score: {score.lowCompetitionScore ?? "Not estimable"}
-          {score.lowCompetitionTier !== "Insufficient data" ? ` · ${score.lowCompetitionTier}` : ""}
-          {score.competitionDataStatus === "partial" ? " · Partial data" : ""}
+          Competition:{" "}
+          {score.lowCompetitionScore === null
+            ? "Not estimable — needs reported applicant and application counts"
+            : `${score.lowCompetitionScore}/100 · ${score.lowCompetitionTier}`}
         </span>
         <span>
           Reported award rate (awards / applications):{" "}
@@ -1955,17 +1951,19 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
           ))}
         </div>
         <p>
-          Legal eligibility is evaluated separately. Only reported award and applicant counts change
-          the competition score; eligibility limits and deadlines are context, not odds. Any award
-          rate shown is historical, not a prediction.
+          Legal eligibility is evaluated separately. A competition score needs reported applicant
+          and application counts. Eligibility limits, deadlines and program facts below are context,
+          not odds.
         </p>
         {score.competitionDataStatus === "partial" && (
           <p>
             Only one reported count is available; a competition score needs both an award rate and
-            applicant volume. The reported count is still shown below.
+            applicant volume.
           </p>
         )}
-        <p>When both counts are reported, award rate is weighted 60% and applicant volume 40%.</p>
+        {score.lowCompetitionScore !== null && (
+          <p>When both counts are reported, award rate is weighted 60% and applicant volume 40%.</p>
+        )}
         {score.fitWarnings.length > 0 && (
           <ul className="list-disc space-y-0.5 pl-4 text-amber-300">
             {score.fitWarnings.map((warning) => (
@@ -1974,11 +1972,14 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
           </ul>
         )}
         {score.eligibilityReasons.length > 0 && (
-          <ul className="list-disc space-y-0.5 pl-4">
-            {score.eligibilityReasons.map((reason) => (
-              <li key={reason}>{reason}</li>
-            ))}
-          </ul>
+          <div className="space-y-1">
+            <p className="font-semibold">Eligibility facts (context, not odds)</p>
+            <ul className="list-disc space-y-0.5 pl-4">
+              {score.eligibilityReasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          </div>
         )}
         {measured.length > 0 ? (
           <div className="space-y-1">
@@ -1990,7 +1991,7 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
         )}
         {context.length > 0 && (
           <div className="space-y-1">
-            <p className="font-semibold">Context, not measured competition</p>
+            <p className="font-semibold">Eligibility, deadline and program facts (context, not odds)</p>
             <ul className="space-y-1">{context.map(componentRow)}</ul>
           </div>
         )}
