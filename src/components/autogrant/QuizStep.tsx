@@ -3,6 +3,18 @@ import { MAX_QUESTIONS, nextQuestion, quizProgress } from "@/lib/quiz/engine";
 import type { QuizAnswer, QuizAnswers, QuizQuestion } from "@/lib/quiz/types";
 
 /**
+ * These answers already exist in the wizard. Showing the saved answer here
+ * avoids asking for the same business name, city, or state twice.
+ */
+const ECHO_QUESTIONS: Record<string, string> = {
+  b_business_name: "Use the business name from step 1. Change it there if it is not right.",
+  b_city:
+    "Your city is saved once on the next step. This question is skipped so you do not enter it twice.",
+  b_state:
+    "Your state is saved once on the next step. This question is skipped so you do not enter it twice.",
+};
+
+/**
  * The adaptive intake quiz. It asks one question at a time and takes the branch
  * the previous answer opened: a founder who is 51% Black is asked about that
  * once and never asked to declare a separate Asian or Hispanic majority, while
@@ -76,6 +88,7 @@ export function QuizStep({
   }
 
   const value = answers[current.id];
+  const echo = ECHO_QUESTIONS[current.id];
 
   return (
     <div className="space-y-4">
@@ -96,7 +109,19 @@ export function QuizStep({
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{current.help}</p>
           ) : null}
         </div>
-        {current.kind === "single" && (
+        {echo ? (
+          <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+            <p className="text-xs leading-relaxed text-muted-foreground">{echo}</p>
+            <button
+              type="button"
+              onClick={() => setHistory((asked) => [...asked, current.id])}
+              className="rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary"
+            >
+              Continue
+            </button>
+          </div>
+        ) : null}
+        {!echo && current.kind === "single" && (
           <div className="space-y-2">
             {(current.options ?? []).map((option) => (
               <button
@@ -116,7 +141,7 @@ export function QuizStep({
             ))}
           </div>
         )}
-        {current.kind === "multi" && (
+        {!echo && current.kind === "multi" && (
           <MultiAnswer
             question={current}
             selected={Array.isArray(value) ? value : []}
@@ -124,7 +149,7 @@ export function QuizStep({
             onDone={() => setHistory((asked) => [...asked, current.id])}
           />
         )}
-        {current.kind === "boolean" && (
+        {!echo && current.kind === "boolean" && (
           <div className="flex gap-2">
             <button
               type="button"
@@ -142,10 +167,10 @@ export function QuizStep({
             </button>
           </div>
         )}
-        {current.kind === "number" && (
+        {!echo && current.kind === "number" && (
           <NumberAnswer question={current} value={value} onSubmit={(n) => answer(current, n)} />
         )}
-        {current.kind === "text" && (
+        {!echo && current.kind === "text" && (
           <TextAnswer question={current} value={value} onSubmit={(text) => answer(current, text)} />
         )}
       </div>

@@ -32,6 +32,11 @@ import {
   loadChecklistNotes,
   saveChecklistNote,
 } from "@/lib/drafting/checklist-notes";
+import {
+  joinDraftSections,
+  splitDraftSections,
+  type DraftSectionEdit,
+} from "@/lib/drafting/draft-sections";
 import { DeadlineCalendar } from "./autogrant/DeadlineCalendar";
 
 const STATUS_LABELS: Record<ProposalDraft["status"], string> = {
@@ -125,6 +130,8 @@ export const ApplicationTracker = ({
   const [criteriaByProposal, setCriteriaByProposal] = useState<Record<string, string[]>>({});
   /** Edited draft text while the founder corrects a fact. */
   const [draftEdit, setDraftEdit] = useState<string | null>(null);
+  /** One editable box per saved heading; null uses the full-text editor. */
+  const [draftSections, setDraftSections] = useState<DraftSectionEdit[] | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
   /** Saved reasons for accepting a checklist warning, per application. */
   const [confirmedNotes, setConfirmedNotes] = useState<Record<string, string>>({});
@@ -154,6 +161,27 @@ export const ApplicationTracker = ({
     for (const proposal of proposals) next[proposal.id] = readApplicationPlan(proposal.id);
     setPlans(next);
   }, [proposals]);
+
+  const chooseProposal = (proposal: ProposalDraft) => {
+    if (selectedProposal?.id === proposal.id) return;
+    if (
+      (draftEdit !== null || draftSections !== null) &&
+      !window.confirm("Discard your unsaved draft edits?")
+    ) {
+      return;
+    }
+    setSelectedProposal(proposal);
+    setStatusError("");
+    setConfirmReady(false);
+    setConfirmSubmission(false);
+    setTaskDraft("");
+    setDraftEdit(null);
+    setDraftSections(null);
+    setConfirmedNotes(loadChecklistNotes(proposal.id));
+    setNoteTarget(null);
+    setNoteText("");
+    void loadCriteria(proposal);
+  };
 
   const stageCounts = STAGE_ORDER.map((status) => ({
     status,
@@ -282,10 +310,16 @@ export const ApplicationTracker = ({
   };
 
   const saveDraftEdit = async () => {
-    if (!selectedProposal || !onEditProposal || draftEdit === null) return;
-    const text = draftEdit.trim();
+    if (!selectedProposal || !onEditProposal || (draftEdit === null && draftSections === null)) {
+      return;
+    }
+    const text = (draftSections ? joinDraftSections(draftSections) : (draftEdit ?? "")).trim();
     if (!text) {
       setStatusError("Add text before you save the draft.");
+      return;
+    }
+    if (text.length > 500_000) {
+      setStatusError("The whole draft must be 500,000 characters or fewer.");
       return;
     }
     setSavingDraft(true);
@@ -294,6 +328,7 @@ export const ApplicationTracker = ({
       await onEditProposal(selectedProposal.id, text);
       setSelectedProposal({ ...selectedProposal, generatedContent: text });
       setDraftEdit(null);
+      setDraftSections(null);
       trackLovableEvent("application_draft_edited");
     } catch (error) {
       setStatusError(
@@ -412,18 +447,7 @@ export const ApplicationTracker = ({
               >
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedProposal(proposal);
-                    setStatusError("");
-                    setConfirmReady(false);
-                    setConfirmSubmission(false);
-                    setTaskDraft("");
-                    setDraftEdit(null);
-                    setConfirmedNotes(loadChecklistNotes(proposal.id));
-                    setNoteTarget(null);
-                    setNoteText("");
-                    void loadCriteria(proposal);
-                  }}
+                  onClick={() => chooseProposal(proposal)}
                   className="min-w-0 flex-1 text-left cursor-pointer"
                 >
                   <p className="font-semibold text-sm truncate">{proposal.grantTitle}</p>
@@ -732,6 +756,8 @@ export const ApplicationTracker = ({
                   <button
                     type="button"
                     onClick={() => {
+                      const sections = splitDraftSections(selectedProposal.generatedContent);
+                      setDraftSections(sections.length > 1 ? sections : null);
                       setDraftEdit(selectedProposal.generatedContent);
                       setStatusError("");
                     }}
@@ -744,31 +770,73 @@ export const ApplicationTracker = ({
             </div>
           ) : (
             <div className="space-y-2">
-              <label className="block space-y-1 text-xs text-slate-300">
-                <span>
-                  Edit this draft. The checklist reads the saved text again when you save.
-                </span>
-                <textarea
-                  aria-label="Edit draft text"
-                  value={draftEdit}
-                  onChange={(event) => setDraftEdit(event.target.value)}
-                  rows={12}
-                  maxLength={200000}
-                  className="w-full rounded border border-slate-700 bg-slate-900 p-2 font-sans text-xs text-slate-200"
-                />
-              </label>
+              {draftSections && draftSections.length > 1 ? (
+                <>
+                  <p className="text-xs text-slate-300">
+                    Edit one section at a time. Saving keeps the whole draft in order.
+                  </p>
+                  {draftSections.map((section, index) => (
+                    <label
+                      key={`${section.title}-${index}`}
+                      className="block space-y-1 text-xs text-slate-300"
+                    >
+                      <span>
+                        Section {index + 1} of {draftSections.length} ·{" "}
+                        {section.title || "Opening text"}
+                      </span>
+                      <textarea
+                        aria-label={`Edit section ${index + 1}: ${section.title || "opening text"}`}
+                        value={section.body}
+                        onChange={(event) => {
+                          const body = event.target.value;
+                          setDraftSections((current) =>
+                            current
+                              ? current.map((item, itemIndex) =>
+                                  itemIndex === index ? { ...item, body } : item,
+                                )
+                              : current,
+                          );
+                        }}
+                        rows={6}
+                        maxLength={200000}
+                        className="w-full rounded border border-slate-700 bg-slate-900 p-2 font-sans text-xs text-slate-200"
+                      />
+                    </label>
+                  ))}
+                </>
+              ) : (
+                <label className="block space-y-1 text-xs text-slate-300">
+                  <span>
+                    Edit this draft. The checklist reads the saved text again when you save.
+                  </span>
+                  <textarea
+                    aria-label="Edit draft text"
+                    value={draftEdit ?? ""}
+                    onChange={(event) => setDraftEdit(event.target.value)}
+                    rows={12}
+                    maxLength={200000}
+                    className="w-full rounded border border-slate-700 bg-slate-900 p-2 font-sans text-xs text-slate-200"
+                  />
+                </label>
+              )}
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   disabled={savingDraft}
-                  onClick={() => setDraftEdit(null)}
+                  onClick={() => {
+                    setDraftEdit(null);
+                    setDraftSections(null);
+                  }}
                   className="rounded border border-slate-700 px-3 py-1.5 text-xs text-slate-300 disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
-                  disabled={savingDraft || !draftEdit.trim()}
+                  disabled={
+                    savingDraft ||
+                    !(draftSections ? joinDraftSections(draftSections) : (draftEdit ?? "")).trim()
+                  }
                   onClick={() => void saveDraftEdit()}
                   className="rounded bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                 >

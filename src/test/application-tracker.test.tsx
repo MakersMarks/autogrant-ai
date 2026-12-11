@@ -227,6 +227,78 @@ describe("ApplicationTracker", () => {
     expect(screen.getByRole("button", { name: "Mark Submission-Ready" })).not.toBeDisabled();
   });
 
+  it("edits one section of a saved draft and keeps the other sections in order", async () => {
+    const onEditProposal = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ApplicationTracker
+        proposals={[
+          {
+            ...proposal,
+            generatedContent:
+              "## Need\n\nWe serve [City] families.\n\n## Budget\n\nWe ask for $5,000.",
+          },
+        ]}
+        onEditProposal={onEditProposal}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Community Grant/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit draft text" }));
+
+    expect(screen.getByLabelText("Edit section 1: Need")).toBeTruthy();
+    expect(screen.getByLabelText("Edit section 2: Budget")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Edit section 1: Need"), {
+      target: { value: "We serve 240 families in Ames." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft text" }));
+
+    await waitFor(() =>
+      expect(onEditProposal).toHaveBeenCalledWith(
+        "application-1",
+        "## Need\n\nWe serve 240 families in Ames.\n\n## Budget\n\nWe ask for $5,000.",
+      ),
+    );
+  });
+
+  it("numbers sections with the same title so each editor is distinct", () => {
+    render(
+      <ApplicationTracker
+        proposals={[
+          {
+            ...proposal,
+            generatedContent: "## Need\n\nFirst need.\n\n## Need\n\nSecond need.",
+          },
+        ]}
+        onEditProposal={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Community Grant/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit draft text" }));
+
+    expect(screen.getByLabelText("Edit section 1: Need")).toBeTruthy();
+    expect(screen.getByLabelText("Edit section 2: Need")).toBeTruthy();
+  });
+
+  it("keeps unsaved section edits when switching is cancelled", () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const second = { ...proposal, id: "application-2", grantTitle: "Second Grant" };
+    render(
+      <ApplicationTracker
+        proposals={[
+          { ...proposal, generatedContent: "## Need\n\nFirst need.\n\n## Plan\n\nOur plan." },
+          second,
+        ]}
+        onEditProposal={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Community Grant/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit draft text" }));
+    fireEvent.click(screen.getByRole("button", { name: /Second Grant/ }));
+
+    expect(screen.getByLabelText("Edit section 1: Need")).toBeTruthy();
+    confirm.mockRestore();
+  });
+
   it("leaves the page title to the workspace heading", () => {
     render(<ApplicationTracker proposals={[proposal]} />);
 

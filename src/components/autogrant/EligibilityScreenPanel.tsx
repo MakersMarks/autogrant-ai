@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   EMPTY_OWNER_FACTS,
   factsFromSaved,
+  factsWithQuizAnswers,
+  factsWithVaultEin,
   missingFacts,
   OWNER_FACT_LABELS,
   OWNER_TYPE_OPTIONS,
@@ -11,6 +13,7 @@ import {
 } from "@/lib/grants/eligibility-screen";
 import { draftVerdictForFacts } from "@/lib/grants/draft-fit";
 import type { Grant } from "@/lib/grants";
+import { loadQuizAnswers } from "@/lib/quiz/storage";
 
 /**
  * Ask the eligibility questions once and save the answers on the account.
@@ -22,16 +25,24 @@ import type { Grant } from "@/lib/grants";
 export function EligibilityScreenPanel({
   grant,
   applicant,
+  hasEinDocument = false,
 }: {
   grant?: Grant | null;
-  applicant?: {
-    entityType?: string | undefined;
-    location?: string | undefined;
-    industry?: string | undefined;
-    demographics?: readonly string[] | undefined;
-  } | null | undefined;
+  applicant?:
+    | {
+        entityType?: string | undefined;
+        location?: string | undefined;
+        industry?: string | undefined;
+        demographics?: readonly string[] | undefined;
+      }
+    | null
+    | undefined;
+  /** True when a Vault EIN letter can answer the EIN question. */
+  hasEinDocument?: boolean | undefined;
 }) {
   const [facts, setFacts] = useState<OwnerFacts>(EMPTY_OWNER_FACTS);
+  const [einFromVault, setEinFromVault] = useState(false);
+  const [vaultEinHandled, setVaultEinHandled] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -45,13 +56,16 @@ export function EligibilityScreenPanel({
         if (!active) return;
         const saved = session?.data?.session?.user?.user_metadata?.["grant_eligibility"];
         setFacts(
-          factsFromSaved(
-            {
-              entity_type: applicant?.entityType ?? "",
-              location: applicant?.location ?? "",
-              demographics: applicant?.demographics ?? [],
-            },
-            saved,
+          factsWithQuizAnswers(
+            factsFromSaved(
+              {
+                entity_type: applicant?.entityType ?? "",
+                location: applicant?.location ?? "",
+                demographics: applicant?.demographics ?? [],
+              },
+              saved,
+            ),
+            loadQuizAnswers(),
           ),
         );
       } catch {
@@ -67,6 +81,15 @@ export function EligibilityScreenPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!loaded || !hasEinDocument || vaultEinHandled) return;
+    setVaultEinHandled(true);
+    const applied = factsWithVaultEin(facts, true);
+    if (!applied.fromVault) return;
+    setFacts(applied.facts);
+    setEinFromVault(true);
+  }, [facts, hasEinDocument, loaded, vaultEinHandled]);
+
   const missing = useMemo(() => missingFacts(facts), [facts]);
   const verdict = useMemo(
     () => (grant ? draftVerdictForFacts(facts, grant, applicant?.industry ?? "") : null),
@@ -74,6 +97,7 @@ export function EligibilityScreenPanel({
   );
 
   const update = <K extends keyof OwnerFacts>(key: K, value: OwnerFacts[K]) => {
+    if (key === "hasEin") setEinFromVault(false);
     setFacts((current) => ({ ...current, [key]: value }));
     setMessage("");
   };
@@ -122,8 +146,8 @@ export function EligibilityScreenPanel({
         </span>
       </div>
       <p className="text-xs text-muted-foreground">
-        These answers block a program you cannot win, with the reason in one line, before
-        you write anything. A missing answer is asked for, never guessed.
+        These answers block a program you cannot win, with the reason in one line, before you write
+        anything. A missing answer is asked for, never guessed.
       </p>
 
       {!loaded ? (
@@ -248,6 +272,13 @@ export function EligibilityScreenPanel({
               </select>
             </label>
           </div>
+
+          {einFromVault && facts.hasEin === true && (
+            <p className="text-[11px] text-emerald-700">
+              An EIN letter is in your Vault. EIN is set to yes; save your answers to keep it, or
+              change it if this is wrong.
+            </p>
+          )}
 
           {missing.length > 0 && (
             <p className="text-xs text-amber-700">

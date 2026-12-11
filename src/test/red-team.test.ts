@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   evaluateProposalRedTeam,
+  redTeamFindingIsProblem,
   redTeamRubricWeights,
   type RedTeamInput,
 } from "@/lib/ai/red-team";
@@ -94,6 +95,12 @@ describe("deterministic proposal red-team rubric", () => {
     expect(result.modules.find(({ id }) => id === "matchConsistency")?.findings[0]?.code).toBe(
       "match_shortfall",
     );
+    expect(
+      result.fiveCs.find(({ id }) => id === "compliance")?.findings.map(({ code }) => code),
+    ).not.toContain("ceiling_exceeded");
+    expect(
+      result.fiveCs.find(({ id }) => id === "consistency")?.findings.map(({ code }) => code),
+    ).toContain("ceiling_exceeded");
   });
 
   it("matches required evidence against the Vault slot tag extracted from the solicitation", () => {
@@ -200,6 +207,100 @@ describe("deterministic proposal red-team rubric", () => {
     });
     const budget = result.modules.find(({ id }) => id === "budgetCeiling");
     expect(budget?.findings.map(({ code }) => code)).toContain("budget_item_narrative_mismatch");
+  });
+
+  it("maps the audit to the 5 Cs", () => {
+    const result = evaluateProposalRedTeam({
+      proposalText: completeProposal,
+      bom,
+      availableEvidenceIds: ["quote-1"],
+      sourceFacts: ["$8,000", "$2,000", "$2,500"],
+      budget: {
+        requestedAmount: 8000,
+        ceiling: 10000,
+        matchRequired: true,
+        requiredMatchAmount: 2000,
+        committedMatchAmount: 2500,
+        lineItems: [{ label: "Scheduling tool", amount: 8000, purpose: "Build a scheduling tool" }],
+      },
+    });
+
+    expect(result.fiveCs.map(({ id }) => id)).toEqual([
+      "compliance",
+      "completeness",
+      "coherence",
+      "consistency",
+      "correctness",
+    ]);
+    expect(result.fiveCs.find(({ id }) => id === "compliance")?.status).toBe("pass");
+    expect(result.fiveCs.find(({ id }) => id === "coherence")?.status).toBe("pass");
+    expect(result.fiveCs.find(({ id }) => id === "consistency")?.status).toBe("pass");
+    expect(result.fiveCs.find(({ id }) => id === "correctness")?.status).toBe("pass");
+    expect(result.fiveCs.find(({ id }) => id === "completeness")?.status).toBe("review");
+  });
+
+  it("marks missing headings and evidence as compliance and completeness failures", () => {
+    const result = evaluateProposalRedTeam({
+      proposalText: "## Project Need\nshort",
+      bom,
+      availableEvidenceIds: [],
+    });
+
+    expect(result.fiveCs.find(({ id }) => id === "compliance")?.status).toBe("fail");
+    expect(result.fiveCs.find(({ id }) => id === "completeness")?.status).toBe("fail");
+  });
+
+  it("marks an unchecked figure set as a correctness review, not a pass", () => {
+    const result = evaluateProposalRedTeam({
+      proposalText: completeProposal,
+      bom,
+      availableEvidenceIds: ["quote-1"],
+      budget: {
+        requestedAmount: 8000,
+        ceiling: 10000,
+        matchRequired: true,
+        requiredMatchAmount: 2000,
+        committedMatchAmount: 2500,
+        lineItems: [{ label: "Scheduling tool", amount: 8000, purpose: "Build a scheduling tool" }],
+      },
+    });
+
+    const correctness = result.fiveCs.find(({ id }) => id === "correctness");
+    expect(correctness?.status).toBe("review");
+    expect(correctness?.findings.map(({ code }) => code)).toContain("figures_not_checked");
+  });
+
+  it("marks banned terms as a coherence failure and a budget mismatch as a consistency failure", () => {
+    const coherence = evaluateProposalRedTeam({
+      proposalText: "## Project Need\ndelve into the problem.",
+      bom: {
+        ...bom,
+        aiDraftableDocuments: [{ documentType: "project_narrative", requiredHeadings: [] }],
+        userRequiredEvidence: [],
+      },
+      availableEvidenceIds: [],
+    });
+    expect(coherence.fiveCs.find(({ id }) => id === "coherence")?.status).toBe("fail");
+
+    const consistency = evaluateProposalRedTeam({
+      proposalText: completeProposal,
+      bom,
+      availableEvidenceIds: ["quote-1"],
+      budget: {
+        requestedAmount: 9000,
+        ceiling: 10000,
+        matchRequired: true,
+        requiredMatchAmount: 2000,
+        committedMatchAmount: 500,
+      },
+    });
+    expect(consistency.fiveCs.find(({ id }) => id === "consistency")?.status).toBe("fail");
+  });
+
+  it("uses one owner for pass, review, and fix findings", () => {
+    expect(redTeamFindingIsProblem("missing_headings")).toBe(true);
+    expect(redTeamFindingIsProblem("figures_not_checked")).toBe(false);
+    expect(redTeamFindingIsProblem("headings_present")).toBe(false);
   });
 
   it("checks extracted prompt-level word and character limits", () => {

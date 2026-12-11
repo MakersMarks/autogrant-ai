@@ -40,7 +40,7 @@ export function WorkspaceRail({ current, onSelect, deadlineCount = 0 }: Workspac
       className="operator-rail md:sticky md:top-4 flex md:min-h-[calc(100vh-2rem)] md:flex-col gap-1 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
       <p className="hidden px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 md:block">
-        Workspace
+        Workspace · follow in order
       </p>
       {WORKSPACE_VIEWS.map(({ key: view, label }) => {
         const Icon = VIEW_ICONS[view];

@@ -14,6 +14,7 @@ import {
   type FoundPrice,
 } from "@/lib/prices/price.functions";
 import type { VaultDocument } from "@/lib/vault";
+import { IndirectCostHelper } from "./IndirectCostHelper";
 import { unallowableCostFindings, unallowableSummary, type UnallowableFinding } from "@/lib/budget/unallowable";
 import {
   buildBudgetJustification,
@@ -986,6 +987,11 @@ export function BudgetBuilder({
               />
             ))}
           </div>
+          <IndirectCostHelper
+            onUse={(amount) =>
+              setFederalCosts((costs) => ({ ...costs, "Indirect costs": amount }))
+            }
+          />
         </section>
       )}
 

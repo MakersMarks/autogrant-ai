@@ -14,7 +14,10 @@ describe("StartHere", () => {
     expect(screen.getByText("Start here")).toBeInTheDocument();
     expect(screen.getByText(/Tell us about your business/)).toBeInTheDocument();
     expect(screen.getByText(/See what you qualify for/)).toBeInTheDocument();
-    expect(screen.getByText(/Draft, review, submit yourself/)).toBeInTheDocument();
+    expect(screen.getByText(/Research the funder/)).toBeInTheDocument();
+    expect(screen.getByText(/Build the budget/)).toBeInTheDocument();
+    expect(screen.getByText(/Draft, then summarize/)).toBeInTheDocument();
+    expect(screen.getByText(/executive summary last/)).toBeInTheDocument();
     expect(screen.getByText(/never submits an application/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Sign in and add your profile" }));

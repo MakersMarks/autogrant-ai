@@ -21,6 +21,8 @@ const initial: ProfileInput = {
   industry: "Business services",
   location: "Nashville, TN",
   funding_purpose: "",
+  voice_sample:
+    "I run a small catering business in Nashville and need equipment to serve more customers.",
 };
 
 // The wizard must not certify a profile without a stage and a capital need, so
@@ -153,8 +155,22 @@ describe("Priority 5 onboarding qualifier", () => {
     expect(screen.getByText("Location & Geography")).toBeInTheDocument();
     expect(screen.getByText(/Unique Identifiers/)).toBeInTheDocument();
     expect(screen.getByText(/Not saved: the current profile schema/)).toBeInTheDocument();
-    expect(screen.getAllByLabelText(/^Section \d of 5:/)).toHaveLength(5);
+    expect(screen.getAllByLabelText(/^Section \d of 4:/)).toHaveLength(4);
   }, 15_000);
+
+  it("starts with a business story and asks food follow-ups after the story", () => {
+    render(<Onboarding initial={{ ...initial, industry: "catering" }} onComplete={vi.fn()} />);
+
+    expect(screen.getByLabelText("Tell us about your business")).toHaveValue(initial.voice_sample);
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]!);
+
+    expect(screen.getByLabelText(/Which food-service license/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/licensed commercial kitchen/)).toBeInTheDocument();
+  });
 
   it("offers legal entity types on step 1, not lifecycle stages", () => {
     render(<Onboarding initial={initial} onComplete={vi.fn()} />);

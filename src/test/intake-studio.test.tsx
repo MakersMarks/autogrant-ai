@@ -12,7 +12,6 @@ vi.mock("@/lib/location/location.functions", () => ({
 vi.mock("@/lib/ai/ai.functions", () => ({
   saveIntake: vi.fn(),
   saveEligibilityFacts: vi.fn(),
-  generateExecutiveSummary: vi.fn(),
 }));
 
 import { IntakeStudio } from "@/components/autogrant/IntakeStudio";
@@ -60,7 +59,6 @@ describe("IntakeStudio", () => {
       <IntakeStudio
         initial={{ ...initial, location: "" }}
         onSaved={vi.fn()}
-        onSummary={vi.fn()}
         onError={vi.fn()}
       />,
     );
@@ -75,7 +73,7 @@ describe("IntakeStudio", () => {
       initial as unknown as Awaited<ReturnType<typeof saveIntake>>,
     );
     render(
-      <IntakeStudio initial={initial} onSaved={vi.fn()} onSummary={vi.fn()} onError={vi.fn()} />,
+      <IntakeStudio initial={initial} onSaved={vi.fn()} onError={vi.fn()} />,
     );
 
     fireEvent.change(screen.getByLabelText("Project / venture name"), {
@@ -95,7 +93,7 @@ describe("IntakeStudio", () => {
 
   it("clears the city when the state is changed by hand", () => {
     render(
-      <IntakeStudio initial={initial} onSaved={vi.fn()} onSummary={vi.fn()} onError={vi.fn()} />,
+      <IntakeStudio initial={initial} onSaved={vi.fn()} onError={vi.fn()} />,
     );
 
     expect(screen.getByLabelText("City")).toHaveValue("Ames");
@@ -109,7 +107,6 @@ describe("IntakeStudio", () => {
       <IntakeStudio
         initial={{ ...initial, location: "" }}
         onSaved={vi.fn()}
-        onSummary={vi.fn()}
         onError={vi.fn()}
       />,
     );
@@ -132,7 +129,6 @@ describe("IntakeStudio", () => {
       <IntakeStudio
         initial={{ ...initial, location: "" }}
         onSaved={vi.fn()}
-        onSummary={vi.fn()}
         onError={vi.fn()}
       />,
     );
@@ -147,7 +143,6 @@ describe("IntakeStudio", () => {
       <IntakeStudio
         initial={{ ...initial, location: "Monrovia, Liberia" }}
         onSaved={vi.fn()}
-        onSummary={vi.fn()}
         onError={vi.fn()}
       />,
     );
@@ -164,7 +159,7 @@ describe("IntakeStudio", () => {
       legacy as unknown as Awaited<ReturnType<typeof saveIntake>>,
     );
     render(
-      <IntakeStudio initial={legacy} onSaved={vi.fn()} onSummary={vi.fn()} onError={vi.fn()} />,
+      <IntakeStudio initial={legacy} onSaved={vi.fn()} onError={vi.fn()} />,
     );
 
     expect(screen.getByLabelText("Lifecycle stage")).toHaveValue("Operating business");
@@ -177,9 +172,16 @@ describe("IntakeStudio", () => {
     });
   });
 
+  it("does not ask for a summary before the budget is built", () => {
+    render(<IntakeStudio initial={initial} onSaved={vi.fn()} onError={vi.fn()} />);
+
+    expect(screen.queryByRole("button", { name: /executive summary/i })).toBeNull();
+    expect(screen.queryByLabelText("Core Problem Statement")).toBeNull();
+  });
+
   it("hides the business facts until the profile row has those columns", () => {
     render(
-      <IntakeStudio initial={initial} onSaved={vi.fn()} onSummary={vi.fn()} onError={vi.fn()} />,
+      <IntakeStudio initial={initial} onSaved={vi.fn()} onError={vi.fn()} />,
     );
 
     expect(screen.queryByLabelText("Employees")).toBeNull();
@@ -208,7 +210,6 @@ describe("IntakeStudio", () => {
         }}
         onFactsSaved={onFactsSaved}
         onSaved={vi.fn()}
-        onSummary={vi.fn()}
         onError={vi.fn()}
       />,
     );

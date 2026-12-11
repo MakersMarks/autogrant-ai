@@ -52,8 +52,35 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
             3.
           </span>
           <span>
-            <strong className="text-slate-100">Draft, review, submit yourself.</strong> AutoGrant
-            prepares the narrative and budget; you send it through the funder&apos;s own portal.
+            <strong className="text-slate-100">Research the funder.</strong> Check Candid, 990
+            filings and the funder&apos;s own award history before you write.
+          </span>
+        </li>
+        <li className="flex gap-2">
+          <span aria-hidden="true" className="font-mono text-slate-500">
+            4.
+          </span>
+          <span>
+            <strong className="text-slate-100">Add your evidence.</strong> Put the documents that
+            prove your costs and claims in the Vault.
+          </span>
+        </li>
+        <li className="flex gap-2">
+          <span aria-hidden="true" className="font-mono text-slate-500">
+            5.
+          </span>
+          <span>
+            <strong className="text-slate-100">Build the budget.</strong> The summary cannot state
+            the request until the costs are complete.
+          </span>
+        </li>
+        <li className="flex gap-2">
+          <span aria-hidden="true" className="font-mono text-slate-500">
+            6.
+          </span>
+          <span>
+            <strong className="text-slate-100">Draft, then summarize.</strong> Write the narrative,
+            then the executive summary last. Submit it through the funder&apos;s own portal.
           </span>
         </li>
       </ol>

@@ -12,6 +12,24 @@ export const redTeamRubricWeights = {
 
 export type RedTeamModuleId = keyof typeof redTeamRubricWeights;
 
+export const fiveCLabels = {
+  compliance: "Compliance",
+  completeness: "Completeness",
+  coherence: "Coherence",
+  consistency: "Consistency",
+  correctness: "Correctness",
+} as const;
+
+export type FiveCId = keyof typeof fiveCLabels;
+export type FiveCStatus = "pass" | "review" | "fail";
+
+export interface FiveCResult {
+  id: FiveCId;
+  label: (typeof fiveCLabels)[FiveCId];
+  status: FiveCStatus;
+  findings: RedTeamFinding[];
+}
+
 export interface RedTeamBudget {
   /** Amount requested from the grant, not the overall project budget. */
   requestedAmount?: number;
@@ -64,6 +82,8 @@ export interface RedTeamResult {
   maxScore: 100;
   assessment: "deterministic heuristic; semantic coverage is approximate";
   modules: RedTeamModuleResult[];
+  /** The same findings grouped as the 5 Cs rapid reviewer checklist. */
+  fiveCs: FiveCResult[];
   /** One score per published criterion, with the section that answers it. */
   funderRubric: FunderRubricScore | null;
 }
@@ -393,6 +413,11 @@ function evaluateEvidence(input: RedTeamInput) {
             message: "Every checked number in the draft appears in the supplied facts.",
           },
     );
+  } else {
+    findings.push({
+      code: "figures_not_checked",
+      message: "No source facts were supplied, so figures were not checked.",
+    });
   }
   return {
     rate: mandatory.length ? (mandatory.length - missing.length) / mandatory.length : 1,
@@ -611,6 +636,91 @@ function evaluateMatch(budget: RedTeamBudget | undefined) {
   };
 }
 
+type FiveCCodeStatus = "pass" | "review" | "fail";
+type FiveCCodeMapping = { c: FiveCId; status: FiveCCodeStatus };
+
+/** One owner for each finding code: which C it belongs to and how serious it is. */
+const FIVE_C_CODE_MAP: Record<string, readonly FiveCCodeMapping[]> = {
+  missing_headings: [
+    { c: "compliance", status: "fail" },
+    { c: "completeness", status: "fail" },
+  ],
+  headings_present: [
+    { c: "compliance", status: "pass" },
+    { c: "completeness", status: "pass" },
+  ],
+  headings_unspecified: [
+    { c: "compliance", status: "review" },
+    { c: "completeness", status: "review" },
+  ],
+  total_word_limit_exceeded: [{ c: "compliance", status: "fail" }],
+  section_word_limit_exceeded: [{ c: "compliance", status: "fail" }],
+  section_word_limit_unverifiable: [{ c: "compliance", status: "review" }],
+  prompt_word_limit_exceeded: [{ c: "compliance", status: "fail" }],
+  prompt_word_limit_unverifiable: [{ c: "compliance", status: "review" }],
+  prompt_character_limit_exceeded: [{ c: "compliance", status: "fail" }],
+  prompt_character_limit_unverifiable: [{ c: "compliance", status: "review" }],
+  word_limits_met: [{ c: "compliance", status: "pass" }],
+  word_limits_unspecified: [{ c: "compliance", status: "review" }],
+  required_evidence_missing: [{ c: "compliance", status: "fail" }],
+  required_evidence_available: [{ c: "compliance", status: "pass" }],
+  no_mandatory_evidence: [{ c: "compliance", status: "pass" }],
+  funder_prompts_unverified: [{ c: "completeness", status: "fail" }],
+  funder_criteria_unverified: [{ c: "completeness", status: "fail" }],
+  funder_prompt_or_criterion_coverage_approximate: [{ c: "completeness", status: "review" }],
+  funder_prompt_or_criterion_keywords_found: [{ c: "completeness", status: "pass" }],
+  funder_specific_rubric_unavailable: [{ c: "completeness", status: "review" }],
+  empty_proposal: [{ c: "coherence", status: "fail" }],
+  banned_terms_found: [{ c: "coherence", status: "fail" }],
+  no_banned_terms: [{ c: "coherence", status: "pass" }],
+  repetitive_lengths_or_sentences: [{ c: "coherence", status: "fail" }],
+  varied_lengths: [{ c: "coherence", status: "pass" }],
+  bullet_heavy: [{ c: "coherence", status: "review" }],
+  bullets_within_threshold: [{ c: "coherence", status: "pass" }],
+  budget_total_narrative_mismatch: [{ c: "consistency", status: "fail" }],
+  budget_total_narrative_aligned: [{ c: "consistency", status: "pass" }],
+  budget_item_narrative_mismatch: [{ c: "consistency", status: "fail" }],
+  budget_item_narrative_aligned: [{ c: "consistency", status: "pass" }],
+  budget_line_items_not_supplied: [{ c: "consistency", status: "review" }],
+  match_shortfall: [{ c: "consistency", status: "fail" }],
+  match_details_missing: [{ c: "consistency", status: "fail" }],
+  match_amount_satisfied: [{ c: "consistency", status: "pass" }],
+  match_not_required: [{ c: "consistency", status: "pass" }],
+  match_requirement_unspecified: [{ c: "consistency", status: "review" }],
+  ceiling_exceeded: [{ c: "consistency", status: "fail" }],
+  requested_amount_missing: [{ c: "consistency", status: "fail" }],
+  within_ceiling: [{ c: "consistency", status: "pass" }],
+  ceiling_unspecified: [{ c: "consistency", status: "review" }],
+  figures_not_in_supplied_facts: [{ c: "correctness", status: "fail" }],
+  figures_grounded: [{ c: "correctness", status: "pass" }],
+  figures_not_checked: [{ c: "correctness", status: "review" }],
+};
+
+export function redTeamFindingIsProblem(code: string): boolean {
+  return (FIVE_C_CODE_MAP[code] ?? []).some((mapping) => mapping.status === "fail");
+}
+
+function fiveCsFor(modules: readonly RedTeamModuleResult[]): FiveCResult[] {
+  const allFindings = modules.flatMap((module) => module.findings);
+  return (Object.keys(fiveCLabels) as FiveCId[]).map((id) => {
+    const findings = allFindings.filter((finding) =>
+      FIVE_C_CODE_MAP[finding.code]?.some(
+        (mapping) => mapping.c === id && mapping.status !== "pass",
+      ),
+    );
+    const status: FiveCStatus = findings.some((finding) =>
+      FIVE_C_CODE_MAP[finding.code]?.some(
+        (mapping) => mapping.c === id && mapping.status === "fail",
+      ),
+    )
+      ? "fail"
+      : findings.length
+        ? "review"
+        : "pass";
+    return { id, label: fiveCLabels[id], status, findings };
+  });
+}
+
 /**
  * Audits proposal structure, evidence, writing patterns, and supplied budget facts.
  * This deterministic heuristic does not use embeddings; semantic coverage is approximate.
@@ -653,11 +763,13 @@ export function evaluateProposalRedTeam(input: RedTeamInput): RedTeamResult {
       })(),
     ),
   ];
+  const score = modules.reduce((total, module) => total + module.score, 0);
   return {
-    score: modules.reduce((total, module) => total + module.score, 0),
+    score,
     maxScore: 100,
     assessment: "deterministic heuristic; semantic coverage is approximate",
     modules,
+    fiveCs: fiveCsFor(modules),
     funderRubric: scoreAgainstFunderRubric({
       text: input.proposalText,
       criteria: input.bom.rubricCriteria ?? [],

@@ -9,11 +9,11 @@
  */
 export const WORKSPACE_VIEWS = [
   { key: "Dashboard", label: "Overview" },
-  { key: "Grants", label: "Find grants" },
   { key: "Profile", label: "Profile" },
-  { key: "Studio", label: "Proposal studio" },
-  { key: "Budget", label: "Budget" },
+  { key: "Grants", label: "Find grants" },
   { key: "Vault", label: "Vault" },
+  { key: "Budget", label: "Budget" },
+  { key: "Studio", label: "Proposal studio" },
   { key: "Tracker", label: "Application tracker" },
   { key: "Settings", label: "Settings" },
 ] as const;

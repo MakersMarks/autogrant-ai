@@ -1,3 +1,5 @@
+import { parseLocation } from "@/lib/grants-gov/rules";
+
 /**
  * The eligibility screen that runs before a draft.
  *
@@ -89,16 +91,56 @@ export type EligibilityVerdict = {
 };
 
 const STATE_NAMES: Record<string, string> = {
-  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California",
-  CO: "Colorado", CT: "Connecticut", DE: "Delaware", FL: "Florida", GA: "Georgia",
-  HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas",
-  KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts",
-  MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana",
-  NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico",
-  NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma",
-  OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina",
-  SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont",
-  VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
+  AL: "Alabama",
+  AK: "Alaska",
+  AZ: "Arizona",
+  AR: "Arkansas",
+  CA: "California",
+  CO: "Colorado",
+  CT: "Connecticut",
+  DE: "Delaware",
+  FL: "Florida",
+  GA: "Georgia",
+  HI: "Hawaii",
+  ID: "Idaho",
+  IL: "Illinois",
+  IN: "Indiana",
+  IA: "Iowa",
+  KS: "Kansas",
+  KY: "Kentucky",
+  LA: "Louisiana",
+  ME: "Maine",
+  MD: "Maryland",
+  MA: "Massachusetts",
+  MI: "Michigan",
+  MN: "Minnesota",
+  MS: "Mississippi",
+  MO: "Missouri",
+  MT: "Montana",
+  NE: "Nebraska",
+  NV: "Nevada",
+  NH: "New Hampshire",
+  NJ: "New Jersey",
+  NM: "New Mexico",
+  NY: "New York",
+  NC: "North Carolina",
+  ND: "North Dakota",
+  OH: "Ohio",
+  OK: "Oklahoma",
+  OR: "Oregon",
+  PA: "Pennsylvania",
+  RI: "Rhode Island",
+  SC: "South Carolina",
+  SD: "South Dakota",
+  TN: "Tennessee",
+  TX: "Texas",
+  UT: "Utah",
+  VT: "Vermont",
+  VA: "Virginia",
+  WA: "Washington",
+  WV: "West Virginia",
+  WI: "Wisconsin",
+  WY: "Wyoming",
   DC: "District of Columbia",
 };
 
@@ -141,10 +183,7 @@ function ownerLabel(owner: OwnerType): string {
  * program; a rule the facts cannot answer yet returns "unknown" and asks for
  * exactly those answers. Nothing is inferred from a missing field.
  */
-export function screenEligibility(
-  facts: OwnerFacts,
-  program: ScreenProgram,
-): EligibilityVerdict {
+export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): EligibilityVerdict {
   const missing: Array<keyof OwnerFacts> = [];
   if (program.allowsForProfit === false) {
     return {
@@ -222,7 +261,9 @@ export function screenEligibility(
   }
 
   if (program.minMonthsInBusiness !== undefined) {
-    const months = facts.monthsInBusiness ?? (facts.yearsInBusiness === null ? null : facts.yearsInBusiness * 12);
+    const months =
+      facts.monthsInBusiness ??
+      (facts.yearsInBusiness === null ? null : facts.yearsInBusiness * 12);
     if (months === null) missing.push("yearsInBusiness");
     else if (months < program.minMonthsInBusiness) {
       return {
@@ -278,13 +319,15 @@ export function screenEligibility(
     };
   }
 
-  return { status: "eligible", reason: "No published rule you entered rules you out.", missing: [] };
+  return {
+    status: "eligible",
+    reason: "No published rule you entered rules you out.",
+    missing: [],
+  };
 }
 
 /** What the screen can read from a saved profile row, without inventing values. */
-export function factsFromProfile(
-  profile: Record<string, unknown> | null | undefined,
-): OwnerFacts {
+export function factsFromProfile(profile: Record<string, unknown> | null | undefined): OwnerFacts {
   if (!profile) return EMPTY_OWNER_FACTS;
   const number = (value: unknown): number | null => {
     if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? value : null;
@@ -293,6 +336,7 @@ export function factsFromProfile(
     return Number.isFinite(parsed) ? parsed : null;
   };
   const months = number(profile["months_in_business"]);
+  const place = parseLocation(String(profile["location"] ?? ""));
   const demographics = Array.isArray(profile["demographics"])
     ? (profile["demographics"] as unknown[]).map((item) => String(item).toLowerCase())
     : [];
@@ -308,8 +352,8 @@ export function factsFromProfile(
     hasEin: null,
     yearsInBusiness: months === null ? null : Math.floor(months / 12),
     employeeCount: number(profile["employee_count"]),
-    state: stateCodeFromLocation(String(profile["location"] ?? "")),
-    city: "",
+    state: place.stateCode,
+    city: place.city,
     ownerType,
     hasUei: null,
     monthsInBusiness: months,
@@ -340,18 +384,61 @@ export function factsFromSaved(
     hasEin: bool(input["hasEin"]) ?? base.hasEin,
     yearsInBusiness: years,
     employeeCount: number(input["employeeCount"]) ?? base.employeeCount,
-    state: String(input["state"] ?? "").trim().toUpperCase() || base.state,
+    state:
+      String(input["state"] ?? "")
+        .trim()
+        .toUpperCase() || base.state,
     city: String(input["city"] ?? "").trim() || base.city,
     ownerType,
     hasUei: bool(input["hasUei"]) ?? base.hasUei,
     monthsInBusiness:
-      number(input["monthsInBusiness"]) ?? base.monthsInBusiness ?? (years === null ? null : years * 12),
+      number(input["monthsInBusiness"]) ??
+      base.monthsInBusiness ??
+      (years === null ? null : years * 12),
   };
 }
 
 /** The value saved on the account, unchanged shape. */
 export function savedFacts(facts: OwnerFacts): Record<string, unknown> {
   return { ...facts };
+}
+
+const EIN_EVIDENCE_KEYS = new Set(["ein", "ein_letter"]);
+
+/** True when the Vault holds an EIN letter, so the yes/no can be answered. */
+export function hasEinEvidence(evidenceIds: readonly string[]): boolean {
+  return evidenceIds.some((id) =>
+    EIN_EVIDENCE_KEYS.has(
+      id
+        .trim()
+        .toLowerCase()
+        .replace(/[\s-]+/gu, "_"),
+    ),
+  );
+}
+
+/** Set the EIN answer to yes only when it is unknown and the Vault proves it. */
+/**
+ * The quiz already asks about an EIN and a UEI. Reuse those answers instead of
+ * asking the same question again in the eligibility screen. A saved answer wins.
+ */
+export function factsWithQuizAnswers(
+  facts: OwnerFacts,
+  quiz: Readonly<Record<string, unknown>>,
+): OwnerFacts {
+  const hasEin =
+    facts.hasEin === null && typeof quiz["e_ein"] === "boolean" ? quiz["e_ein"] : facts.hasEin;
+  const hasUei =
+    facts.hasUei === null && typeof quiz["f_uei"] === "boolean" ? quiz["f_uei"] : facts.hasUei;
+  return hasEin === facts.hasEin && hasUei === facts.hasUei ? facts : { ...facts, hasEin, hasUei };
+}
+
+export function factsWithVaultEin(
+  facts: OwnerFacts,
+  hasEinDocument: boolean,
+): { facts: OwnerFacts; fromVault: boolean } {
+  if (!hasEinDocument || facts.hasEin !== null) return { facts, fromVault: false };
+  return { facts: { ...facts, hasEin: true }, fromVault: true };
 }
 
 export function missingFacts(facts: OwnerFacts): Array<keyof OwnerFacts> {

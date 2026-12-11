@@ -6,6 +6,7 @@ const serverFns = vi.hoisted(() => ({
   checkDraftReadiness: vi.fn(),
   draftDocumentStep: vi.fn(),
   generateGrantDocument: vi.fn(),
+  generateExecutiveSummary: vi.fn(),
   loadGrantNoticeText: vi.fn(),
   loadGrantRequirements: vi.fn(),
   saveProposalDraft: vi.fn(),
@@ -122,6 +123,38 @@ describe("Proposal studio document selection", () => {
     serverFns.saveProposalDraft.mockResolvedValue({ applicationId: "app-1" });
   });
 
+  it("opens at the step the application path sends it to", async () => {
+    render(
+      <ProposalStudio
+        grant={grant}
+        voiceCalibrated
+        initialView="summary"
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+
+    expect(await screen.findByText("Executive summary comes last")).toBeInTheDocument();
+    await waitFor(() => expect(serverFns.loadGrantRequirements).toHaveBeenCalled());
+  });
+
+  it("shows the Candid history step and saves a checked record", async () => {
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+    await waitFor(() => expect(serverFns.loadGrantRequirements).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Funder History" }));
+    expect(screen.getByText("Candid Foundation Directory")).toBeInTheDocument();
+    expect(screen.getAllByText(/no Candid API key/).length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByLabelText("Past awards to businesses like yours"), {
+      target: { value: "2024 — $25,000 to a Cedar Rapids food business." },
+    });
+    fireEvent.click(screen.getByLabelText(/I checked Candid/));
+    fireEvent.click(screen.getByRole("button", { name: "Save funder history" }));
+
+    await waitFor(() => expect(screen.getByText(/Funder history saved/)).toBeInTheDocument());
+  });
+
   it("tells you what this grant needs from you before you draft", async () => {
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 
@@ -172,7 +205,9 @@ describe("Proposal studio document selection", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save answers to facts" }));
 
-    const facts = screen.getByLabelText("Facts and proof to use in this draft") as HTMLTextAreaElement;
+    const facts = screen.getByLabelText(
+      "Facts and proof to use in this draft",
+    ) as HTMLTextAreaElement;
     expect(facts.value).toContain("City: Cedar Rapids, Iowa");
     expect(facts.value).toContain("Amount: $18,400");
     // A saved answer is not asked a second time.
@@ -210,6 +245,26 @@ describe("Proposal studio document selection", () => {
     // The studio picked the set; the applicant only starts the drafting.
     expect(screen.getByText(/0 of 2 drafted/)).toBeInTheDocument();
     expect(screen.getByText(/Draft all required \(2 left\)/)).toBeInTheDocument();
+  });
+
+  it("puts the funder rubric first and shows the 5 Cs review", async () => {
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: "Open Statement of Need" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+    await screen.findByText(/Saved to Vault as/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Audit & readiness" }));
+
+    expect(await screen.findByText("Funder rubric score")).toBeInTheDocument();
+    expect(screen.getByText("Funder history not checked")).toBeInTheDocument();
+    expect(screen.getByText("AutoGrant readiness check")).toBeInTheDocument();
+    expect(screen.getByText("AutoGrant readiness modules")).toBeInTheDocument();
+    expect(screen.getByText("5 Cs rapid review")).toBeInTheDocument();
+    expect(screen.getByText(/funder-specific check is unavailable/)).toBeInTheDocument();
   });
 
   it("shows the private pre-draft audit in the studio, not in the document", async () => {

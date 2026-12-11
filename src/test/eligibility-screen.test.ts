@@ -4,6 +4,9 @@ import {
   EMPTY_OWNER_FACTS,
   factsFromProfile,
   factsFromSaved,
+  factsWithQuizAnswers,
+  factsWithVaultEin,
+  hasEinEvidence,
   missingFacts,
   screenEligibility,
   stateCodeFromLocation,
@@ -74,9 +77,9 @@ describe("eligibility screen", () => {
   });
 
   it("asks for the UEI for a federal notice and blocks when there is none", () => {
-    expect(screenEligibility(facts({ hasUei: null }), { title: "Federal", federal: true }).missing).toContain(
-      "hasUei",
-    );
+    expect(
+      screenEligibility(facts({ hasUei: null }), { title: "Federal", federal: true }).missing,
+    ).toContain("hasUei");
     const blocked = screenEligibility(facts({ hasUei: false }), {
       title: "Federal",
       federal: true,
@@ -88,11 +91,14 @@ describe("eligibility screen", () => {
 
   it("blocks an over-age business and an over-size employer", () => {
     expect(
-      screenEligibility(facts({ yearsInBusiness: 9 }), { title: "Young business", maxYearsInBusiness: 5 })
-        .status,
+      screenEligibility(facts({ yearsInBusiness: 9 }), {
+        title: "Young business",
+        maxYearsInBusiness: 5,
+      }).status,
     ).toBe("blocked");
     expect(
-      screenEligibility(facts({ employeeCount: 60 }), { title: "Small team", maxEmployees: 20 }).status,
+      screenEligibility(facts({ employeeCount: 60 }), { title: "Small team", maxEmployees: 20 })
+        .status,
     ).toBe("blocked");
   });
 
@@ -106,7 +112,10 @@ describe("eligibility screen", () => {
   });
 
   it("says eligible only when every published rule passes", () => {
-    const verdict = screenEligibility(facts(), { title: "Iowa small business grant", states: ["IA"] });
+    const verdict = screenEligibility(facts(), {
+      title: "Iowa small business grant",
+      states: ["IA"],
+    });
     expect(verdict.status).toBe("eligible");
     expect(verdict.missing).toEqual([]);
   });
@@ -115,6 +124,50 @@ describe("eligibility screen", () => {
     expect(missingFacts(EMPTY_OWNER_FACTS)).toContain("hasEin");
     expect(missingFacts(EMPTY_OWNER_FACTS)).toContain("hasUei");
     expect(missingFacts(facts())).toEqual([]);
+  });
+});
+
+describe("quiz answers in the eligibility screen", () => {
+  it("reuses the quiz EIN and UEI answers instead of asking again", () => {
+    const merged = factsWithQuizAnswers(facts({ hasEin: null, hasUei: null }), {
+      e_ein: true,
+      f_uei: false,
+    });
+    expect(merged.hasEin).toBe(true);
+    expect(merged.hasUei).toBe(false);
+  });
+
+  it("does not overwrite an answer already saved in the eligibility screen", () => {
+    const merged = factsWithQuizAnswers(facts({ hasEin: false, hasUei: true }), {
+      e_ein: true,
+      f_uei: false,
+    });
+    expect(merged.hasEin).toBe(false);
+    expect(merged.hasUei).toBe(true);
+  });
+});
+
+describe("EIN from the Vault", () => {
+  it("recognizes an EIN letter slot, but not an unrelated document", () => {
+    expect(hasEinEvidence(["ein"])).toBe(true);
+    expect(hasEinEvidence(["EIN-Letter"])).toBe(true);
+    expect(hasEinEvidence(["photo_id"])).toBe(false);
+    expect(hasEinEvidence(["legal_tax"])).toBe(false);
+    expect(hasEinEvidence([])).toBe(false);
+  });
+
+  it("sets yes only when the answer is unknown and an EIN letter exists", () => {
+    const unknown = factsWithVaultEin({ ...EMPTY_OWNER_FACTS, hasEin: null }, true);
+    expect(unknown.facts.hasEin).toBe(true);
+    expect(unknown.fromVault).toBe(true);
+
+    const savedNo = factsWithVaultEin({ ...EMPTY_OWNER_FACTS, hasEin: false }, true);
+    expect(savedNo.facts.hasEin).toBe(false);
+    expect(savedNo.fromVault).toBe(false);
+
+    const noDocument = factsWithVaultEin({ ...EMPTY_OWNER_FACTS, hasEin: null }, false);
+    expect(noDocument.facts.hasEin).toBeNull();
+    expect(noDocument.fromVault).toBe(false);
   });
 });
 
@@ -128,6 +181,7 @@ describe("saved facts", () => {
       demographics: ["women-owned"],
     });
     expect(fromProfile.state).toBe("IA");
+    expect(fromProfile.city).toBe("Des Moines");
     expect(fromProfile.yearsInBusiness).toBe(3);
     expect(fromProfile.ownerType).toBe("woman");
     expect(fromProfile.hasEin).toBeNull();

@@ -21,6 +21,20 @@ describe("funderResearchLinks", () => {
     expect(links.some((link) => link.label === "Search past grantees")).toBe(true);
   });
 
+  it("adds the Candid history path for a foundation", () => {
+    const links = funderResearchLinks({
+      funderName: "Example Foundation",
+      funderType: "private_foundation",
+    });
+    const directory = links.find((link) => link.label === "Candid Foundation Directory");
+    const finder = links.find((link) => link.label === "Candid 990 Finder");
+
+    expect(directory?.href).toBe("https://fconline.foundationcenter.org/");
+    expect(directory?.note).toContain("no Candid API key");
+    expect(finder?.href).toBe("https://candid.org/research-and-verify-nonprofits/990-finder");
+    expect(finder?.note).toContain("grants paid");
+  });
+
   it("links to federal award history for a government agency", () => {
     const links = funderResearchLinks({
       funderName: "Department of Energy",
@@ -30,6 +44,7 @@ describe("funderResearchLinks", () => {
     expect(awards?.href).toBe("https://www.usaspending.gov/keyword_search");
     expect(awards?.note).toContain("Department of Energy");
     expect(links.some((link) => link.label === "990 filings & finances")).toBe(false);
+    expect(links.some((link) => link.label === "Candid Foundation Directory")).toBe(false);
   });
 
   it("includes the official page only when it is an http(s) URL", () => {

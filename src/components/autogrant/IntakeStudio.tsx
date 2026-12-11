@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { generateExecutiveSummary, saveEligibilityFacts, saveIntake } from "@/lib/ai/ai.functions";
-import { wordCount, type Intake } from "@/lib/ai/proposal-policy";
+import { saveEligibilityFacts, saveIntake } from "@/lib/ai/ai.functions";
+import type { Intake } from "@/lib/ai/proposal-policy";
 import {
   EMPTY_ELIGIBILITY_FACTS,
   INCOME_BAND_OPTIONS,
@@ -26,7 +26,6 @@ export function IntakeStudio({
   factsSupported = false,
   onFactsSaved,
   onSaved,
-  onSummary,
   onError,
 }: {
   initial: Intake;
@@ -35,17 +34,13 @@ export function IntakeStudio({
   factsSupported?: boolean;
   onFactsSaved?: (facts: EligibilityFacts) => void;
   onSaved: (value: Intake) => void;
-  onSummary: (text: string) => void;
   onError: (message: string) => void;
 }) {
   const [intake, setIntake] = useState(initial);
   const [factsDraft, setFactsDraft] = useState(() => answeredEligibilityFacts(facts));
-  const [problem, setProblem] = useState("");
-  const [solution, setSolution] = useState("");
   const [busy, setBusy] = useState(false);
   const save = useServerFn(saveIntake);
   const saveFacts = useServerFn(saveEligibilityFacts);
-  const summarize = useServerFn(generateExecutiveSummary);
   useEffect(() => {
     setIntake(initial);
   }, [initial]);
@@ -94,12 +89,27 @@ export function IntakeStudio({
     );
   return (
     <section className="space-y-4 border-y border-border py-5 text-foreground">
-      <h2 className="text-lg font-semibold">Active intake & executive summary</h2>
+      <h2 className="text-lg font-semibold">Active intake</h2>
       <p className="text-xs leading-relaxed text-muted-foreground">
         These answers feed grant matching, eligibility checks and every draft. Fields marked * are
         required.
       </p>
       <h3 className="text-sm font-semibold">Business basics</h3>
+      <label className="block space-y-1 text-xs text-muted-foreground">
+        Tell us about your business
+        <textarea
+          className={`${inputClass} min-h-28`}
+          aria-label="Tell us about your business"
+          value={intake.voice_sample ?? ""}
+          maxLength={4000}
+          onChange={(e) => setIntake({ ...intake, voice_sample: e.target.value })}
+          placeholder="What do you make or do? Who do you serve? What have you already done? What do you need the money to pay for?"
+        />
+        <span className="block text-[11px] leading-relaxed">
+          Used to find grants, ask follow-up questions, and mirror your voice in drafts. You can
+          change it here at any time.
+        </span>
+      </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {fields.map(({ key, label, help }) => (
           <label key={key} className="space-y-1 text-xs text-muted-foreground">
@@ -277,52 +287,6 @@ export function IntakeStudio({
         }}
       >
         Save intake
-      </Button>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {[
-          { label: "Core Problem Statement", value: problem, set: setProblem },
-          {
-            label: "Proposed Solution & Operational Architecture",
-            value: solution,
-            set: setSolution,
-          },
-        ].map((field) => (
-          <label key={field.label} className="space-y-1 text-xs text-muted-foreground">
-            {field.label}
-            <textarea
-              aria-label={field.label}
-              className={`${inputClass} min-h-32`}
-              value={field.value}
-              onChange={(e) => field.set(e.target.value)}
-            />
-            <span className={wordCount(field.value) > 300 ? "text-destructive" : ""}>
-              {wordCount(field.value)} / 300 words
-            </span>
-          </label>
-        ))}
-      </div>
-      <Button
-        disabled={
-          busy ||
-          !problem.trim() ||
-          !solution.trim() ||
-          wordCount(problem) > 300 ||
-          wordCount(solution) > 300
-        }
-        onClick={async () => {
-          setBusy(true);
-          try {
-            await persist();
-            const result = await summarize({ data: { problem, solution } });
-            onSummary(result.narrative);
-          } catch (e) {
-            onError(e instanceof Error ? e.message : "Summary generation failed.");
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {busy ? "Working…" : "Generate executive summary"}
       </Button>
     </section>
   );

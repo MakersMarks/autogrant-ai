@@ -27,7 +27,9 @@ import {
 } from "@/lib/ai/proposal-policy";
 import type { Grant } from "@/lib/grants";
 import { draftVerdict } from "@/lib/grants/draft-fit";
-import { evaluateProposalRedTeam } from "@/lib/ai/red-team";
+import { hasFunderHistory } from "@/lib/grants/funder-history";
+import { hasEinEvidence } from "@/lib/grants/eligibility-screen";
+import { evaluateProposalRedTeam, redTeamFindingIsProblem } from "@/lib/ai/red-team";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
 import { standardTemplate } from "@/lib/ai/standard-template";
 import { buildBudgetJustification, type BudgetInput, BudgetCalculation } from "@/lib/budget";
@@ -41,8 +43,11 @@ import {
   winnerResearchForProgram,
 } from "@/lib/grants/sources/winner-research";
 import { BudgetBuilder } from "./BudgetBuilder";
+import { FinalSummaryPanel } from "./FinalSummaryPanel";
+import { FunderHistoryPanel } from "./FunderHistoryPanel";
 import { FunderRubricPanel } from "./FunderRubricPanel";
 import { EligibilityScreenPanel } from "./EligibilityScreenPanel";
+import { ReadinessInterview } from "./ReadinessInterview";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { loadDraftFacts, saveDraftFacts } from "@/lib/drafting/proof-notes";
 import { findBracketPlaceholders } from "@/lib/drafting/submission-checklist";
@@ -129,6 +134,18 @@ const findRequirementsForType = (bom: GrantRequirementBOM, type: DocumentType) =
 const isDocumentType = (value: string): value is DocumentType =>
   (documentTypes as readonly string[]).includes(value);
 
+function summaryLimitFromNotice(bom: GrantRequirementBOM | null) {
+  const prompt = bom?.extractedPrompts?.find((item) =>
+    /executive summary|project summary|\babstract\b/i.test(item.question),
+  );
+  if (!prompt || (!prompt.maxWords && !prompt.maxCharacters)) return null;
+  return {
+    ...(prompt.maxWords ? { maxWords: prompt.maxWords } : {}),
+    ...(prompt.maxCharacters ? { maxCharacters: prompt.maxCharacters } : {}),
+    source: prompt.question,
+  };
+}
+
 function defaultDocumentType(grant: Grant): DocumentType {
   if (/\b(?:letter of inquiry|LOI)\b/i.test(`${grant.title} ${grant.eligibilityReason}`)) {
     return "letter_of_inquiry";
@@ -138,29 +155,44 @@ function defaultDocumentType(grant: Grant): DocumentType {
   return "executive_summary";
 }
 
+export type ProposalStudioView =
+  "history" | "documents" | "budget" | "summary" | "audit" | "requirements" | "winners" | "submit";
+
 export function ProposalStudio({
   grant,
   voiceCalibrated,
+  businessFactsText = "",
   availableEvidenceIds = [],
   vaultAttachments = [],
   applicant,
+  userId,
+  initialView,
   onAskMissingDetails,
+  onResearchSaved,
   onClose,
   onSaved,
 }: {
   grant: Grant;
   voiceCalibrated: boolean;
+  /** Saved business-interview answers, one fact per line. */
+  businessFactsText?: string;
   availableEvidenceIds?: readonly string[];
   vaultAttachments?: readonly { fileName: string; storagePath: string }[];
   applicant?: PackageApplicant;
+  /** Scopes the browser-saved funder history to the signed-in account. */
+  userId?: string;
+  initialView?: ProposalStudioView;
   onAskMissingDetails?: () => void;
+  onResearchSaved?: () => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [type, setType] = useState<DocumentType>(() => defaultDocumentType(grant));
-  const [view, setView] = useState<
-    "documents" | "budget" | "audit" | "requirements" | "winners" | "submit"
-  >("documents");
+  const [view, setView] = useState<ProposalStudioView>(initialView ?? "documents");
+  const funderHistoryChecked = hasFunderHistory(grant.id, userId);
+  useEffect(() => {
+    if (initialView) setView(initialView);
+  }, [initialView]);
   const [docs, setDocs] = useState<
     Partial<Record<DocumentType, { sections: Section[]; fileName: string }>>
   >({});
@@ -195,6 +227,28 @@ export function ProposalStudio({
   useEffect(() => {
     setProofFacts(loadDraftFacts(grant.id).join("\n"));
   }, [grant.id]);
+  // The onboarding interview already knows some facts. Seed them once so the
+  // pre-draft interview does not ask the same question again.
+  useEffect(() => {
+    if (!businessFactsText.trim()) return;
+    const existing = loadDraftFacts(grant.id);
+    const labels = new Set(
+      existing
+        .map((line) => /^([^:]{1,80}):/u.exec(line.trim())?.[1]?.trim().toLowerCase())
+        .filter((label): label is string => Boolean(label)),
+    );
+    const additions: string[] = [];
+    for (const raw of businessFactsText.split("\n")) {
+      const line = raw.trim();
+      const label = /^([^:]{1,80}):/u.exec(line)?.[1]?.trim().toLowerCase() ?? "";
+      if (!line || !label || labels.has(label)) continue;
+      labels.add(label);
+      additions.push(line);
+    }
+    if (!additions.length) return;
+    saveDraftFacts(grant.id, [...existing, ...additions].slice(-40));
+    setProofFacts(loadDraftFacts(grant.id).join("\n"));
+  }, [grant.id, businessFactsText]);
   const [packageBusy, setPackageBusy] = useState(false);
   const genStep = useServerFn(draftDocumentStep);
   const readinessStep = useServerFn(checkDraftReadiness);
@@ -327,7 +381,9 @@ export function ProposalStudio({
   const draftText = useMemo(
     () =>
       Object.values(docs)
-        .flatMap((doc) => (doc?.sections ?? []).map((section) => `## ${section.title}\n${section.body}`))
+        .flatMap((doc) =>
+          (doc?.sections ?? []).map((section) => `## ${section.title}\n${section.body}`),
+        )
         .join("\n\n"),
     [docs],
   );
@@ -356,6 +412,19 @@ export function ProposalStudio({
     toast.success(
       `${entries.length} fact${entries.length === 1 ? "" : "s"} saved. Draft the document again to use ${entries.length === 1 ? "it" : "them"}.`,
     );
+  };
+  /** Replace one interview fact by its label, keeping the newest line. */
+  const saveReadinessFact = (label: string, answer: string) => {
+    const existing = loadDraftFacts(grant.id);
+    const prefix = `${label}:`.toLowerCase();
+    const next = existing.filter((line) => !line.trim().toLowerCase().startsWith(prefix));
+    const clean = answer
+      .replace(/\s+/gu, " ")
+      .trim()
+      .slice(0, Math.max(40, 300 - label.length - 2));
+    if (clean) next.push(`${label}: ${clean}`);
+    saveDraftFacts(grant.id, next.slice(-40));
+    setProofFacts(loadDraftFacts(grant.id).join("\n"));
   };
   const todoDone = studioTodoList.filter((todo) => todo.done).length;
   const openTodo = (todo: StudioTodo) => {
@@ -1010,6 +1079,11 @@ export function ProposalStudio({
     budgetCeiling: "Budget & Narrative Consistency",
     matchConsistency: "Match Funding Consistency",
   };
+  const fiveCStatus: Record<string, { label: string; className: string }> = {
+    pass: { label: "Pass", className: "text-success" },
+    review: { label: "Review", className: "text-amber-700" },
+    fail: { label: "Fix", className: "text-destructive" },
+  };
 
   return (
     <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
@@ -1042,6 +1116,18 @@ export function ProposalStudio({
         </div>
         <div className="flex gap-2 px-5 pt-4 flex-wrap">
           <button
+            onClick={() => setView("history")}
+            className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "history" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+          >
+            Funder History
+          </button>
+          <button
+            onClick={() => setView("requirements")}
+            className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "requirements" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+          >
+            Grant Requirements
+          </button>
+          <button
             onClick={() => setView("documents")}
             className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "documents" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
           >
@@ -1054,16 +1140,16 @@ export function ProposalStudio({
             Budget
           </button>
           <button
+            onClick={() => setView("summary")}
+            className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "summary" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+          >
+            Executive summary (last)
+          </button>
+          <button
             onClick={() => setView("audit")}
             className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "audit" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
           >
-            Audit &amp; Score (0–100)
-          </button>
-          <button
-            onClick={() => setView("requirements")}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold border ${view === "requirements" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-          >
-            Grant Requirements
+            Audit &amp; readiness
           </button>
           <button
             onClick={() => setView("submit")}
@@ -1079,6 +1165,10 @@ export function ProposalStudio({
               Winner Research
             </button>
           )}
+          <p className="w-full text-[11px] text-muted-foreground">
+            Start with Funder History, then Grant Requirements. Then draft, build the budget, and
+            write the executive summary last.
+          </p>
           {view === "documents" && (
             <details className="w-full">
               <summary className="cursor-pointer text-xs text-muted-foreground">
@@ -1113,8 +1203,8 @@ export function ProposalStudio({
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                AutoGrant writes the documents. These steps are yours, and every draft uses what
-                you put here.
+                AutoGrant writes the documents. These steps are yours, and every draft uses what you
+                put here.
               </p>
               <ul className="space-y-1.5">
                 {studioTodoList.map((todo) => {
@@ -1190,7 +1280,11 @@ export function ProposalStudio({
             </section>
           )}
           {(view === "documents" || view === "requirements") && (
-            <EligibilityScreenPanel grant={grant} applicant={applicant} />
+            <EligibilityScreenPanel
+              grant={grant}
+              applicant={applicant}
+              hasEinDocument={hasEinEvidence(availableEvidenceIds)}
+            />
           )}
           {(view === "documents" || view === "requirements") && (
             <FunderRubricPanel
@@ -1284,6 +1378,26 @@ export function ProposalStudio({
               }}
             />
           </div>
+          {view === "summary" && (
+            <FinalSummaryPanel
+              grant={grant}
+              budget={
+                budgetCalculation?.valid
+                  ? {
+                      total: budgetCalculation.totalProjectCost,
+                      grantRequest: budgetCalculation.grantRequest,
+                      match: budgetCalculation.requiredMatch,
+                      lines: budgetLineItems,
+                    }
+                  : null
+              }
+              draft={toCleanText(draftText)}
+              limit={summaryLimitFromNotice(parsedBOM)}
+              onOpenBudget={() => setView("budget")}
+              onOpenDocuments={() => setView("documents")}
+              onSummarySaved={onSaved}
+            />
+          )}
           {view === "documents" && (
             <section className="rounded-xl border border-primary/30 bg-background p-4 space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1915,6 +2029,12 @@ export function ProposalStudio({
                 submission. “Submit” remains the applicant’s action.
               </p>
             </section>
+          ) : view === "history" ? (
+            <FunderHistoryPanel
+              grant={grant}
+              {...(userId ? { userId } : {})}
+              onSaved={onResearchSaved ?? onSaved}
+            />
           ) : view === "winners" ? (
             <section className="space-y-4">
               <div>
@@ -1996,18 +2116,73 @@ export function ProposalStudio({
           ) : view === "audit" ? (
             audit ? (
               <div className="space-y-5">
-                <div className="flex items-end justify-between p-5 bg-background border border-border rounded-xl">
-                  <div>
+                {!funderHistoryChecked && (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs">
+                    <p className="font-semibold text-amber-900">Funder history not checked</p>
+                    <p className="mt-1 text-amber-800">
+                      Open Funder History and record what Candid and the public records show. Write
+                      “No public awards found” if the record is empty.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setView("history")}
+                      className="mt-2 font-semibold text-primary underline underline-offset-2"
+                    >
+                      Open Funder History
+                    </button>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="p-5 bg-background border border-border rounded-xl">
                     <p className="text-xs font-bold uppercase text-muted-foreground">
-                      Red-Team Score
+                      Funder rubric score
+                    </p>
+                    {typeof audit.funderRubric?.weightedScore === "number" ? (
+                      <>
+                        <p className="text-4xl font-display font-bold text-primary">
+                          {audit.funderRubric.weightedScore}
+                          <span className="text-lg text-muted-foreground">/{audit.maxScore}</span>
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Across the {audit.funderRubric.publishedWeight}% of the score the funder
+                          published. The full criterion table is below.
+                        </p>
+                      </>
+                    ) : audit.funderRubric ? (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        The notice published criteria but no weights. The full criterion table is
+                        below.
+                      </p>
+                    ) : (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        No published rubric was verified. Confirm it in the official guidelines.
+                      </p>
+                    )}
+                  </div>
+                  <div className="p-5 bg-background border border-border rounded-xl">
+                    <p className="text-xs font-bold uppercase text-muted-foreground">
+                      AutoGrant readiness check
                     </p>
                     <p className="text-4xl font-display font-bold text-primary">
                       {audit.score}
                       <span className="text-lg text-muted-foreground">/{audit.maxScore}</span>
                     </p>
+                    <p className="text-xs text-muted-foreground">{audit.assessment}</p>
                   </div>
-                  <p className="text-xs text-muted-foreground max-w-xs text-right">
-                    {audit.assessment}
+                </div>
+                <div className="p-4 bg-background border border-border rounded-xl">
+                  <p className="text-xs text-muted-foreground">
+                    Method: the funder's published rubric is the primary score. The 5 Cs are a rapid
+                    reviewer checklist. The AutoGrant modules are a secondary readiness check. This
+                    is a near-final compliance and consistency review; it does not rewrite the
+                    draft, score win themes, or replace an independent human reviewer. For NIH/SBIR,
+                    use the funder's 1–9 criteria.
+                  </p>
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold">AutoGrant readiness modules</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Secondary check. These modules do not replace the funder's rubric.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -2103,17 +2278,58 @@ export function ProposalStudio({
                     </p>
                   </div>
                 )}
+                <div className="p-5 bg-background border border-border rounded-xl space-y-3">
+                  <div>
+                    <h4 className="text-sm font-bold">5 Cs rapid review</h4>
+                    <p className="text-xs text-muted-foreground">
+                      Compliance, completeness, coherence, consistency, and correctness. This is a
+                      reviewer checklist, not a funder score.
+                    </p>
+                  </div>
+                  {!audit.funderRubric && (
+                    <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      No published rubric was verified. The funder-specific check is unavailable;
+                      confirm the rubric in the official guidelines before submitting.
+                    </p>
+                  )}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {audit.fiveCs.map((item) => (
+                      <div key={item.id} className="rounded-lg border border-border p-3 space-y-1">
+                        <div className="flex justify-between gap-2 text-xs">
+                          <span className="font-semibold">{item.label}</span>
+                          <span className={fiveCStatus[item.status]?.className ?? ""}>
+                            {fiveCStatus[item.status]?.label ?? item.status}
+                          </span>
+                        </div>
+                        {item.findings.length ? (
+                          <ul className="space-y-1">
+                            {item.findings.slice(0, 4).map((finding, index) => (
+                              <li
+                                key={`${finding.code}-${index}`}
+                                className="text-[11px] text-muted-foreground"
+                              >
+                                • {finding.message}
+                              </li>
+                            ))}
+                            {item.findings.length > 4 ? (
+                              <li className="text-[11px] text-muted-foreground">
+                                • +{item.findings.length - 4} more
+                              </li>
+                            ) : null}
+                          </ul>
+                        ) : (
+                          <p className="text-[11px] text-success">No issue found by this check.</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
                 <div className="p-5 bg-background border border-border rounded-xl">
                   <h4 className="text-sm font-bold mb-3">Fixes Needed Before Submitting</h4>
                   <ul className="space-y-2">
                     {audit.modules
                       .flatMap((module) =>
-                        module.findings.filter(
-                          (finding) =>
-                            !/present|met|available|no_|unspecified|within|not_required/.test(
-                              finding.code,
-                            ),
-                        ),
+                        module.findings.filter((finding) => redTeamFindingIsProblem(finding.code)),
                       )
                       .map((finding) => (
                         <li key={finding.code} className="text-xs text-destructive">
@@ -2122,12 +2338,7 @@ export function ProposalStudio({
                       ))}
                   </ul>
                   {!audit.modules.some((module) =>
-                    module.findings.some(
-                      (finding) =>
-                        !/present|met|available|no_|unspecified|within|not_required/.test(
-                          finding.code,
-                        ),
-                    ),
+                    module.findings.some((finding) => redTeamFindingIsProblem(finding.code)),
                   ) && (
                     <p className="text-xs text-success">
                       No critical fixes detected by the deterministic audit.
@@ -2211,6 +2422,16 @@ export function ProposalStudio({
             <p className="text-[11px] text-muted-foreground">
               {progress.sections.map((section) => section.title).join(" · ")}
             </p>
+          </div>
+        )}
+        {view === "documents" && (
+          <div className="border-t border-border px-5 py-4">
+            <ReadinessInterview
+              stage={applicant?.lifecycleStage}
+              entityType={applicant?.entityType}
+              factsText={proofFacts}
+              onSaveFact={saveReadinessFact}
+            />
           </div>
         )}
         {view === "documents" && (

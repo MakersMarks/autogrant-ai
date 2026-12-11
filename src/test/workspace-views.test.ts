@@ -24,11 +24,11 @@ describe("workspace view names", () => {
   it("orders the rail as the applicant's journey rather than by feature age", () => {
     expect(WORKSPACE_VIEWS.map((view) => view.key)).toEqual([
       "Dashboard",
-      "Grants",
       "Profile",
-      "Studio",
-      "Budget",
+      "Grants",
       "Vault",
+      "Budget",
+      "Studio",
       "Tracker",
       "Settings",
     ]);

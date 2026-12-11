@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { sectorName } from "@/lib/grants";
 import {
   CAPITAL_CHOICES,
@@ -14,7 +14,19 @@ import {
 } from "@/lib/intake-choices";
 import { useLocationFields } from "@/lib/location/use-location-fields";
 import { QuizStep } from "@/components/autogrant/QuizStep";
+import { BusinessFollowUps, BusinessStoryField } from "./BusinessInterview";
+import {
+  answersWithQuizPrefills,
+  businessFollowUpQuestionsFor,
+  quizAnswersFromProfile,
+  type BusinessAnswer,
+} from "@/lib/business-interview";
 import { deriveQuizOutcome } from "@/lib/quiz/derive";
+import {
+  readinessNextStep,
+  readinessTrackFor,
+  readinessTrackLabel,
+} from "@/lib/drafting/readiness-interview";
 import {
   loadQuizAnswers,
   saveQuizAnswers,
@@ -34,7 +46,50 @@ export type ProfileInput = {
   location: string;
   funding_purpose: string;
   voice_sample?: string;
+  business_answers?: BusinessAnswer[];
 };
+
+const ONBOARDING_DRAFT_PREFIX = "autogrant.onboardingDraft:";
+
+function draftKeyFor(userId: string | undefined) {
+  return userId ? `${ONBOARDING_DRAFT_PREFIX}${userId}` : "";
+}
+
+/** A draft may fill a blank field, never overwrite a saved profile answer. */
+function mergeOnboardingDraft(base: ProfileInput, userId: string | undefined): ProfileInput {
+  if (!userId || typeof window === "undefined") return base;
+  try {
+    const raw = window.localStorage.getItem(draftKeyFor(userId));
+    if (!raw) return base;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return base;
+    const draft = parsed as Record<string, unknown>;
+    const allowed = new Set([
+      "project_name",
+      "entity_type",
+      "sector_code",
+      "industry",
+      "funding_goal",
+      "demographics",
+      "lifecycle_stage",
+      "location",
+      "funding_purpose",
+      "voice_sample",
+      "business_answers",
+    ]);
+    const next = { ...base } as Record<string, unknown>;
+    for (const [key, value] of Object.entries(draft)) {
+      if (!allowed.has(key) || value === undefined || value === null || value === "") continue;
+      const current = next[key];
+      const blank =
+        current === undefined || current === "" || (Array.isArray(current) && current.length === 0);
+      if (blank) next[key] = value;
+    }
+    return next as ProfileInput;
+  } catch {
+    return base;
+  }
+}
 
 /**
  * One selectable answer. The explanation sits outside the button so the
@@ -79,26 +134,49 @@ export function Onboarding({
   onComplete,
   onRequestSupport,
   onExit,
+  userId,
 }: {
   initial: ProfileInput;
   onComplete: (p: ProfileInput) => Promise<void>;
   onRequestSupport?: () => void;
   /** Closes the wizard without marking the profile complete. */
   onExit?: () => void;
+  /** Scopes the unfinished draft so a shared browser never reuses it. */
+  userId?: string;
 }) {
   const [step, setStep] = useState(1);
-  const [p, setP] = useState<ProfileInput>({
-    ...initial,
-    industry: initial.industry ?? "",
-    lifecycle_stage: initial.lifecycle_stage ?? "",
-    location: initial.location ?? "",
-    funding_purpose: initial.funding_purpose ?? "",
-    voice_sample: initial.voice_sample ?? "",
-  });
+  const [p, setP] = useState<ProfileInput>(() =>
+    mergeOnboardingDraft(
+      {
+        ...initial,
+        industry: initial.industry ?? "",
+        lifecycle_stage: initial.lifecycle_stage ?? "",
+        location: initial.location ?? "",
+        funding_purpose: initial.funding_purpose ?? "",
+        voice_sample: initial.voice_sample ?? "",
+        business_answers: initial.business_answers ?? [],
+      },
+      userId,
+    ),
+  );
+  const draftKey = draftKeyFor(userId);
+  useEffect(() => {
+    if (!draftKey || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(draftKey, JSON.stringify(p));
+    } catch {
+      // A blocked or full store must not break onboarding.
+    }
+  }, [p, draftKey]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [uniqueSelections, setUniqueSelections] = useState<string[]>([]);
-  const [quizAnswers, setQuizAnswers] = useState<QuizAnswers>(() => loadQuizAnswers());
+  const [quizAnswers, setQuizAnswers] = useState<QuizAnswers>(() => ({
+    ...loadQuizAnswers(),
+    // The profile is the current answer. An older quiz sitting must not put a
+    // stale entity, stage, industry, name, or location back into the quiz.
+    ...quizAnswersFromProfile(p),
+  }));
 
   // The quiz is the only demographic intake: it asks the 51% ownership question
   // once and branches from there, then hands matching tags, profile fill-ins and
@@ -182,6 +260,17 @@ export function Onboarding({
     </div>
   );
 
+  const answeredFollowUps = answersWithQuizPrefills(
+    p.business_answers ?? [],
+    businessFollowUpQuestionsFor({
+      story: p.voice_sample ?? "",
+      sectorCode: p.sector_code,
+      industry: p.industry,
+      stage: p.lifecycle_stage,
+    }),
+    quizAnswers,
+  ).filter((answer) => answer.answer.trim()).length;
+
   const qualifierCards = [
     {
       title: "Location & Geography",
@@ -262,24 +351,9 @@ export function Onboarding({
       ),
     },
     {
-      title: "Entity & Structure",
-      subtitle: "Confirm the legal shape of the business. Change it here if step 1 was not right.",
-      content: (
-        <div className="space-y-2">
-          {ENTITY_CHOICES.map((choice) => (
-            <ChoiceRow
-              key={choice.value}
-              choice={choice}
-              active={p.entity_type === choice.value}
-              onSelect={() => setP({ ...p, entity_type: choice.value })}
-            />
-          ))}
-        </div>
-      ),
-    },
-    {
       title: "Business Stage",
-      subtitle: "How far along the business is decides which programs consider you ready.",
+      subtitle:
+        "How far along the business is decides which programs consider you ready, and which questions and documents AutoGrant asks for next.",
       content: (
         <div className="space-y-2">
           {STAGE_CHOICES.map((choice) => (
@@ -290,6 +364,14 @@ export function Onboarding({
               onSelect={() => setP({ ...p, lifecycle_stage: choice.value })}
             />
           ))}
+          {p.lifecycle_stage ? (
+            <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
+              <p className="text-xs font-semibold">What this stage changes</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                {readinessNextStep(readinessTrackFor(p.lifecycle_stage, p.entity_type))}
+              </p>
+            </div>
+          ) : null}
         </div>
       ),
     },
@@ -329,6 +411,18 @@ export function Onboarding({
               A few words are enough — it is used to find industry-specific programs.
             </span>
           </label>
+          <div className="space-y-2 border-t border-border pt-3">
+            <p className="text-sm font-semibold">Follow-up questions about the business</p>
+            <BusinessFollowUps
+              story={p.voice_sample ?? ""}
+              sectorCode={p.sector_code}
+              industry={p.industry}
+              stage={p.lifecycle_stage}
+              answers={p.business_answers ?? []}
+              quizAnswers={quizAnswers}
+              onChange={(business_answers) => setP({ ...p, business_answers })}
+            />
+          </div>
           <div className="space-y-2">
             {UNIQUE_CHOICES.map((choice) => (
               <ChoiceRow
@@ -339,20 +433,6 @@ export function Onboarding({
               />
             ))}
           </div>
-          <label className="block space-y-1 text-xs text-muted-foreground">
-            Founder Voice Sample (2–3 sentences)
-            <textarea
-              aria-label="Founder Voice Sample"
-              value={p.voice_sample ?? ""}
-              maxLength={8000}
-              onChange={(e) => setP({ ...p, voice_sample: e.target.value })}
-              placeholder="Write a few sentences in your everyday voice. AI drafts can use this as a style reference."
-              className="w-full min-h-24 p-3 rounded-xl border border-border bg-background text-foreground"
-            />
-            <span className="block text-[11px] leading-relaxed">
-              Write the way you would explain the business to a neighbor. Drafts copy this tone.
-            </span>
-          </label>
           <p className="text-xs leading-relaxed text-muted-foreground border-t border-border pt-3">
             Not saved: the current profile schema has no safe dedicated field for these identifiers.
             Existing profile values are never replaced to approximate this category.
@@ -410,6 +490,10 @@ export function Onboarding({
                 Leave it blank if the business does not have a name yet.
               </span>
             </label>
+            <BusinessStoryField
+              value={p.voice_sample ?? ""}
+              onChange={(voice_sample) => setP({ ...p, voice_sample })}
+            />
             {choiceList(
               "What is your business entity type?",
               "The legal shape of the business. Pick the closest match; you can change it later.",
@@ -483,6 +567,15 @@ export function Onboarding({
                 <strong>Project:</strong> {p.project_name || "Not specified"}
               </p>
               <p>
+                <strong>Business story:</strong>{" "}
+                {p.voice_sample?.trim()
+                  ? `${p.voice_sample.trim().slice(0, 180)}${p.voice_sample.trim().length > 180 ? "…" : ""}`
+                  : "Not specified"}
+              </p>
+              <p>
+                <strong>Follow-ups answered:</strong> {answeredFollowUps}
+              </p>
+              <p>
                 <strong>Entity type:</strong> {p.entity_type}
               </p>
               <p>
@@ -498,6 +591,17 @@ export function Onboarding({
               <p>
                 <strong>Lifecycle:</strong> {p.lifecycle_stage || "Not specified"}
               </p>
+              {p.lifecycle_stage ? (
+                <>
+                  <p>
+                    <strong>Readiness track:</strong>{" "}
+                    {readinessTrackLabel(readinessTrackFor(p.lifecycle_stage, p.entity_type))}
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    {readinessNextStep(readinessTrackFor(p.lifecycle_stage, p.entity_type))}
+                  </p>
+                </>
+              ) : null}
               <p>
                 <strong>City:</strong> {place.city || "Not specified"}
               </p>
@@ -538,6 +642,7 @@ export function Onboarding({
                 !p.lifecycle_stage.trim() && "business stage",
                 !p.funding_purpose.trim() && "primary capital need",
                 !p.funding_goal.trim() && "funding goal",
+                (p.voice_sample?.trim().length ?? 0) < 20 && "business story",
               ].filter(Boolean) as string[];
               if (missingIntake.length) {
                 setSaveError(
@@ -554,7 +659,26 @@ export function Onboarding({
               setSaving(true);
               setSaveError("");
               try {
-                await onComplete(p);
+                const questions = businessFollowUpQuestionsFor({
+                  story: p.voice_sample ?? "",
+                  sectorCode: p.sector_code,
+                  industry: p.industry,
+                  stage: p.lifecycle_stage,
+                });
+                const business_answers = answersWithQuizPrefills(
+                  p.business_answers ?? [],
+                  questions,
+                  quizAnswers,
+                )
+                  .map((answer) => {
+                    const question = questions.find((item) => item.id === answer.id);
+                    return question
+                      ? { ...answer, label: question.label, question: question.question }
+                      : null;
+                  })
+                  .filter((answer): answer is BusinessAnswer => Boolean(answer));
+                await onComplete({ ...p, business_answers });
+                if (draftKey) window.localStorage.removeItem(draftKey);
               } catch (error) {
                 setSaveError(
                   error instanceof Error

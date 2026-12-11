@@ -228,18 +228,70 @@ describe("Institutional synthesis rules", () => {
     const words = plan.sections.map((section) => section.maxWords ?? 0);
     expect(words).toEqual([200, 300]);
   });
-  it("builds a compact four-part executive summary, not a second proposal", () => {
-    const request = buildExecutiveSummaryPrompt({}, [], {});
-    expect(request.system).toContain("## 1. Need");
-    expect(request.system).toContain("## 4. Funding Request");
-    expect(request.system).not.toContain("## 5.");
-    const summary =
-      "## 1. Need\nA\n## 2. Plan\nB\n## 3. Expected Outcomes\nC\n## 4. Funding Request\nD";
+  it("writes one page of continuous prose in the reviewer's order", () => {
+    const request = buildExecutiveSummaryPrompt({ project_name: "Acme" }, [], {
+      grantTitle: "Main Street Grant",
+      funder: "City Fund",
+      budget: {
+        total: 12000,
+        grantRequest: 10000,
+        match: 2000,
+        lines: [{ label: "Oven", amount: 10000 }],
+      },
+    });
+    expect(request.system).toContain("continuous prose");
+    expect(request.system).toContain("Do not add headings");
+    expect(request.system).toContain("organizational history");
+    expect(request.system).toContain("three to five short paragraphs");
+    expect(request.system).toContain("budget line items");
+    expect(request.system).toContain("citations");
+    expect(request.system).not.toContain("WHO WE ARE");
+    expect(request.system).not.toContain("##");
+    expect(request.prompt).toContain("Main Street Grant");
+    expect(request.prompt).toContain("10000");
+    const summary = [
+      "Acme Bakery requests $10,000 from the Main Street Grant to buy a second oven and train one baker.",
+      "Our neighborhood has one bakery for every 4,000 residents, and demand exceeds our current capacity by 30 percent.",
+      "We will install the oven, cross-train two staff, and open four additional hours each week.",
+      "The project will serve 2,000 more customers in the first year and add two part-time jobs.",
+      "The $12,000 project cost includes the oven and installation, with $2,000 in owner equity.",
+      "Acme is ready to start within 30 days, and the Main Street Grant's focus on neighborhood business growth matches this expansion.",
+    ].join("\n\n");
     expect(validateSummaryOutput(summary)).toBe(summary);
-    expect(() =>
-      validateSummaryOutput(summary.replace("## 4. Funding Request", "## 4. Ask")),
-    ).toThrow();
+    expect(() => validateSummaryOutput(`${summary}\n\nNEED`)).toThrow(/headings/);
+    expect(() => validateSummaryOutput(`Executive Summary\n${summary}`)).toThrow(/headings/);
+    expect(() => validateSummaryOutput(`${summary}\n\n## Need`)).toThrow();
+    expect(() => validateSummaryOutput(`${summary}\n\n[$10,000]`)).toThrow();
   });
+  it("follows a shorter funder limit without adding headings", () => {
+    const request = buildExecutiveSummaryPrompt({}, [], { maxWords: 60 });
+    expect(request.system).toContain("60 words");
+    expect(request.system).toContain("continuous prose");
+    const short =
+      "We make bread in Ames. We need a second oven. We will buy it, train one baker, and serve 40 more customers a week. The request is $10,000.";
+    expect(validateSummaryOutput(short, { maxWords: 60 })).toBe(short);
+    expect(() => validateSummaryOutput(short, { maxCharacters: 40 })).toThrow();
+  });
+  it("allows funder-required headings that the default forbids", () => {
+    const text = "Need\nA\n\nPlan\nB";
+    expect(() => validateSummaryOutput(text)).toThrow(/headings/);
+    expect(validateSummaryOutput(text, { allowHeadings: true })).toBe(text);
+  });
+  it("uses the funder's own required headings and voice", () => {
+    const nsf = buildExecutiveSummaryPrompt({}, [], {
+      grantTitle: "NSF SBIR Phase I",
+      funder: "National Science Foundation",
+    });
+    expect(nsf.system).toContain("Overview");
+    expect(nsf.system).toContain("Intellectual Merit");
+    expect(nsf.system).toContain("Broader Impacts");
+    const nih = buildExecutiveSummaryPrompt({}, [], {
+      funder: "National Institutes of Health",
+    });
+    expect(nih.system).toContain("third person");
+    expect(nih.system).toContain("past accomplishments");
+  });
+
   it("writes as the business and forbids audit notes, third person and raw identifiers", () => {
     const request = buildDocumentPrompt(
       "executive_summary",
@@ -405,18 +457,24 @@ describe("Institutional synthesis rules", () => {
     expect(validateProposalOutput(atLimit, sections)).toBe(atLimit);
     expect(() => validateProposalOutput(overLimit, sections)).toThrow("word limit");
   });
-  it("enforces 300 words maximum in each executive summary input", () => {
+  it("accepts the final summary inputs and the funder limit", () => {
     expect(
-      summarySchema.safeParse({ problem: Array(300).fill("word").join(" "), solution: "Solution" })
-        .success,
+      summarySchema.safeParse({
+        grantTitle: "Main Street Grant",
+        funder: "City Fund",
+        maxWords: 250,
+        summaryPrompt: "Provide an executive summary of 250 words.",
+        budget: {
+          total: 12000,
+          grantRequest: 10000,
+          match: 2000,
+          lines: [{ label: "Oven", amount: 10000 }],
+        },
+      }).success,
     ).toBe(true);
+    expect(summarySchema.safeParse({ maxWords: 0 }).success).toBe(false);
     expect(
-      summarySchema.safeParse({ problem: Array(301).fill("word").join(" "), solution: "Solution" })
-        .success,
-    ).toBe(false);
-    expect(
-      summarySchema.safeParse({ problem: "Problem", solution: Array(301).fill("word").join(" ") })
-        .success,
+      summarySchema.safeParse({ budget: { total: -1, grantRequest: 10000, match: 0 } }).success,
     ).toBe(false);
   });
 });

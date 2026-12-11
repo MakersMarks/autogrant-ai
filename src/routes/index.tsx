@@ -45,9 +45,16 @@ import { applicationToProposal } from "../lib/autopilot";
 import { clearApplicationPlan } from "../lib/application-plan";
 import { hydrateApplicationPlans } from "../lib/application-plan-store";
 import { DEFAULT_WORKSPACE_VIEW, viewLabel, type WorkspaceView } from "@/lib/workspace-views";
+import {
+  buildApplicationPath,
+  summarySavedForGrant,
+  type ApplicationStepKey,
+} from "@/lib/application-path";
+import { hasFunderHistory } from "@/lib/grants/funder-history";
 import { AUTOPILOT_REQUIREMENTS, AUTOPILOT_REQUIREMENTS_SENTENCE } from "@/lib/autopilot-readiness";
 import { WorkspaceRail } from "@/components/autogrant/WorkspaceRail";
 import { StartHere } from "@/components/autogrant/StartHere";
+import { ApplicationPath } from "@/components/autogrant/ApplicationPath";
 import { ContinueStrip } from "@/components/autogrant/ContinueStrip";
 import { ReviewPrompt } from "@/components/autogrant/ReviewPrompt";
 import { NextStepMode } from "@/components/autogrant/NextStepMode";
@@ -67,6 +74,11 @@ import { IntakeStudio } from "@/components/autogrant/IntakeStudio";
 import { DocumentViewer } from "@/components/autogrant/DocumentViewer";
 import type { Intake } from "@/lib/ai/proposal-policy";
 import {
+  businessAnswersFromMetadata,
+  businessFactLines,
+  type BusinessAnswer,
+} from "@/lib/business-interview";
+import {
   EMPTY_ELIGIBILITY_FACTS,
   eligibilityFactsFromProfile,
   profileSupportsEligibilityFacts,
@@ -82,7 +94,7 @@ import {
   stageOptionForStage,
 } from "../lib/business-stage";
 import { normalizeLegalEntityType } from "../lib/legal-entity";
-import { ProposalStudio } from "@/components/autogrant/ProposalStudio";
+import { ProposalStudio, type ProposalStudioView } from "@/components/autogrant/ProposalStudio";
 import { NonDilutiveFundingPanel } from "@/components/autogrant/NonDilutiveFundingPanel";
 import { DeadlineStrip } from "@/components/autogrant/DeadlineStrip";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
@@ -324,23 +336,39 @@ function IndexComponent() {
       : "established";
   });
   const [intake, setIntake] = useState<Intake | null>(null);
+  const [businessStory, setBusinessStory] = useState("");
+  const [businessAnswers, setBusinessAnswers] = useState<BusinessAnswer[]>([]);
   const [drafting, setDrafting] = useState(false);
-  const [summary, setSummary] = useState("");
   const [voiceProfile, setVoiceProfile] = useState("");
   const [viewing, setViewing] = useState<VaultDocument | null>(null);
   const [selectedGrant, setSelectedGrant] = useState<Grant | null>(null);
+  // The selected grant can stay loaded after the editor closes so the path and
+  // the Studio page can resume it without making the applicant choose again.
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [studioInitialView, setStudioInitialView] = useState<ProposalStudioView | undefined>();
+  const [, setResearchTick] = useState(0);
   // The feed's first-ranked directory match, so the studio's empty state can start it.
   const [topMatch, setTopMatch] = useState<UnifiedGrant | null>(null);
-  // One restore per account: without the guard, closing a proposal would be
-  // undone by the restore effect re-reading the saved value.
+  // One restore per account: the saved grant loads once and does not fight a
+  // later choice made during this visit.
   const restoredGrantFor = useRef<string | null>(null);
   const grantUserId = userSession?.user.id;
 
   useEffect(() => {
     if (!grantUserId || restoredGrantFor.current === grantUserId) return;
     restoredGrantFor.current = grantUserId;
+    setStudioOpen(false);
+    setStudioInitialView(undefined);
     const restored = loadSelectedGrant<Grant>(grantUserId);
     if (restored) setSelectedGrant(restored);
+    else setSelectedGrant(null);
+  }, [grantUserId]);
+
+  useEffect(() => {
+    if (grantUserId) return;
+    setSelectedGrant(null);
+    setStudioOpen(false);
+    setStudioInitialView(undefined);
   }, [grantUserId]);
 
   useEffect(() => {
@@ -403,6 +431,51 @@ function IndexComponent() {
     setStatusMessage("");
     setCockpitView(entry.key);
   }
+  const openPathStep = (step: ApplicationStepKey) => {
+    if (step === "profile") {
+      if (!userSession) {
+        setStatusMessage("Sign in to save your business profile; it takes about five minutes.");
+        setShowAuth(true);
+        return;
+      }
+      changeWorkspaceView("Profile");
+      setShowQuestionnaire(true);
+      return;
+    }
+    if (step === "grant") {
+      changeWorkspaceView("Grants");
+      return;
+    }
+    if (step === "research") {
+      if (!selectedGrant) {
+        changeWorkspaceView("Grants");
+        setStatusMessage("Choose a grant, then check the funder's history.");
+        return;
+      }
+      changeWorkspaceView("Studio");
+      setStudioInitialView("history");
+      setStudioOpen(true);
+      return;
+    }
+    if (step === "track") {
+      changeWorkspaceView("Tracker");
+      return;
+    }
+    changeWorkspaceView("Studio");
+    if (!selectedGrant) {
+      if (proposals.length > 0) {
+        changeWorkspaceView("Tracker");
+        setStatusMessage("Open the saved application in the tracker to continue this step.");
+      } else {
+        setStatusMessage("Choose a grant to open this step in the Proposal studio.");
+      }
+      return;
+    }
+    setStudioInitialView(
+      step === "build" ? "requirements" : step === "summary" ? "summary" : "audit",
+    );
+    setStudioOpen(true);
+  };
   const [showQuestionnaire, setShowQuestionnaire] = useState(false);
   // A first-run wizard must not be a trap. "Finish later" closes it, and this
   // flag stops a background profile reload from reopening it in the same visit.
@@ -671,7 +744,12 @@ function IndexComponent() {
         demographics: loadedProfile.demographics,
         location: loadedProfile.location,
         funding_purpose: loadedProfile.funding_purpose,
+        voice_sample: loadedProfile.voice_sample ?? "",
       });
+      setBusinessStory(loadedProfile.voice_sample ?? "");
+      setBusinessAnswers(
+        businessAnswersFromMetadata(authData.user?.user_metadata?.["business_answers"]),
+      );
       setShowQuestionnaire(loadedProfile.onboarded !== true);
       setSelectedSector(loadedProfile.sector_code);
       const persistedStage =
@@ -729,7 +807,10 @@ function IndexComponent() {
         demographics: [],
         location: "",
         funding_purpose: "",
+        voice_sample: "",
       });
+      setBusinessStory("");
+      setBusinessAnswers([]);
       setEligibilityFacts(EMPTY_ELIGIBILITY_FACTS);
       setEligibilityFactsSupported(false);
     }
@@ -795,7 +876,6 @@ function IndexComponent() {
     );
     setVaultDocs([]);
     setProposals([]);
-    setSummary("");
     if (activeUserId) void reloadWorkspace();
   }, [activeUserId, reloadWorkspace]);
 
@@ -1244,6 +1324,8 @@ function IndexComponent() {
         },
       });
       setSelectedGrant(grant);
+      setStudioInitialView(undefined);
+      setStudioOpen(true);
       setStatusMessage(`Proposal studio opened for ${grant.title}.`);
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : "Could not open the proposal studio.");
@@ -1257,6 +1339,29 @@ function IndexComponent() {
     () => [...proposals].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null,
     [proposals],
   );
+  const activeProposal = selectedGrant
+    ? proposals.find((proposal) => proposal.grantId === selectedGrant.id)
+    : latestProposal;
+  const activeGrantId = selectedGrant?.id ?? activeProposal?.grantId ?? null;
+  const hasSummary = summarySavedForGrant(vaultDocs, activeGrantId);
+  const hasSubmitted = activeProposal
+    ? ["submitted", "under_review", "awarded", "not_selected"].includes(activeProposal.status)
+    : false;
+  const hasOutcome = activeProposal
+    ? activeProposal.status === "awarded" || activeProposal.status === "not_selected"
+    : false;
+  const hasResearch = selectedGrant
+    ? hasFunderHistory(selectedGrant.id, userSession?.user?.id)
+    : true;
+  const applicationPath = buildApplicationPath({
+    hasProfile: intakeComplete,
+    hasGrant: Boolean(selectedGrant) || proposals.length > 0,
+    hasResearch,
+    hasApplication: Boolean(activeProposal?.generatedContent.trim()),
+    hasSummary,
+    hasSubmitted,
+    hasOutcome,
+  });
   // Keep the intake form's initial object stable across unrelated parent
   // renders; otherwise its sync effect can discard unsaved edits.
   const intakeStudioInitial = useMemo(
@@ -1416,7 +1521,10 @@ function IndexComponent() {
               lifecycle_stage: intake?.lifecycle_stage ?? "",
               location: intake?.location ?? "",
               funding_purpose: intake?.funding_purpose ?? "",
+              voice_sample: intake?.voice_sample ?? businessStory,
+              business_answers: businessAnswers,
             }}
+            userId={userSession.user.id}
             onComplete={async (profile: ProfileInput) => {
               const saved = await saveOnboardingProfile({
                 client: supabase,
@@ -1439,7 +1547,20 @@ function IndexComponent() {
                 demographics: data.demographics ?? [],
                 location: data.location ?? "",
                 funding_purpose: data.funding_purpose ?? "",
+                voice_sample: data.voice_sample ?? "",
               });
+              const metadataResult = await supabase.auth.updateUser({
+                data: {
+                  ...userSession.user.user_metadata,
+                  business_answers: profile.business_answers ?? [],
+                },
+              });
+              if (metadataResult.error)
+                throw new Error(
+                  `Profile saved, but the follow-up answers could not be saved: ${metadataResult.error.message}`,
+                );
+              setBusinessAnswers(profile.business_answers ?? []);
+              setBusinessStory(data.voice_sample ?? "");
               const savedPlace = parseLocation(data.location ?? "");
               setSettingsStreet(savedPlace.street);
               setSettingsCity(savedPlace.city);
@@ -1597,6 +1718,7 @@ function IndexComponent() {
         />
 
         <div className="min-w-0 space-y-4">
+          <ApplicationPath steps={applicationPath} onOpen={openPathStep} />
           {statusMessage && (
             <p
               role={/error|could not|failed/i.test(statusMessage) ? "alert" : "status"}
@@ -1853,6 +1975,7 @@ function IndexComponent() {
                 onFactsSaved={setEligibilityFacts}
                 onSaved={(value) => {
                   setIntake(value);
+                  setBusinessStory(value.voice_sample ?? "");
                   const savedPlace = parseLocation(value.location);
                   setSettingsStreet(savedPlace.street);
                   setSettingsCity(savedPlace.city);
@@ -1863,18 +1986,7 @@ function IndexComponent() {
                   setStatusMessage("Intake saved.");
                 }}
                 onError={setStatusMessage}
-                onSummary={(text) => {
-                  setSummary(text);
-                  setStatusMessage("Executive summary saved to your private Vault.");
-                  void reloadWorkspace();
-                }}
               />
-            )}
-            {summary && (
-              <section className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-                <h3 className="text-sm font-semibold mb-2">Executive summary</h3>
-                <pre className="whitespace-pre-wrap text-sm text-slate-200">{summary}</pre>
-              </section>
             )}
           </section>
 
@@ -1928,8 +2040,14 @@ function IndexComponent() {
                       fundingGoal: intake.funding_goal,
                       demographics: intake.demographics,
                       ...eligibilityFacts,
-                      problemStatement: [summary, bankContextSummary].filter(Boolean).join(" | "),
-                      solutionArchitecture: summary,
+                      problemStatement: [
+                        businessStory,
+                        ...businessAnswers.map((answer) => answer.answer),
+                        intake.funding_purpose,
+                        bankContextSummary,
+                      ]
+                        .filter(Boolean)
+                        .join(" | "),
                     }
                   : undefined
               }
@@ -1980,6 +2098,10 @@ function IndexComponent() {
               <p className="text-xs text-slate-400">
                 Build and review an equipment or operational budget before attaching it to a
                 proposal.
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                This planner is separate from an application. Open Proposal studio for a specific
+                grant; build its budget before the executive summary.
               </p>
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
@@ -2110,8 +2232,17 @@ function IndexComponent() {
                 Prepare, review, export, and hand off proposal materials.
               </p>
             </div>
-            {/* The editor covers this page while a grant is selected; showing the
-                "choose a grant" panel beside it contradicted the open proposal. */}
+            {selectedGrant && !studioOpen && (
+              <div className="rounded-lg border border-teal-200 bg-teal-50/40 p-6 text-center">
+                <p className="text-sm font-semibold text-slate-900">
+                  Continue {selectedGrant.title}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">{selectedGrant.funder}</p>
+                <Button className="mt-4" onClick={() => setStudioOpen(true)}>
+                  Open proposal studio
+                </Button>
+              </div>
+            )}
             {!selectedGrant && (
               <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center">
                 <p className="text-sm font-semibold text-slate-800">
@@ -2752,10 +2883,14 @@ function IndexComponent() {
           onClose={finishVaultIntake}
         />
       )}
-      {selectedGrant && (
+      {studioOpen && selectedGrant && (
         <ProposalStudio
           grant={selectedGrant}
+          {...(studioInitialView ? { initialView: studioInitialView } : {})}
+          {...(userSession?.user?.id ? { userId: userSession.user.id } : {})}
+          onResearchSaved={() => setResearchTick((value) => value + 1)}
           voiceCalibrated={!!voiceProfile}
+          businessFactsText={businessFactLines(businessAnswers).join("\n")}
           availableEvidenceIds={vaultDocs.flatMap((doc) =>
             [doc.slotKey, doc.categoryTag].filter((value): value is string => !!value),
           )}
@@ -2776,7 +2911,7 @@ function IndexComponent() {
             ...(intake?.funding_purpose ? { fundingPurpose: intake.funding_purpose } : {}),
             ...(intake?.demographics?.length ? { demographics: intake.demographics } : {}),
           }}
-          onClose={() => setSelectedGrant(null)}
+          onClose={() => setStudioOpen(false)}
           onSaved={() => void reloadWorkspace()}
           onAskMissingDetails={(context = "budget line item") =>
             setCopilotQuestion((current) => ({
