@@ -455,6 +455,8 @@ export type GuestSetup = {
   state: string;
   businessKey: string;
   businessDescription: string;
+  /** The visitor's town, when they gave one. Optional; it sharpens local matches. */
+  city?: string;
 };
 
 /**
@@ -496,6 +498,7 @@ function filteredGuestMatches(
   businessKey: string,
   tags: readonly string[],
   businessDescription = "",
+  city = "",
 ) {
   if (!state || !businessKey) throw new Error("Choose a state and a business type first.");
   if (businessKey === OTHER_BUSINESS_KEY && !businessDescription.trim()) {
@@ -505,6 +508,9 @@ function filteredGuestMatches(
   const { matches } = applyFilters(rows, {
     business: businessFromInput(businessKey, businessDescription),
     state,
+    // A town makes city-fenced programs accurate: one for Davenport is not a
+    // match for a founder in Cedar Rapids.
+    ...(city.trim() ? { location: `${city.trim()}, ${state}` } : {}),
     owner: ownersFromTags(tags),
     matchRequired: "any",
     fundingForm: "any",
@@ -519,8 +525,9 @@ export function guestMatchCount(
   businessKey: string,
   tags: readonly string[] = [],
   businessDescription = "",
+  city = "",
 ): number {
-  return filteredGuestMatches(state, businessKey, tags, businessDescription).length;
+  return filteredGuestMatches(state, businessKey, tags, businessDescription, city).length;
 }
 
 /** One named program, so a guest can read which ones fit, not only a count. */
@@ -533,6 +540,8 @@ export type GuestMatch = {
   deadline: string;
   /** One plain sentence: who this money is for. */
   reason: string;
+  /** Present when the money does not go to one business. */
+  audienceNote: string | null;
   /** The funder's own page, or the page where the application is filed. */
   url: string | null;
 };
@@ -543,9 +552,10 @@ export function guestMatchList(
   tags: readonly string[] = [],
   businessDescription = "",
   limit = Number.POSITIVE_INFINITY,
+  city = "",
 ): GuestMatch[] {
   const today = localToday();
-  return filteredGuestMatches(state, businessKey, tags, businessDescription)
+  return filteredGuestMatches(state, businessKey, tags, businessDescription, city)
     .slice(0, limit)
     .map((row) => ({
       id: row.id,
@@ -554,6 +564,7 @@ export function guestMatchList(
       region: regionLabel(row),
       deadline: closeLabel(row.close_date, today, row.is_rolling === true),
       reason: eligibilityLine(row),
+      audienceNote: row.audience_note ?? null,
       url: row.apply_url ?? row.source_url ?? null,
     }));
 }
@@ -594,8 +605,13 @@ export function useSmartYesNoQuiz() {
   const [guestSetup, setGuestSetup] = useState<GuestSetup>(() => {
     const saved = loadQuizBusiness();
     return saved
-      ? { state: saved.state ?? "", businessKey: saved.key, businessDescription: saved.description }
-      : { state: "", businessKey: "", businessDescription: "" };
+      ? {
+          state: saved.state ?? "",
+          businessKey: saved.key,
+          businessDescription: saved.description,
+          city: saved.city ?? "",
+        }
+      : { state: "", businessKey: "", businessDescription: "", city: "" };
   });
   const [profileContext, setProfileContext] = useState({
     state: "",
@@ -727,8 +743,9 @@ export function useSmartYesNoQuiz() {
       key: guestSetup.businessKey,
       description: guestSetup.businessDescription,
       state: guestSetup.state,
+      city: guestSetup.city ?? "",
     });
-  }, [guestSetup.businessKey, guestSetup.businessDescription, guestSetup.state]);
+  }, [guestSetup.businessKey, guestSetup.businessDescription, guestSetup.state, guestSetup.city]);
 
   useEffect(() => {
     if (!guestReady) return;
@@ -739,6 +756,7 @@ export function useSmartYesNoQuiz() {
           guestSetup.businessKey,
           tags,
           guestSetup.businessDescription,
+          guestSetup.city ?? "",
         ),
       );
       setMatchCountError("");
@@ -751,7 +769,14 @@ export function useSmartYesNoQuiz() {
     }
     // Every identity answer can add or remove set-aside programs, so the count
     // follows the answers and never stays stale.
-  }, [guestReady, guestSetup.state, guestSetup.businessKey, guestSetup.businessDescription, tags]);
+  }, [
+    guestReady,
+    guestSetup.state,
+    guestSetup.businessKey,
+    guestSetup.businessDescription,
+    guestSetup.city,
+    tags,
+  ]);
 
   const questions = useMemo(
     () => buildQuestionSequence(new Set(tags), new Set(documentKeys), answers),
@@ -882,6 +907,8 @@ export function useSmartYesNoQuiz() {
         guestSetup.businessKey,
         tags,
         guestSetup.businessDescription,
+        Number.POSITIVE_INFINITY,
+        guestSetup.city ?? "",
       );
     } catch {
       return [] as GuestMatch[];

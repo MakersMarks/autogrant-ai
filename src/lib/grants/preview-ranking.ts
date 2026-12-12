@@ -62,6 +62,10 @@ export type PreviewProgram = PreviewScopeFields & {
   documents?: readonly string[];
   /** The page where the application is filed, when the record has one. */
   apply_url?: string | null;
+  /** Towns the program is limited to, when the record names them. */
+  cities?: readonly string[];
+  /** Counties the program is limited to, when the record names them. */
+  counties?: readonly string[];
   /** Where the work must happen, with the states that are allowed. */
   region?: PreviewRegion;
 };
@@ -202,6 +206,8 @@ export function curatedPreviewRows(
         scope_stated: grant.geographicScope !== undefined,
         origin: "curated" as const,
         keywords: grant.industryTags ?? [],
+        cities: grant.geographicScope?.allowedCities ?? [],
+        counties: grant.geographicScope?.allowedCounties ?? [],
       },
     ];
   });

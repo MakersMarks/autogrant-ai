@@ -15,6 +15,8 @@ export type QuizBusinessChoice = {
   description: string;
   /** The state code the visitor picked, so a reload resumes at the questions. */
   state?: string;
+  /** The town the visitor typed, so local programs are judged by their town. */
+  city?: string;
 };
 
 function storage(): Storage | null {
@@ -37,6 +39,7 @@ export function saveQuizBusiness(choice: QuizBusinessChoice): void {
         description:
           choice.key === OTHER_BUSINESS_KEY ? choice.description.trim().slice(0, 80) : "",
         state: (choice.state ?? "").trim().slice(0, 2),
+        city: (choice.city ?? "").trim().slice(0, 60),
       }),
     );
   } catch {
@@ -52,16 +55,18 @@ export function loadQuizBusiness(): QuizBusinessChoice | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const { key, description, state } = parsed as {
+    const { key, description, state, city } = parsed as {
       key?: unknown;
       description?: unknown;
       state?: unknown;
+      city?: unknown;
     };
     if (typeof key !== "string" || !key) return null;
     return {
       key,
       description: typeof description === "string" ? description.slice(0, 80) : "",
       state: typeof state === "string" ? state.slice(0, 2) : "",
+      city: typeof city === "string" ? city.slice(0, 60) : "",
     };
   } catch {
     return null;

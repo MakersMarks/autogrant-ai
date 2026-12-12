@@ -230,6 +230,33 @@ describe("the real directory", () => {
     }
   });
 
+  it("hides another town's program when the founder's town is known", () => {
+    const withoutTown = applyFilters(
+      rows,
+      filters({ state: "IA", business: businessFor("salon") }),
+    );
+    const cedarRapids = applyFilters(
+      rows,
+      filters({ state: "IA", business: businessFor("salon"), location: "Cedar Rapids, IA" }),
+    );
+    const ids = (list: typeof rows) => list.map((item) => item.id);
+
+    // A Davenport-only and a Des Moines-only program are listed for Iowa, then
+    // leave the list once the founder says where the business is.
+    expect(ids(withoutTown.matches)).toContain("ia-ddp-entrepreneur-grant");
+    expect(ids(cedarRapids.matches)).not.toContain("ia-ddp-entrepreneur-grant");
+    expect(ids(cedarRapids.matches)).not.toContain("ia-invest-dsm-commercial-grant");
+    // A county-and-town program stays: her county is not in the address, so the
+    // app does not rule her out. The card says which county it serves.
+    const greene = cedarRapids.matches.find(
+      (item) => item.id === "ia-greene-county-small-business-grant",
+    );
+    if (greene) expect(regionLabel(greene)).toContain("Greene County");
+    // Nationwide programs and Iowa-wide programs stay.
+    expect(ids(cedarRapids.matches)).toContain("business-freedom-grant");
+    expect(ids(cedarRapids.matches)).toContain("ia-main-street-open-4-business");
+  });
+
   it("states the women-only rule on the Amber Grant", () => {
     const amber = rows.find((item) => /amber grant/i.test(item.title));
     expect(amber).toBeTruthy();

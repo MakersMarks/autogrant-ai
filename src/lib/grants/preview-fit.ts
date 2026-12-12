@@ -1,4 +1,5 @@
 import type { FundingForm, PreviewProgram, PreviewRegion } from "@/lib/grants/preview-ranking";
+import { parseLocation, placeNameMatches } from "@/lib/grants-gov/rules";
 
 /**
  * Whether a real program fits a real business.
@@ -470,10 +471,22 @@ export function regionFromText(text: string): PreviewRegion {
   return { scope: "unstated", states: [] };
 }
 
+const placeTitle = (value: string) =>
+  value.trim().replace(/\b\w/gu, (letter) => letter.toUpperCase());
+
 export function regionLabel(row: PreviewProgram): string {
   const region = regionFor(row);
   if (region.scope === "nationwide") return "Nationwide";
   if (region.scope === "unstated") return "Scope not stated";
+  // A town or county fence is the useful fact on the card: "Davenport only"
+  // tells a founder in another town that the program is not for them.
+  const cities = (row.cities ?? []).filter(Boolean);
+  const counties = (row.counties ?? []).filter(Boolean);
+  if (cities.length && !counties.length) return `${cities.map(placeTitle).join(", ")} only`;
+  if (counties.length && !cities.length) return `${counties.map(placeTitle).join(", ")} only`;
+  if (cities.length && counties.length) {
+    return `${cities.map(placeTitle).join(", ")} or ${counties.map(placeTitle).join(", ")} only`;
+  }
   return `${region.states.join(", ")} only`;
 }
 
@@ -596,6 +609,11 @@ export type MatchSection = "match" | "hard" | "no";
 export type PreviewFilters = {
   business: PreviewBusiness;
   state: string;
+  /**
+   * The visitor's town or full address, when we know it. A programme fenced to
+   * another town is not a match; an unknown town never hides a programme.
+   */
+  location?: string;
   owner: OwnerFilter;
   matchRequired: "any" | "required" | "none";
   closesThisMonth: boolean;
@@ -603,6 +621,31 @@ export type PreviewFilters = {
   sort: "closing" | "amount";
   today?: string;
 };
+
+/**
+ * A town or county restriction, checked against the place the visitor gave.
+ *
+ * The same rule as the grant feed: a known mismatch hides the programme, and an
+ * unknown place keeps it, because the visitor may still qualify.
+ */
+function placeFits(row: PreviewProgram, location: string | undefined): boolean {
+  const cities = (row.cities ?? []).filter(Boolean);
+  const counties = (row.counties ?? []).filter(Boolean);
+  if (!cities.length && !counties.length) return true;
+  const parsed = parseLocation(location);
+  const cityKnown = Boolean(parsed.city);
+  const countyKnown = Boolean(parsed.county);
+  const cityOk = !cities.length || (cityKnown && placeNameMatches(cities, parsed.city));
+  const countyOk = !counties.length || (countyKnown && placeNameMatches(counties, parsed.county));
+  if (cities.length && counties.length) {
+    // A town or county match is enough. Hide only when both are known and both
+    // rule the applicant out.
+    if (cityKnown && countyKnown && !cityOk && !countyOk) return false;
+    return true;
+  }
+  if (cities.length) return !cityKnown || cityOk;
+  return !countyKnown || countyOk;
+}
 
 /** Why a program is a match, hard to win, or not for this visitor at all. */
 export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSection {
@@ -613,6 +656,7 @@ export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSec
   const region = regionFor(row);
   if (region.scope === "unstated") return "hard";
   if (!regionFits(row, filters.state)) return "no";
+  if (!placeFits(row, filters.location)) return "no";
   if (!ownerFits(row, filters.owner)) return "hard";
   const form = fundingFormFor(row);
   if (filters.fundingForm === "reimbursement" && form !== "reimbursement") return "no";

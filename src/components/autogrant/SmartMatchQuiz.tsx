@@ -148,11 +148,12 @@ export function SmartMatchQuiz() {
                 id="guest-setup-heading"
                 className="font-display text-xl font-bold text-slate-900"
               >
-                Two things first
+                Three things first
               </h1>
               <p className="mt-1 text-sm leading-6 text-slate-600">
-                Pick your state and the kind of business you run. Then ten short questions, about
-                two minutes.
+                Pick your state, your town and the kind of business you run. Then ten short
+                questions, about two minutes. The town is optional, but it keeps programs that only
+                serve another city out of your list.
               </p>
               <div className="mt-3 space-y-3">
                 <label className="block space-y-1 text-xs">
@@ -170,6 +171,23 @@ export function SmartMatchQuiz() {
                       </option>
                     ))}
                   </select>
+                </label>
+                <label className="block space-y-1 text-xs">
+                  <span className="block font-semibold text-slate-700">
+                    Your town or city (optional)
+                  </span>
+                  <input
+                    type="text"
+                    aria-label="Your town or city"
+                    value={guestSetup.city ?? ""}
+                    maxLength={60}
+                    onChange={(event) => chooseGuestSetup({ city: event.target.value })}
+                    placeholder="e.g. Cedar Rapids"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900"
+                  />
+                  <span className="block text-[11px] text-slate-500">
+                    We hide programs that only serve a different town.
+                  </span>
                 </label>
                 <label className="block space-y-1 text-xs">
                   <span className="block font-semibold text-slate-700">Kind of business</span>
@@ -321,6 +339,11 @@ export function SmartMatchQuiz() {
                         {[match.funder, match.region].filter(Boolean).join(" · ")}
                       </p>
                       <p className="mt-1 text-xs font-semibold text-teal-800">{match.deadline}</p>
+                      {match.audienceNote && (
+                        <p className="mt-1 text-xs font-semibold text-amber-800">
+                          {match.audienceNote}
+                        </p>
+                      )}
                       {match.reason && (
                         <p className="mt-1 text-xs leading-relaxed text-slate-600">
                           {match.reason}
