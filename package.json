@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "check:grants": "node scripts/check-grant-sources.mjs",
+    "scan:foundations": "node scripts/foundation-leads.mjs",
     "dev": "vite dev",
     "build": "vite build",
     "build:dev": "vite build --mode development",
