@@ -268,6 +268,12 @@ describe("the real directory", () => {
     expect(check(null)).toBe("match");
   });
 
+  it("keeps a program with a future window out of the matches", () => {
+    const upcoming = row({ openDate: "2027-01-01", close_date: "2027-03-31" });
+    expect(classify(upcoming, filters({ state: "ALL" }))).toBe("no");
+    expect(classify(upcoming, filters({ state: "ALL", today: "2027-01-02" }))).toBe("match");
+  });
+
   it("states the women-only rule on the Amber Grant", () => {
     const amber = rows.find((item) => /amber grant/i.test(item.title));
     expect(amber).toBeTruthy();

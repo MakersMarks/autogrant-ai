@@ -675,6 +675,9 @@ export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSec
   if (!regionFits(row, filters.state)) return "no";
   if (!placeFits(row, filters.location)) return "no";
   if (!ageFits(row, filters.monthsInBusiness)) return "no";
+  // A window that opens later is not money a founder can apply for today. It
+  // returns by itself once the date passes.
+  if (row.openDate && row.openDate.slice(0, 10) > (filters.today ?? localToday())) return "no";
   if (!ownerFits(row, filters.owner)) return "hard";
   const form = fundingFormFor(row);
   if (filters.fundingForm === "reimbursement" && form !== "reimbursement") return "no";

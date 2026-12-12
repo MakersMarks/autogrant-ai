@@ -129,10 +129,19 @@ export interface UnifiedGrant {
 }
 
 export function isUnifiedGrantOpen(
-  grant: Pick<UnifiedGrant, "isRolling" | "closeDate"> & { status?: string | null },
+  grant: Pick<UnifiedGrant, "isRolling" | "closeDate"> & {
+    status?: string | null;
+    openDate?: string | null;
+  },
   now = new Date(),
 ): boolean {
   if (grant.status === "closed" || grant.status === "archived") return false;
+  // A programme with a future open date is not money a founder can apply for
+  // today. It returns by itself on the day the window opens.
+  if (grant.openDate) {
+    const open = new Date(grant.openDate);
+    if (!Number.isNaN(open.getTime()) && open.getTime() > now.getTime()) return false;
+  }
   if (grant.isRolling) return true;
   // Curated records often have a descriptive deadline instead of a machine date.
   if (!grant.closeDate) return grant.status === "open";

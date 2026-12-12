@@ -1,0 +1,5 @@
+{
+  "note": "Ids removed from the site_grants table on purpose. The signed-in feed also reads the checked directory file, so a row deleted from the database would come back on the next render unless its id is listed here. Add an id only when the program was removed for a real reason (closed for good, not a grant, funder withdrew it); it stays out even if the directory file still holds it.",
+  "updatedAt": "2026-12-12",
+  "ids": []
+}

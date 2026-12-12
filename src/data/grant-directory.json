@@ -4433,7 +4433,7 @@
       "funderType": "corporate",
       "awardFloor": 2500,
       "awardCeiling": 2500,
-      "deadline": "Rolling rounds: December 1 to May 31, and June 1 to November 30",
+      "deadline": "Round 1: December 1 to May 31 (winner June 15). Round 2: June 1 to November 30 (winner December 15). Applications are open now.",
       "isRolling": true,
       "status": "open",
       "costSharingRequired": false,
@@ -4452,9 +4452,10 @@
         "U.S.-registered for-profit business that is already operating, not an idea",
         "Fewer than 50 employees and under $5M in annual revenue",
         "A free Shophand membership is required; no purchase or paid plan is needed",
-        "The Standard Application is always free; an optional paid review is not required"
+        "Follow Shophand on Instagram, Facebook, LinkedIn and X, or explain in the form why you are not active there",
+        "The Standard Application is always free; Application Plus is an optional $20 service that does not raise your chances"
       ],
-      "summaryText": "Shophand awards $2,500 in cash plus $2,500 in technical support and services to one operating U.S. for-profit business per round; the business must have fewer than 50 employees and under $5M in revenue, and the standard application costs nothing. Rounds run December to May and June to November.",
+      "summaryText": "Shophand awards $2,500 in unrestricted cash plus $2,500 in Shophand services and support, twice a year, to a U.S. for-profit business that is already operating with fewer than 50 employees and under $5M in revenue. The standard application is free, but a free Shophand membership is required. Round 1 closes May 31 and round 2 closes November 30.",
       "sourceSolicitationUrl": "https://shophand.com/",
       "countryScope": "US",
       "sourceUrl": "https://shophand.com/small-business-boost-grant",
@@ -4488,11 +4489,12 @@
       "directApplyUrl": "https://christmasgrant.com/",
       "isFreeToApply": true,
       "prerequisites": [
-        "Open to aspiring entrepreneurs and existing business owners anywhere in the United States",
-        "Idea-stage applicants are welcome",
-        "Free to enter; no purchase and no fee"
+        "Open to aspiring entrepreneurs and existing business owners in the United States",
+        "Idea-stage applicants are welcome; a business is not required",
+        "Free to enter; the site states there is no cost",
+        "The form asks for your city, industry, monthly revenue and what you will use the grant for"
       ],
-      "summaryText": "A $2,500 holiday grant from Coach K for one U.S. founder, open to an existing business or a business idea, with a free entry and a December 22, 2026 deadline.",
+      "summaryText": "A $2,500 Christmas grant plus a pop-up Q&A session from business coach Coach K, open to an existing business owner or an aspiring entrepreneur anywhere in the United States. Entry is free, and the form closes December 22, 2026 at 11:59pm EST.",
       "sourceSolicitationUrl": "https://christmasgrant.com/",
       "countryScope": "US",
       "sourceUrl": "https://christmasgrant.com/",
@@ -4509,7 +4511,7 @@
       "funderType": "corporate",
       "awardFloor": 1000,
       "awardCeiling": 1000,
-      "deadline": "Rolling: six $1,000 winners each week",
+      "deadline": "Rolling: live drawings several times each week",
       "isRolling": true,
       "status": "open",
       "costSharingRequired": false,
@@ -4525,11 +4527,12 @@
       "directApplyUrl": "https://helloskip.com/grants/skip-1k-grants",
       "isFreeToApply": true,
       "prerequisites": [
-        "U.S.-based founder age 18 or older",
+        "U.S.-based entrepreneur age 18 or older",
         "A free Skip account; no purchase is necessary to enter",
-        "Any business stage, including an idea"
+        "Any business stage, including an idea",
+        "Each winner must claim the prize within the time stated at the drawing"
       ],
-      "summaryText": "Skip runs weekly drawings that award $1,000 to six U.S. founders each week; entry is free and no purchase is needed, though the company sells paid plans that are not required to enter.",
+      "summaryText": "Skip holds live drawings several times a week and gives $1,000 to several winners at each one. Entry is free and no purchase is needed, but the prize can be cash or credit, and the company sells paid plans that are not required to enter.",
       "sourceSolicitationUrl": "https://helloskip.com/grants",
       "countryScope": "US",
       "sourceUrl": "https://helloskip.com/grants/skip-1k-grants",
@@ -4568,15 +4571,371 @@
       ],
       "prerequisites": [
         "An active Etsy shop in good standing for at least one year",
-        "The business was harmed by a declared emergency in the past year",
-        "Applying is free and takes about 10 to 15 minutes"
+        "An eligible emergency within the past year: a natural disaster, fire, theft, water damage, accident, injury, major illness, a mental health event, or care for a sick person",
+        "Live and run the business in the United States or a U.S. territory",
+        "Applying is free; upload 1 to 3 files that show how the emergency affected the business"
       ],
-      "summaryText": "Etsy and CERF+ pay a $2,000 grant to Etsy sellers whose shop was harmed by a declared emergency in the past year; applying is free, but the fund opens only after a disaster, and it does not cover ordinary business costs.",
+      "summaryText": "Etsy and CERF+ pay a $2,000 grant to a U.S. Etsy seller whose shop was disrupted by an unexpected emergency in the past year, such as a natural disaster, fire, theft, water damage, injury or serious illness. Applying is free and applications are reviewed monthly, but the number of grants depends on the money in the fund, and ordinary business costs do not qualify.",
       "sourceSolicitationUrl": "https://action.etsy.com/program/etsy-disaster-relief-fund",
       "countryScope": "US",
       "sourceUrl": "https://action.etsy.com/program/etsy-disaster-relief-fund",
       "checkedOn": "2026-12-12",
-      "eligibilityLine": "U.S. Etsy sellers open at least one year, after a declared emergency."
+      "eligibilityLine": "U.S. Etsy sellers open at least one year, after an unexpected emergency."
+    },
+    {
+      "directoryOnly": false,
+      "grantTier": "Local",
+      "poolTier": "state_territory",
+      "funderType": "government",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "applicationMethod": "online_portal",
+      "isFreeToApply": true,
+      "countryScope": "US",
+      "status": "open",
+      "id": "la-county-vendor-formalization-grant",
+      "title": "Small Business Formalization Grant (sidewalk vendors)",
+      "funderName": "LA County Department of Economic Opportunity",
+      "awardFloor": 500,
+      "awardCeiling": 500,
+      "deadline": "Ongoing while funding lasts; open since October 13, 2026",
+      "isRolling": true,
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "CA"
+        ],
+        "allowedCounties": [
+          "Los Angeles County"
+        ]
+      },
+      "directApplyUrl": "https://opportunity.lacounty.gov/small-business-mobility-fund/",
+      "prerequisites": [
+        "A self-employed sidewalk vendor of merchandise, with one cart",
+        "Lives in Los Angeles County and vends in unincorporated Los Angeles County",
+        "Operating for at least 12 months, with household income at or below $75,000",
+        "No earlier federal pandemic or state COVID small business grant",
+        "Free form; the grant is $500 paid to the vendor"
+      ],
+      "summaryText": "$500 payments to merchandise sidewalk vendors who live in Los Angeles County and sell in unincorporated areas, run for at least a year, and have household income at or below $75,000. The form is free and stays open while money lasts; the program is county-only and does not fit a shop or a salon.",
+      "sourceSolicitationUrl": "https://opportunity.lacounty.gov/small-business-mobility-fund/",
+      "sourceUrl": "https://opportunity.lacounty.gov/small-business-mobility-fund/",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "Merchandise sidewalk vendors in unincorporated Los Angeles County.",
+      "audienceNote": "Sidewalk merchandise vendors only; a storefront business cannot apply.",
+      "industryTags": [
+        "sidewalk vendor",
+        "retail"
+      ]
+    },
+    {
+      "directoryOnly": false,
+      "grantTier": "Local",
+      "poolTier": "state_territory",
+      "funderType": "government",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "applicationMethod": "online_portal",
+      "isFreeToApply": true,
+      "countryScope": "US",
+      "status": "open",
+      "id": "defiance-county-homegrown-grant",
+      "title": "Homegrown Grant Program",
+      "funderName": "Defiance County Economic Development",
+      "awardFloor": 500,
+      "awardCeiling": 500,
+      "deadline": "Quarterly cycles on March 1, June 1, September 1 and December 1",
+      "isRolling": true,
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "OH"
+        ],
+        "allowedCounties": [
+          "Defiance County"
+        ]
+      },
+      "directApplyUrl": "https://defiancecountyed.com/homegrown",
+      "prerequisites": [
+        "A for-profit small business located in Defiance County, Ohio",
+        "Annual revenue at or below $250,000",
+        "Registered with the State of Ohio",
+        "Meet the free Northwest Ohio Small Business Development Center before applying",
+        "A business can win once every two years"
+      ],
+      "summaryText": "$500 awards each quarter to small for-profit businesses in Defiance County, Ohio, with revenue at or below $250,000. The application is free and the required SBDC meeting costs nothing; independent contractors and booth renters are not eligible.",
+      "sourceSolicitationUrl": "https://defiancecountyed.com/homegrown",
+      "sourceUrl": "https://defiancecountyed.com/homegrown",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "Small for-profit businesses in Defiance County, Ohio."
+    },
+    {
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "foundation",
+      "funderType": "nonprofit",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "applicationMethod": "online_portal",
+      "isFreeToApply": true,
+      "countryScope": "US",
+      "status": "open",
+      "id": "live-free-business-alliance-grant",
+      "title": "Small Business Grant Program (New Hampshire)",
+      "funderName": "Live Free Business Alliance",
+      "awardFloor": 500,
+      "awardCeiling": 500,
+      "deadline": "Applications open January 1, 2027 and close March 31, 2027",
+      "isRolling": false,
+      "openDate": "2027-01-01",
+      "closeDate": "2027-03-31",
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "NH"
+        ]
+      },
+      "directApplyUrl": "https://livefreebiz.org/grants",
+      "prerequisites": [
+        "A New Hampshire registered for-profit business with an EIN",
+        "Free application; no membership needed",
+        "Awards depend on funds the board approves, so the number of winners can change"
+      ],
+      "summaryText": "Three $500 grants, one in each of three categories, for New Hampshire registered for-profit businesses. The application is free, the window runs January 1 to March 31, 2027, and the number of awards depends on the money the board approves.",
+      "sourceSolicitationUrl": "https://livefreebiz.org/grants",
+      "sourceUrl": "https://livefreebiz.org/grants",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "New Hampshire for-profit businesses."
+    },
+    {
+      "directoryOnly": false,
+      "grantTier": "Local",
+      "poolTier": "state_territory",
+      "funderType": "government",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "applicationMethod": "online_portal",
+      "isFreeToApply": true,
+      "countryScope": "US",
+      "status": "open",
+      "id": "colorado-green-business-equipment-grant",
+      "title": "Green Business Network Equipment Grant",
+      "funderName": "Colorado Department of Public Health and Environment",
+      "awardFloor": 0,
+      "awardCeiling": 500,
+      "deadline": "Open August 1 to May 1 each year, first come while funds last",
+      "isRolling": false,
+      "openDate": "2026-08-01",
+      "closeDate": "2027-05-01",
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "CO"
+        ]
+      },
+      "directApplyUrl": "https://cdphe.colorado.gov/dehs/sustainability/cgbn/grant-opportunities",
+      "prerequisites": [
+        "A Colorado business, with a W-9",
+        "Registered in the free Colorado Green Business Network tracker",
+        "Equipment must be installed at the business",
+        "Pays for equipment and shipping, not cash"
+      ],
+      "summaryText": "Up to $500 per Colorado business for efficient equipment and shipping, from the Colorado Green Business Network. The program runs August 1 to May 1, first come while funds last, and pays in equipment rather than cash.",
+      "sourceSolicitationUrl": "https://cdphe.colorado.gov/dehs/sustainability/cgbn/grant-opportunities",
+      "sourceUrl": "https://cdphe.colorado.gov/dehs/sustainability/cgbn/grant-opportunities",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "Colorado businesses registered with the Green Business Network."
+    },
+    {
+      "directoryOnly": false,
+      "grantTier": "Local",
+      "poolTier": "state_territory",
+      "funderType": "government",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "applicationMethod": "online_portal",
+      "isFreeToApply": true,
+      "countryScope": "US",
+      "status": "open",
+      "id": "nebraska-child-care-quality-grant",
+      "title": "Child Care Quality Improvement Grant",
+      "funderName": "Nebraska Department of Health and Human Services",
+      "awardFloor": 0,
+      "awardCeiling": 500,
+      "deadline": "Applications accepted monthly, postmarked by the 1st",
+      "isRolling": true,
+      "geographicScope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "NE"
+        ]
+      },
+      "directApplyUrl": "https://dhhs.ne.gov/Pages/Child-Care-Grants.aspx",
+      "prerequisites": [
+        "A licensed Nebraska family child care home or child care center in good standing",
+        "For-profit providers qualify",
+        "Current enrollment in the Nebraska Child Care Subsidy",
+        "One of the three DHHS child care grants may be used in a three-year period"
+      ],
+      "summaryText": "Up to $500 for a licensed Nebraska child care provider to improve quality, with applications accepted every month. The application is free; the program is for child care providers only.",
+      "sourceSolicitationUrl": "https://dhhs.ne.gov/Pages/Child-Care-Grants.aspx",
+      "sourceUrl": "https://dhhs.ne.gov/Pages/Child-Care-Grants.aspx",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "Licensed Nebraska child care providers.",
+      "industryTags": [
+        "daycare or preschool",
+        "child care"
+      ]
+    },
+    {
+      "directoryOnly": false,
+      "grantTier": "Local",
+      "poolTier": "state_territory",
+      "funderType": "government",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "applicationMethod": "online_portal",
+      "isFreeToApply": true,
+      "countryScope": "US",
+      "status": "open",
+      "id": "hiawassee-marketing-assistance-grant",
+      "title": "Marketing Assistance Grant",
+      "funderName": "Hiawassee Downtown Development Authority",
+      "awardFloor": 0,
+      "awardCeiling": 500,
+      "deadline": "Applications open December 3, 2026 and close January 22, 2027",
+      "isRolling": false,
+      "openDate": "2026-12-03",
+      "closeDate": "2027-01-22",
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "GA"
+        ],
+        "allowedCities": [
+          "Hiawassee"
+        ]
+      },
+      "directApplyUrl": "https://www.downtownhiawassee.com/",
+      "prerequisites": [
+        "A for-profit business inside the Hiawassee city limits, Georgia",
+        "An active city business license",
+        "One application per business each year",
+        "Meet the free University of Georgia Small Business Development Center first",
+        "Pays back approved marketing costs after the work is done"
+      ],
+      "summaryText": "Up to $500 a year to a for-profit business in Hiawassee, Georgia, for marketing costs. The application window runs December 3, 2026 to January 22, 2027, and the grant pays back money after the work, following a free SBDC meeting.",
+      "sourceSolicitationUrl": "https://www.downtownhiawassee.com/",
+      "sourceUrl": "https://www.downtownhiawassee.com/",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "For-profit businesses inside Hiawassee, Georgia."
+    },
+    {
+      "directoryOnly": false,
+      "grantTier": "Local",
+      "poolTier": "state_territory",
+      "funderType": "government",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "applicationMethod": "online_portal",
+      "isFreeToApply": true,
+      "countryScope": "US",
+      "status": "open",
+      "id": "future-neenah-sign-awning-grant",
+      "title": "Sign and Awning Grant",
+      "funderName": "Future Neenah",
+      "awardFloor": 0,
+      "awardCeiling": 500,
+      "deadline": "Rolling, first come through the calendar year",
+      "isRolling": true,
+      "geographicScope": {
+        "level": "local_county",
+        "allowedStates": [
+          "WI"
+        ],
+        "allowedCities": [
+          "Neenah"
+        ]
+      },
+      "directApplyUrl": "https://futureneenah.org/downtown-business-resources/grants-and-resources",
+      "prerequisites": [
+        "A business or property owner in the downtown Neenah business improvement district, Wisconsin",
+        "Get written approval before you buy or install the sign",
+        "The grant is up to $500 for a sign or awning, up to $500 for placemaking, and up to $100 for a sandwich board"
+      ],
+      "summaryText": "Up to $500 toward a new sign or awning for a business in downtown Neenah, Wisconsin, with a $100 sandwich board grant and a $500 placemaking grant. First come through the year, and approval is needed before you buy.",
+      "sourceSolicitationUrl": "https://futureneenah.org/downtown-business-resources/grants-and-resources",
+      "sourceUrl": "https://futureneenah.org/downtown-business-resources/grants-and-resources",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "Businesses in downtown Neenah, Wisconsin."
+    },
+    {
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "foundation",
+      "funderType": "nonprofit",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "applicationMethod": "online_portal",
+      "isFreeToApply": true,
+      "countryScope": "US",
+      "status": "open",
+      "id": "girlfuture-business-entrepreneurship-grant",
+      "title": "Business and Entrepreneurship Grant",
+      "funderName": "GirlFuture",
+      "awardFloor": 500,
+      "awardCeiling": 500,
+      "deadline": "Applications open January 1, 2027 and close January 31, 2027",
+      "isRolling": false,
+      "openDate": "2027-01-01",
+      "closeDate": "2027-01-31",
+      "geographicScope": {
+        "level": "national"
+      },
+      "directApplyUrl": "https://girlfuture.org/scholarships/2027-business-and-entrepreneurship",
+      "prerequisites": [
+        "A young woman or girl age 14 to 22 in the United States",
+        "Running a business or launching one",
+        "Open to high school, GED, community college and trade school students",
+        "Includes six months of mentoring with the $500"
+      ],
+      "summaryText": "$500 and six months of mentoring for a young woman age 14 to 22 in the United States who runs or is starting a business. The window runs January 1 to January 31, 2027.",
+      "sourceSolicitationUrl": "https://girlfuture.org/scholarships/2027-business-and-entrepreneurship",
+      "sourceUrl": "https://girlfuture.org/scholarships/2027-business-and-entrepreneurship",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "Young women age 14 to 22 running or starting a business."
     }
   ]
 }

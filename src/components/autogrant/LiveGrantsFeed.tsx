@@ -37,6 +37,7 @@ import { grantAmountLabel } from "@/lib/grants/catalog-display";
 import { grantMatchesLocation } from "@/lib/grants/geography";
 import { isDraftableGrant } from "@/lib/grants/draftable";
 import { directoryPrograms } from "@/lib/grants/directory";
+import { mergeGrantSources } from "@/lib/grants/merge-sources";
 import {
   isActionableGrant,
   isNonDilutiveGrant,
@@ -261,14 +262,9 @@ export function LiveGrantsFeed({
     // signed-in founder until a separate sync ran. Rows already in the database
     // win on id, and the file fills the rest.
     const curated = [...siteGrants, ...poolGrants, ...directoryPrograms].filter(isDraftableGrant);
-    const merged = [...curated, ...sbirGrants];
-    const seen = new Set<string>();
-    return merged.filter((grant) => {
-      if (!isNonDilutiveGrant(grant)) return false;
-      if (seen.has(grant.id)) return false;
-      seen.add(grant.id);
-      return true;
-    });
+    // Database rows come first, so they win on id. A row deleted from the
+    // database stays out because its id is in removed-grants.json.
+    return mergeGrantSources([curated, sbirGrants]).filter(isNonDilutiveGrant);
   }, [siteGrants, poolGrants, sbirGrants]);
 
   useEffect(() => {

@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { directoryPrograms } from "@/lib/grants/directory";
 import { isActionableGrant, isFreeToEnter, isNonDilutiveGrant } from "@/lib/grants/feed-policy";
+import { isUnifiedGrantOpen } from "@/lib/grants";
 
 const added = [
   "shophand-small-business-boost",
   "coach-k-legacy-christmas-grant",
   "skip-1000-instant-grants",
   "etsy-disaster-relief-fund",
+  "la-county-vendor-formalization-grant",
+  "defiance-county-homegrown-grant",
+  "live-free-business-alliance-grant",
+  "colorado-green-business-equipment-grant",
+  "nebraska-child-care-quality-grant",
+  "hiawassee-marketing-assistance-grant",
+  "future-neenah-sign-awning-grant",
+  "girlfuture-business-entrepreneurship-grant",
 ];
 
 describe("newly added microgrants", () => {
@@ -18,6 +27,7 @@ describe("newly added microgrants", () => {
       expect(grant?.checkedOn, id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(grant?.eligibilityLine, id).toBeTruthy();
       expect(grant?.awardCeiling ?? 0, id).toBeLessThanOrEqual(5000);
+      expect(grant?.awardCeiling ?? 0, id).toBeGreaterThanOrEqual(0);
     }
   });
 
@@ -31,10 +41,30 @@ describe("newly added microgrants", () => {
     }
   });
 
-  it("offers the three open programs as actionable today", () => {
-    for (const id of added.filter((value) => value !== "etsy-disaster-relief-fund")) {
+  it("offers the open programs as actionable today", () => {
+    const open = added.filter(
+      (value) =>
+        ![
+          "etsy-disaster-relief-fund",
+          "live-free-business-alliance-grant",
+          "girlfuture-business-entrepreneurship-grant",
+        ].includes(value),
+    );
+    for (const id of open) {
       const grant = directoryPrograms.find((row) => row.id === id)!;
       expect(isActionableGrant(grant, true), id).toBe(true);
+    }
+  });
+
+  it("keeps a future window out until it opens", () => {
+    for (const id of [
+      "live-free-business-alliance-grant",
+      "girlfuture-business-entrepreneurship-grant",
+    ]) {
+      const grant = directoryPrograms.find((row) => row.id === id)!;
+      expect(grant.openDate, id).toBeTruthy();
+      expect(isActionableGrant(grant, true), id).toBe(false);
+      expect(isUnifiedGrantOpen(grant, new Date(`${grant.openDate}T12:00:00Z`)), id).toBe(true);
     }
   });
 });
