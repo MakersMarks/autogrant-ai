@@ -24,11 +24,11 @@ export function AuthModal({
       aria-modal="true"
       aria-label="Sign in or create an account"
       tabIndex={-1}
-      className="fixed inset-0 z-[70] bg-background/80 backdrop-blur-sm overflow-y-auto"
+      className="fixed inset-0 z-[70] overflow-y-auto bg-slate-900/40 backdrop-blur-sm"
     >
       <button
         onClick={onClose}
-        className="absolute top-4 right-4 z-10 text-xs px-3 py-1.5 rounded bg-card border border-border"
+        className="absolute right-4 top-4 z-10 rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
       >
         Close
       </button>
