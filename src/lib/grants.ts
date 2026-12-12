@@ -20,6 +20,10 @@ export type Grant = {
   categoryCode: string;
   eligibilityReason: string;
   deadline: string;
+  /** The funder's close date in `YYYY-MM-DD`, when the programme states one. */
+  closeDate?: string;
+  /** True when the funder requires the owner to put money in. */
+  costSharingRequired?: boolean;
   summaryText?: string;
   prerequisites?: string[];
   portalUrl?: string;

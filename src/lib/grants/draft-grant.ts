@@ -35,6 +35,8 @@ export function grantFromPool(pool: UnifiedGrant, sectorCode: string): Grant {
     categoryCode: sectorCode,
     eligibilityReason: `${pool.summaryText} Confirm current eligibility and open funding cycle on the official funder site.`,
     deadline,
+    ...(closeDate ? { closeDate } : {}),
+    ...(pool.costSharingRequired ? { costSharingRequired: true } : {}),
     officialUrl: pool.officialApplicationUrl || pool.directApplyUrl,
     ...(pool.sourceSolicitationUrl ? { guidelinesUrl: pool.sourceSolicitationUrl } : {}),
     ...(pool.publicWinnerHistoryUrl ? { publicWinnerHistoryUrl: pool.publicWinnerHistoryUrl } : {}),

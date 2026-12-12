@@ -33,6 +33,11 @@ import {
   saveChecklistNote,
 } from "@/lib/drafting/checklist-notes";
 import {
+  openRequiredTasks,
+  readTaskProgress,
+  readTaskSnapshot,
+} from "@/lib/drafting/submission-tasks";
+import {
   joinDraftSections,
   splitDraftSections,
   type DraftSectionEdit,
@@ -263,6 +268,13 @@ export const ApplicationTracker = ({
   const warnings = checklist.filter((item) => item.severity === "warn");
   /** What still stops submission-ready; a confirmed warning does not. */
   const blocking = blockingSubmissionItems(checklist, confirmedNotes);
+  /** Forms, letters and registrations the studio listed for this programme. */
+  const noticeOpen = selectedProposal
+    ? openRequiredTasks(
+        readTaskSnapshot(selectedProposal.grantId),
+        readTaskProgress(selectedProposal.grantId),
+      )
+    : [];
   const criteriaKnown = selectedProposal ? Boolean(criteriaByProposal[selectedProposal.id]) : false;
   const atTaskLimit = selectedPlan.tasks.length >= MAX_APPLICATION_TASKS;
   const updateSelectedPlan = (next: ApplicationPlan) => {
@@ -968,6 +980,22 @@ export const ApplicationTracker = ({
               {statusError}
             </p>
           )}
+          {noticeOpen.length > 0 && (
+            <div className="rounded-lg border border-amber-700 bg-amber-950/30 p-3 space-y-1">
+              <p className="text-xs font-semibold text-amber-200">
+                {noticeOpen.length} submission task{noticeOpen.length === 1 ? "" : "s"} still open
+              </p>
+              {noticeOpen.slice(0, 5).map((task) => (
+                <p key={task.key} className="text-[11px] text-amber-100/80">
+                  • {task.label}
+                  {task.dueDate ? ` · due ${task.dueDate}` : ""}
+                </p>
+              ))}
+              <p className="text-[11px] text-amber-100/60">
+                Open the proposal studio, then Prepare to Submit, to tick them off.
+              </p>
+            </div>
+          )}
           <div className="flex justify-between items-center pt-2 border-t border-teal-800">
             <button
               onClick={() => handleExportMarkdown(selectedProposal)}
@@ -978,7 +1006,10 @@ export const ApplicationTracker = ({
             {selectedProposal.status === "draft" ? (
               <button
                 disabled={
-                  savingStatus || !selectedProposal.generatedContent.trim() || blocking.length > 0
+                  savingStatus ||
+                  !selectedProposal.generatedContent.trim() ||
+                  blocking.length > 0 ||
+                  noticeOpen.length > 0
                 }
                 onClick={() => {
                   setStatusError("");

@@ -8,7 +8,52 @@
 export const RECORDED_AWARDED_LABEL = "Recorded awarded funds";
 
 export const RECORDED_AWARDED_NOTE =
-  "Awarded funds are only the deposits you recorded yourself. Submitted applications are not counted until you record a deposit, and AutoGrant has no bank connection, so nothing is pulled from your account automatically — confirm every deposit against your bank statement.";
+  "Awarded funds are only the deposits you recorded yourself. Submitted applications are not counted until you record a deposit, and AutoGrant has no bank connection, so nothing is pulled from your account automatically. When you paste the award email or letter, AutoGrant checks that the amount appears in it; it never confirms the money with the funder or your bank.";
+
+/**
+ * Award evidence.
+ *
+ * A founder types the amount they received. If they also paste the award email
+ * or the letter, we can check one fact: does that amount appear in their own
+ * document? A match says "this number appears in what you pasted". It is not a
+ * funder confirmation, and the wording must never suggest one.
+ */
+export type AwardEvidenceResult = "matches" | "differs" | "not-found" | "no-text";
+
+export const AWARD_EVIDENCE_LABEL: Record<AwardEvidenceResult, string> = {
+  matches: "Amount appears in your award text",
+  differs: "Your award text shows a different amount",
+  "not-found": "No dollar amount found in your award text",
+  "no-text": "Self-reported, no award text checked",
+};
+
+/** Dollar figures in the founder's own text: "$12,500", "12,500.00", "USD 5000". */
+export function amountsInAwardText(text: string): number[] {
+  const found: number[] = [];
+  for (const match of text.matchAll(
+    /(?:\$|\busd\s*)\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?/giu,
+  )) {
+    const value = Number((match[1] ?? "").replace(/,/g, ""));
+    if (Number.isFinite(value) && value >= 100) found.push(value);
+  }
+  return found;
+}
+
+export function checkAwardEvidence(
+  amount: number,
+  text: string | null | undefined,
+): {
+  result: AwardEvidenceResult;
+  found: number[];
+} {
+  const trimmed = (text ?? "").trim();
+  if (!trimmed) return { result: "no-text", found: [] };
+  const found = amountsInAwardText(trimmed);
+  if (!found.length) return { result: "not-found", found };
+  const target = Math.round(amount);
+  if (found.some((value) => Math.round(value) === target)) return { result: "matches", found };
+  return { result: "differs", found };
+}
 
 /**
  * Parses a hand-typed amount, ignoring currency symbols and thousands separators.

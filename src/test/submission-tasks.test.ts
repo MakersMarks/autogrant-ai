@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildNoticeTasks,
+  openRequiredTasks,
+  parseTaskProgress,
+  type NoticeTask,
+} from "@/lib/drafting/submission-tasks";
+
+const notice = `Applicants must hold an active SAM.gov registration and UEI. Complete SF-424 and SF-424A.
+Attach two letters of support. A 1:1 match is required. W-9 required.`;
+
+const tasks = (input: Parameters<typeof buildNoticeTasks>[0] = {}) =>
+  buildNoticeTasks({ deadline: "2027-03-31", today: "2026-12-12", ...input });
+
+describe("notice submission tasks", () => {
+  it("turns the forms, letters and registrations the notice names into tasks", () => {
+    const labels = tasks({ noticeText: notice }).map((task) => task.label);
+    expect(labels).toContain("Activate SAM.gov registration and keep the UEI handy");
+    expect(labels).toContain("Complete the application form (SF-424)");
+    expect(labels).toContain("Complete the budget form (SF-424A)");
+    expect(labels).toContain("Collect the signed letters of support");
+    expect(labels).toContain("Show where the match or cost share comes from");
+    expect(labels).toContain("Sign and attach the W-9");
+  });
+
+  it("dates each task back from the funder's close date", () => {
+    const byKey = new Map(tasks({ noticeText: notice }).map((task) => [task.key, task]));
+    expect(byKey.get("registration:sam")?.dueDate).toBe("2027-03-10");
+    expect(byKey.get("letter:support")?.dueDate).toBe("2027-03-21");
+    expect(byKey.get("form:sf424")?.dueDate).toBe("2027-03-24");
+    expect(byKey.get("submit:portal")?.dueDate).toBe("2027-03-31");
+  });
+
+  it("gives no date when the notice posts none", () => {
+    for (const task of buildNoticeTasks({ noticeText: notice })) {
+      expect(task.dueDate).toBeUndefined();
+    }
+  });
+
+  it("does not show a date that has already passed", () => {
+    const byKey = new Map(
+      tasks({ noticeText: notice, today: "2027-03-25" }).map((task) => [task.key, task]),
+    );
+    expect(byKey.get("registration:sam")?.dueDate).toBeUndefined();
+    expect(byKey.get("submit:portal")?.dueDate).toBe("2027-03-31");
+  });
+
+  it("lists the documents, the budget and the limits the notice sets", () => {
+    const list = tasks({
+      documents: [{ label: "Project narrative" }],
+      budgetRequired: true,
+      wordLimits: { "Project narrative": 1500 },
+      pageLimits: { Approach: 3 },
+    });
+    const keys = list.map((task) => task.key);
+    expect(keys).toContain("document:project narrative");
+    expect(keys).toContain("budget:main");
+    const limit = list.find((task) => task.key === "limit:words:project narrative");
+    expect(limit?.required).toBe(false);
+    expect(limit?.label).toContain("1,500 words");
+  });
+
+  it("blocks only required tasks that are still open", () => {
+    const list = tasks({ noticeText: notice, wordLimits: { Need: 500 } });
+    const progress = { "registration:sam": true };
+    const open = openRequiredTasks(list, parseTaskProgress(progress));
+    expect(open.some((task: NoticeTask) => task.key === "registration:sam")).toBe(false);
+    expect(open.some((task: NoticeTask) => task.key === "limit:words:need")).toBe(false);
+    expect(open.some((task: NoticeTask) => task.key === "submit:portal")).toBe(true);
+  });
+
+  it("ignores junk in saved progress", () => {
+    expect(parseTaskProgress({ good: true, bad: "yes", other: false })).toEqual({ good: true });
+    expect(parseTaskProgress(null)).toEqual({});
+  });
+});

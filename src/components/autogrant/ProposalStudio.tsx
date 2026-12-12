@@ -53,6 +53,7 @@ import { LocalNeedDataPanel } from "./LocalNeedDataPanel";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { loadDraftFacts, saveDraftFacts } from "@/lib/drafting/proof-notes";
 import { findBracketPlaceholders } from "@/lib/drafting/submission-checklist";
+import { SubmissionTasksPanel } from "./SubmissionTasksPanel";
 import { studioTodos, type StudioTodo } from "@/lib/drafting/studio-todos";
 import { factLine, factQuestionsFromText } from "@/lib/drafting/fact-questions";
 import { readinessTrackFor } from "@/lib/drafting/readiness-interview";
@@ -339,6 +340,18 @@ export function ProposalStudio({
   const requiredDocuments = useMemo(
     () => requiredDocumentsFromNotice(parsedBOM, defaultDocumentType(grant)),
     [parsedBOM, grant],
+  );
+  const noticeTaskDocuments = useMemo(
+    () => requiredDocuments.map((document) => ({ label: document.label })),
+    [requiredDocuments],
+  );
+  const noticeWordLimits = useMemo(
+    () => Object.assign({}, ...requiredDocuments.map((document) => document.wordLimits ?? {})),
+    [requiredDocuments],
+  );
+  const noticePageLimits = useMemo(
+    () => Object.assign({}, ...requiredDocuments.map((document) => document.pageLimits ?? {})),
+    [requiredDocuments],
   );
   const readiness = useMemo(
     () =>
@@ -2054,6 +2067,23 @@ export function ProposalStudio({
                   </p>
                 )}
               </div>
+              <SubmissionTasksPanel
+                grantId={grant.id}
+                title={grant.title}
+                deadline={grant.closeDate ?? null}
+                documents={noticeTaskDocuments}
+                evidence={(parsedBOM?.userRequiredEvidence ?? []).map((item) => ({
+                  name: item.name,
+                  mandatory: item.isMandatory,
+                }))}
+                wordLimits={noticeWordLimits}
+                pageLimits={noticePageLimits}
+                budgetRequired={requiredDocuments.some(
+                  (document) => document.type === "budget_justification",
+                )}
+                noticeText={solicitationText || noticeText || ""}
+                costShare={grant.costSharingRequired === true}
+              />
               <ol className="space-y-3">
                 {[
                   [

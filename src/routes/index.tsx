@@ -105,7 +105,13 @@ import { ownerAccess } from "@/lib/analytics/analytics.functions";
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
 import { composeLocation, parseLocation, type LiveGrant } from "@/lib/grants-gov/rules";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
-import { RECORDED_AWARDED_LABEL, RECORDED_AWARDED_NOTE, recordedAwardedTotal } from "@/lib/funding";
+import {
+  AWARD_EVIDENCE_LABEL,
+  RECORDED_AWARDED_LABEL,
+  RECORDED_AWARDED_NOTE,
+  recordedAwardedTotal,
+} from "@/lib/funding";
+import { AwardDepositForm, type AwardDepositInput } from "@/components/autogrant/AwardDepositForm";
 import { evaluateAutopilotGate } from "@/lib/grants-gov/scoring";
 import { CopilotDrawer } from "@/components/autogrant/CopilotDrawer";
 import { Onboarding, type ProfileInput } from "@/components/autogrant/Onboarding";
@@ -140,6 +146,11 @@ export interface BankDepositRecord {
   sourceLabel: string;
   postedAt: string;
   matchedApplicationId?: string;
+  /** What the founder's own award text showed, never a funder confirmation. */
+  evidenceResult?: "matches" | "differs" | "not-found" | "no-text";
+  /** The pasted award text, cut short so the metadata row stays small. */
+  evidenceExcerpt?: string;
+  receipt?: string;
 }
 
 const DEFAULT_BANK_ACCOUNT: LinkedBusinessBankAccount = {
@@ -634,13 +645,16 @@ function IndexComponent() {
   );
 
   const recordBankDeposit = useCallback(
-    async (input: { amount: number; sourceLabel: string; matchedApplicationId?: string }) => {
+    async (input: AwardDepositInput & { matchedApplicationId?: string }) => {
       if (!Number.isFinite(input.amount) || input.amount <= 0) return;
       const newRecord: BankDepositRecord = {
         id: crypto.randomUUID(),
         amount: input.amount,
         sourceLabel: input.sourceLabel.trim() || "Grant Deposit",
         postedAt: new Date().toISOString(),
+        evidenceResult: input.evidenceResult,
+        ...(input.evidenceText ? { evidenceExcerpt: input.evidenceText.slice(0, 500) } : {}),
+        ...(input.receipt ? { receipt: input.receipt } : {}),
         ...(input.matchedApplicationId ? { matchedApplicationId: input.matchedApplicationId } : {}),
       };
       const updatedDeposits = [newRecord, ...bankDeposits];
@@ -1903,6 +1917,10 @@ function IndexComponent() {
                           <span>
                             {deposit.sourceLabel} ({new Date(deposit.postedAt).toLocaleDateString()}
                             )
+                            <span className="block text-[10px] text-teal-200/60">
+                              {AWARD_EVIDENCE_LABEL[deposit.evidenceResult ?? "no-text"]}
+                              {deposit.receipt ? ` · receipt ${deposit.receipt}` : ""}
+                            </span>
                           </span>
                           <span className="font-semibold text-teal-700">
                             +${deposit.amount.toLocaleString()}
@@ -2636,21 +2654,8 @@ function IndexComponent() {
                     >
                       Save bank details
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const rawAmt = window.prompt("Enter incoming grant deposit amount ($):");
-                        const amount = rawAmt ? Number(rawAmt.replace(/[^0-9.]/g, "")) : 0;
-                        if (!amount || amount <= 0) return;
-                        const sourceLabel =
-                          window.prompt("Enter grant / deposit source label:") ?? "Grant Deposit";
-                        void recordBankDeposit({ amount, sourceLabel });
-                      }}
-                      className="px-3 py-1.5 rounded bg-teal-700 hover:bg-teal-600 text-xs font-semibold"
-                    >
-                      Record grant deposit
-                    </button>
                   </div>
+                  <AwardDepositForm onRecord={(input) => void recordBankDeposit(input)} />
                 </div>
               </details>
               <label className="flex items-start gap-2 text-xs">

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
-import { ArrowRight, FileText, Search, Trophy } from "lucide-react";
+import { ArrowRight, FileText, Search, Send } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { PublicGrantsPreview } from "@/components/marketing/PublicGrantsPreview";
 import { JsonLd } from "@/components/marketing/JsonLd";
@@ -21,9 +21,9 @@ const steps = [
     detail: "Reusable answers, not rewrites",
   },
   {
-    icon: Trophy,
-    title: "Win",
-    body: "Track requirements, budgets, and deadlines in the same workspace, then file on the funder's portal with everything you need at hand.",
+    icon: Send,
+    title: "Submit",
+    body: "Work through every form, letter and registration the notice names, each with a date, then file on the funder's portal and save the receipt.",
     detail: "You stay in control of submission",
   },
 ];
@@ -117,7 +117,7 @@ export function LandingPage({
             How it works
           </p>
           <h2 className="mt-4 max-w-2xl font-display text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            One workspace, from first search to filed application.
+            One workspace, from first search to a package you can file.
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
             Your profile, drafts, budgets and deadlines stay in one place. Write it once and reuse
