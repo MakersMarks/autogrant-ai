@@ -66,6 +66,8 @@ export type PreviewProgram = PreviewScopeFields & {
   cities?: readonly string[];
   /** Counties the program is limited to, when the record names them. */
   counties?: readonly string[];
+  /** Months of operation the funder requires, when the record states one. */
+  minMonthsInBusiness?: number | null;
   /** Where the work must happen, with the states that are allowed. */
   region?: PreviewRegion;
 };
@@ -208,6 +210,7 @@ export function curatedPreviewRows(
         keywords: grant.industryTags ?? [],
         cities: grant.geographicScope?.allowedCities ?? [],
         counties: grant.geographicScope?.allowedCounties ?? [],
+        minMonthsInBusiness: grant.minMonthsInBusiness ?? null,
       },
     ];
   });

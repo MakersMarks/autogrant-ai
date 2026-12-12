@@ -614,6 +614,11 @@ export type PreviewFilters = {
    * another town is not a match; an unknown town never hides a programme.
    */
   location?: string;
+  /**
+   * Whole months the business has traded, when the visitor told us. A program
+   * that asks for more months is not a match; an unknown age keeps it.
+   */
+  monthsInBusiness?: number | null;
   owner: OwnerFilter;
   matchRequired: "any" | "required" | "none";
   closesThisMonth: boolean;
@@ -647,6 +652,18 @@ function placeFits(row: PreviewProgram, location: string | undefined): boolean {
   return !countyKnown || countyOk;
 }
 
+/**
+ * A stated minimum age for the business. A new business is kept away from a
+ * program that wants 12 months of trading; an unknown age keeps it, because the
+ * visitor may still qualify.
+ */
+function ageFits(row: PreviewProgram, monthsInBusiness: number | null | undefined): boolean {
+  const required = row.minMonthsInBusiness;
+  if (!required || required <= 0) return true;
+  if (monthsInBusiness === null || monthsInBusiness === undefined) return true;
+  return monthsInBusiness >= required;
+}
+
 /** Why a program is a match, hard to win, or not for this visitor at all. */
 export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSection {
   if (!applicantAllowsForProfit(row)) return "no";
@@ -657,6 +674,7 @@ export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSec
   if (region.scope === "unstated") return "hard";
   if (!regionFits(row, filters.state)) return "no";
   if (!placeFits(row, filters.location)) return "no";
+  if (!ageFits(row, filters.monthsInBusiness)) return "no";
   if (!ownerFits(row, filters.owner)) return "hard";
   const form = fundingFormFor(row);
   if (filters.fundingForm === "reimbursement" && form !== "reimbursement") return "no";

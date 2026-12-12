@@ -493,6 +493,17 @@ function ownersFromTags(tags: readonly string[]): OwnerType[] {
   return owners.length ? owners : ["any"];
 }
 
+/**
+ * Whole months the business has traded, from the one question that asks it.
+ * A program that wants more months is hidden; an unstated age hides nothing.
+ */
+function monthsFromTags(tags: readonly string[]): number | null {
+  if (tags.includes("under_one_year")) return 6;
+  if (tags.includes("early_stage")) return 18;
+  if (tags.includes("over_three_years")) return 48;
+  return null;
+}
+
 function filteredGuestMatches(
   state: string,
   businessKey: string,
@@ -511,6 +522,7 @@ function filteredGuestMatches(
     // A town makes city-fenced programs accurate: one for Davenport is not a
     // match for a founder in Cedar Rapids.
     ...(city.trim() ? { location: `${city.trim()}, ${state}` } : {}),
+    ...(monthsFromTags(tags) === null ? {} : { monthsInBusiness: monthsFromTags(tags) }),
     owner: ownersFromTags(tags),
     matchRequired: "any",
     fundingForm: "any",

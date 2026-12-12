@@ -257,6 +257,17 @@ describe("the real directory", () => {
     expect(ids(cedarRapids.matches)).toContain("ia-main-street-open-4-business");
   });
 
+  it("keeps a program that wants 12 months away from a newer business", () => {
+    const gated = row({ minMonthsInBusiness: 12 });
+    const check = (monthsInBusiness: number | null) =>
+      classify(gated, filters({ state: "ALL", monthsInBusiness }));
+
+    expect(check(6)).toBe("no");
+    expect(check(18)).toBe("match");
+    // An unstated age never hides a program the founder may still win.
+    expect(check(null)).toBe("match");
+  });
+
   it("states the women-only rule on the Amber Grant", () => {
     const amber = rows.find((item) => /amber grant/i.test(item.title));
     expect(amber).toBeTruthy();

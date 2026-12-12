@@ -382,7 +382,7 @@ export function SmartMatchQuiz() {
                     href={matchesHref}
                     className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-amber-300 px-5 py-3 font-bold text-slate-900 shadow-sm"
                   >
-                    See these programs
+                    See federal and state programs
                   </a>
                   <p className="mt-3 text-xs text-slate-500">
                     The directory is free to look at.{" "}

@@ -49,10 +49,23 @@ const STARTER: Omit<YesNoQuestion, "id">[] = [
     helper: "Keeps pre-revenue programs in your matches.",
   },
   {
+    // One question splits new businesses from established ones, because funders
+    // set different rules: some want 12 months of trading before they will read
+    // an application.
     tag: "early_stage",
     category: "Your business",
-    question: "Has the business been running for less than three years?",
-    helper: "Opens startup and early-stage programs.",
+    question: "How long has the business been open?",
+    helper: "New and established businesses see different programs.",
+    options: [
+      { value: "not_open", label: "Not open yet", tags: ["pre_launch", "under_one_year"] },
+      {
+        value: "under_one_year",
+        label: "Less than 1 year",
+        tags: ["early_stage", "under_one_year"],
+      },
+      { value: "one_to_three", label: "1 to 3 years", tags: ["early_stage"] },
+      { value: "over_three", label: "More than 3 years", tags: ["over_three_years"] },
+    ],
   },
   {
     tag: "c_use",
