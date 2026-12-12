@@ -4,7 +4,7 @@ import { JsonLd } from "@/components/marketing/JsonLd";
 import { directoryProgramCount, directoryUpdatedAt } from "@/lib/grants/directory";
 import { pageGraph } from "@/lib/seo";
 
-const SUPPORT_EMAIL = "autograntsupport@gmail.com";
+const SUPPORT_EMAIL = "magoneesupport@gmail.com";
 
 /** "December 9, 2026", built from the ISO date so the server and browser agree. */
 function writtenDate(iso: string): string {

@@ -12,7 +12,7 @@ import { MarketingFooter, MarketingHeader } from "@/components/marketing/Marketi
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { pageGraph } from "@/lib/seo";
 
-const supportEmail = "autograntsupport@gmail.com";
+const supportEmail = "magoneesupport@gmail.com";
 
 const helpItems = [
   {
