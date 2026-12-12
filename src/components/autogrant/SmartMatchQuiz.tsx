@@ -326,14 +326,22 @@ export function SmartMatchQuiz() {
                           {match.reason}
                         </p>
                       )}
+                      {/* The first choice keeps the founder in AutoGrant. The
+                          funder's own page stays a quiet second link. */}
+                      <a
+                        href={`/?grant=${encodeURIComponent(match.id)}&draft=1`}
+                        className="mt-2 inline-flex w-full items-center justify-center rounded-lg bg-amber-300 px-3 py-2 text-xs font-bold text-slate-900 shadow-sm hover:bg-amber-200"
+                      >
+                        Start Draft with AutoGrant →
+                      </a>
                       {match.url && (
                         <a
                           href={match.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-1.5 inline-block text-xs font-semibold text-teal-700 underline underline-offset-4"
+                          className="mt-1.5 inline-block text-[11px] font-semibold text-slate-500 underline underline-offset-4"
                         >
-                          Open the funder page
+                          Or read the funder&apos;s page
                         </a>
                       )}
                     </li>

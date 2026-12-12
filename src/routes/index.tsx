@@ -98,6 +98,7 @@ import { NonDilutiveFundingPanel } from "@/components/autogrant/NonDilutiveFundi
 import { DeadlineStrip } from "@/components/autogrant/DeadlineStrip";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
 import { grantFromPool } from "@/lib/grants/draft-grant";
+import { directoryPrograms } from "@/lib/grants/directory";
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import { trackEvent } from "@/lib/analytics/tracker";
 import { ownerAccess } from "@/lib/analytics/analytics.functions";
@@ -232,7 +233,13 @@ function RootGate() {
         .catch(() => clearAuthCallbackFromUrl());
     }
 
-    if (new URLSearchParams(window.location.search).get("signin") === "1") {
+    const entryParams = new URLSearchParams(window.location.search);
+    if (entryParams.get("signin") === "1") {
+      setShowAuth(true);
+    }
+    // A quiz card's "Start Draft" needs an account. Ask for it now, then the
+    // workspace opens that grant's studio once the session arrives.
+    if (entryParams.get("grant") && entryParams.get("draft") === "1") {
       setShowAuth(true);
     }
     supabase.auth.getSession().then(({ data: { session: current } }) => {
@@ -364,6 +371,27 @@ function IndexComponent() {
     setStudioOpen(false);
     setStudioInitialView(undefined);
   }, [grantUserId]);
+
+  // "Start Draft with AutoGrant" on a quiz card arrives as ?grant=<id>&draft=1.
+  // The program loads from the checked directory once the session is known, so
+  // a visitor who signs in lands in the studio with that program, not the feed.
+  const deepDraftGrant = useRef<string | null>(null);
+  useEffect(() => {
+    if (!grantUserId || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const grantId = params.get("grant");
+    if (!grantId || deepDraftGrant.current === grantId) return;
+    const program = directoryPrograms.find((row) => row.id === grantId);
+    if (!program) return;
+    deepDraftGrant.current = grantId;
+    setSelectedGrant(grantFromPool(program, intake?.sector_code ?? ""));
+    if (params.get("draft") === "1") {
+      setStudioInitialView("documents");
+      setStudioOpen(true);
+    }
+    // A clean address, so a reload does not open the studio again.
+    window.history.replaceState({}, "", window.location.pathname);
+  }, [grantUserId, intake?.sector_code]);
 
   useEffect(() => {
     if (!grantUserId) return;
