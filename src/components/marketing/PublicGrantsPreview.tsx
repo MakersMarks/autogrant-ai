@@ -445,7 +445,7 @@ export function PublicGrantsPreview({
             aria-pressed={mobilePanel === "programs"}
             aria-controls="preview-programs"
             onClick={() => setMobilePanel("programs")}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${mobilePanel === "programs" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"}`}
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${mobilePanel === "programs" ? "bg-[#062e2f] text-white" : "bg-slate-100 text-slate-700"}`}
           >
             Programs
           </button>
@@ -457,7 +457,7 @@ export function PublicGrantsPreview({
               setMobilePanel("prices");
               setShowMoreFilters(false);
             }}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${mobilePanel === "prices" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"}`}
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${mobilePanel === "prices" ? "bg-[#062e2f] text-white" : "bg-slate-100 text-slate-700"}`}
           >
             Prices
           </button>

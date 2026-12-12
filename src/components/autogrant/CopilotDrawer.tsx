@@ -555,7 +555,7 @@ export function CopilotDrawer({
     <>
       {open && (
         <section
-          className="fixed bottom-24 right-4 z-40 flex h-[min(76vh,740px)] w-[min(440px,calc(100vw-2rem))] animate-in flex-col overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.85)] backdrop-blur-xl"
+          className="fixed bottom-24 right-4 z-40 flex h-[min(76vh,740px)] w-[min(440px,calc(100vw-2rem))] animate-in flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.35)] backdrop-blur-xl"
           aria-label="Stark AI assistant"
         >
           <header className="relative flex items-center gap-3 border-b border-border px-4 py-3.5">
@@ -668,7 +668,7 @@ export function CopilotDrawer({
             )}
           </div>
           <div
-            className="border-t border-border bg-card/80 p-3"
+            className="border-t border-slate-200 bg-slate-50 p-3"
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
               event.preventDefault();
@@ -680,7 +680,7 @@ export function CopilotDrawer({
               if (files.length) void uploadAndReviewMany(files);
             }}
           >
-            <div className="rounded-2xl border border-border bg-background/60 p-1.5 transition focus-within:border-primary/50 focus-within:shadow-[0_0_0_3px_oklch(0.8_0.14_210/0.12)]">
+            <div className="rounded-2xl border border-slate-300 bg-white p-1.5 transition focus-within:border-teal-600 focus-within:shadow-[0_0_0_3px_rgba(15,118,110,0.15)]">
               {isAuthenticated ? (
                 <form
                   className="flex items-end gap-1.5"

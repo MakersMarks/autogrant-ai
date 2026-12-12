@@ -67,25 +67,31 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(0.13 0.03 260);
-  --foreground: oklch(0.96 0.01 250);
-  --card: oklch(0.18 0.03 260);
-  --card-foreground: oklch(0.96 0.01 250);
-  --popover: oklch(0.18 0.03 260);
-  --popover-foreground: oklch(0.96 0.01 250);
-  --primary: oklch(0.8 0.14 210);
-  --primary-foreground: oklch(0.13 0.03 260);
-  --secondary: oklch(0.26 0.03 260);
-  --secondary-foreground: oklch(0.9 0.01 250);
-  --muted: oklch(0.22 0.03 260);
-  --muted-foreground: oklch(0.68 0.03 255);
-  --accent: oklch(0.9 0.2 125);
-  --accent-foreground: oklch(0.13 0.03 260);
-  --destructive: oklch(0.68 0.2 15);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.28 0.03 260);
-  --input: oklch(0.28 0.03 260);
-  --ring: oklch(0.8 0.14 210);
+  /*
+   * The landing palette, as the site default: white surfaces, slate text, teal
+   * accents, amber actions. The root used to be a dark navy, so every dialog,
+   * sheet and menu that reads these tokens opened as a dark screen. The
+   * workspace keeps its own light overrides below.
+   */
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --secondary: #f0fdfa;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #f0fdfa;
+  --accent-foreground: #0f172a;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #0f766e;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -99,8 +105,8 @@
   --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
   --sidebar-border: oklch(0.929 0.013 255.508);
   --sidebar-ring: oklch(0.704 0.04 256.788);
-  --success: oklch(0.75 0.17 160);
-  --warning: oklch(0.8 0.15 80);
+  --success: #0f766e;
+  --warning: #b45309;
 }
 
 .dark {

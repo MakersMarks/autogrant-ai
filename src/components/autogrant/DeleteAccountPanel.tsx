@@ -36,8 +36,8 @@ export function DeleteAccountPanel({ email }: { email?: string | undefined }) {
   return (
     <section className="max-w-2xl space-y-3 rounded-lg border border-red-200 bg-red-50/70 p-4 text-slate-900">
       <div>
-        <h3 className="text-sm font-bold">Delete account</h3>
-        <p className="mt-1 text-xs leading-relaxed text-teal-200/60">
+        <h3 className="font-display text-sm font-bold text-slate-900">Delete account</h3>
+        <p className="mt-1 text-xs leading-relaxed text-slate-600">
           Permanently deletes your sign-in{email ? ` (${email})` : ""}, business profile,
           application tracker, and every file in your Vault. This cannot be undone.
         </p>
@@ -45,14 +45,14 @@ export function DeleteAccountPanel({ email }: { email?: string | undefined }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded border border-red-300 bg-white px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
+        className="rounded-lg border border-red-300 bg-white px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50"
       >
         Delete account…
       </button>
 
       {open && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#062e2f]/80 p-4"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
           role="presentation"
           onKeyDown={(event) => {
             if (event.key === "Escape") close();
@@ -63,14 +63,14 @@ export function DeleteAccountPanel({ email }: { email?: string | undefined }) {
             aria-modal="true"
             aria-labelledby="delete-account-title"
             aria-describedby="delete-account-description"
-            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl"
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl"
           >
-            <h2 id="delete-account-title" className="text-lg font-bold">
+            <h2 id="delete-account-title" className="font-display text-lg font-bold text-slate-900">
               Delete your account permanently?
             </h2>
             <p
               id="delete-account-description"
-              className="mt-2 text-sm leading-relaxed text-teal-200/60"
+              className="mt-2 text-sm leading-relaxed text-slate-600"
             >
               This removes your profile, tracker, Vault files, and sign-in account. Any award
               records and drafts are deleted too. This cannot be undone.
@@ -86,7 +86,7 @@ export function DeleteAccountPanel({ email }: { email?: string | undefined }) {
                 autoFocus
                 disabled={busy}
                 aria-label="Type DELETE to confirm account deletion"
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-600/20"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-600/20"
               />
             </label>
             {error && (
@@ -102,7 +102,7 @@ export function DeleteAccountPanel({ email }: { email?: string | undefined }) {
                 type="button"
                 onClick={close}
                 disabled={busy}
-                className="rounded border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 Keep my account
               </button>
@@ -110,7 +110,7 @@ export function DeleteAccountPanel({ email }: { email?: string | undefined }) {
                 type="button"
                 onClick={() => void confirm()}
                 disabled={busy || phrase.trim() !== CONFIRMATION}
-                className="rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy ? "Deleting…" : "Delete account permanently"}
               </button>

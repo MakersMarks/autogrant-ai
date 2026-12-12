@@ -298,21 +298,23 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label="Support account view"
-      className="fixed inset-0 z-[70] overflow-y-auto bg-[#062e2f]/95 p-4 text-teal-50"
+      className="fixed inset-0 z-[70] overflow-y-auto bg-slate-900/40 backdrop-blur-sm p-4 text-slate-900"
     >
-      <div className="mx-auto max-w-4xl space-y-4 rounded-xl border border-teal-800 bg-[#0b3d3a] p-4 shadow-2xl sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-teal-800 pb-4">
+      <div className="mx-auto max-w-4xl space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-400">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-teal-700">
               Support access
             </p>
-            <h2 className="text-xl font-bold">Help a client in their account</h2>
-            <p className="mt-1 max-w-2xl text-xs text-teal-200/70">{SUPPORT_ACCESS_SCOPE}</p>
+            <h2 className="font-display text-xl font-bold text-slate-900">
+              Help a client in their account
+            </h2>
+            <p className="mt-1 max-w-2xl text-xs text-slate-600">{SUPPORT_ACCESS_SCOPE}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-teal-700 px-3 py-1.5 text-xs font-semibold text-teal-100 hover:bg-teal-950"
+            className="rounded border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
           >
             Exit support view
           </button>
@@ -335,27 +337,27 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                 value={lookupEmail}
                 onChange={(event) => setLookupEmail(event.target.value)}
                 placeholder="client@example.com"
-                className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm text-teal-50"
+                className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
               />
             </label>
-            <p className="text-xs text-teal-200/70">
+            <p className="text-xs text-slate-600">
               Use the email on the client&apos;s AutoGrant account. They must grant your signed-in
               email access from their Settings first.
             </p>
             <button
               type="submit"
               disabled={loading}
-              className="rounded bg-cyan-600 px-4 py-2 text-xs font-bold text-white hover:bg-cyan-500 disabled:opacity-50"
+              className="rounded bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-600 disabled:opacity-50"
             >
               {loading ? "Checking access…" : "Open client account"}
             </button>
           </form>
         ) : (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-cyan-900 bg-cyan-950/30 px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2">
               <div>
-                <p className="text-xs font-semibold text-cyan-100">Viewing {supportedEmail}</p>
-                <p className="text-[11px] text-cyan-200/80">
+                <p className="text-xs font-semibold text-teal-900">Viewing {supportedEmail}</p>
+                <p className="text-[11px] text-teal-800">
                   {applicationCount} application{applicationCount === 1 ? "" : "s"} · Vault locked
                 </p>
               </div>
@@ -368,38 +370,38 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                   setNotice("");
                   setError("");
                 }}
-                className="rounded border border-cyan-800 px-3 py-1.5 text-xs text-cyan-100 hover:bg-cyan-900/50"
+                className="rounded border border-teal-200 px-3 py-1.5 text-xs text-teal-900 hover:bg-slate-100"
               >
                 Switch client
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 rounded-lg border border-teal-800 bg-[#062e2f]/50 p-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-4">
               <div>
-                <p className="text-[10px] uppercase text-teal-200/70">Funding goal</p>
+                <p className="text-[10px] uppercase text-slate-600">Funding goal</p>
                 <p className="text-sm font-bold">${account.funding.goal.toLocaleString()}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-teal-200/70">Recorded awarded</p>
+                <p className="text-[10px] uppercase text-slate-600">Recorded awarded</p>
                 <p className="text-sm font-bold">${account.funding.awarded.toLocaleString()}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-teal-200/70">Remaining</p>
+                <p className="text-[10px] uppercase text-slate-600">Remaining</p>
                 <p className="text-sm font-bold">${account.funding.remaining.toLocaleString()}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-teal-200/70">Progress</p>
+                <p className="text-[10px] uppercase text-slate-600">Progress</p>
                 <p className="text-sm font-bold">{account.funding.progress}%</p>
               </div>
             </div>
 
-            <section className="space-y-2 rounded-lg border border-teal-800 bg-[#062e2f]/50 p-4">
+            <section className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
               <h3 className="text-sm font-bold">Bank & deposit context</h3>
-              <p className="text-xs text-teal-200/70">
+              <p className="text-xs text-slate-600">
                 Read-only from the client&apos;s account. The client records deposits; support
                 cannot create or remove financial records. No bank connection exists.
               </p>
-              <p className="text-xs text-teal-100/80">
+              <p className="text-xs text-slate-600">
                 {account.bank.connected || account.bank.institutionName ? (
                   <>
                     {account.bank.institutionName || "Bank details saved"}
@@ -414,7 +416,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                 )}
               </p>
               {account.bank.deposits.length > 0 ? (
-                <ul className="space-y-1 text-xs text-teal-100/80">
+                <ul className="space-y-1 text-xs text-slate-600">
                   {account.bank.deposits.map((deposit) => (
                     <li key={deposit.id}>
                       ${deposit.amount.toLocaleString()} · {deposit.sourceLabel}
@@ -425,14 +427,14 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-teal-200/60">No recorded deposits.</p>
+                <p className="text-xs text-slate-500">No recorded deposits.</p>
               )}
             </section>
 
-            <section className="space-y-3 rounded-lg border border-teal-800 bg-[#062e2f]/50 p-4">
+            <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
               <div>
                 <h3 className="text-sm font-bold">Business profile</h3>
-                <p className="text-xs text-teal-200/70">
+                <p className="text-xs text-slate-600">
                   Changes save directly to the client&apos;s account. Nothing here can read a Vault
                   file.
                 </p>
@@ -444,7 +446,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                     value={contactName}
                     onChange={(event) => setContactName(event.target.value)}
                     maxLength={120}
-                    className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
+                    className="w-full rounded border border-slate-200 bg-white px-3 py-2 text-sm"
                   />
                 </label>
                 <label className="block space-y-1 text-xs">
@@ -454,7 +456,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                     value={contactPhone}
                     onChange={(event) => setContactPhone(event.target.value)}
                     maxLength={40}
-                    className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
+                    className="w-full rounded border border-slate-200 bg-white px-3 py-2 text-sm"
                   />
                 </label>
                 {PROFILE_FIELDS.map((field) => (
@@ -469,7 +471,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                         onChange={(event) => updateProfileField(field.key, event.target.value)}
                         maxLength={5000}
                         rows={3}
-                        className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
+                        className="w-full rounded border border-slate-200 bg-white px-3 py-2 text-sm"
                       />
                     ) : (
                       <input
@@ -477,13 +479,13 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                         onChange={(event) => updateProfileField(field.key, event.target.value)}
                         maxLength={field.key === "email" ? 254 : 500}
                         placeholder={field.placeholder}
-                        className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
+                        className="w-full rounded border border-slate-200 bg-white px-3 py-2 text-sm"
                       />
                     )}
                   </label>
                 ))}
               </div>
-              <div className="grid gap-2 rounded border border-teal-800 bg-[#0b3d3a] p-3 text-xs sm:grid-cols-2">
+              <div className="grid gap-2 rounded border border-slate-200 bg-white p-3 text-xs sm:grid-cols-2">
                 <label className="flex items-start gap-2">
                   <input
                     type="checkbox"
@@ -497,7 +499,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                   />
                   <span>
                     Autopilot preference
-                    <span className="block text-[11px] text-teal-200/70">
+                    <span className="block text-[11px] text-slate-600">
                       This is a saved preference only; it never submits applications.
                     </span>
                   </span>
@@ -511,7 +513,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                   />
                   <span>
                     Email notification opt-in
-                    <span className="block text-[11px] text-teal-200/70">
+                    <span className="block text-[11px] text-slate-600">
                       AutoGrant does not currently send these alerts.
                     </span>
                   </span>
@@ -529,39 +531,39 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                   />
                   <span>
                     Onboarding complete
-                    <span className="block text-[11px] text-teal-200/70">
+                    <span className="block text-[11px] text-slate-600">
                       Set this only after the client&apos;s intake has been reviewed and saved.
                     </span>
                   </span>
                 </label>
               </div>
               {account.profile.demographics.length > 0 && (
-                <p className="text-xs text-teal-200/70">
+                <p className="text-xs text-slate-600">
                   Self-identified demographics (read only):{" "}
-                  <span className="text-teal-100">{account.profile.demographics.join(", ")}</span>
+                  <span className="text-slate-700">{account.profile.demographics.join(", ")}</span>
                 </p>
               )}
               <button
                 type="button"
                 disabled={savingProfile}
                 onClick={() => void saveClientProfile()}
-                className="rounded bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50"
+                className="rounded bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-600 disabled:opacity-50"
               >
                 {savingProfile ? "Saving…" : "Save client profile"}
               </button>
             </section>
 
-            <section className="space-y-3 rounded-lg border border-teal-800 bg-[#062e2f]/50 p-4">
+            <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
               <div>
                 <h3 className="text-sm font-bold">Application tracker</h3>
-                <p className="text-xs text-teal-200/70">
+                <p className="text-xs text-slate-600">
                   Support can correct narratives, add draft tracker records, and remove tracker
                   records. Status and submission receipts stay with the applicant&apos;s audited
                   workflow; nothing here submits to a funder.
                 </p>
               </div>
               {account.applications.length === 0 ? (
-                <p className="text-xs text-teal-200/70">No applications in this account yet.</p>
+                <p className="text-xs text-slate-600">No applications in this account yet.</p>
               ) : (
                 <div className="space-y-3">
                   {account.applications.map((application) => {
@@ -585,33 +587,33 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                     return (
                       <div
                         key={application.id}
-                        className="space-y-2 rounded border border-teal-800 bg-[#0b3d3a] p-3"
+                        className="space-y-2 rounded border border-slate-200 bg-white p-3"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <p className="text-sm font-semibold">{application.name}</p>
-                            <p className="text-xs text-teal-200/70">
+                            <p className="text-xs text-slate-600">
                               {[application.funder, application.amount].filter(Boolean).join(" · ")}
                             </p>
                             {application.confirmation && (
-                              <p className="font-mono text-[10px] text-teal-200">
+                              <p className="font-mono text-[10px] text-slate-600">
                                 Confirmation: {application.confirmation}
                               </p>
                             )}
                           </div>
-                          <span className="rounded bg-teal-950 px-2 py-1 text-[10px] uppercase tracking-wide text-teal-100/80">
+                          <span className="rounded bg-teal-50 px-2 py-1 text-[10px] uppercase tracking-wide text-slate-600">
                             {STATUS_LABELS[application.status] ?? application.status}
                           </span>
                         </div>
                         {pendingStatusRequest ? (
-                          <p className="rounded border border-amber-800 bg-amber-950/20 px-2 py-1.5 text-xs text-amber-200">
+                          <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
                             Applicant approval pending: {pendingStatusRequest.applicationName} →{" "}
                             {STATUS_LABELS[pendingStatusRequest.nextStatus] ??
                               pendingStatusRequest.nextStatus}
                             . The applicant must approve it in Settings.
                           </p>
                         ) : requestable.length > 0 ? (
-                          <div className="flex flex-wrap items-end gap-2 rounded border border-teal-800 bg-[#062e2f]/60 p-2">
+                          <div className="flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-2">
                             <label className="block min-w-44 flex-1 space-y-1 text-xs">
                               <span>Request a status change</span>
                               <select
@@ -624,7 +626,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                                       .value as SupportRequestableStatus,
                                   }))
                                 }
-                                className="w-full rounded border border-teal-800 bg-[#0b3d3a] px-2 py-1.5 text-xs"
+                                className="w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
                               >
                                 {requestable.map((status) => (
                                   <option key={status} value={status}>
@@ -642,7 +644,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                                   selectedRequest as SupportRequestableStatus,
                                 )
                               }
-                              className="rounded border border-amber-700 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-950 disabled:opacity-50"
+                              className="rounded border border-amber-200 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
                             >
                               {requesting ? "Requesting…" : "Request owner approval"}
                             </button>
@@ -660,7 +662,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                             }
                             rows={3}
                             maxLength={50000}
-                            className="w-full rounded border border-teal-800 bg-[#062e2f] px-2 py-1.5 text-xs"
+                            className="w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
                           />
                         </label>
                         <div className="flex flex-wrap gap-2">
@@ -673,7 +675,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                                 narratives[application.id] ?? application.narrative,
                               )
                             }
-                            className="rounded border border-teal-700 px-3 py-1.5 text-xs font-semibold text-teal-100 hover:bg-teal-950 disabled:opacity-50"
+                            className="rounded border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                           >
                             {saving ? "Saving…" : "Save narrative"}
                           </button>
@@ -681,14 +683,14 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                             <div
                               role="group"
                               aria-label={`Confirm removing ${application.name}`}
-                              className="flex flex-wrap items-center gap-2 rounded border border-red-900 bg-red-950/30 px-2 py-1"
+                              className="flex flex-wrap items-center gap-2 rounded border border-red-200 bg-red-50 px-2 py-1"
                             >
-                              <span className="text-[11px] text-red-200">Remove this record?</span>
+                              <span className="text-[11px] text-red-700">Remove this record?</span>
                               <button
                                 type="button"
                                 disabled={deleting}
                                 onClick={() => void removeClientApplication(application.id)}
-                                className="rounded bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-600 disabled:opacity-50"
+                                className="rounded bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                               >
                                 {deleting ? "Removing…" : "Remove record"}
                               </button>
@@ -696,7 +698,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                                 type="button"
                                 disabled={deleting}
                                 onClick={() => setConfirmingRemovalId("")}
-                                className="rounded border border-teal-700 px-3 py-1.5 text-xs font-semibold text-teal-100 hover:bg-teal-950 disabled:opacity-50"
+                                className="rounded border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                               >
                                 Keep
                               </button>
@@ -707,7 +709,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                               aria-label={`Remove ${application.name}`}
                               disabled={saving || deleting}
                               onClick={() => setConfirmingRemovalId(application.id)}
-                              className="rounded border border-red-900 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-950 disabled:opacity-50"
+                              className="rounded border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
                             >
                               Remove
                             </button>
@@ -718,7 +720,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                   })}
                 </div>
               )}
-              <div className="space-y-2 rounded border border-dashed border-teal-800 p-3">
+              <div className="space-y-2 rounded border border-dashed border-slate-200 p-3">
                 <h4 className="text-xs font-bold">Add a tracker draft</h4>
                 <div className="grid gap-2 sm:grid-cols-3">
                   <label className="block space-y-1 text-xs">
@@ -729,7 +731,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                         setNewApplication((current) => ({ ...current, name: event.target.value }))
                       }
                       maxLength={300}
-                      className="w-full rounded border border-teal-800 bg-[#062e2f] px-2 py-1.5 text-xs"
+                      className="w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
                     />
                   </label>
                   <label className="block space-y-1 text-xs">
@@ -740,7 +742,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                         setNewApplication((current) => ({ ...current, funder: event.target.value }))
                       }
                       maxLength={300}
-                      className="w-full rounded border border-teal-800 bg-[#062e2f] px-2 py-1.5 text-xs"
+                      className="w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
                     />
                   </label>
                   <label className="block space-y-1 text-xs">
@@ -752,7 +754,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                       }
                       maxLength={100}
                       placeholder="$25,000"
-                      className="w-full rounded border border-teal-800 bg-[#062e2f] px-2 py-1.5 text-xs"
+                      className="w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
                     />
                   </label>
                 </div>
@@ -768,7 +770,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
                     }
                     rows={2}
                     maxLength={50000}
-                    className="w-full rounded border border-teal-800 bg-[#062e2f] px-2 py-1.5 text-xs"
+                    className="w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
                   />
                 </label>
                 <button
@@ -787,7 +789,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
         {error && (
           <p
             role="alert"
-            className="rounded border border-red-800 bg-red-950/40 px-3 py-2 text-xs text-red-200"
+            className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
           >
             {error}
           </p>
@@ -795,7 +797,7 @@ export function SupportConsole({ onClose }: { onClose: () => void }) {
         {notice && (
           <p
             role="status"
-            className="rounded border border-teal-800 bg-teal-950/40 px-3 py-2 text-xs text-teal-100"
+            className="rounded border border-slate-200 bg-teal-50 px-3 py-2 text-xs text-slate-700"
           >
             {notice}
           </p>

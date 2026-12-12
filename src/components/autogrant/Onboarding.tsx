@@ -110,7 +110,7 @@ function ChoiceRow({
   return (
     <div
       className={`rounded-xl border transition ${
-        active ? "border-primary bg-primary/10" : "border-border bg-background"
+        active ? "border-teal-700 bg-teal-50" : "border-slate-300 bg-white"
       }`}
     >
       <button
@@ -282,7 +282,7 @@ export function Onboarding({
         "Your city and state decide which state, county and city programs you match, and they anchor the local need and cover page in every draft.",
       content: (
         <div className="space-y-4">
-          <div className="space-y-3 rounded-xl border border-border bg-background p-4">
+          <div className="space-y-3 rounded-xl border border-slate-300 bg-white p-4">
             <div>
               <h3 className="text-sm font-semibold">Where is your business?</h3>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -315,7 +315,7 @@ export function Onboarding({
                 maxLength={100}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="e.g. Davenport"
-                className="w-full p-3 rounded-xl border border-border bg-background text-foreground"
+                className="w-full p-3 rounded-xl border border-slate-300 bg-white text-foreground"
               />
             </label>
             <label className="block space-y-1 text-xs text-muted-foreground">
@@ -324,7 +324,7 @@ export function Onboarding({
                 aria-label="US State"
                 value={place.stateCode}
                 onChange={(e) => setState(e.target.value)}
-                className="w-full p-3 rounded-xl border border-border bg-background text-foreground"
+                className="w-full p-3 rounded-xl border border-slate-300 bg-white text-foreground"
               >
                 <option value="">Select a state</option>
                 {US_STATE_OPTIONS.map(([code, name]) => (
@@ -409,7 +409,7 @@ export function Onboarding({
               maxLength={200}
               onChange={(e) => setP({ ...p, industry: e.target.value })}
               placeholder="e.g. food business, creative studio, clean energy"
-              className="w-full p-3 rounded-xl border border-border bg-background text-foreground"
+              className="w-full p-3 rounded-xl border border-slate-300 bg-white text-foreground"
             />
             <span className="block text-[11px] leading-relaxed">
               A few words are enough — it is used to find industry-specific programs.
@@ -447,8 +447,8 @@ export function Onboarding({
   ];
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-background">
-      <div className="bg-card border border-border p-8 rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-6 shadow-2xl">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+      <div className="w-full max-w-lg space-y-6 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-8 text-slate-900 shadow-xl">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground border-b border-border pb-3">
           <span className="font-bold text-primary uppercase tracking-wider">Step {step} of 6</span>
           <div className="flex items-center gap-2">
@@ -488,7 +488,7 @@ export function Onboarding({
                 value={p.project_name ?? ""}
                 onChange={(e) => setP({ ...p, project_name: e.target.value })}
                 placeholder="e.g., Mom's Catering Kitchen"
-                className="w-full rounded-xl border border-border bg-background p-3 text-foreground"
+                className="w-full rounded-xl border border-slate-300 bg-white p-3 text-foreground"
               />
               <span className="block text-[11px] leading-relaxed">
                 Leave it blank if the business does not have a name yet.
@@ -530,7 +530,7 @@ export function Onboarding({
                 value={p.funding_goal.replace(/[^\d]/g, "")}
                 onChange={(e) => setP({ ...p, funding_goal: e.target.value })}
                 placeholder="e.g., 250000"
-                className="w-full p-3 rounded-xl border border-border bg-background text-foreground"
+                className="w-full p-3 rounded-xl border border-slate-300 bg-white text-foreground"
               />
               <span className="block text-[11px] leading-relaxed">
                 Dollars, no commas needed. You can change it at any time.
@@ -566,7 +566,7 @@ export function Onboarding({
         {step === 6 && (
           <div className="space-y-3">
             <h2 className="text-xl font-display font-bold">Profile Setup Complete</h2>
-            <div className="p-4 rounded-xl bg-background border border-border text-xs space-y-2">
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
               <p>
                 <strong>Project:</strong> {p.project_name || "Not specified"}
               </p>

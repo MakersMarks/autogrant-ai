@@ -53,7 +53,7 @@ const acknowledge: Acknowledger = acknowledgeOwnerAlerts as unknown as Acknowled
 
 const card =
   "rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-5";
-const rowLabel = "text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60";
+const rowLabel = "text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500";
 const num = "tabular-nums";
 
 function pctText(value: number | null): string {
@@ -77,7 +77,7 @@ function Kpi({
       <p className={`mt-1 text-2xl font-bold text-slate-900 ${num}`} data-testid={testId}>
         {value}
       </p>
-      <p className="mt-0.5 text-[11px] leading-snug text-teal-200/60">{hint}</p>
+      <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{hint}</p>
     </div>
   );
 }
@@ -101,7 +101,7 @@ function List({
           {items.slice(0, 5).map((item) => (
             <li key={item.key} className="flex items-baseline justify-between gap-3 text-xs">
               <span className="min-w-0 truncate text-slate-700">{item.key}</span>
-              <span className={`shrink-0 text-teal-200/60 ${num}`}>
+              <span className={`shrink-0 text-slate-500 ${num}`}>
                 {item.count}
                 {total > 0 ? ` · ${Math.round((item.count / total) * 100)}%` : ""} {unit}
               </span>
@@ -109,7 +109,7 @@ function List({
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-xs text-teal-200/60">No {unit} recorded yet.</p>
+        <p className="mt-1 text-xs text-slate-500">No {unit} recorded yet.</p>
       )}
     </div>
   );
@@ -281,7 +281,7 @@ export function OwnerAnalytics() {
                 </span>{" "}
                 · this board is private to this account.
               </p>
-              <p className="text-[11px] text-teal-200/60">
+              <p className="text-[11px] text-slate-500">
                 {result.emailAlerts
                   ? "Email alerts are on."
                   : "Email alerts are off. Add RESEND_API_KEY when you get it; new alerts show here until then."}
@@ -295,10 +295,7 @@ export function OwnerAnalytics() {
                 </p>
                 <ul className="space-y-1">
                   {unreadAlerts.slice(0, 3).map((alert) => (
-                    <li
-                      key={`${alert.at}-${alert.userId}`}
-                      className="text-[11px] text-teal-200/60"
-                    >
+                    <li key={`${alert.at}-${alert.userId}`} className="text-[11px] text-slate-500">
                       {alert.email || "An account"} tried {alert.path} ·{" "}
                       {new Date(alert.at).toLocaleString("en-US")}
                     </li>
@@ -313,7 +310,7 @@ export function OwnerAnalytics() {
                 </button>
               </div>
             ) : (
-              <p className="text-[11px] text-teal-200/60" data-testid="owner-alert-none">
+              <p className="text-[11px] text-slate-500" data-testid="owner-alert-none">
                 {result.inbox?.available === false
                   ? "The alert inbox could not be read just now."
                   : "No blocked access attempts since you last checked."}
@@ -322,7 +319,7 @@ export function OwnerAnalytics() {
           </section>
         ) : null}
 
-        {loading ? <p className="text-sm text-teal-200/60">Loading the owner records…</p> : null}
+        {loading ? <p className="text-sm text-slate-500">Loading the owner records…</p> : null}
 
         {!loading && reason ? (
           <section className={`${card} space-y-2`}>
@@ -331,7 +328,7 @@ export function OwnerAnalytics() {
             </h2>
             <p className="text-sm text-slate-700">{reason}</p>
             {refused && result?.security ? (
-              <p className="text-xs text-teal-200/60">
+              <p className="text-xs text-slate-500">
                 {result.security.flagged
                   ? "The account was flagged."
                   : "The account could not be flagged."}{" "}
@@ -344,7 +341,7 @@ export function OwnerAnalytics() {
               </p>
             ) : null}
             {needsSetup ? (
-              <p className="text-xs text-teal-200/60">
+              <p className="text-xs text-slate-500">
                 Run <code className="rounded bg-slate-100 px-1">docs/analytics-schema.sql</code> in
                 your Supabase SQL editor, then reload this page.
               </p>
@@ -400,7 +397,7 @@ export function OwnerAnalytics() {
               />
             </section>
 
-            <p className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-teal-200/60">
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
               <span>
                 {result.directory
                   ? `${result.directory.programs} checked programs are open or between cycles.`
@@ -417,7 +414,7 @@ export function OwnerAnalytics() {
             {/* Tier 2 — where founders drop out. */}
             <section className={card} aria-label="Application velocity funnel">
               <h2 className="text-sm font-bold text-slate-900">Application velocity funnel</h2>
-              <p className="mt-0.5 text-[11px] text-teal-200/60">
+              <p className="mt-0.5 text-[11px] text-slate-500">
                 Sessions that reached each event at least once in this window.
               </p>
               <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -427,7 +424,7 @@ export function OwnerAnalytics() {
                     data-testid={`velocity-${stage.key}`}
                     className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"
                   >
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-teal-200/60">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                       Step {index + 1}
                     </p>
                     <p className="mt-1 text-xs font-semibold leading-snug text-slate-800">
@@ -436,7 +433,7 @@ export function OwnerAnalytics() {
                     <p className={`mt-2 text-2xl font-bold text-slate-900 ${num}`}>
                       {stage.sessions}
                     </p>
-                    <p className="text-[11px] text-teal-200/60">
+                    <p className="text-[11px] text-slate-500">
                       {index === 0
                         ? "sessions"
                         : `${stage.ofVisitorsPct}% of visitors · ${stage.keptFromPrevious ?? 0}% kept`}
@@ -463,7 +460,7 @@ export function OwnerAnalytics() {
                         className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs"
                       >
                         <span className="text-slate-700">{step.label}</span>
-                        <span className={`shrink-0 text-teal-200/60 ${num}`}>
+                        <span className={`shrink-0 text-slate-500 ${num}`}>
                           {step.sessions} sessions
                           {step.keptFromPrevious === null
                             ? ""
@@ -480,13 +477,13 @@ export function OwnerAnalytics() {
             <div className="grid gap-4 lg:grid-cols-2">
               <section className={card} aria-label="Grant demand leaderboard">
                 <h2 className="text-sm font-bold text-slate-900">Top grant demand</h2>
-                <p className="mt-0.5 text-[11px] text-teal-200/60">
+                <p className="mt-0.5 text-[11px] text-slate-500">
                   Named grants with a view, save or proposal event. Sorted by all three.
                 </p>
                 {demand.length ? (
                   <table className="mt-2 w-full text-left text-xs">
                     <thead>
-                      <tr className="text-[10px] uppercase tracking-wide text-teal-200/60">
+                      <tr className="text-[10px] uppercase tracking-wide text-slate-500">
                         <th className="py-1 font-semibold">Program</th>
                         <th className="py-1 text-right font-semibold">Views</th>
                         <th className="py-1 text-right font-semibold">Saves</th>
@@ -499,13 +496,13 @@ export function OwnerAnalytics() {
                           <td className="max-w-[16rem] truncate py-1.5 pr-2 text-slate-800">
                             {grant.name}
                           </td>
-                          <td className={`py-1.5 text-right text-teal-200/60 ${num}`}>
+                          <td className={`py-1.5 text-right text-slate-500 ${num}`}>
                             {grant.views}
                           </td>
-                          <td className={`py-1.5 text-right text-teal-200/60 ${num}`}>
+                          <td className={`py-1.5 text-right text-slate-500 ${num}`}>
                             {grant.saves}
                           </td>
-                          <td className={`py-1.5 text-right text-teal-200/60 ${num}`}>
+                          <td className={`py-1.5 text-right text-slate-500 ${num}`}>
                             {grant.drafts}
                           </td>
                         </tr>
@@ -513,7 +510,7 @@ export function OwnerAnalytics() {
                     </tbody>
                   </table>
                 ) : (
-                  <p className="mt-2 text-xs text-teal-200/60">No named grant events yet.</p>
+                  <p className="mt-2 text-xs text-slate-500">No named grant events yet.</p>
                 )}
               </section>
 
@@ -550,11 +547,11 @@ export function OwnerAnalytics() {
                     />
                   </div>
                 ) : (
-                  <p className="mt-2 text-xs text-teal-200/60">
+                  <p className="mt-2 text-xs text-slate-500">
                     Founder profiles could not be read, so no archetype is shown.
                   </p>
                 )}
-                <p className="mt-3 text-[11px] text-teal-200/60">
+                <p className="mt-3 text-[11px] text-slate-500">
                   {founders
                     ? `${founders.onboarded} of ${founders.total} founders finished onboarding · ${applied.started} applications started · ${applied.withNarrative} with saved narrative.`
                     : "Onboarding and application counts are not available."}
@@ -585,7 +582,7 @@ export function OwnerAnalytics() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-[10px] uppercase tracking-[0.14em] text-teal-200/60">
+              <p className="mt-3 text-[10px] uppercase tracking-[0.14em] text-slate-500">
                 Each line is tied to a counted fact in this window.
               </p>
             </section>

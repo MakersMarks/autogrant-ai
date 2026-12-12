@@ -13,7 +13,7 @@ export function VaultDeleteDialog({
 }: VaultDeleteDialogProps) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#062e2f]/80 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
       role="presentation"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !deleting) onCancel();
@@ -24,12 +24,12 @@ export function VaultDeleteDialog({
         aria-modal="true"
         aria-labelledby="delete-vault-title"
         aria-describedby="delete-vault-description"
-        className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl"
+        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl"
       >
-        <h2 id="delete-vault-title" className="text-lg font-bold">
+        <h2 id="delete-vault-title" className="font-display text-lg font-bold text-slate-900">
           Delete this Vault file?
         </h2>
-        <p id="delete-vault-description" className="mt-2 break-words text-sm text-teal-200/60">
+        <p id="delete-vault-description" className="mt-2 break-words text-sm text-slate-600">
           <span className="font-semibold text-slate-900">{fileName}</span> will be permanently
           removed from your Vault. This cannot be undone.
         </p>
@@ -39,7 +39,7 @@ export function VaultDeleteDialog({
             autoFocus
             onClick={onCancel}
             disabled={deleting}
-            className="rounded border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             Keep file
           </button>
@@ -47,7 +47,7 @@ export function VaultDeleteDialog({
             type="button"
             onClick={onConfirm}
             disabled={deleting}
-            className="rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50"
+            className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
           >
             {deleting ? "Deleting…" : "Delete permanently"}
           </button>
