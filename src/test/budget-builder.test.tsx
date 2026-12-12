@@ -308,6 +308,41 @@ describe("BudgetBuilder", () => {
     expect(screen.queryByText(/project purpose is required/i)).not.toBeInTheDocument();
   });
 
+  it("shows the funder's cap and fits the budget to it on request", async () => {
+    render(<BudgetBuilder awardCeiling={3750} costSharingPercentage={null} />);
+
+    fireEvent.change(screen.getByLabelText("Vendor"), { target: { value: "Salon Supply" } });
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Unit cost ($)"), { target: { value: "1000" } });
+    fireEvent.change(screen.getByLabelText("Freight ($)"), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText("Tax ($)"), { target: { value: "0" } });
+    const purposes = screen.getAllByLabelText("What will this cost support?");
+    const milestones = screen.getAllByLabelText("Goal or milestone");
+    fireEvent.change(purposes[0]!, { target: { value: "Open three more chairs." } });
+    fireEvent.change(milestones[0]!, { target: { value: "Month 2: chairs in use." } });
+    fireEvent.change(screen.getByLabelText("Category"), {
+      target: { value: "Contract development" },
+    });
+    fireEvent.change(screen.getByLabelText("Quote or estimate basis"), {
+      target: { value: "Fixed-scope contract." },
+    });
+    fireEvent.change(screen.getByLabelText("Amount ($)"), { target: { value: "900" } });
+    fireEvent.change(purposes[1]!, { target: { value: "Open the booking page." } });
+    fireEvent.change(milestones[1]!, { target: { value: "Month 3: booking live." } });
+
+    // $10,000 of equipment plus $900 asks for more than the $3,750 cap.
+    expect(await screen.findByText(/This budget asks for more than the cap/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Fit my budget to $3,750.00" }));
+
+    await waitFor(() => {
+      expect((screen.getByLabelText("Unit cost ($)") as HTMLInputElement).value).toBe("1000");
+    });
+    expect((screen.getByLabelText("Quantity") as HTMLInputElement).value).toBe("3");
+    expect((screen.getByLabelText("Amount ($)") as HTMLInputElement).value).toBe("0");
+    expect(screen.getByText(/This budget fits the cap/i)).toBeInTheDocument();
+    expect(screen.getAllByText("$3,000.00").length).toBeGreaterThan(0);
+  });
+
   it("allows removing the only equipment and institutional rows", () => {
     render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} />);
 

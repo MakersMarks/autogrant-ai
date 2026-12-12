@@ -13,6 +13,8 @@ export type Grant = {
   title: string;
   funder: string;
   amount: string;
+  /** The funder's published maximum award, so a budget can be fitted to it. */
+  awardCeiling?: number | null;
   fit: string;
   tier: string;
   categoryCode: string;

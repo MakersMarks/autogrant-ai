@@ -253,3 +253,116 @@ export function buildBudgetJustification(
   );
   return paragraphs.join("\n\n");
 }
+
+/**
+ * Fit a budget under a funder's award cap.
+ *
+ * A funder rejects a budget that asks for more than its published maximum, so
+ * the worksheet can trim itself to the cap instead of leaving the founder to
+ * guess which line to cut. It never invents a price: an equipment line keeps its
+ * real unit cost and loses units, and a line that cannot be split is left out.
+ * On the federal track the applicant's own category amounts are scaled, because
+ * those are an allocation rather than a vendor price.
+ */
+export type BudgetFitResult = {
+  fitted: BudgetInput;
+  /** Calls left out or reduced, in plain words. */
+  changes: string[];
+};
+
+export function fitBudgetToCeiling(input: BudgetInput, ceiling: number): BudgetFitResult {
+  const track = input.track ?? "small_business";
+  const share = input.costSharingPercentage ?? 0;
+  const shareFactor = 1 - share / 100;
+  // The cap limits the request, so the project cost may be higher by the match.
+  const allowance = money(
+    Number.isFinite(ceiling) && ceiling > 0
+      ? shareFactor > 0
+        ? ceiling / shareFactor
+        : ceiling
+      : 0,
+  );
+  const changes: string[] = [];
+  let remaining = allowance;
+
+  const equipment = input.equipment.map((item) => {
+    const quantity = Math.max(0, Math.floor(Number.isFinite(item.quantity) ? item.quantity : 0));
+    const unit = Number.isFinite(item.unitCost) ? item.unitCost : 0;
+    const freight = Number.isFinite(item.freight) ? item.freight : 0;
+    const tax = Number.isFinite(item.tax) ? item.tax : 0;
+    const full = money(quantity * unit + freight + tax);
+    if (full <= 0) return item;
+    if (full <= remaining + 0.004) {
+      remaining = money(remaining - full);
+      return item;
+    }
+    // Keep the real unit price and buy fewer units.
+    const fitCount = unit > 0 ? Math.floor((remaining - freight - tax) / unit) : 0;
+    if (fitCount >= 1) {
+      const kept = money(fitCount * unit + freight + tax);
+      remaining = money(Math.max(0, remaining - kept));
+      changes.push(
+        `${item.vendor.trim() || "Equipment line"}: ${fitCount} of ${quantity} unit(s), ${money(spareUnits(quantity, fitCount))} left out.`,
+      );
+      return { ...item, quantity: fitCount };
+    }
+    changes.push(`${item.vendor.trim() || "Equipment line"}: left out, ${formatMoney(full)}.`);
+    return { ...item, quantity: 0, unitCost: 0, freight: 0, tax: 0 };
+  });
+
+  const institutional = input.institutional.map((item) => {
+    const amount = Number.isFinite(item.amount) ? item.amount : 0;
+    const full = money(amount);
+    if (full <= 0) return item;
+    if (full <= remaining + 0.004) {
+      remaining = money(remaining - full);
+      return item;
+    }
+    changes.push(`${item.category.trim() || "Other direct cost"}: left out, ${formatMoney(full)}.`);
+    return { ...item, amount: 0 };
+  });
+
+  let federalCosts = input.federalCosts;
+  if (track === "federal" && input.federalCosts) {
+    const entries = Object.entries(input.federalCosts).filter(
+      ([, amount]) => Number.isFinite(amount) && amount > 0,
+    );
+    const total = money(entries.reduce((sum, [, amount]) => sum + amount, 0));
+    if (total > allowance && total > 0) {
+      const factor = allowance / total;
+      let assigned = 0;
+      let largestIndex = 0;
+      entries.forEach(([, amount], index) => {
+        if (amount > entries[largestIndex]![1]) largestIndex = index;
+      });
+      const scaled: Record<string, number> = { ...input.federalCosts };
+      entries.forEach(([category, amount], index) => {
+        const value = index === largestIndex ? 0 : money(amount * factor);
+        scaled[category] = value;
+        assigned = money(assigned + value);
+      });
+      const largestCategory = entries[largestIndex]![0];
+      scaled[largestCategory] = money(Math.max(0, allowance - assigned));
+      federalCosts = scaled as FederalBudgetCosts;
+      changes.push(
+        `Federal categories scaled down from ${formatMoney(total)} to ${formatMoney(allowance)} to stay under the cap.`,
+      );
+    }
+  }
+
+  return {
+    fitted: {
+      ...input,
+      equipment,
+      institutional,
+      ...(federalCosts ? { federalCosts } : {}),
+      awardCeiling: ceiling,
+    },
+    changes,
+  };
+}
+
+/** Units removed from a line, for the plain note. */
+function spareUnits(total: number, kept: number) {
+  return Math.max(0, total - kept);
+}

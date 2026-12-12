@@ -21,6 +21,7 @@ import {
 import {
   buildBudgetJustification,
   calculateBudget,
+  fitBudgetToCeiling,
   type BudgetInput,
   type BudgetCalculation,
   federalBudgetCategoryNames,
@@ -146,6 +147,39 @@ export function BudgetBuilder({
     [input, termsComplete, costsComplete],
   );
   const justification = calculation?.valid ? buildBudgetJustification(input, calculation) : "";
+  const ceilingValue = noCeiling ? null : numberValue(ceiling);
+  const capExceeded =
+    ceilingValue !== null &&
+    Number.isFinite(ceilingValue) &&
+    calculation !== null &&
+    calculation.grantRequest > ceilingValue + 0.004;
+  /**
+   * A funder rejects a budget above its maximum, so trim the lines to the cap.
+   * Prices stay real: an equipment line loses units, never its unit cost.
+   */
+  const fitBudget = () => {
+    if (ceilingValue === null || !Number.isFinite(ceilingValue) || !costsComplete) return;
+    const result = fitBudgetToCeiling(input, ceilingValue);
+    setEquipment((items) =>
+      result.fitted.equipment.map((item, index) => ({
+        ...(items[index] ?? newEquipment()),
+        quantity: String(item.quantity),
+        unitCost: String(item.unitCost),
+        freight: String(item.freight),
+        tax: String(item.tax),
+      })),
+    );
+    setInstitutional((items) =>
+      result.fitted.institutional.map((item, index) => ({
+        ...(items[index] ?? newInstitutional()),
+        amount: String(item.amount),
+      })),
+    );
+    if (result.fitted.federalCosts) setFederalCosts(result.fitted.federalCosts);
+    toast.success(
+      `Budget fitted to ${formatMoney(ceilingValue)}. ${result.changes.length === 0 ? "Every line stayed." : "Check the lines that changed."}`,
+    );
+  };
   useEffect(() => {
     onChange?.(input, calculation);
   }, [input, calculation, onChange]);
@@ -1119,6 +1153,33 @@ export function BudgetBuilder({
           </section>
         );
       })()}
+      {!termsComplete || !costsComplete || !calculation ? null : ceilingValue === null ||
+        !Number.isFinite(ceilingValue) ? null : (
+        <section
+          className={`rounded-xl border p-4 space-y-2 ${capExceeded ? "border-red-200 bg-red-50" : "border-teal-200 bg-teal-50"}`}
+        >
+          <h5 className={`font-semibold text-sm ${capExceeded ? "text-red-800" : "text-teal-900"}`}>
+            {capExceeded ? "This budget asks for more than the cap" : "This budget fits the cap"}
+          </h5>
+          <p className={`text-xs ${capExceeded ? "text-red-700" : "text-teal-800"}`}>
+            The funder&apos;s maximum is <strong>{formatMoney(ceilingValue)}</strong>. Your request
+            is <strong>{formatMoney(calculation.grantRequest)}</strong>
+            {capExceeded
+              ? `, which is ${formatMoney(calculation.grantRequest - ceilingValue)} over. A reviewer can reject a budget above the maximum.`
+              : ", which is inside the cap."}
+          </p>
+          {capExceeded && (
+            <button
+              type="button"
+              onClick={fitBudget}
+              className="rounded-lg bg-amber-300 px-3 py-2 text-xs font-bold text-slate-900 hover:bg-amber-200"
+            >
+              Fit my budget to {formatMoney(ceilingValue)}
+            </button>
+          )}
+        </section>
+      )}
+
       {!termsComplete || !costsComplete ? null : calculation && !calculation.valid ? (
         <section
           role="alert"

@@ -1419,12 +1419,15 @@ export function ProposalStudio({
               )}
               <p className="text-[11px] text-muted-foreground">
                 Drafts are written in first person as your business, with bracketed placeholders
-                where a fact is still missing. Fix what you can here before you submit.
+                where a fact is still missing. Fill every bracket with your own number or date
+                before you paste a section into the funder&apos;s portal, and read the funder&apos;s
+                word or character limit first.
               </p>
             </section>
           )}
           <div className={view === "budget" ? "" : "hidden"}>
             <BudgetBuilder
+              awardCeiling={grant.awardCeiling ?? null}
               onAskMissingDetails={onAskMissingDetails}
               onChange={(input, calculation) => {
                 setBudgetInput(input);

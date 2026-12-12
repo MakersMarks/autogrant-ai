@@ -30,6 +30,7 @@ export function grantFromPool(pool: UnifiedGrant, sectorCode: string): Grant {
         ? `$${(pool.awardFloor ?? 0).toLocaleString("en-US")} - $${pool.awardCeiling.toLocaleString("en-US")}`
         : "Not listed",
     fit: "",
+    awardCeiling: pool.awardCeiling > 0 ? pool.awardCeiling : null,
     tier: `[${tier}]`,
     categoryCode: sectorCode,
     eligibilityReason: `${pool.summaryText} Confirm current eligibility and open funding cycle on the official funder site.`,
