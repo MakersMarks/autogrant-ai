@@ -11,7 +11,6 @@ import {
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { pageGraph } from "@/lib/seo";
-import { SupportDirectoryList } from "@/components/marketing/SupportDirectories";
 
 const supportEmail = "magoneesupport@gmail.com";
 
@@ -159,23 +158,7 @@ export function AboutPage() {
         </div>
       </section>
 
-      <section className="bg-white py-16 sm:py-20">
-        <div className="mx-auto max-w-6xl px-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
-            Free help near you
-          </p>
-          <h2 className="mt-4 max-w-2xl font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Advice that costs nothing.
-          </h2>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600">
-            These organizations do not give grants. They give free advice and training: a review of
-            your plan, a mentor, or help with government contracts. We list them because another
-            pair of eyes helps before you submit. Each link goes to the organization&apos;s own
-            page.
-          </p>
-          <SupportDirectoryList />
-        </div>
-      </section>
+      
 
       <section className="bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-6xl px-6">

@@ -1,0 +1,39 @@
+name: Grant source check
+
+# Opens every funder link in the directory once a week and keeps the report as
+# an artifact. It never edits a grant: a person reads the report and fixes the row.
+on:
+  schedule:
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check every funder link
+        run: node scripts/check-grant-sources.mjs
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: grant-source-check
+          path: reports/grant-source-check.json
+          retention-days: 30
+      - name: Show broken links in the job summary
+        if: always()
+        run: |
+          node -e '
+            const r = require("./reports/grant-source-check.json");
+            const counts = Object.entries(r.counts).map(([k, v]) => v + " " + k).join(", ");
+            console.log("Checked " + r.rowsChecked + " links: " + counts);
+            for (const p of r.problems.slice(0, 40)) console.log("- " + p.verdict + ": " + p.title + " — " + p.sourceUrl);
+          ' >> "$GITHUB_STEP_SUMMARY"
