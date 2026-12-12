@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-12",
   "note": "One checked directory. Every row has a source link and the date it was read. Grants and prizes only.",
   "programs": [
     {
@@ -16,17 +16,11 @@
       "status": "open",
       "isRolling": false,
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "IA"
-        ]
+        "allowedStates": ["IA"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.chooseiowa.com/grants/valueadded",
@@ -60,15 +54,11 @@
       "deadline": "Applications open January 4 and close January 29, 2027 on IowaGrants.gov",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "IA"
-        ]
+        "allowedStates": ["IA"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://opportunityiowa.gov/business/financial-assistance/manufacturing-40-technology-investment",
@@ -97,27 +87,17 @@
       "deadline": "Annual window (Oct 1–7)",
       "isRolling": false,
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "rural"
-      ],
+      "eligibleEntityTypes": ["for_profit", "individual"],
+      "demographicSetAsides": ["rural"],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "TN"
-        ]
+        "allowedStates": ["TN"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.tn.gov/agriculture/farms/taep.html",
       "isFreeToApply": true,
       "summaryText": "Tennessee 50% cost-share reimbursement program for eligible agricultural producers (requires Tennessee residency, Schedule F/farm operation, and program master certification; annual application window Oct 1–7).",
-      "industryTags": [
-        "agriculture",
-        "farming"
-      ],
+      "industryTags": ["agriculture", "farming"],
       "sourceUrl": "https://www.tn.gov/agriculture/farms/taep.html",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "Tennessee farm producers only; a shop or salon cannot apply.",
@@ -136,15 +116,11 @@
       "deadline": "Rolling",
       "isRolling": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "TN"
-        ]
+        "allowedStates": ["TN"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://launchtn.org/",
@@ -169,15 +145,11 @@
       "deadline": "Ongoing intake (paid only if a federal SBIR/STTR award is received)",
       "isRolling": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "IA"
-        ]
+        "allowedStates": ["IA"]
       },
       "applicationMethod": "email_package",
       "directApplyUrl": "https://opportunityiowa.gov/business/small-business-entrepreneurs/small-business-resources/americas-seed-fund-iowa-program",
@@ -207,16 +179,11 @@
       "deadline": "Rolling",
       "isRolling": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "NY"
-        ]
+        "allowedStates": ["NY"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://esd.ny.gov/funding-opportunities",
@@ -241,15 +208,11 @@
       "costSharingRequired": true,
       "costSharingPercentage": 25,
       "minMonthsInBusiness": 12,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "IA"
-        ]
+        "allowedStates": ["IA"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://opportunityiowa.gov/topics/downtown",
@@ -274,24 +237,17 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "NE"
-        ]
+        "allowedStates": ["NE"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://opportunity.nebraska.gov/step/",
       "isFreeToApply": true,
       "summaryText": "SBA-funded export reimbursement for Nebraska small businesses: approved trade shows, trade missions, and market-entry costs are shared rather than paid in full.",
-      "industryTags": [
-        "export",
-        "international trade"
-      ],
+      "industryTags": ["export", "international trade"],
       "prerequisites": [
         "Nebraska-based small business",
         "Export-ready product or service",
@@ -315,24 +271,17 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "WI"
-        ]
+        "allowedStates": ["WI"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://wedc.org/programs/international-market-access-grant/",
       "isFreeToApply": true,
       "summaryText": "WEDC export reimbursement for Wisconsin companies pursuing new international markets, covering approved export plans and market-entry activities on a cost-share basis.",
-      "industryTags": [
-        "export",
-        "international trade"
-      ],
+      "industryTags": ["export", "international trade"],
       "sourceUrl": "https://wedc.org/programs/international-market-access-grant/",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in WI; export, international trade only."
@@ -351,24 +300,17 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "KS"
-        ]
+        "allowedStates": ["KS"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.kansascommerce.gov/program/step/",
       "isFreeToApply": true,
       "summaryText": "Kansas export assistance for small businesses, reimbursing approved international trade shows, missions, and market development activities.",
-      "industryTags": [
-        "export",
-        "international trade"
-      ],
+      "industryTags": ["export", "international trade"],
       "sourceUrl": "https://www.kansascommerce.gov/program/step/",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in KS; export, international trade only."
@@ -388,24 +330,17 @@
       "status": "unknown",
       "maxEmployees": 500,
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "MO"
-        ]
+        "allowedStates": ["MO"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://ded.mo.gov/programs/business/mo-step",
       "isFreeToApply": true,
       "summaryText": "Missouri cost-share reimbursement for export activities by small businesses with 500 or fewer employees, such as trade shows and foreign market development; apply before the activity takes place.",
-      "industryTags": [
-        "export",
-        "international trade"
-      ],
+      "industryTags": ["export", "international trade"],
       "prerequisites": [
         "Missouri small business with 500 or fewer employees",
         "Export-ready product or service",
@@ -429,28 +364,18 @@
       "isRolling": true,
       "status": "open",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "CO"
-        ]
+        "allowedStates": ["CO"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://oedit.colorado.gov/state-trade-expansion-program-grant",
       "isFreeToApply": true,
       "summaryText": "Up to $15,000 per company per year toward international business development: trade shows, foreign market research, marketing translation, and compliance testing.",
-      "industryTags": [
-        "export",
-        "international trade"
-      ],
-      "prerequisites": [
-        "Colorado small business",
-        "Export-ready product or service"
-      ],
+      "industryTags": ["export", "international trade"],
+      "prerequisites": ["Colorado small business", "Export-ready product or service"],
       "sourceUrl": "https://oedit.colorado.gov/state-trade-expansion-program-grant",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in CO; export, international trade only."
@@ -469,24 +394,17 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "VA"
-        ]
+        "allowedStates": ["VA"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.exportvirginia.org/service/programs-and-grants",
       "isFreeToApply": true,
       "summaryText": "Virginia's export grants, including the STEP grant and the Supply Chain Optimization Program, reimburse approved international sales and market-entry costs; terms vary by year.",
-      "industryTags": [
-        "export",
-        "international trade"
-      ],
+      "industryTags": ["export", "international trade"],
       "sourceUrl": "https://www.exportvirginia.org/service/programs-and-grants",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in VA; export, international trade only."
@@ -505,25 +423,17 @@
       "isRolling": true,
       "status": "open",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "KY"
-        ]
+        "allowedStates": ["KY"]
       },
       "applicationMethod": "email_package",
       "directApplyUrl": "https://ced.ky.gov/workforce/BSSC",
       "isFreeToApply": true,
       "summaryText": "Cash reimbursement for occupational and skills-upgrade training at Kentucky businesses; applications are considered at BSSC board meetings, and the current reimbursement limits are in the GIA fact sheet.",
-      "industryTags": [
-        "manufacturing",
-        "agribusiness",
-        "technology"
-      ],
+      "industryTags": ["manufacturing", "agribusiness", "technology"],
       "prerequisites": [
         "Kentucky business in an eligible sector",
         "Training plan approved before training begins",
@@ -547,15 +457,11 @@
       "isRolling": true,
       "status": "unknown",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "IN"
-        ]
+        "allowedStates": ["IN"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.in.gov/dwd/business-services/etg",
@@ -593,24 +499,17 @@
       "status": "open",
       "maxEmployees": 499,
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "IL"
-        ]
+        "allowedStates": ["IL"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://dceo.illinois.gov/illinois-grocery-initiative.html",
       "isFreeToApply": true,
       "summaryText": "Illinois grants to open or reopen grocery stores in food deserts and to upgrade refrigeration, HVAC, and lighting; independent grocers must have under 500 employees and fewer than five locations, and stores must accept SNAP and WIC.",
-      "industryTags": [
-        "grocery",
-        "food retail"
-      ],
+      "industryTags": ["grocery", "food retail"],
       "prerequisites": [
         "Independent grocery store or cooperative with fewer than 500 employees",
         "Fewer than five existing grocery locations",
@@ -635,25 +534,17 @@
       "isRolling": true,
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "WI"
-        ]
+        "allowedStates": ["WI"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://focusonenergy.com/business/rebates",
       "isFreeToApply": true,
       "summaryText": "Wisconsin business rebates and custom incentives for efficient lighting, refrigeration, HVAC, and other equipment, plus free Energy Advisor support; prescriptive rebates are claimed with the current year's application.",
-      "industryTags": [
-        "energy efficiency",
-        "facilities"
-      ],
+      "industryTags": ["energy efficiency", "facilities"],
       "prerequisites": [
         "Wisconsin business or farm",
         "Qualifying equipment installed by an eligible contractor",
@@ -677,24 +568,17 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "OR"
-        ]
+        "allowedStates": ["OR"]
       },
       "applicationMethod": "email_package",
       "directApplyUrl": "https://www.oregon.gov/biz/programs/export/pages/default.aspx",
       "isFreeToApply": true,
       "summaryText": "Business Oregon grants help Oregon companies attend international trade shows and missions or run other approved export activities; federal funding is limited, so awards are rationed by round.",
-      "industryTags": [
-        "export",
-        "international trade"
-      ],
+      "industryTags": ["export", "international trade"],
       "sourceUrl": "https://www.oregon.gov/biz/programs/export/pages/default.aspx",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in OR; export, international trade only."
@@ -713,24 +597,17 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "NC"
-        ]
+        "allowedStates": ["NC"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.commerce.nc.gov/grants-incentives/tax-other-cost-savings/export-grants",
       "isFreeToApply": true,
       "summaryText": "North Carolina's STEP grant reimburses approved export activities for small businesses, including trade shows, missions, and export training, to increase the number of state firms selling abroad.",
-      "industryTags": [
-        "export",
-        "international trade"
-      ],
+      "industryTags": ["export", "international trade"],
       "sourceUrl": "https://www.commerce.nc.gov/grants-incentives/tax-other-cost-savings/export-grants",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in NC; export, international trade only."
@@ -749,24 +626,17 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "AZ"
-        ]
+        "allowedStates": ["AZ"]
       },
       "applicationMethod": "email_package",
       "directApplyUrl": "https://www.azcommerce.com/programs/arizona-state-trade-expansion-program",
       "isFreeToApply": true,
       "summaryText": "Arizona export support for small businesses entering new markets, including trade shows, B2B and B2G meetings, trade missions, export training, and website localisation.",
-      "industryTags": [
-        "export",
-        "international trade"
-      ],
+      "industryTags": ["export", "international trade"],
       "sourceUrl": "https://www.azcommerce.com/programs/arizona-state-trade-expansion-program",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in AZ; export, international trade only."
@@ -785,28 +655,18 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "GA"
-        ]
+        "allowedStates": ["GA"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://georgia.org/business-support/export-growth/georgia-export-grant",
       "isFreeToApply": true,
       "summaryText": "Georgia's competitive export grant reimburses a share of pre-approved export activities for current exporters and export-ready small businesses; the current cap and application window are on Georgia.org.",
-      "industryTags": [
-        "export",
-        "international trade"
-      ],
-      "prerequisites": [
-        "Georgia small business",
-        "Activity pre-approved by the grant team"
-      ],
+      "industryTags": ["export", "international trade"],
+      "prerequisites": ["Georgia small business", "Activity pre-approved by the grant team"],
       "sourceUrl": "https://georgia.org/business-support/export-growth/georgia-export-grant",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in GA; export, international trade only."
@@ -825,24 +685,17 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "MA"
-        ]
+        "allowedStates": ["MA"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.mass.gov/info-details/state-trade-expansion-program-step",
       "isFreeToApply": true,
       "summaryText": "Massachusetts STEP grants reimburse up to $20,000 per business for approved international business development and marketing costs, administered with the MSBDC Network and the Massachusetts Export Center.",
-      "industryTags": [
-        "export",
-        "international trade"
-      ],
+      "industryTags": ["export", "international trade"],
       "sourceUrl": "https://www.mass.gov/info-details/state-trade-expansion-program-step",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in MA; export, international trade only."
@@ -861,24 +714,17 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "MN"
-        ]
+        "allowedStates": ["MN"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://mn.gov/deed/export-financing/",
       "isFreeToApply": true,
       "summaryText": "Minnesota reimburses a share of qualified export costs for small businesses entering or expanding in foreign markets; the current caps are on the DEED export page.",
-      "industryTags": [
-        "export",
-        "international trade"
-      ],
+      "industryTags": ["export", "international trade"],
       "prerequisites": [
         "Minnesota small business",
         "Approved export activity",
@@ -903,28 +749,17 @@
       "deadline": "Third round announced for fall 2026 — confirm the open window on IowaGrants.gov",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "IA"
-        ]
+        "allowedStates": ["IA"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://hhs.iowa.gov/programs/programs-and-services/child-care/child-care-funding-opportunities",
       "isFreeToApply": true,
       "summaryText": "Up to $300,000 over three years, capped at $100,000 a year, for a licensed Iowa child care center that partners with an approved Statewide Voluntary Preschool Program site to offer at least 10 hours of care a day. Reimbursement covers staffing needed to meet ratios and transportation between the two sites, and the center and preschool apply jointly. This pays for a full day of preschool-age care, not overnight or 24-hour care. The last round closed January 28, 2026, and HHS has announced a third round without posting its dates.",
-      "industryTags": [
-        "child care",
-        "child day care",
-        "daycare",
-        "preschool",
-        "early childhood"
-      ],
+      "industryTags": ["child care", "child day care", "daycare", "preschool", "early childhood"],
       "prerequisites": [
         "Currently licensed Iowa child care center",
         "Approved Statewide Voluntary Preschool Program partner",
@@ -951,25 +786,17 @@
       "deadline": "Last round closed December 23, 2024; awards announced January 6, 2025 — no new round posted",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "IA"
-        ]
+        "allowedStates": ["IA"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://workforce.iowa.gov/opportunities/grants/child-care",
       "isFreeToApply": true,
       "summaryText": "State matching money for Iowa employers and employer groups that build on-site child care or partner with a local provider to add or reserve slots for employees' children. The January 2025 awards totaled $14 million, and no new application round has been posted since. A person opening a daycare cannot apply alone; she would need an employer partner and a project that creates employee child care slots.",
-      "industryTags": [
-        "child care",
-        "child day care",
-        "daycare"
-      ],
+      "industryTags": ["child care", "child day care", "daycare"],
       "prerequisites": [
         "An Iowa employer or employer consortium as the applicant",
         "A project that builds or expands child care slots for employees",
@@ -993,19 +820,12 @@
       "deadline": "Rolling — contact the Downtown Davenport Partnership for the current round",
       "isRolling": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "individual"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "IA"
-        ],
-        "allowedCities": [
-          "Davenport"
-        ]
+        "allowedStates": ["IA"],
+        "allowedCities": ["Davenport"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.downtowndavenport.com/business/business-services-and-incentives",
@@ -1029,19 +849,12 @@
       "deadline": "Check Invest DSM for the current round and district map",
       "isRolling": false,
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "IA"
-        ],
-        "allowedCities": [
-          "Des Moines"
-        ]
+        "allowedStates": ["IA"],
+        "allowedCities": ["Des Moines"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.investdsm.org/",
@@ -1064,18 +877,12 @@
       "deadline": "Verify current application window on Nashville.gov",
       "isRolling": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "TN"
-        ],
-        "allowedCities": [
-          "Nashville"
-        ]
+        "allowedStates": ["TN"],
+        "allowedCities": ["Nashville"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
@@ -1098,21 +905,13 @@
       "deadline": "Check funder cycle",
       "isRolling": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "IA"
-        ],
-        "allowedCities": [
-          "Jefferson"
-        ],
-        "allowedCounties": [
-          "Greene County"
-        ]
+        "allowedStates": ["IA"],
+        "allowedCities": ["Jefferson"],
+        "allowedCounties": ["Greene County"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://grantedai.com/grants/small-business-community-grant-program-greene-county-greene-county-development-corporation-gc-66d6a6c8",
@@ -1136,19 +935,12 @@
       "deadline": "2026 cycles postponed; the county says to expect an update in early 2027",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "IA"
-        ],
-        "allowedCounties": [
-          "Linn County"
-        ]
+        "allowedStates": ["IA"],
+        "allowedCounties": ["Linn County"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.linncountyiowa.gov/754/Economic-and-Community-Development-Fund",
@@ -1174,19 +966,12 @@
       "maxEmployees": 5,
       "requiresLowIncome": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "individual"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "SC"
-        ],
-        "allowedCities": [
-          "Greenville"
-        ]
+        "allowedStates": ["SC"],
+        "allowedCities": ["Greenville"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.greenvillesc.gov/2793/OpportUnity-Community-Development-Grant",
@@ -1199,10 +984,7 @@
         "Complete the four-week CO.STARTERS bootcamp and assignments",
         "Business idea or existing business"
       ],
-      "stageTags": [
-        "pre_launch",
-        "startup"
-      ],
+      "stageTags": ["pre_launch", "startup"],
       "requiredDocuments": [
         "photo_id",
         "business_plan",
@@ -1230,18 +1012,12 @@
       "minMonthsInBusiness": 12,
       "maxEmployees": 49,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "SC"
-        ],
-        "allowedCities": [
-          "Greenville"
-        ]
+        "allowedStates": ["SC"],
+        "allowedCities": ["Greenville"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.greenvillecityedc.org/local-roots-grant-program",
@@ -1254,14 +1030,8 @@
         "Current on all municipal taxes and fees",
         "Clear plans for growth and expansion"
       ],
-      "stageTags": [
-        "established"
-      ],
-      "requiredDocuments": [
-        "business_plan",
-        "financial_statement",
-        "tax_returns"
-      ],
+      "stageTags": ["established"],
+      "requiredDocuments": ["business_plan", "financial_statement", "tax_returns"],
       "sourceUrl": "https://www.greenvillecityedc.org/local-roots-grant-program",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "Greenville, SC businesses in a target district."
@@ -1280,18 +1050,12 @@
       "isRolling": true,
       "status": "open",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "IL"
-        ],
-        "allowedCities": [
-          "Chicago"
-        ]
+        "allowedStates": ["IL"],
+        "allowedCities": ["Chicago"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.chicago.gov/city/en/sites/small-business-improvement-fund/home.html",
@@ -1302,14 +1066,8 @@
         "Commercial sales averaging $9 million or less over three years, or an industrial business with 200 or fewer full-time employees",
         "Work approved before it begins"
       ],
-      "stageTags": [
-        "established"
-      ],
-      "requiredDocuments": [
-        "w9",
-        "vendor_quote",
-        "lease_agreement"
-      ],
+      "stageTags": ["established"],
+      "requiredDocuments": ["w9", "vendor_quote", "lease_agreement"],
       "sourceUrl": "https://www.chicago.gov/city/en/sites/small-business-improvement-fund/home.html",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in Chicago."
@@ -1328,18 +1086,12 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "PA"
-        ],
-        "allowedCities": [
-          "Philadelphia"
-        ]
+        "allowedStates": ["PA"],
+        "allowedCities": ["Philadelphia"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.phila.gov/programs/the-catalyst-fund",
@@ -1350,14 +1102,8 @@
         "A growth plan the funds would accelerate",
         "Financial statements showing current operations"
       ],
-      "stageTags": [
-        "established"
-      ],
-      "requiredDocuments": [
-        "business_plan",
-        "financial_statement",
-        "tax_returns"
-      ],
+      "stageTags": ["established"],
+      "requiredDocuments": ["business_plan", "financial_statement", "tax_returns"],
       "sourceUrl": "https://www.phila.gov/programs/the-catalyst-fund",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in Philadelphia."
@@ -1376,19 +1122,12 @@
       "isRolling": true,
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "WA"
-        ],
-        "allowedCities": [
-          "Seattle"
-        ]
+        "allowedStates": ["WA"],
+        "allowedCities": ["Seattle"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.seattle.gov/economic-development/grants-and-funding/back-to-business/storefront-security-fund",
@@ -1416,18 +1155,12 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "CO"
-        ],
-        "allowedCities": [
-          "Denver"
-        ]
+        "allowedStates": ["CO"],
+        "allowedCities": ["Denver"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Economic-Development-Opportunity/Business-Support/Fund-and-Finance-Your-Business/Business-Impact-Opportunity-Fund-RD-4",
@@ -1455,18 +1188,12 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "MI"
-        ],
-        "allowedCities": [
-          "Detroit"
-        ]
+        "allowedStates": ["MI"],
+        "allowedCities": ["Detroit"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://detroitmi.gov/opportunities/business/detroit-legacy-business-project/apply-grant",
@@ -1476,9 +1203,7 @@
         "Detroit business meeting the legacy-business age and ownership criteria",
         "Eligible project costs documented before payment"
       ],
-      "stageTags": [
-        "established"
-      ],
+      "stageTags": ["established"],
       "sourceUrl": "https://detroitmi.gov/opportunities/business/detroit-legacy-business-project/apply-grant",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in Detroit."
@@ -1497,18 +1222,12 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "MI"
-        ],
-        "allowedCities": [
-          "Detroit"
-        ]
+        "allowedStates": ["MI"],
+        "allowedCities": ["Detroit"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://detroitmi.gov/government/mayors-office/mayors-initiatives-and-programs/detroit-startup-fund",
@@ -1518,10 +1237,7 @@
         "Startup based in Detroit and registered as a Detroit business",
         "For the scale grant: $100,000 raised in the prior 18 months and at least $250,000 actively being raised"
       ],
-      "stageTags": [
-        "startup",
-        "established"
-      ],
+      "stageTags": ["startup", "established"],
       "sourceUrl": "https://detroitmi.gov/government/mayors-office/mayors-initiatives-and-programs/detroit-startup-fund",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in Detroit."
@@ -1540,18 +1256,12 @@
       "isRolling": true,
       "status": "unknown",
       "costSharingRequired": true,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "WI"
-        ],
-        "allowedCities": [
-          "Milwaukee"
-        ]
+        "allowedStates": ["WI"],
+        "allowedCities": ["Milwaukee"]
       },
       "applicationMethod": "email_package",
       "directApplyUrl": "https://city.milwaukee.gov/dcd/business-toolbox/commercial-revitalization-fund",
@@ -1581,18 +1291,12 @@
       "minMonthsInBusiness": 12,
       "maxEmployees": 10,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "MI"
-        ],
-        "allowedCities": [
-          "Kalamazoo"
-        ]
+        "allowedStates": ["MI"],
+        "allowedCities": ["Kalamazoo"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://unitedforscmi.org/battle-creek-kalamazoo/kalamazoo-micro-enterprise-grants/",
@@ -1603,9 +1307,7 @@
         "Ten or fewer employees and revenue of $1 million or less",
         "Current on local, state, and federal taxes"
       ],
-      "stageTags": [
-        "startup"
-      ],
+      "stageTags": ["startup"],
       "sourceUrl": "https://unitedforscmi.org/battle-creek-kalamazoo/kalamazoo-micro-enterprise-grants/",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in Kalamazoo; 10 employees or fewer."
@@ -1624,18 +1326,12 @@
       "isRolling": false,
       "status": "unknown",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "TN"
-        ],
-        "allowedCities": [
-          "Johnson City"
-        ]
+        "allowedStates": ["TN"],
+        "allowedCities": ["Johnson City"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.downtownjctn.com/micro-grant",
@@ -1663,21 +1359,13 @@
       "deadline": "Annual cycle; check the agency page for the current round",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "justice_impacted"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["justice_impacted"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "state",
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "DC"
-        ]
+        "allowedStates": ["DC"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://dslbd.dc.gov/page/aspire-entrepreneurship",
@@ -1707,11 +1395,7 @@
       "deadline": "The funder published November 1 – December 31, 2026 for this round, but the application page also displays a closed notice; confirm a submission is accepted before counting on it",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "geographicRestriction": "national",
@@ -1735,8 +1419,8 @@
     },
     {
       "id": "hiring-our-heroes-small-business-grant",
-      "directoryOnly": true,
-      "status": "unknown",
+      "directoryOnly": false,
+      "status": "open",
       "grantTier": "Foundation",
       "poolTier": "corporate_diversity",
       "title": "Hiring Our Heroes Small Business Grant",
@@ -1746,34 +1430,33 @@
       "awardCeiling": 25000,
       "deadline": "Applications must be submitted by December 15, 2026",
       "isRolling": false,
+      "closeDate": "2026-12-15",
+      "minEmployees": 3,
+      "maxEmployees": 20,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "veteran_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
+      "demographicSetAsides": ["veteran_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
         "level": "national"
       },
       "applicationMethod": "online_portal",
-      "directApplyUrl": "https://www.hiringourheroes.org/small-business-grant/",
+      "directApplyUrl": "https://www.hiringourheroes.org/small-business-grant/small-business-grant-program-application/",
       "isFreeToApply": true,
-      "summaryText": "Four $10,000 grants and one $25,000 grant to for-profit businesses at least 51% owned by a veteran or military spouse, funded by the FedEx Founder's Fund through the U.S. Chamber of Commerce Foundation.",
+      "summaryText": "Four $10,000 grants and one $25,000 grant to for-profit businesses at least 51% owned by a veteran or military spouse, funded by the FedEx Founder's Fund through the U.S. Chamber of Commerce Foundation. Applications are due December 15, 2026.",
       "prerequisites": [
         "Business at least 51% owned by an honorably discharged veteran, Guard/Reserve member, or military spouse",
         "3 to 20 employees including owners and 1099 contractors",
         "Annual revenue under $5 million",
-        "Owner lives in the contiguous 48 states, Alaska, or Hawaii"
+        "Owner lives in the contiguous 48 states, Alaska, or Hawaii",
+        "Located in an economically vulnerable community, or able to show financial need caused by hardship outside the owner's control",
+        "Free to apply; the program page states no application fee"
       ],
       "countryScope": "US",
       "sourceUrl": "https://www.hiringourheroes.org/small-business-grant/",
-      "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses nationwide."
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "Veteran- or military-spouse-owned businesses with 3 to 20 workers."
     },
     {
       "id": "hey-helen-grant",
@@ -1789,14 +1472,8 @@
       "deadline": "Monthly rounds; each closes on the last day of the month",
       "isRolling": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["women_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -1831,14 +1508,8 @@
       "deadline": "Applications open monthly — confirm the current month's deadline on the grant page",
       "isRolling": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -1871,11 +1542,7 @@
       "deadline": "Rolling; reviewed in quarterly cycles",
       "isRolling": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "geographicRestriction": "national",
@@ -1910,14 +1577,8 @@
       "deadline": "Open through January 31, 2027; the site still shows a smaller $5,000 round that closed November 30, 2026, so confirm which amount the open form awards",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["women_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -1951,11 +1612,7 @@
       "deadline": "Open through January 15, 2027",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "geographicRestriction": "national",
@@ -1990,14 +1647,8 @@
       "deadline": "Rounds open through Hello Alice when a disaster is declared",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2030,14 +1681,8 @@
       "deadline": "Cycle dates and award sizes are posted on the program page",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["women_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2070,14 +1715,8 @@
       "deadline": "Cycle dates and award sizes are posted on the fund page",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2087,10 +1726,7 @@
       "directApplyUrl": "https://www.sheamoisture.com/pages/community-commerce-fund",
       "isFreeToApply": true,
       "summaryText": "Grants and business support for Black-owned and Black-led businesses from SheaMoisture's community fund; the fund page carries the current round's rules and amounts.",
-      "prerequisites": [
-        "Black-owned or Black-led business",
-        "U.S.-based for-profit business"
-      ],
+      "prerequisites": ["Black-owned or Black-led business", "U.S.-based for-profit business"],
       "countryScope": "US",
       "sourceUrl": "https://www.sheamoisture.com/pages/community-commerce-fund",
       "checkedOn": "2026-12-09",
@@ -2110,14 +1746,8 @@
       "deadline": "Confirm the current Fund Her Future round on the program page",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["women_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2127,10 +1757,7 @@
       "directApplyUrl": "https://www.hrblock.com/tax-center/community/fund-her-future/",
       "isFreeToApply": true,
       "summaryText": "Four $45,000 grants to woman-owned small businesses; the 2026 recipients are announced and the page has not posted the next application window.",
-      "prerequisites": [
-        "Woman-owned small business",
-        "U.S.-based for-profit business"
-      ],
+      "prerequisites": ["Woman-owned small business", "U.S.-based for-profit business"],
       "countryScope": "US",
       "sourceUrl": "https://www.hrblock.com/tax-center/community/fund-her-future/",
       "checkedOn": "2026-12-09",
@@ -2150,14 +1777,8 @@
       "deadline": "The current window is posted on the program page",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["women_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2167,10 +1788,7 @@
       "directApplyUrl": "https://www.entreprenista.com/evolve-tc",
       "isFreeToApply": true,
       "summaryText": "$5,000 quarterly grants for women founders with proven revenue who are funding their next stage of growth; the page posts each window without a standing deadline.",
-      "prerequisites": [
-        "Woman founder",
-        "Business already generating revenue"
-      ],
+      "prerequisites": ["Woman founder", "Business already generating revenue"],
       "countryScope": "US",
       "sourceUrl": "https://www.entreprenista.com/evolve-tc",
       "checkedOn": "2026-12-09",
@@ -2190,14 +1808,8 @@
       "deadline": "Two rounds a year: December 1–May 31 and June 1–November 30",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2231,21 +1843,13 @@
       "deadline": "Applications open in late January and close in late February — confirm the year on the NC IDEA page",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "state",
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "NC"
-        ]
+        "allowedStates": ["NC"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://ncidea.org/nc-idea-seed/",
@@ -2275,14 +1879,8 @@
       "deadline": "Opens after a qualifying disaster",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2316,14 +1914,8 @@
       "deadline": "The program page lists no current round — confirm whether Comcast RISE is accepting applications",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2356,14 +1948,8 @@
       "deadline": "Confirm the next application window on the program page",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "veteran_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["veteran_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2396,14 +1982,8 @@
       "deadline": "Program dates and formats vary — see the programs page",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "veteran_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["veteran_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2436,14 +2016,8 @@
       "deadline": "The call for entry opens each summer and the page says applications are currently accepted — confirm the deadline on the grant page",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2477,14 +2051,8 @@
       "deadline": "2027 applications open December 14, 2026 and close January 31, 2027",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "rural"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["rural"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2519,14 +2087,8 @@
       "deadline": "Award sizes and dates are posted on the program page",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["women_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2561,14 +2123,8 @@
       "deadline": "Award amounts and cycle dates are posted on the grant page",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2602,14 +2158,8 @@
       "deadline": "Emergency and program grants; the current programs are posted on the foundation's site",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -2641,12 +2191,8 @@
       "deadline": "Monthly; three $15,000 grants; $75,000 year-end",
       "isRolling": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
+      "demographicSetAsides": ["women_owned"],
       "requiresStrictDemographic": true,
       "geographicScope": {
         "level": "national"
@@ -2683,13 +2229,8 @@
       "closeDate": "2026-12-31",
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "individual"],
+      "demographicSetAsides": ["women_owned"],
       "requiresStrictDemographic": true,
       "geographicScope": {
         "level": "national"
@@ -2726,14 +2267,8 @@
       "closeDate": "2027-01-31",
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "women_owned",
-        "minority_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "individual"],
+      "demographicSetAsides": ["women_owned", "minority_owned"],
       "requiresStrictDemographic": true,
       "geographicScope": {
         "level": "national"
@@ -2767,12 +2302,8 @@
       "isRolling": true,
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
+      "demographicSetAsides": ["women_owned"],
       "requiresStrictDemographic": true,
       "geographicScope": {
         "level": "national"
@@ -2815,9 +2346,7 @@
         "Provide a W-9 and ACH banking details if selected as a finalist."
       ],
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "national"
@@ -2848,11 +2377,7 @@
         "Choose an Awesome Foundation chapter near you; chapter rules and deadlines vary."
       ],
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "national"
@@ -2884,10 +2409,7 @@
         "Funds cannot repay existing debt or pay rent or mortgage costs."
       ],
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "individual"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "national"
@@ -2914,13 +2436,8 @@
       "deadline": "Rolling",
       "isRolling": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3"
-      ],
-      "demographicSetAsides": [
-        "veteran_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3"],
+      "demographicSetAsides": ["veteran_owned"],
       "geographicScope": {
         "level": "national"
       },
@@ -2946,10 +2463,7 @@
       "deadline": "Monthly pitch rounds (rolling)",
       "isRolling": true,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "individual"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "national"
@@ -2982,10 +2496,7 @@
       "isRolling": true,
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "individual"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "national"
@@ -3019,13 +2530,8 @@
       "isRolling": true,
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3"],
+      "demographicSetAsides": ["women_owned"],
       "requiresStrictDemographic": true,
       "geographicScope": {
         "level": "national"
@@ -3060,12 +2566,8 @@
       "isRolling": true,
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
+      "demographicSetAsides": ["women_owned"],
       "requiresStrictDemographic": true,
       "geographicScope": {
         "level": "national"
@@ -3101,10 +2603,7 @@
       "closeDate": "2026-12-31",
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "individual"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "national"
@@ -3139,14 +2638,8 @@
       "closeDate": "2026-12-31",
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
-      "demographicSetAsides": [
-        "women_owned",
-        "minority_owned",
-        "veteran_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
+      "demographicSetAsides": ["women_owned", "minority_owned", "veteran_owned"],
       "geographicScope": {
         "level": "national"
       },
@@ -3181,12 +2674,8 @@
       "closeDate": "2027-01-19",
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
+      "demographicSetAsides": ["women_owned"],
       "geographicScope": {
         "level": "national"
       },
@@ -3222,10 +2711,7 @@
       "closeDate": "2026-12-31",
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "national"
@@ -3255,10 +2741,7 @@
       "deadline": "Check iowagrants.gov for the current round",
       "costSharingRequired": false,
       "awardFloor": 0,
-      "eligibleEntityTypes": [
-        "nonprofit_501c3",
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["nonprofit_501c3", "for_profit"],
       "demographicSetAsides": [],
       "summaryText": "Iowa workforce training money of up to $250,000 for training partners and employers. The money pays for worker training, not for equipment.",
       "prerequisites": [],
@@ -3269,9 +2752,7 @@
       "awardCeiling": 250000,
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "IA"
-        ]
+        "allowedStates": ["IA"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://workforce.iowa.gov/opportunities/grants",
@@ -3290,13 +2771,8 @@
       "deadline": "FY27 opens July 1, 2026",
       "costSharingRequired": false,
       "awardFloor": 2500,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3"
-      ],
-      "demographicSetAsides": [
-        "rural"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3"],
+      "demographicSetAsides": ["rural"],
       "summaryText": "Grants of $2,500 to $25,000 for energy improvements at businesses with 100 employees or fewer in northeast Minnesota.",
       "prerequisites": [],
       "id": "mn-business-energy-retrofit",
@@ -3306,9 +2782,7 @@
       "awardCeiling": 25000,
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "MN"
-        ]
+        "allowedStates": ["MN"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://mn.gov/irrrb/",
@@ -3327,9 +2801,7 @@
       "deadline": "Rolling; apply before the project starts",
       "costSharingRequired": false,
       "awardFloor": 0,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "summaryText": "Up to $1 million for Minnesota businesses that create at least 10 jobs and invest at least $500,000, with local government support. Apply before the project starts.",
       "prerequisites": [
@@ -3344,9 +2816,7 @@
       "awardCeiling": 1000000,
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "MN"
-        ]
+        "allowedStates": ["MN"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://mn.gov/deed/programs-services/business/jobcreation/",
@@ -3365,9 +2835,7 @@
       "deadline": "FY27 funds open; first come",
       "costSharingRequired": false,
       "awardFloor": 0,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "summaryText": "A $400,000 cost-share pool for Minnesota food, beverage and pet food makers. The funder does not state a per-business amount on the program page.",
       "prerequisites": [],
@@ -3378,19 +2846,12 @@
       "awardCeiling": 0,
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "MN"
-        ]
+        "allowedStates": ["MN"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.mda.state.mn.us/business-dev-loans-grants/make-it-minnesota-cost-share-program",
       "isFreeToApply": true,
-      "industryTags": [
-        "food",
-        "beverage",
-        "pet food",
-        "manufacturing"
-      ],
+      "industryTags": ["food", "beverage", "pet food", "manufacturing"],
       "sourceUrl": "https://www.mda.state.mn.us/business-dev-loans-grants/make-it-minnesota-cost-share-program",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in MN; food, beverage, pet food only."
@@ -3404,9 +2865,7 @@
       "deadline": "Rolling",
       "costSharingRequired": false,
       "awardFloor": 0,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "summaryText": "Up to $500,000 with a one-to-one match. The money goes to a college that trains your staff, not to the business.",
       "prerequisites": [],
@@ -3417,9 +2876,7 @@
       "awardCeiling": 500000,
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "MN"
-        ]
+        "allowedStates": ["MN"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://mn.gov/deed/business/financing-business/training-grant/partnership",
@@ -3438,9 +2895,7 @@
       "deadline": "Closes December 18, 2026",
       "costSharingRequired": false,
       "awardFloor": 0,
-      "eligibleEntityTypes": [
-        "nonprofit_501c3"
-      ],
+      "eligibleEntityTypes": ["nonprofit_501c3"],
       "demographicSetAsides": [],
       "summaryText": "General operating support of up to $100,000 for Tennessee arts organizations, allocated by the Tennessee Arts Commission.",
       "prerequisites": [],
@@ -3452,9 +2907,7 @@
       "closeDate": "2026-12-18",
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "TN"
-        ]
+        "allowedStates": ["TN"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.tn.gov/artscommission.html",
@@ -3473,10 +2926,7 @@
       "deadline": "2027 funding round",
       "costSharingRequired": false,
       "awardFloor": 0,
-      "eligibleEntityTypes": [
-        "nonprofit_501c3",
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["nonprofit_501c3", "for_profit"],
       "demographicSetAsides": [],
       "summaryText": "Up to $50,000 or $75,000 with a one-to-one match for organizations that help South Carolina businesses, not for one business.",
       "prerequisites": [],
@@ -3487,9 +2937,7 @@
       "awardCeiling": 75000,
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "SC"
-        ]
+        "allowedStates": ["SC"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.sccommerce.com/incentives-grants/grants/relentless-challenge-grant-program",
@@ -3508,12 +2956,8 @@
       "deadline": "Closes January 8, 2027",
       "costSharingRequired": false,
       "awardFloor": 0,
-      "eligibleEntityTypes": [
-        "nonprofit_501c3"
-      ],
-      "demographicSetAsides": [
-        "rural"
-      ],
+      "eligibleEntityTypes": ["nonprofit_501c3"],
+      "demographicSetAsides": ["rural"],
       "summaryText": "Up to $200,000 for building and renovation of rural arts facilities in Tennessee, awarded by the Tennessee Arts Commission.",
       "prerequisites": [],
       "id": "tn-arts-rural-arts-facilities",
@@ -3524,9 +2968,7 @@
       "closeDate": "2027-01-08",
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "TN"
-        ]
+        "allowedStates": ["TN"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.tn.gov/artscommission.html",
@@ -3545,9 +2987,7 @@
       "deadline": "Rolling",
       "costSharingRequired": false,
       "awardFloor": 0,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "summaryText": "Grants of up to $25,000 or $50,000 for South Carolina technology startups. The company must join SCRA first.",
       "prerequisites": [],
@@ -3558,18 +2998,12 @@
       "awardCeiling": 50000,
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "SC"
-        ]
+        "allowedStates": ["SC"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://scra.org/get-support/get-startup-funding",
       "isFreeToApply": true,
-      "industryTags": [
-        "technology",
-        "software",
-        "life sciences"
-      ],
+      "industryTags": ["technology", "software", "life sciences"],
       "sourceUrl": "https://scra.org/get-support/get-startup-funding",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in SC; technology, software, life sciences only."
@@ -3583,9 +3017,7 @@
       "deadline": "Check SC Commerce for the current year",
       "costSharingRequired": false,
       "awardFloor": 0,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "summaryText": "Reimburses part of the cost of taking a South Carolina product to a foreign market. The business must be at least two years old and already exporting.",
       "prerequisites": [],
@@ -3596,18 +3028,13 @@
       "awardCeiling": 0,
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "SC"
-        ]
+        "allowedStates": ["SC"]
       },
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.sccommerce.com/incentives-grants/incentives/state-trade-expansion-program-step",
       "isFreeToApply": true,
       "minMonthsInBusiness": 24,
-      "industryTags": [
-        "export",
-        "wholesale"
-      ],
+      "industryTags": ["export", "wholesale"],
       "sourceUrl": "https://www.sccommerce.com/incentives-grants/incentives/state-trade-expansion-program-step",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in SC; export, wholesale only."
@@ -3626,14 +3053,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "indigenous_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["indigenous_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -3663,15 +3084,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora",
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora", "women_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -3701,14 +3115,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -3738,15 +3146,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora",
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora", "women_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -3776,14 +3177,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "indigenous_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["indigenous_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -3813,11 +3208,7 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "geographicRestriction": "national",
@@ -3848,14 +3239,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "asian_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["asian_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -3885,15 +3270,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "minority_owned",
-        "rural"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["minority_owned", "rural"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -3923,14 +3301,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "minority_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["minority_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -3959,14 +3331,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "women_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["women_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -3996,14 +3362,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "hispanic_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["hispanic_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -4033,14 +3393,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "minority_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["minority_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -4070,14 +3424,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "minority_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["minority_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -4107,14 +3455,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "african_diaspora"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["african_diaspora"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -4143,14 +3485,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "asian_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["asian_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -4180,14 +3516,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "lgbtq"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["lgbtq"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -4217,14 +3547,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "indigenous_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["indigenous_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -4254,14 +3578,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "lgbtq"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["lgbtq"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -4291,11 +3609,7 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "geographicRestriction": "national",
@@ -4326,14 +3640,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "hispanic_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["hispanic_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -4363,14 +3671,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "minority_owned"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["minority_owned"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -4400,14 +3702,8 @@
       "deadline": "Check official portal for current programs",
       "isRolling": false,
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "nonprofit_501c3",
-        "individual"
-      ],
-      "demographicSetAsides": [
-        "rural"
-      ],
+      "eligibleEntityTypes": ["for_profit", "nonprofit_501c3", "individual"],
+      "demographicSetAsides": ["rural"],
       "requiresStrictDemographic": true,
       "geographicRestriction": "national",
       "geographicScope": {
@@ -4438,9 +3734,7 @@
       "status": "open",
       "costSharingRequired": false,
       "maxEmployees": 50,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "national"
@@ -4477,10 +3771,7 @@
       "closeDate": "2026-12-22",
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "individual"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "national"
@@ -4515,10 +3806,7 @@
       "isRolling": true,
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "individual"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "national"
@@ -4553,10 +3841,7 @@
       "isRolling": true,
       "status": "open",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit",
-        "individual"
-      ],
+      "eligibleEntityTypes": ["for_profit", "individual"],
       "demographicSetAsides": [],
       "geographicScope": {
         "level": "national"
@@ -4564,11 +3849,7 @@
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://action.etsy.com/program/etsy-disaster-relief-fund",
       "isFreeToApply": true,
-      "industryTags": [
-        "Etsy sellers",
-        "online shop or e-commerce",
-        "maker"
-      ],
+      "industryTags": ["Etsy sellers", "online shop or e-commerce", "maker"],
       "prerequisites": [
         "An active Etsy shop in good standing for at least one year",
         "An eligible emergency within the past year: a natural disaster, fire, theft, water damage, accident, injury, major illness, a mental health event, or care for a sick person",
@@ -4588,9 +3869,7 @@
       "poolTier": "state_territory",
       "funderType": "government",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "applicationMethod": "online_portal",
@@ -4606,12 +3885,8 @@
       "isRolling": true,
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "CA"
-        ],
-        "allowedCounties": [
-          "Los Angeles County"
-        ]
+        "allowedStates": ["CA"],
+        "allowedCounties": ["Los Angeles County"]
       },
       "directApplyUrl": "https://opportunity.lacounty.gov/small-business-mobility-fund/",
       "prerequisites": [
@@ -4627,10 +3902,7 @@
       "checkedOn": "2026-12-12",
       "eligibilityLine": "Merchandise sidewalk vendors in unincorporated Los Angeles County.",
       "audienceNote": "Sidewalk merchandise vendors only; a storefront business cannot apply.",
-      "industryTags": [
-        "sidewalk vendor",
-        "retail"
-      ]
+      "industryTags": ["sidewalk vendor", "retail"]
     },
     {
       "directoryOnly": false,
@@ -4638,9 +3910,7 @@
       "poolTier": "state_territory",
       "funderType": "government",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "applicationMethod": "online_portal",
@@ -4656,12 +3926,8 @@
       "isRolling": true,
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "OH"
-        ],
-        "allowedCounties": [
-          "Defiance County"
-        ]
+        "allowedStates": ["OH"],
+        "allowedCounties": ["Defiance County"]
       },
       "directApplyUrl": "https://defiancecountyed.com/homegrown",
       "prerequisites": [
@@ -4683,9 +3949,7 @@
       "poolTier": "foundation",
       "funderType": "nonprofit",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "applicationMethod": "online_portal",
@@ -4703,9 +3967,7 @@
       "closeDate": "2027-03-31",
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "NH"
-        ]
+        "allowedStates": ["NH"]
       },
       "directApplyUrl": "https://livefreebiz.org/grants",
       "prerequisites": [
@@ -4725,9 +3987,7 @@
       "poolTier": "state_territory",
       "funderType": "government",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "applicationMethod": "online_portal",
@@ -4745,9 +4005,7 @@
       "closeDate": "2027-05-01",
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "CO"
-        ]
+        "allowedStates": ["CO"]
       },
       "directApplyUrl": "https://cdphe.colorado.gov/dehs/sustainability/cgbn/grant-opportunities",
       "prerequisites": [
@@ -4768,9 +4026,7 @@
       "poolTier": "state_territory",
       "funderType": "government",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "applicationMethod": "online_portal",
@@ -4786,9 +4042,7 @@
       "isRolling": true,
       "geographicScope": {
         "level": "state_specific",
-        "allowedStates": [
-          "NE"
-        ]
+        "allowedStates": ["NE"]
       },
       "directApplyUrl": "https://dhhs.ne.gov/Pages/Child-Care-Grants.aspx",
       "prerequisites": [
@@ -4802,10 +4056,7 @@
       "sourceUrl": "https://dhhs.ne.gov/Pages/Child-Care-Grants.aspx",
       "checkedOn": "2026-12-12",
       "eligibilityLine": "Licensed Nebraska child care providers.",
-      "industryTags": [
-        "daycare or preschool",
-        "child care"
-      ]
+      "industryTags": ["daycare or preschool", "child care"]
     },
     {
       "directoryOnly": false,
@@ -4813,9 +4064,7 @@
       "poolTier": "state_territory",
       "funderType": "government",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "applicationMethod": "online_portal",
@@ -4833,12 +4082,8 @@
       "closeDate": "2027-01-22",
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "GA"
-        ],
-        "allowedCities": [
-          "Hiawassee"
-        ]
+        "allowedStates": ["GA"],
+        "allowedCities": ["Hiawassee"]
       },
       "directApplyUrl": "https://www.downtownhiawassee.com/",
       "prerequisites": [
@@ -4860,9 +4105,7 @@
       "poolTier": "state_territory",
       "funderType": "government",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "applicationMethod": "online_portal",
@@ -4878,12 +4121,8 @@
       "isRolling": true,
       "geographicScope": {
         "level": "local_county",
-        "allowedStates": [
-          "WI"
-        ],
-        "allowedCities": [
-          "Neenah"
-        ]
+        "allowedStates": ["WI"],
+        "allowedCities": ["Neenah"]
       },
       "directApplyUrl": "https://futureneenah.org/downtown-business-resources/grants-and-resources",
       "prerequisites": [
@@ -4903,9 +4142,7 @@
       "poolTier": "foundation",
       "funderType": "nonprofit",
       "costSharingRequired": false,
-      "eligibleEntityTypes": [
-        "for_profit"
-      ],
+      "eligibleEntityTypes": ["for_profit"],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
       "applicationMethod": "online_portal",
@@ -4936,6 +4173,47 @@
       "sourceUrl": "https://girlfuture.org/scholarships/2027-business-and-entrepreneurship",
       "checkedOn": "2026-12-12",
       "eligibilityLine": "Young women age 14 to 22 running or starting a business."
+    },
+    {
+      "id": "kitty-fund-mompreneur-business-grant",
+      "directoryOnly": false,
+      "grantTier": "Foundation",
+      "poolTier": "corporate_diversity",
+      "title": "Kitty Fund Mompreneur Business Grant",
+      "funderName": "Founders First CDC",
+      "funderType": "nonprofit",
+      "awardFloor": 1000,
+      "awardCeiling": 1000,
+      "deadline": "Pre-registration opens January 1, 2027; the application runs March 9 to April 13, 2027",
+      "isRolling": false,
+      "openDate": "2027-03-09",
+      "closeDate": "2027-04-13",
+      "status": "open",
+      "costSharingRequired": false,
+      "minEmployees": 2,
+      "maxEmployees": 100,
+      "minMonthsInBusiness": 12,
+      "eligibleEntityTypes": ["for_profit"],
+      "demographicSetAsides": ["women_owned"],
+      "requiresStrictDemographic": true,
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://foundersfirstcdc.org/kitty-fund",
+      "isFreeToApply": true,
+      "prerequisites": [
+        "Owner identifies as a mom and is the CEO, president or owner",
+        "Active U.S.-based business with at least 1 year of trading",
+        "2 to 100 employees",
+        "Annual revenue at or below $5 million",
+        "Free to apply; the cycle is closed now and pre-registration opens January 1, 2027"
+      ],
+      "summaryText": "$1,000 micro-grants to 20 mom-owned U.S. businesses, plus free access to one Founders First program for each finalist. The business needs 2 to 100 employees, at least a year of trading and no more than $5 million in revenue. Pre-registration opens January 1, 2027; the application runs March 9 to April 13, 2027.",
+      "sourceSolicitationUrl": "https://foundersfirstcdc.org/kitty-fund",
+      "sourceUrl": "https://foundersfirstcdc.org/kitty-fund",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "Mom-owned U.S. businesses with 2 to 100 employees."
     }
   ]
 }
