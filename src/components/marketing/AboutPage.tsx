@@ -62,8 +62,8 @@ export function AboutPage() {
               application.
             </p>
             <p>
-              We built AutoGrant AI to make that work faster and more organized — without
-              pretending it guarantees an award.
+              We built AutoGrant AI to make that work faster and more organized — without pretending
+              it guarantees an award.
             </p>
           </div>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -117,7 +117,7 @@ export function AboutPage() {
               About the creator
             </p>
             <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-              Built by Magonee.
+              I&apos;m Jeremiah Daniels.
             </h2>
             <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-600">
               <Building2 className="h-3.5 w-3.5 text-teal-700" aria-hidden />
@@ -126,17 +126,36 @@ export function AboutPage() {
           </div>
           <div className="space-y-4 text-base leading-relaxed text-slate-600">
             <p>
-              AutoGrant AI is created and operated by Magonee, an Iowa-based software development
-              company founded by a University of Iowa graduate.
+              I&apos;m Jeremiah Daniels, a first-gen University of Iowa Tippie grad and the founder
+              behind Magonee. Growing up in New York and working my way through school, hotel ops,
+              and early-stage ventures, I held onto my dream of being a business owner even when
+              life wasn&apos;t easy.
             </p>
             <p>
-              Magonee builds practical, consumer- and business-focused digital products designed to
-              simplify everyday workflows, eliminate unnecessary friction, and save people time and
-              money.
+              During college, I joined pitch and innovation competitions just to try and get the
+              money to get ideas off the ground. And look—when you&apos;re working a 9-to-5 just to
+              pay bills and stay afloat, that eats up your money and your time. You come home
+              exhausted and just want to relax, not spend another three or four hours a day just to
+              submit one grant at the end of the week and get turned down without even knowing why.
+            </p>
+            <p>
+              That money is supposed to help you start your business, yet they make it way too hard
+              to find and apply for. That&apos;s why I built AutoGrant AI to solve those exact
+              issues.
+            </p>
+            <p>
+              Instead of you spending hours digging around or guessing what went wrong, AutoGrant
+              helps you find real grants that actually fit without loans getting in the way. You
+              drop in your info and documents once, get clear help putting your application together
+              so you aren&apos;t missing pieces or getting tripped up by confusing requirements, and
+              walk away with a clean package ready to go.
+            </p>
+            <p>
+              You shouldn&apos;t have to kill your nights and weekends just to get a fair shot at
+              funding and that&apos;s what we&apos;re fixing.
             </p>
           </div>
         </div>
-        {/* Founder story and photo are pending; add a section here once supplied. */}
       </section>
 
       <section className="bg-white py-16 sm:py-20">
