@@ -15,10 +15,10 @@ export function IndirectCostHelper({ onUse }: { onUse: (amount: number) => void 
       : indirectCostAtRate(Number(base), Number(rate));
 
   return (
-    <section className="space-y-3 rounded-xl border border-slate-700 bg-slate-900 p-4">
+    <section className="space-y-3 rounded-xl border border-teal-800 bg-[#0b3d3a] p-4">
       <div>
         <h5 className="text-sm font-semibold">Indirect cost check</h5>
-        <p className="mt-1 text-xs leading-relaxed text-slate-300">
+        <p className="mt-1 text-xs leading-relaxed text-teal-100/80">
           If the notice allows the 10% de minimis rate, enter your modified total direct cost (MTDC)
           base. The base is not the total budget: MTDC normally leaves out equipment, construction,
           and the part of each subaward over $25,000. Ask your accountant or the funder if you are
@@ -36,7 +36,7 @@ export function IndirectCostHelper({ onUse }: { onUse: (amount: number) => void 
             value={base}
             onChange={(event) => setBase(event.target.value)}
             placeholder="e.g. 120000"
-            className="w-full rounded-lg border border-border bg-slate-950 px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-border bg-[#062e2f] px-3 py-2 text-sm"
           />
         </label>
         <label className="space-y-1 text-xs">
@@ -49,7 +49,7 @@ export function IndirectCostHelper({ onUse }: { onUse: (amount: number) => void 
             step="0.01"
             value={rate}
             onChange={(event) => setRate(event.target.value)}
-            className="w-full rounded-lg border border-border bg-slate-950 px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-border bg-[#062e2f] px-3 py-2 text-sm"
           />
         </label>
       </div>
@@ -72,7 +72,7 @@ export function IndirectCostHelper({ onUse }: { onUse: (amount: number) => void 
           Use as Indirect costs
         </button>
       </div>
-      <p className="text-[11px] leading-relaxed text-slate-300">
+      <p className="text-[11px] leading-relaxed text-teal-100/80">
         This does not decide whether indirect costs are allowed. Check 2 CFR 200.414 and the notice.
         If the funder prohibits indirect costs, enter 0.
       </p>

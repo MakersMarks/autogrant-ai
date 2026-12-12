@@ -490,10 +490,10 @@ export function BudgetBuilder({
   };
 
   return (
-    <div className="space-y-5 text-slate-100">
+    <div className="space-y-5 text-teal-50">
       <div>
         <h4 className="text-base font-bold">Budget</h4>
-        <p className="text-sm text-slate-300 mt-1">
+        <p className="text-sm text-teal-100/80 mt-1">
           Enter costs from quotes or documented estimates and terms from the official grant notice.
           This worksheet calculates the project total, grant request, and required match; it will
           not guess missing amounts.
@@ -501,14 +501,14 @@ export function BudgetBuilder({
       </div>
 
       {savedBudgetDocs.length > 0 && (
-        <section className="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-2">
+        <section className="bg-teal-950 border border-teal-800 rounded-xl p-4 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h5 className="font-semibold text-sm">Saved budget records in Vault</h5>
-            <span className="text-[11px] font-mono text-emerald-300">
+            <span className="text-[11px] font-mono text-teal-200">
               {savedBudgetDocs.length} saved
             </span>
           </div>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-teal-100/80">
             Budget line items added in chat and saved budget justifications are stored in your Vault
             so they persist across sessions.
           </p>
@@ -516,14 +516,14 @@ export function BudgetBuilder({
             {savedBudgetDocs.map((doc) => (
               <div
                 key={doc.id}
-                className="flex items-center justify-between gap-2 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2 rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-xs"
               >
-                <span className="truncate text-slate-200">{doc.name}</span>
+                <span className="truncate text-teal-100">{doc.name}</span>
                 {onOpenVaultDoc && (
                   <button
                     type="button"
                     onClick={() => onOpenVaultDoc(doc)}
-                    className="shrink-0 text-emerald-300 hover:underline font-medium"
+                    className="shrink-0 text-teal-200 hover:underline font-medium"
                   >
                     View
                   </button>
@@ -534,7 +534,7 @@ export function BudgetBuilder({
         </section>
       )}
 
-      <section className="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-4">
+      <section className="bg-teal-950 border border-teal-800 rounded-xl p-4 space-y-4">
         <h5 className="font-semibold text-sm">Budget track</h5>
         <div className="flex flex-wrap gap-2">
           <button
@@ -562,9 +562,9 @@ export function BudgetBuilder({
         )}
       </section>
 
-      <section className="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-4">
+      <section className="bg-teal-950 border border-teal-800 rounded-xl p-4 space-y-4">
         <h5 className="font-semibold text-sm">Grant terms</h5>
-        <p className="text-sm text-slate-300">
+        <p className="text-sm text-teal-100/80">
           Copy the award limit and cost-share rate from the grant notice. If the notice does not
           state one, check the box to say so.
         </p>
@@ -581,7 +581,7 @@ export function BudgetBuilder({
               onChange={(e) => setCeiling(e.target.value)}
               className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm disabled:opacity-50"
             />
-            <span className="flex items-center gap-2 text-sm text-slate-300">
+            <span className="flex items-center gap-2 text-sm text-teal-100/80">
               <input
                 aria-label="No award ceiling stated"
                 type="checkbox"
@@ -606,7 +606,7 @@ export function BudgetBuilder({
               onChange={(e) => setMatchPercentage(e.target.value)}
               className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm disabled:opacity-50"
             />
-            <span className="flex items-center gap-2 text-sm text-slate-300">
+            <span className="flex items-center gap-2 text-sm text-teal-100/80">
               <input
                 aria-label="No cost-sharing percentage stated"
                 type="checkbox"
@@ -626,11 +626,11 @@ export function BudgetBuilder({
 
       {track === "small_business" ? (
         <>
-          <section className="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-4">
+          <section className="bg-teal-950 border border-teal-800 rounded-xl p-4 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h5 className="font-semibold text-sm">Equipment</h5>
-                <p className="text-sm text-slate-300">
+                <p className="text-sm text-teal-100/80">
                   Use a vendor quote for quantity, unit price, freight, and tax. Explain why the
                   item is needed and what project milestone it supports.
                 </p>
@@ -646,9 +646,9 @@ export function BudgetBuilder({
                 Add equipment cost
               </button>
             </div>
-            <div className="rounded-lg border border-emerald-700/60 bg-slate-900/60 p-3 space-y-2">
+            <div className="rounded-lg border border-teal-700/60 bg-[#0b3d3a]/60 p-3 space-y-2">
               <p className="text-sm font-semibold">Name what you need. We find the real prices.</p>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-teal-100/80">
                 Put one item per line. AutoGrant finds a store page, reads the published price, and
                 adds the line with the link and the read date. It never guesses a market price.
               </p>
@@ -666,7 +666,7 @@ export function BudgetBuilder({
                   type="button"
                   disabled={wantedBusy || wantedItems.trim().length < 3}
                   onClick={() => void findWantedItems()}
-                  className="rounded-lg border border-emerald-600 px-3 py-2 text-xs font-semibold text-emerald-100 disabled:opacity-40"
+                  className="rounded-lg border border-teal-600 px-3 py-2 text-xs font-semibold text-teal-50 disabled:opacity-40"
                 >
                   {wantedBusy ? "Finding real prices…" : "Find real prices for these items"}
                 </button>
@@ -674,9 +674,9 @@ export function BudgetBuilder({
               {wantedNote && <p className="text-xs text-amber-300">{wantedNote}</p>}
             </div>
 
-            <div className="rounded-lg border border-emerald-700/60 bg-slate-900/60 p-3 space-y-2">
+            <div className="rounded-lg border border-teal-700/60 bg-[#0b3d3a]/60 p-3 space-y-2">
               <p className="text-sm font-semibold">Find a real price (saved for every user)</p>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-teal-100/80">
                 AutoGrant looks for the store page, reads the price the page publishes, and saves it
                 with the link and the date. The same product is not searched twice. If it cannot
                 find a price, it says so and asks for the model or a store link.
@@ -697,7 +697,7 @@ export function BudgetBuilder({
                   type="button"
                   disabled={findBusy || findQuery.trim().length < 3}
                   onClick={() => void findPriceNow()}
-                  className="rounded-lg border border-emerald-600 px-3 py-2 text-xs font-semibold text-emerald-100 disabled:opacity-40"
+                  className="rounded-lg border border-teal-600 px-3 py-2 text-xs font-semibold text-teal-50 disabled:opacity-40"
                 >
                   {findBusy ? "Looking…" : "Find price"}
                 </button>
@@ -720,19 +720,19 @@ export function BudgetBuilder({
                   type="button"
                   disabled={packBusy}
                   onClick={() => void loadStarterPack()}
-                  className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"
+                  className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"
                 >
                   {packBusy ? "Loading pack…" : "Add starter pack"}
                 </button>
               </div>
               {findNote && <p className="text-xs text-amber-300">{findNote}</p>}
-              {packNote && <p className="text-xs text-slate-300">{packNote}</p>}
+              {packNote && <p className="text-xs text-teal-100/80">{packNote}</p>}
               {foundPrice && (
-                <div className="rounded border border-emerald-700 bg-slate-950 p-2 text-xs">
-                  <p className="font-semibold text-emerald-200">
+                <div className="rounded border border-teal-700 bg-[#062e2f] p-2 text-xs">
+                  <p className="font-semibold text-teal-100">
                     {foundPrice.priceText} · {foundPrice.productName}
                   </p>
-                  <p className="text-slate-300">
+                  <p className="text-teal-100/80">
                     {foundPrice.storeName}
                     {foundPrice.variant ? ` · ${foundPrice.variant}` : ""} · {foundPrice.readLabel}
                   </p>
@@ -740,7 +740,7 @@ export function BudgetBuilder({
                     href={foundPrice.productUrl}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="text-emerald-300 underline"
+                    className="text-teal-200 underline"
                   >
                     Store page
                   </a>
@@ -748,7 +748,7 @@ export function BudgetBuilder({
                     <button
                       type="button"
                       onClick={() => addFoundLine(foundPrice)}
-                      className="rounded border border-emerald-700 px-2 py-1 text-[11px] text-emerald-200"
+                      className="rounded border border-teal-700 px-2 py-1 text-[11px] text-teal-100"
                     >
                       Use {foundPrice.priceText} and add the line
                     </button>
@@ -757,9 +757,9 @@ export function BudgetBuilder({
               )}
             </div>
 
-            <div className="rounded-lg border border-primary/40 bg-slate-900/60 p-3 space-y-2">
+            <div className="rounded-lg border border-primary/40 bg-[#0b3d3a]/60 p-3 space-y-2">
               <p className="text-sm font-semibold">Read prices from store links</p>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-teal-100/80">
                 Paste one product link per line. AutoGrant reads the price the page publishes and
                 adds a line with the store, the price and the basis. Freight, tax, purpose and
                 milestone are still yours to enter.
@@ -793,17 +793,17 @@ export function BudgetBuilder({
               {searchResults.map((result) => (
                 <div
                   key={result.url}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-700 bg-slate-950 p-2 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-teal-800 bg-[#062e2f] p-2 text-xs"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-slate-100">{result.title}</p>
+                    <p className="truncate font-semibold text-teal-50">{result.title}</p>
                     <p className="truncate text-[11px] text-muted-foreground">{result.host}</p>
                   </div>
                   <button
                     type="button"
                     disabled={readingUrl === result.url}
                     onClick={() => void readSearchResult(result.url)}
-                    className="shrink-0 rounded border border-emerald-700 px-2 py-1 text-[11px] text-emerald-200 disabled:opacity-50"
+                    className="shrink-0 rounded border border-teal-700 px-2 py-1 text-[11px] text-teal-100 disabled:opacity-50"
                   >
                     {readingUrl === result.url ? "Reading…" : "Read price"}
                   </button>
@@ -835,12 +835,12 @@ export function BudgetBuilder({
                 return (
                   <div
                     key={result.url}
-                    className="space-y-1 rounded border border-slate-700 bg-slate-950 p-2 text-xs"
+                    className="space-y-1 rounded border border-teal-800 bg-[#062e2f] p-2 text-xs"
                   >
-                    <p className="truncate text-slate-400">{result.url}</p>
+                    <p className="truncate text-teal-200/70">{result.url}</p>
                     {reading ? (
                       <>
-                        <p className="font-semibold text-slate-100">
+                        <p className="font-semibold text-teal-50">
                           {reading.title || reading.store}
                         </p>
                         <p className="text-[11px] text-muted-foreground">
@@ -852,7 +852,7 @@ export function BudgetBuilder({
                               key={price}
                               type="button"
                               onClick={() => addProductLine(reading, price)}
-                              className="rounded border border-emerald-700 px-2 py-1 text-[11px] text-emerald-200"
+                              className="rounded border border-teal-700 px-2 py-1 text-[11px] text-teal-100"
                             >
                               Use {price} and add the line
                             </button>
@@ -867,7 +867,7 @@ export function BudgetBuilder({
               })}
             </div>
             {equipment.map((item, index) => (
-              <div key={index} className="border-t border-slate-600 pt-3 space-y-2">
+              <div key={index} className="border-t border-teal-700 pt-3 space-y-2">
                 <div className="grid gap-3 md:grid-cols-4 items-end">
                   <TextField
                     label="Vendor"
@@ -944,7 +944,7 @@ export function BudgetBuilder({
                     {priceBusy === index ? "Reading…" : "Read price from link"}
                   </button>
                   {item.priceSource && (
-                    <p className="basis-full text-[11px] text-emerald-300">
+                    <p className="basis-full text-[11px] text-teal-200">
                       Basis: {item.priceSource}
                     </p>
                   )}
@@ -959,7 +959,7 @@ export function BudgetBuilder({
                           key={price}
                           type="button"
                           onClick={() => applyPrice(index, price)}
-                          className="rounded border border-emerald-700 px-2 py-1 text-[11px] text-emerald-200"
+                          className="rounded border border-teal-700 px-2 py-1 text-[11px] text-teal-100"
                         >
                           {price}
                         </button>
@@ -970,16 +970,16 @@ export function BudgetBuilder({
               </div>
             ))}
             {equipment.length === 0 && (
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-teal-200/70">
                 No equipment costs. Add a line only if equipment is part of the project.
               </p>
             )}
           </section>
-          <section className="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-4">
+          <section className="bg-teal-950 border border-teal-800 rounded-xl p-4 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h5 className="font-semibold text-sm">Other project costs</h5>
-                <p className="text-sm text-slate-300">
+                <p className="text-sm text-teal-100/80">
                   For non-equipment costs, name the category, show the quote or calculation behind
                   the amount, and explain its purpose and milestone.
                 </p>
@@ -998,7 +998,7 @@ export function BudgetBuilder({
             {institutional.map((item, index) => (
               <div
                 key={index}
-                className="grid gap-3 md:grid-cols-3 items-end border-t border-slate-600 pt-3"
+                className="grid gap-3 md:grid-cols-3 items-end border-t border-teal-700 pt-3"
               >
                 <TextField
                   label="Category"
@@ -1045,16 +1045,16 @@ export function BudgetBuilder({
               </div>
             ))}
             {institutional.length === 0 && (
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-teal-200/70">
                 No other project costs. Add a line for each non-equipment cost.
               </p>
             )}
           </section>
         </>
       ) : (
-        <section className="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-3">
+        <section className="bg-teal-950 border border-teal-800 rounded-xl p-4 space-y-3">
           <h5 className="font-semibold text-sm">Federal cost categories</h5>
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-teal-100/80">
             Enter the amount requested in each category from the federal notice. Use 0 for
             categories with no costs and confirm each cost is allowed by the notice.
           </p>
@@ -1133,7 +1133,7 @@ export function BudgetBuilder({
         </section>
       ) : (
         calculation && (
-          <section className="bg-slate-800 border border-slate-600 rounded-xl p-4 space-y-3">
+          <section className="bg-teal-950 border border-teal-700 rounded-xl p-4 space-y-3">
             <h5 className="font-semibold text-sm">Budget totals</h5>
             <div className="grid gap-2 sm:grid-cols-2 text-sm">
               {track === "federal" ? (
@@ -1168,12 +1168,12 @@ export function BudgetBuilder({
               id="budget-justification"
               readOnly
               value={justification}
-              className="w-full min-h-28 rounded-lg border border-slate-600 bg-slate-950 p-3 text-sm leading-relaxed text-white"
+              className="w-full min-h-28 rounded-lg border border-teal-700 bg-[#062e2f] p-3 text-sm leading-relaxed text-white"
             />
             <button
               type="button"
               onClick={copyJustification}
-              className="px-3 py-2 border border-slate-500 rounded-lg text-sm font-semibold text-white hover:bg-slate-700"
+              className="px-3 py-2 border border-teal-600 rounded-lg text-sm font-semibold text-white hover:bg-teal-900"
             >
               Copy justification
             </button>
@@ -1200,7 +1200,7 @@ function TextField({
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-base text-white placeholder:text-slate-400"
+        className="w-full rounded-lg border border-teal-700 bg-[#062e2f] px-3 py-2 text-base text-white placeholder:text-teal-200/70"
       />
     </label>
   );
@@ -1224,7 +1224,7 @@ function NumberField({
         step="0.01"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-base text-white placeholder:text-slate-400"
+        className="w-full rounded-lg border border-teal-700 bg-[#062e2f] px-3 py-2 text-base text-white placeholder:text-teal-200/70"
       />
     </label>
   );

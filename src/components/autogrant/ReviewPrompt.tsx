@@ -37,13 +37,13 @@ export function ReviewPrompt({ page }: ReviewPromptProps) {
   return (
     <section
       aria-labelledby="review-prompt-title"
-      className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4"
+      className="space-y-3 rounded-xl border border-teal-800 bg-[#0b3d3a] p-4"
     >
       <div>
         <h3 id="review-prompt-title" className="text-sm font-bold">
           How is AutoGrant working for you?
         </h3>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-teal-200/70">
           Rate how easy this workspace is to use, and tell us what is going on in 300 words or less.
           Sending one opens a prefilled GitHub issue you can edit before posting.
         </p>
@@ -64,19 +64,19 @@ export function ReviewPrompt({ page }: ReviewPromptProps) {
             }}
             className={`h-8 w-8 rounded-lg border text-xs font-bold ${
               rating === value
-                ? "border-emerald-600 bg-emerald-600 text-white"
-                : "border-slate-700 text-slate-300 hover:border-slate-500"
+                ? "border-teal-600 bg-teal-600 text-white"
+                : "border-teal-800 text-teal-100/80 hover:border-teal-600"
             }`}
           >
             {value}
           </button>
         ))}
-        <span className="text-[11px] text-slate-400">
+        <span className="text-[11px] text-teal-200/70">
           {rating ? `${rating} of 5 — ${RATING_LABELS[rating]}` : "1 = confusing · 5 = clear"}
         </span>
       </div>
       <div className="space-y-1">
-        <label htmlFor="review-prompt-note" className="text-xs font-semibold text-slate-200">
+        <label htmlFor="review-prompt-note" className="text-xs font-semibold text-teal-100">
           Tell us what&apos;s going on (300 words or less)
         </label>
         <textarea
@@ -88,19 +88,19 @@ export function ReviewPrompt({ page }: ReviewPromptProps) {
             setNote(limitReviewWords(event.target.value));
             setSent(false);
           }}
-          className="w-full resize-y rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+          className="w-full resize-y rounded-lg border border-teal-800 bg-[#062e2f] px-3 py-2 text-xs text-teal-50 placeholder:text-teal-200/60 focus:border-blue-500 focus:outline-none"
         />
         <p
           role="status"
           aria-live="polite"
-          className={`text-[11px] ${tooLong ? "text-amber-300" : "text-slate-400"}`}
+          className={`text-[11px] ${tooLong ? "text-amber-300" : "text-teal-200/70"}`}
         >
           {words} / {REVIEW_NOTE_MAX_WORDS} words
           {tooLong ? " — the limit; extra words were not kept." : ""}
         </p>
       </div>
       {sent ? (
-        <p role="status" className="text-xs text-emerald-300">
+        <p role="status" className="text-xs text-teal-200">
           Thanks — finish posting the issue in the tab that just opened.
         </p>
       ) : (
@@ -119,7 +119,7 @@ export function ReviewPrompt({ page }: ReviewPromptProps) {
           className={`inline-flex rounded-lg px-3 py-2 text-xs font-bold ${
             canSend
               ? "bg-blue-600 text-white hover:bg-blue-500"
-              : "cursor-not-allowed border border-slate-700 text-slate-500"
+              : "cursor-not-allowed border border-teal-800 text-teal-200/60"
           }`}
         >
           Send my review

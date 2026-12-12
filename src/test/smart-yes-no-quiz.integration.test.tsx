@@ -184,7 +184,7 @@ describe("Smart Match quiz profile integration", () => {
     ];
   });
 
-  it("counts database and portal-pool matches, saves survey tags, and refreshes Vault evidence", async () => {
+  it("counts database and portal-pool matches and saves the answer as a tag", async () => {
     const { result } = renderHook(() => useSmartYesNoQuiz());
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.matchCount).toBe(2);
@@ -203,15 +203,8 @@ describe("Smart Match quiz profile integration", () => {
     });
     expect(mockState.profileTags).toContain(STARTER_QUESTIONS[0]!.tag);
 
-    mockState.documents = [{ slot_key: "ein_letter" }];
-    const einQuestion = STARTER_QUESTIONS.find((question) => question.tag === "ein_ready");
-    expect(result.current.questionIds).toContain(einQuestion!.id);
-    await act(async () => {
-      window.dispatchEvent(new Event("focus"));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    // The Vault letter now answers the EIN question, so it is not asked again.
-    await waitFor(() => expect(result.current.questionIds).not.toContain(einQuestion!.id));
+    // The answered question leaves the list for good.
+    expect(result.current.questionIds).not.toContain(STARTER_QUESTIONS[0]!.id);
   });
 
   it("asks about ownership once, then the other groups, not another 51% question", async () => {

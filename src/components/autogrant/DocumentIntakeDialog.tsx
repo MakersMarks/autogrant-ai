@@ -186,21 +186,21 @@ export function DocumentIntakeDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#062e2f]/80 p-4"
       role="presentation"
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="document-intake-title"
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-teal-800 bg-[#0b3d3a] p-5 text-teal-50 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="document-intake-title" className="text-base font-bold">
               Add a document
             </h2>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-teal-200/70">
               I read the document, identify it, check that it belongs here, and suggest where it
               should go before anything is saved to your Vault.
             </p>
@@ -218,15 +218,15 @@ export function DocumentIntakeDialog({
                 saveTimedOut,
               )
             }
-            className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300 disabled:opacity-50"
+            className="rounded border border-teal-700 px-2 py-1 text-xs text-teal-100/80 disabled:opacity-50"
           >
             Cancel
           </button>
         </div>
 
-        <div className="mt-4 rounded-lg border border-slate-700 bg-slate-950 p-3">
+        <div className="mt-4 rounded-lg border border-teal-800 bg-[#062e2f] p-3">
           <p className="truncate text-sm font-semibold">{request.file.name}</p>
-          <p className="mt-1 text-[11px] text-slate-400">
+          <p className="mt-1 text-[11px] text-teal-200/70">
             {fileSize(request.file.size)} · PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, TXT, MD, CSV,
             HTML, RTF, JPG, or PNG
           </p>
@@ -234,7 +234,7 @@ export function DocumentIntakeDialog({
 
         {phase === "describe" && (
           <div className="mt-4 space-y-3">
-            <label className="block text-xs text-slate-300">
+            <label className="block text-xs text-teal-100/80">
               What is this document, and what should it be used for?
               <textarea
                 value={description}
@@ -242,17 +242,17 @@ export function DocumentIntakeDialog({
                 rows={3}
                 maxLength={1000}
                 placeholder="Example: This is our IRS EIN confirmation letter. It proves our tax ID for grant applications."
-                className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600"
+                className="mt-1 w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm text-teal-50 placeholder:text-teal-200/60"
               />
             </label>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-teal-200/60">
               Be specific. The document still has to match what it says; a label alone cannot make
               an unrelated file relevant.
             </p>
             {request.preferredSlotName && (
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-teal-200/70">
                 Selected Vault type:{" "}
-                <span className="text-slate-200">{request.preferredSlotName}</span>
+                <span className="text-teal-100">{request.preferredSlotName}</span>
               </p>
             )}
             {error && (
@@ -266,7 +266,7 @@ export function DocumentIntakeDialog({
             <button
               type="button"
               onClick={() => void check()}
-              className="w-full rounded bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-600"
+              className="w-full rounded bg-teal-700 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-600"
             >
               Read &amp; check document
             </button>
@@ -274,8 +274,8 @@ export function DocumentIntakeDialog({
         )}
 
         {phase === "reading" && (
-          <div className="mt-6 flex items-center gap-3 rounded-lg border border-slate-700 bg-slate-950 p-4 text-xs text-slate-300">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
+          <div className="mt-6 flex items-center gap-3 rounded-lg border border-teal-800 bg-[#062e2f] p-4 text-xs text-teal-100/80">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-teal-300 border-t-transparent" />
             Reading every page and checking whether this document belongs in your Vault…
           </div>
         )}
@@ -285,12 +285,12 @@ export function DocumentIntakeDialog({
             <div
               className={`rounded-lg border p-3 ${
                 analysis.relevant
-                  ? "border-emerald-700 bg-emerald-950/40"
+                  ? "border-teal-700 bg-teal-950/40"
                   : "border-red-800 bg-red-950/50"
               }`}
             >
               <p
-                className={`text-sm font-bold ${analysis.relevant ? "text-emerald-300" : "text-red-200"}`}
+                className={`text-sm font-bold ${analysis.relevant ? "text-teal-200" : "text-red-200"}`}
               >
                 {analysis.unreadable
                   ? "I couldn't read this document"
@@ -298,7 +298,7 @@ export function DocumentIntakeDialog({
                     ? "This document aligns with your business or grant work"
                     : "This document doesn't align with what you're working on"}
               </p>
-              <p className="mt-1 text-xs text-slate-300">{analysis.summary}</p>
+              <p className="mt-1 text-xs text-teal-100/80">{analysis.summary}</p>
               {!analysis.relevant && analysis.rejectionReason && (
                 <p className="mt-2 text-xs font-semibold text-red-200">
                   {analysis.rejectionReason}
@@ -306,33 +306,33 @@ export function DocumentIntakeDialog({
               )}
             </div>
 
-            <dl className="grid gap-2 rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs">
+            <dl className="grid gap-2 rounded-lg border border-teal-800 bg-[#062e2f] p-3 text-xs">
               <div className="grid grid-cols-[7rem_1fr] gap-2">
-                <dt className="text-slate-500">Identified as</dt>
-                <dd className="text-slate-200">{analysis.documentType}</dd>
+                <dt className="text-teal-200/60">Identified as</dt>
+                <dd className="text-teal-100">{analysis.documentType}</dd>
               </div>
               {analysis.relevant ? (
                 <>
                   <div className="grid grid-cols-[7rem_1fr] gap-2">
-                    <dt className="text-slate-500">Goes to</dt>
-                    <dd className="text-slate-200">
+                    <dt className="text-teal-200/60">Goes to</dt>
+                    <dd className="text-teal-100">
                       {destinationLabel ?? "Other business/grant document"}
                     </dd>
                   </div>
                   <div className="grid grid-cols-[7rem_1fr] gap-2">
-                    <dt className="text-slate-500">Use it for</dt>
-                    <dd className="text-slate-200">{analysis.purpose}</dd>
+                    <dt className="text-teal-200/60">Use it for</dt>
+                    <dd className="text-teal-100">{analysis.purpose}</dd>
                   </div>
                 </>
               ) : (
                 <div className="grid grid-cols-[7rem_1fr] gap-2">
-                  <dt className="text-slate-500">Vault</dt>
+                  <dt className="text-teal-200/60">Vault</dt>
                   <dd className="font-semibold text-red-200">Not saved</dd>
                 </div>
               )}
               <div className="grid grid-cols-[7rem_1fr] gap-2">
-                <dt className="text-slate-500">Read</dt>
-                <dd className="text-slate-200">
+                <dt className="text-teal-200/60">Read</dt>
+                <dd className="text-teal-100">
                   {analysis.charactersRead.toLocaleString("en-US")} characters
                   {analysis.textTruncated
                     ? analysis.method === "ai"
@@ -345,7 +345,7 @@ export function DocumentIntakeDialog({
                 request.preferredSlotKey &&
                 analysis.slotKey !== request.preferredSlotKey && (
                   <div className="grid grid-cols-[7rem_1fr] gap-2">
-                    <dt className="text-slate-500">Suggestion</dt>
+                    <dt className="text-teal-200/60">Suggestion</dt>
                     <dd className="text-amber-300">
                       {analysis.destinationLabel} — saving under your selected Vault type instead.
                     </dd>
@@ -353,7 +353,7 @@ export function DocumentIntakeDialog({
                 )}
             </dl>
 
-            {analysis.note && <p className="text-[11px] text-slate-500">{analysis.note}</p>}
+            {analysis.note && <p className="text-[11px] text-teal-200/60">{analysis.note}</p>}
             {error && (
               <p
                 role="alert"
@@ -369,7 +369,7 @@ export function DocumentIntakeDialog({
                   type="button"
                   disabled={phase === "saving" || saveTimedOut}
                   onClick={() => void saveDocument()}
-                  className="flex-1 rounded bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  className="flex-1 rounded bg-teal-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   {phase === "saving"
                     ? "Saving to Vault…"
@@ -387,7 +387,7 @@ export function DocumentIntakeDialog({
                       analysis,
                     })
                   }
-                  className="flex-1 rounded bg-slate-700 px-3 py-2 text-sm font-semibold text-white"
+                  className="flex-1 rounded bg-teal-900 px-3 py-2 text-sm font-semibold text-white"
                 >
                   Close
                 </button>
@@ -408,13 +408,13 @@ export function DocumentIntakeDialog({
                       saveTimedOut,
                     )
                   }
-                  className="rounded border border-slate-600 px-3 py-2 text-sm text-slate-300 disabled:opacity-50"
+                  className="rounded border border-teal-700 px-3 py-2 text-sm text-teal-100/80 disabled:opacity-50"
                 >
                   {saveTimedOut ? "Close" : "Don't save"}
                 </button>
               )}
             </div>
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[10px] text-teal-200/60">
               {analysis.relevant
                 ? "Nothing is saved until you choose Save to Vault. The file is in a private staging area during this review."
                 : "This file was rejected and is not in your Vault."}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSmartYesNoQuiz } from "@/hooks/useSmartYesNoQuiz";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
@@ -12,10 +12,21 @@ import {
   sortedBusinessOptions,
 } from "@/lib/grants/preview-fit";
 
+/**
+ * The grant match quiz.
+ *
+ * One question fills one screen, with the answers on the same card, so a phone
+ * shows the question and every answer without scrolling. The palette is the
+ * landing page's: deep teal, teal panels, amber for the one action that moves
+ * forward. Ten questions cover the facts that decide a match, then at most six
+ * deeper questions on the paths the visitor matched.
+ */
 export function SmartMatchQuiz() {
   const {
     answer,
     answeredCount,
+    coreAnswered,
+    coreTotal,
     currentQuestion,
     finish,
     goBack,
@@ -27,11 +38,8 @@ export function SmartMatchQuiz() {
     guestReady,
     guestSetup = { state: "", businessKey: "", businessDescription: "" },
     chooseGuestSetup,
-    questionCount,
     saving,
   } = useSmartYesNoQuiz();
-  const [dragX, setDragX] = useState(0);
-  const pointerStart = useRef<number | null>(null);
   const trackedStart = useRef(false);
 
   useEffect(() => {
@@ -41,27 +49,12 @@ export function SmartMatchQuiz() {
     trackEvent("quiz_started");
   }, [loading]);
 
-  const stamp = useMemo(() => {
-    if (dragX > 20) return "YES";
-    if (dragX < -20) return "NO";
-    return "";
-  }, [dragX]);
-
-  const finishSwipe = (clientX: number) => {
-    if (pointerStart.current === null) return;
-    const distance = clientX - pointerStart.current;
-    pointerStart.current = null;
-    setDragX(0);
-    if (distance > 80) void answer("yes");
-    else if (distance < -80) void answer("no");
-  };
-
   if (loading) {
     // The server and the first client render show this block. It carries the
     // H1 and the page description, so a crawler reads a real page even before
     // the saved profile arrives from the browser.
     return (
-      <main className="min-h-screen bg-slate-950 px-4 py-8 text-white">
+      <main className="min-h-screen bg-[#062e2f] px-4 py-10 text-white">
         <JsonLd
           data={pageGraph({
             path: "/discover-profile",
@@ -69,12 +62,13 @@ export function SmartMatchQuiz() {
             description: "Answer a few questions about your business and see grants that fit.",
           })}
         />
-        <div className="mx-auto max-w-xl space-y-4">
-          <p className="text-xs uppercase tracking-[0.2em] text-emerald-300">Smart match quiz</p>
-          <h1 className="text-2xl font-bold">Discover grants that fit you</h1>
-          <p className="text-sm text-slate-300">
-            Answer a few questions about your business and see non-dilutive grants that fit.
-            Loading…
+        <div className="mx-auto max-w-lg space-y-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-300">
+            Grant match quiz
+          </p>
+          <h1 className="font-display text-2xl font-bold">See which grants fit your business</h1>
+          <p className="text-sm text-teal-50/75">
+            Ten short questions. No account needed. Loading…
           </p>
         </div>
       </main>
@@ -89,44 +83,35 @@ export function SmartMatchQuiz() {
       : ""
   }`;
   const setupIncomplete = guest && !guestReady;
+  const onCoreQuestion = currentQuestion && !currentQuestion.parentTag;
+  const progress = Math.round(((onCoreQuestion ? coreAnswered : coreTotal) / coreTotal) * 100);
 
   return (
-    <main className="min-h-screen bg-slate-950 px-4 py-8 text-white">
-      <div className="mx-auto max-w-xl space-y-5">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+    <main className="min-h-screen bg-[#062e2f] text-white">
+      <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col px-4 pb-5 pt-4 sm:pt-8">
+        <header className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-[0.2em] text-emerald-300">Smart match quiz</p>
-            <h1 className="mt-1 text-2xl font-bold">Discover grants that fit you</h1>
-            <p className="mt-1 text-xs text-slate-400">
-              This count covers current non-federal listings. Live Grants.gov opportunities are
-              searched separately in your main feed.
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-300">
+              Grant match quiz
             </p>
-          </div>
-          <div className="flex shrink-0 flex-row items-center gap-3 sm:flex-col sm:items-end sm:gap-2">
             {!setupIncomplete && (
-              <span className="rounded-full border border-emerald-700 bg-emerald-950 px-3 py-1 text-xs font-bold text-emerald-200">
-                {matchCount} non-federal matches
-              </span>
+              <p className="mt-1 text-xs text-teal-100/70">
+                <span className="font-bold text-white">{matchCount}</span> checked programs match so
+                far
+              </p>
             )}
-            {/* Answering is optional. Without this the page had no way out until
-                the last question, on a route with no workspace navigation. */}
-            <a
-              href="/"
-              className="text-xs font-semibold text-slate-400 underline underline-offset-4 hover:text-slate-100"
-            >
-              Leave quiz
-            </a>
           </div>
+          {/* Answering is optional. The exit stays on one short link. */}
+          <a
+            href="/"
+            className="shrink-0 rounded-full border border-teal-700 px-3 py-1.5 text-xs font-semibold text-teal-50"
+          >
+            Leave
+          </a>
         </header>
 
-        <p className="text-[11px] leading-relaxed text-slate-500">
-          {guest
-            ? "Your answers stay in this browser. An account is needed to save them, search the live federal feed and draft an application."
-            : "Every answer saves to your profile as you go, so you can leave and come back. Nothing here is required to use the workspace."}
-        </p>
-
         {matchCountError && (
-          <p role="status" className="text-xs text-amber-300">
+          <p role="status" className="mt-2 text-xs text-amber-300">
             {matchCountError}
           </p>
         )}
@@ -134,24 +119,24 @@ export function SmartMatchQuiz() {
         {setupIncomplete ? (
           <section
             aria-labelledby="guest-setup-heading"
-            className="space-y-4 rounded-3xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:p-7"
+            className="mt-4 space-y-3 rounded-2xl border border-teal-800 bg-[#0b3d3a] p-4 sm:p-5"
           >
             <div>
-              <h2 id="guest-setup-heading" className="text-lg font-bold">
-                Start here: two questions
-              </h2>
-              <p className="mt-1 text-sm leading-6 text-slate-300">
-                Pick your state and the kind of business you run. We count the checked programs that
-                fit you, then you can answer more questions.
+              <h1 id="guest-setup-heading" className="font-display text-xl font-bold">
+                Two things first
+              </h1>
+              <p className="mt-1 text-sm leading-6 text-teal-50/75">
+                Pick your state and the kind of business you run. Then ten short questions, about
+                two minutes.
               </p>
             </div>
             <label className="block space-y-1 text-xs">
-              <span className="block font-semibold text-slate-200">Your state</span>
+              <span className="block font-semibold text-teal-100">Your state</span>
               <select
                 aria-label="Your state"
                 value={guestSetup.state}
                 onChange={(event) => chooseGuestSetup({ state: event.target.value })}
-                className="w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-3 text-base text-white"
+                className="w-full rounded-lg border border-teal-700 bg-[#062e2f] px-3 py-2.5 text-base text-white"
               >
                 <option value="">Choose your state</option>
                 {US_STATE_OPTIONS.map(([code, name]) => (
@@ -162,12 +147,12 @@ export function SmartMatchQuiz() {
               </select>
             </label>
             <label className="block space-y-1 text-xs">
-              <span className="block font-semibold text-slate-200">Kind of business</span>
+              <span className="block font-semibold text-teal-100">Kind of business</span>
               <select
                 aria-label="Kind of business"
                 value={guestSetup.businessKey}
                 onChange={(event) => chooseGuestSetup({ businessKey: event.target.value })}
-                className="w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-3 text-base text-white"
+                className="w-full rounded-lg border border-teal-700 bg-[#062e2f] px-3 py-2.5 text-base text-white"
               >
                 <option value="">Choose a business type</option>
                 {sortedBusinessOptions().map((type) => (
@@ -180,7 +165,7 @@ export function SmartMatchQuiz() {
             </label>
             {guestSetup.businessKey === OTHER_BUSINESS_KEY && (
               <label className="block space-y-1 text-xs">
-                <span className="block font-semibold text-slate-200">
+                <span className="block font-semibold text-teal-100">
                   Your business, in your own words
                 </span>
                 <input
@@ -192,172 +177,159 @@ export function SmartMatchQuiz() {
                     chooseGuestSetup({ businessDescription: event.target.value })
                   }
                   placeholder="e.g. mobile dog grooming or HVAC repair"
-                  className="w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-3 text-base text-white"
+                  className="w-full rounded-lg border border-teal-700 bg-[#062e2f] px-3 py-2.5 text-base text-white"
                 />
-                <span className="block text-[11px] text-slate-500">
+                <span className="block text-[11px] text-teal-100/60">
                   We match your words to the closest trade, then use that trade&apos;s rules.
                 </span>
               </label>
             )}
-            <p className="text-[11px] text-slate-500">
-              {setupIncomplete
-                ? guestSetup.businessKey === OTHER_BUSINESS_KEY &&
-                  guestSetup.businessDescription.trim().length < 2
-                  ? "Type your business to start the questions."
-                  : "The questions start when you pick both."
-                : "Loading the checked programs that fit…"}
+            <p className="text-[11px] text-teal-100/60">
+              {guestSetup.businessKey === OTHER_BUSINESS_KEY &&
+              guestSetup.businessDescription.trim().length < 2
+                ? "Type your business to start."
+                : "The questions start when you pick both."}
             </p>
           </section>
         ) : currentQuestion ? (
           <>
+            <div className="mt-4">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-200/70">
+                <span className="truncate">{currentQuestion.category}</span>
+                <span className="shrink-0 pl-2">
+                  {onCoreQuestion
+                    ? `${Math.min(coreAnswered + 1, coreTotal)} of ${coreTotal}`
+                    : "Extra"}
+                </span>
+              </div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-teal-950">
+                <div
+                  className="h-full rounded-full bg-amber-300 transition-all"
+                  style={{ width: `${Math.max(6, Math.min(100, progress))}%` }}
+                />
+              </div>
+            </div>
+
             <section
               aria-labelledby="smart-match-question"
-              className="relative min-h-72 touch-pan-y select-none rounded-3xl border border-slate-700 bg-slate-900 p-7 shadow-2xl"
-              style={{ transform: `translateX(${dragX}px) rotate(${dragX / 25}deg)` }}
-              onPointerDown={(event) => {
-                if (saving || currentQuestion.options) return;
-                pointerStart.current = event.clientX;
-                event.currentTarget.setPointerCapture(event.pointerId);
-              }}
-              onPointerMove={(event) => {
-                if (pointerStart.current !== null) setDragX(event.clientX - pointerStart.current);
-              }}
-              onPointerUp={(event) => finishSwipe(event.clientX)}
-              onPointerCancel={(event) => finishSwipe(event.clientX)}
+              className="mt-3 rounded-2xl border border-teal-800 bg-[#0b3d3a] p-4 sm:p-5"
             >
-              {stamp && (
-                <span
-                  className={`absolute right-5 top-5 rounded border px-3 py-1 text-lg font-black ${
-                    stamp === "YES"
-                      ? "border-emerald-400 text-emerald-300"
-                      : "border-slate-400 text-slate-300"
-                  }`}
-                >
-                  {stamp}
-                </span>
-              )}
-              <span className="text-xs font-bold uppercase text-slate-400">
-                {currentQuestion.category}
-              </span>
-              <h2 id="smart-match-question" className="mt-6 text-2xl font-bold leading-tight">
+              <h1
+                id="smart-match-question"
+                className="font-display text-xl font-bold leading-snug sm:text-2xl"
+              >
                 {currentQuestion.question}
-              </h2>
-              <p className="mt-5 text-sm leading-6 text-slate-300">{currentQuestion.helper}</p>
-              <p className="absolute bottom-5 text-xs text-slate-500">
-                Question {answeredCount + 1} · {questionCount} left
-              </p>
+              </h1>
+              <p className="mt-1.5 text-sm leading-6 text-teal-50/75">{currentQuestion.helper}</p>
+
+              <div className="mt-4">
+                {currentQuestion.options ? (
+                  <ChoiceAnswer
+                    key={currentQuestion.id}
+                    disabled={saving}
+                    question={currentQuestion}
+                    onAnswer={(values) => void answer(values)}
+                  />
+                ) : (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => void answer("no")}
+                        className="rounded-xl border border-teal-700 bg-transparent px-4 py-3 text-sm font-semibold text-teal-50 disabled:opacity-50"
+                      >
+                        No
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => void answer("yes")}
+                        className="rounded-xl bg-amber-300 px-4 py-3 text-sm font-bold text-slate-900 disabled:opacity-50"
+                      >
+                        {saving ? "Saving…" : "Yes"}
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void answer("skip")}
+                      className="w-full py-1 text-xs font-medium text-teal-100/60 underline underline-offset-4"
+                    >
+                      Prefer not to say
+                    </button>
+                  </div>
+                )}
+              </div>
             </section>
 
-            {currentQuestion.options ? (
-              <ChoiceAnswer
-                key={currentQuestion.id}
+            <footer className="mt-3 flex items-center justify-between gap-3 text-sm">
+              <button
+                type="button"
+                disabled={answeredCount === 0 || saving}
+                onClick={goBack}
+                className="text-teal-100/80 underline underline-offset-4 disabled:opacity-40"
+              >
+                Back
+              </button>
+              <button
+                type="button"
                 disabled={saving}
-                question={currentQuestion}
-                onAnswer={(values) => void answer(values)}
-              />
-            ) : (
-              <div className="grid grid-cols-3 gap-3">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void answer("no")}
-                  className="rounded-xl border border-red-900 bg-red-950 px-3 py-4 font-bold text-red-200 disabled:opacity-50"
-                >
-                  No
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void answer("skip")}
-                  className="rounded-xl border border-slate-700 bg-slate-900 px-2 py-4 text-sm text-slate-300 disabled:opacity-50"
-                >
-                  Skip / Prefer not to say
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void answer("yes")}
-                  className="rounded-xl border border-emerald-700 bg-emerald-700 px-3 py-4 font-bold text-white disabled:opacity-50"
-                >
-                  {saving ? "Saving…" : "Yes"}
-                </button>
-              </div>
-            )}
-            <button
-              type="button"
-              disabled={answeredCount === 0 || saving}
-              onClick={goBack}
-              className="w-full rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 disabled:opacity-40"
-            >
-              Back
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={finish}
-              className="w-full rounded-lg border border-emerald-800 bg-emerald-950/40 px-3 py-2 text-sm font-semibold text-emerald-200 disabled:opacity-40"
-            >
-              Finish now and see my matches
-            </button>
+                onClick={finish}
+                className="font-semibold text-amber-300 underline underline-offset-4 disabled:opacity-40"
+              >
+                See my matches
+              </button>
+            </footer>
             {guest && (
               <button
                 type="button"
                 onClick={() =>
                   chooseGuestSetup({ state: "", businessKey: "", businessDescription: "" })
                 }
-                className="w-full text-xs font-semibold text-slate-400 underline underline-offset-4 hover:text-slate-100"
+                className="mt-3 self-start text-[11px] font-semibold text-teal-100/60 underline underline-offset-4"
               >
                 Change my state or business type
               </button>
             )}
           </>
         ) : (
-          <section className="rounded-3xl border border-emerald-800 bg-slate-900 p-6 text-center sm:p-8">
-            <h2 className="text-2xl font-bold">Your matches are ready</h2>
-            <p className="mt-2 text-sm text-slate-300">
-              {matchCount} checked non-federal programs match your answers. Federal results appear
-              separately in your main feed.
+          <section className="mt-4 rounded-2xl border border-teal-800 bg-[#0b3d3a] p-5 text-center">
+            <h1 className="font-display text-2xl font-bold">Your matches</h1>
+            <p className="mt-1.5 text-sm text-teal-50/80">
+              {matchCount} checked programs fit your answers. A match is not a funding decision; the
+              funder decides.
             </p>
             {guest && guestMatches.length > 0 && (
-              <>
-                <p className="mt-4 text-xs text-slate-400">
-                  Every checked program that fits, with its own deadline and the funder&apos;s page:
-                </p>
-                <ul className="mt-2 space-y-2 text-left">
-                  {guestMatches.map((match) => (
-                    <li
-                      key={match.id}
-                      className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-3"
-                    >
-                      <p className="text-sm font-semibold text-white">{match.title}</p>
-                      <p className="mt-0.5 text-xs text-slate-400">
-                        {[match.funder, match.region].filter(Boolean).join(" · ")}
+              <ul className="mt-3 space-y-2 text-left">
+                {guestMatches.map((match) => (
+                  <li key={match.id} className="rounded-xl border border-teal-800 bg-[#062e2f] p-3">
+                    <p className="text-sm font-semibold text-white">{match.title}</p>
+                    <p className="mt-0.5 text-xs text-teal-100/70">
+                      {[match.funder, match.region].filter(Boolean).join(" · ")}
+                    </p>
+                    <p className="mt-1 text-xs font-semibold text-amber-200">{match.deadline}</p>
+                    {match.reason && (
+                      <p className="mt-1 text-xs leading-relaxed text-teal-100/70">
+                        {match.reason}
                       </p>
-                      <p className="mt-1 text-xs font-semibold text-emerald-200">
-                        {match.deadline}
-                      </p>
-                      {match.reason && (
-                        <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                          {match.reason}
-                        </p>
-                      )}
-                      {match.url && (
-                        <a
-                          href={match.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-2 inline-block text-xs font-semibold text-emerald-300 underline underline-offset-4"
-                        >
-                          Open the funder page
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </>
+                    )}
+                    {match.url && (
+                      <a
+                        href={match.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1.5 inline-block text-xs font-semibold text-teal-200 underline underline-offset-4"
+                      >
+                        Open the funder page
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
             )}
             {guest && guestMatches.length === 0 && (
-              <p className="mt-4 text-sm text-slate-300">
+              <p className="mt-3 text-sm text-teal-50/80">
                 No checked program fits those answers yet. Try another state or business type.
               </p>
             )}
@@ -365,15 +337,15 @@ export function SmartMatchQuiz() {
               <>
                 <a
                   href={matchesHref}
-                  className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 font-bold text-white sm:w-auto"
+                  className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-amber-300 px-5 py-3 font-bold text-slate-900"
                 >
                   See these programs
                 </a>
-                <p className="mt-4 text-xs text-slate-400">
-                  The directory is open to look at.{" "}
+                <p className="mt-3 text-xs text-teal-100/70">
+                  The directory is free to look at.{" "}
                   <a
                     href="/?signin=1"
-                    className="font-semibold text-slate-200 underline underline-offset-4"
+                    className="font-semibold text-white underline underline-offset-4"
                   >
                     Make an account
                   </a>{" "}
@@ -383,9 +355,9 @@ export function SmartMatchQuiz() {
             ) : (
               <a
                 href="/"
-                className="mt-6 inline-flex rounded-xl bg-emerald-600 px-5 py-3 font-bold text-white"
+                className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-amber-300 px-5 py-3 font-bold text-slate-900"
               >
-                View My Matches
+                View my matches
               </a>
             )}
           </section>
@@ -415,15 +387,14 @@ function ChoiceAnswer({
 
   if (limit <= 1) {
     return (
-      <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Choose one</p>
+      <div className="grid gap-1">
         {options.map((option) => (
           <button
             key={option.value}
             type="button"
             disabled={disabled}
             onClick={() => onAnswer([option.value])}
-            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-left text-sm font-semibold text-slate-100 transition hover:border-emerald-600 disabled:opacity-50"
+            className="w-full rounded-lg border border-teal-700 px-3 py-2 text-left text-sm font-semibold text-teal-50 transition hover:border-amber-300 disabled:opacity-50"
           >
             {option.label}
           </button>
@@ -443,10 +414,7 @@ function ChoiceAnswer({
   };
 
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-        Choose all that apply
-      </p>
+    <div className="grid gap-1">
       {options.map((option) => {
         const active = picked.includes(option.value);
         return (
@@ -456,10 +424,10 @@ function ChoiceAnswer({
             disabled={disabled}
             aria-pressed={active}
             onClick={() => toggle(option.value)}
-            className={`w-full rounded-xl border px-4 py-3 text-left text-sm font-semibold transition disabled:opacity-50 ${
+            className={`w-full rounded-lg border px-3 py-2 text-left text-sm font-semibold transition disabled:opacity-50 ${
               active
-                ? "border-emerald-500 bg-emerald-950 text-emerald-100"
-                : "border-slate-700 bg-slate-900 text-slate-100 hover:border-emerald-600"
+                ? "border-amber-300 bg-amber-300/10 text-amber-100"
+                : "border-teal-700 text-teal-50 hover:border-amber-300"
             }`}
           >
             {option.label}
@@ -471,7 +439,7 @@ function ChoiceAnswer({
         type="button"
         disabled={disabled || picked.length === 0}
         onClick={() => onAnswer(picked)}
-        className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
+        className="mt-1 w-full rounded-lg bg-amber-300 px-4 py-3 text-sm font-bold text-slate-900 disabled:opacity-40"
       >
         Continue
       </button>

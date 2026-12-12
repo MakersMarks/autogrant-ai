@@ -13,7 +13,7 @@ export function VaultDeleteDialog({
 }: VaultDeleteDialogProps) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#062e2f]/80 p-4"
       role="presentation"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !deleting) onCancel();
@@ -29,7 +29,7 @@ export function VaultDeleteDialog({
         <h2 id="delete-vault-title" className="text-lg font-bold">
           Delete this Vault file?
         </h2>
-        <p id="delete-vault-description" className="mt-2 break-words text-sm text-slate-600">
+        <p id="delete-vault-description" className="mt-2 break-words text-sm text-teal-200/60">
           <span className="font-semibold text-slate-900">{fileName}</span> will be permanently
           removed from your Vault. This cannot be undone.
         </p>

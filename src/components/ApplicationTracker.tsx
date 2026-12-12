@@ -58,7 +58,7 @@ const STAGE_ORDER: Array<ProposalDraft["status"]> = [
 ];
 
 function statusBadgeClass(status: ProposalDraft["status"]) {
-  if (status === "awarded") return "bg-emerald-700";
+  if (status === "awarded") return "bg-teal-700";
   if (status === "submitted" || status === "under_review") return "bg-blue-600";
   if (status === "not_selected") return "bg-slate-600";
   return "bg-indigo-700";
@@ -395,10 +395,10 @@ export const ApplicationTracker = ({
   };
 
   return (
-    <div className="p-4 bg-slate-900 text-white rounded-lg border border-slate-800 font-sans shadow-lg">
+    <div className="p-4 bg-[#0b3d3a] text-white rounded-lg border border-teal-800 font-sans shadow-lg">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-teal-200/70">
             Deadlines and task checklists are saved to your application record, so they follow your
             account. Saved opportunities stay in this browser. Confirm dates in the funder&apos;s
             official notice; status changes and confirmations are recorded here.
@@ -408,7 +408,7 @@ export const ApplicationTracker = ({
           type="button"
           onClick={exportPipelineCsv}
           disabled={proposals.length === 0}
-          className="rounded border border-slate-600 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded border border-teal-700 px-3 py-1.5 text-xs font-semibold text-teal-100 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Export pipeline (.csv)
         </button>
@@ -419,8 +419,8 @@ export const ApplicationTracker = ({
             key={status}
             className={`rounded-full border px-2.5 py-1 text-[11px] ${
               count > 0
-                ? "border-slate-600 bg-slate-800 text-slate-100"
-                : "border-slate-800 bg-slate-950 text-slate-500"
+                ? "border-teal-700 bg-teal-950 text-teal-50"
+                : "border-teal-800 bg-[#062e2f] text-teal-200/60"
             }`}
           >
             {STATUS_LABELS[status]} <strong className="font-mono">{count}</strong>
@@ -432,7 +432,7 @@ export const ApplicationTracker = ({
         <DeadlineCalendar proposals={proposals} savedScope={savedScope} />
       </div>
       {proposals.length === 0 ? (
-        <p className="text-slate-400 text-sm">
+        <p className="text-teal-200/70 text-sm">
           No drafts or submissions yet. Choose a real opportunity to start a proposal.
         </p>
       ) : (
@@ -443,7 +443,7 @@ export const ApplicationTracker = ({
             return (
               <div
                 key={proposal.id}
-                className="p-3 bg-slate-800 hover:bg-slate-700 rounded flex justify-between items-center gap-3 transition"
+                className="p-3 bg-teal-950 hover:bg-teal-900 rounded flex justify-between items-center gap-3 transition"
               >
                 <button
                   type="button"
@@ -451,13 +451,13 @@ export const ApplicationTracker = ({
                   className="min-w-0 flex-1 text-left cursor-pointer"
                 >
                   <p className="font-semibold text-sm truncate">{proposal.grantTitle}</p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-teal-200/70">
                     {[proposal.funder, proposal.amount].filter(Boolean).join(" · ")}
                     {proposal.funder || proposal.amount ? " · " : ""}
                     Drafted: {new Date(proposal.createdAt).toLocaleDateString()}
                   </p>
                   {proposal.confirmation && (
-                    <p className="truncate font-mono text-[10px] text-emerald-400">
+                    <p className="truncate font-mono text-[10px] text-teal-300">
                       Confirmation: {proposal.confirmation}
                     </p>
                   )}
@@ -469,7 +469,7 @@ export const ApplicationTracker = ({
                     </p>
                   )}
                   {openTask && (
-                    <p className="truncate text-[10px] text-slate-400">Next: {openTask.label}</p>
+                    <p className="truncate text-[10px] text-teal-200/70">Next: {openTask.label}</p>
                   )}
                 </button>
                 <div className="flex items-center gap-2 shrink-0">
@@ -479,7 +479,7 @@ export const ApplicationTracker = ({
                       aria-label={`Read the full grant for ${proposal.grantTitle}`}
                       disabled={detailsBusyId === proposal.id}
                       onClick={() => void showGrantDetails(proposal)}
-                      className="px-2 py-1 text-xs rounded border border-slate-600 text-slate-200 hover:border-slate-400 disabled:opacity-50"
+                      className="px-2 py-1 text-xs rounded border border-teal-700 text-teal-100 hover:border-slate-400 disabled:opacity-50"
                     >
                       {detailsBusyId === proposal.id ? "Reading…" : "Read grant"}
                     </button>
@@ -512,47 +512,50 @@ export const ApplicationTracker = ({
           const proposal = proposals.find((item) => item.id === grantDetails.proposalId);
           if (!proposal) return null;
           return (
-            <section className="mt-4 rounded-lg border border-slate-700 bg-slate-950 p-4 space-y-3">
+            <section className="mt-4 rounded-lg border border-teal-800 bg-[#062e2f] p-4 space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="text-sm font-bold text-blue-400">{proposal.grantTitle}</h3>
                 <button
                   type="button"
                   onClick={() => setGrantDetails(null)}
-                  className="text-xs text-slate-400 hover:text-slate-200"
+                  className="text-xs text-teal-200/70 hover:text-teal-100"
                 >
                   Hide
                 </button>
               </div>
               {!grantDetails.text && grantDetails.criteria.length === 0 ? (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-teal-200/70">
                   AutoGrant has not read this notice yet. Open the proposal studio and choose “Read
                   the notice and show the rubric” so this button has the funder's own words to show.
                 </p>
               ) : (
                 <>
                   <div>
-                    <h4 className="text-xs font-semibold text-slate-200">
+                    <h4 className="text-xs font-semibold text-teal-100">
                       What you're judged on ({grantDetails.criteria.length})
                     </h4>
                     {grantDetails.criteria.length ? (
                       <ul className="mt-1 space-y-1">
                         {grantDetails.criteria.map((item, index) => (
-                          <li key={`${index}-${item.criterion}`} className="text-xs text-slate-300">
+                          <li
+                            key={`${index}-${item.criterion}`}
+                            className="text-xs text-teal-100/80"
+                          >
                             {item.criterion}
                             {item.weightPercent === undefined ? "" : ` — ${item.weightPercent}%`}
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className="mt-1 text-xs text-teal-200/70">
                         The saved read found no published list of criteria for this grant.
                       </p>
                     )}
                   </div>
                   {grantDetails.summary && (
                     <div>
-                      <h4 className="text-xs font-semibold text-slate-200">The funder's summary</h4>
-                      <p className="mt-1 whitespace-pre-wrap text-xs text-slate-400">
+                      <h4 className="text-xs font-semibold text-teal-100">The funder's summary</h4>
+                      <p className="mt-1 whitespace-pre-wrap text-xs text-teal-200/70">
                         {grantDetails.summary}
                       </p>
                     </div>
@@ -563,7 +566,7 @@ export const ApplicationTracker = ({
                         Read the full grant text ({grantDetails.text.length.toLocaleString()}{" "}
                         characters)
                       </summary>
-                      <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded border border-slate-800 bg-slate-900 p-3 text-[11px] leading-relaxed text-slate-300">
+                      <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded border border-teal-800 bg-[#0b3d3a] p-3 text-[11px] leading-relaxed text-teal-100/80">
                         {grantDetails.text}
                       </pre>
                     </details>
@@ -575,7 +578,7 @@ export const ApplicationTracker = ({
         })()}
 
       {selectedProposal && (
-        <div className="mt-6 p-4 bg-slate-950 border border-slate-700 rounded-lg space-y-4">
+        <div className="mt-6 p-4 bg-[#062e2f] border border-teal-800 rounded-lg space-y-4">
           <div className="flex justify-between items-center">
             <h3 className="font-bold text-base text-blue-400">{selectedProposal.grantTitle}</h3>
             <button
@@ -586,22 +589,22 @@ export const ApplicationTracker = ({
             </button>
           </div>
           {(selectedProposal.funder || selectedProposal.amount) && (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-teal-200/70">
               {[selectedProposal.funder, selectedProposal.amount].filter(Boolean).join(" · ")}
             </p>
           )}
           {selectedProposal.confirmation && (
-            <p className="text-xs text-emerald-400">
+            <p className="text-xs text-teal-300">
               Submission confirmation:{" "}
               <span className="font-mono">{selectedProposal.confirmation}</span>
             </p>
           )}
-          <section className="space-y-2 rounded border border-slate-800 p-3">
+          <section className="space-y-2 rounded border border-teal-800 p-3">
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs font-semibold">After you hear back</h4>
-              <span className="text-[10px] text-slate-500">Your account</span>
+              <span className="text-[10px] text-teal-200/60">Your account</span>
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-teal-200/70">
               Record the result, one debrief note and the date to resubmit. It stays with this
               application for the next cycle.
             </p>
@@ -615,12 +618,15 @@ export const ApplicationTracker = ({
                   updateSelectedPlan(
                     withOutcome(selectedPlan, {
                       ...(value
-                        ? { result: value as "won" | "lost" | "withdrawn", decidedOn: new Date().toISOString().slice(0, 10) }
+                        ? {
+                            result: value as "won" | "lost" | "withdrawn",
+                            decidedOn: new Date().toISOString().slice(0, 10),
+                          }
                         : {}),
                     }),
                   );
                 }}
-                className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
+                className="rounded border border-teal-800 bg-[#0b3d3a] px-2 py-1 text-xs text-teal-100"
               >
                 <option value="">No result yet</option>
                 <option value="won">Won</option>
@@ -639,7 +645,7 @@ export const ApplicationTracker = ({
                   updateSelectedPlan(withOutcome(selectedPlan, { note: event.target.value }))
                 }
                 placeholder="What the funder said, and what to change next time."
-                className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
+                className="w-full rounded border border-teal-800 bg-[#0b3d3a] px-2 py-1 text-xs text-teal-100"
               />
             </label>
             <label className="flex flex-wrap items-center gap-2 text-xs">
@@ -651,23 +657,24 @@ export const ApplicationTracker = ({
                 onChange={(event) =>
                   updateSelectedPlan(withOutcome(selectedPlan, { resubmitOn: event.target.value }))
                 }
-                className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
+                className="rounded border border-teal-800 bg-[#0b3d3a] px-2 py-1 text-xs text-teal-100"
               />
             </label>
             {selectedPlan.outcome?.resubmitOn && (
               <p className="text-[11px] text-amber-300/90">
-                Reminder: prepare the resubmission for {formatDeadline(selectedPlan.outcome.resubmitOn)}.
+                Reminder: prepare the resubmission for{" "}
+                {formatDeadline(selectedPlan.outcome.resubmitOn)}.
               </p>
             )}
           </section>
-          <p className="rounded border border-slate-800 bg-slate-900 p-2 text-xs text-slate-300">
-            <strong className="text-slate-100">Next step:</strong>{" "}
+          <p className="rounded border border-teal-800 bg-[#0b3d3a] p-2 text-xs text-teal-100/80">
+            <strong className="text-teal-50">Next step:</strong>{" "}
             {applicationNextStep(selectedProposal.status)}
           </p>
-          <section className="space-y-2 rounded border border-slate-800 p-3">
+          <section className="space-y-2 rounded border border-teal-800 p-3">
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs font-semibold">Deadline & tasks</h4>
-              <span className="text-[10px] text-slate-500">Your account</span>
+              <span className="text-[10px] text-teal-200/60">Your account</span>
             </div>
             <label className="flex flex-wrap items-center gap-2 text-xs">
               Deadline
@@ -678,7 +685,7 @@ export const ApplicationTracker = ({
                 onChange={(event) =>
                   updateSelectedPlan(withDeadline(selectedPlan, event.target.value))
                 }
-                className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
+                className="rounded border border-teal-800 bg-[#0b3d3a] px-2 py-1 text-xs text-teal-100"
               />
               {deadlineCountdown(selectedPlan.deadline ?? "") && (
                 <span className="text-[10px] text-amber-300/90">
@@ -698,7 +705,9 @@ export const ApplicationTracker = ({
                     />
                     <span
                       className={
-                        task.done ? "flex-1 text-slate-500 line-through" : "flex-1 text-slate-300"
+                        task.done
+                          ? "flex-1 text-teal-200/60 line-through"
+                          : "flex-1 text-teal-100/80"
                       }
                     >
                       {task.label}
@@ -707,7 +716,7 @@ export const ApplicationTracker = ({
                       type="button"
                       aria-label={`Remove ${task.label}`}
                       onClick={() => updateSelectedPlan(removeTask(selectedPlan, task.id))}
-                      className="text-[10px] text-slate-500 hover:text-red-300"
+                      className="text-[10px] text-teal-200/60 hover:text-red-300"
                     >
                       Remove
                     </button>
@@ -715,7 +724,7 @@ export const ApplicationTracker = ({
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-slate-500">No tasks yet.</p>
+              <p className="text-xs text-teal-200/60">No tasks yet.</p>
             )}
             <form
               className="flex gap-2"
@@ -730,12 +739,12 @@ export const ApplicationTracker = ({
                 onChange={(event) => setTaskDraft(event.target.value)}
                 placeholder="Add a task, e.g. request partner letter"
                 maxLength={200}
-                className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-200"
+                className="min-w-0 flex-1 rounded border border-teal-800 bg-[#0b3d3a] px-2 py-1.5 text-xs text-teal-100"
               />
               <button
                 type="submit"
                 disabled={!taskDraft.trim() || atTaskLimit}
-                className="rounded border border-slate-600 px-3 py-1.5 text-xs text-slate-200 disabled:opacity-40"
+                className="rounded border border-teal-700 px-3 py-1.5 text-xs text-teal-100 disabled:opacity-40"
               >
                 Add
               </button>
@@ -748,7 +757,7 @@ export const ApplicationTracker = ({
           </section>
           {draftEdit === null ? (
             <div className="space-y-1">
-              <pre className="text-sm whitespace-pre-wrap text-slate-300 font-sans max-h-60 overflow-y-auto p-2 bg-slate-900 rounded border border-slate-800">
+              <pre className="text-sm whitespace-pre-wrap text-teal-100/80 font-sans max-h-60 overflow-y-auto p-2 bg-[#0b3d3a] rounded border border-teal-800">
                 {selectedProposal.generatedContent}
               </pre>
               {onEditProposal && (
@@ -761,7 +770,7 @@ export const ApplicationTracker = ({
                       setDraftEdit(selectedProposal.generatedContent);
                       setStatusError("");
                     }}
-                    className="rounded border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-400"
+                    className="rounded border border-teal-700 px-3 py-1.5 text-xs text-teal-100 hover:border-slate-400"
                   >
                     Edit draft text
                   </button>
@@ -772,13 +781,13 @@ export const ApplicationTracker = ({
             <div className="space-y-2">
               {draftSections && draftSections.length > 1 ? (
                 <>
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs text-teal-100/80">
                     Edit one section at a time. Saving keeps the whole draft in order.
                   </p>
                   {draftSections.map((section, index) => (
                     <label
                       key={`${section.title}-${index}`}
-                      className="block space-y-1 text-xs text-slate-300"
+                      className="block space-y-1 text-xs text-teal-100/80"
                     >
                       <span>
                         Section {index + 1} of {draftSections.length} ·{" "}
@@ -799,13 +808,13 @@ export const ApplicationTracker = ({
                         }}
                         rows={6}
                         maxLength={200000}
-                        className="w-full rounded border border-slate-700 bg-slate-900 p-2 font-sans text-xs text-slate-200"
+                        className="w-full rounded border border-teal-800 bg-[#0b3d3a] p-2 font-sans text-xs text-teal-100"
                       />
                     </label>
                   ))}
                 </>
               ) : (
-                <label className="block space-y-1 text-xs text-slate-300">
+                <label className="block space-y-1 text-xs text-teal-100/80">
                   <span>
                     Edit this draft. The checklist reads the saved text again when you save.
                   </span>
@@ -815,7 +824,7 @@ export const ApplicationTracker = ({
                     onChange={(event) => setDraftEdit(event.target.value)}
                     rows={12}
                     maxLength={200000}
-                    className="w-full rounded border border-slate-700 bg-slate-900 p-2 font-sans text-xs text-slate-200"
+                    className="w-full rounded border border-teal-800 bg-[#0b3d3a] p-2 font-sans text-xs text-teal-100"
                   />
                 </label>
               )}
@@ -827,7 +836,7 @@ export const ApplicationTracker = ({
                     setDraftEdit(null);
                     setDraftSections(null);
                   }}
-                  className="rounded border border-slate-700 px-3 py-1.5 text-xs text-slate-300 disabled:opacity-50"
+                  className="rounded border border-teal-800 px-3 py-1.5 text-xs text-teal-100/80 disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -846,12 +855,12 @@ export const ApplicationTracker = ({
             </div>
           )}
           {selectedProposal.status === "draft" && (
-            <section className="space-y-1 rounded border border-slate-800 bg-slate-900 p-3">
+            <section className="space-y-1 rounded border border-teal-800 bg-[#0b3d3a] p-3">
               <h4 className="text-xs font-semibold">
                 Before AutoGrant marks this submission-ready
               </h4>
               {checklist.length === 0 ? (
-                <p className="text-xs text-emerald-300">
+                <p className="text-xs text-teal-200">
                   {criteriaKnown
                     ? "No bracketed placeholders, and every published criterion has a number in its section."
                     : "No bracketed placeholders. Read the grant once to check the funder's criteria too."}
@@ -865,14 +874,12 @@ export const ApplicationTracker = ({
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-xs text-emerald-300">
+                    <p className="text-xs text-teal-200">
                       No hard blockers left. The warnings below are cleared by your own notes.
                     </p>
                   )}
                   {blocking.length > 12 && (
-                    <p className="text-[10px] text-slate-400">
-                      And {blocking.length - 12} more.
-                    </p>
+                    <p className="text-[10px] text-teal-200/70">And {blocking.length - 12} more.</p>
                   )}
                   {warnings.length > 0 && (
                     <div className="mt-2 space-y-2 rounded border border-amber-900/60 bg-amber-950/20 p-2">
@@ -887,13 +894,13 @@ export const ApplicationTracker = ({
                             <p className="text-amber-200">{item.detail}</p>
                             {savedNote ? (
                               <div className="mt-1 flex flex-wrap items-center gap-2">
-                                <p className="flex-1 text-[11px] text-slate-300">
+                                <p className="flex-1 text-[11px] text-teal-100/80">
                                   Your note: {savedNote}
                                 </p>
                                 <button
                                   type="button"
                                   onClick={() => removeChecklistNote(noteKey)}
-                                  className="text-[10px] text-slate-400 hover:text-red-300"
+                                  className="text-[10px] text-teal-200/70 hover:text-red-300"
                                 >
                                   Remove note
                                 </button>
@@ -907,7 +914,7 @@ export const ApplicationTracker = ({
                                   value={noteText}
                                   onChange={(event) => setNoteText(event.target.value)}
                                   placeholder="Why you are submitting without this answer."
-                                  className="w-full rounded border border-slate-700 bg-slate-900 p-2 text-xs text-slate-200"
+                                  className="w-full rounded border border-teal-800 bg-[#0b3d3a] p-2 text-xs text-teal-100"
                                 />
                                 <div className="flex justify-end gap-2">
                                   <button
@@ -916,7 +923,7 @@ export const ApplicationTracker = ({
                                       setNoteTarget(null);
                                       setNoteText("");
                                     }}
-                                    className="rounded border border-slate-700 px-2 py-1 text-[10px] text-slate-300"
+                                    className="rounded border border-teal-800 px-2 py-1 text-[10px] text-teal-100/80"
                                   >
                                     Cancel
                                   </button>
@@ -948,7 +955,7 @@ export const ApplicationTracker = ({
                     </div>
                   )}
                   {!criteriaKnown && (
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-[10px] text-teal-200/70">
                       Read the grant once to check the funder's criteria as well.
                     </p>
                   )}
@@ -961,10 +968,10 @@ export const ApplicationTracker = ({
               {statusError}
             </p>
           )}
-          <div className="flex justify-between items-center pt-2 border-t border-slate-800">
+          <div className="flex justify-between items-center pt-2 border-t border-teal-800">
             <button
               onClick={() => handleExportMarkdown(selectedProposal)}
-              className="text-xs bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded border border-slate-700 font-medium transition"
+              className="text-xs bg-teal-950 hover:bg-teal-900 text-white px-3 py-1.5 rounded border border-teal-800 font-medium transition"
             >
               Export as Markdown (.md)
             </button>
@@ -995,7 +1002,7 @@ export const ApplicationTracker = ({
                   setExternalSubmissionConfirmed(false);
                   setConfirmation("");
                 }}
-                className="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded font-medium transition disabled:opacity-50"
+                className="text-xs bg-teal-600 hover:bg-teal-500 text-white px-3 py-1.5 rounded font-medium transition disabled:opacity-50"
               >
                 Confirm External Submission
               </button>
@@ -1003,7 +1010,7 @@ export const ApplicationTracker = ({
               <button
                 disabled={savingStatus}
                 onClick={() => void changeStatus(selectedProposal, "draft")}
-                className="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded font-medium transition disabled:opacity-50"
+                className="text-xs bg-teal-900 hover:bg-slate-600 text-white px-3 py-1.5 rounded font-medium transition disabled:opacity-50"
               >
                 Move to Draft
               </button>
@@ -1011,8 +1018,8 @@ export const ApplicationTracker = ({
           </div>
           {(selectedProposal.status === "submitted" ||
             selectedProposal.status === "under_review") && (
-            <section className="space-y-2 border-t border-slate-800 pt-3">
-              <p className="text-xs text-slate-300">
+            <section className="space-y-2 border-t border-teal-800 pt-3">
+              <p className="text-xs text-teal-100/80">
                 Update this record when you receive a decision or review notice. AutoGrant does not
                 verify funder decisions.
               </p>
@@ -1029,14 +1036,14 @@ export const ApplicationTracker = ({
                 <button
                   disabled={savingStatus}
                   onClick={() => void changeStatus(selectedProposal, "awarded")}
-                  className="rounded border border-emerald-700 px-3 py-1.5 text-xs text-emerald-200 disabled:opacity-50"
+                  className="rounded border border-teal-700 px-3 py-1.5 text-xs text-teal-100 disabled:opacity-50"
                 >
                   Record Award
                 </button>
                 <button
                   disabled={savingStatus}
                   onClick={() => void changeStatus(selectedProposal, "not_selected")}
-                  className="rounded border border-slate-600 px-3 py-1.5 text-xs text-slate-300 disabled:opacity-50"
+                  className="rounded border border-teal-700 px-3 py-1.5 text-xs text-teal-100/80 disabled:opacity-50"
                 >
                   Record Not Selected
                 </button>
@@ -1044,12 +1051,10 @@ export const ApplicationTracker = ({
             </section>
           )}
           {selectedProposal.status === "awarded" && (
-            <section className="space-y-3 border-t border-slate-800 pt-3">
+            <section className="space-y-3 border-t border-teal-800 pt-3">
               <div>
-                <h4 className="text-sm font-semibold text-emerald-300">
-                  Post-award follow-through
-                </h4>
-                <p className="mt-1 text-xs text-slate-300">
+                <h4 className="text-sm font-semibold text-teal-200">Post-award follow-through</h4>
+                <p className="mt-1 text-xs text-teal-100/80">
                   Review award conditions, schedule reporting dates, track outcomes, and keep the
                   funder informed about approved project changes.
                 </p>
@@ -1057,7 +1062,7 @@ export const ApplicationTracker = ({
               <button
                 type="button"
                 onClick={() => downloadPostAwardChecklist(selectedProposal)}
-                className="rounded border border-emerald-800 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-950"
+                className="rounded border border-teal-800 px-3 py-1.5 text-xs text-teal-100 hover:bg-teal-950"
               >
                 Download Post-award Checklist
               </button>
@@ -1114,7 +1119,7 @@ export const ApplicationTracker = ({
                 <button
                   disabled={savingStatus}
                   onClick={() => setConfirmReady(false)}
-                  className="text-xs px-3 py-1.5 rounded border border-slate-700"
+                  className="text-xs px-3 py-1.5 rounded border border-teal-800"
                 >
                   Cancel
                 </button>
@@ -1165,13 +1170,13 @@ export const ApplicationTracker = ({
                 onChange={(event) => setConfirmation(event.target.value)}
                 maxLength={160}
                 placeholder="Confirmation / receipt number (optional)"
-                className="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-xs"
+                className="w-full bg-[#062e2f] border border-teal-800 rounded px-3 py-2 text-xs"
               />
               <div className="flex justify-end gap-2">
                 <button
                   disabled={savingStatus}
                   onClick={() => setConfirmSubmission(false)}
-                  className="text-xs px-3 py-1.5 rounded border border-slate-700"
+                  className="text-xs px-3 py-1.5 rounded border border-teal-800"
                 >
                   Cancel
                 </button>
@@ -1183,7 +1188,7 @@ export const ApplicationTracker = ({
                       externalSubmissionConfirmed: true,
                     })
                   }
-                  className="text-xs px-3 py-1.5 rounded bg-emerald-600 font-semibold disabled:opacity-50"
+                  className="text-xs px-3 py-1.5 rounded bg-teal-600 font-semibold disabled:opacity-50"
                 >
                   {savingStatus ? "Saving…" : "Confirm Submission"}
                 </button>

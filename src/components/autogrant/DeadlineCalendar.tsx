@@ -14,11 +14,11 @@ function isoDate(year: number, month: number, day: number): string {
 }
 
 function urgencyClass(days: number | null): string {
-  if (days === null) return "text-slate-400";
+  if (days === null) return "text-teal-200/70";
   if (days < 0) return "text-red-300";
   if (days <= 7) return "text-amber-300";
   if (days <= 30) return "text-sky-300";
-  return "text-slate-400";
+  return "text-teal-200/70";
 }
 
 function downloadCalendar(items: readonly DeadlineItem[]) {
@@ -55,9 +55,9 @@ function CalendarItemRow({ item }: { item: DeadlineItem }) {
     ...(item.url ? { url: item.url } : {}),
   });
   return (
-    <li className="space-y-1 rounded border border-slate-800 bg-slate-950 p-2">
-      <p className="text-xs font-semibold text-slate-100">{item.title}</p>
-      <p className="text-[11px] text-slate-400">
+    <li className="space-y-1 rounded border border-teal-800 bg-[#062e2f] p-2">
+      <p className="text-xs font-semibold text-teal-50">{item.title}</p>
+      <p className="text-[11px] text-teal-200/70">
         {formatDeadline(item.date)} ·{" "}
         <span className={urgencyClass(days)}>{deadlineCountdown(item.date)}</span>
         {item.detail ? ` · ${item.detail}` : ""}
@@ -68,7 +68,7 @@ function CalendarItemRow({ item }: { item: DeadlineItem }) {
             href={item.url}
             target="_blank"
             rel="noreferrer"
-            className="text-emerald-300 underline underline-offset-2"
+            className="text-teal-200 underline underline-offset-2"
           >
             Official listing
           </a>
@@ -152,11 +152,11 @@ export function DeadlineCalendar({
   };
 
   return (
-    <section className="space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-4 text-slate-100">
+    <section className="space-y-4 rounded-lg border border-teal-800 bg-[#0b3d3a] p-4 text-teal-50">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-base font-bold">Deadline calendar</h3>
-          <p className="mt-1 max-w-2xl text-xs text-slate-400">
+          <p className="mt-1 max-w-2xl text-xs text-teal-200/70">
             Close dates you add to tracker applications and real close dates from opportunities you
             save from Matched Grants. The .ics file adds display reminders 7, 3 and 1 day before
             each date and imports into Google, Apple or Outlook Calendar; calendar apps that match
@@ -167,7 +167,7 @@ export function DeadlineCalendar({
           type="button"
           disabled={items.length === 0}
           onClick={() => downloadCalendar(items)}
-          className="rounded border border-emerald-700 bg-emerald-950/60 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded border border-teal-700 bg-teal-950/60 px-3 py-1.5 text-xs font-semibold text-teal-100 hover:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Download .ics calendar ({items.length})
         </button>
@@ -183,19 +183,19 @@ export function DeadlineCalendar({
         <span className="rounded-full border border-sky-800 bg-sky-950/40 px-2.5 py-1 text-sky-200">
           Next 30 days {outlook.next30}
         </span>
-        <span className="rounded-full border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-300">
+        <span className="rounded-full border border-teal-800 bg-[#062e2f] px-2.5 py-1 text-teal-100/80">
           Tracked {outlook.total}
         </span>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_290px]">
-        <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
+        <div className="rounded-lg border border-teal-800 bg-[#062e2f] p-3">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               aria-label="Previous month"
               onClick={() => moveMonth(-1)}
-              className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:border-slate-500"
+              className="rounded border border-teal-800 px-2 py-1 text-xs text-teal-100/80 hover:border-teal-600"
             >
               ←
             </button>
@@ -207,7 +207,7 @@ export function DeadlineCalendar({
                   setMonthCursor(new Date(today.getFullYear(), today.getMonth(), 1));
                   setSelectedDate(todayIso);
                 }}
-                className="rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-300 hover:border-slate-500"
+                className="rounded border border-teal-800 px-2 py-1 text-[11px] text-teal-100/80 hover:border-teal-600"
               >
                 Today
               </button>
@@ -215,13 +215,13 @@ export function DeadlineCalendar({
                 type="button"
                 aria-label="Next month"
                 onClick={() => moveMonth(1)}
-                className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:border-slate-500"
+                className="rounded border border-teal-800 px-2 py-1 text-xs text-teal-100/80 hover:border-teal-600"
               >
                 →
               </button>
             </div>
           </div>
-          <div className="mt-2 grid grid-cols-7 gap-1 text-center text-[10px] uppercase text-slate-500">
+          <div className="mt-2 grid grid-cols-7 gap-1 text-center text-[10px] uppercase text-teal-200/60">
             {WEEKDAYS.map((weekday) => (
               <span key={weekday}>{weekday}</span>
             ))}
@@ -241,10 +241,10 @@ export function DeadlineCalendar({
                   onClick={() => setSelectedDate(cell.date)}
                   className={`flex h-12 flex-col items-center justify-center rounded border text-[11px] transition ${
                     isSelected
-                      ? "border-emerald-500 bg-emerald-950/60 text-white"
+                      ? "border-teal-500 bg-teal-950/60 text-white"
                       : isToday
-                        ? "border-sky-600 bg-slate-900 text-white"
-                        : "border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-600"
+                        ? "border-sky-600 bg-[#0b3d3a] text-white"
+                        : "border-teal-800 bg-[#0b3d3a]/60 text-teal-100/80 hover:border-teal-700"
                   }`}
                 >
                   <span>{cell.day}</span>
@@ -260,14 +260,14 @@ export function DeadlineCalendar({
               );
             })}
           </div>
-          <p className="mt-2 text-[10px] text-slate-500">
+          <p className="mt-2 text-[10px] text-teal-200/60">
             Dots mark days with a deadline. Dates come from what you entered or saved; confirm every
             one on the funder&apos;s official notice.
           </p>
         </div>
 
-        <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950 p-3">
-          <p className="text-xs font-semibold text-slate-200">
+        <div className="space-y-2 rounded-lg border border-teal-800 bg-[#062e2f] p-3">
+          <p className="text-xs font-semibold text-teal-100">
             {selectedDate === todayIso ? "Today" : formatDeadline(selectedDate)} ·{" "}
             {selectedItems.length} deadline{selectedItems.length === 1 ? "" : "s"}
           </p>
@@ -278,19 +278,19 @@ export function DeadlineCalendar({
               ))}
             </ul>
           ) : (
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-teal-200/60">
               Nothing due this day. Pick a dotted day, or add a deadline to an application below.
             </p>
           )}
         </div>
       </div>
 
-      <div className="space-y-2 border-t border-slate-800 pt-3">
+      <div className="space-y-2 border-t border-teal-800 pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-teal-200/70">
             Saved opportunities ({saved.length})
           </h4>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-teal-200/60">
             Use Save on a Matched Grants card. This list stays in this browser.
           </p>
         </div>
@@ -301,7 +301,7 @@ export function DeadlineCalendar({
           </p>
         ) : null}
         {saved.length === 0 ? (
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-teal-200/60">
             Nothing saved yet. Saving a grant with a real close date adds that date to this calendar
             and keeps the program on one shortlist while you compare options.
           </p>
@@ -319,11 +319,11 @@ export function DeadlineCalendar({
               return (
                 <li
                   key={grant.id}
-                  className="flex flex-wrap items-start justify-between gap-2 rounded border border-slate-800 bg-slate-950 p-2"
+                  className="flex flex-wrap items-start justify-between gap-2 rounded border border-teal-800 bg-[#062e2f] p-2"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-slate-100">{grant.title}</p>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-xs font-semibold text-teal-50">{grant.title}</p>
+                    <p className="text-[11px] text-teal-200/70">
                       {[grant.funder, grant.amount].filter(Boolean).join(" · ") ||
                         "Saved opportunity"}
                       {grant.deadline
@@ -336,7 +336,7 @@ export function DeadlineCalendar({
                           href={grant.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-emerald-300 underline underline-offset-2"
+                          className="text-teal-200 underline underline-offset-2"
                         >
                           Official listing
                         </a>
@@ -357,7 +357,7 @@ export function DeadlineCalendar({
                     type="button"
                     aria-label={`Remove ${grant.title} from saved opportunities`}
                     onClick={() => removeSaved(grant.id)}
-                    className="rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-300 hover:border-red-700 hover:text-red-200"
+                    className="rounded border border-teal-800 px-2 py-1 text-[11px] text-teal-100/80 hover:border-red-700 hover:text-red-200"
                   >
                     Remove
                   </button>
@@ -367,7 +367,7 @@ export function DeadlineCalendar({
           </ul>
         )}
         {undatedCount > 0 ? (
-          <p className="text-[10px] text-slate-500">
+          <p className="text-[10px] text-teal-200/60">
             {undatedCount} saved opportunit{undatedCount === 1 ? "y has" : "ies have"} no machine
             date (rolling or “check current cycle”), so it stays in this list but not on the
             calendar.

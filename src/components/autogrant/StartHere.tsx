@@ -16,9 +16,7 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
       className="space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-5"
     >
       <div>
-        <p className="text-[11px] font-mono uppercase tracking-widest text-emerald-300">
-          Start here
-        </p>
+        <p className="text-[11px] font-mono uppercase tracking-widest text-teal-300">Start here</p>
         <h3 id="start-here-title" className="mt-1 text-lg font-bold">
           One profile, then everything follows
         </h3>

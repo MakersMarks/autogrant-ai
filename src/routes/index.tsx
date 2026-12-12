@@ -1399,13 +1399,13 @@ function IndexComponent() {
           aria-modal="true"
           aria-labelledby="autopilot-gate-title"
         >
-          <section className="w-full max-w-lg space-y-4 rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-xl">
+          <section className="w-full max-w-lg space-y-4 rounded-lg border border-teal-800 bg-[#0b3d3a] p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="autopilot-gate-title" className="text-lg font-bold">
                   Autopilot readiness
                 </h2>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-teal-200/70">
                   Autopilot needs {AUTOPILOT_REQUIREMENTS_SENTENCE}. Add the missing items here,
                   then turn it on.
                 </p>
@@ -1414,7 +1414,7 @@ function IndexComponent() {
                 type="button"
                 aria-label="Close Autopilot readiness"
                 onClick={() => setShowAutopilotGate(false)}
-                className="rounded border border-slate-700 px-2 py-1 text-sm"
+                className="rounded border border-teal-800 px-2 py-1 text-sm"
               >
                 Close
               </button>
@@ -1423,7 +1423,7 @@ function IndexComponent() {
               {Object.values(AUTOPILOT_REQUIREMENTS).map((item) => {
                 const missing = autopilotGate.missing.includes(item);
                 return (
-                  <li key={item} className={missing ? "text-amber-300" : "text-emerald-300"}>
+                  <li key={item} className={missing ? "text-amber-300" : "text-teal-200"}>
                     {missing ? "○" : "✓"} {item}
                     {missing ? " — needed" : " — ready"}
                   </li>
@@ -1431,8 +1431,8 @@ function IndexComponent() {
               })}
             </ul>
             {autopilotGate.missing.includes("Project Name") && (
-              <div className="space-y-2 border-t border-slate-800 pt-3">
-                <label htmlFor="gate-project-name" className="block text-xs text-slate-300">
+              <div className="space-y-2 border-t border-teal-800 pt-3">
+                <label htmlFor="gate-project-name" className="block text-xs text-teal-100/80">
                   Project Name
                 </label>
                 <div className="flex gap-2">
@@ -1440,7 +1440,7 @@ function IndexComponent() {
                     id="gate-project-name"
                     value={gateProjectName}
                     onChange={(event) => setGateProjectName(event.target.value)}
-                    className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    className="min-w-0 flex-1 rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                   />
                   <Button
                     onClick={() => void saveGateProjectName()}
@@ -1452,7 +1452,7 @@ function IndexComponent() {
               </div>
             )}
             {autopilotGate.missing.includes("Photo ID") && (
-              <label className="flex cursor-pointer items-center justify-center rounded border border-dashed border-slate-600 px-3 py-3 text-xs hover:border-emerald-500">
+              <label className="flex cursor-pointer items-center justify-center rounded border border-dashed border-teal-700 px-3 py-3 text-xs hover:border-teal-500">
                 Upload Photo ID
                 <input
                   type="file"
@@ -1472,7 +1472,7 @@ function IndexComponent() {
               </label>
             )}
             {autopilotGate.missing.includes("Vault document") && (
-              <label className="flex cursor-pointer items-center justify-center rounded border border-dashed border-slate-600 px-3 py-3 text-xs hover:border-emerald-500">
+              <label className="flex cursor-pointer items-center justify-center rounded border border-dashed border-teal-700 px-3 py-3 text-xs hover:border-teal-500">
                 Upload a Vault document
                 <input
                   type="file"
@@ -1486,7 +1486,7 @@ function IndexComponent() {
                 />
               </label>
             )}
-            <div className="flex justify-end gap-2 border-t border-slate-800 pt-3">
+            <div className="flex justify-end gap-2 border-t border-teal-800 pt-3">
               <Button variant="outline" onClick={() => setShowAutopilotGate(false)}>
                 Cancel
               </Button>
@@ -1500,7 +1500,7 @@ function IndexComponent() {
                 {autopilotGate.allowed ? "Enable Autopilot" : "Complete required items"}
               </Button>
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-teal-200/70">
               Autopilot does not submit applications to funder portals. Review every draft and
               submit it yourself.
             </p>
@@ -1613,7 +1613,7 @@ function IndexComponent() {
                 Applicant Workspace
               </span>
             </div>
-            <p className="mt-0.5 truncate text-xs text-slate-500">
+            <p className="mt-0.5 truncate text-xs text-teal-200/60">
               {businessStage === "pre_launch"
                 ? "Pre-Launch · prototype, seed, local innovation, and foundational setup"
                 : "Established · scale-up, equipment, matching, compliance, and capital allocation"}
@@ -1653,7 +1653,7 @@ function IndexComponent() {
                 setShowAuth(true);
               }
             }}
-            className="max-w-[16rem] truncate rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-800"
+            className="max-w-[16rem] truncate rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-teal-200/60 transition hover:border-teal-300 hover:text-teal-800"
           >
             {userSession ? `Sign out · ${userSession.user.email}` : "Sign in"}
           </button>
@@ -1668,7 +1668,7 @@ function IndexComponent() {
           aria-label="Funding summary"
         >
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
               Stage
             </p>
             <p className="mt-1 text-sm font-bold text-slate-900">
@@ -1676,19 +1676,19 @@ function IndexComponent() {
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
               Funding Goal
             </p>
             <p className="mt-1 text-sm font-bold text-slate-900">${fundingGoal.toLocaleString()}</p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
               Recorded awarded
             </p>
             <p className="mt-1 text-sm font-bold text-teal-700">${totalAwarded.toLocaleString()}</p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
               Remaining
             </p>
             <p className="mt-1 text-sm font-bold text-slate-900">
@@ -1696,7 +1696,7 @@ function IndexComponent() {
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
               Progress
             </p>
             <p className="mt-1 text-sm font-bold text-slate-900">{fundingProgress}%</p>
@@ -1723,7 +1723,7 @@ function IndexComponent() {
           {statusMessage && (
             <p
               role={/error|could not|failed/i.test(statusMessage) ? "alert" : "status"}
-              className={`text-xs p-3 rounded-lg border ${/error|could not|failed/i.test(statusMessage) ? "text-red-400 border-red-800" : "text-emerald-400 border-slate-800"}`}
+              className={`text-xs p-3 rounded-lg border ${/error|could not|failed/i.test(statusMessage) ? "text-red-400 border-red-800" : "text-teal-300 border-teal-800"}`}
             >
               {statusMessage}
             </p>
@@ -1739,7 +1739,7 @@ function IndexComponent() {
                   {viewLabel("Dashboard")}
                 </h2>
               </div>
-              <p className="text-xs text-slate-500">Your non-dilutive funding snapshot</p>
+              <p className="text-xs text-teal-200/60">Your non-dilutive funding snapshot</p>
             </div>
             {intakeComplete ? null : (
               <StartHere
@@ -1767,13 +1767,13 @@ function IndexComponent() {
               ) : null}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
                 <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
                     Active funding project
                   </p>
                   <p className="truncate text-sm font-bold text-slate-900">{activeProject}</p>
                 </div>
                 <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
                     {RECORDED_AWARDED_LABEL}
                   </p>
                   <p className="text-xl font-bold tracking-tight text-teal-700">
@@ -1781,7 +1781,7 @@ function IndexComponent() {
                   </p>
                 </div>
                 <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
                     Remaining needed
                   </p>
                   <p className="text-xl font-bold tracking-tight text-slate-900">
@@ -1789,7 +1789,7 @@ function IndexComponent() {
                   </p>
                 </div>
                 <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
                     Funding goal
                   </p>
                   {editingGoal ? (
@@ -1804,7 +1804,7 @@ function IndexComponent() {
                         autoFocus
                         aria-label="Funding goal"
                         inputMode="numeric"
-                        className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm font-mono text-white"
+                        className="w-full bg-[#062e2f] border border-teal-800 rounded px-2 py-1 text-sm font-mono text-white"
                         value={goalDraft}
                         onChange={(e) => setGoalDraft(e.target.value.replace(/\D/g, ""))}
                         onBlur={() => void saveGoal()}
@@ -1821,12 +1821,12 @@ function IndexComponent() {
                       className="text-xl font-bold tracking-tight text-slate-900 hover:underline decoration-dotted"
                     >
                       ${fundingGoal.toLocaleString()}{" "}
-                      <span className="text-[10px] text-slate-400 font-sans">edit</span>
+                      <span className="text-[10px] text-teal-200/70 font-sans">edit</span>
                     </button>
                   )}
                 </div>
                 <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
                     Goal progress ({fundingProgress}%)
                   </p>
                   <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
@@ -1836,7 +1836,7 @@ function IndexComponent() {
                     />
                   </div>
                 </div>
-                <p className="col-span-full text-[11px] leading-relaxed text-slate-500">
+                <p className="col-span-full text-[11px] leading-relaxed text-teal-200/60">
                   {RECORDED_AWARDED_NOTE}
                 </p>
               </div>
@@ -1853,7 +1853,7 @@ function IndexComponent() {
                       <h3 className="font-display text-base font-bold text-slate-900">
                         Business bank details (manual)
                       </h3>
-                      <p className="text-xs leading-relaxed text-slate-500">
+                      <p className="text-xs leading-relaxed text-teal-200/60">
                         {bankAccount.connected
                           ? `${bankAccount.institutionName} (${bankAccount.accountType} ••••${bankAccount.mask}) — details you entered for reference${bankAccount.lastSyncedAt ? `, saved ${new Date(bankAccount.lastSyncedAt).toLocaleString()}` : ""}. No bank connection is active.`
                           : "No bank details saved. Enter them in Settings or record a grant deposit below. AutoGrant does not connect to your bank."}
@@ -1863,13 +1863,13 @@ function IndexComponent() {
                       type="button"
                       disabled={syncingBank}
                       onClick={() => void syncBankDeposits()}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-xs font-bold disabled:opacity-50"
                     >
                       {syncingBank ? "Refreshing…" : "Refresh workspace"}
                     </button>
                   </div>
                   {bankDeposits.length > 0 && (
-                    <ul className="space-y-1 text-xs text-slate-300 border-t border-slate-800 pt-2">
+                    <ul className="space-y-1 text-xs text-teal-100/80 border-t border-teal-800 pt-2">
                       {bankDeposits.map((deposit) => (
                         <li key={deposit.id} className="flex justify-between gap-2">
                           <span>
@@ -1906,7 +1906,7 @@ function IndexComponent() {
                   <h3 className="font-display text-base font-bold text-slate-900">
                     Grant readiness
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-teal-200/60">
                     Profile and evidence currently in your workspace.
                   </p>
                 </div>
@@ -1928,8 +1928,8 @@ function IndexComponent() {
                 {intake &&
                   getIndustryDocumentRequirements(intake.industry, intake.entity_type).length >
                     0 && (
-                    <div className="border-t border-slate-800 pt-3 space-y-2 text-xs">
-                      <p className="text-slate-400">Industry evidence checklist</p>
+                    <div className="border-t border-teal-800 pt-3 space-y-2 text-xs">
+                      <p className="text-teal-200/70">Industry evidence checklist</p>
                       {getIndustryDocumentRequirements(intake.industry, intake.entity_type).map(
                         (requirement) => (
                           <ReadinessItem
@@ -1956,7 +1956,7 @@ function IndexComponent() {
           <section className={cockpitView === "Profile" ? "space-y-4" : "hidden"}>
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Profile")}</h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-teal-200/70">
                 Update your applicant details; these guide grant matching and AI drafts.
               </p>
             </div>
@@ -1994,20 +1994,20 @@ function IndexComponent() {
           <section className={cockpitView === "Grants" ? "space-y-4 min-w-0" : "hidden"}>
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Grants")}</h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-teal-200/70">
                 Live federal listings and curated state, local, corporate and foundation programs.
               </p>
             </div>
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <div className="bg-[#0b3d3a] border border-teal-800 rounded-xl p-4 space-y-3">
               <div>
                 <h2 className="text-base font-bold">Selected grant</h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-teal-200/70">
                   {selectedGrant
                     ? selectedGrant.title
                     : "Choose a grant below to start a proposal."}
                 </p>
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-teal-200/60">
                 AI drafting sends your saved profile and any Vault documents you attach to the
                 configured AI provider. Do not upload SSNs, bank account or routing numbers,
                 passwords, or confidential assay data you are not authorized to share.
@@ -2096,16 +2096,16 @@ function IndexComponent() {
           <section className={cockpitView === "Budget" ? "space-y-4" : "hidden"}>
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Budget")}</h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-teal-200/70">
                 Build and review an equipment or operational budget before attaching it to a
                 proposal.
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-teal-200/60">
                 This planner is separate from an application. Open Proposal studio for a specific
                 grant; build its budget before the executive summary.
               </p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+            <div className="rounded-xl border border-teal-800 bg-[#0b3d3a] p-4">
               <BudgetBuilder
                 savedBudgetDocs={vaultDocs.filter((doc) =>
                   /budget/i.test(`${doc.name} ${doc.slotKey ?? ""}`),
@@ -2116,11 +2116,11 @@ function IndexComponent() {
           </section>
 
           <section className={cockpitView === "Vault" ? "space-y-4" : "hidden"}>
-            <section className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <section className="bg-[#0b3d3a] border border-teal-800 rounded-xl p-4 space-y-3">
               <div className="flex justify-between items-center">
                 <div>
                   <h2 className="text-base font-bold">{viewLabel("Vault")}</h2>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-teal-200/70">
                     Upload and categorize supporting documents. Every file is read, checked for
                     business or grant relevance, and saved only after you confirm.
                   </p>
@@ -2129,23 +2129,23 @@ function IndexComponent() {
                   {vaultDocs.length} saved
                 </span>
               </div>
-              <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
+              <div className="rounded-lg border border-teal-800 bg-[#062e2f] p-3">
                 <p className="text-xs font-semibold">
                   {vaultReuse.readyRequired} of {vaultReuse.requiredTotal} required core documents
                   ready
                 </p>
-                <p className="mt-1 text-[11px] text-slate-400">
+                <p className="mt-1 text-[11px] text-teal-200/70">
                   {vaultReuse.missing.length > 0
                     ? `Still missing: ${vaultReuse.missing.join(", ")}. These documents feed matching and Vault-readiness scores; drafting also requires a project name, photo ID, and at least one document.`
                     : "Every required core document is in place. Drafts reuse these files — you do not re-upload them for each application."}
                 </p>
               </div>
-              <label className="block text-xs text-slate-400">
+              <label className="block text-xs text-teal-200/70">
                 Evidence category
                 <select
                   value={uploadCategory}
                   onChange={(e) => setUploadCategory(e.target.value as typeof uploadCategory)}
-                  className="mt-1 block w-full bg-slate-950 border border-slate-700 rounded px-2 py-2 text-xs text-white"
+                  className="mt-1 block w-full bg-[#062e2f] border border-teal-800 rounded px-2 py-2 text-xs text-white"
                 >
                   <option value="legal_tax">Legal / Tax</option>
                   <option value="license_permit">License / Permit</option>
@@ -2153,13 +2153,13 @@ function IndexComponent() {
                   <option value="financial">Financial</option>
                 </select>
               </label>
-              <label className="block text-xs text-slate-400">
+              <label className="block text-xs text-teal-200/70">
                 Document type
                 <select
                   aria-label="Vault document type"
                   value={uploadSlotKey}
                   onChange={(event) => setUploadSlotKey(event.target.value)}
-                  className="mt-1 block w-full bg-slate-950 border border-slate-700 rounded px-2 py-2 text-xs text-white"
+                  className="mt-1 block w-full bg-[#062e2f] border border-teal-800 rounded px-2 py-2 text-xs text-white"
                 >
                   <option value="">Auto-detect from file name</option>
                   {vaultSlotOptions.map((slot) => (
@@ -2168,11 +2168,11 @@ function IndexComponent() {
                     </option>
                   ))}
                 </select>
-                <span className="mt-1 block text-[10px] text-slate-500">
+                <span className="mt-1 block text-[10px] text-teal-200/60">
                   Choose a type to connect this upload to grant matching and Vault readiness.
                 </span>
               </label>
-              <label className="block text-xs text-slate-400">
+              <label className="block text-xs text-teal-200/70">
                 Upload file
                 <input
                   type="file"
@@ -2180,11 +2180,11 @@ function IndexComponent() {
                   aria-label="Upload evidence"
                   accept={VAULT_FILE_ACCEPT}
                   onChange={handleFileUpload}
-                  className="mt-1 block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white"
+                  className="mt-1 block w-full text-xs text-teal-100/80 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white"
                 />
               </label>
               {vaultDocs.length === 0 && (
-                <p className="text-xs text-slate-400">No evidence uploaded yet.</p>
+                <p className="text-xs text-teal-200/70">No evidence uploaded yet.</p>
               )}
               <div className="grid gap-2 sm:grid-cols-2">
                 {vaultDocs.map((doc) => {
@@ -2192,17 +2192,17 @@ function IndexComponent() {
                   return (
                     <div
                       key={doc.id}
-                      className="flex min-w-0 items-center gap-2 rounded border border-slate-800 bg-slate-950 p-2"
+                      className="flex min-w-0 items-center gap-2 rounded border border-teal-800 bg-[#062e2f] p-2"
                     >
                       <button
                         type="button"
-                        className="min-w-0 flex-1 text-left text-xs text-slate-200 hover:text-emerald-300"
+                        className="min-w-0 flex-1 text-left text-xs text-teal-100 hover:text-teal-200"
                         onClick={() => setViewing(doc)}
                       >
                         <span className="block truncate">{doc.name}</span>
                         {linkedTitles.length > 0 && (
                           <span
-                            className="block truncate text-[10px] text-slate-500"
+                            className="block truncate text-[10px] text-teal-200/60"
                             title={linkedTitles.join(" · ")}
                           >
                             Linked to {linkedTitles[0]}
@@ -2229,7 +2229,7 @@ function IndexComponent() {
           <section className={cockpitView === "Studio" ? "space-y-4" : "hidden"}>
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Studio")}</h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-teal-200/60">
                 Prepare, review, export, and hand off proposal materials.
               </p>
             </div>
@@ -2238,7 +2238,7 @@ function IndexComponent() {
                 <p className="text-sm font-semibold text-slate-900">
                   Continue {selectedGrant.title}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">{selectedGrant.funder}</p>
+                <p className="mt-1 text-xs text-teal-200/60">{selectedGrant.funder}</p>
                 <Button className="mt-4" onClick={() => setStudioOpen(true)}>
                   Open proposal studio
                 </Button>
@@ -2249,7 +2249,7 @@ function IndexComponent() {
                 <p className="text-sm font-semibold text-slate-800">
                   Choose a qualifying grant first
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-teal-200/60">
                   Starting a proposal opens its editor with the documents, budget and audit for that
                   grant. Track what you started under {viewLabel("Tracker")}.
                 </p>
@@ -2283,7 +2283,7 @@ function IndexComponent() {
           <section className={cockpitView === "Tracker" ? "space-y-4 min-w-0" : "hidden"}>
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Tracker")}</h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-teal-200/70">
                 Track drafts and record external submissions; AutoGrant does not submit to funder
                 portals.
               </p>
@@ -2370,7 +2370,7 @@ function IndexComponent() {
           <section className={cockpitView === "Settings" ? "space-y-4" : "hidden"}>
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Settings")}</h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-teal-200/70">
                 Save your display name and the email address to use for future notifications.
               </p>
             </div>
@@ -2381,7 +2381,7 @@ function IndexComponent() {
               onDisable={() => void disableAutopilot()}
             />
             <form
-              className="max-w-2xl space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-4"
+              className="max-w-2xl space-y-4 rounded-lg border border-teal-800 bg-[#0b3d3a] p-4"
               onSubmit={(event) => {
                 event.preventDefault();
                 void saveSettings();
@@ -2393,7 +2393,7 @@ function IndexComponent() {
                   value={settingsName}
                   onChange={(event) => setSettingsName(event.target.value)}
                   maxLength={120}
-                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                  className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                 />
               </label>
               <label className="block space-y-1 text-xs">
@@ -2404,7 +2404,7 @@ function IndexComponent() {
                   onChange={(event) => setSettingsPhone(event.target.value)}
                   maxLength={40}
                   placeholder="(555) 555-5555"
-                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                  className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                 />
               </label>
               <label className="block space-y-1 text-xs">
@@ -2413,14 +2413,14 @@ function IndexComponent() {
                   value={settingsProjectName}
                   onChange={(event) => setSettingsProjectName(event.target.value)}
                   maxLength={160}
-                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                  className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                 />
               </label>
-              <fieldset className="space-y-3 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                <legend className="px-1 text-xs font-semibold text-slate-200">
+              <fieldset className="space-y-3 rounded-lg border border-teal-800 bg-[#062e2f]/60 p-3">
+                <legend className="px-1 text-xs font-semibold text-teal-100">
                   Business location for grant matching
                 </legend>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-teal-200/70">
                   City and state drive state, county and municipal eligibility, local need in your
                   drafts, and the applicant cover page in the ZIP package. Street, county and ZIP
                   are optional; the county and ZIP sharpen county and local program matching.
@@ -2436,7 +2436,7 @@ function IndexComponent() {
                       onChange={(event) => setSettingsCity(event.target.value)}
                       maxLength={100}
                       placeholder="e.g. Davenport"
-                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                      className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                     />
                   </label>
                   <label className="block space-y-1 text-xs">
@@ -2452,7 +2452,7 @@ function IndexComponent() {
                         if (event.target.value !== settingsStateCode) setSettingsCounty("");
                         setSettingsStateCode(event.target.value);
                       }}
-                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                      className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                     >
                       <option value="">Select a state</option>
                       {US_STATE_OPTIONS.map(([code, name]) => (
@@ -2470,7 +2470,7 @@ function IndexComponent() {
                       onChange={(event) => setSettingsStreet(event.target.value)}
                       maxLength={160}
                       placeholder="e.g. 123 Main St, Suite 4"
-                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                      className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                     />
                   </label>
                   <label className="block space-y-1 text-xs">
@@ -2481,7 +2481,7 @@ function IndexComponent() {
                       onChange={(event) => setSettingsCounty(event.target.value)}
                       maxLength={100}
                       placeholder="e.g. Scott County"
-                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                      className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                     />
                   </label>
                   <label className="block space-y-1 text-xs">
@@ -2493,10 +2493,10 @@ function IndexComponent() {
                       maxLength={10}
                       inputMode="numeric"
                       placeholder="52801"
-                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                      className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                     />
                   </label>
-                  <p className="self-end text-[11px] text-slate-400">
+                  <p className="self-end text-[11px] text-teal-200/70">
                     Saved as one profile location:{" "}
                     {composeLocation({
                       street: settingsStreet,
@@ -2515,7 +2515,7 @@ function IndexComponent() {
                   min="0"
                   value={settingsFundingGoal.replace(/[^\d]/g, "")}
                   onChange={(event) => setSettingsFundingGoal(event.target.value)}
-                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                  className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                 />
               </label>
               <label className="block space-y-1 text-xs">
@@ -2525,11 +2525,11 @@ function IndexComponent() {
                   value={settingsEmail}
                   onChange={(event) => setSettingsEmail(event.target.value)}
                   maxLength={254}
-                  className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                  className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                 />
               </label>
-              <details className="border-t border-slate-800 pt-4">
-                <summary className="cursor-pointer text-xs font-bold text-slate-200">
+              <details className="border-t border-teal-800 pt-4">
+                <summary className="cursor-pointer text-xs font-bold text-teal-100">
                   Business bank details (optional — manual payout reference)
                 </summary>
                 <div className="mt-3 space-y-3">
@@ -2546,7 +2546,7 @@ function IndexComponent() {
                           }))
                         }
                         placeholder="e.g., Chase Business Checking"
-                        className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                        className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                       />
                     </label>
                     <label className="block space-y-1 text-xs">
@@ -2559,7 +2559,7 @@ function IndexComponent() {
                             accountType: event.target.value as "checking" | "savings",
                           }))
                         }
-                        className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                        className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                       >
                         <option value="checking">Business Checking</option>
                         <option value="savings">Business Savings</option>
@@ -2580,7 +2580,7 @@ function IndexComponent() {
                           }));
                         }}
                         placeholder="1234"
-                        className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono"
+                        className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm font-mono"
                       />
                     </label>
                     <label className="block space-y-1 text-xs">
@@ -2596,7 +2596,7 @@ function IndexComponent() {
                           }))
                         }
                         placeholder="0000"
-                        className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono"
+                        className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm font-mono"
                       />
                     </label>
                   </div>
@@ -2604,7 +2604,7 @@ function IndexComponent() {
                     <button
                       type="button"
                       onClick={() => void linkBusinessBankAccount(bankAccount)}
-                      className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold"
+                      className="px-3 py-1.5 rounded bg-teal-950 hover:bg-teal-900 border border-teal-700 text-xs font-semibold"
                     >
                       Save bank details
                     </button>
@@ -2618,7 +2618,7 @@ function IndexComponent() {
                           window.prompt("Enter grant / deposit source label:") ?? "Grant Deposit";
                         void recordBankDeposit({ amount, sourceLabel });
                       }}
-                      className="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold"
+                      className="px-3 py-1.5 rounded bg-teal-700 hover:bg-teal-600 text-xs font-semibold"
                     >
                       Record grant deposit
                     </button>
@@ -2642,12 +2642,12 @@ function IndexComponent() {
               {!userSession && <p className="text-xs text-amber-600">Sign in to save settings.</p>}
             </form>
 
-            <details className="max-w-2xl rounded-lg border border-slate-800 bg-slate-900">
+            <details className="max-w-2xl rounded-lg border border-teal-800 bg-[#0b3d3a]">
               <summary className="cursor-pointer p-4 text-sm font-bold">
                 Tech support access
               </summary>
               <section className="space-y-4 p-4 pt-0">
-                <p className="text-xs text-slate-400">{SUPPORT_ACCESS_SCOPE}</p>
+                <p className="text-xs text-teal-200/70">{SUPPORT_ACCESS_SCOPE}</p>
                 <form
                   className="space-y-3"
                   onSubmit={(event) => {
@@ -2664,10 +2664,10 @@ function IndexComponent() {
                       onChange={(event) => setSupportEmailDraft(event.target.value)}
                       maxLength={254}
                       placeholder="support@yourcompany.com"
-                      className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                      className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                     />
                   </label>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-teal-200/70">
                     They must use this exact email on their own AutoGrant account. If they do not
                     have one yet, ask them to create it before using this grant. Granting access
                     does not give them your password or let them see your Vault documents.
@@ -2685,18 +2685,18 @@ function IndexComponent() {
                         type="button"
                         disabled={supportSaving}
                         onClick={() => void saveSupportAccess("")}
-                        className="rounded border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                        className="rounded border border-teal-700 px-3 py-2 text-xs font-semibold text-teal-100 hover:bg-teal-950 disabled:opacity-50"
                       >
                         Revoke access
                       </button>
                     )}
                   </div>
                 </form>
-                <p className="rounded border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs text-slate-300">
+                <p className="rounded border border-teal-800 bg-[#062e2f]/60 px-3 py-2 text-xs text-teal-100/80">
                   {supportEmail ? (
                     <>
                       <span
-                        className={`font-semibold ${supportReady === false ? "text-amber-300" : "text-emerald-300"}`}
+                        className={`font-semibold ${supportReady === false ? "text-amber-300" : "text-teal-200"}`}
                       >
                         {supportReady === false
                           ? "Grant saved (support service unavailable)"
@@ -2719,7 +2719,7 @@ function IndexComponent() {
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {supportLastAccessAt ? (
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-teal-200/70">
                       Last support access: {new Date(supportLastAccessAt).toLocaleString()}
                       {supportLastAccessBy ? ` by ${supportLastAccessBy}` : ""}.
                     </p>
@@ -2729,7 +2729,7 @@ function IndexComponent() {
                   <button
                     type="button"
                     onClick={() => void reloadWorkspace()}
-                    className="rounded border border-slate-700 px-2 py-1 text-[10px] font-semibold text-slate-300 hover:bg-slate-800"
+                    className="rounded border border-teal-800 px-2 py-1 text-[10px] font-semibold text-teal-100/80 hover:bg-teal-950"
                   >
                     Refresh support requests
                   </button>
@@ -2758,7 +2758,7 @@ function IndexComponent() {
                         type="button"
                         disabled={settlingSupportRequest}
                         onClick={() => void settleSupportStatusRequest(false)}
-                        className="rounded border border-slate-600 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                        className="rounded border border-teal-700 px-3 py-1.5 text-xs font-semibold text-teal-100 hover:bg-teal-950 disabled:opacity-50"
                       >
                         Dismiss
                       </button>
@@ -2773,14 +2773,14 @@ function IndexComponent() {
                 {supportStatus && (
                   <p
                     role={supportStatus.kind === "error" ? "alert" : "status"}
-                    className={`rounded border px-3 py-2 text-xs ${supportStatus.kind === "error" ? "border-red-800 text-red-300" : "border-emerald-800 text-emerald-300"}`}
+                    className={`rounded border px-3 py-2 text-xs ${supportStatus.kind === "error" ? "border-red-800 text-red-300" : "border-teal-800 text-teal-200"}`}
                   >
                     {supportStatus.text}
                   </p>
                 )}
-                <div className="border-t border-slate-800 pt-4">
+                <div className="border-t border-teal-800 pt-4">
                   <h4 className="text-sm font-bold">Helping a client?</h4>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-teal-200/70">
                     Open the non-Vault parts of a client&apos;s account with their permission. You
                     will need the client&apos;s sign-in email and an active grant from them.
                   </p>
@@ -2796,7 +2796,7 @@ function IndexComponent() {
               </section>
             </details>
 
-            <details className="max-w-2xl rounded-lg border border-slate-800 bg-slate-900">
+            <details className="max-w-2xl rounded-lg border border-teal-800 bg-[#0b3d3a]">
               <summary className="cursor-pointer p-4 text-sm font-bold">Password</summary>
               <form
                 className="space-y-4 p-4 pt-0"
@@ -2805,7 +2805,7 @@ function IndexComponent() {
                   void savePassword();
                 }}
               >
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-teal-200/70">
                   Set a new password for {userSession?.user.email ?? "your account"}. You stay
                   signed in on this device.
                 </p>
@@ -2818,7 +2818,7 @@ function IndexComponent() {
                     autoComplete="new-password"
                     value={newPassword}
                     onChange={(event) => setNewPassword(event.target.value)}
-                    className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                   />
                 </label>
                 <label className="block space-y-1 text-xs">
@@ -2830,7 +2830,7 @@ function IndexComponent() {
                     autoComplete="new-password"
                     value={confirmNewPassword}
                     onChange={(event) => setConfirmNewPassword(event.target.value)}
-                    className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                    className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                   />
                 </label>
                 <Button type="submit" disabled={savingPassword || !userSession}>
@@ -2839,7 +2839,7 @@ function IndexComponent() {
                 {passwordStatus && (
                   <p
                     role={passwordStatus.kind === "error" ? "alert" : "status"}
-                    className={`rounded border px-3 py-2 text-xs ${passwordStatus.kind === "error" ? "border-red-800 text-red-400" : "border-emerald-800 text-emerald-400"}`}
+                    className={`rounded border px-3 py-2 text-xs ${passwordStatus.kind === "error" ? "border-red-800 text-red-400" : "border-teal-800 text-teal-300"}`}
                   >
                     {passwordStatus.text}
                   </p>
@@ -2958,8 +2958,8 @@ function IndexComponent() {
 function ReadinessItem({ label, ready }: { label: string; ready: boolean }) {
   return (
     <div className="flex items-center justify-between gap-2 text-xs">
-      <span className="text-slate-300">{label}</span>
-      <span className={ready ? "text-emerald-400" : "text-amber-400"}>{ready ? "✓" : "!"}</span>
+      <span className="text-teal-100/80">{label}</span>
+      <span className={ready ? "text-teal-300" : "text-amber-400"}>{ready ? "✓" : "!"}</span>
     </div>
   );
 }

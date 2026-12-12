@@ -171,7 +171,7 @@ export function DocumentViewer({
                       type="button"
                       onClick={() => void saveText()}
                       disabled={saving}
-                      className="rounded bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+                      className="rounded bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white"
                     >
                       {saving ? "Saving…" : "Save changes"}
                     </button>

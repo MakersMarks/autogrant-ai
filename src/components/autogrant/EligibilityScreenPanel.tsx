@@ -274,7 +274,7 @@ export function EligibilityScreenPanel({
           </div>
 
           {einFromVault && facts.hasEin === true && (
-            <p className="text-[11px] text-emerald-700">
+            <p className="text-[11px] text-teal-700">
               An EIN letter is in your Vault. EIN is set to yes; save your answers to keep it, or
               change it if this is wrong.
             </p>
@@ -294,7 +294,7 @@ export function EligibilityScreenPanel({
                   ? "border-red-300 bg-red-50 text-red-800"
                   : verdict.status === "unknown"
                     ? "border-amber-300 bg-amber-50 text-amber-900"
-                    : "border-emerald-300 bg-emerald-50 text-emerald-900"
+                    : "border-teal-200 bg-teal-50 text-teal-900"
               }`}
             >
               {verdict.status === "blocked" ? "Blocked: " : ""}
@@ -311,7 +311,7 @@ export function EligibilityScreenPanel({
             >
               {saving ? "Saving…" : "Save eligibility answers"}
             </button>
-            {message && <span className="text-xs text-emerald-700">{message}</span>}
+            {message && <span className="text-xs text-teal-700">{message}</span>}
             {error && <span className="text-xs text-red-700">{error}</span>}
           </div>
         </>

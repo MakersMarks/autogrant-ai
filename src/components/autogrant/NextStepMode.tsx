@@ -13,10 +13,10 @@ type NextStepModeProps = {
  */
 export function NextStepMode({ autopilot, signedIn, onEnable, onDisable }: NextStepModeProps) {
   return (
-    <section className="max-w-2xl space-y-3 rounded-lg border border-slate-800 bg-slate-900 p-4">
+    <section className="max-w-2xl space-y-3 rounded-lg border border-teal-800 bg-[#0b3d3a] p-4">
       <div>
         <h3 className="text-sm font-bold">Next-step mode</h3>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-teal-200/70">
           Manual is the default and leaves every next step to you. Turning Autopilot on needs{" "}
           {AUTOPILOT_REQUIREMENTS_SENTENCE}; it then highlights suggested next steps. It never
           submits an application, signs anything, or contacts a funder.
@@ -27,7 +27,7 @@ export function NextStepMode({ autopilot, signedIn, onEnable, onDisable }: NextS
           type="button"
           aria-pressed={!autopilot}
           onClick={onDisable}
-          className={`px-2.5 py-1.5 rounded text-xs font-bold ${!autopilot ? "bg-slate-700 text-white" : "text-slate-400"}`}
+          className={`px-2.5 py-1.5 rounded text-xs font-bold ${!autopilot ? "bg-teal-900 text-white" : "text-teal-200/70"}`}
         >
           Manual
         </button>
@@ -35,11 +35,11 @@ export function NextStepMode({ autopilot, signedIn, onEnable, onDisable }: NextS
           type="button"
           aria-pressed={autopilot}
           onClick={onEnable}
-          className={`px-2.5 py-1.5 rounded text-xs font-bold ${autopilot ? "bg-emerald-600 text-white" : "text-slate-400"}`}
+          className={`px-2.5 py-1.5 rounded text-xs font-bold ${autopilot ? "bg-teal-600 text-white" : "text-teal-200/70"}`}
         >
           Autopilot
         </button>
-        <span className="text-[11px] text-slate-400">
+        <span className="text-[11px] text-teal-200/70">
           {autopilot ? "Autopilot preference is on." : "Manual mode is on."}
         </span>
       </div>

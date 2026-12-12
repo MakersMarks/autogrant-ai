@@ -146,7 +146,7 @@ export function FunderIntelPanel({
                 href={intel.latest.pdfUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[10px] text-emerald-300 underline underline-offset-2"
+                className="text-[10px] text-teal-300 underline underline-offset-2"
               >
                 Open the {intel.latest.formType} ({intel.latest.year})
               </a>
@@ -155,7 +155,7 @@ export function FunderIntelPanel({
               href={intel.propublicaUrl}
               target="_blank"
               rel="noreferrer"
-              className="text-[10px] text-emerald-300 underline underline-offset-2"
+              className="text-[10px] text-teal-300 underline underline-offset-2"
             >
               All {intel.filingsCount} filings
             </a>

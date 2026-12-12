@@ -34,7 +34,7 @@ export function FunderResearchLinks({
               href={link.href}
               target="_blank"
               rel="noreferrer"
-              className="text-[11px] text-emerald-300 underline underline-offset-2"
+              className="text-[11px] text-teal-300 underline underline-offset-2"
             >
               {link.label}
             </a>

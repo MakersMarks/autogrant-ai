@@ -662,6 +662,13 @@ export function useSmartYesNoQuiz() {
     () => buildQuestionSequence(new Set(tags), new Set(documentKeys), answers),
     [answers, documentKeys, tags],
   );
+  // The shared questions are the progress bar. Deeper questions come after, so
+  // the bar fills on the first ten and then says "Extra".
+  const coreTotal = STARTER_QUESTIONS.length;
+  const coreAnswered = Math.max(
+    0,
+    coreTotal - questions.filter((question) => !question.parentTag).length,
+  );
 
   /** The profile tags are the saved record of the identity answers. */
   const persistTags = useCallback(async (nextTags: string[]) => {
@@ -801,6 +808,8 @@ export function useSmartYesNoQuiz() {
     /** The ids still to ask, so a caller can check one question is gone. */
     questionIds: questions.map((question) => question.id),
     answeredCount: history.length,
+    coreAnswered,
+    coreTotal,
     saving,
   };
 }

@@ -37,7 +37,7 @@ export function DeleteAccountPanel({ email }: { email?: string | undefined }) {
     <section className="max-w-2xl space-y-3 rounded-lg border border-red-200 bg-red-50/70 p-4 text-slate-900">
       <div>
         <h3 className="text-sm font-bold">Delete account</h3>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+        <p className="mt-1 text-xs leading-relaxed text-teal-200/60">
           Permanently deletes your sign-in{email ? ` (${email})` : ""}, business profile,
           application tracker, and every file in your Vault. This cannot be undone.
         </p>
@@ -52,7 +52,7 @@ export function DeleteAccountPanel({ email }: { email?: string | undefined }) {
 
       {open && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-4"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#062e2f]/80 p-4"
           role="presentation"
           onKeyDown={(event) => {
             if (event.key === "Escape") close();
@@ -70,7 +70,7 @@ export function DeleteAccountPanel({ email }: { email?: string | undefined }) {
             </h2>
             <p
               id="delete-account-description"
-              className="mt-2 text-sm leading-relaxed text-slate-600"
+              className="mt-2 text-sm leading-relaxed text-teal-200/60"
             >
               This removes your profile, tracker, Vault files, and sign-in account. Any award
               records and drafts are deleted too. This cannot be undone.

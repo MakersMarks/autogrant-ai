@@ -741,39 +741,39 @@ export function LiveGrantsFeed({
     trackLovableEvent("grant_saved_toggled", { saved: willSave });
   };
 
-  const field = "bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white";
+  const field = "bg-[#062e2f] border border-teal-800 rounded-lg px-2.5 py-1.5 text-xs text-white";
   const freshness = fetchedAt ? describeFetchTime(fetchedAt, freshnessNow) : null;
   const openScore = open ? scoreById.get(open.id) : undefined;
   const openProvenance = open ? provenance.get(open.id) : undefined;
   const openMatchEvidence = summarizeMatchEvidence(openScore?.qualificationProof);
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
+    <div className="bg-[#0b3d3a] border border-teal-800 rounded-xl p-5 shadow-lg space-y-4">
       <div className="space-y-1">
         <h2 className="text-lg font-bold text-white">Matched Grants</h2>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-teal-200/70">
           Matched for {profile?.projectName || "your business"}
           {userCity ? ` · ${userCity}` : ""}
           {userState ? `, ${userState}` : ""}
         </p>
         <a
           href="/discover-profile"
-          className="inline-flex text-xs font-semibold text-emerald-300 underline underline-offset-2"
+          className="inline-flex text-xs font-semibold text-teal-200 underline underline-offset-2"
         >
           Improve matches with the smart match quiz
         </a>
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-teal-200/70">
           Federal opportunities come from Grants.gov, and SBIR/STTR solicitations from SBIR.gov when
           your profile matches. Curated state, local, corporate and foundation programs are not live
           feeds and need confirming at the funder&apos;s page.
         </p>
-        <p className="text-[11px] text-emerald-300/90">
+        <p className="text-[11px] text-teal-200/90">
           Non-dilutive grants and prizes only. Loan, guarantee, equity, royalty, and offtake
           programs are excluded because they must be repaid or dilute ownership.
         </p>
       </div>
 
-      <div className="space-y-1 rounded-lg border border-emerald-700/60 bg-emerald-950/40 px-3 py-2">
-        <p className="text-[11px] font-semibold text-emerald-200">
+      <div className="space-y-1 rounded-lg border border-teal-700/60 bg-teal-950/40 px-3 py-2">
+        <p className="text-[11px] font-semibold text-teal-100">
           Free to apply. No fees. Nothing repaid. Leave a review if the site helped you.
         </p>
         <p className="text-[11px] text-amber-200">
@@ -790,8 +790,8 @@ export function LiveGrantsFeed({
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2">
-        <p className="text-[11px] text-slate-300">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-800 bg-[#062e2f] px-3 py-2">
+        <p className="text-[11px] text-teal-100/80">
           {saved.length > 0 ? (
             <>
               <strong>{saved.length}</strong> saved opportunit{saved.length === 1 ? "y" : "ies"} ·
@@ -812,8 +812,8 @@ export function LiveGrantsFeed({
             onClick={() => setSavedOnly((value) => !value)}
             className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
               savedOnly
-                ? "border-emerald-600 bg-emerald-600 text-white"
-                : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500"
+                ? "border-teal-600 bg-teal-600 text-white"
+                : "border-teal-800 bg-[#0b3d3a] text-teal-100/80 hover:border-teal-600"
             }`}
           >
             {savedOnly ? "Showing saved only" : "Show saved only"}
@@ -822,11 +822,11 @@ export function LiveGrantsFeed({
       </div>
 
       {(hidden.length > 0 || appliedById.size > 0) && (
-        <details className="rounded-lg border border-slate-800 bg-slate-950 p-3">
-          <summary className="cursor-pointer text-xs font-semibold text-slate-200">
+        <details className="rounded-lg border border-teal-800 bg-[#062e2f] p-3">
+          <summary className="cursor-pointer text-xs font-semibold text-teal-100">
             Hidden from matches ({suppressedIds.size})
           </summary>
-          <p className="mt-2 text-[11px] text-slate-400">
+          <p className="mt-2 text-[11px] text-teal-200/70">
             Hiding never creates or changes a tracker record. Manual hides can be restored here;
             applications from your tracker return on their own schedule, described below.
           </p>
@@ -835,12 +835,12 @@ export function LiveGrantsFeed({
               {(showAllHidden ? manualHidden : manualHidden.slice(0, 10)).map((entry) => (
                 <li
                   key={entry.id}
-                  className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300"
+                  className="flex flex-wrap items-center justify-between gap-2 text-xs text-teal-100/80"
                 >
                   <span className="min-w-0 flex-1 truncate" title={entry.title}>
                     {entry.title}
                   </span>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[10px] text-teal-200/60">
                     {entry.reason === "already_applied" ? "Applied elsewhere" : "Not a fit"} ·{" "}
                     {entry.at.slice(0, 10)}
                   </span>
@@ -848,7 +848,7 @@ export function LiveGrantsFeed({
                     type="button"
                     aria-label={`Restore ${entry.title}`}
                     onClick={() => restoreMatch(entry.id)}
-                    className="text-[11px] font-semibold text-emerald-300 underline underline-offset-2"
+                    className="text-[11px] font-semibold text-teal-200 underline underline-offset-2"
                   >
                     Restore
                   </button>
@@ -860,17 +860,17 @@ export function LiveGrantsFeed({
             <button
               type="button"
               onClick={() => setShowAllHidden((value) => !value)}
-              className="mt-2 text-[11px] font-semibold text-slate-300 underline underline-offset-2"
+              className="mt-2 text-[11px] font-semibold text-teal-100/80 underline underline-offset-2"
             >
               {showAllHidden ? "Show fewer" : `Show all ${manualHidden.length}`}
             </button>
           )}
           {appliedById.size > 0 && (
-            <div className="mt-3 border-t border-slate-800 pt-2">
-              <p className="text-[11px] font-semibold text-slate-300">
+            <div className="mt-3 border-t border-teal-800 pt-2">
+              <p className="text-[11px] font-semibold text-teal-100/80">
                 Already applied (from your tracker)
               </p>
-              <ul className="mt-1 space-y-1 text-xs text-slate-400">
+              <ul className="mt-1 space-y-1 text-xs text-teal-200/70">
                 {[...appliedById.values()].slice(0, 10).map((grant) => (
                   <li
                     key={grant.id}
@@ -878,18 +878,18 @@ export function LiveGrantsFeed({
                     title={grant.title}
                   >
                     <span className="truncate">{grant.title}</span>
-                    <span className="shrink-0 text-[10px] text-slate-500">
+                    <span className="shrink-0 text-[10px] text-teal-200/60">
                       {grant.at.slice(0, 10)}
                     </span>
                   </li>
                 ))}
               </ul>
               {appliedById.size > 10 && (
-                <p className="mt-1 text-[10px] text-slate-500">
+                <p className="mt-1 text-[10px] text-teal-200/60">
                   +{appliedById.size - 10} more in your tracker
                 </p>
               )}
-              <p className="mt-1 text-[10px] text-slate-500">
+              <p className="mt-1 text-[10px] text-teal-200/60">
                 Submitted, under-review and awarded applications stay hidden for 12 months. A
                 not-selected result returns so you can reapply. Changing a submitted
                 application&apos;s status in the tracker can bring it back sooner.
@@ -928,15 +928,15 @@ export function LiveGrantsFeed({
             type="button"
             aria-pressed={tierFilter === tier}
             onClick={() => setTierFilter(tier)}
-            className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${tierFilter === tier ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-700 bg-slate-950 text-slate-300"}`}
+            className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${tierFilter === tier ? "border-teal-600 bg-teal-600 text-white" : "border-teal-800 bg-[#062e2f] text-teal-100/80"}`}
           >
             {tier}
           </button>
         ))}
       </div>
 
-      <details className="rounded-lg border border-slate-800 bg-slate-950 p-3">
-        <summary className="cursor-pointer text-xs font-semibold text-slate-200">
+      <details className="rounded-lg border border-teal-800 bg-[#062e2f] p-3">
+        <summary className="cursor-pointer text-xs font-semibold text-teal-100">
           More Filters & Registration Check
         </summary>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -995,7 +995,7 @@ export function LiveGrantsFeed({
             onChange={(e) => setMaxAmt(e.target.value.replace(/\D/g, ""))}
           />
           {userState && (
-            <label className="flex items-center gap-2 text-xs text-slate-300">
+            <label className="flex items-center gap-2 text-xs text-teal-100/80">
               <input
                 type="checkbox"
                 checked={localOnly}
@@ -1013,20 +1013,20 @@ export function LiveGrantsFeed({
       </details>
 
       {!keyword.trim() && scout.length > 0 && (
-        <details className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2">
-          <summary className="cursor-pointer text-[11px] font-medium text-slate-400">
+        <details className="rounded-lg border border-teal-800 bg-[#062e2f] px-3 py-2">
+          <summary className="cursor-pointer text-[11px] font-medium text-teal-200/70">
             Search signals from your profile ({scout.length})
           </summary>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {scout.map((k) => (
               <span
                 key={k}
-                className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-300"
+                className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-[10px] text-teal-100/80"
               >
                 {k}
               </span>
             ))}
-            <p className="w-full text-[11px] text-slate-500">
+            <p className="w-full text-[11px] text-teal-200/60">
               Showing grants open to{" "}
               {mode === "nonprofit" ? "nonprofits" : "for-profit / small businesses"}.
             </p>
@@ -1052,7 +1052,7 @@ export function LiveGrantsFeed({
         </p>
       )}
       {statePortal && (
-        <p className="text-xs text-slate-300">
+        <p className="text-xs text-teal-100/80">
           Official {statePortal.stateName} business/economic development agency link (not a live
           grant listing):{" "}
           <a
@@ -1072,7 +1072,7 @@ export function LiveGrantsFeed({
             grant.grantTier === "Local" ||
             grant.poolTier === "state_territory",
         ) && (
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-teal-200/70">
             No currently actionable state or local grant listings match this profile for {userState}
             . Program directories below link to additional sources but are not confirmed open
             awards.
@@ -1101,7 +1101,7 @@ export function LiveGrantsFeed({
         </button>
       )}
       {loading ? (
-        <p className="text-xs text-slate-400">Loading live grant sources…</p>
+        <p className="text-xs text-teal-200/70">Loading live grant sources…</p>
       ) : (
         <div className="flex flex-col gap-3 max-h-[560px] overflow-y-auto pr-1">
           {!error &&
@@ -1110,25 +1110,25 @@ export function LiveGrantsFeed({
             closestMatches.length === 0 &&
             fittingDirectories.length === 0 &&
             excludedDirectories.length === 0 && (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-teal-200/70">
                 {manualHidden.length > 0
                   ? "Every current match is hidden. Restore one above to see it again."
                   : "All current matches are already in your tracker. Applied grants stay hidden for 12 months."}
               </p>
             )}
           {!error && savedOnly && allEligibleGrants.length === 0 && (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-teal-200/70">
               None of your saved opportunities match the current filters. Clear a filter, or choose
               “Showing saved only” above to see every match again.
             </p>
           )}
           {signedIn && fittingDirectories.length > 0 && (
-            <section className="order-last space-y-2 rounded-lg border border-slate-700 bg-slate-950 p-3">
+            <section className="order-last space-y-2 rounded-lg border border-teal-800 bg-[#062e2f] p-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-200">
+                <h3 className="text-sm font-bold text-teal-100">
                   Program directories ({fittingDirectories.length})
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-teal-200/70">
                   Named programs and funder directories, with the requirements listed in-app. Every
                   program here opens in the proposal studio, including closed ones, so you can
                   prepare now. The funder&apos;s page is for confirming the next cycle and
@@ -1147,7 +1147,7 @@ export function LiveGrantsFeed({
                         : "Check current cycle";
                   const statusTone =
                     grant.status === "archived"
-                      ? "border-slate-700 bg-slate-900 text-slate-400"
+                      ? "border-teal-800 bg-[#0b3d3a] text-teal-200/70"
                       : grant.status === "closed"
                         ? "border-red-800 bg-red-950 text-red-300"
                         : "border-amber-800 bg-amber-950 text-amber-300";
@@ -1158,19 +1158,19 @@ export function LiveGrantsFeed({
                   return (
                     <article
                       key={grant.id}
-                      className="space-y-1.5 rounded border border-slate-800 p-2"
+                      className="space-y-1.5 rounded border border-teal-800 p-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-slate-200">{grant.title}</p>
+                        <p className="text-xs font-semibold text-teal-100">{grant.title}</p>
                         <div className="flex flex-wrap gap-1.5 text-[10px]">
-                          <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300">
+                          <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80">
                             {grantAmountLabel(grant)}
                           </span>
                           <span className={`rounded border px-1.5 py-0.5 ${statusTone}`}>
                             {statusLabel}
                           </span>
                           {states.length > 0 && (
-                            <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300">
+                            <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80">
                               {states.length > 3
                                 ? `${states.slice(0, 3).join(", ")} +${states.length - 3}`
                                 : states.join(", ")}{" "}
@@ -1179,13 +1179,13 @@ export function LiveGrantsFeed({
                           )}
                         </div>
                       </div>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-teal-200/70">
                         {grant.funderName}
                         {grant.summaryText ? ` · ${grant.summaryText}` : ""}
                       </p>
                       {grant.prerequisites && grant.prerequisites.length > 0 && (
-                        <details className="text-[11px] text-slate-400">
-                          <summary className="cursor-pointer font-medium text-slate-300">
+                        <details className="text-[11px] text-teal-200/70">
+                          <summary className="cursor-pointer font-medium text-teal-100/80">
                             What this funder requires
                           </summary>
                           <ul className="mt-1 list-disc space-y-0.5 pl-4">
@@ -1193,9 +1193,9 @@ export function LiveGrantsFeed({
                               <li key={item}>{item}</li>
                             ))}
                           </ul>
-                          <p className="mt-1 text-slate-500">Deadline: {grant.deadline}</p>
+                          <p className="mt-1 text-teal-200/60">Deadline: {grant.deadline}</p>
                           {(grant.status === "closed" || grant.status === "archived") && (
-                            <p className="mt-1 text-slate-500">
+                            <p className="mt-1 text-teal-200/60">
                               Between cycles — draft now, then confirm the next deadline before
                               filing.
                             </p>
@@ -1214,7 +1214,7 @@ export function LiveGrantsFeed({
                                 grantId: grant.id,
                               })
                             }
-                            className="text-emerald-300 underline underline-offset-2"
+                            className="text-teal-200 underline underline-offset-2"
                           >
                             Official program page
                           </a>
@@ -1229,7 +1229,7 @@ export function LiveGrantsFeed({
                               });
                               onDraft(grant);
                             }}
-                            className="text-emerald-300 underline underline-offset-2"
+                            className="text-teal-200 underline underline-offset-2"
                           >
                             Prepare draft
                           </button>
@@ -1243,7 +1243,7 @@ export function LiveGrantsFeed({
                           target="_blank"
                           rel="noreferrer"
                           onClick={() => trackLovableEvent("grant_listing_report_opened")}
-                          className="text-slate-400 underline underline-offset-2"
+                          className="text-teal-200/70 underline underline-offset-2"
                         >
                           Report issue
                         </a>
@@ -1264,8 +1264,8 @@ export function LiveGrantsFeed({
                 </summary>
                 <ul className="mt-2 space-y-2">
                   {excludedDirectories.map(({ grant, reasons }) => (
-                    <li key={grant.id} className="rounded border border-slate-800 bg-slate-950 p-2">
-                      <p className="text-xs font-semibold text-slate-200">{grant.title}</p>
+                    <li key={grant.id} className="rounded border border-teal-800 bg-[#062e2f] p-2">
+                      <p className="text-xs font-semibold text-teal-100">{grant.title}</p>
                       {(reasons.length
                         ? reasons
                         : ["The program's stated eligibility does not match this profile."]
@@ -1276,7 +1276,7 @@ export function LiveGrantsFeed({
                             {reason}
                           </p>
                         ))}
-                      <p className="mt-1 text-[11px] text-slate-500">
+                      <p className="mt-1 text-[11px] text-teal-200/60">
                         Add the missing fact to the profile or Vault and it can appear as a match
                         again.
                       </p>
@@ -1295,7 +1295,7 @@ export function LiveGrantsFeed({
                   <h3 className="text-sm font-bold text-amber-300">
                     Eligibility checks — needs review
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-teal-200/70">
                     The reasons below explain why these programs are not currently shown as
                     eligible.
                   </p>
@@ -1323,11 +1323,11 @@ export function LiveGrantsFeed({
                   return (
                     <div
                       key={grant.id}
-                      className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-2"
+                      className="rounded-lg border border-teal-800 bg-[#062e2f] p-3 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-bold text-blue-300">{grant.title}</p>
-                        <span className="rounded border border-slate-700 px-2 py-1 text-[10px] text-slate-300">
+                        <span className="rounded border border-teal-800 px-2 py-1 text-[10px] text-teal-100/80">
                           {tier}
                         </span>
                         {closed && (
@@ -1366,7 +1366,7 @@ export function LiveGrantsFeed({
                           target="_blank"
                           rel="noreferrer"
                           onClick={() => trackLovableEvent("grant_listing_report_opened")}
-                          className="inline-flex h-8 items-center text-xs text-slate-400 underline underline-offset-2"
+                          className="inline-flex h-8 items-center text-xs text-teal-200/70 underline underline-offset-2"
                         >
                           Report issue
                         </a>
@@ -1432,7 +1432,7 @@ export function LiveGrantsFeed({
             return (
               <article
                 key={grant.id}
-                className="space-y-3 rounded-xl border border-slate-800 bg-slate-950 p-4 transition hover:border-slate-600"
+                className="space-y-3 rounded-xl border border-teal-800 bg-[#062e2f] p-4 transition hover:border-teal-700"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -1441,7 +1441,7 @@ export function LiveGrantsFeed({
                         {source}
                       </span>
                       {isDirectory && (
-                        <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-300">
+                        <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-[10px] text-teal-100/80">
                           Directory
                         </span>
                       )}
@@ -1451,23 +1451,23 @@ export function LiveGrantsFeed({
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-2 text-sm font-semibold leading-snug text-slate-100">
+                    <h3 className="mt-2 text-sm font-semibold leading-snug text-teal-50">
                       {grant.title}
                     </h3>
-                    <p className="mt-1 text-xs text-slate-400">
+                    <p className="mt-1 text-xs text-teal-200/70">
                       {isLiveGrant ? `${grant.agency} · ${grant.number}` : grant.funderName}
                     </p>
                   </div>
-                  <span className="shrink-0 whitespace-nowrap rounded-md bg-emerald-950/60 px-2 py-1 text-xs font-semibold text-emerald-300">
+                  <span className="shrink-0 whitespace-nowrap rounded-md bg-teal-950/60 px-2 py-1 text-xs font-semibold text-teal-200">
                     {awardLabel}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 text-[10px]">
-                  <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300">
+                  <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80">
                     Deadline · {closing}
                   </span>
                   {score && (
-                    <span className="rounded border border-emerald-800 bg-emerald-950 px-1.5 py-0.5 text-emerald-300">
+                    <span className="rounded border border-teal-800 bg-teal-950 px-1.5 py-0.5 text-teal-200">
                       Fit {score.fitScore}/{MAX_FIT_SCORE}
                     </span>
                   )}
@@ -1477,7 +1477,7 @@ export function LiveGrantsFeed({
                     </span>
                   )}
                   {score && (
-                    <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300">
+                    <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80">
                       {score.vaultReadiness.missing.length
                         ? `${score.vaultReadiness.missing.length} Vault item${score.vaultReadiness.missing.length === 1 ? "" : "s"} missing`
                         : "Vault ready"}
@@ -1486,7 +1486,7 @@ export function LiveGrantsFeed({
                   {recordSource && freshness && (
                     <span
                       title={`Fetched from ${recordSource} at ${freshness.timestamp}`}
-                      className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300"
+                      className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80"
                     >
                       {recordSource} · {freshness.label}
                     </span>
@@ -1508,21 +1508,21 @@ export function LiveGrantsFeed({
                     <p
                       className={
                         matchEvidence.evidence[0]
-                          ? "line-clamp-2 text-emerald-300/90"
+                          ? "line-clamp-2 text-teal-200/90"
                           : "line-clamp-2 text-amber-300/80"
                       }
                     >
                       <span className="font-semibold">
                         {matchEvidence.evidence[0] ? "Match evidence:" : "Verify before applying:"}
                       </span>{" "}
-                      <span className="text-slate-300">
+                      <span className="text-teal-100/80">
                         {matchEvidence.evidence[0] ?? matchEvidence.caveats[0]}
                       </span>
                     </p>
                     {matchEvidence.evidence[0] && matchEvidence.caveats[0] && (
                       <p className="line-clamp-2 text-amber-300/80">
                         <span className="font-semibold">Verify:</span>{" "}
-                        <span className="text-slate-300">{matchEvidence.caveats[0]}</span>
+                        <span className="text-teal-100/80">{matchEvidence.caveats[0]}</span>
                       </p>
                     )}
                     {score?.vaultReadiness.missing.length ? (
@@ -1585,8 +1585,8 @@ export function LiveGrantsFeed({
                     onClick={() => toggleSave(grant)}
                     className={`h-8 rounded-lg border px-2.5 text-xs ${
                       savedIds.has(grant.id)
-                        ? "border-emerald-700 bg-emerald-950 text-emerald-200"
-                        : "border-slate-700 text-slate-300 hover:border-slate-500"
+                        ? "border-teal-700 bg-teal-950 text-teal-100"
+                        : "border-teal-800 text-teal-100/80 hover:border-teal-600"
                     }`}
                   >
                     {savedIds.has(grant.id) ? "✓ Saved" : "Save"}
@@ -1596,7 +1596,7 @@ export function LiveGrantsFeed({
                     aria-label={`Hide ${grant.title} — applied elsewhere`}
                     title="Hide from matches. This does not create a tracker record."
                     onClick={() => hideMatch(grant, "already_applied")}
-                    className="h-8 px-2 text-xs text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline"
+                    className="h-8 px-2 text-xs text-teal-200/70 underline-offset-2 hover:text-teal-100 hover:underline"
                   >
                     Applied elsewhere
                   </button>
@@ -1604,20 +1604,20 @@ export function LiveGrantsFeed({
                     type="button"
                     aria-label={`Hide ${grant.title} — not a fit`}
                     onClick={() => hideMatch(grant, "not_a_fit")}
-                    className="h-8 px-2 text-xs text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline"
+                    className="h-8 px-2 text-xs text-teal-200/70 underline-offset-2 hover:text-teal-100 hover:underline"
                   >
                     Not a fit
                   </button>
                 </div>
-                <details className="border-t border-slate-800 pt-2">
-                  <summary className="cursor-pointer text-xs font-medium text-slate-400">
+                <details className="border-t border-teal-800 pt-2">
+                  <summary className="cursor-pointer text-xs font-medium text-teal-200/70">
                     Eligibility, competition & source details
                   </summary>
-                  <div className="mt-2 space-y-2 text-xs text-slate-400">
+                  <div className="mt-2 space-y-2 text-xs text-teal-200/70">
                     {!isLiveGrant && grant.summaryText && <p>{grant.summaryText}</p>}
                     {!isLiveGrant && grant.prerequisites && grant.prerequisites.length > 0 && (
                       <div>
-                        <strong className="text-slate-300">What they require:</strong>
+                        <strong className="text-teal-100/80">What they require:</strong>
                         <ul className="mt-1 list-disc space-y-0.5 pl-4">
                           {grant.prerequisites.slice(0, 6).map((item) => (
                             <li key={item}>{item}</li>
@@ -1626,24 +1626,24 @@ export function LiveGrantsFeed({
                       </div>
                     )}
                     <p>
-                      <strong className="text-slate-300">Eligible applicants:</strong>{" "}
+                      <strong className="text-teal-100/80">Eligible applicants:</strong>{" "}
                       {eligibilityText || "See official listing"}
                     </p>
                     <p>
-                      <strong className="text-slate-300">Source and freshness:</strong>{" "}
+                      <strong className="text-teal-100/80">Source and freshness:</strong>{" "}
                       {recordSource
                         ? liveProvenanceNote(recordSource, freshness?.timestamp)
                         : CURATED_PROVENANCE_NOTE}
                     </p>
                     {isLiveGrant && grant.matchedKeyword && (
                       <p>
-                        <strong className="text-slate-300">Matched search:</strong>{" "}
+                        <strong className="text-teal-100/80">Matched search:</strong>{" "}
                         {grant.matchedKeyword}
                       </p>
                     )}
                     {score && (
                       <p>
-                        <strong className="text-slate-300">Competition, not odds:</strong>{" "}
+                        <strong className="text-teal-100/80">Competition, not odds:</strong>{" "}
                         {score.whyLowCompetition.join(" ")}
                       </p>
                     )}
@@ -1672,7 +1672,7 @@ export function LiveGrantsFeed({
                           href={grant.publicWinnerHistoryUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-emerald-300 underline underline-offset-2"
+                          className="text-teal-200 underline underline-offset-2"
                         >
                           Past winners
                         </a>
@@ -1686,7 +1686,7 @@ export function LiveGrantsFeed({
                         target="_blank"
                         rel="noreferrer"
                         onClick={() => trackLovableEvent("grant_listing_report_opened")}
-                        className="text-slate-500 underline underline-offset-2"
+                        className="text-teal-200/60 underline underline-offset-2"
                       >
                         Report listing issue
                       </a>
@@ -1762,7 +1762,7 @@ export function LiveGrantsFeed({
                   </div>
                 </div>
                 {openScore && (
-                  <section className="rounded-lg border border-emerald-800 bg-emerald-950/30 p-3 text-xs space-y-2">
+                  <section className="rounded-lg border border-teal-800 bg-teal-950/30 p-3 text-xs space-y-2">
                     <p>
                       <strong>Grant Type:</strong> Federal
                     </p>
@@ -1812,10 +1812,10 @@ export function LiveGrantsFeed({
                 {fitErr && <p className="text-xs text-red-400">{fitErr}</p>}
                 {fit && (
                   <div
-                    className={`rounded-lg border p-3 text-xs space-y-1 ${fit.verdict === "GO" ? "border-emerald-600" : "border-amber-500"}`}
+                    className={`rounded-lg border p-3 text-xs space-y-1 ${fit.verdict === "GO" ? "border-teal-600" : "border-amber-500"}`}
                   >
                     <p
-                      className={`font-bold text-sm ${fit.verdict === "GO" ? "text-emerald-500" : "text-amber-500"}`}
+                      className={`font-bold text-sm ${fit.verdict === "GO" ? "text-teal-500" : "text-amber-500"}`}
                     >
                       {fit.verdict === "GO"
                         ? "GO — clear to pursue"
@@ -1923,9 +1923,9 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
   ] as const;
 
   return (
-    <details className="rounded border border-slate-800 bg-slate-900/70 p-2 text-[11px] text-slate-300">
+    <details className="rounded border border-teal-800 bg-[#0b3d3a]/70 p-2 text-[11px] text-teal-100/80">
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-semibold text-emerald-300">
+        <span className="font-semibold text-teal-200">
           Small-business fit {score.fitScore}/{MAX_FIT_SCORE}
         </span>
         <span>
@@ -1941,7 +1941,7 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
             : `${score.historicalAwardRatePct}%`}
         </span>
       </summary>
-      <div className="mt-2 space-y-2 border-t border-slate-800 pt-2">
+      <div className="mt-2 space-y-2 border-t border-teal-800 pt-2">
         <div className="grid gap-1 sm:grid-cols-2">
           {dimensions.map(([label, value, maximum]) => (
             <span key={label}>
@@ -1990,7 +1990,9 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
         )}
         {context.length > 0 && (
           <div className="space-y-1">
-            <p className="font-semibold">Eligibility, deadline and program facts (context, not odds)</p>
+            <p className="font-semibold">
+              Eligibility, deadline and program facts (context, not odds)
+            </p>
             <ul className="space-y-1">{context.map(componentRow)}</ul>
           </div>
         )}

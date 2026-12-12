@@ -59,7 +59,7 @@ export function SamRegistrationCheck() {
   };
 
   return (
-    <section className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-2">
+    <section className="rounded-lg border border-teal-800 bg-[#062e2f] p-3 space-y-2">
       <div>
         <h3 className="text-xs font-bold">SAM.gov registration status</h3>
       </div>
@@ -77,7 +77,7 @@ export function SamRegistrationCheck() {
           }
           placeholder="UEI (12 characters)"
           maxLength={12}
-          className="min-w-[170px] flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"
+          className="min-w-[170px] flex-1 rounded-lg border border-teal-800 bg-[#0b3d3a] px-3 py-2 text-xs text-white"
         />
         <input
           aria-label="SAM.gov CAGE code"
@@ -92,7 +92,7 @@ export function SamRegistrationCheck() {
           }
           placeholder="CAGE (5 characters)"
           maxLength={5}
-          className="min-w-[150px] flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"
+          className="min-w-[150px] flex-1 rounded-lg border border-teal-800 bg-[#0b3d3a] px-3 py-2 text-xs text-white"
         />
         <Button
           type="submit"
@@ -105,7 +105,7 @@ export function SamRegistrationCheck() {
       {message && (
         <p
           role={isError ? "alert" : "status"}
-          className={`text-xs ${isError ? "text-red-400" : "text-slate-300"}`}
+          className={`text-xs ${isError ? "text-red-400" : "text-teal-100/80"}`}
         >
           {message}
         </p>

@@ -405,3 +405,64 @@
 .operator-workspace select.border-slate-800 {
   border-color: oklch(0.65 0.01 255.508);
 }
+
+/*
+ * Landing palette on the light workspace.
+ *
+ * The dark panels now carry the landing colours (#062e2f, #0b3d3a, teal
+ * accents) instead of slate and emerald. The workspace still paints a light
+ * surface, so the same remap runs again for the new class names. Attribute
+ * selectors are used because they also reach the /60 and /80 forms that the
+ * exact-class rules never matched.
+ */
+.operator-workspace [class*="bg-[#062e2f]"],
+.operator-workspace [class*="bg-[#0b3d3a]"] {
+  background-color: oklch(1 0 0);
+}
+
+/* A see-through inset stays a tint; only an opaque panel becomes white. */
+.operator-workspace [class*="bg-[#062e2f]/"],
+.operator-workspace [class*="bg-[#0b3d3a]/"] {
+  background-color: oklch(0.97 0.004 255.508);
+}
+
+.operator-workspace [class*="bg-teal-950"] {
+  background-color: oklch(0.96 0.03 160);
+}
+
+.operator-workspace [class*="bg-teal-900"] {
+  background-color: oklch(0.93 0.03 160);
+}
+
+.operator-workspace [class*="text-teal-50"],
+.operator-workspace [class*="text-teal-100"],
+.operator-workspace [class*="text-teal-200"] {
+  color: oklch(0.208 0.042 265.755);
+}
+
+.operator-workspace [class*="text-teal-300"],
+.operator-workspace [class*="text-teal-400"] {
+  color: oklch(0.45 0.13 160);
+}
+
+.operator-workspace [class*="border-teal-600"],
+.operator-workspace [class*="border-teal-700"],
+.operator-workspace [class*="border-teal-800"] {
+  border-color: oklch(0.82 0.01 255.508);
+}
+
+/* Solid accent buttons: dark enough for white labels. */
+.operator-workspace .bg-teal-500,
+.operator-workspace .bg-teal-600,
+.operator-workspace .bg-teal-700,
+.operator-workspace .hover\:bg-teal-500:hover,
+.operator-workspace .hover\:bg-teal-600:hover {
+  background-color: oklch(0.45 0.13 160);
+  color: oklch(0.985 0.003 247.858);
+}
+
+.operator-workspace input[class*="border-teal-"],
+.operator-workspace textarea[class*="border-teal-"],
+.operator-workspace select[class*="border-teal-"] {
+  border-color: oklch(0.65 0.01 255.508);
+}
