@@ -2060,19 +2060,6 @@ function IndexComponent() {
                 passwords, or confidential assay data you are not authorized to share.
               </p>
             </div>
-            {intake && (
-              <NonDilutiveFundingPanel
-                profile={{
-                  industry: intake.industry ?? "",
-                  fundingGoal: intake.funding_goal,
-                  location: intake.location,
-                  entityType: intake.entity_type,
-                  lifecycleStage: intake.lifecycle_stage,
-                  fundingPurpose: intake.funding_purpose,
-                  projectName: intake.project_name,
-                }}
-              />
-            )}
             <LiveGrantsFeed
               key={intake?.sector_code ?? "none"}
               profile={
@@ -2138,6 +2125,19 @@ function IndexComponent() {
                 }
               }}
             />
+            {intake && (
+              <NonDilutiveFundingPanel
+                profile={{
+                  industry: intake.industry ?? "",
+                  fundingGoal: intake.funding_goal,
+                  location: intake.location,
+                  entityType: intake.entity_type,
+                  lifecycleStage: intake.lifecycle_stage,
+                  fundingPurpose: intake.funding_purpose,
+                  projectName: intake.project_name,
+                }}
+              />
+            )}
           </section>
 
           <section className={cockpitView === "Budget" ? "space-y-4" : "hidden"}>

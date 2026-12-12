@@ -35,6 +35,7 @@ describe("startOAuthSignIn", () => {
 
     expect(broker).toHaveBeenCalledWith("google", {
       redirect_uri: "https://id-preview--abc.lovableproject.com",
+      extraParams: { prompt: "select_account" },
     });
     expect(getProviderAvailability).not.toHaveBeenCalled();
     expect(signInWithSupabaseOAuth).not.toHaveBeenCalled();

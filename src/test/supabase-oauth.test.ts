@@ -21,7 +21,10 @@ describe("Supabase-native OAuth", () => {
     expect(error).toBeNull();
     expect(signInWithOAuth).toHaveBeenCalledWith({
       provider: "google",
-      options: { redirectTo: "http://127.0.0.1:8787" },
+      options: {
+        redirectTo: "http://127.0.0.1:8787",
+        queryParams: { prompt: "select_account" },
+      },
     });
   });
 

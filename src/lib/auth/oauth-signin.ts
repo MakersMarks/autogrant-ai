@@ -21,7 +21,11 @@ export async function startOAuthSignIn(
   // activation and does not block the sign-in popup.
   if (isLovablePreviewHost(hostname)) {
     try {
-      const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: redirectTo });
+      const result = await lovable.auth.signInWithOAuth(provider, {
+        redirect_uri: redirectTo,
+        // Show the account chooser instead of signing in the last account again.
+        extraParams: provider === "google" ? { prompt: "select_account" } : {},
+      });
       return result.error ? "error" : "redirected";
     } catch {
       return "error";

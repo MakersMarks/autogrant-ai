@@ -57,6 +57,36 @@ async function adminClient(): Promise<LooseClient> {
   return supabaseAdmin as unknown as LooseClient;
 }
 
+/** The email on a verified account, or an empty string when it cannot be read. */
+async function accountEmail(admin: LooseClient, userId: string): Promise<string> {
+  try {
+    const { data } = await admin.auth.admin.getUserById(userId);
+    return String(data?.user?.email ?? "").trim().toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The owner's own account id, read from the profile row that names the owner
+ * email. The owner's own visits and drafts never enter the numbers, so every
+ * report filters them out. A missing id only means nothing can be filtered.
+ */
+async function ownerUserId(admin: LooseClient): Promise<string | null> {
+  try {
+    const { data } = await admin
+      .from("profiles")
+      .select("id")
+      .ilike("email", ownerEmail())
+      .limit(1)
+      .maybeSingle();
+    const id = data?.["id"] ? String(data["id"]) : "";
+    return id || null;
+  } catch {
+    return null;
+  }
+}
+
 function rowToEvent(row: Record<string, unknown>): AnalyticsEvent | null {
   const clean = sanitizeEvent({
     sessionId: row["session_id"],
@@ -107,6 +137,11 @@ export const recordAnalytics = createServerFn({ method: "POST" })
         const admin = await adminClient();
         const { data: found } = await admin.auth.getUser(token);
         userId = found?.user?.id ?? null;
+        // The owner's own use of the product is not traffic and not a funnel
+        // step, so the event is dropped at the door instead of stored.
+        if (userId && isAnalyticsOwner(await accountEmail(admin, userId), ownerEmail())) {
+          return { recorded: 0, reason: "" };
+        }
       }
     } catch {
       // No verified caller: the event is kept anonymously.
@@ -207,6 +242,9 @@ export const loadAnalytics = createServerFn({ method: "POST" })
       };
     }
 
+    // Rows the owner's own account left behind in earlier windows stay in the
+    // table, so the report drops them here instead of counting them.
+    const excludedUserId = await ownerUserId(admin);
     const since = new Date(Date.now() - data.days * 86_400_000).toISOString();
     try {
       const rows: Array<Record<string, unknown>> = [];
@@ -252,10 +290,11 @@ export const loadAnalytics = createServerFn({ method: "POST" })
       }
       const events = rows
         .map(rowToEvent)
-        .filter((event): event is AnalyticsEvent => event !== null);
+        .filter((event): event is AnalyticsEvent => event !== null)
+        .filter((event) => !excludedUserId || event.userId !== excludedUserId);
       const [founders, applications, inbox] = await Promise.all([
-        readFounders(admin, since),
-        readApplications(admin),
+        readFounders(admin, since, excludedUserId),
+        readApplications(admin, excludedUserId),
         readOwnerInbox(context.userId),
       ]);
       return {
@@ -292,7 +331,11 @@ export const loadAnalytics = createServerFn({ method: "POST" })
  * Founder profiles, read on the server with the service role. A failed read
  * returns null so the page says "not available", never a zero that looks real.
  */
-async function readFounders(admin: LooseClient, since: string): Promise<FounderSummary | null> {
+async function readFounders(
+  admin: LooseClient,
+  since: string,
+  excludedUserId: string | null,
+): Promise<FounderSummary | null> {
   try {
     const rows: FounderRow[] = [];
     for (let offset = 0; offset <= 5_000; offset += 1_000) {
@@ -304,7 +347,7 @@ async function readFounders(admin: LooseClient, since: string): Promise<FounderS
       if (error) return null;
       for (const row of page ?? []) {
         const id = String(row?.["id"] ?? "");
-        if (!id) continue;
+        if (!id || id === excludedUserId) continue;
         rows.push({
           id,
           entityType: row?.["entity_type"] ? String(row["entity_type"]) : null,
@@ -325,7 +368,10 @@ async function readFounders(admin: LooseClient, since: string): Promise<FounderS
   }
 }
 
-async function readApplications(admin: LooseClient): Promise<ApplicationSummary | null> {
+async function readApplications(
+  admin: LooseClient,
+  excludedUserId: string | null,
+): Promise<ApplicationSummary | null> {
   try {
     const rows: Array<{ userId: string | null; status: string | null; narrativeLength: number; createdAt: string | null }> = [];
     for (let offset = 0; offset <= 5_000; offset += 1_000) {
@@ -336,8 +382,10 @@ async function readApplications(admin: LooseClient): Promise<ApplicationSummary 
         .range(offset, offset + 999);
       if (error) return null;
       for (const row of page ?? []) {
+        const owner = row?.["user_id"] ? String(row["user_id"]) : null;
+        if (owner && owner === excludedUserId) continue;
         rows.push({
-          userId: row?.["user_id"] ? String(row["user_id"]) : null,
+          userId: owner,
           status: row?.["status"] ? String(row["status"]) : null,
           narrativeLength: String(row?.["narrative"] ?? "").length,
           createdAt: row?.["created_at"] ? String(row["created_at"]) : null,

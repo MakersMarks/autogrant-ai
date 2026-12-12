@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const OWNER_ID = "owner-account";
 const state = vi.hoisted(() => ({
   request: new Request("https://example.com"),
   insert: vi.fn(), update: vi.fn(), getUser: vi.fn(), from: vi.fn(),
-  page: vi.fn(), callerFrom: vi.fn(),
+  page: vi.fn(), callerFrom: vi.fn(), getUserById: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -24,7 +25,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from: state.from,
-    auth: { getUser: state.getUser, admin: { getUserById: vi.fn() } },
+    auth: { getUser: state.getUser, admin: { getUserById: state.getUserById } },
   },
 }));
 import { recordAnalytics, loadAnalytics, ownerAccess } from "@/lib/analytics/analytics.functions";
@@ -44,9 +45,12 @@ beforeEach(() => {
   state.request = new Request("https://example.com");
   state.insert.mockResolvedValue({ error: null });
   state.getUser.mockResolvedValue({ data: { user: { id: "verified-user" } } });
+  state.getUserById.mockResolvedValue({ data: { user: { email: "other@example.com" } } });
   const chain: any = {
     insert: state.insert, update: state.update,
     select: () => chain, gte: () => chain, order: () => chain,
+    ilike: () => chain, limit: () => chain,
+    maybeSingle: async () => ({ data: { id: OWNER_ID }, error: null }),
     range: state.page,
     eq: async () => ({ count: 3, error: null }),
   };
@@ -75,6 +79,26 @@ describe("private analytics", () => {
     await call(recordAnalytics, { events: [{ ...input, userId: "someone-else" }], sessionId: input.sessionId });
     expect(state.insert.mock.calls[0]?.[0]?.[0]?.user_id).toBe("verified-user");
     expect(state.update).not.toHaveBeenCalled();
+  });
+  it("drops the owner's own events instead of storing them", async () => {
+    state.request = new Request("https://example.com", { headers: { authorization: "Bearer test" } });
+    state.getUserById.mockResolvedValue({ data: { user: { email: "magoneesupport@gmail.com" } } });
+    const result = await call(recordAnalytics, { events: [input] });
+    expect(result).toEqual({ recorded: 0, reason: "" });
+    expect(state.insert).not.toHaveBeenCalled();
+  });
+  it("leaves the owner's stored rows out of the report", async () => {
+    const row = (id: string, userId: string) => ({
+      id, user_id: userId, session_id: `session-${id}`, event_type: "pageview",
+      event_name: "page_view", path: "/", created_at: new Date().toISOString(),
+    });
+    state.page.mockResolvedValue({
+      data: [row("a", OWNER_ID), row("b", "someone-else")],
+      error: null,
+    });
+    const result = await call(loadAnalytics, { days: 30 }, context("magoneesupport@gmail.com"));
+    expect(result.ok).toBe(true);
+    expect(result.events.map((event: { id: string }) => event.id)).toEqual(["b"]);
   });
   it("keeps unsigned traffic anonymous", async () => {
     await call(recordAnalytics, { events: [{ ...input, userId: "someone-else" }] });
