@@ -61,7 +61,8 @@ import { loadQuizBusiness, saveQuizBusiness } from "@/lib/quiz/business-choice";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
 
-type Answer = "yes" | "no" | "skip";
+/** A yes/no answer, a chosen option value, or every value of a multi-choice. */
+type Answer = string | string[];
 type SiteGrantRow = {
   id: string;
   title?: string | null;
@@ -305,19 +306,23 @@ function isSatisfied(
   );
 }
 
+/** A sitting ends with at most this many deeper questions. */
+export const MAX_FOLLOW_UPS = 6;
+/** How many deeper questions one matched path may add. */
+const FOLLOW_UPS_PER_PATH = 2;
+
 /**
  * The questions still to ask, in order.
  *
- * Three rules:
- * 1. A question that was already answered is never asked again in the same
- *    sitting, whatever the answer was.
- * 2. A Yes opens that path's first follow-up only, right after the question.
- *    The rest of that path waits until every path has been asked once, so a
- *    founder who matches one path is still asked about the others. Being
- *    justice-impacted, or Black-owned, never turns the whole sitting into that
- *    one path.
- * 3. Profile tags and Vault evidence still skip a question the applicant has
- *    already covered.
+ * 1. Every shared question comes first, so two people who differ on one path
+ *    still answer the same questions about business, money and paperwork.
+ * 2. A question that was already answered is never asked again, whatever the
+ *    answer was.
+ * 3. A deeper question appears only for a tag the applicant has: a chosen
+ *    ownership group, a chosen trait, or a saved profile tag. Each path adds at
+ *    most two, and the whole tail stops at six, so a single set-aside never
+ *    turns the sitting into that one path.
+ * 4. Profile tags and Vault evidence still skip a question already covered.
  */
 export function buildQuestionSequence(
   tags: ReadonlySet<string>,
@@ -328,25 +333,40 @@ export function buildQuestionSequence(
   const stops = (question: YesNoQuestion) =>
     isSatisfied(question, tags, documentKeys) || answered(question);
 
-  const paths = STARTER_QUESTIONS.map((question) => ({
-    question,
-    followUps:
-      answers[question.id] === "yes"
-        ? FOLLOW_UP_QUESTION_BANK.filter((followUp) => followUp.parentTag === question.tag)
-        : [],
-  }));
+  const shared = STARTER_QUESTIONS.filter((question) => !stops(question));
 
-  const shared: YesNoQuestion[] = [];
-  const later: YesNoQuestion[] = [];
-  for (const { question, followUps } of paths) {
-    if (!stops(question)) shared.push(question);
-    // The slot after a question is always its FIRST follow-up: an answered
-    // follow-up must not promote the next one into that slot.
-    const [first, ...rest] = followUps;
-    if (first && !stops(first)) shared.push(first);
-    later.push(...rest.filter((followUp) => !stops(followUp)));
+  const deeper: YesNoQuestion[] = [];
+  const usedPerPath = new Map<string, number>();
+  for (const followUp of FOLLOW_UP_QUESTION_BANK) {
+    if (deeper.length >= MAX_FOLLOW_UPS) break;
+    const parent = followUp.parentTag;
+    if (!parent || !tags.has(parent) || stops(followUp)) continue;
+    const used = usedPerPath.get(parent) ?? 0;
+    if (used >= FOLLOW_UPS_PER_PATH) continue;
+    usedPerPath.set(parent, used + 1);
+    deeper.push(followUp);
   }
-  return [...shared, ...later];
+  return [...shared, ...deeper];
+}
+
+/**
+ * The tags a choice question implies, replacing the ones its options implied
+ * before. Changing an answer swaps the tags instead of piling them up.
+ */
+export function applyChoiceAnswer(
+  tags: readonly string[],
+  question: YesNoQuestion,
+  values: readonly string[],
+): string[] {
+  const allowed = new Set((question.options ?? []).flatMap((option) => [...(option.tags ?? [])]));
+  const retained = tags.filter(
+    (tag) =>
+      !allowed.has(tag) && !standardizedDemographicTags([tag]).some((alias) => allowed.has(alias)),
+  );
+  const chosen = (question.options ?? [])
+    .filter((option) => values.includes(option.value))
+    .flatMap((option) => [...(option.tags ?? [])]);
+  return [...new Set([...retained, ...chosen])];
 }
 
 /**
@@ -664,7 +684,9 @@ export function useSmartYesNoQuiz() {
       if (!currentQuestion || saving) return;
       const current = currentQuestion;
       const nextAnswers = { ...answers, [current.id]: value };
-      const nextTags = applyDemographicAnswer(tags, current.tag, value);
+      const nextTags = current.options?.length
+        ? applyChoiceAnswer(tags, current, Array.isArray(value) ? value : [value])
+        : applyDemographicAnswer(tags, current.tag, value as "yes" | "no" | "skip");
       const tagsChanged =
         nextTags.length !== tags.length || nextTags.some((tag, tagIndex) => tag !== tags[tagIndex]);
       if (tagsChanged && !guestRef.current) {
@@ -776,6 +798,8 @@ export function useSmartYesNoQuiz() {
     guestSetup,
     chooseGuestSetup,
     questionCount: questions.length,
+    /** The ids still to ask, so a caller can check one question is gone. */
+    questionIds: questions.map((question) => question.id),
     answeredCount: history.length,
     saving,
   };

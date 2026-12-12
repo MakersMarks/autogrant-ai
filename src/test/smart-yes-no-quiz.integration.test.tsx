@@ -111,7 +111,8 @@ describe("Smart Match quiz profile integration", () => {
     mockState.profileTags = [];
     mockState.documents = [];
     mockState.registryRequests = [];
-    const firstTag = STARTER_QUESTIONS[0]!.tag;
+    // A grant restricted to one ownership group, so a chosen group must count.
+    const firstTag = "black_owned";
     mockState.grants = [
       { id: "site-general", demographic_tags: [], requires_strict_demographic: false },
       { id: "site-black", demographic_tags: [firstTag], requires_strict_demographic: true },
@@ -196,46 +197,48 @@ describe("Smart Match quiz profile integration", () => {
       },
     });
 
+    // Question one is a business fact, so its answer is saved as a tag too.
     await act(async () => {
       await result.current.answer("yes");
     });
-    expect(result.current.matchCount).toBe(3);
     expect(mockState.profileTags).toContain(STARTER_QUESTIONS[0]!.tag);
 
     mockState.documents = [{ slot_key: "ein_letter" }];
-    const questionCountBeforeRefresh = result.current.questionCount;
+    const einQuestion = STARTER_QUESTIONS.find((question) => question.tag === "ein_ready");
+    expect(result.current.questionIds).toContain(einQuestion!.id);
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    await waitFor(() =>
-      expect(result.current.questionCount).toBeLessThan(questionCountBeforeRefresh),
-    );
+    // The Vault letter now answers the EIN question, so it is not asked again.
+    await waitFor(() => expect(result.current.questionIds).not.toContain(einQuestion!.id));
   });
 
-  it("does not return to the MBE question after a later Yes", async () => {
+  it("asks about ownership once, then the other groups, not another 51% question", async () => {
     const { result } = renderHook(() => useSmartYesNoQuiz());
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.currentQuestion?.question).toMatch(/51% Black/u);
+
+    for (let step = 0; step < 20; step += 1) {
+      if (/owns 51%/u.test(result.current.currentQuestion?.question ?? "")) break;
+      await act(async () => {
+        await result.current.answer("no");
+      });
+    }
+    expect(result.current.currentQuestion?.question).toMatch(/owns 51%/u);
 
     await act(async () => {
-      await result.current.answer("yes");
+      await result.current.answer(["black"]);
     });
-    const mbe = result.current.currentQuestion;
-    expect(mbe?.question).toMatch(/MBE/u);
-
+    expect(result.current.matchCount).toBe(3);
+    expect(mockState.profileTags).toContain("black_owned");
+    // The next question is about the same majority owner, not another group's
+    // 51% ownership. A Black woman answers both facts here.
+    expect(result.current.currentQuestion?.question).toMatch(/describe the majority owner/u);
     await act(async () => {
-      await result.current.answer("no");
+      await result.current.answer(["woman"]);
     });
-    expect(result.current.currentQuestion?.id).not.toBe(mbe!.id);
-
-    // A later Yes used to reset the sitting to its first question, which asked
-    // the MBE question again after it had already been answered No.
-    await act(async () => {
-      await result.current.answer("yes");
-    });
-    expect(result.current.currentQuestion?.id).not.toBe(mbe!.id);
-    expect(result.current.answeredCount).toBe(3);
+    expect(mockState.profileTags).toContain("women_owned");
+    expect(result.current.currentQuestion?.question ?? "").not.toMatch(/owns 51%/u);
   });
 
   it("ends a sitting early and reopens it with Back", async () => {

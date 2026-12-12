@@ -4,6 +4,7 @@ import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { pageGraph } from "@/lib/seo";
+import type { YesNoQuestion } from "@/data/yesNoQuestionBank";
 import { US_STATE_OPTIONS } from "@/lib/intake-choices";
 import {
   OTHER_BUSINESS_KEY,
@@ -214,7 +215,7 @@ export function SmartMatchQuiz() {
               className="relative min-h-72 touch-pan-y select-none rounded-3xl border border-slate-700 bg-slate-900 p-7 shadow-2xl"
               style={{ transform: `translateX(${dragX}px) rotate(${dragX / 25}deg)` }}
               onPointerDown={(event) => {
-                if (saving) return;
+                if (saving || currentQuestion.options) return;
                 pointerStart.current = event.clientX;
                 event.currentTarget.setPointerCapture(event.pointerId);
               }}
@@ -247,32 +248,41 @@ export function SmartMatchQuiz() {
               </p>
             </section>
 
-            <div className="grid grid-cols-3 gap-3">
-              <button
-                type="button"
+            {currentQuestion.options ? (
+              <ChoiceAnswer
+                key={currentQuestion.id}
                 disabled={saving}
-                onClick={() => void answer("no")}
-                className="rounded-xl border border-red-900 bg-red-950 px-3 py-4 font-bold text-red-200 disabled:opacity-50"
-              >
-                No
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void answer("skip")}
-                className="rounded-xl border border-slate-700 bg-slate-900 px-2 py-4 text-sm text-slate-300 disabled:opacity-50"
-              >
-                Skip / Prefer not to say
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void answer("yes")}
-                className="rounded-xl border border-emerald-700 bg-emerald-700 px-3 py-4 font-bold text-white disabled:opacity-50"
-              >
-                {saving ? "Saving…" : "Yes"}
-              </button>
-            </div>
+                question={currentQuestion}
+                onAnswer={(values) => void answer(values)}
+              />
+            ) : (
+              <div className="grid grid-cols-3 gap-3">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void answer("no")}
+                  className="rounded-xl border border-red-900 bg-red-950 px-3 py-4 font-bold text-red-200 disabled:opacity-50"
+                >
+                  No
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void answer("skip")}
+                  className="rounded-xl border border-slate-700 bg-slate-900 px-2 py-4 text-sm text-slate-300 disabled:opacity-50"
+                >
+                  Skip / Prefer not to say
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void answer("yes")}
+                  className="rounded-xl border border-emerald-700 bg-emerald-700 px-3 py-4 font-bold text-white disabled:opacity-50"
+                >
+                  {saving ? "Saving…" : "Yes"}
+                </button>
+              </div>
+            )}
             <button
               type="button"
               disabled={answeredCount === 0 || saving}
@@ -382,5 +392,89 @@ export function SmartMatchQuiz() {
         )}
       </div>
     </main>
+  );
+}
+
+/**
+ * A choice question, for facts that are not a Yes or a No. One answer, or
+ * several when the question allows it: a Black woman is both, and the quiz must
+ * let her say so once instead of asking a second 51% question.
+ */
+function ChoiceAnswer({
+  question,
+  disabled,
+  onAnswer,
+}: {
+  question: YesNoQuestion;
+  disabled: boolean;
+  onAnswer: (values: string[]) => void;
+}) {
+  const options = question.options ?? [];
+  const limit = question.maxSelections ?? 1;
+  const [picked, setPicked] = useState<string[]>([]);
+
+  if (limit <= 1) {
+    return (
+      <div className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Choose one</p>
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            disabled={disabled}
+            onClick={() => onAnswer([option.value])}
+            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-left text-sm font-semibold text-slate-100 transition hover:border-emerald-600 disabled:opacity-50"
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  const toggle = (value: string) => {
+    setPicked((current) => {
+      if (value === "none") return current.includes("none") ? [] : ["none"];
+      const rest = current.filter((item) => item !== "none");
+      if (rest.includes(value)) return rest.filter((item) => item !== value);
+      if (rest.length >= limit) return rest;
+      return [...rest, value];
+    });
+  };
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+        Choose all that apply
+      </p>
+      {options.map((option) => {
+        const active = picked.includes(option.value);
+        return (
+          <button
+            key={option.value}
+            type="button"
+            disabled={disabled}
+            aria-pressed={active}
+            onClick={() => toggle(option.value)}
+            className={`w-full rounded-xl border px-4 py-3 text-left text-sm font-semibold transition disabled:opacity-50 ${
+              active
+                ? "border-emerald-500 bg-emerald-950 text-emerald-100"
+                : "border-slate-700 bg-slate-900 text-slate-100 hover:border-emerald-600"
+            }`}
+          >
+            {option.label}
+            {active ? <span aria-hidden="true"> ✓</span> : null}
+          </button>
+        );
+      })}
+      <button
+        type="button"
+        disabled={disabled || picked.length === 0}
+        onClick={() => onAnswer(picked)}
+        className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
+      >
+        Continue
+      </button>
+    </div>
   );
 }

@@ -1,3 +1,25 @@
+/**
+ * The Smart Match question bank.
+ *
+ * Two rules shape it:
+ * 1. One fact is asked once. Ownership is one question: a person or a group owns
+ *    51% or more, so the quiz never asks a second "51%" ownership question about
+ *    a different group. The same question also lists the other protected groups
+ *    a majority owner can belong to (woman, veteran, LGBTQ+, disability,
+ *    immigrant), because a Black woman owns two set-asides at once and must be
+ *    able to say both.
+ * 2. Every path is a set of tags, not a road the whole sitting takes. A chosen
+ *    tag opens at most two deeper questions, after the shared questions, so a
+ *    founder on one path still answers the questions about their business,
+ *    paperwork and money.
+ */
+export type YesNoOption = {
+  value: string;
+  label: string;
+  /** Matching tags this choice implies (see canonicalDemographicTag). */
+  tags?: readonly string[];
+};
+
 export type YesNoQuestion = {
   id: string;
   tag: string;
@@ -6,82 +28,64 @@ export type YesNoQuestion = {
   helper: string;
   parentTag?: string;
   satisfiedByDocument?: readonly string[];
+  /** Present on a choice question; the same question is not asked twice. */
+  options?: YesNoOption[];
+  /** Present on a multi-choice question: how many answers are accepted. */
+  maxSelections?: number;
 };
 
 const STARTER: Omit<YesNoQuestion, "id">[] = [
   {
-    tag: "black_owned",
+    tag: "minority_owned",
     category: "Identity & Heritage",
-    question: "Is your business at least 51% Black or African American-owned?",
-    helper: "Unlocks Black-founder programs and community grants.",
-  },
-  {
-    tag: "hispanic_owned",
-    category: "Identity & Heritage",
-    question: "Is your business at least 51% Hispanic or Latino-owned?",
-    helper: "Unlocks Latino founder and Hispanic Chamber opportunities.",
-  },
-  {
-    tag: "asian_owned",
-    category: "Identity & Heritage",
-    question: "Is your business at least 51% Asian American-owned?",
-    helper: "Unlocks AAPI entrepreneur programs.",
-  },
-  {
-    tag: "pacific_islander_owned",
-    category: "Identity & Heritage",
-    question: "Is your business at least 51% Native Hawaiian or Pacific Islander-owned?",
-    helper: "Unlocks Native Hawaiian and Pacific Islander opportunities.",
-  },
-  {
-    tag: "indigenous_owned",
-    category: "Identity & Heritage",
-    question: "Is your business at least 51% Indigenous, Native American, or Alaska Native-owned?",
-    helper: "Unlocks tribal and Native CDFI programs.",
-  },
-  {
-    tag: "mena_owned",
-    category: "Identity & Heritage",
-    question: "Is your business at least 51% Middle Eastern or North African-owned?",
-    helper: "Unlocks MENA founder opportunities.",
-  },
-  {
-    tag: "immigrant_owned",
-    category: "Identity & Heritage",
-    question:
-      "Is the business founded or primarily owned by an immigrant, refugee, or first-generation founder?",
-    helper: "Unlocks immigrant and newcomer programs.",
-  },
-  {
-    tag: "women_owned",
-    category: "Identity & Heritage",
-    question: "Is your business at least 51% woman-owned?",
+    question: "Who owns 51% or more of the business?",
     helper:
-      "This is about business ownership, not your personal gender; unlocks women-owned programs.",
+      "Asked once. Ownership is one fact, so the other group questions are never asked after this. A Black woman can pick both groups on the next question.",
+    options: [
+      { value: "black", label: "Black or African American", tags: ["black_owned"] },
+      { value: "hispanic", label: "Hispanic or Latino", tags: ["hispanic_owned"] },
+      { value: "asian", label: "Asian", tags: ["asian_owned"] },
+      {
+        value: "native",
+        label: "Native American, Alaska Native or tribal",
+        tags: ["indigenous_owned"],
+      },
+      {
+        value: "pacific",
+        label: "Native Hawaiian or Pacific Islander",
+        tags: ["pacific_islander_owned"],
+      },
+      { value: "mena", label: "Middle Eastern or North African", tags: ["mena_owned"] },
+      { value: "multi", label: "More than one group", tags: ["minority_owned"] },
+      { value: "white", label: "White" },
+      { value: "prefer_not", label: "Prefer not to say" },
+    ],
   },
   {
-    tag: "lgbtq_owned",
+    tag: "owner_traits",
     category: "Identity & Heritage",
-    question: "Is your business at least 51% LGBTQ+-owned?",
-    helper: "Unlocks NGLCC, Pride, and LGBTQ+ founder programs.",
-  },
-  {
-    tag: "veteran_owned",
-    category: "Service & Community",
-    question: "Is your business at least 51% veteran- or service-disabled-veteran-owned?",
-    helper: "Unlocks veteran and service-member programs.",
+    question: "Which of these describe the majority owner?",
+    helper:
+      "The person or people who own 51% or more. Choose all that apply: these are separate from the group question above, so more than one can be true at the same time.",
+    maxSelections: 5,
+    options: [
+      { value: "woman", label: "A woman", tags: ["women_owned"] },
+      { value: "veteran", label: "A military veteran", tags: ["veteran_owned"] },
+      { value: "lgbtq", label: "LGBTQ+", tags: ["lgbtq_owned"] },
+      { value: "disability", label: "A person with a disability", tags: ["disability_owned"] },
+      {
+        value: "immigrant",
+        label: "An immigrant or first-generation American",
+        tags: ["immigrant_owned"],
+      },
+      { value: "none", label: "None of these" },
+    ],
   },
   {
     tag: "military_spouse_owned",
     category: "Service & Community",
     question: "Are you a military spouse who owns or operates this business?",
     helper: "Unlocks military-spouse entrepreneur programs.",
-  },
-  {
-    tag: "disability_owned",
-    category: "Identity & Heritage",
-    question: "Is your business at least 51% owned by a founder with a disability?",
-    helper: "Unlocks disability-led and vocational opportunities.",
   },
   {
     tag: "rural_business",
@@ -166,6 +170,11 @@ const STARTER: Omit<YesNoQuestion, "id">[] = [
   },
 ];
 
+/**
+ * Deeper questions, keyed by the tag that makes them relevant. A tag can come
+ * from the ownership question, the traits question, or a saved profile, so the
+ * set-aside still works when the answer was given in another sitting.
+ */
 const FOLLOW_UPS: Record<string, [string, string, string]> = {
   black_owned: [
     "Do you hold or plan to pursue MBE certification?",
@@ -294,20 +303,81 @@ const FOLLOW_UPS: Record<string, [string, string, string]> = {
   ],
 };
 
-export const STARTER_QUESTIONS: readonly YesNoQuestion[] = STARTER.map((question, index) => ({
-  ...question,
-  id: `starter-${index + 1}`,
-}));
+const FOLLOW_UP_CATEGORY: Record<string, string> = {
+  black_owned: "Identity & Heritage",
+  hispanic_owned: "Identity & Heritage",
+  asian_owned: "Identity & Heritage",
+  pacific_islander_owned: "Identity & Heritage",
+  indigenous_owned: "Identity & Heritage",
+  mena_owned: "Identity & Heritage",
+  immigrant_owned: "Identity & Heritage",
+  women_owned: "Identity & Heritage",
+  lgbtq_owned: "Identity & Heritage",
+  disability_owned: "Identity & Heritage",
+  veteran_owned: "Service & Community",
+  military_spouse_owned: "Service & Community",
+  rural_business: "Location & Stage",
+  hubzone_or_low_income: "Location & Stage",
+  student_founder: "Education",
+  campus_incubator: "Education",
+  pre_launch: "Business Stage",
+  early_stage: "Business Stage",
+  ein_ready: "Documents & Readiness",
+  sam_ready: "Documents & Readiness",
+  technology_business: "Industry & Project",
+  research_development: "Industry & Project",
+  food_agriculture: "Industry & Project",
+  equipment_purchase: "Industry & Project",
+  hiring_workers: "Industry & Project",
+};
 
-export const FOLLOW_UP_QUESTION_BANK: readonly YesNoQuestion[] = STARTER.flatMap(
-  (question, index) =>
-    FOLLOW_UPS[question.tag]!.map((prompt, followUpIndex) => ({
-      id: `${question.tag}-followup-${followUpIndex + 1}`,
-      tag: `${question.tag}_detail_${followUpIndex + 1}`,
-      category: question.category,
+/**
+ * Question one is about the business, never about the founder's race.
+ *
+ * The stored events from this site show most visitors leave on the first
+ * question, so the first thing a stranger reads must be easy and impersonal.
+ * The ownership questions come last, once the visitor has seen the quiz is
+ * about funding, not a survey of who they are.
+ */
+/** The order a stranger reads them: easy business facts first, who you are last. */
+const ASK_ORDER = [
+  "pre_launch",
+  "early_stage",
+  "ein_ready",
+  "sam_ready",
+  "rural_business",
+  "hubzone_or_low_income",
+  "student_founder",
+  "campus_incubator",
+  "technology_business",
+  "research_development",
+  "food_agriculture",
+  "equipment_purchase",
+  "hiring_workers",
+  "military_spouse_owned",
+  "minority_owned",
+  "owner_traits",
+];
+const ORDERED_STARTERS = ASK_ORDER.flatMap((tag) =>
+  STARTER.filter((question) => question.tag === tag),
+);
+
+export const STARTER_QUESTIONS: readonly YesNoQuestion[] = ORDERED_STARTERS.map(
+  (question, index) => ({
+    ...question,
+    id: `starter-${index + 1}`,
+  }),
+);
+
+export const FOLLOW_UP_QUESTION_BANK: readonly YesNoQuestion[] = Object.entries(FOLLOW_UPS).flatMap(
+  ([tag, prompts]) =>
+    prompts.map((prompt, followUpIndex) => ({
+      id: `${tag}-followup-${followUpIndex + 1}`,
+      tag: `${tag}_detail_${followUpIndex + 1}`,
+      category: FOLLOW_UP_CATEGORY[tag] ?? "Program fit",
       question: prompt,
-      helper: `Helps prioritize ${question.category.toLowerCase()} opportunities.`,
-      parentTag: question.tag,
+      helper: `Helps prioritize ${(FOLLOW_UP_CATEGORY[tag] ?? "program").toLowerCase()} opportunities.`,
+      parentTag: tag,
     })),
 );
 

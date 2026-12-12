@@ -4,103 +4,115 @@ import {
   STARTER_QUESTIONS,
   YES_NO_QUESTION_BANK,
 } from "@/data/yesNoQuestionBank";
-import { buildQuestionSequence } from "@/hooks/useSmartYesNoQuiz";
+import {
+  MAX_FOLLOW_UPS,
+  applyChoiceAnswer,
+  buildQuestionSequence,
+} from "@/hooks/useSmartYesNoQuiz";
 
-describe("Smart Match yes/no question bank", () => {
-  it("provides 25 starter questions and 75 branch follow-ups", () => {
-    expect(STARTER_QUESTIONS).toHaveLength(25);
-    expect(FOLLOW_UP_QUESTION_BANK).toHaveLength(75);
-    expect(YES_NO_QUESTION_BANK).toHaveLength(100);
+describe("Smart Match question bank", () => {
+  it("asks who owns 51% once, not once per group", () => {
+    const ownership = YES_NO_QUESTION_BANK.filter((question) =>
+      /owns 51% or more/u.test(question.question),
+    );
+    expect(ownership).toHaveLength(1);
+    const values = ownership[0]?.options?.map((option) => option.value) ?? [];
+    expect(values).toEqual(
+      expect.arrayContaining(["black", "hispanic", "asian", "native", "pacific", "mena", "white"]),
+    );
+    // The other protected groups are a second, multi-answer question, so none
+    // of them is asked as another 51% question.
+    const traits = STARTER_QUESTIONS.find((question) => question.tag === "owner_traits");
+    expect(traits?.maxSelections).toBeGreaterThan(1);
+    expect(traits?.options?.some((option) => option.tags?.includes("women_owned"))).toBe(true);
+    expect(traits?.options?.some((option) => option.tags?.includes("veteran_owned"))).toBe(true);
   });
 
-  it("connects every follow-up to a starter answer and uses unique question ids", () => {
-    const starterTags = new Set(STARTER_QUESTIONS.map((question) => question.tag));
+  it("keeps sixteen shared questions and three deeper questions per path", () => {
+    expect(STARTER_QUESTIONS).toHaveLength(16);
+    expect(FOLLOW_UP_QUESTION_BANK).toHaveLength(75);
+    expect(new Set(YES_NO_QUESTION_BANK.map((question) => question.id)).size).toBe(
+      YES_NO_QUESTION_BANK.length,
+    );
+  });
+
+  it("points every deeper question at a tag the bank can produce", () => {
+    const tags = new Set([
+      ...STARTER_QUESTIONS.map((question) => question.tag),
+      ...STARTER_QUESTIONS.flatMap((question) =>
+        (question.options ?? []).flatMap((option) => [...(option.tags ?? [])]),
+      ),
+    ]);
     expect(
       FOLLOW_UP_QUESTION_BANK.every(
-        (question) => question.parentTag && starterTags.has(question.parentTag),
+        (question) => question.parentTag && tags.has(question.parentTag),
       ),
     ).toBe(true);
-    expect(new Set(YES_NO_QUESTION_BANK.map((question) => question.id)).size).toBe(100);
   });
 
-  it("maps existing EIN and SAM Vault evidence to auto-skip rules", () => {
+  it("gives an answer only the tags of the options chosen", () => {
+    const ownership = STARTER_QUESTIONS.find((question) => question.tag === "minority_owned")!;
+    const traits = STARTER_QUESTIONS.find((question) => question.tag === "owner_traits")!;
+    expect(applyChoiceAnswer([], ownership, ["black"])).toEqual(["black_owned"]);
+    expect(applyChoiceAnswer(["black_owned"], ownership, ["white"])).toEqual([]);
+    expect(applyChoiceAnswer(["black_owned"], ownership, ["multi"])).toEqual(["minority_owned"]);
+    expect(applyChoiceAnswer([], traits, ["woman", "veteran"])).toEqual([
+      "women_owned",
+      "veteran_owned",
+    ]);
+    expect(applyChoiceAnswer(["women_owned", "veteran_owned"], traits, ["woman"])).toEqual([
+      "women_owned",
+    ]);
+  });
+
+  it("asks every shared question before any deeper question", () => {
+    const sequence = buildQuestionSequence(new Set(["black_owned", "women_owned"]), new Set(), {});
+    expect(sequence).toHaveLength(STARTER_QUESTIONS.length + 4);
+    const firstDeeper = sequence.findIndex((question) => question.parentTag);
+    expect(firstDeeper).toBe(STARTER_QUESTIONS.length);
+    expect(sequence.slice(firstDeeper).every((question) => question.parentTag)).toBe(true);
+  });
+
+  it("caps the deeper questions at six, however many paths match", () => {
+    const tags = new Set(FOLLOW_UP_QUESTION_BANK.map((question) => question.parentTag!));
+    const sequence = buildQuestionSequence(tags, new Set(), {});
+    expect(sequence.filter((question) => question.parentTag)).toHaveLength(MAX_FOLLOW_UPS);
+  });
+
+  it("starts with the business, not with who the founder is", () => {
+    expect(STARTER_QUESTIONS[0]?.tag).toBe("pre_launch");
+    const tags = STARTER_QUESTIONS.map((question) => question.tag);
+    expect(tags.indexOf("minority_owned")).toBeGreaterThan(tags.indexOf("hiring_workers"));
+    expect(tags.indexOf("owner_traits")).toBeGreaterThan(tags.indexOf("minority_owned"));
+  });
+
+  it("never asks an answered question twice", () => {
+    const ownership = STARTER_QUESTIONS.find((question) => question.tag === "minority_owned")!;
+    const traits = STARTER_QUESTIONS.find((question) => question.tag === "owner_traits")!;
+    const sequence = buildQuestionSequence(new Set(["black_owned"]), new Set(), {
+      [ownership.id]: "black",
+      [traits.id]: ["woman"],
+    });
+    expect(sequence.some((question) => question.id === ownership.id)).toBe(false);
+    expect(sequence.some((question) => question.id === traits.id)).toBe(false);
+  });
+
+  it("skips a shared question the profile or a Vault document already answers", () => {
+    const sequence = buildQuestionSequence(
+      new Set(["ein_ready", "student_founder"]),
+      new Set(["ein_letter"]),
+      {},
+    );
+    const shared = sequence.filter((question) => !question.parentTag);
+    expect(shared.some((question) => question.tag === "ein_ready")).toBe(false);
+    expect(shared.some((question) => question.tag === "student_founder")).toBe(false);
+    expect(shared).toHaveLength(14);
+  });
+
+  it("maps EIN and SAM Vault evidence to auto-skip rules", () => {
     const einQuestion = STARTER_QUESTIONS.find((question) => question.tag === "ein_ready");
     const samQuestion = STARTER_QUESTIONS.find((question) => question.tag === "sam_ready");
     expect(einQuestion?.satisfiedByDocument).toContain("ein_letter");
     expect(samQuestion?.satisfiedByDocument).toContain("sam_gov_registration");
-  });
-
-  it("adds three relevant follow-ups only after a Yes and skips satisfied profile/document questions", () => {
-    const starterQuestion = STARTER_QUESTIONS[0]!;
-    const withBranch = buildQuestionSequence(new Set(), new Set(), { [starterQuestion.id]: "yes" });
-    // 24 starters still to ask, plus the three follow-ups that Yes opened.
-    expect(withBranch).toHaveLength(27);
-    // The answered starter is gone, so its first follow-up takes its place.
-    expect(withBranch[0]?.parentTag).toBe(starterQuestion.tag);
-
-    const satisfiedParentWithBranch = buildQuestionSequence(
-      new Set([starterQuestion.tag]),
-      new Set(),
-      { [starterQuestion.id]: "yes" },
-    );
-    expect(satisfiedParentWithBranch).toHaveLength(27);
-    expect(satisfiedParentWithBranch[0]?.id).not.toBe(starterQuestion.id);
-    expect(satisfiedParentWithBranch[0]?.parentTag).toBe(starterQuestion.tag);
-
-    const noBranch = buildQuestionSequence(new Set(), new Set(), { [starterQuestion.id]: "no" });
-    expect(noBranch).toHaveLength(24);
-    expect(noBranch.some((question) => question.id === starterQuestion.id)).toBe(false);
-
-    const autoSkipped = buildQuestionSequence(
-      new Set(["student_founder"]),
-      new Set(["ein_letter"]),
-      {},
-    );
-    expect(autoSkipped).toHaveLength(23);
-    expect(autoSkipped.some((question) => question.tag === "ein_ready")).toBe(false);
-    expect(autoSkipped.some((question) => question.tag === "student_founder")).toBe(false);
-  });
-
-  it("never asks the same question twice in one sitting", () => {
-    const starterQuestion = STARTER_QUESTIONS[0]!;
-    const followUps = FOLLOW_UP_QUESTION_BANK.filter(
-      (question) => question.parentTag === starterQuestion.tag,
-    );
-    // The founder said No to the first follow-up (the MBE question) and Yes to
-    // the second. Neither may come back, and no earlier question may return.
-    const sequence = buildQuestionSequence(new Set(), new Set(), {
-      [starterQuestion.id]: "yes",
-      [followUps[0]!.id]: "no",
-      [followUps[1]!.id]: "yes",
-    });
-    for (const answered of [starterQuestion, followUps[0]!, followUps[1]!]) {
-      expect(sequence.some((question) => question.id === answered.id)).toBe(false);
-    }
-    expect(sequence.some((question) => question.id === followUps[2]!.id)).toBe(true);
-  });
-
-  it("keeps the shared questions ahead of a path's later follow-ups", () => {
-    const starterQuestion = STARTER_QUESTIONS[0]!;
-    const followUps = FOLLOW_UP_QUESTION_BANK.filter(
-      (question) => question.parentTag === starterQuestion.tag,
-    );
-    const sequence = buildQuestionSequence(new Set(), new Set(), {
-      [starterQuestion.id]: "yes",
-    });
-    const laterFollowUp = sequence.findIndex((question) => question.id === followUps[1]!.id);
-    const otherPath = sequence.findIndex((question) => question.tag === "women_owned");
-    // Only one follow-up of a path is asked before every other path's questions.
-    expect(laterFollowUp).toBeGreaterThan(otherPath);
-  });
-
-  it("auto-skips a question once new profile or Vault evidence satisfies it, even if it was answered before", () => {
-    const einQuestion = STARTER_QUESTIONS.find((question) => question.tag === "ein_ready");
-    expect(einQuestion).toBeDefined();
-
-    const sequence = buildQuestionSequence(new Set(), new Set(["ein_letter"]), {
-      [einQuestion!.id]: "no",
-    });
-
-    expect(sequence.some((question) => question.id === einQuestion!.id)).toBe(false);
   });
 });
