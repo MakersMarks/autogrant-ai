@@ -52,6 +52,10 @@ type InstitutionalDraft = {
 type BudgetBuilderProps = {
   awardCeiling?: number | null;
   costSharingPercentage?: number | null;
+  /** A budget built earlier, either for this grant or the founder's last one. */
+  initialInput?: BudgetInput | null;
+  /** The budget came from another grant, so its lines need a second look. */
+  initialFromOtherGrant?: boolean;
   savedBudgetDocs?: VaultDocument[];
   onOpenVaultDoc?: (doc: VaultDocument) => void;
   onChange?: (input: BudgetInput, calculation: BudgetCalculation | null) => void;
@@ -76,6 +80,28 @@ const newInstitutional = (): InstitutionalDraft => ({
   purpose: "",
   milestone: "",
 });
+const draftNumber = (value: number) => (Number.isFinite(value) ? String(value) : "");
+/** Turn a saved budget back into the rows the form shows. */
+const draftsFromBudget = (input: BudgetInput) => ({
+  equipment: input.equipment.map((item): EquipmentDraft => ({
+    vendor: item.vendor,
+    quantity: draftNumber(item.quantity),
+    unitCost: draftNumber(item.unitCost),
+    freight: draftNumber(item.freight),
+    tax: draftNumber(item.tax),
+    purpose: item.purpose ?? "",
+    milestone: item.milestone ?? "",
+    priceLink: "",
+    priceSource: item.priceSource ?? "",
+  })),
+  institutional: input.institutional.map((item): InstitutionalDraft => ({
+    category: item.category,
+    basis: item.basis,
+    amount: draftNumber(item.amount),
+    purpose: item.purpose ?? "",
+    milestone: item.milestone ?? "",
+  })),
+});
 const numberValue = (value: string) => (value.trim() === "" ? Number.NaN : Number(value));
 const validNumber = (value: string) =>
   value.trim() !== "" && Number.isFinite(Number(value)) && Number(value) >= 0;
@@ -85,22 +111,37 @@ const formatMoney = (value: number) =>
 export function BudgetBuilder({
   awardCeiling,
   costSharingPercentage,
+  initialInput = null,
+  initialFromOtherGrant = false,
   savedBudgetDocs = [],
   onOpenVaultDoc,
   onChange,
   onAskMissingDetails,
 }: BudgetBuilderProps) {
-  const [track, setTrack] = useState<"small_business" | "federal">("small_business");
+  const initialDrafts = initialInput ? draftsFromBudget(initialInput) : null;
+  const [track, setTrack] = useState<"small_business" | "federal">(
+    initialInput?.track ?? "small_business",
+  );
   const [federalCosts, setFederalCosts] = useState<FederalBudgetCosts>(
     () =>
-      Object.fromEntries(
+      initialInput?.federalCosts ??
+      (Object.fromEntries(
         federalBudgetCategoryNames.map((name) => [name, Number.NaN]),
-      ) as FederalBudgetCosts,
+      ) as FederalBudgetCosts),
   );
-  const [equipment, setEquipment] = useState<EquipmentDraft[]>([newEquipment()]);
-  const [institutional, setInstitutional] = useState<InstitutionalDraft[]>([newInstitutional()]);
-  const [ceiling, setCeiling] = useState(awardCeiling == null ? "" : String(awardCeiling));
-  const [noCeiling, setNoCeiling] = useState(awardCeiling === null);
+  const [equipment, setEquipment] = useState<EquipmentDraft[]>(() =>
+    initialDrafts && initialDrafts.equipment.length > 0
+      ? initialDrafts.equipment
+      : [newEquipment()],
+  );
+  const [institutional, setInstitutional] = useState<InstitutionalDraft[]>(() =>
+    initialDrafts && initialDrafts.institutional.length > 0
+      ? initialDrafts.institutional
+      : [newInstitutional()],
+  );
+  const ceilingInput = awardCeiling ?? initialInput?.awardCeiling ?? null;
+  const [ceiling, setCeiling] = useState(ceilingInput == null ? "" : String(ceilingInput));
+  const [noCeiling, setNoCeiling] = useState(ceilingInput == null);
   const [matchPercentage, setMatchPercentage] = useState(
     costSharingPercentage == null ? "" : String(costSharingPercentage),
   );
@@ -1153,6 +1194,12 @@ export function BudgetBuilder({
           </section>
         );
       })()}
+      {initialFromOtherGrant && (
+        <p className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs text-teal-800">
+          You started from your last budget. The lines and prices are yours. Check each one for this
+          funder, and fit them to the cap below if it is smaller.
+        </p>
+      )}
       {!termsComplete || !costsComplete || !calculation ? null : ceilingValue === null ||
         !Number.isFinite(ceilingValue) ? null : (
         <section

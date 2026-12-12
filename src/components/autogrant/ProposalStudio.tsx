@@ -32,6 +32,7 @@ import { evaluateProposalRedTeam, redTeamFindingIsProblem } from "@/lib/ai/red-t
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
 import { standardTemplate } from "@/lib/ai/standard-template";
 import { buildBudgetJustification, type BudgetInput, BudgetCalculation } from "@/lib/budget";
+import { loadBudget, loadRecentBudget, saveBudget } from "@/lib/budget-store";
 import {
   checkDocument,
   checkPackage,
@@ -168,12 +169,15 @@ export function ProposalStudio({
   availableEvidenceIds = [],
   vaultAttachments = [],
   applicant,
+  ownerId,
   initialView,
   onAskMissingDetails,
   onClose,
   onSaved,
 }: {
   grant: Grant;
+  /** The signed-in owner, so their budget is remembered per grant. */
+  ownerId?: string;
   voiceCalibrated: boolean;
   /** Saved business-interview answers, one fact per line. */
   businessFactsText?: string;
@@ -196,6 +200,18 @@ export function ProposalStudio({
   const [appId, setAppId] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [budgetInput, setBudgetInput] = useState<BudgetInput | null>(null);
+  // This grant keeps its own budget. A new grant starts from the last one, so
+  // applying to several funders does not mean typing the same lines again.
+  const [seedBudget] = useState<{ input: BudgetInput | null; reused: boolean }>(() => {
+    const saved = ownerId ? loadBudget(ownerId, grant.id) : null;
+    if (saved) return { input: saved, reused: false };
+    const recent = ownerId ? loadRecentBudget(ownerId, grant.id) : null;
+    return { input: recent?.input ?? null, reused: Boolean(recent) };
+  });
+  useEffect(() => {
+    if (!ownerId || !budgetInput) return;
+    saveBudget(ownerId, grant.id, budgetInput);
+  }, [ownerId, grant.id, budgetInput]);
   const [budgetCalculation, setBudgetCalculation] = useState<BudgetCalculation | null>(null);
   const [solicitationText, setSolicitationText] = useState("");
   const [guidelinesUrl, setGuidelinesUrl] = useState(
@@ -1427,7 +1443,10 @@ export function ProposalStudio({
           )}
           <div className={view === "budget" ? "" : "hidden"}>
             <BudgetBuilder
+              key={grant.id}
               awardCeiling={grant.awardCeiling ?? null}
+              initialInput={seedBudget.input}
+              initialFromOtherGrant={seedBudget.reused}
               onAskMissingDetails={onAskMissingDetails}
               onChange={(input, calculation) => {
                 setBudgetInput(input);

@@ -2892,6 +2892,7 @@ function IndexComponent() {
       {studioOpen && selectedGrant && (
         <ProposalStudio
           grant={selectedGrant}
+          {...(grantUserId ? { ownerId: grantUserId } : {})}
           {...(studioInitialView ? { initialView: studioInitialView } : {})}
           voiceCalibrated={!!voiceProfile}
           businessFactsText={businessFactLines(businessAnswers).join("\n")}

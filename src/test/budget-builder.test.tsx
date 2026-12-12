@@ -343,6 +343,42 @@ describe("BudgetBuilder", () => {
     expect(screen.getAllByText("$3,000.00").length).toBeGreaterThan(0);
   });
 
+  it("starts from the founder's last budget and keeps this grant's cap", () => {
+    render(
+      <BudgetBuilder
+        awardCeiling={3750}
+        initialInput={{
+          track: "small_business",
+          equipment: [
+            {
+              vendor: "Salon Supply",
+              quantity: 2,
+              unitCost: 1000,
+              freight: 0,
+              tax: 0,
+              purpose: "Open two more chairs.",
+              milestone: "Month 2",
+            },
+          ],
+          institutional: [],
+          awardCeiling: 10000,
+          costSharingPercentage: null,
+        }}
+        initialFromOtherGrant
+      />,
+    );
+
+    expect((screen.getByLabelText("Vendor") as HTMLInputElement).value).toBe("Salon Supply");
+    expect((screen.getByLabelText("Quantity") as HTMLInputElement).value).toBe("2");
+    expect((screen.getByLabelText("Unit cost ($)") as HTMLInputElement).value).toBe("1000");
+    expect(
+      (screen.getAllByLabelText("What will this cost support?")[0] as HTMLTextAreaElement).value,
+    ).toBe("Open two more chairs.");
+    // The new grant's cap wins over the one saved with the old budget.
+    expect((screen.getByLabelText("Award ceiling") as HTMLInputElement).value).toBe("3750");
+    expect(screen.getByText(/You started from your last budget/)).toBeInTheDocument();
+  });
+
   it("allows removing the only equipment and institutional rows", () => {
     render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} />);
 
