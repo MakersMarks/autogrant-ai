@@ -472,3 +472,30 @@
 .operator-workspace select[class*="border-teal-"] {
   border-color: oklch(0.65 0.01 255.508);
 }
+
+/*
+ * The last pale shades the earlier rules did not cover. Each one was written
+ * for a panel that is now white, so it needs a dark tone and its panel a light
+ * tint. The rail's active item and the budget warnings used these.
+ */
+.operator-workspace [class*="text-amber-100"] {
+  color: #92400e;
+}
+
+.operator-workspace [class*="text-sky-200"],
+.operator-workspace [class*="text-cyan-100"],
+.operator-workspace [class*="text-cyan-200"] {
+  color: #115e59;
+}
+
+.operator-workspace .bg-amber-950,
+.operator-workspace .bg-sky-950\/40,
+.operator-workspace .bg-cyan-950\/40 {
+  background-color: #fffbeb;
+}
+
+.operator-workspace .border-sky-800,
+.operator-workspace .border-cyan-700,
+.operator-workspace .border-amber-600 {
+  border-color: #fcd34d;
+}

@@ -1613,7 +1613,7 @@ function IndexComponent() {
                 Applicant Workspace
               </span>
             </div>
-            <p className="mt-0.5 truncate text-xs text-teal-200/60">
+            <p className="mt-0.5 truncate text-xs text-slate-500">
               {businessStage === "pre_launch"
                 ? "Pre-Launch · prototype, seed, local innovation, and foundational setup"
                 : "Established · scale-up, equipment, matching, compliance, and capital allocation"}
@@ -1653,7 +1653,7 @@ function IndexComponent() {
                 setShowAuth(true);
               }
             }}
-            className="max-w-[16rem] truncate rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-teal-200/60 transition hover:border-teal-300 hover:text-teal-800"
+            className="max-w-[16rem] truncate rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:border-teal-300 hover:text-teal-800"
           >
             {userSession ? `Sign out · ${userSession.user.email}` : "Sign in"}
           </button>
@@ -1668,7 +1668,7 @@ function IndexComponent() {
           aria-label="Funding summary"
         >
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
               Stage
             </p>
             <p className="mt-1 text-sm font-bold text-slate-900">
@@ -1676,19 +1676,19 @@ function IndexComponent() {
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
               Funding Goal
             </p>
             <p className="mt-1 text-sm font-bold text-slate-900">${fundingGoal.toLocaleString()}</p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
               Recorded awarded
             </p>
             <p className="mt-1 text-sm font-bold text-teal-700">${totalAwarded.toLocaleString()}</p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
               Remaining
             </p>
             <p className="mt-1 text-sm font-bold text-slate-900">
@@ -1696,7 +1696,7 @@ function IndexComponent() {
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
               Progress
             </p>
             <p className="mt-1 text-sm font-bold text-slate-900">{fundingProgress}%</p>
@@ -1739,7 +1739,7 @@ function IndexComponent() {
                   {viewLabel("Dashboard")}
                 </h2>
               </div>
-              <p className="text-xs text-teal-200/60">Your non-dilutive funding snapshot</p>
+              <p className="text-xs text-slate-500">Your non-dilutive funding snapshot</p>
             </div>
             {intakeComplete ? null : (
               <StartHere
@@ -1767,13 +1767,13 @@ function IndexComponent() {
               ) : null}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
                 <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Active funding project
                   </p>
                   <p className="truncate text-sm font-bold text-slate-900">{activeProject}</p>
                 </div>
                 <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                     {RECORDED_AWARDED_LABEL}
                   </p>
                   <p className="text-xl font-bold tracking-tight text-teal-700">
@@ -1781,7 +1781,7 @@ function IndexComponent() {
                   </p>
                 </div>
                 <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Remaining needed
                   </p>
                   <p className="text-xl font-bold tracking-tight text-slate-900">
@@ -1789,7 +1789,7 @@ function IndexComponent() {
                   </p>
                 </div>
                 <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Funding goal
                   </p>
                   {editingGoal ? (
@@ -1826,7 +1826,7 @@ function IndexComponent() {
                   )}
                 </div>
                 <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-200/60">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Goal progress ({fundingProgress}%)
                   </p>
                   <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
@@ -1836,7 +1836,7 @@ function IndexComponent() {
                     />
                   </div>
                 </div>
-                <p className="col-span-full text-[11px] leading-relaxed text-teal-200/60">
+                <p className="col-span-full text-[11px] leading-relaxed text-slate-500">
                   {RECORDED_AWARDED_NOTE}
                 </p>
               </div>
@@ -1853,7 +1853,7 @@ function IndexComponent() {
                       <h3 className="font-display text-base font-bold text-slate-900">
                         Business bank details (manual)
                       </h3>
-                      <p className="text-xs leading-relaxed text-teal-200/60">
+                      <p className="text-xs leading-relaxed text-slate-500">
                         {bankAccount.connected
                           ? `${bankAccount.institutionName} (${bankAccount.accountType} ••••${bankAccount.mask}) — details you entered for reference${bankAccount.lastSyncedAt ? `, saved ${new Date(bankAccount.lastSyncedAt).toLocaleString()}` : ""}. No bank connection is active.`
                           : "No bank details saved. Enter them in Settings or record a grant deposit below. AutoGrant does not connect to your bank."}
@@ -1906,7 +1906,7 @@ function IndexComponent() {
                   <h3 className="font-display text-base font-bold text-slate-900">
                     Grant readiness
                   </h3>
-                  <p className="text-xs text-teal-200/60">
+                  <p className="text-xs text-slate-500">
                     Profile and evidence currently in your workspace.
                   </p>
                 </div>
@@ -2007,7 +2007,7 @@ function IndexComponent() {
                     : "Choose a grant below to start a proposal."}
                 </p>
               </div>
-              <p className="text-[11px] text-teal-200/60">
+              <p className="text-[11px] text-slate-500">
                 AI drafting sends your saved profile and any Vault documents you attach to the
                 configured AI provider. Do not upload SSNs, bank account or routing numbers,
                 passwords, or confidential assay data you are not authorized to share.
@@ -2100,7 +2100,7 @@ function IndexComponent() {
                 Build and review an equipment or operational budget before attaching it to a
                 proposal.
               </p>
-              <p className="mt-1 text-xs text-teal-200/60">
+              <p className="mt-1 text-xs text-slate-500">
                 This planner is separate from an application. Open Proposal studio for a specific
                 grant; build its budget before the executive summary.
               </p>
@@ -2168,7 +2168,7 @@ function IndexComponent() {
                     </option>
                   ))}
                 </select>
-                <span className="mt-1 block text-[10px] text-teal-200/60">
+                <span className="mt-1 block text-[10px] text-slate-500">
                   Choose a type to connect this upload to grant matching and Vault readiness.
                 </span>
               </label>
@@ -2202,7 +2202,7 @@ function IndexComponent() {
                         <span className="block truncate">{doc.name}</span>
                         {linkedTitles.length > 0 && (
                           <span
-                            className="block truncate text-[10px] text-teal-200/60"
+                            className="block truncate text-[10px] text-slate-500"
                             title={linkedTitles.join(" · ")}
                           >
                             Linked to {linkedTitles[0]}
@@ -2229,7 +2229,7 @@ function IndexComponent() {
           <section className={cockpitView === "Studio" ? "space-y-4" : "hidden"}>
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Studio")}</h2>
-              <p className="text-xs text-teal-200/60">
+              <p className="text-xs text-slate-500">
                 Prepare, review, export, and hand off proposal materials.
               </p>
             </div>
@@ -2238,7 +2238,7 @@ function IndexComponent() {
                 <p className="text-sm font-semibold text-slate-900">
                   Continue {selectedGrant.title}
                 </p>
-                <p className="mt-1 text-xs text-teal-200/60">{selectedGrant.funder}</p>
+                <p className="mt-1 text-xs text-slate-500">{selectedGrant.funder}</p>
                 <Button className="mt-4" onClick={() => setStudioOpen(true)}>
                   Open proposal studio
                 </Button>
@@ -2249,7 +2249,7 @@ function IndexComponent() {
                 <p className="text-sm font-semibold text-slate-800">
                   Choose a qualifying grant first
                 </p>
-                <p className="mt-1 text-xs text-teal-200/60">
+                <p className="mt-1 text-xs text-slate-500">
                   Starting a proposal opens its editor with the documents, budget and audit for that
                   grant. Track what you started under {viewLabel("Tracker")}.
                 </p>
@@ -2788,7 +2788,7 @@ function IndexComponent() {
                     type="button"
                     disabled={!userSession}
                     onClick={() => setShowSupportConsole(true)}
-                    className="mt-3 rounded border border-cyan-700 bg-cyan-950/40 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-900/50 disabled:opacity-50"
+                    className="mt-3 rounded border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-bold text-teal-900 hover:bg-teal-100 disabled:opacity-50"
                   >
                     Open support view
                   </button>
