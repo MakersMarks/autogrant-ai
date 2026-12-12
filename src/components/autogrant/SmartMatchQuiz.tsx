@@ -14,10 +14,10 @@ import {
 export function SmartMatchQuiz() {
   const {
     answer,
+    answeredCount,
     currentQuestion,
     finish,
     goBack,
-    index,
     loading,
     matchCount,
     matchCountError,
@@ -243,7 +243,7 @@ export function SmartMatchQuiz() {
               </h2>
               <p className="mt-5 text-sm leading-6 text-slate-300">{currentQuestion.helper}</p>
               <p className="absolute bottom-5 text-xs text-slate-500">
-                Question {index + 1} of {questionCount}
+                Question {answeredCount + 1} · {questionCount} left
               </p>
             </section>
 
@@ -275,7 +275,7 @@ export function SmartMatchQuiz() {
             </div>
             <button
               type="button"
-              disabled={index === 0 || saving}
+              disabled={answeredCount === 0 || saving}
               onClick={goBack}
               className="w-full rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 disabled:opacity-40"
             >

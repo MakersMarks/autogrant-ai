@@ -213,6 +213,31 @@ describe("Smart Match quiz profile integration", () => {
     );
   });
 
+  it("does not return to the MBE question after a later Yes", async () => {
+    const { result } = renderHook(() => useSmartYesNoQuiz());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.currentQuestion?.question).toMatch(/51% Black/u);
+
+    await act(async () => {
+      await result.current.answer("yes");
+    });
+    const mbe = result.current.currentQuestion;
+    expect(mbe?.question).toMatch(/MBE/u);
+
+    await act(async () => {
+      await result.current.answer("no");
+    });
+    expect(result.current.currentQuestion?.id).not.toBe(mbe!.id);
+
+    // A later Yes used to reset the sitting to its first question, which asked
+    // the MBE question again after it had already been answered No.
+    await act(async () => {
+      await result.current.answer("yes");
+    });
+    expect(result.current.currentQuestion?.id).not.toBe(mbe!.id);
+    expect(result.current.answeredCount).toBe(3);
+  });
+
   it("ends a sitting early and reopens it with Back", async () => {
     const { result } = renderHook(() => useSmartYesNoQuiz());
     await waitFor(() => expect(result.current.loading).toBe(false));

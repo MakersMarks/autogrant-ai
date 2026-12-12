@@ -345,12 +345,21 @@ export function restrictionLine(row: PreviewProgram): string | null {
 
 export type OwnerType = "any" | "woman" | "veteran" | "minority";
 
-export function ownerFits(row: PreviewProgram, owner: OwnerType): boolean {
+/** One owner type from the picker, or every set-aside the founder fits. */
+export type OwnerFilter = OwnerType | readonly OwnerType[];
+
+export function ownerFits(row: PreviewProgram, owner: OwnerFilter): boolean {
   const restriction = restrictionLine(row);
   if (!restriction) return true;
+  const owners = (Array.isArray(owner) ? owner : [owner as OwnerType]).filter(
+    (value): value is Exclude<OwnerType, "any"> => value !== "any",
+  );
   // A restricted prize is not a match for someone who has not said they fit it.
-  if (owner === "any") return false;
-  return new RegExp(owner === "woman" ? "women-owned" : `${owner}-owned`, "iu").test(restriction);
+  if (!owners.length) return false;
+  // A founder can fit more than one set-aside; one program is enough to match.
+  return owners.some((value) =>
+    new RegExp(value === "woman" ? "women-owned" : `${value}-owned`, "iu").test(restriction),
+  );
 }
 
 /** Turn a directory scope object into a region. A missing scope is not national. */
@@ -587,7 +596,7 @@ export type MatchSection = "match" | "hard" | "no";
 export type PreviewFilters = {
   business: PreviewBusiness;
   state: string;
-  owner: OwnerType;
+  owner: OwnerFilter;
   matchRequired: "any" | "required" | "none";
   closesThisMonth: boolean;
   fundingForm: "any" | "cash" | "reimbursement";

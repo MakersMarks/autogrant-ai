@@ -305,21 +305,48 @@ function isSatisfied(
   );
 }
 
+/**
+ * The questions still to ask, in order.
+ *
+ * Three rules:
+ * 1. A question that was already answered is never asked again in the same
+ *    sitting, whatever the answer was.
+ * 2. A Yes opens that path's first follow-up only, right after the question.
+ *    The rest of that path waits until every path has been asked once, so a
+ *    founder who matches one path is still asked about the others. Being
+ *    justice-impacted, or Black-owned, never turns the whole sitting into that
+ *    one path.
+ * 3. Profile tags and Vault evidence still skip a question the applicant has
+ *    already covered.
+ */
 export function buildQuestionSequence(
   tags: ReadonlySet<string>,
   documentKeys: ReadonlySet<string>,
   answers: Readonly<Record<string, Answer>>,
 ): YesNoQuestion[] {
-  return STARTER_QUESTIONS.flatMap((question) => {
-    const followUps =
+  const answered = (question: YesNoQuestion) => answers[question.id] !== undefined;
+  const stops = (question: YesNoQuestion) =>
+    isSatisfied(question, tags, documentKeys) || answered(question);
+
+  const paths = STARTER_QUESTIONS.map((question) => ({
+    question,
+    followUps:
       answers[question.id] === "yes"
-        ? FOLLOW_UP_QUESTION_BANK.filter(
-            (followUp) =>
-              followUp.parentTag === question.tag && !isSatisfied(followUp, tags, documentKeys),
-          )
-        : [];
-    return [...(!isSatisfied(question, tags, documentKeys) ? [question] : []), ...followUps];
-  });
+        ? FOLLOW_UP_QUESTION_BANK.filter((followUp) => followUp.parentTag === question.tag)
+        : [],
+  }));
+
+  const shared: YesNoQuestion[] = [];
+  const later: YesNoQuestion[] = [];
+  for (const { question, followUps } of paths) {
+    if (!stops(question)) shared.push(question);
+    // The slot after a question is always its FIRST follow-up: an answered
+    // follow-up must not promote the next one into that slot.
+    const [first, ...rest] = followUps;
+    if (first && !stops(first)) shared.push(first);
+    later.push(...rest.filter((followUp) => !stops(followUp)));
+  }
+  return [...shared, ...later];
 }
 
 /**
@@ -341,12 +368,29 @@ export type GuestSetup = {
  * Throws when the directory cannot be read, so the caller can show a plain
  * error instead of a silent zero.
  */
-/** A visitor who says they fit a set-aside also sees that set-aside's programs. */
-function ownerFromTags(tags: readonly string[]): OwnerType {
-  if (tags.includes("women_owned")) return "woman";
-  if (tags.includes("veteran_owned")) return "veteran";
-  if (tags.includes("minority_owned")) return "minority";
-  return "any";
+/**
+ * Every set-aside the visitor fits, not only one of them.
+ *
+ * A founder who is a Black woman owns two set-asides, and must not lose the
+ * minority-only programs because the woman-owned answer came first. The ethnic
+ * ownership answers are what a minority-owned set-aside means, so they count.
+ */
+const MINORITY_TAGS = [
+  "minority_owned",
+  "black_owned",
+  "hispanic_owned",
+  "asian_owned",
+  "indigenous_owned",
+  "pacific_islander_owned",
+  "mena_owned",
+];
+
+function ownersFromTags(tags: readonly string[]): OwnerType[] {
+  const owners: OwnerType[] = [];
+  if (tags.includes("women_owned")) owners.push("woman");
+  if (tags.includes("veteran_owned")) owners.push("veteran");
+  if (tags.some((tag) => MINORITY_TAGS.includes(tag))) owners.push("minority");
+  return owners.length ? owners : ["any"];
 }
 
 function filteredGuestMatches(
@@ -363,7 +407,7 @@ function filteredGuestMatches(
   const { matches } = applyFilters(rows, {
     business: businessFromInput(businessKey, businessDescription),
     state,
-    owner: ownerFromTags(tags),
+    owner: ownersFromTags(tags),
     matchRequired: "any",
     fundingForm: "any",
     closesThisMonth: false,
@@ -421,6 +465,11 @@ export function useSmartYesNoQuiz() {
   const [documentKeys, setDocumentKeys] = useState<string[]>([]);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [index, setIndex] = useState(0);
+  // A snapshot before each answer, so Back can undo both the answer and any tag
+  // it added. Without this, Back left the tag behind and the question vanished.
+  const [history, setHistory] = useState<
+    Array<{ answers: Record<string, Answer>; tags: string[]; index: number }>
+  >([]);
   // A sitting is optional: an applicant who has answered enough can end it and
   // see the matches their saved answers produce instead of being walked through
   // every remaining question.
@@ -587,18 +636,27 @@ export function useSmartYesNoQuiz() {
     }
     // Every identity answer can add or remove set-aside programs, so the count
     // follows the answers and never stays stale.
-  }, [
-    guestReady,
-    guestSetup.state,
-    guestSetup.businessKey,
-    guestSetup.businessDescription,
-    tags,
-  ]);
+  }, [guestReady, guestSetup.state, guestSetup.businessKey, guestSetup.businessDescription, tags]);
 
   const questions = useMemo(
     () => buildQuestionSequence(new Set(tags), new Set(documentKeys), answers),
     [answers, documentKeys, tags],
   );
+
+  /** The profile tags are the saved record of the identity answers. */
+  const persistTags = useCallback(async (nextTags: string[]) => {
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+    if (authError) throw authError;
+    if (!user) throw new Error("Sign in to save your quiz answers.");
+    const { error } = await supabase
+      .from("profiles")
+      .update({ demographics: nextTags })
+      .eq("id", user.id);
+    if (error) throw new Error(`Could not save your profile: ${error.message}`);
+  }, []);
   const currentQuestion = finished ? null : (questions[index] ?? null);
 
   const answer = useCallback(
@@ -612,17 +670,7 @@ export function useSmartYesNoQuiz() {
       if (tagsChanged && !guestRef.current) {
         setSaving(true);
         try {
-          const {
-            data: { user },
-            error: authError,
-          } = await supabase.auth.getUser();
-          if (authError) throw authError;
-          if (!user) throw new Error("Sign in to save your quiz answers.");
-          const { error } = await supabase
-            .from("profiles")
-            .update({ demographics: nextTags })
-            .eq("id", user.id);
-          if (error) throw new Error(`Could not save your profile: ${error.message}`);
+          await persistTags(nextTags);
           setTags(nextTags);
         } catch (error) {
           toast.error(error instanceof Error ? error.message : "Could not save your quiz answer.");
@@ -632,6 +680,7 @@ export function useSmartYesNoQuiz() {
         }
       }
 
+      setHistory((previous) => [...previous, { answers, tags, index }]);
       setTags(nextTags);
       setAnswers(nextAnswers);
       const nextQuestions = buildQuestionSequence(
@@ -639,11 +688,13 @@ export function useSmartYesNoQuiz() {
         new Set(documentKeys),
         nextAnswers,
       );
-      const nextPosition = nextQuestions.findIndex((question) => question.id === current.id);
       trackEvent("quiz_step_complete", {
         properties: { question: current.id, step: index + 1 },
       });
-      setIndex(Math.max(0, nextPosition + 1));
+      // The answered question leaves the sequence, so the next question now
+      // sits in the same slot. Moving the index forward here used to send the
+      // sitting back to the first question, which asked the same question twice.
+      setIndex((position) => Math.min(position, nextQuestions.length));
       if (nextQuestions.length === 0) trackLovableEvent("smart_match_quiz_completed");
 
       if (tagsChanged && !guestRef.current) {
@@ -665,13 +716,27 @@ export function useSmartYesNoQuiz() {
         }
       }
     },
-    [answers, currentQuestion, documentKeys, profileContext, saving, tags],
+    [answers, currentQuestion, documentKeys, index, persistTags, profileContext, saving, tags],
   );
 
   const goBack = useCallback(() => {
     setFinished(false);
-    setIndex((current) => Math.max(0, current - 1));
-  }, []);
+    const snapshot = history[history.length - 1];
+    if (!snapshot) {
+      setIndex(0);
+      return;
+    }
+    setAnswers(snapshot.answers);
+    setTags(snapshot.tags);
+    setIndex(snapshot.index);
+    setHistory((previous) => previous.slice(0, -1));
+    // The undone answer may have added a tag, so the saved profile follows it.
+    if (!guestRef.current) {
+      void persistTags(snapshot.tags).catch((error: unknown) => {
+        toast.error(error instanceof Error ? error.message : "Could not save your quiz answer.");
+      });
+    }
+  }, [history, persistTags]);
 
   const finish = useCallback(() => {
     setFinished(true);
@@ -711,6 +776,7 @@ export function useSmartYesNoQuiz() {
     guestSetup,
     chooseGuestSetup,
     questionCount: questions.length,
+    answeredCount: history.length,
     saving,
   };
 }

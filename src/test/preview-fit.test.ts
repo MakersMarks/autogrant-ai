@@ -72,7 +72,17 @@ describe("region", () => {
 
 describe("business picks", () => {
   it("keeps every original trade, in its original order", () => {
-    const keys = ["salon", "bakery", "restaurant", "auto", "childcare", "landscaping", "retail", "construction", "any"];
+    const keys = [
+      "salon",
+      "bakery",
+      "restaurant",
+      "auto",
+      "childcare",
+      "landscaping",
+      "retail",
+      "construction",
+      "any",
+    ];
     for (const key of keys) expect(businessFor(key).key).toBe(key);
     expect(businessFor("salon").label).toBe("Salon, barber or spa");
   });
@@ -123,6 +133,19 @@ describe("the two match tests", () => {
     });
     expect(classify(alaska, filters({ state: "IA" }))).toBe("no");
     expect(classify(alaska, filters({ state: "AK" }))).toBe("no");
+  });
+
+  it("keeps both sets of programs when the founder fits two set-asides", () => {
+    const women = row({ title: "Amber Grant for Women", set_asides: ["women_owned"] });
+    const minority = row({
+      id: "minority",
+      title: "Minority business fund",
+      set_asides: ["minority_owned"],
+    });
+    expect(classify(women, filters({ owner: ["woman", "minority"] }))).toBe("match");
+    expect(classify(minority, filters({ owner: ["woman", "minority"] }))).toBe("match");
+    // One set-aside alone still does not open the other one.
+    expect(classify(minority, filters({ owner: "woman" }))).toBe("hard");
   });
 
   it("separates an owner-restricted program instead of calling it a match", () => {
