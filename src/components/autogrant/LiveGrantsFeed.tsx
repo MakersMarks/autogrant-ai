@@ -36,6 +36,7 @@ import { OFFICIAL_SECTORS, vaultSlotLabel, type UnifiedGrant } from "@/lib/grant
 import { grantAmountLabel } from "@/lib/grants/catalog-display";
 import { grantMatchesLocation } from "@/lib/grants/geography";
 import { isDraftableGrant } from "@/lib/grants/draftable";
+import { directoryPrograms } from "@/lib/grants/directory";
 import {
   isActionableGrant,
   isNonDilutiveGrant,
@@ -114,6 +115,17 @@ const NO_APPLIED_GRANTS: readonly AppliedGrant[] = [];
  * put the applicant's sector in the feed, small enough to stay one cheap query.
  */
 const TOPIC_ROW_BUDGET = 400;
+
+/** Days until a curated program closes, or null for a rolling program. */
+function poolDaysLeft(grant: UnifiedGrant, todayIso: string): number | null {
+  if (grant.isRolling) return null;
+  const close = grant.closeDate?.slice(0, 10);
+  if (!close) return null;
+  const closeMs = Date.parse(`${close}T00:00:00Z`);
+  const todayMs = Date.parse(`${todayIso}T00:00:00Z`);
+  if (!Number.isFinite(closeMs) || !Number.isFinite(todayMs)) return null;
+  return Math.ceil((closeMs - todayMs) / 86_400_000);
+}
 
 export function LiveGrantsFeed({
   signedIn,
@@ -244,7 +256,11 @@ export function LiveGrantsFeed({
   const matchingPoolGrants = useMemo(() => {
     // Directory rows and registry programs are only listed when AutoGrant can
     // carry them from listing to a packaged application.
-    const curated = [...siteGrants, ...poolGrants].filter(isDraftableGrant);
+    // The checked directory is read here too. The feed used to show only the
+    // database copy, so a programme added to the file stayed invisible to a
+    // signed-in founder until a separate sync ran. Rows already in the database
+    // win on id, and the file fills the rest.
+    const curated = [...siteGrants, ...poolGrants, ...directoryPrograms].filter(isDraftableGrant);
     const merged = [...curated, ...sbirGrants];
     const seen = new Set<string>();
     return merged.filter((grant) => {
@@ -548,11 +564,30 @@ export function LiveGrantsFeed({
     ],
   );
 
+  const todayDate = todayIso();
   const eligiblePoolGrants = matchingPoolGrants.filter((grant) => {
     const score = scoreById.get(grant.id);
     if (suppressedIds.has(grant.id)) return false;
     if (savedOnly && !savedIds.has(grant.id)) return false;
     if (!isActionableGrant(grant, score?.eligible === true)) return false;
+    // The award and deadline controls must act on every source. They used to
+    // change only the federal results, so "under $5,000" left the corporate and
+    // foundation cards untouched.
+    if (
+      !matchesAmount(
+        { awardCeiling: grant.awardCeiling ?? null },
+        Number(minAmt) || 0,
+        Number(maxAmt) || 0,
+      )
+    ) {
+      return false;
+    }
+    if (deadline !== "any") {
+      const days = poolDaysLeft(grant, todayDate);
+      if (days === null) return false;
+      if (deadline === "last" && !isLastChance(days)) return false;
+      if ((deadline === "30" || deadline === "90") && days > Number(deadline)) return false;
+    }
     if (tierFilter === "All") return true;
     const tier =
       grant.grantTier ??

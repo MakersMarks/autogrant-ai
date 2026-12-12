@@ -4422,6 +4422,161 @@
       "sourceUrl": "https://www.rd.usda.gov/programs-services/business-programs/rural-business-development-grants",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses nationwide."
+    },
+    {
+      "id": "shophand-small-business-boost",
+      "directoryOnly": false,
+      "grantTier": "Corporate",
+      "poolTier": "corporate_diversity",
+      "title": "Shophand Small Business Boost Grant",
+      "funderName": "Shophand",
+      "funderType": "corporate",
+      "awardFloor": 2500,
+      "awardCeiling": 2500,
+      "deadline": "Rolling rounds: December 1 to May 31, and June 1 to November 30",
+      "isRolling": true,
+      "status": "open",
+      "costSharingRequired": false,
+      "maxEmployees": 50,
+      "eligibleEntityTypes": [
+        "for_profit"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://shophand.com/small-business-boost-grant",
+      "isFreeToApply": true,
+      "prerequisites": [
+        "U.S.-registered for-profit business that is already operating, not an idea",
+        "Fewer than 50 employees and under $5M in annual revenue",
+        "A free Shophand membership is required; no purchase or paid plan is needed",
+        "The Standard Application is always free; an optional paid review is not required"
+      ],
+      "summaryText": "Shophand awards $2,500 in cash plus $2,500 in technical support and services to one operating U.S. for-profit business per round; the business must have fewer than 50 employees and under $5M in revenue, and the standard application costs nothing. Rounds run December to May and June to November.",
+      "sourceSolicitationUrl": "https://shophand.com/",
+      "countryScope": "US",
+      "sourceUrl": "https://shophand.com/small-business-boost-grant",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "Operating U.S. for-profit businesses with fewer than 50 employees."
+    },
+    {
+      "id": "coach-k-legacy-christmas-grant",
+      "directoryOnly": false,
+      "grantTier": "Corporate",
+      "poolTier": "corporate_diversity",
+      "title": "Coach K Legacy Christmas Grant",
+      "funderName": "Coach K LLC",
+      "funderType": "corporate",
+      "awardFloor": 2500,
+      "awardCeiling": 2500,
+      "deadline": "Submit by December 22, 2026 at 11:59pm EST",
+      "isRolling": false,
+      "closeDate": "2026-12-22",
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://christmasgrant.com/",
+      "isFreeToApply": true,
+      "prerequisites": [
+        "Open to aspiring entrepreneurs and existing business owners anywhere in the United States",
+        "Idea-stage applicants are welcome",
+        "Free to enter; no purchase and no fee"
+      ],
+      "summaryText": "A $2,500 holiday grant from Coach K for one U.S. founder, open to an existing business or a business idea, with a free entry and a December 22, 2026 deadline.",
+      "sourceSolicitationUrl": "https://christmasgrant.com/",
+      "countryScope": "US",
+      "sourceUrl": "https://christmasgrant.com/",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "U.S. founders and business owners nationwide."
+    },
+    {
+      "id": "skip-1000-instant-grants",
+      "directoryOnly": false,
+      "grantTier": "Corporate",
+      "poolTier": "corporate_diversity",
+      "title": "Skip $1,000 Instant Grants",
+      "funderName": "Skip",
+      "funderType": "corporate",
+      "awardFloor": 1000,
+      "awardCeiling": 1000,
+      "deadline": "Rolling: six $1,000 winners each week",
+      "isRolling": true,
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://helloskip.com/grants/skip-1k-grants",
+      "isFreeToApply": true,
+      "prerequisites": [
+        "U.S.-based founder age 18 or older",
+        "A free Skip account; no purchase is necessary to enter",
+        "Any business stage, including an idea"
+      ],
+      "summaryText": "Skip runs weekly drawings that award $1,000 to six U.S. founders each week; entry is free and no purchase is needed, though the company sells paid plans that are not required to enter.",
+      "sourceSolicitationUrl": "https://helloskip.com/grants",
+      "countryScope": "US",
+      "sourceUrl": "https://helloskip.com/grants/skip-1k-grants",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "U.S. founders 18 and older, any business stage."
+    },
+    {
+      "id": "etsy-disaster-relief-fund",
+      "directoryOnly": false,
+      "grantTier": "Corporate",
+      "poolTier": "corporate_diversity",
+      "title": "Etsy Disaster Relief Fund",
+      "funderName": "Etsy and CERF+",
+      "funderType": "corporate",
+      "awardFloor": 2000,
+      "awardCeiling": 2000,
+      "deadline": "Rolling; applications reviewed each month",
+      "isRolling": true,
+      "status": "open",
+      "costSharingRequired": false,
+      "eligibleEntityTypes": [
+        "for_profit",
+        "individual"
+      ],
+      "demographicSetAsides": [],
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://action.etsy.com/program/etsy-disaster-relief-fund",
+      "isFreeToApply": true,
+      "industryTags": [
+        "Etsy sellers",
+        "online shop or e-commerce",
+        "maker"
+      ],
+      "prerequisites": [
+        "An active Etsy shop in good standing for at least one year",
+        "The business was harmed by a declared emergency in the past year",
+        "Applying is free and takes about 10 to 15 minutes"
+      ],
+      "summaryText": "Etsy and CERF+ pay a $2,000 grant to Etsy sellers whose shop was harmed by a declared emergency in the past year; applying is free, but the fund opens only after a disaster, and it does not cover ordinary business costs.",
+      "sourceSolicitationUrl": "https://action.etsy.com/program/etsy-disaster-relief-fund",
+      "countryScope": "US",
+      "sourceUrl": "https://action.etsy.com/program/etsy-disaster-relief-fund",
+      "checkedOn": "2026-12-12",
+      "eligibilityLine": "U.S. Etsy sellers open at least one year, after a declared emergency."
     }
   ]
 }
