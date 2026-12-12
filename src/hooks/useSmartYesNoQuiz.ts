@@ -300,10 +300,84 @@ function isSatisfied(
   tags: ReadonlySet<string>,
   documentKeys: ReadonlySet<string>,
 ): boolean {
-  return (
-    tags.has(question.tag) ||
-    (question.satisfiedByDocument ?? []).some((key) => documentKeys.has(key))
-  );
+  if ((question.satisfiedByDocument ?? []).some((key) => documentKeys.has(key))) return true;
+  if (tags.has(question.tag)) return true;
+  // A profile saved before the tags were standardised can hold a label such as
+  // "Black or African American". Reading it as a tag keeps the ownership
+  // question from being asked again on every visit.
+  const canonical = standardizedDemographicTags([...tags]);
+  if (canonical.includes(question.tag)) return true;
+  // Any ethnic group is an answer to "who owns 51% or more", so one saved group
+  // also covers the minority-owned answer.
+  return question.tag === "minority_owned" && canonical.some((tag) => MINORITY_TAGS.includes(tag));
+}
+
+/**
+ * The sitting is kept in this tab, for a guest and for a signed-in applicant.
+ *
+ * A profile records the tags an answer added, not the answer itself, so a
+ * deeper question such as the MBE certification one came back on every visit.
+ * Saving the answers means an answered question is never asked again.
+ *
+ * The sitting carries its owner so a shared browser does not hand one
+ * applicant's answers to the next account that signs in.
+ */
+const SITTING_KEY = "autogrant.smartQuizSitting.v1";
+const GUEST_OWNER = "guest";
+
+type SavedSitting = { owner: string; answers: Record<string, string | string[]>; tags: string[] };
+
+function readSitting(owner: string): { answers: Record<string, Answer>; tags: string[] } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(SITTING_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const {
+      owner: savedOwner,
+      answers,
+      tags,
+    } = parsed as {
+      owner?: unknown;
+      answers?: unknown;
+      tags?: unknown;
+    };
+    // A sitting saved by another account stays out of this one.
+    if (savedOwner !== owner && savedOwner !== GUEST_OWNER) return null;
+    if (!answers || typeof answers !== "object" || Array.isArray(answers)) return null;
+    const cleanAnswers: Record<string, Answer> = {};
+    for (const [key, value] of Object.entries(answers as Record<string, unknown>)) {
+      if (typeof value === "string") cleanAnswers[key] = value;
+      else if (Array.isArray(value) && value.every((item) => typeof item === "string"))
+        cleanAnswers[key] = value as string[];
+    }
+    return {
+      answers: cleanAnswers,
+      tags: Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === "string") : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSitting(owner: string, answers: Record<string, Answer>, tags: string[]) {
+  if (typeof window === "undefined") return;
+  try {
+    const sitting: SavedSitting = { owner, answers, tags };
+    window.sessionStorage.setItem(SITTING_KEY, JSON.stringify(sitting));
+  } catch {
+    // A blocked store must not break the quiz.
+  }
+}
+
+function clearSitting() {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(SITTING_KEY);
+  } catch {
+    // A blocked store must not break the quiz.
+  }
 }
 
 /** A sitting ends with at most this many deeper questions. */
@@ -329,9 +403,13 @@ export function buildQuestionSequence(
   documentKeys: ReadonlySet<string>,
   answers: Readonly<Record<string, Answer>>,
 ): YesNoQuestion[] {
+  // A saved profile can hold a label such as "woman-owned" instead of the tag,
+  // so the standard tag is read alongside it. Without this, a saved answer
+  // never opened its path and the quiz asked the same question again.
+  const known = new Set([...tags, ...standardizedDemographicTags([...tags])]);
   const answered = (question: YesNoQuestion) => answers[question.id] !== undefined;
   const stops = (question: YesNoQuestion) =>
-    isSatisfied(question, tags, documentKeys) || answered(question);
+    isSatisfied(question, known, documentKeys) || answered(question);
 
   const shared = STARTER_QUESTIONS.filter((question) => !stops(question));
 
@@ -340,7 +418,7 @@ export function buildQuestionSequence(
   for (const followUp of FOLLOW_UP_QUESTION_BANK) {
     if (deeper.length >= MAX_FOLLOW_UPS) break;
     const parent = followUp.parentTag;
-    if (!parent || !tags.has(parent) || stops(followUp)) continue;
+    if (!parent || !known.has(parent) || stops(followUp)) continue;
     const used = usedPerPath.get(parent) ?? 0;
     if (used >= FOLLOW_UPS_PER_PATH) continue;
     usedPerPath.set(parent, used + 1);
@@ -481,9 +559,17 @@ export function guestMatchList(
 }
 
 export function useSmartYesNoQuiz() {
-  const [tags, setTags] = useState<string[]>([]);
+  const [tags, setTags] = useState<string[]>(() => readSitting(GUEST_OWNER)?.tags ?? []);
   const [documentKeys, setDocumentKeys] = useState<string[]>([]);
-  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [answers, setAnswers] = useState<Record<string, Answer>>(
+    () => readSitting(GUEST_OWNER)?.answers ?? {},
+  );
+  // The sitting belongs to this account once the session is known, so one
+  // shared browser cannot carry answers across accounts.
+  const sittingOwner = useRef(GUEST_OWNER);
+  // Writing before the session is read would overwrite a signed-in sitting
+  // with the empty guest state.
+  const [sittingReady, setSittingReady] = useState(false);
   const [index, setIndex] = useState(0);
   // A snapshot before each answer, so Back can undo both the answer and any tag
   // it added. Without this, Back left the tag behind and the question vanished.
@@ -508,7 +594,7 @@ export function useSmartYesNoQuiz() {
   const [guestSetup, setGuestSetup] = useState<GuestSetup>(() => {
     const saved = loadQuizBusiness();
     return saved
-      ? { state: "", businessKey: saved.key, businessDescription: saved.description }
+      ? { state: saved.state ?? "", businessKey: saved.key, businessDescription: saved.description }
       : { state: "", businessKey: "", businessDescription: "" };
   });
   const [profileContext, setProfileContext] = useState({
@@ -541,6 +627,7 @@ export function useSmartYesNoQuiz() {
         return;
       }
       markGuest(false);
+      sittingOwner.current = user.id;
 
       const [{ data: profile, error: profileError }, { data: documents, error: docsError }] =
         await Promise.all([
@@ -565,7 +652,13 @@ export function useSmartYesNoQuiz() {
         lifecycleStage: profile?.lifecycle_stage ?? "",
         entityType: profile?.entity_type ?? "",
       };
-      setTags([...new Set([...profileTags, ...docSatisfiedTags])]);
+      // The saved profile and any sitting from this tab both count, so a
+      // returning applicant never answers the same question again.
+      const savedSitting = readSitting(user.id);
+      if (savedSitting && Object.keys(savedSitting.answers).length > 0) {
+        setAnswers((current) => (Object.keys(current).length > 0 ? current : savedSitting.answers));
+      }
+      setTags([...new Set([...profileTags, ...docSatisfiedTags, ...(savedSitting?.tags ?? [])])]);
       setDocumentKeys(nextDocumentKeys);
       setProfileContext(context);
       try {
@@ -592,6 +685,7 @@ export function useSmartYesNoQuiz() {
         toast.error(message);
       }
     } finally {
+      setSittingReady(true);
       setLoading(false);
     }
   }, [markGuest]);
@@ -628,12 +722,13 @@ export function useSmartYesNoQuiz() {
       guestSetup.businessDescription.trim().length > 1);
 
   useEffect(() => {
-    if (!guestSetup.businessKey) return;
+    // Saved as a pair, so a reload does not ask for the state again.
     saveQuizBusiness({
       key: guestSetup.businessKey,
       description: guestSetup.businessDescription,
+      state: guestSetup.state,
     });
-  }, [guestSetup.businessKey, guestSetup.businessDescription]);
+  }, [guestSetup.businessKey, guestSetup.businessDescription, guestSetup.state]);
 
   useEffect(() => {
     if (!guestReady) return;
@@ -662,6 +757,13 @@ export function useSmartYesNoQuiz() {
     () => buildQuestionSequence(new Set(tags), new Set(documentKeys), answers),
     [answers, documentKeys, tags],
   );
+
+  // The sitting survives a reload or a return to the tab, so no question is
+  // asked twice.
+  useEffect(() => {
+    if (!sittingReady) return;
+    writeSitting(sittingOwner.current, answers, tags);
+  }, [answers, sittingReady, tags]);
   // The shared questions are the progress bar. Deeper questions come after, so
   // the bar fills on the first ten and then says "Extra".
   const coreTotal = STARTER_QUESTIONS.length;

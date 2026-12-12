@@ -78,9 +78,11 @@ describe("Smart Match question bank", () => {
 
   it("asks every shared question before any deeper question", () => {
     const sequence = buildQuestionSequence(new Set(["black_owned", "women_owned"]), new Set(), {});
-    expect(sequence).toHaveLength(14);
+    // Nine shared questions, because the saved Black tag already answers who
+    // owns 51% or more, and four deeper ones: two per path.
+    expect(sequence).toHaveLength(13);
     const firstDeeper = sequence.findIndex((question) => question.parentTag);
-    expect(firstDeeper).toBe(STARTER_QUESTIONS.length);
+    expect(firstDeeper).toBe(9);
     expect(sequence.slice(firstDeeper).every((question) => question.parentTag)).toBe(true);
   });
 
@@ -113,6 +115,17 @@ describe("Smart Match question bank", () => {
     expect(shared.some((question) => question.tag === "rural_business")).toBe(false);
     expect(shared.some((question) => question.tag === "pre_launch")).toBe(false);
     expect(shared).toHaveLength(8);
+  });
+
+  it("treats a saved demographic label as the ownership answer it means", () => {
+    const savedOnly = buildQuestionSequence(
+      new Set(["Black or African American", "woman-owned"]),
+      new Set(),
+      {},
+    );
+    expect(savedOnly.some((question) => question.tag === "minority_owned")).toBe(false);
+    // The saved woman-owned group opens the women's path.
+    expect(savedOnly.some((question) => question.parentTag === "women_owned")).toBe(true);
   });
 
   it("skips a federal readiness question a Vault document already answers", () => {

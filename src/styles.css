@@ -150,148 +150,319 @@
 }
 
 /*
- * The signed-in workspace uses the landing palette: deep teal page (#062e2f),
- * darker teal panels (#0b3d3a), teal borders and text, amber for the main
- * action. The components were written light-first, so this block repaints the
- * light classes inside the workspace scope. It stays on screen only, so the
- * owner analytics print keeps its white page.
+ * The workspace paints a light surface, but :root carries the dark palette.
+ * Re-declare the semantic tokens here so components that use bg-background,
+ * bg-card or text-muted-foreground render a light panel with dark text instead
+ * of a dark panel whose text the workspace has already forced dark.
  */
 .operator-workspace {
-  --background: #062e2f;
-  --foreground: #ffffff;
-  --card: #0b3d3a;
-  --card-foreground: #ffffff;
-  --popover: #0b3d3a;
-  --popover-foreground: #ffffff;
-  --secondary: #114845;
-  --secondary-foreground: #ffffff;
-  --muted: #0b3d3a;
-  --muted-foreground: rgba(204, 251, 241, 0.7);
-  --accent: #114845;
-  --accent-foreground: #ffffff;
-  --primary: #fcd34d;
-  --primary-foreground: #0f172a;
-  --destructive: oklch(0.58 0.19 25);
-  --border: rgba(45, 212, 191, 0.25);
-  --input: rgba(45, 212, 191, 0.45);
-  --ring: #fcd34d;
-  --success: #5eead4;
-  --warning: #fcd34d;
-  background-color: #062e2f;
-  color: #ffffff;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.208 0.042 265.755);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --secondary: oklch(0.97 0.004 255.508);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.97 0.004 255.508);
+  --muted-foreground: oklch(0.45 0.03 256.788);
+  --accent: oklch(0.96 0.025 160);
+  --accent-foreground: var(--foreground);
+  --primary: oklch(0.46 0.13 160);
+  --primary-foreground: oklch(0.985 0.003 247.858);
+  --destructive: oklch(0.48 0.18 25);
+  --border: oklch(0.82 0.01 255.508);
+  --input: oklch(0.65 0.01 255.508);
+  --ring: oklch(0.46 0.13 160);
+  --success: oklch(0.42 0.12 160);
+  --warning: oklch(0.45 0.11 75);
+  background-color: oklch(0.985 0.003 247.858);
+  color: var(--foreground);
 }
 
-@media screen {
-  .operator-workspace .bg-\[\#f5f8f7\] {
-    background-color: #062e2f;
-  }
-
-  /* Light cards become teal panels. */
-  .operator-workspace .bg-white,
-  .operator-workspace .bg-slate-50,
-  .operator-workspace .bg-slate-100 {
-    background-color: #0b3d3a;
-  }
-
-  .operator-workspace .bg-white\/70 {
-    background-color: rgba(11, 61, 58, 0.7);
-  }
-
-  .operator-workspace .bg-slate-100\/80,
-  .operator-workspace .bg-slate-200 {
-    background-color: #114845;
-  }
-
-  /* Card borders. */
-  .operator-workspace .border-slate-100,
-  .operator-workspace .border-slate-200,
-  .operator-workspace .border-slate-200\/80,
-  .operator-workspace .border-slate-300 {
-    border-color: rgba(45, 212, 191, 0.28);
-  }
-
-  /* Body text that was written for a white card. */
-  .operator-workspace .text-slate-900,
-  .operator-workspace .text-slate-800,
-  .operator-workspace .text-slate-700 {
-    color: #ffffff;
-  }
-
-  .operator-workspace .text-slate-600 {
-    color: rgba(204, 251, 241, 0.85);
-  }
-
-  .operator-workspace .text-slate-500,
-  .operator-workspace .text-slate-400 {
-    color: rgba(204, 251, 241, 0.68);
-  }
-
-  /* Deep accents that only read on white become light. */
-  .operator-workspace .text-teal-900,
-  .operator-workspace .text-teal-800,
-  .operator-workspace .text-teal-700,
-  .operator-workspace .hover\:text-teal-800:hover,
-  .operator-workspace .hover\:text-teal-900:hover {
-    color: #99f6e4;
-  }
-
-  .operator-workspace .text-red-700,
-  .operator-workspace .text-red-600 {
-    color: #fecaca;
-  }
-
-  .operator-workspace .text-amber-700,
-  .operator-workspace .text-amber-800 {
-    color: #fde68a;
-  }
-
-  .operator-workspace .text-emerald-700,
-  .operator-workspace .text-emerald-800 {
-    color: #a7f3d0;
-  }
-
-  .operator-workspace .text-blue-700,
-  .operator-workspace .text-blue-800 {
-    color: #bfdbfe;
-  }
-
-  /* Hover states follow the panel tint. */
-  .operator-workspace .hover\:bg-white:hover,
-  .operator-workspace .hover\:bg-slate-50:hover,
-  .operator-workspace .hover\:bg-slate-100:hover {
-    background-color: #114845;
-  }
-
-  .operator-workspace .hover\:border-slate-300:hover,
-  .operator-workspace .hover\:border-slate-400:hover {
-    border-color: #2dd4bf;
-  }
-
-  .operator-workspace .hover\:text-slate-900:hover,
-  .operator-workspace .hover\:text-slate-800:hover {
-    color: #ffffff;
-  }
-
-  /* Form fields on the teal surface. */
-  .operator-workspace input.border-border,
-  .operator-workspace textarea.border-border,
-  .operator-workspace select.border-border,
-  .operator-workspace button.border-border,
-  .operator-workspace input[class*="border-slate-"],
-  .operator-workspace textarea[class*="border-slate-"],
-  .operator-workspace select[class*="border-slate-"] {
-    border-color: rgba(45, 212, 191, 0.45);
-  }
-
-  .operator-workspace ::placeholder {
-    color: rgba(204, 251, 241, 0.55);
-  }
+.operator-workspace .bg-slate-950,
+.operator-workspace .bg-slate-900 {
+  background-color: oklch(1 0 0);
 }
 
-/* Paper stays white, even though the workspace is teal on screen. */
-@media print {
-  .operator-workspace {
-    background-color: #ffffff;
-    color: #0f172a;
-  }
+.operator-workspace .bg-slate-800 {
+  background-color: oklch(0.97 0.004 255.508);
+}
+
+.operator-workspace .text-white,
+.operator-workspace .text-slate-100,
+.operator-workspace .text-slate-200,
+.operator-workspace .text-slate-300 {
+  color: oklch(0.208 0.042 265.755);
+}
+
+.operator-workspace .text-slate-400,
+.operator-workspace .text-slate-500 {
+  color: oklch(0.45 0.03 256.788);
+}
+
+.operator-workspace .border-slate-800,
+.operator-workspace .border-slate-700,
+.operator-workspace .border-slate-600 {
+  border-color: oklch(0.82 0.01 255.508);
+}
+
+/* Solid accent buttons: dark enough for white labels. */
+.operator-workspace .bg-emerald-500,
+.operator-workspace .bg-emerald-600,
+.operator-workspace .bg-emerald-700,
+.operator-workspace .bg-blue-600 {
+  background-color: oklch(0.45 0.13 160);
+  color: oklch(0.985 0.003 247.858);
+}
+
+.operator-workspace .bg-red-500,
+.operator-workspace .bg-red-600,
+.operator-workspace .bg-red-700 {
+  background-color: oklch(0.5 0.18 25);
+  color: oklch(0.985 0.003 247.858);
+}
+
+.operator-workspace .text-blue-200,
+.operator-workspace .text-blue-300,
+.operator-workspace .text-blue-400 {
+  color: oklch(0.45 0.13 160);
+}
+
+.operator-workspace .operator-rail {
+  background-color: oklch(1 0 0);
+  border-color: oklch(0.9 0.01 255.508);
+}
+
+.operator-workspace .operator-rail .text-slate-400,
+.operator-workspace .operator-rail .text-slate-500 {
+  color: oklch(0.45 0.03 256.788);
+}
+
+.operator-workspace .operator-rail .hover\:text-white:hover {
+  color: oklch(0.208 0.042 265.755);
+}
+
+.operator-workspace .operator-rail .hover\:bg-slate-800:hover {
+  background-color: oklch(0.97 0.004 255.508);
+}
+
+.operator-workspace .operator-rail [aria-current="page"] {
+  background-color: oklch(0.45 0.13 160);
+  color: oklch(0.985 0.003 247.858);
+}
+
+/* Surfaces and borders authored for the dark palette. */
+.operator-workspace .bg-slate-900\/70 {
+  background-color: oklch(0.97 0.004 255.508);
+}
+
+.operator-workspace .bg-slate-700,
+.operator-workspace .bg-slate-600 {
+  background-color: oklch(0.9 0.01 255.508);
+}
+
+.operator-workspace .bg-emerald-950,
+.operator-workspace .bg-emerald-950\/60 {
+  background-color: oklch(0.96 0.03 160);
+}
+
+.operator-workspace .bg-amber-950\/40,
+.operator-workspace .bg-amber-950\/30 {
+  background-color: oklch(0.97 0.04 85);
+}
+
+.operator-workspace .bg-red-950 {
+  background-color: oklch(0.96 0.03 25);
+}
+
+.operator-workspace .bg-blue-950 {
+  background-color: oklch(0.96 0.02 160);
+}
+
+.operator-workspace .bg-violet-950 {
+  background-color: oklch(0.96 0.02 300);
+}
+
+.operator-workspace .border-emerald-200,
+.operator-workspace .border-emerald-300,
+.operator-workspace .border-emerald-400,
+.operator-workspace .border-emerald-500,
+.operator-workspace .border-emerald-600,
+.operator-workspace .border-emerald-700,
+.operator-workspace .border-emerald-800 {
+  border-color: oklch(0.75 0.1 160);
+}
+
+.operator-workspace .border-amber-500,
+.operator-workspace .border-amber-700 {
+  border-color: oklch(0.78 0.1 80);
+}
+
+.operator-workspace .border-red-700,
+.operator-workspace .border-red-800,
+.operator-workspace .border-red-900 {
+  border-color: oklch(0.78 0.1 25);
+}
+
+.operator-workspace .border-blue-700,
+.operator-workspace .border-blue-800,
+.operator-workspace .border-blue-900 {
+  border-color: oklch(0.78 0.08 250);
+}
+
+.operator-workspace .border-violet-800 {
+  border-color: oklch(0.78 0.08 300);
+}
+
+/* Accent text written for a dark surface needs to darken on white. */
+.operator-workspace .text-emerald-200,
+.operator-workspace .text-emerald-300,
+.operator-workspace .text-emerald-400,
+.operator-workspace .text-emerald-500 {
+  color: oklch(0.42 0.12 160);
+}
+
+.operator-workspace .text-amber-200,
+.operator-workspace .text-amber-300,
+.operator-workspace .text-amber-400,
+.operator-workspace .text-amber-500,
+.operator-workspace .text-amber-600,
+.operator-workspace .text-amber-700 {
+  color: oklch(0.45 0.11 75);
+}
+
+.operator-workspace .text-red-100,
+.operator-workspace .text-red-200,
+.operator-workspace .text-red-300,
+.operator-workspace .text-red-400 {
+  color: oklch(0.48 0.18 25);
+}
+
+/* Hover states keep the same light tints and stay legible. */
+.operator-workspace .hover\:bg-slate-800:hover,
+.operator-workspace .hover\:bg-slate-700:hover {
+  background-color: oklch(0.93 0.01 255.508);
+}
+
+.operator-workspace .hover\:bg-slate-600:hover {
+  background-color: oklch(0.89 0.01 255.508);
+}
+
+.operator-workspace .hover\:bg-red-950:hover {
+  background-color: oklch(0.94 0.04 25);
+}
+
+.operator-workspace .hover\:bg-emerald-950:hover {
+  background-color: oklch(0.94 0.04 160);
+}
+
+.operator-workspace .hover\:bg-emerald-500:hover,
+.operator-workspace .hover\:bg-blue-500:hover {
+  background-color: oklch(0.5 0.14 160);
+}
+
+.operator-workspace .hover\:bg-emerald-600:hover {
+  background-color: oklch(0.48 0.13 160);
+}
+
+.operator-workspace .hover\:bg-red-500:hover {
+  background-color: oklch(0.55 0.18 25);
+}
+
+.operator-workspace .hover\:border-emerald-500:hover {
+  border-color: oklch(0.6 0.12 160);
+}
+
+.operator-workspace .hover\:border-slate-600:hover {
+  border-color: oklch(0.7 0.01 255.508);
+}
+
+.operator-workspace .hover\:text-emerald-300:hover {
+  color: oklch(0.36 0.11 160);
+}
+
+.operator-workspace .hover\:text-emerald-700:hover {
+  color: oklch(0.38 0.1 160);
+}
+
+/* Form controls need a 3:1 boundary against their white surface. */
+.operator-workspace input.border-border,
+.operator-workspace textarea.border-border,
+.operator-workspace select.border-border,
+.operator-workspace button.border-border {
+  border-color: var(--input);
+}
+
+.operator-workspace input.border-slate-600,
+.operator-workspace input.border-slate-700,
+.operator-workspace input.border-slate-800,
+.operator-workspace textarea.border-slate-600,
+.operator-workspace textarea.border-slate-700,
+.operator-workspace textarea.border-slate-800,
+.operator-workspace select.border-slate-600,
+.operator-workspace select.border-slate-700,
+.operator-workspace select.border-slate-800 {
+  border-color: oklch(0.65 0.01 255.508);
+}
+
+/*
+ * Landing palette on the light workspace.
+ *
+ * The dark panels now carry the landing colours (#062e2f, #0b3d3a, teal
+ * accents) instead of slate and emerald. The workspace still paints a light
+ * surface, so the same remap runs again for the new class names. Attribute
+ * selectors are used because they also reach the /60 and /80 forms that the
+ * exact-class rules never matched.
+ */
+.operator-workspace [class*="bg-[#062e2f]"],
+.operator-workspace [class*="bg-[#0b3d3a]"] {
+  background-color: oklch(1 0 0);
+}
+
+/* A see-through inset stays a tint; only an opaque panel becomes white. */
+.operator-workspace [class*="bg-[#062e2f]/"],
+.operator-workspace [class*="bg-[#0b3d3a]/"] {
+  background-color: oklch(0.97 0.004 255.508);
+}
+
+.operator-workspace [class*="bg-teal-950"] {
+  background-color: oklch(0.96 0.03 160);
+}
+
+.operator-workspace [class*="bg-teal-900"] {
+  background-color: oklch(0.93 0.03 160);
+}
+
+.operator-workspace [class*="text-teal-50"],
+.operator-workspace [class*="text-teal-100"],
+.operator-workspace [class*="text-teal-200"] {
+  color: oklch(0.208 0.042 265.755);
+}
+
+.operator-workspace [class*="text-teal-300"],
+.operator-workspace [class*="text-teal-400"] {
+  color: oklch(0.45 0.13 160);
+}
+
+.operator-workspace [class*="border-teal-600"],
+.operator-workspace [class*="border-teal-700"],
+.operator-workspace [class*="border-teal-800"] {
+  border-color: oklch(0.82 0.01 255.508);
+}
+
+/* Solid accent buttons: dark enough for white labels. */
+.operator-workspace .bg-teal-500,
+.operator-workspace .bg-teal-600,
+.operator-workspace .bg-teal-700,
+.operator-workspace .hover\:bg-teal-500:hover,
+.operator-workspace .hover\:bg-teal-600:hover {
+  background-color: oklch(0.45 0.13 160);
+  color: oklch(0.985 0.003 247.858);
+}
+
+.operator-workspace input[class*="border-teal-"],
+.operator-workspace textarea[class*="border-teal-"],
+.operator-workspace select[class*="border-teal-"] {
+  border-color: oklch(0.65 0.01 255.508);
 }

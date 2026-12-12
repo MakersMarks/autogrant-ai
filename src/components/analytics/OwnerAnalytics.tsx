@@ -218,7 +218,7 @@ export function OwnerAnalytics() {
     result?.ok && result.inbox?.alerts ? result.inbox.alerts.filter((alert) => !alert.readAt) : [];
 
   return (
-    <main className="operator-workspace min-h-screen bg-[#f5f8f7] pb-12 print:bg-white">
+    <main className="min-h-screen bg-[#f5f8f7] pb-12 print:bg-white">
       <header className="bg-[#062e2f] px-4 pb-5 pt-4 text-white sm:px-6 print:bg-white print:text-slate-900">
         <div className="mx-auto max-w-6xl space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">

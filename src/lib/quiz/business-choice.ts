@@ -13,6 +13,8 @@ const KEY = "autogrant.quizBusiness.v1";
 export type QuizBusinessChoice = {
   key: string;
   description: string;
+  /** The state code the visitor picked, so a reload resumes at the questions. */
+  state?: string;
 };
 
 function storage(): Storage | null {
@@ -32,7 +34,9 @@ export function saveQuizBusiness(choice: QuizBusinessChoice): void {
       KEY,
       JSON.stringify({
         key: choice.key,
-        description: choice.key === OTHER_BUSINESS_KEY ? choice.description.trim().slice(0, 80) : "",
+        description:
+          choice.key === OTHER_BUSINESS_KEY ? choice.description.trim().slice(0, 80) : "",
+        state: (choice.state ?? "").trim().slice(0, 2),
       }),
     );
   } catch {
@@ -48,11 +52,16 @@ export function loadQuizBusiness(): QuizBusinessChoice | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const { key, description } = parsed as { key?: unknown; description?: unknown };
+    const { key, description, state } = parsed as {
+      key?: unknown;
+      description?: unknown;
+      state?: unknown;
+    };
     if (typeof key !== "string" || !key) return null;
     return {
       key,
       description: typeof description === "string" ? description.slice(0, 80) : "",
+      state: typeof state === "string" ? state.slice(0, 2) : "",
     };
   } catch {
     return null;
