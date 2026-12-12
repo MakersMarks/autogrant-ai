@@ -49,6 +49,7 @@ import { standardizedDemographicTags } from "@/lib/grants-gov/scoring";
 import { directoryPreviewPrograms } from "@/lib/grants/directory";
 import {
   applyFilters,
+  businessForIndustry,
   businessFromInput,
   closeLabel,
   eligibilityLine,
@@ -57,7 +58,12 @@ import {
   regionLabel,
   type OwnerType,
 } from "@/lib/grants/preview-fit";
-import { loadQuizBusiness, saveQuizBusiness } from "@/lib/quiz/business-choice";
+import {
+  loadQuizBusiness,
+  quizBusiness,
+  saveQuizBusiness,
+  skippedIndustryQuestions,
+} from "@/lib/quiz/business-choice";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
 
@@ -402,6 +408,8 @@ export function buildQuestionSequence(
   tags: ReadonlySet<string>,
   documentKeys: ReadonlySet<string>,
   answers: Readonly<Record<string, Answer>>,
+  /** Questions the picked trade already answers "no" for. */
+  skippedTags: ReadonlySet<string> = new Set<string>(),
 ): YesNoQuestion[] {
   // A saved profile can hold a label such as "woman-owned" instead of the tag,
   // so the standard tag is read alongside it. Without this, a saved answer
@@ -411,7 +419,9 @@ export function buildQuestionSequence(
   const stops = (question: YesNoQuestion) =>
     isSatisfied(question, known, documentKeys) || answered(question);
 
-  const shared = STARTER_QUESTIONS.filter((question) => !stops(question));
+  const shared = STARTER_QUESTIONS.filter(
+    (question) => !skippedTags.has(question.tag) && !stops(question),
+  );
 
   const deeper: YesNoQuestion[] = [];
   const usedPerPath = new Map<string, number>();
@@ -630,6 +640,7 @@ export function useSmartYesNoQuiz() {
     location: "",
     lifecycleStage: "",
     entityType: "",
+    industry: "",
   });
 
   const markGuest = useCallback((value: boolean) => {
@@ -661,7 +672,7 @@ export function useSmartYesNoQuiz() {
         await Promise.all([
           supabase
             .from("profiles")
-            .select("demographics, location, lifecycle_stage, entity_type")
+            .select("demographics, location, lifecycle_stage, entity_type, industry")
             .eq("id", user.id)
             .maybeSingle(),
           supabase.from("vault_documents").select("slot_key").eq("user_id", user.id),
@@ -674,25 +685,59 @@ export function useSmartYesNoQuiz() {
         (question.satisfiedByDocument ?? []).some((key) => nextDocumentKeys.includes(key)),
       ).map((question) => question.tag);
       const profileTags = profile?.demographics ?? [];
-      const context = {
-        state: stateCodeFromLocation(profile?.location ?? "") ?? "",
-        location: profile?.location ?? "",
-        lifecycleStage: profile?.lifecycle_stage ?? "",
-        entityType: profile?.entity_type ?? "",
-      };
       // The saved profile and any sitting from this tab both count, so a
       // returning applicant never answers the same question again.
       const savedSitting = readSitting(user.id);
       if (savedSitting && Object.keys(savedSitting.answers).length > 0) {
         setAnswers((current) => (Object.keys(current).length > 0 ? current : savedSitting.answers));
       }
-      setTags([...new Set([...profileTags, ...docSatisfiedTags, ...(savedSitting?.tags ?? [])])]);
+      const effectiveTags = [
+        ...new Set([...profileTags, ...docSatisfiedTags, ...(savedSitting?.tags ?? [])]),
+      ];
+      // A guest who signs in keeps the answers given in this tab. Copy them
+      // into the new, empty profile once, so the quiz never asks those
+      // questions again and a draft starts with the same facts. A profile that
+      // already holds answers is never overwritten.
+      const choice = loadQuizBusiness();
+      const profileLocation = (profile?.location ?? "").trim();
+      const carriedLocation =
+        !profileLocation && choice?.state
+          ? choice.city?.trim()
+            ? `${choice.city.trim()}, ${choice.state}`
+            : choice.state
+          : profileLocation;
+      if (profileTags.length === 0 && savedSitting) {
+        const carried: { demographics?: string[]; location?: string } = {};
+        if (savedSitting.tags.length > 0) carried["demographics"] = savedSitting.tags;
+        if (carriedLocation && carriedLocation !== profileLocation) {
+          carried["location"] = carriedLocation;
+        }
+        if (Object.keys(carried).length > 0) {
+          const { error: carryError } = await supabase
+            .from("profiles")
+            .update(carried)
+            .eq("id", user.id);
+          // The answers stay in this tab, so a failed copy loses nothing the
+          // quiz cannot read again.
+          if (carryError) {
+            toast.error(`Could not save your quiz answers: ${carryError.message}`);
+          }
+        }
+      }
+      const context = {
+        state: stateCodeFromLocation(carriedLocation) ?? "",
+        location: carriedLocation,
+        lifecycleStage: profile?.lifecycle_stage ?? "",
+        entityType: profile?.entity_type ?? "",
+        industry: profile?.industry ?? "",
+      };
+      setTags(effectiveTags);
       setDocumentKeys(nextDocumentKeys);
       setProfileContext(context);
       try {
         setMatchCount(
           await loadMatchCount(
-            [...profileTags, ...docSatisfiedTags],
+            effectiveTags,
             context.state,
             context.location,
             context.lifecycleStage,
@@ -790,9 +835,20 @@ export function useSmartYesNoQuiz() {
     tags,
   ]);
 
+  // A known trade skips the work questions it cannot use: a salon is never
+  // asked about software or prototypes.
+  const business = useMemo(
+    () =>
+      guest
+        ? quizBusiness(guestSetup.businessKey, guestSetup.businessDescription)
+        : businessForIndustry(profileContext.industry),
+    [guest, guestSetup.businessKey, guestSetup.businessDescription, profileContext.industry],
+  );
+  const skippedQuestions = useMemo(() => skippedIndustryQuestions(business), [business]);
+
   const questions = useMemo(
-    () => buildQuestionSequence(new Set(tags), new Set(documentKeys), answers),
-    [answers, documentKeys, tags],
+    () => buildQuestionSequence(new Set(tags), new Set(documentKeys), answers, skippedQuestions),
+    [answers, documentKeys, tags, skippedQuestions],
   );
 
   // The sitting survives a reload or a return to the tab, so no question is
@@ -802,8 +858,12 @@ export function useSmartYesNoQuiz() {
     writeSitting(sittingOwner.current, answers, tags);
   }, [answers, sittingReady, tags]);
   // The shared questions are the progress bar. Deeper questions come after, so
-  // the bar fills on the first ten and then says "Extra".
-  const coreTotal = STARTER_QUESTIONS.length;
+  // the bar fills on the shared questions and then says "Extra". A skipped
+  // trade question is not counted, so the bar can reach the end.
+  const coreTotal = Math.max(
+    1,
+    STARTER_QUESTIONS.filter((question) => !skippedQuestions.has(question.tag)).length,
+  );
   const coreAnswered = Math.max(
     0,
     coreTotal - questions.filter((question) => !question.parentTag).length,
@@ -823,7 +883,11 @@ export function useSmartYesNoQuiz() {
       .eq("id", user.id);
     if (error) throw new Error(`Could not save your profile: ${error.message}`);
   }, []);
-  const currentQuestion = finished ? null : (questions[index] ?? null);
+  // Changing the trade can shorten the list under the sitting. Clamp to the
+  // last open question instead of jumping to the matches screen.
+  const currentQuestion = finished
+    ? null
+    : (questions[Math.min(index, questions.length - 1)] ?? null);
 
   const answer = useCallback(
     async (value: Answer) => {
@@ -855,6 +919,7 @@ export function useSmartYesNoQuiz() {
         new Set(nextTags),
         new Set(documentKeys),
         nextAnswers,
+        skippedQuestions,
       );
       trackEvent("quiz_step_complete", {
         properties: { question: current.id, step: index + 1 },
@@ -884,7 +949,17 @@ export function useSmartYesNoQuiz() {
         }
       }
     },
-    [answers, currentQuestion, documentKeys, index, persistTags, profileContext, saving, tags],
+    [
+      answers,
+      currentQuestion,
+      documentKeys,
+      index,
+      persistTags,
+      profileContext,
+      saving,
+      skippedQuestions,
+      tags,
+    ],
   );
 
   const goBack = useCallback(() => {

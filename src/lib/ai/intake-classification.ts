@@ -1,5 +1,6 @@
 import { CUSTOM_DOC_SLOTS, coreDocSlots, inferVaultSlotKey } from "@/lib/grants";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
+import type { DocumentFact } from "@/lib/document-facts";
 
 export type VaultCategoryTag = "legal_tax" | "license_permit" | "vendor_quote" | "financial";
 
@@ -26,6 +27,8 @@ export type IntakeAnalysis = {
   textTruncated: boolean;
   method: "ai" | "rules";
   note?: string;
+  /** Facts the document itself prints, read from its text only. */
+  facts?: DocumentFact[];
 };
 
 export type IntakeProfile = {

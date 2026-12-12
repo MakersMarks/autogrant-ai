@@ -189,6 +189,49 @@ export function googleCalendarUrl(event: {
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
+type FileShareNavigator = Navigator & {
+  canShare?: (data: { files?: File[] }) => boolean;
+  share?: (data: { files?: File[]; title?: string }) => Promise<void>;
+};
+
+/**
+ * Saves an .ics file with a path that works on a phone.
+ *
+ * A blob download can fail with no message in mobile Safari. When the browser
+ * can share files, the share sheet opens instead, so the founder can send the
+ * file to Calendar, Files or Mail in one step. A cancelled share is not an
+ * error, and a browser without file sharing still gets the download.
+ */
+export async function saveIcsFile(
+  fileName: string,
+  content: string,
+  options: { title?: string } = {},
+): Promise<"shared" | "downloaded" | "cancelled"> {
+  const type = "text/calendar;charset=utf-8";
+  const file = typeof File === "function" ? new File([content], fileName, { type }) : null;
+  const shareNavigator = typeof navigator === "undefined" ? null : (navigator as FileShareNavigator);
+  const canShare = Boolean(file && shareNavigator?.share && shareNavigator.canShare?.({ files: [file!] }));
+  if (file && canShare) {
+    try {
+      await shareNavigator!.share!({ files: [file], title: options.title ?? "AutoGrant deadlines" });
+      return "shared";
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
+    }
+  }
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.rel = "noopener";
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return "downloaded";
+}
+
 /** `autogrant-deadlines-2026-12-02.ics` */
 export function icsFileName(now: Date = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, "0");

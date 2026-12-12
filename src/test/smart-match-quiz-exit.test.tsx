@@ -22,6 +22,9 @@ vi.mock("@/hooks/useSmartYesNoQuiz", () => ({
     matchCountError: "",
     needsAuth: false,
     questionCount: 6,
+    answeredCount: 0,
+    coreAnswered: 0,
+    coreTotal: 6,
     saving: false,
   }),
 }));
@@ -42,12 +45,12 @@ import { SmartMatchQuiz } from "@/components/autogrant/SmartMatchQuiz";
 describe("Smart Match quiz route exits", () => {
   it("offers a way out while a question is showing", () => {
     render(<SmartMatchQuiz />);
-    expect(screen.getByRole("link", { name: "Leave quiz" }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: "Leave" }).getAttribute("href")).toBe("/");
   });
 
   it("ends the sitting early instead of forcing every remaining question", () => {
     render(<SmartMatchQuiz />);
-    fireEvent.click(screen.getByRole("button", { name: "Finish now and see my matches" }));
+    fireEvent.click(screen.getByRole("button", { name: "See my matches" }));
     expect(mocks.finish).toHaveBeenCalledTimes(1);
   });
 });

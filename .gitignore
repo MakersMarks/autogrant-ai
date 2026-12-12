@@ -51,6 +51,7 @@ practice/*.pid
 artifacts/
 shots/
 sitemap-status.png
+quiz-mobile.png
 
 # Supabase CLI local state
 supabase/.temp/

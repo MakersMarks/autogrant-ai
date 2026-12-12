@@ -14,6 +14,8 @@ export type VaultUploadResult = {
   ok: boolean;
   doc?: VaultDocument;
   analysis?: IntakeAnalysis;
+  /** Labels of the details that were added to an empty profile field. */
+  appliedFacts?: string[];
   error?: string;
   reason?: "cancelled" | "save_timeout";
 };

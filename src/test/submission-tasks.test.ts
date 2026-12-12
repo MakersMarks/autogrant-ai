@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildFilingGuide,
   buildNoticeTasks,
   openRequiredTasks,
   parseTaskProgress,
@@ -67,6 +68,33 @@ describe("notice submission tasks", () => {
     expect(open.some((task: NoticeTask) => task.key === "registration:sam")).toBe(false);
     expect(open.some((task: NoticeTask) => task.key === "limit:words:need")).toBe(false);
     expect(open.some((task: NoticeTask) => task.key === "submit:portal")).toBe(true);
+  });
+
+  it("names the portal only when the notice names it", () => {
+    const federal = buildFilingGuide({
+      noticeText: "Submit the application in Grants.gov. A Workspace is required.",
+      deadline: "2027-03-31",
+    });
+    expect(federal.portal).toBe("Grants.gov");
+    expect(federal.namedInNotice).toBe(true);
+    expect(federal.closeDate).toBe("2027-03-31");
+    expect(federal.steps[1]?.title).toBe("Create or open a Workspace");
+
+    const plain = buildFilingGuide({ noticeText: "Email the form to the funder." });
+    expect(plain.portal).toBe("the funder's portal");
+    expect(plain.namedInNotice).toBe(false);
+    expect(plain.closeDate).toBeUndefined();
+    expect(plain.steps.map((step) => step.title)).toContain("Start the application");
+  });
+
+  it("links the funder's own page when the record carries one", () => {
+    const guide = buildFilingGuide({
+      noticeText: "Submit in Grants.gov.",
+      portalUrl: "https://example.gov/apply",
+    });
+    expect(guide.portalUrl).toBe("https://example.gov/apply");
+    expect(buildFilingGuide({}).portalUrl).toBeUndefined();
+    expect(buildFilingGuide({ portalUrl: "javascript:alert(1)" }).portalUrl).toBeUndefined();
   });
 
   it("ignores junk in saved progress", () => {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CalendarPlus, Check } from "lucide-react";
 import {
+  buildFilingGuide,
   buildNoticeTasks,
   isoToday,
   openRequiredTasks,
@@ -11,7 +12,7 @@ import {
   type NoticeTaskInput,
   type NoticeTaskProgress,
 } from "@/lib/drafting/submission-tasks";
-import { buildDeadlineCalendar } from "@/lib/grants/ics";
+import { buildDeadlineCalendar, saveIcsFile } from "@/lib/grants/ics";
 
 /**
  * Every form, letter, registration and limit the notice names, as a list with
@@ -28,7 +29,8 @@ export function SubmissionTasksPanel({
   budgetRequired,
   noticeText,
   costShare,
-}: NoticeTaskInput & { grantId: string; title: string }) {
+  portalUrl,
+}: NoticeTaskInput & { grantId: string; title: string; portalUrl?: string | undefined }) {
   const [progress, setProgress] = useState<NoticeTaskProgress>({});
   useEffect(() => {
     setProgress(readTaskProgress(grantId));
@@ -55,6 +57,11 @@ export function SubmissionTasksPanel({
     // The signature is the content of the list; the array is new each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- content is the dependency
   }, [grantId, signature]);
+  // General filing steps. The portal name comes only from the notice's words.
+  const guide = useMemo(
+    () => buildFilingGuide({ noticeText, deadline, portalUrl }),
+    [noticeText, deadline, portalUrl],
+  );
   const open = openRequiredTasks(tasks, progress);
   const done = tasks.filter((task) => progress[task.key]).length;
   const percent = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
@@ -82,12 +89,10 @@ export function SubmissionTasksPanel({
     );
     if (!events.length) return;
     const file = buildDeadlineCalendar(events, { calendarName: `AutoGrant: ${title}` });
-    const url = URL.createObjectURL(new Blob([file], { type: "text/calendar" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "autogrant-submission-dates.ics";
-    link.click();
-    URL.revokeObjectURL(url);
+    // The share sheet works on a phone, where a blob download can fail with no message.
+    void saveIcsFile("autogrant-submission-dates.ics", file, { title: `${title} dates` }).catch(
+      () => undefined,
+    );
   };
 
   return (
@@ -167,6 +172,16 @@ export function SubmissionTasksPanel({
                         : ""}
                     </p>
                   ) : null}
+                  {task.key === "submit:portal" && guide.portalUrl ? (
+                    <a
+                      href={guide.portalUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] font-semibold text-teal-800 underline underline-offset-2"
+                    >
+                      Open the funder page
+                    </a>
+                  ) : null}
                 </div>
               </li>
             );
@@ -177,6 +192,47 @@ export function SubmissionTasksPanel({
         Dates run back from the funder&apos;s close date. Where the notice gives no date, the task
         carries none and AutoGrant does not invent one.
       </p>
+
+      <div className="rounded-lg border border-teal-800/15 bg-teal-50/40 p-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+          <p className="text-xs font-bold text-teal-900">How to file</p>
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-teal-800/70">
+            {guide.namedInNotice ? `The notice names ${guide.portal}` : "General steps"}
+          </span>
+        </div>
+        {guide.closeDate ? (
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Close date on the notice: {formatDay(guide.closeDate)}.
+          </p>
+        ) : null}
+        <ol className="mt-2 space-y-2">
+          {guide.steps.map((step, index) => (
+            <li key={step.title} className="flex gap-2">
+              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#062e2f] text-[10px] font-bold text-white">
+                {index + 1}
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold">{step.title}</p>
+                <p className="text-[11px] text-muted-foreground">{step.detail}</p>
+                {index === 0 && guide.portalUrl ? (
+                  <a
+                    href={guide.portalUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] font-semibold text-teal-800 underline underline-offset-2"
+                  >
+                    Open the official page
+                  </a>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          These are general filing steps. The funder&apos;s notice decides the real portal, forms,
+          fees and deadline.
+        </p>
+      </div>
     </section>
   );
 }

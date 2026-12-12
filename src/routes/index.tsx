@@ -1000,10 +1000,11 @@ function IndexComponent() {
     if (result.ok && doc) {
       setVaultDocs((prev) => [doc, ...prev.filter((item) => item.id !== doc.id)]);
       setUploadSlotKey("");
+      const added = result.appliedFacts ?? [];
       setStatusMessage(
         `Saved ${doc.name} to your Vault${
           result.analysis ? ` as ${result.analysis.documentType}` : ""
-        }.`,
+        }.${added.length ? ` Added to your profile: ${added.join(", ")}.` : ""}`,
       );
     } else if (result.error) {
       setStatusMessage(result.error);

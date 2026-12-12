@@ -220,6 +220,103 @@ export function buildNoticeTasks(input: NoticeTaskInput): NoticeTask[] {
 }
 
 /* ------------------------------------------------------------------ */
+/* How to file, in general terms.                                      */
+/* ------------------------------------------------------------------ */
+
+export type FilingStep = { title: string; detail: string };
+
+export type FilingGuide = {
+  /** The portal the notice names, or a plain phrase when it names none. */
+  portal: string;
+  /** True only when the notice's own text names the portal. */
+  namedInNotice: boolean;
+  /** The funder's own page for this program, when the record carries one. */
+  portalUrl?: string;
+  steps: FilingStep[];
+  /** The funder's close date, when the funder posted one. */
+  closeDate?: string;
+};
+
+/**
+ * The steps between a finished package and a filed application.
+ *
+ * The steps are general on purpose. Only the portal name comes from the data:
+ * the notice's own words. A notice that names no portal gets no portal name,
+ * because a wrong portal is worse than a plain instruction.
+ */
+/** Only an http(s) address is ever linked. */
+function safeHttpUrl(value: string | null | undefined): string | undefined {
+  if (!value?.trim()) return undefined;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function buildFilingGuide(input: {
+  noticeText?: string | null | undefined;
+  deadline?: string | null | undefined;
+  /** The funder's page from the directory row, so the founder does not search for it. */
+  portalUrl?: string | null | undefined;
+}): FilingGuide {
+  const text = (input.noticeText ?? "").toLowerCase();
+  const named = /grants\.gov/.test(text)
+    ? "Grants.gov"
+    : /research\.gov/.test(text)
+      ? "Research.gov"
+      : null;
+  const portal = named ?? "the funder's portal";
+  const closeDate = input.deadline?.slice(0, 10);
+  const portalUrl = safeHttpUrl(input.portalUrl);
+
+  const steps: FilingStep[] = [
+    {
+      title: `Open ${portal}`,
+      detail: named
+        ? "Sign in with the account the notice names. Keep the same browser open until you submit."
+        : "Open the page the funder gives for applications. If you cannot find it, ask the funder's contact before the close date.",
+    },
+    {
+      title: named === "Grants.gov" ? "Create or open a Workspace" : "Start the application",
+      detail:
+        named === "Grants.gov"
+          ? "A Workspace holds one application. Add the forms the notice lists, and nothing the notice does not ask for."
+          : "Start a new application for this program. Add the forms the notice lists.",
+    },
+    {
+      title: "Attach the finished files",
+      detail:
+        "Upload the documents and evidence from this package, in the file type the notice asks for. Open each file after upload and check the pages.",
+    },
+    {
+      title: "Fill the portal's own fields",
+      detail:
+        "Enter the legal name, address, budget and identifiers the form asks for. Copy them from your profile, so they match your documents.",
+    },
+    {
+      title: "Run the portal's check",
+      detail:
+        "Fix every error the portal reports. Read the notice again for limits, signatures and required attachments.",
+    },
+    {
+      title: "Submit and save the confirmation",
+      detail:
+        "Only you can submit. Save the confirmation page or number, then mark this task done in the tracker.",
+    },
+  ];
+
+  return {
+    portal,
+    namedInNotice: named !== null,
+    steps,
+    ...(portalUrl ? { portalUrl } : {}),
+    ...(closeDate ? { closeDate } : {}),
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Progress, kept per programme so a ticked task survives a reload.    */
 /* ------------------------------------------------------------------ */
 

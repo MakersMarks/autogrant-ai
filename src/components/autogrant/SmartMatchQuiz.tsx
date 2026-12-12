@@ -118,7 +118,7 @@ export function SmartMatchQuiz() {
                 <span className="truncate">{currentQuestion.category}</span>
                 <span className="shrink-0 pl-2">
                   {onCoreQuestion
-                    ? `${Math.min(coreAnswered + 1, coreTotal)} of ${coreTotal}`
+                    ? `Step ${Math.min(coreAnswered + 1, coreTotal)} of ${coreTotal}`
                     : "Extra"}
                 </span>
               </div>
@@ -281,7 +281,7 @@ export function SmartMatchQuiz() {
                         type="button"
                         disabled={saving}
                         onClick={() => void answer("skip")}
-                        className="w-full py-1 text-xs font-medium text-slate-500 underline underline-offset-4"
+                        className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-medium text-slate-600 transition hover:border-slate-300 disabled:opacity-50"
                       >
                         Prefer not to say
                       </button>

@@ -28,6 +28,8 @@ export type YesNoQuestion = {
   question: string;
   helper: string;
   parentTag?: string;
+  /** A question this tag makes pointless for the picked trade; see skippedIndustryQuestions. */
+  skippedForTrade?: boolean;
   satisfiedByDocument?: readonly string[];
   /** Present on a choice question; the same question is not asked twice. */
   options?: YesNoOption[];
@@ -100,12 +102,14 @@ const STARTER: Omit<YesNoQuestion, "id">[] = [
     category: "Your work",
     question: "Does the business build software, hardware or another technology product?",
     helper: "Opens technology, prototyping and research funding.",
+    skippedForTrade: true,
   },
   {
     tag: "food_agriculture",
     category: "Your work",
     question: "Does the business produce, process or sell food or farm products?",
     helper: "Opens food systems, farm and rural programs.",
+    skippedForTrade: true,
   },
   {
     tag: "rural_business",

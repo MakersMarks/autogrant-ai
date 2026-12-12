@@ -5,6 +5,7 @@ import { MAX_UPLOAD_BYTES, vaultMimeTypeForFileName } from "@/lib/grants";
 import { extractDocumentText } from "./ai/documents.server";
 import { classifyIntakeDocument } from "./ai/intake-classification.server";
 import { withTimeout } from "./async-timeout";
+import { documentFactUpdate, extractDocumentFacts } from "./document-facts";
 import {
   intakeContentRejection,
   intakeSlotCatalog,
@@ -55,6 +56,61 @@ async function profileFor(
     ...(data?.funding_goal ? { fundingGoal: data.funding_goal } : {}),
     ...(data?.funding_purpose ? { fundingPurpose: data.funding_purpose } : {}),
   };
+}
+
+type LooseProfileClient = {
+  from(table: "profiles"): {
+    select(columns: string): {
+      eq(
+        column: "id",
+        value: string,
+      ): {
+        maybeSingle(): PromiseLike<{
+          data: Record<string, unknown> | null;
+          error: { message: string } | null;
+        }>;
+      };
+    };
+    update(values: Record<string, unknown>): {
+      eq(column: "id", value: string): PromiseLike<{ error: { message: string } | null }>;
+    };
+  };
+};
+
+/**
+ * Writes the facts a document prints into empty profile columns. It never
+ * replaces an answer the applicant gave, and it skips a column the connected
+ * database has not added yet. A failure here must not undo the Vault save.
+ */
+async function fillProfileFromFacts(
+  client: LooseProfileClient,
+  userId: string,
+  text: string,
+): Promise<string[]> {
+  try {
+    const facts = extractDocumentFacts(text);
+    if (!facts.length) return [];
+    const { data: row, error } = await client
+      .from("profiles")
+      .select("*")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error || !row) return [];
+    const { update, applied } = documentFactUpdate(facts, row);
+    if (!applied.length) return [];
+    const { error: writeError } = await client
+      .from("profiles")
+      .update({ ...update, updated_at: new Date().toISOString() })
+      .eq("id", userId);
+    if (writeError) {
+      console.warn(`Document facts were not added to the profile: ${writeError.message}`);
+      return [];
+    }
+    return applied.map((fact) => fact.label);
+  } catch (cause) {
+    console.warn(`Document facts were not added to the profile: ${String(cause)}`);
+    return [];
+  }
 }
 
 async function downloadStaged(
@@ -152,7 +208,11 @@ export const analyzeVaultIntake = createServerFn({ method: "POST" })
       await context.supabase.storage.from("vault").remove([data.storagePath]);
     }
 
-    return { analysis };
+    return {
+      analysis: analysis.relevant
+        ? { ...analysis, facts: extractDocumentFacts(text) }
+        : analysis,
+    };
   });
 
 export const saveVaultIntake = createServerFn({ method: "POST" })
@@ -247,6 +307,14 @@ export const saveVaultIntake = createServerFn({ method: "POST" })
       );
     }
 
+    // The Vault row is durable, so the profile fill runs after it. The applicant
+    // gets one extra value from the same upload, and only into empty fields.
+    const appliedFacts = await fillProfileFromFacts(
+      context.supabase as unknown as LooseProfileClient,
+      context.userId,
+      text,
+    );
+
     // Best-effort cleanup of the review copy. The document row is already
     // durable, so a cleanup failure must not turn a successful save into an
     // error the applicant would retry (and duplicate).
@@ -275,5 +343,6 @@ export const saveVaultIntake = createServerFn({ method: "POST" })
       ...(row.category_tag ? { categoryTag: row.category_tag } : {}),
       ...(row.grant_id ? { grantId: row.grant_id } : {}),
       slotKey: row.slot_key,
+      ...(appliedFacts.length ? { appliedFacts } : {}),
     };
   });

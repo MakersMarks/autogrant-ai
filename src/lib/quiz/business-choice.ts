@@ -1,4 +1,9 @@
-import { OTHER_BUSINESS_KEY } from "@/lib/grants/preview-fit";
+import {
+  businessFor,
+  businessForIndustry,
+  OTHER_BUSINESS_KEY,
+  type PreviewBusiness,
+} from "@/lib/grants/preview-fit";
 
 /**
  * The trade a visitor picked in the quiz, in this tab only.
@@ -18,6 +23,47 @@ export type QuizBusinessChoice = {
   /** The town the visitor typed, so local programs are judged by their town. */
   city?: string;
 };
+
+/**
+ * The trade rules for the quiz: the picked trade, or the trade in the visitor's
+ * own words. An unknown pick keeps the plain small-business rule.
+ */
+export function quizBusiness(key: string, description = ""): PreviewBusiness {
+  if (key !== OTHER_BUSINESS_KEY) return businessFor(key);
+  return businessForIndustry(description);
+}
+
+/**
+ * Trades that answer a work question yes by nature. These are always asked,
+ * even when the trade rule hides federal research programs, because a maker or
+ * a designer can still have a product the question describes.
+ */
+const ALWAYS_ASKED: Record<string, readonly string[]> = {
+  technology_business: ["tech", "manufacturing", "creative", "professional", "ecommerce"],
+  food_agriculture: ["farm", "bakery", "restaurant", "events", "manufacturing"],
+};
+
+/**
+ * Questions a picked trade makes pointless.
+ *
+ * The trade rules already hide every program a question could open: a salon's
+ * rules drop SBIR and farm programs, so asking a salon owner about software or
+ * prototypes only wastes a screen. The test reads those same rules, so the
+ * question comes back the moment the trade could use the answer.
+ */
+export function skippedIndustryQuestions(business: PreviewBusiness): Set<string> {
+  const skipped = new Set<string>();
+  // "any" is the unknown trade: ask everything rather than guess.
+  if (business.key === "any") return skipped;
+  for (const [tag, probe] of [
+    ["technology_business", "sbir sttr"],
+    ["food_agriculture", "agriculture farm"],
+  ] as const) {
+    if (ALWAYS_ASKED[tag]?.includes(business.key)) continue;
+    if (business.excluded?.test(probe)) skipped.add(tag);
+  }
+  return skipped;
+}
 
 function storage(): Storage | null {
   if (typeof window === "undefined") return null;

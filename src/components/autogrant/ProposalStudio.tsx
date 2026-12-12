@@ -2083,6 +2083,7 @@ export function ProposalStudio({
                 )}
                 noticeText={solicitationText || noticeText || ""}
                 costShare={grant.costSharingRequired === true}
+                portalUrl={grant.portalUrl ?? grant.officialUrl}
               />
               <ol className="space-y-3">
                 {[

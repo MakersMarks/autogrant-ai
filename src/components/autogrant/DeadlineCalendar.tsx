@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { deadlineCountdown, formatDeadline } from "@/lib/application-plan";
 import type { ProposalDraft } from "@/lib/autopilot";
 import { daysUntil, type DeadlineItem } from "@/lib/grants/deadlines";
-import { buildDeadlineCalendar, googleCalendarUrl, icsFileName } from "@/lib/grants/ics";
+import { buildDeadlineCalendar, googleCalendarUrl, icsFileName, saveIcsFile } from "@/lib/grants/ics";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 
@@ -34,16 +34,14 @@ function downloadCalendar(items: readonly DeadlineItem[]) {
       .join("\n"),
     ...(item.url ? { url: item.url } : {}),
   }));
-  const blob = new Blob([buildDeadlineCalendar(events, { calendarName: "AutoGrant deadlines" })], {
-    type: "text/calendar;charset=utf-8",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = icsFileName();
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  trackLovableEvent("deadline_calendar_exported", { count: events.length });
+  const file = buildDeadlineCalendar(events, { calendarName: "AutoGrant deadlines" });
+  void saveIcsFile(icsFileName(), file, { title: "AutoGrant deadlines" })
+    .then((result) => {
+      if (result !== "cancelled") {
+        trackLovableEvent("deadline_calendar_exported", { count: events.length });
+      }
+    })
+    .catch(() => undefined);
 }
 
 function CalendarItemRow({ item }: { item: DeadlineItem }) {

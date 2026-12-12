@@ -24,7 +24,7 @@ describe("Smart Match quiz for a signed-out visitor", () => {
     expect(await screen.findByLabelText("Your state")).toBeTruthy();
     expect(screen.getByLabelText("Kind of business")).toBeTruthy();
     expect(screen.queryByText(/Continue with Google/)).toBeNull();
-    expect(screen.getByRole("link", { name: "Leave quiz" }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: "Leave" }).getAttribute("href")).toBe("/");
   });
 
   it("answers, counts real checked programs and links to the directory with the picks", async () => {
@@ -37,14 +37,12 @@ describe("Smart Match quiz for a signed-out visitor", () => {
 
     const yes = await screen.findByRole("button", { name: "Yes" });
     fireEvent.click(yes);
-    fireEvent.click(screen.getByRole("button", { name: "Finish now and see my matches" }));
+    fireEvent.click(screen.getByRole("button", { name: "See my matches" }));
 
-    const link = screen.getByRole("link", { name: "See these programs" });
+    const link = screen.getByRole("link", { name: "See federal and state programs" });
     expect(link.getAttribute("href")).toBe("/?try=1&business=bakery&state=IA");
     await waitFor(() =>
-      expect(
-        screen.getByText(/\d+ checked non-federal programs match your answers/),
-      ).toBeTruthy(),
+      expect(screen.getByText(/\d+ checked programs fit your answers/)).toBeTruthy(),
     );
     expect(screen.getByRole("link", { name: "Make an account" }).getAttribute("href")).toBe(
       "/?signin=1",

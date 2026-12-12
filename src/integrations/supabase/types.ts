@@ -293,22 +293,29 @@ export type Database = {
         Row: {
           annual_revenue: number | null
           autopilot: boolean
+          business_address: string | null
           created_at: string
           demographics: string[]
+          ein: string | null
           email: string | null
           employee_count: number | null
           entity_type: string
+          formation_date: string | null
           funding_goal: string
           funding_purpose: string
           id: string
           income_band: string | null
           industry: string
+          legal_name: string | null
           lifecycle_stage: string
           location: string
           months_in_business: number | null
+          naics_code: string | null
           onboarded: boolean
           project_name: string
           sector_code: string
+          state_of_formation: string | null
+          uei: string | null
           updated_at: string
           voice_profile: string
           voice_sample: string
@@ -317,22 +324,29 @@ export type Database = {
         Insert: {
           annual_revenue?: number | null
           autopilot?: boolean
+          business_address?: string | null
           created_at?: string
           demographics?: string[]
+          ein?: string | null
           email?: string | null
           employee_count?: number | null
           entity_type?: string
+          formation_date?: string | null
           funding_goal?: string
           funding_purpose?: string
           id: string
           income_band?: string | null
           industry?: string
+          legal_name?: string | null
           lifecycle_stage?: string
           location?: string
           months_in_business?: number | null
+          naics_code?: string | null
           onboarded?: boolean
           project_name?: string
           sector_code?: string
+          state_of_formation?: string | null
+          uei?: string | null
           updated_at?: string
           voice_profile?: string
           voice_sample?: string
@@ -340,22 +354,29 @@ export type Database = {
         Update: {
           annual_revenue?: number | null
           autopilot?: boolean
+          business_address?: string | null
           created_at?: string
           demographics?: string[]
+          ein?: string | null
           email?: string | null
           employee_count?: number | null
           entity_type?: string
+          formation_date?: string | null
           funding_goal?: string
           funding_purpose?: string
           id?: string
           income_band?: string | null
           industry?: string
+          legal_name?: string | null
           lifecycle_stage?: string
           location?: string
           months_in_business?: number | null
+          naics_code?: string | null
           onboarded?: boolean
           project_name?: string
           sector_code?: string
+          state_of_formation?: string | null
+          uei?: string | null
           updated_at?: string
           voice_profile?: string
           voice_sample?: string

@@ -145,8 +145,13 @@ export function DocumentIntakeDialog({
     try {
       const doc = await withTimeout(saveRequest, 60_000, VAULT_INTAKE_SAVE_TIMEOUT_MESSAGE);
       setStaged(null);
-      const { categoryTag, ...savedDoc } = doc;
-      onClose({ ok: true, doc: { ...savedDoc, ...vaultCategoryMetadata(categoryTag) }, analysis });
+      const { categoryTag, appliedFacts, ...savedDoc } = doc;
+      onClose({
+        ok: true,
+        doc: { ...savedDoc, ...vaultCategoryMetadata(categoryTag) },
+        analysis,
+        ...(appliedFacts?.length ? { appliedFacts } : {}),
+      });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "The document could not be saved.";
       if (cause instanceof Error && cause.message === VAULT_INTAKE_SAVE_TIMEOUT_MESSAGE) {
@@ -353,6 +358,29 @@ export function DocumentIntakeDialog({
                   </div>
                 )}
             </dl>
+
+            {analysis.facts && analysis.facts.length > 0 && (
+              <div className="rounded-lg border border-teal-200 bg-teal-50 p-3">
+                <p className="text-xs font-bold text-teal-900">
+                  Details I found in this document
+                </p>
+                <ul className="mt-2 space-y-2">
+                  {analysis.facts.map((fact) => (
+                    <li key={fact.key} className="text-xs text-slate-900">
+                      <span className="text-slate-600">{fact.label}: </span>
+                      <span className="font-semibold">{fact.value}</span>
+                      <span className="mt-0.5 block text-[11px] text-slate-500">
+                        From: “{fact.evidence}”
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-[11px] text-slate-600">
+                  On save, I put these into your profile only when that field is empty. I never
+                  replace an answer you already gave.
+                </p>
+              </div>
+            )}
 
             {analysis.note && <p className="text-[11px] text-slate-500">{analysis.note}</p>}
             {error && (
