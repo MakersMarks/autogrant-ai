@@ -19,6 +19,17 @@ vi.mock("@/lib/analytics/learning.functions", () => ({
   setLearningRule: vi.fn(async () => ({ ok: true, approvedIds: [], reason: "" })),
 }));
 
+vi.mock("@/lib/research/weekly-brief.functions", () => ({
+  loadWeeklyBrief: vi.fn(async () => ({
+    ok: true,
+    configured: false,
+    reason: "",
+    brief: null,
+    attemptedAt: null,
+    ran: false,
+  })),
+}));
+
 import { acknowledgeOwnerAlerts, loadAnalytics } from "@/lib/analytics/analytics.functions";
 import { OwnerAnalytics } from "@/components/analytics/OwnerAnalytics";
 
@@ -213,6 +224,44 @@ describe("OwnerAnalytics", () => {
         data: { ruleId: "paragraphs_without_detail", approved: true },
       }),
     );
+  });
+
+  it("shows what the market said and how this site compares", async () => {
+    const { loadWeeklyBrief } = await import("@/lib/research/weekly-brief.functions");
+    vi.mocked(loadWeeklyBrief).mockResolvedValue({
+      ok: true,
+      configured: true,
+      reason: "",
+      attemptedAt: "2026-12-13T10:00:00.000Z",
+      themes: [],
+      ran: false,
+      brief: {
+        generatedAt: "2026-12-13T10:00:00.000Z",
+        queries: ["small business grant complaints"],
+        summary: "Founders lose time on deadlines and unclear eligibility.",
+        items: [
+          {
+            id: "deadline-alerts",
+            kind: "user_voice" as const,
+            theme: "Deadline alerts",
+            quote: "I missed a deadline because the site never emailed me.",
+            sources: [{ title: "Reddit", url: "https://www.reddit.com/r/smallbusiness/x" }],
+            evidence: "The tracker records deadlines, but no email is sent.",
+            verdict: "partial" as const,
+            proposal: "Send one deadline email a week before a program closes.",
+            effort: "small" as const,
+          },
+        ],
+      },
+    });
+    load.mockResolvedValue({ ok: true, configured: true, reason: "", events: [] });
+    render(<OwnerAnalytics />);
+
+    const panel = await screen.findByRole("region", { name: "What the market is saying" });
+    expect(await within(panel).findByText("Deadline alerts")).toBeTruthy();
+    expect(within(panel).getByText("Partly covered")).toBeTruthy();
+    expect(within(panel).getByText(/deadline email/)).toBeTruthy();
+    expect(within(panel).getByRole("link", { name: "Reddit" })).toBeTruthy();
   });
 
   it("names why founders stop from the stored cause codes", async () => {

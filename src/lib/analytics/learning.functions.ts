@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { verifiedOwner } from "@/lib/auth/owner.server";
 
 /**
  * The owner's learning decisions.
@@ -14,29 +15,6 @@ type LooseContext = {
   claims?: { email?: unknown } | undefined;
   userId: string;
 };
-
-async function verifiedOwner(
-  context: LooseContext,
-): Promise<{ ok: true; userId: string } | { ok: false; reason: string }> {
-  const { isOwnerEmail } = await import("./learning.server");
-  let email = String(context.claims?.email ?? "")
-    .trim()
-    .toLowerCase();
-  if (!email) {
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data } = await supabaseAdmin.auth.admin.getUserById(context.userId);
-      email = String(data?.user?.email ?? "")
-        .trim()
-        .toLowerCase();
-    } catch {
-      // Fall through to the refusal.
-    }
-  }
-  return isOwnerEmail(email)
-    ? { ok: true, userId: context.userId }
-    : { ok: false, reason: "Only the owner can change a writing rule." };
-}
 
 /** The rules the owner has approved. Nothing else is returned. */
 export const loadLearning = createServerFn({ method: "POST" })

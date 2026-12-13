@@ -17,6 +17,7 @@ import { stallReport } from "@/lib/analytics/stall-report";
 import { DraftQualityPanel } from "./DraftQualityPanel";
 import { LearningPanel } from "./LearningPanel";
 import { StallPanel } from "./StallPanel";
+import { WeeklyBriefPanel } from "./WeeklyBriefPanel";
 import { ruleProposals } from "@/lib/analytics/rule-proposals";
 import {
   applicationSummary,
@@ -707,6 +708,8 @@ export function OwnerAnalytics() {
             <DraftQualityPanel quality={quality} proposals={proposals} />
 
             <StallPanel report={stalls} />
+
+            <WeeklyBriefPanel />
 
             <LearningPanel events={result?.events ?? []} />
 
