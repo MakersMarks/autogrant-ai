@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isResearchOnlyFederalListing } from "@/lib/grants/federal-relevance";
 import {
@@ -165,6 +166,8 @@ export function LiveGrantsFeed({
   const registryStateCode = stateCodeFromLocation(profile?.location ?? "");
   const statePortal = stateFundingPortals.find((portal) => portal.stateCode === registryStateCode);
   const [keyword, setKeyword] = useState("");
+  /** A search with no word cannot run, so the field shakes once. */
+  const [searchShake, setSearchShake] = useState(false);
   const keywordRef = useRef("");
   const mode = entityMode(profile?.entityType ?? "");
   const hasProfile = profile !== undefined;
@@ -934,19 +937,40 @@ export function LiveGrantsFeed({
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
+          if (!keywordRef.current.trim() && signedIn && enabled) {
+            setSearchShake(true);
+            window.setTimeout(() => setSearchShake(false), 450);
+            return;
+          }
           void run();
         }}
       >
-        <input
-          aria-label="Search grants"
-          className={`${field} flex-1`}
-          placeholder="Search grants"
-          value={keyword}
-          onChange={(e) => {
-            keywordRef.current = e.target.value;
-            setKeyword(e.target.value);
-          }}
-        />
+        <div className={`relative flex-1 ${searchShake ? "ag-shake" : ""}`}>
+          <input
+            aria-label="Search grants"
+            aria-invalid={searchShake || undefined}
+            className={`${field} w-full pr-9`}
+            placeholder="Search grants"
+            value={keyword}
+            onChange={(e) => {
+              keywordRef.current = e.target.value;
+              setKeyword(e.target.value);
+            }}
+          />
+          {keyword && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                keywordRef.current = "";
+                setKeyword("");
+              }}
+              className="ag-dissolve absolute right-1.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-teal-200/70 transition hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          )}
+        </div>
         <Button type="submit" disabled={loading || !signedIn || !enabled} className="text-xs">
           Search
         </Button>

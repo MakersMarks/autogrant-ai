@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApplicationTracker } from "@/components/ApplicationTracker";
 import type { ProposalDraft } from "@/lib/autopilot";
 
-const { persistApplicationPlan } = vi.hoisted(() => ({
+const { persistApplicationPlan, burstConfetti } = vi.hoisted(() => ({
   persistApplicationPlan: vi.fn(),
+  burstConfetti: vi.fn(),
 }));
 vi.mock("@/lib/application-plan-store", () => ({ persistApplicationPlan }));
+vi.mock("@/lib/celebrate", () => ({ burstConfetti }));
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -305,6 +307,31 @@ describe("ApplicationTracker", () => {
     // The workspace renders "Application tracker" as the page heading; a second
     // title here is what made the page read as two different places.
     expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
+  });
+
+  it("marks a finished application submitted with a check and one burst", async () => {
+    const onStatusChange = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ApplicationTracker
+        proposals={[{ ...proposal, status: "submission_ready" }]}
+        onStatusChange={onStatusChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Community Grant/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm External Submission" }));
+    fireEvent.click(
+      screen.getByLabelText(/I submitted this application through the official portal/),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Submission" }));
+
+    await waitFor(() => expect(screen.getByTestId("submission-success")).toBeTruthy());
+    expect(screen.getByText("Application marked submitted.")).toBeTruthy();
+    expect(burstConfetti).toHaveBeenCalledTimes(1);
+    expect(onStatusChange).toHaveBeenCalledWith(
+      proposal.id,
+      "submitted",
+      expect.objectContaining({ externalSubmissionConfirmed: true }),
+    );
   });
 
   it("surfaces a recorded submission confirmation in the list", () => {

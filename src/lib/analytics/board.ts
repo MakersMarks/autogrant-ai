@@ -15,6 +15,23 @@ export type FounderRow = {
   demographics: string[];
   onboarded: boolean;
   createdAt: string | null;
+  /** Saved profile fields, not verified documents. */
+  ein: string | null;
+  uei: string | null;
+  formationDate: string | null;
+  businessAddress: string | null;
+  naicsCode: string | null;
+};
+
+/** Counts of the profile fields a funder usually asks for. Saved, not verified. */
+export type FounderReadiness = {
+  withEin: number;
+  withUei: number;
+  withFormationDate: number;
+  withAddress: number;
+  withNaics: number;
+  /** Profiles that save none of an EIN, a formation date or an address. */
+  withoutAnyOfEinFormationAddress: number;
 };
 
 export type ApplicationRow = {
@@ -32,6 +49,7 @@ export type FounderSummary = {
   entityTypes: Array<{ key: string; count: number }>;
   sectors: Array<{ key: string; count: number }>;
   goals: Array<{ key: string; count: number }>;
+  readiness: FounderReadiness;
 };
 
 export type ApplicationSummary = {
@@ -92,11 +110,9 @@ const pct = (part: number, whole: number): number | null =>
   whole > 0 ? Math.round((part / whole) * 1000) / 10 : null;
 
 /** Founder archetypes from the profile rows the owner may read on the server. */
-export function founderSummary(
-  rows: readonly FounderRow[],
-  since: string,
-): FounderSummary {
+export function founderSummary(rows: readonly FounderRow[], since: string): FounderSummary {
   const active = rows.filter((row) => row.id);
+  const saved = (value: string | null) => Boolean((value ?? "").trim());
   return {
     total: active.length,
     newInWindow: active.filter((row) => (row.createdAt ?? "") >= since).length,
@@ -105,6 +121,16 @@ export function founderSummary(
     entityTypes: counted(active.map((row) => row.entityType ?? "Not stated")),
     sectors: counted(active.map((row) => row.sectorCode ?? "Not stated")),
     goals: counted(active.map((row) => row.goal ?? "Not stated")),
+    readiness: {
+      withEin: active.filter((row) => saved(row.ein)).length,
+      withUei: active.filter((row) => saved(row.uei)).length,
+      withFormationDate: active.filter((row) => saved(row.formationDate)).length,
+      withAddress: active.filter((row) => saved(row.businessAddress)).length,
+      withNaics: active.filter((row) => saved(row.naicsCode)).length,
+      withoutAnyOfEinFormationAddress: active.filter(
+        (row) => !saved(row.ein) && !saved(row.formationDate) && !saved(row.businessAddress),
+      ).length,
+    },
   };
 }
 
@@ -152,6 +178,223 @@ export function velocityFunnel(events: readonly AnalyticsEvent[]): VelocityStage
       dropped: index === 0 || previous === null ? null : Math.max(0, previous - sessions),
     };
   });
+}
+
+export type QuizStageKey = "opened" | "answered_first" | "core" | "extra" | "finished";
+
+export type QuizStage = {
+  key: QuizStageKey;
+  label: string;
+  sessions: number;
+  /** Share of the first stage that reached this one. */
+  ofStartPct: number;
+  /** Share of the stage before that reached this one; null on the first. */
+  keptFromPrevious: number | null;
+  /** Sessions lost between the stage before and this one. */
+  dropped: number | null;
+};
+
+const quizQuestionId = (event: AnalyticsEvent): string =>
+  String(event.properties?.["question"] ?? "").trim();
+
+const isFinishEvent = (event: AnalyticsEvent): boolean =>
+  event.eventName === "quiz_finished" || event.eventName === "smart_match_quiz_completed";
+
+/**
+ * The quiz drop-off, stage by stage, from stored events. A stage counts the
+ * sessions that fired at least one event in it. The first question counts as
+ * answered only when a quiz_step_complete event exists, so the setup gate
+ * stays visible instead of being hidden in a page view.
+ */
+export function quizMicroFunnel(events: readonly AnalyticsEvent[]): QuizStage[] {
+  const sessionsWith = (reached: (event: AnalyticsEvent) => boolean) => {
+    const sessions = new Set<string>();
+    for (const event of events) if (reached(event)) sessions.add(event.sessionId);
+    return sessions.size;
+  };
+  const isCoreQuestion = (event: AnalyticsEvent) =>
+    event.eventName === "quiz_step_complete" && quizQuestionId(event).startsWith("starter-");
+  const isExtraQuestion = (event: AnalyticsEvent) =>
+    event.eventName === "quiz_step_complete" && quizQuestionId(event).includes("-followup-");
+  const counts = [
+    sessionsWith((event) => event.eventName === "quiz_started"),
+    sessionsWith((event) => event.eventName === "quiz_step_complete"),
+    sessionsWith(isCoreQuestion),
+    sessionsWith(isExtraQuestion),
+    sessionsWith(isFinishEvent),
+  ];
+  const labels: Array<{ key: QuizStageKey; label: string }> = [
+    { key: "opened", label: "Opened the quiz" },
+    { key: "answered_first", label: "Answered question 1" },
+    { key: "core", label: "Answered a main question" },
+    { key: "extra", label: "Reached an extra question" },
+    { key: "finished", label: "Finished the quiz" },
+  ];
+  return labels.map((stage, index) => {
+    const sessions = counts[index] ?? 0;
+    const previous = index === 0 ? null : (counts[index - 1] ?? 0);
+    return {
+      ...stage,
+      sessions,
+      ofStartPct: pct(sessions, counts[0] ?? 0) ?? 0,
+      keptFromPrevious: index === 0 || previous === null ? null : pct(sessions, previous),
+      dropped: index === 0 || previous === null ? null : Math.max(0, previous - sessions),
+    };
+  });
+}
+
+export type QuizSetupMix = {
+  /** Sessions that finished the two setup steps. */
+  sessions: number;
+  businesses: Array<{ key: string; count: number }>;
+  states: Array<{ key: string; count: number }>;
+};
+
+/**
+ * The trade and the state a visitor picked to start the quiz, counted once per
+ * session. The event is written on the last setup Continue, so this counts the
+ * people who reached the questions, not a guess about the ones who did not.
+ */
+export function quizSetupMix(events: readonly AnalyticsEvent[]): QuizSetupMix {
+  const first = new Map<string, AnalyticsEvent>();
+  for (const event of events) {
+    if (event.eventName !== "quiz_setup_complete") continue;
+    if (!first.has(event.sessionId)) first.set(event.sessionId, event);
+  }
+  const rows = [...first.values()];
+  return {
+    sessions: rows.length,
+    businesses: counted(rows.map((event) => String(event.properties?.["business_label"] ?? ""))),
+    states: counted(rows.map((event) => String(event.properties?.["state"] ?? ""))),
+  };
+}
+
+/** Sessions that finished the quiz, and their share of visits. */
+export function quizCompletion(
+  events: readonly AnalyticsEvent[],
+  visits: number,
+): { sessions: number; pct: number | null } {
+  const sessions = new Set<string>();
+  for (const event of events) if (isFinishEvent(event)) sessions.add(event.sessionId);
+  return { sessions: sessions.size, pct: pct(sessions.size, visits) };
+}
+
+export type QuizQuestionCount = {
+  id: string;
+  label: string;
+  sessions: number;
+  /** Sessions lost against the question before it; null on the first. */
+  lost: number | null;
+};
+
+function quizQuestionOrder(id: string): [number, number, number] {
+  const starter = /^starter-(\d+)$/u.exec(id);
+  if (starter) return [0, Number(starter[1]), 0];
+  const followUp = /^(.+)-followup-(\d+)$/u.exec(id);
+  if (followUp) return [1, Number(followUp[2]), 0];
+  return [2, 0, 0];
+}
+
+function quizQuestionLabel(id: string): string {
+  const starter = /^starter-(\d+)$/u.exec(id);
+  if (starter) return `Question ${starter[1]}`;
+  const followUp = /^(.+)-followup-(\d+)$/u.exec(id);
+  if (followUp) {
+    return `Extra question ${followUp[2]} · ${(followUp[1] ?? "").replaceAll("_", " ")}`;
+  }
+  return id;
+}
+
+/** Sessions per stored quiz question, in the order the quiz asks them. */
+export function quizQuestionCounts(events: readonly AnalyticsEvent[]): QuizQuestionCount[] {
+  const byQuestion = new Map<string, Set<string>>();
+  for (const event of events) {
+    if (event.eventName !== "quiz_step_complete") continue;
+    const id = quizQuestionId(event);
+    if (!id) continue;
+    const sessions = byQuestion.get(id) ?? new Set<string>();
+    sessions.add(event.sessionId);
+    byQuestion.set(id, sessions);
+  }
+  const rows = [...byQuestion.entries()].map(([id, sessions]) => ({ id, sessions: sessions.size }));
+  rows.sort((a, b) => {
+    const left = quizQuestionOrder(a.id);
+    const right = quizQuestionOrder(b.id);
+    return left[0] - right[0] || left[1] - right[1] || a.id.localeCompare(b.id);
+  });
+  return rows.map((row, index) => ({
+    id: row.id,
+    label: quizQuestionLabel(row.id),
+    sessions: row.sessions,
+    lost: index === 0 ? null : Math.max(0, (rows[index - 1]?.sessions ?? 0) - row.sessions),
+  }));
+}
+
+/**
+ * Three sentences for the owner, each tied to a counted fact. Nothing is
+ * modelled: a line that the stored records cannot support says so.
+ */
+export function executiveBriefing(input: {
+  visits: number;
+  quiz: readonly QuizStage[];
+  demand: readonly GrantDemand[];
+  founders: FounderSummary | null;
+}): Takeaway[] {
+  if (input.visits < 5) {
+    return [
+      {
+        tone: "action",
+        text: `Only ${input.visits} visit${input.visits === 1 ? "" : "s"} in this window. The briefing needs at least 5 before it can name a pattern.`,
+      },
+    ];
+  }
+  const out: Takeaway[] = [];
+  const opened = input.quiz[0];
+  const first = input.quiz[1];
+  if (opened && opened.sessions > 0 && first) {
+    const lost = opened.sessions - first.sessions;
+    out.push({
+      tone: lost > 0 ? "bottleneck" : "strength",
+      text:
+        lost > 0
+          ? `${opened.sessions} sessions opened the quiz, and ${first.sessions} answered question 1. ${lost} stopped at the setup step.`
+          : `${opened.sessions} sessions opened the quiz, and every one answered question 1.`,
+    });
+  } else {
+    out.push({ tone: "action", text: "No quiz sessions in this window." });
+  }
+  const top = input.demand[0];
+  out.push(
+    top
+      ? {
+          tone: "action",
+          text: `The most watched program is ${top.name}, with ${top.views} view${top.views === 1 ? "" : "s"}, ${top.saves} save${top.saves === 1 ? "" : "s"} and ${top.drafts} draft${top.drafts === 1 ? "" : "s"}.`,
+        }
+      : { tone: "action", text: "No named grant events in this window." },
+  );
+  const founders = input.founders;
+  if (founders && founders.total > 0) {
+    const gaps = [
+      { key: "EIN", count: founders.total - founders.readiness.withEin },
+      { key: "formation date", count: founders.total - founders.readiness.withFormationDate },
+      { key: "business address", count: founders.total - founders.readiness.withAddress },
+    ].sort((a, b) => b.count - a.count);
+    const gap = gaps[0];
+    out.push(
+      gap && gap.count > 0
+        ? {
+            tone: "bottleneck",
+            text: `${gap.count} of ${founders.total} saved profiles have no ${gap.key}. A funder usually asks for it.`,
+          }
+        : {
+            tone: "strength",
+            text: `All ${founders.total} saved profiles hold an EIN, a formation date and an address.`,
+          },
+    );
+  } else {
+    out.push({ tone: "action", text: "No saved profiles yet, so readiness cannot be named." });
+  }
+  return out;
 }
 
 export function boardKpis(

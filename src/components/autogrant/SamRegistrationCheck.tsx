@@ -25,7 +25,7 @@ export function SamRegistrationCheck() {
       });
       if (result.status === "not_configured") {
         setMessage(
-          "Automated checking is unavailable until the server-side SAM_GOV_API_KEY is configured. Your UEI was not saved.",
+          "The automatic check is not available just now. Confirm your details on SAM.gov. Your UEI was not saved.",
         );
       } else if (result.status === "active") {
         setMessage(

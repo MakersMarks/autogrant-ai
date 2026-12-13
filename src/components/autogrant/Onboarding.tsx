@@ -34,7 +34,7 @@ import {
   saveQuizNotes,
 } from "@/lib/quiz/storage";
 import type { QuizAnswers } from "@/lib/quiz/types";
-import { loadQuizBusiness } from "@/lib/quiz/business-choice";
+import { loadQuizBusiness, quizBusiness } from "@/lib/quiz/business-choice";
 
 export type ProfileInput = {
   project_name?: string;
@@ -146,23 +146,30 @@ export function Onboarding({
   userId?: string;
 }) {
   const [step, setStep] = useState(1);
-  const [p, setP] = useState<ProfileInput>(() =>
-    mergeOnboardingDraft(
+  const [p, setP] = useState<ProfileInput>(() => {
+    // The quiz answers carry into the new profile: a picked or typed trade fills
+    // a blank Industry, and the picked state and town fill a blank location. A
+    // saved profile value still wins, and both fields stay editable.
+    const choice = loadQuizBusiness();
+    const tradeLabel = choice?.key ? quizBusiness(choice.key, choice.description).label : "";
+    const quizLocation = choice?.state
+      ? choice.city?.trim()
+        ? `${choice.city.trim()}, ${choice.state}`
+        : choice.state
+      : "";
+    return mergeOnboardingDraft(
       {
         ...initial,
-        // A trade the visitor typed in the quiz fills a blank Industry field, so
-        // the saved profile starts from what they already told us. A saved value
-        // still wins, and the field stays editable.
-        industry: initial.industry?.trim() || loadQuizBusiness()?.description || "",
+        industry: initial.industry?.trim() || choice?.description || tradeLabel,
         lifecycle_stage: initial.lifecycle_stage ?? "",
-        location: initial.location ?? "",
+        location: initial.location?.trim() || quizLocation,
         funding_purpose: initial.funding_purpose ?? "",
         voice_sample: initial.voice_sample ?? "",
         business_answers: initial.business_answers ?? [],
       },
       userId,
-    ),
-  );
+    );
+  });
   const draftKey = draftKeyFor(userId);
   useEffect(() => {
     if (!draftKey || typeof window === "undefined") return;
@@ -174,7 +181,6 @@ export function Onboarding({
   }, [p, draftKey]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const [uniqueSelections, setUniqueSelections] = useState<string[]>([]);
   const [quizAnswers, setQuizAnswers] = useState<QuizAnswers>(() => ({
     ...loadQuizAnswers(),
     // The profile is the current answer. An older quiz sitting must not put a
@@ -232,12 +238,6 @@ export function Onboarding({
 
   const toggleTag = (option: string) => {
     setP({ ...p, demographics: toggleChoiceTag(p.demographics, option) });
-  };
-
-  const toggleUniqueTag = (option: string) => {
-    setUniqueSelections((current) =>
-      current.includes(option) ? current.filter((tag) => tag !== option) : [...current, option],
-    );
   };
 
   const choiceList = (
@@ -432,15 +432,11 @@ export function Onboarding({
               <ChoiceRow
                 key={choice.value}
                 choice={choice}
-                active={uniqueSelections.includes(choice.value)}
-                onSelect={() => toggleUniqueTag(choice.value)}
+                active={isChoiceTagged(p.demographics, choice.value)}
+                onSelect={() => toggleTag(choice.value)}
               />
             ))}
           </div>
-          <p className="text-xs leading-relaxed text-muted-foreground border-t border-border pt-3">
-            Not saved: the current profile schema has no safe dedicated field for these identifiers.
-            Existing profile values are never replaced to approximate this category.
-          </p>
         </div>
       ),
     },

@@ -5,15 +5,23 @@ import {
   applicationSummary,
   boardKpis,
   boardTakeaways,
+  executiveBriefing,
   founderSummary,
+  quizMicroFunnel,
+  quizQuestionCounts,
+  quizSetupMix,
   velocityFunnel,
   type ApplicationRow,
   type FounderRow,
 } from "@/lib/analytics/board";
-import { trafficReport } from "@/lib/analytics/events";
+import { channelConversion, trafficReport } from "@/lib/analytics/events";
 
 let seq = 0;
-function event(sessionId: string, eventName: string): AnalyticsEvent {
+function event(
+  sessionId: string,
+  eventName: string,
+  properties: Record<string, string> = {},
+): AnalyticsEvent {
   seq += 1;
   return {
     id: `event-${seq}`,
@@ -22,7 +30,7 @@ function event(sessionId: string, eventName: string): AnalyticsEvent {
     eventName,
     path: "/",
     createdAt: new Date().toISOString(),
-    properties: {},
+    properties,
   };
 }
 
@@ -34,7 +42,42 @@ const founder = (over: Partial<FounderRow> = {}): FounderRow => ({
   demographics: [],
   onboarded: true,
   createdAt: "2026-12-01T00:00:00.000Z",
+  ein: "12-3456789",
+  uei: null,
+  formationDate: "2024-05-01",
+  businessAddress: "1 Main Street",
+  naicsCode: "812112",
   ...over,
+});
+
+describe("quiz setup mix", () => {
+  it("counts the first trade and state of each session once", () => {
+    const events = [
+      event("a", "quiz_setup_complete", { business_label: "Bakery or cafe", state: "IA" }),
+      event("a", "quiz_setup_complete", { business_label: "Retail shop", state: "IA" }),
+      event("b", "quiz_setup_complete", { business_label: "Bakery or cafe", state: "TX" }),
+      event("c", "page_view"),
+    ];
+
+    const mix = quizSetupMix(events);
+
+    expect(mix.sessions).toBe(2);
+    expect(mix.businesses).toEqual([
+      { key: "Bakery or cafe", count: 2 },
+    ]);
+    expect(mix.states).toEqual([
+      { key: "IA", count: 1 },
+      { key: "TX", count: 1 },
+    ]);
+  });
+
+  it("returns no mix when no setup answer was stored", () => {
+    expect(quizSetupMix([event("a", "page_view")])).toEqual({
+      sessions: 0,
+      businesses: [],
+      states: [],
+    });
+  });
 });
 
 describe("velocity funnel", () => {
@@ -71,6 +114,9 @@ describe("founder and application summaries", () => {
     expect(summary.newInWindow).toBe(2);
     expect(summary.withDemographics).toBe(1);
     expect(summary.entityTypes[0]).toEqual({ key: "LLC / Corporation", count: 2 });
+    expect(summary.readiness.withEin).toBe(3);
+    expect(summary.readiness.withUei).toBe(0);
+    expect(summary.readiness.withoutAnyOfEinFormationAddress).toBe(0);
 
     const apps: ApplicationRow[] = [
       { userId: "u1", status: "Drafting", narrativeLength: 120, createdAt: null },
@@ -96,6 +142,96 @@ describe("founder and application summaries", () => {
     );
     expect(empty.readinessPct).toBeNull();
     expect(empty.equityPct).toBeNull();
+  });
+});
+
+describe("quiz drop-off", () => {
+  it("counts quiz sessions per stage and the loss at each step", () => {
+    const events = [
+      event("a", "quiz_started"),
+      event("b", "quiz_started"),
+      event("c", "quiz_started"),
+      event("a", "quiz_step_complete", { question: "starter-1" }),
+      event("b", "quiz_step_complete", { question: "starter-1" }),
+      event("a", "quiz_step_complete", { question: "starter-2" }),
+      event("a", "quiz_step_complete", { question: "women_owned-followup-1" }),
+      event("a", "quiz_finished"),
+    ];
+    const stages = quizMicroFunnel(events);
+
+    expect(stages.map((stage) => stage.sessions)).toEqual([3, 2, 2, 1, 1]);
+    expect(stages[1]?.dropped).toBe(1);
+    expect(stages[1]?.keptFromPrevious).toBe(66.7);
+    expect(stages[3]?.ofStartPct).toBe(33.3);
+    expect(stages[4]?.dropped).toBe(0);
+  });
+
+  it("lists question counts in the order the quiz asks them", () => {
+    const events = [
+      event("a", "quiz_step_complete", { question: "starter-2" }),
+      event("a", "quiz_step_complete", { question: "starter-1" }),
+      event("b", "quiz_step_complete", { question: "starter-1" }),
+      event("a", "quiz_step_complete", { question: "women_owned-followup-1" }),
+    ];
+    const rows = quizQuestionCounts(events);
+
+    expect(rows.map((row) => row.label)).toEqual([
+      "Question 1",
+      "Question 2",
+      "Extra question 1 · women owned",
+    ]);
+    expect(rows[1]?.sessions).toBe(1);
+    expect(rows[1]?.lost).toBe(1);
+    expect(rows[0]?.lost).toBeNull();
+  });
+});
+
+describe("executive briefing", () => {
+  it("names the quiz gate and the readiness gap from stored counts", () => {
+    const lines = executiveBriefing({
+      visits: 10,
+      quiz: quizMicroFunnel([
+        event("a", "quiz_started"),
+        event("b", "quiz_started"),
+        event("c", "quiz_started"),
+        event("a", "quiz_step_complete", { question: "starter-1" }),
+        event("b", "quiz_step_complete", { question: "starter-1" }),
+        event("a", "quiz_finished"),
+      ]),
+      demand: [{ name: "Amber Grant", views: 4, saves: 1, drafts: 2 }],
+      founders: founderSummary(
+        [
+          founder({ ein: null, formationDate: null, businessAddress: null }),
+          founder({ ein: "12-3456789" }),
+        ],
+        "2026-01-01T00:00:00.000Z",
+      ),
+    });
+
+    expect(lines[0]?.text).toContain("3 sessions opened the quiz");
+    expect(lines[0]?.text).toContain("1 stopped at the setup step");
+    expect(lines[1]?.text).toContain("Amber Grant");
+    expect(lines[2]?.text).toContain("1 of 2 saved profiles have no");
+  });
+});
+
+describe("channel conversion", () => {
+  it("counts visits and quiz finishes per first-touch channel", () => {
+    const events = [
+      event("a", "page_view"),
+      event("a", "quiz_finished"),
+      event("b", "page_view"),
+      event("c", "page_view"),
+    ];
+    const rows = channelConversion(events);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      channel: "Direct",
+      visits: 3,
+      quizFinishes: 1,
+      finishRatePct: 33.3,
+    });
   });
 });
 

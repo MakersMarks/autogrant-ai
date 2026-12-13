@@ -104,6 +104,8 @@ export function PublicGrantsPreview({
   const [load, setLoad] = useState<PreviewLoad | null>(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  /** True when a typed word matches no program, so the field shakes once. */
+  const [noMatchShake, setNoMatchShake] = useState(false);
   const [businessKey, setBusinessKey] = useState(() =>
     pickFromLink(
       "business",
@@ -213,12 +215,24 @@ export function PublicGrantsPreview({
     [searched, business, state, owner, matchRequired, closesThisMonth, fundingForm, sort, today],
   );
 
+  useEffect(() => {
+    const needle = query.trim();
+    if (needle.length < 2 || filtered.matches.length + filtered.hard.length > 0) return;
+    const timer = window.setTimeout(() => {
+      setNoMatchShake(true);
+      window.setTimeout(() => setNoMatchShake(false), 450);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [query, filtered.matches.length, filtered.hard.length]);
+
   const checkedStates = useMemo(() => verifiedStates(rows ?? []), [rows]);
   const stateName = (code: string) =>
     US_STATE_OPTIONS.find(([value]) => value === code)?.[1] ?? code;
   const stateUnverified = state !== "all" && !checkedStates.has(state);
   const total = directoryProgramCount + (load?.federalCount ?? 0);
   const shownCount = filtered.matches.length + filtered.hard.length;
+  /** A typed word with no result is an error state, not an empty page. */
+  const noMatch = query.trim().length >= 2 && shownCount === 0;
   const award = publishedAwardMaximum(filtered.matches);
   const shown = filtered.matches.slice(0, 12);
   const hardShown = filtered.hard.slice(0, 6);
@@ -240,10 +254,9 @@ export function PublicGrantsPreview({
               Live grant directory
             </h2>
             <p className="mt-1 hidden text-sm text-slate-600 sm:block">
-              Checked programs and live federal opportunities. Pick your business type and state; a
-              program appears as a match only if a for-profit business like yours may apply and the
-              work is for your trade. An account is asked for only when you want to save, match or
-              draft.
+              Checked programs and live federal opportunities. Pick your business type and state. A
+              program is a match only when a business like yours may apply. An account is needed
+              only to save, match or draft.
             </p>
           </div>
           <button
@@ -320,16 +333,32 @@ export function PublicGrantsPreview({
           >
             <label className="space-y-1 text-xs">
               <span className="block font-medium text-slate-700">Search</span>
-              <span className="relative block">
+              <span className={`relative block ${noMatchShake ? "ag-shake" : ""}`}>
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="dryer, chair, towels…"
                   aria-label="Search grants by trade or keyword"
-                  className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900"
+                  aria-invalid={noMatch || undefined}
+                  className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-9 text-sm text-slate-900"
                 />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setQuery("")}
+                    className="ag-dissolve absolute right-2 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                )}
               </span>
+              {noMatch && (
+                <span role="status" className="mt-1 block text-[11px] font-medium text-red-700">
+                  No checked program matches that word.
+                </span>
+              )}
             </label>
             <label className="space-y-1 text-xs">
               <span className="block font-medium text-slate-700">Match</span>

@@ -4,7 +4,6 @@ import { trackEvent } from "@/lib/analytics/tracker";
 import { ArrowRight, FileText, Search, Send } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { PublicGrantsPreview } from "@/components/marketing/PublicGrantsPreview";
-import { LearnMore } from "@/components/marketing/LearnMore";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { landingGraph } from "@/lib/seo";
 
@@ -84,7 +83,7 @@ export function LandingPage({
                 Get Started
               </a>
               <a
-                href="#more"
+                href="/trust"
                 className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 px-5 py-3 text-sm font-semibold text-teal-100 transition hover:bg-teal-400/10"
               >
                 More information
@@ -168,75 +167,6 @@ export function LandingPage({
             className="inline-flex items-center justify-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 transition hover:bg-amber-200"
           >
             Take the quiz
-            <ArrowRight className="h-4 w-4" />
-          </a>
-        </div>
-      </section>
-
-      <section id="more" className="scroll-mt-20 border-t border-slate-200 bg-white py-16 sm:py-20">
-        <div className="mx-auto max-w-3xl px-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
-            More information
-          </p>
-          <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            The rules and the sources, in one place.
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Open a bubble to read the detail. Nothing here is guessed.
-          </p>
-          <div className="mt-6 space-y-3">
-            <LearnMore summary="Grants only. Nothing repaid, no ownership given up.">
-              <p>Grants and prizes only: no loans, guarantees, equity, royalties or offtake.</p>
-              <p>
-                A program that must be repaid, or that takes a share of the business, is left out of
-                the directory and the match list.
-              </p>
-              <p>A fit score is an estimate, never the odds of winning an award.</p>
-            </LearnMore>
-            <LearnMore summary="Where the programs come from">
-              <p>Live federal opportunities come from Grants.gov.</p>
-              <p>
-                State, local, corporate and foundation programs are checked by hand and kept in the
-                directory.
-              </p>
-              <p>
-                A deadline, an award limit and an eligibility rule always come from the
-                funder&apos;s own notice.
-              </p>
-            </LearnMore>
-            <LearnMore summary="What a draft uses">
-              <p>
-                Drafting reads your saved profile, your budget lines and the documents you uploaded.
-              </p>
-              <p>
-                A number in a draft must appear in those facts, or it is listed for you to replace.
-              </p>
-              <p>
-                A rubric score follows the criteria the funder published. With no published criteria
-                there is no score.
-              </p>
-            </LearnMore>
-            <LearnMore summary="Your documents and your data">
-              <p>Your Vault is private to your account.</p>
-              <p>
-                Files are used only to compile and format your grant package. They are not sold.
-              </p>
-              <p>You can delete a Vault file at any time.</p>
-              <p>Visit counts come from our own counter, not a third-party ad script.</p>
-            </LearnMore>
-            <LearnMore summary="What the site does not claim">
-              <p>
-                AutoGrant prepares application materials and the package. It does not give legal
-                advice and does not guarantee an award.
-              </p>
-              <p>You review, edit and submit on the funder&apos;s own portal.</p>
-            </LearnMore>
-          </div>
-          <a
-            href="/trust"
-            className="mt-6 inline-flex items-center gap-2 rounded-full border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-900 transition hover:border-teal-700"
-          >
-            Read the full facts
             <ArrowRight className="h-4 w-4" />
           </a>
         </div>

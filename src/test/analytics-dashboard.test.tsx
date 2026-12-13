@@ -31,6 +31,14 @@ type LoadResult = {
     entityTypes: Array<{ key: string; count: number }>;
     sectors: Array<{ key: string; count: number }>;
     goals: Array<{ key: string; count: number }>;
+    readiness: {
+      withEin: number;
+      withUei: number;
+      withFormationDate: number;
+      withAddress: number;
+      withNaics: number;
+      withoutAnyOfEinFormationAddress: number;
+    };
   } | null;
   applications?: {
     started: number;
@@ -77,14 +85,43 @@ beforeEach(() => {
 });
 
 describe("OwnerAnalytics", () => {
+  it("shows the trade and state mix picked before the quiz questions", async () => {
+    load.mockResolvedValue({
+      ok: true,
+      configured: true,
+      reason: "",
+      events: [
+        event("a", "quiz_setup_complete", {
+          properties: { business_label: "Bakery or cafe", state: "IA" },
+        }),
+        event("b", "quiz_setup_complete", {
+          properties: { business_label: "Bakery or cafe", state: "IA" },
+        }),
+        event("c", "quiz_setup_complete", {
+          properties: { business_label: "Retail shop", state: "TX" },
+        }),
+      ],
+    });
+    render(<OwnerAnalytics />);
+
+    expect(await screen.findByText("Who starts the quiz")).toBeTruthy();
+    expect(screen.getByText(/Trade · 3 sessions/)).toBeTruthy();
+    expect(screen.getByText("Bakery or cafe")).toBeTruthy();
+    expect(screen.getByText("Iowa")).toBeTruthy();
+  });
+
   it("shows a real zero and the honest not-enough-data line for an empty table", async () => {
     load.mockResolvedValue({ ok: true, configured: true, reason: "", events: [] });
     render(<OwnerAnalytics />);
 
     await waitFor(() => expect(screen.getByTestId("stat-visits")).toHaveTextContent("0"));
     expect(screen.getByTestId("stat-founders")).toHaveTextContent("Not tracked");
+    expect(screen.getByTestId("stat-quiz")).toHaveTextContent("Not tracked");
+    expect(screen.getByTestId("stat-export")).toHaveTextContent("0");
     expect(screen.getByText(/Pageviews: 0/)).toBeInTheDocument();
     expect(screen.getByText(/Only 0 visits in this window/)).toBeInTheDocument();
+    expect(screen.getByTestId("health-database")).toHaveTextContent("Database: OK");
+    expect(screen.getByText("AI usage: Not tracked")).toBeInTheDocument();
   });
 
   it("shows the Lovable setup line when the table is missing, with no made-up numbers", async () => {
@@ -130,6 +167,34 @@ describe("OwnerAnalytics", () => {
     expect(screen.getByTestId("funnel-explore_grants")).toHaveTextContent("66.7% kept");
   });
 
+  it("shows the quiz drop-off stages and opens the question detail", async () => {
+    const events: AnalyticsEvent[] = [
+      event("session-a", "quiz_started"),
+      event("session-b", "quiz_started"),
+      event("session-c", "quiz_started"),
+      event("session-a", "quiz_step_complete", { properties: { question: "starter-1" } }),
+      event("session-a", "quiz_step_complete", { properties: { question: "starter-2" } }),
+      event("session-b", "quiz_step_complete", { properties: { question: "starter-1" } }),
+      event("session-a", "quiz_finished"),
+      event("session-d", "page_view"),
+      event("session-e", "page_view"),
+    ];
+    load.mockResolvedValue({ ok: true, configured: true, reason: "", events });
+    render(<OwnerAnalytics />);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("quiz-stage-opened")).toHaveTextContent("3 · 100%"),
+    );
+    expect(screen.getByTestId("quiz-stage-answered_first")).toHaveTextContent("2 · 66.7%");
+    expect(screen.getByTestId("quiz-stage-finished")).toHaveTextContent("1 · 33.3%");
+    expect(screen.getAllByText("1 lost before this stage").length).toBeGreaterThan(0);
+    expect(screen.getByText(/3 sessions opened the quiz/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Answered a main question/ }));
+    expect(screen.getByText("Question 1")).toBeInTheDocument();
+    expect(screen.getByText("Question 2")).toBeInTheDocument();
+  });
+
   it("shows the board tiers from stored records, with the directory facts labelled", async () => {
     const events: AnalyticsEvent[] = [
       event("a", "page_view"),
@@ -151,6 +216,14 @@ describe("OwnerAnalytics", () => {
         entityTypes: [{ key: "Sole Proprietorship", count: 3 }],
         sectors: [{ key: "BC", count: 4 }],
         goals: [{ key: "Equipment & Buildout", count: 2 }],
+        readiness: {
+          withEin: 1,
+          withUei: 0,
+          withFormationDate: 2,
+          withAddress: 3,
+          withNaics: 0,
+          withoutAnyOfEinFormationAddress: 1,
+        },
       },
       applications: {
         started: 2,
@@ -164,11 +237,14 @@ describe("OwnerAnalytics", () => {
     render(<OwnerAnalytics />);
 
     await waitFor(() => expect(screen.getByTestId("stat-founders")).toHaveTextContent("4"));
-    expect(screen.getByTestId("stat-ready")).toHaveTextContent("25%");
-    expect(screen.getByTestId("stat-equity")).toHaveTextContent("25%");
+    expect(screen.getByTestId("stat-quiz")).toHaveTextContent("33.3%");
+    expect(screen.getByTestId("stat-export")).toHaveTextContent("0");
+    expect(screen.getByText("EIN")).toBeInTheDocument();
+    expect(screen.getAllByText("1 of 4").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Vault evidence: Not tracked/)).toBeInTheDocument();
     expect(screen.getByTestId("velocity-visited")).toHaveTextContent("3");
     expect(screen.getByTestId("velocity-studio")).toHaveTextContent("1");
-    expect(screen.getByText(/115 checked programs/)).toBeInTheDocument();
+    expect(screen.getAllByText(/115 checked programs/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Largest single published award: \$25,000 \(never a sum\)/)).toBeInTheDocument();
     expect(screen.getByText("Sole Proprietorship")).toBeInTheDocument();
   });

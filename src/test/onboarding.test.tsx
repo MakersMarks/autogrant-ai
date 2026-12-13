@@ -46,6 +46,40 @@ describe("Priority 5 onboarding qualifier", () => {
     expect(screen.getByText(/without an LLC, corporation or nonprofit/)).toBeInTheDocument();
   });
 
+  it("fills a blank industry from the trade the quiz saved", () => {
+    window.sessionStorage.setItem(
+      "autogrant.quizBusiness.v1",
+      JSON.stringify({ key: "bakery", description: "", state: "IA", city: "Cedar Rapids" }),
+    );
+    render(<Onboarding initial={{ ...initial, industry: "", location: "" }} onComplete={vi.fn()} />);
+
+    // Walk to the Industry card; the wizard order can change without breaking this.
+    for (let i = 0; i < 8 && !screen.queryByLabelText("Industry / niche"); i += 1) {
+      const skip = screen.queryByRole("button", { name: "Skip these questions" });
+      if (skip) fireEvent.click(skip);
+      const next = screen.queryByRole("button", { name: "Continue" });
+      if (next && !(next as HTMLButtonElement).disabled) fireEvent.click(next);
+    }
+
+    expect(screen.getByLabelText("Industry / niche")).toHaveValue("Bakery or cafe");
+  });
+
+  it("fills a blank city and state from the quiz answers", () => {
+    window.sessionStorage.setItem(
+      "autogrant.quizBusiness.v1",
+      JSON.stringify({ key: "bakery", description: "", state: "IA", city: "Cedar Rapids" }),
+    );
+    render(<Onboarding initial={{ ...initial, industry: "", location: "" }} onComplete={vi.fn()} />);
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Skip these questions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByLabelText("City")).toHaveValue("Cedar Rapids");
+    expect(screen.getByLabelText("US State")).toHaveValue("IA");
+  });
+
   it("does not pair an old city with a new state when the Census has no city", async () => {
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
@@ -154,7 +188,8 @@ describe("Priority 5 onboarding qualifier", () => {
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
     expect(screen.getByText("Location & Geography")).toBeInTheDocument();
     expect(screen.getByText(/Unique Identifiers/)).toBeInTheDocument();
-    expect(screen.getByText(/Not saved: the current profile schema/)).toBeInTheDocument();
+    // No build or schema wording reaches the founder.
+    expect(screen.queryByText(/profile schema/)).not.toBeInTheDocument();
     expect(screen.getAllByLabelText(/^Section \d of 4:/)).toHaveLength(4);
   }, 15_000);
 

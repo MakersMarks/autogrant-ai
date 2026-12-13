@@ -387,7 +387,7 @@ function clearSitting() {
 }
 
 /** A sitting ends with at most this many deeper questions. */
-export const MAX_FOLLOW_UPS = 6;
+export const MAX_FOLLOW_UPS = 3;
 /** How many deeper questions one matched path may add. */
 const FOLLOW_UPS_PER_PATH = 2;
 
@@ -400,7 +400,7 @@ const FOLLOW_UPS_PER_PATH = 2;
  *    answer was.
  * 3. A deeper question appears only for a tag the applicant has: a chosen
  *    ownership group, a chosen trait, or a saved profile tag. Each path adds at
- *    most two, and the whole tail stops at six, so a single set-aside never
+ *    most two, and the whole tail stops at three, so a single set-aside never
  *    turns the sitting into that one path.
  * 4. Profile tags and Vault evidence still skip a question already covered.
  */
@@ -707,10 +707,15 @@ export function useSmartYesNoQuiz() {
             : choice.state
           : profileLocation;
       if (profileTags.length === 0 && savedSitting) {
-        const carried: { demographics?: string[]; location?: string } = {};
+        const carried: { demographics?: string[]; location?: string; industry?: string } = {};
         if (savedSitting.tags.length > 0) carried["demographics"] = savedSitting.tags;
         if (carriedLocation && carriedLocation !== profileLocation) {
           carried["location"] = carriedLocation;
+        }
+        // The picked trade becomes the matching industry when the profile has none.
+        const quizIndustry = choice?.key ? quizBusiness(choice.key, choice.description).label : "";
+        if (!(profile?.industry ?? "").trim() && quizIndustry) {
+          carried["industry"] = quizIndustry;
         }
         if (Object.keys(carried).length > 0) {
           const { error: carryError } = await supabase
@@ -868,6 +873,10 @@ export function useSmartYesNoQuiz() {
     0,
     coreTotal - questions.filter((question) => !question.parentTag).length,
   );
+  // The deeper tail is counted the same way: answered follow-ups plus the ones
+  // still to ask. The progress can then name the last step instead of "Extra".
+  const extraAnswered = Object.keys(answers).filter((id) => id.includes("-followup-")).length;
+  const extraTotal = extraAnswered + questions.filter((question) => question.parentTag).length;
 
   /** The profile tags are the saved record of the identity answers. */
   const persistTags = useCallback(async (nextTags: string[]) => {
@@ -1026,6 +1035,8 @@ export function useSmartYesNoQuiz() {
     answeredCount: history.length,
     coreAnswered,
     coreTotal,
+    extraAnswered,
+    extraTotal,
     saving,
   };
 }

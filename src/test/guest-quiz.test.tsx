@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/lovable-error-reporting", () => ({ trackLovableEvent: vi.fn() }));
 vi.mock("@/lib/analytics/tracker", () => ({ trackEvent: vi.fn() }));
@@ -16,29 +16,73 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { SmartMatchQuiz } from "@/components/autogrant/SmartMatchQuiz";
+import { trackEvent } from "@/lib/analytics/tracker";
+
+/** Pick a state and a trade on the two setup steps and start the questions. */
+async function walkSetup() {
+  const state = await screen.findByLabelText("Your state");
+  fireEvent.change(state, { target: { value: "IA" } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+  fireEvent.click(await screen.findByRole("radio", { name: "Bakery or cafe" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+}
+
+beforeEach(() => {
+  // Each test starts with no saved setup or sitting.
+  window.sessionStorage.clear();
+  vi.mocked(trackEvent).mockClear();
+});
 
 describe("Smart Match quiz for a signed-out visitor", () => {
-  it("asks for a state and a business type instead of a sign-in screen", async () => {
+  it("asks for a state and a trade as two quiz steps, not a gate with no action", async () => {
     render(<SmartMatchQuiz />);
 
-    expect(await screen.findByLabelText("Your state")).toBeTruthy();
-    expect(screen.getByLabelText("Kind of business")).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Where is your business located?" }),
+    ).toBeTruthy();
+    const firstContinue = screen.getByRole("button", { name: "Continue" });
+    expect(firstContinue).toBeDisabled();
     expect(screen.queryByText(/Continue with Google/)).toBeNull();
-    expect(screen.getByRole("link", { name: "Leave" }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: "Leave quiz" }).getAttribute("href")).toBe("/");
+
+    fireEvent.change(screen.getByLabelText("Your state"), { target: { value: "IA" } });
+    expect(firstContinue).toBeEnabled();
+    fireEvent.click(firstContinue);
+
+    expect(
+      await screen.findByRole("heading", { name: "What kind of business do you run?" }),
+    ).toBeTruthy();
+    const tradeContinue = screen.getByRole("button", { name: "Continue" });
+    expect(tradeContinue).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "Bakery or cafe" }));
+    expect(tradeContinue).toBeEnabled();
+    // The real match count shows at once, before the questions start.
+    expect(screen.getByText(/checked programs match so far/)).toBeTruthy();
+    fireEvent.click(tradeContinue);
+
+    expect(await screen.findByRole("button", { name: "Yes" })).toBeTruthy();
+  });
+
+  it("records the picked state and trade once when setup ends", async () => {
+    render(<SmartMatchQuiz />);
+    await walkSetup();
+
+    expect(trackEvent).toHaveBeenCalledWith("quiz_setup_complete", {
+      properties: { state: "IA", business: "bakery", business_label: "Bakery or cafe" },
+    });
   });
 
   it("answers, counts real checked programs and links to the directory with the picks", async () => {
     render(<SmartMatchQuiz />);
-
-    fireEvent.change(await screen.findByLabelText("Your state"), { target: { value: "IA" } });
-    fireEvent.change(screen.getByLabelText("Kind of business"), {
-      target: { value: "bakery" },
-    });
+    await walkSetup();
 
     const yes = await screen.findByRole("button", { name: "Yes" });
     fireEvent.click(yes);
-    fireEvent.click(screen.getByRole("button", { name: "See my matches" }));
+    fireEvent.click(screen.getByRole("button", { name: "Finish & View My Matches Now" }));
 
+    // An early finish still fills the bar, so no step looks skipped.
+    expect(screen.getByTestId("quiz-progress")).toHaveStyle({ width: "100%" });
     const link = screen.getByRole("link", { name: "See federal and state programs" });
     expect(link.getAttribute("href")).toBe("/?try=1&business=bakery&state=IA");
     await waitFor(() =>

@@ -79,14 +79,14 @@ describe("Smart Match question bank", () => {
   it("asks every shared question before any deeper question", () => {
     const sequence = buildQuestionSequence(new Set(["black_owned", "women_owned"]), new Set(), {});
     // Nine shared questions, because the saved Black tag already answers who
-    // owns 51% or more, and four deeper ones: two per path.
-    expect(sequence).toHaveLength(13);
+    // owns 51% or more, and three deeper ones: the whole tail is capped at three.
+    expect(sequence).toHaveLength(12);
     const firstDeeper = sequence.findIndex((question) => question.parentTag);
     expect(firstDeeper).toBe(9);
     expect(sequence.slice(firstDeeper).every((question) => question.parentTag)).toBe(true);
   });
 
-  it("caps the deeper questions at six, however many paths match", () => {
+  it("caps the deeper questions at three, however many paths match", () => {
     const tags = new Set(FOLLOW_UP_QUESTION_BANK.map((question) => question.parentTag!));
     const deeper = buildQuestionSequence(tags, new Set(), {}).filter(
       (question) => question.parentTag,

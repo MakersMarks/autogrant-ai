@@ -380,7 +380,9 @@ async function readFounders(
     for (let offset = 0; offset <= 5_000; offset += 1_000) {
       const { data: page, error } = await admin
         .from("profiles")
-        .select("id, entity_type, sector_code, funding_goal, demographics, onboarded, created_at")
+        .select(
+          "id, entity_type, sector_code, funding_goal, demographics, onboarded, created_at, ein, uei, formation_date, business_address, naics_code",
+        )
         .order("created_at", { ascending: true })
         .range(offset, offset + 999);
       if (error) return null;
@@ -397,6 +399,11 @@ async function readFounders(
             : [],
           onboarded: row?.["onboarded"] === true,
           createdAt: row?.["created_at"] ? String(row["created_at"]) : null,
+          ein: row?.["ein"] ? String(row["ein"]) : null,
+          uei: row?.["uei"] ? String(row["uei"]) : null,
+          formationDate: row?.["formation_date"] ? String(row["formation_date"]) : null,
+          businessAddress: row?.["business_address"] ? String(row["business_address"]) : null,
+          naicsCode: row?.["naics_code"] ? String(row["naics_code"]) : null,
         });
       }
       if (!page || page.length < 1_000) break;

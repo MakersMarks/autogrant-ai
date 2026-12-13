@@ -499,3 +499,97 @@
 .operator-workspace .border-amber-600 {
   border-color: #fcd34d;
 }
+
+/*
+ * Motion for a real finish. A proof of filing earns a short confetti burst; a
+ * search field that cannot run shakes once. Both stop for a visitor who asks
+ * for less motion.
+ */
+@keyframes ag-confetti {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.8);
+  }
+  10% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 1;
+    transform: translate3d(calc(var(--ag-x) * 0.85), var(--ag-lift), 0)
+      rotate(calc(var(--ag-spin) * 0.5)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--ag-x), var(--ag-fall), 0) rotate(var(--ag-spin));
+  }
+}
+
+.ag-confetti-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ag-confetti-piece {
+  position: absolute;
+  bottom: 26%;
+  left: 50%;
+  width: 8px;
+  height: 12px;
+  margin-left: -4px;
+  border-radius: 2px;
+  background: var(--ag-color, #fcd34d);
+  animation: ag-confetti 2.2s cubic-bezier(0.18, 0.7, 0.32, 1) var(--ag-delay, 0ms) forwards;
+}
+
+@keyframes ag-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.ag-shake {
+  animation: ag-shake 380ms ease-in-out;
+}
+
+@keyframes ag-dissolve {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ag-dissolve {
+  animation: ag-dissolve 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-confetti-layer,
+  .ag-shake,
+  .ag-dissolve {
+    animation: none;
+  }
+
+  .ag-confetti-layer {
+    display: none;
+  }
+}

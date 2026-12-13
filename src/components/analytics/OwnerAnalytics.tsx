@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { acknowledgeOwnerAlerts, loadAnalytics } from "@/lib/analytics/analytics.functions";
 import type { OwnerAlert, OwnerInbox } from "@/lib/analytics/owner-alert";
 import {
+  channelConversion,
   funnelReport,
   grantLeaderboard,
   trafficReport,
@@ -14,13 +15,18 @@ import {
 import {
   applicationSummary,
   boardKpis,
-  boardTakeaways,
+  executiveBriefing,
+  quizCompletion,
+  quizMicroFunnel,
+  quizQuestionCounts,
+  quizSetupMix,
   velocityFunnel,
   type ApplicationSummary,
   type DirectoryFacts,
   type FounderSummary,
 } from "@/lib/analytics/board";
 import { sectorName } from "@/lib/grants";
+import { US_STATE_OPTIONS } from "@/lib/intake-choices";
 
 type Security = {
   flagged: boolean;
@@ -65,16 +71,21 @@ function Kpi({
   value,
   hint,
   testId,
+  alert = false,
 }: {
   label: string;
   value: string;
   hint: string;
   testId?: string;
+  alert?: boolean;
 }) {
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <p className={rowLabel}>{label}</p>
-      <p className={`mt-1 text-2xl font-bold text-slate-900 ${num}`} data-testid={testId}>
+      <p
+        className={`mt-1 text-2xl font-bold ${alert ? "text-amber-700" : "text-slate-900"} ${num}`}
+        data-testid={testId}
+      >
         {value}
       </p>
       <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{hint}</p>
@@ -115,6 +126,77 @@ function List({
   );
 }
 
+function QuestionBars({
+  rows,
+}: {
+  rows: Array<{ id: string; label: string; sessions: number; lost: number | null }>;
+}) {
+  if (!rows.length) {
+    return <p className="text-[11px] text-slate-500">No question events in this stage yet.</p>;
+  }
+  const max = Math.max(1, ...rows.map((row) => row.sessions));
+  return (
+    <ul className="space-y-1.5">
+      {rows.map((row) => (
+        <li key={row.id} className="min-w-0">
+          <div className="flex items-baseline justify-between gap-2 text-[11px]">
+            <span className="min-w-0 truncate text-slate-700">{row.label}</span>
+            <span className={`shrink-0 text-slate-500 ${num}`}>{row.sessions}</span>
+          </div>
+          <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-slate-200">
+            <div
+              className="h-full rounded-full bg-teal-600"
+              style={{ width: `${Math.max(2, Math.round((row.sessions / max) * 100))}%` }}
+            />
+          </div>
+          {row.lost ? (
+            <p className="mt-0.5 text-[10px] text-amber-700">
+              {row.lost} lost from the question before
+            </p>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function MixList({
+  title,
+  items,
+  total,
+}: {
+  title: string;
+  items: Array<{ key: string; count: number }>;
+  total: number;
+}) {
+  return (
+    <div className="min-w-0">
+      <p className={rowLabel}>{title}</p>
+      <ul className="mt-1.5 space-y-2">
+        {items.slice(0, 6).map((item) => {
+          const share = total > 0 ? Math.round((item.count / total) * 100) : 0;
+          return (
+            <li key={item.key || "not-stated"}>
+              <div className="flex items-baseline justify-between gap-3 text-xs">
+                <span className="min-w-0 truncate text-slate-700">{item.key || "Not stated"}</span>
+                <span className={`shrink-0 text-slate-500 ${num}`}>
+                  {item.count} · {share}%
+                </span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-teal-600"
+                  style={{ width: `${Math.max(3, share)}%` }}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * The owner's private view of the app's own records. Every number is a count of
  * stored rows or a fact from the checked directory; a measure the product does
@@ -126,6 +208,7 @@ export function OwnerAnalytics() {
   const [result, setResult] = useState<LoadResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState("");
+  const [openStage, setOpenStage] = useState<string | null>(null);
 
   const read = useCallback(async (range: AnalyticsRange) => {
     setLoading(true);
@@ -209,8 +292,33 @@ export function OwnerAnalytics() {
   const applications = result?.applications ?? null;
   const applied = applications ?? applicationSummary([]);
   const velocity = result?.ok ? velocityFunnel(result.events) : [];
+  const setupMix = result?.ok ? quizSetupMix(result.events) : null;
+  const quiz = result?.ok ? quizMicroFunnel(result.events) : [];
+  const questions = result?.ok ? quizQuestionCounts(result.events) : [];
+  const completion = result?.ok && traffic ? quizCompletion(result.events, traffic.visits) : null;
+  const channels = result?.ok ? channelConversion(result.events) : [];
   const kpis = result?.ok && traffic && founders ? boardKpis(traffic, founders, applied) : null;
-  const takeaways = result?.ok && traffic ? boardTakeaways(traffic, velocity, demand) : [];
+  const briefing =
+    result?.ok && traffic
+      ? executiveBriefing({ visits: traffic.visits, quiz, demand, founders })
+      : [];
+  const exported = velocity.find((stage) => stage.key === "ready")?.sessions ?? 0;
+  const quizPct = completion?.pct ?? null;
+  const maxDemand = demand.reduce(
+    (max, grant) => Math.max(max, grant.views + grant.saves + grant.drafts),
+    0,
+  );
+  const starterQuestions = questions.filter((question) => question.id.startsWith("starter-"));
+  const extraQuestions = questions.filter((question) => question.id.includes("-followup-"));
+  const readiness = founders
+    ? [
+        { key: "EIN", count: founders.readiness.withEin },
+        { key: "Formation date", count: founders.readiness.withFormationDate },
+        { key: "Business address", count: founders.readiness.withAddress },
+        { key: "NAICS code", count: founders.readiness.withNaics },
+        { key: "UEI", count: founders.readiness.withUei },
+      ]
+    : [];
   const reason = result?.reason ?? failure;
   const needsSetup = !loading && result !== null && !result.ok && result.configured === false;
   const refused = result?.status === 403;
@@ -262,6 +370,20 @@ export function OwnerAnalytics() {
                 Print / Export PDF
               </button>
             </div>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-teal-800/60 pt-2 text-[11px] text-teal-50/70 print:text-slate-600">
+            <span data-testid="health-database">
+              {result?.ok ? "Database: OK" : "Database: Not available"}
+            </span>
+            <span data-testid="health-directory">
+              {result?.directory
+                ? `Directory: ${result.directory.programs} checked programs`
+                : "Directory: Not available"}
+            </span>
+            <span data-testid="health-email">
+              {result?.emailAlerts ? "Email alerts: On" : "Email alerts: Off"}
+            </span>
+            <span>AI usage: Not tracked</span>
           </div>
         </div>
       </header>
@@ -319,6 +441,37 @@ export function OwnerAnalytics() {
           </section>
         ) : null}
 
+        {!loading && result?.ok && traffic ? (
+          <section
+            aria-label="Executive briefing"
+            className="rounded-2xl border border-[#062e2f]/20 bg-[#062e2f] p-4 text-white sm:p-5"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h2 className="text-sm font-bold">Executive briefing</h2>
+              <p className="text-[10px] uppercase tracking-[0.14em] text-teal-100/60">
+                Each line is a count of stored records.
+              </p>
+            </div>
+            <ul className="mt-2 space-y-2 text-sm">
+              {briefing.map((item, index) => (
+                <li key={index} className="flex gap-2">
+                  <span
+                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                      item.tone === "strength"
+                        ? "bg-teal-300"
+                        : item.tone === "bottleneck"
+                          ? "bg-amber-300"
+                          : "bg-sky-300"
+                    }`}
+                    aria-hidden
+                  />
+                  <span className="text-teal-50/90">{item.text}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         {loading ? <p className="text-sm text-slate-500">Loading the owner records…</p> : null}
 
         {!loading && reason ? (
@@ -356,17 +509,28 @@ export function OwnerAnalytics() {
           <>
             {/* Tier 1 — the four numbers a board asks for first. */}
             <section
-              aria-label="Board metrics"
+              aria-label="North Star pulse"
               className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
             >
               <Kpi
-                label="Visits"
+                label="Visitors"
                 value={String(kpis?.visits ?? traffic.visits)}
                 hint={`${traffic.pageviews} pageviews · ${traffic.viewsPerVisit.toFixed(2)} per visit`}
                 testId="stat-visits"
               />
               <Kpi
-                label="Founder accounts"
+                label="Quiz complete"
+                value={pctText(quizPct)}
+                hint={
+                  completion
+                    ? `${completion.sessions} session${completion.sessions === 1 ? "" : "s"} finished${quizPct !== null && quizPct < 20 ? " · Critical" : ""}`
+                    : "Quiz finishes are not recorded"
+                }
+                testId="stat-quiz"
+                alert={quizPct !== null && quizPct < 20}
+              />
+              <Kpi
+                label="Registered accounts"
                 value={founders ? String(founders.total) : "Not tracked"}
                 hint={
                   founders
@@ -376,24 +540,10 @@ export function OwnerAnalytics() {
                 testId="stat-founders"
               />
               <Kpi
-                label="Draft readiness"
-                value={pctText(kpis?.readinessPct ?? null)}
-                hint={
-                  kpis
-                    ? `${kpis.readinessCount} founder${kpis.readinessCount === 1 ? "" : "s"} saved an application draft`
-                    : "No founder records"
-                }
-                testId="stat-ready"
-              />
-              <Kpi
-                label="Equity reach"
-                value={pctText(kpis?.equityPct ?? null)}
-                hint={
-                  kpis
-                    ? `${kpis.equityCount} founder${kpis.equityCount === 1 ? "" : "s"} named an owner demographic`
-                    : "No founder records"
-                }
-                testId="stat-equity"
+                label="Exported packages"
+                value={String(exported)}
+                hint={`${exported} session${exported === 1 ? "" : "s"} exported a package`}
+                testId="stat-export"
               />
             </section>
 
@@ -411,9 +561,81 @@ export function OwnerAnalytics() {
               <span>Pageviews: {traffic.pageviews}</span>
             </p>
 
-            {/* Tier 2 — where founders drop out. */}
-            <section className={card} aria-label="Application velocity funnel">
-              <h2 className="text-sm font-bold text-slate-900">Application velocity funnel</h2>
+            {/* Tier 2 — where quiz visitors stop. */}
+            <section className={card} aria-label="Quiz drop-off">
+              <h2 className="text-sm font-bold text-slate-900">Where quiz visitors stop</h2>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Each bar is a share of the sessions that opened the quiz. Tap a stage to see its
+                questions.
+              </p>
+              <ol className="mt-3 space-y-2">
+                {quiz.map((stage, index) => {
+                  const open = openStage === stage.key;
+                  const barTone =
+                    stage.ofStartPct >= 60
+                      ? "bg-teal-600"
+                      : stage.ofStartPct >= 25
+                        ? "bg-amber-500"
+                        : "bg-rose-500";
+                  const rows =
+                    stage.key === "core"
+                      ? starterQuestions
+                      : stage.key === "extra"
+                        ? extraQuestions
+                        : [];
+                  return (
+                    <li key={stage.key} data-testid={`quiz-stage-${stage.key}`} className="min-w-0">
+                      {index > 0 && stage.dropped ? (
+                        <p className="mb-1 text-[11px] font-semibold text-amber-700">
+                          {stage.dropped} lost before this stage
+                        </p>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => setOpenStage(open ? null : stage.key)}
+                        aria-expanded={open}
+                        aria-label={`${stage.label}: open the question detail`}
+                        className="w-full min-w-0 rounded-lg text-left"
+                      >
+                        <div className="flex items-baseline justify-between gap-2 text-xs">
+                          <span className="min-w-0 truncate font-semibold text-slate-800">
+                            {stage.label}
+                          </span>
+                          <span className={`shrink-0 text-slate-500 ${num}`}>
+                            {stage.sessions} · {stage.ofStartPct}%
+                          </span>
+                        </div>
+                        <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className={`h-full rounded-full ${barTone}`}
+                            style={{ width: `${Math.max(2, stage.ofStartPct)}%` }}
+                          />
+                        </div>
+                      </button>
+                      {open ? (
+                        <div className="mt-1.5 rounded-lg bg-slate-50 p-2.5">
+                          {stage.key === "core" || stage.key === "extra" ? (
+                            <QuestionBars rows={rows} />
+                          ) : (
+                            <p className="text-[11px] text-slate-500">
+                              This stage is one action, so it has no question list.
+                            </p>
+                          )}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ol>
+              <p className="mt-2 text-[11px] text-slate-500">
+                The question list filters this panel only. The stage numbers above stay for all
+                sessions.
+              </p>
+            </section>
+
+            {/* The four app stages, kept as a compact second view. */}
+            <section className={card} aria-label="Application stages">
+              <h2 className="text-sm font-bold text-slate-900">Application stages</h2>
               <p className="mt-0.5 text-[11px] text-slate-500">
                 Sessions that reached each event at least once in this window.
               </p>
@@ -481,34 +703,47 @@ export function OwnerAnalytics() {
                   Named grants with a view, save or proposal event. Sorted by all three.
                 </p>
                 {demand.length ? (
-                  <table className="mt-2 w-full text-left text-xs">
-                    <thead>
-                      <tr className="text-[10px] uppercase tracking-wide text-slate-500">
-                        <th className="py-1 font-semibold">Program</th>
-                        <th className="py-1 text-right font-semibold">Views</th>
-                        <th className="py-1 text-right font-semibold">Saves</th>
-                        <th className="py-1 text-right font-semibold">Drafts</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {demand.slice(0, 5).map((grant) => (
-                        <tr key={grant.name}>
-                          <td className="max-w-[16rem] truncate py-1.5 pr-2 text-slate-800">
-                            {grant.name}
-                          </td>
-                          <td className={`py-1.5 text-right text-slate-500 ${num}`}>
-                            {grant.views}
-                          </td>
-                          <td className={`py-1.5 text-right text-slate-500 ${num}`}>
-                            {grant.saves}
-                          </td>
-                          <td className={`py-1.5 text-right text-slate-500 ${num}`}>
-                            {grant.drafts}
-                          </td>
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full min-w-[20rem] text-left text-xs">
+                      <thead>
+                        <tr className="text-[10px] uppercase tracking-wide text-slate-500">
+                          <th className="py-1 font-semibold">Program</th>
+                          <th className="py-1 text-right font-semibold">Views</th>
+                          <th className="py-1 text-right font-semibold">Saves</th>
+                          <th className="py-1 text-right font-semibold">Drafts</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {demand.slice(0, 5).map((grant) => {
+                          const total = grant.views + grant.saves + grant.drafts;
+                          return (
+                            <tr key={grant.name}>
+                              <td className="max-w-[16rem] py-1.5 pr-2 text-slate-800">
+                                <span className="block truncate">{grant.name}</span>
+                                <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-slate-100">
+                                  <span
+                                    className="block h-full rounded-full bg-teal-600"
+                                    style={{
+                                      width: `${maxDemand > 0 ? Math.max(2, Math.round((total / maxDemand) * 100)) : 2}%`,
+                                    }}
+                                  />
+                                </span>
+                              </td>
+                              <td className={`py-1.5 text-right text-slate-500 ${num}`}>
+                                {grant.views}
+                              </td>
+                              <td className={`py-1.5 text-right text-slate-500 ${num}`}>
+                                {grant.saves}
+                              </td>
+                              <td className={`py-1.5 text-right text-slate-500 ${num}`}>
+                                {grant.drafts}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 ) : (
                   <p className="mt-2 text-xs text-slate-500">No named grant events yet.</p>
                 )}
@@ -551,6 +786,37 @@ export function OwnerAnalytics() {
                     Founder profiles could not be read, so no archetype is shown.
                   </p>
                 )}
+                <div className="mt-3 border-t border-slate-100 pt-3">
+                  <p className={rowLabel}>Readiness fields</p>
+                  {founders && founders.total > 0 ? (
+                    <ul className="mt-1.5 space-y-1.5">
+                      {readiness.map((item) => (
+                        <li key={item.key} className="min-w-0">
+                          <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                            <span className="text-slate-700">{item.key}</span>
+                            <span className={`shrink-0 text-slate-500 ${num}`}>
+                              {item.count} of {founders.total}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-teal-600"
+                              style={{
+                                width: `${Math.max(2, Math.round((item.count / founders.total) * 100))}%`,
+                              }}
+                            />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1 text-[11px] text-slate-500">No saved profiles yet.</p>
+                  )}
+                  <p className="mt-2 text-[11px] text-slate-500">
+                    These are saved profile fields, not verified documents. Vault evidence: Not
+                    tracked.
+                  </p>
+                </div>
                 <p className="mt-3 text-[11px] text-slate-500">
                   {founders
                     ? `${founders.onboarded} of ${founders.total} founders finished onboarding · ${applied.started} applications started · ${applied.withNarrative} with saved narrative.`
@@ -559,32 +825,76 @@ export function OwnerAnalytics() {
               </section>
             </div>
 
-            {/* Tier 4 — the three sentences for the meeting. */}
-            <section
-              className="rounded-2xl border border-[#062e2f]/20 bg-[#062e2f] p-4 text-white sm:p-5"
-              aria-label="Board takeaways"
-            >
-              <h2 className="text-sm font-bold">Board takeaways</h2>
-              <ul className="mt-2 space-y-2 text-sm">
-                {takeaways.map((item, index) => (
-                  <li key={index} className="flex gap-2">
-                    <span
-                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                        item.tone === "strength"
-                          ? "bg-teal-300"
-                          : item.tone === "bottleneck"
-                            ? "bg-amber-300"
-                            : "bg-sky-300"
-                      }`}
-                      aria-hidden
-                    />
-                    <span className="text-teal-50/90">{item.text}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-3 text-[10px] uppercase tracking-[0.14em] text-slate-500">
-                Each line is tied to a counted fact in this window.
+            {/* The trade and state a visitor picks before the questions. */}
+            <section className={card} aria-label="Quiz interest by trade and state">
+              <h2 className="text-sm font-bold text-slate-900">Who starts the quiz</h2>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Trade and state picked in the first two steps. One count per session.
               </p>
+              {setupMix && setupMix.sessions > 0 ? (
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                  <MixList
+                    title={`Trade · ${setupMix.sessions} session${setupMix.sessions === 1 ? "" : "s"}`}
+                    items={setupMix.businesses}
+                    total={setupMix.sessions}
+                  />
+                  <MixList
+                    title="State"
+                    items={setupMix.states.map((item) => ({
+                      key: US_STATE_OPTIONS.find(([code]) => code === item.key)?.[1] ?? item.key,
+                      count: item.count,
+                    }))}
+                    total={setupMix.sessions}
+                  />
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-slate-500">
+                  Not tracked yet. The next visitor who finishes the two setup steps appears here.
+                </p>
+              )}
+            </section>
+
+            {/* Tier 4 — where visits come from, and who finished. */}
+            <section className={card} aria-label="Traffic sources">
+              <h2 className="text-sm font-bold text-slate-900">Traffic sources</h2>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                The first stored event of a session names the source. A finish means the session
+                fired the quiz finish event.
+              </p>
+              {channels.length ? (
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full min-w-[22rem] text-left text-xs">
+                    <thead>
+                      <tr className="text-[10px] uppercase tracking-wide text-slate-500">
+                        <th className="py-1 font-semibold">Source</th>
+                        <th className="py-1 text-right font-semibold">Visits</th>
+                        <th className="py-1 text-right font-semibold">Quiz finishes</th>
+                        <th className="py-1 text-right font-semibold">Finish rate</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {channels.slice(0, 8).map((row) => (
+                        <tr key={row.channel}>
+                          <td className="max-w-[12rem] truncate py-1.5 pr-2 text-slate-800">
+                            {row.channel}
+                          </td>
+                          <td className={`py-1.5 text-right text-slate-500 ${num}`}>
+                            {row.visits}
+                          </td>
+                          <td className={`py-1.5 text-right text-slate-500 ${num}`}>
+                            {row.quizFinishes}
+                          </td>
+                          <td className={`py-1.5 text-right text-slate-500 ${num}`}>
+                            {row.finishRatePct === null ? "—" : `${row.finishRatePct}%`}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-slate-500">No visits recorded yet.</p>
+              )}
             </section>
           </>
         ) : null}

@@ -149,6 +149,46 @@ export function channelFor(utmSource: string | null | undefined, referrer: strin
 
 const dayKey = (iso: string) => iso.slice(0, 10);
 
+export type ChannelConversion = {
+  channel: string;
+  visits: number;
+  quizFinishes: number;
+  /** Finishes over visits in this channel; null when the channel has no visits. */
+  finishRatePct: number | null;
+};
+
+/**
+ * Visits and quiz finishes for each first-touch channel. The first stored event
+ * of a session names the channel, and a session finishes when it fires
+ * quiz_finished or smart_match_quiz_completed. Nothing is modelled.
+ */
+export function channelConversion(events: readonly AnalyticsEvent[]): ChannelConversion[] {
+  const firstBySession = new Map<string, AnalyticsEvent>();
+  const finished = new Set<string>();
+  for (const event of [...events].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    if (!firstBySession.has(event.sessionId)) firstBySession.set(event.sessionId, event);
+    if (event.eventName === "quiz_finished" || event.eventName === "smart_match_quiz_completed") {
+      finished.add(event.sessionId);
+    }
+  }
+  const rows = new Map<string, { visits: number; finishes: number }>();
+  for (const [sessionId, first] of firstBySession) {
+    const channel = channelFor(first.utmSource, first.referrer);
+    const row = rows.get(channel) ?? { visits: 0, finishes: 0 };
+    row.visits += 1;
+    if (finished.has(sessionId)) row.finishes += 1;
+    rows.set(channel, row);
+  }
+  return [...rows.entries()]
+    .map(([channel, row]) => ({
+      channel,
+      visits: row.visits,
+      quizFinishes: row.finishes,
+      finishRatePct: row.visits > 0 ? Math.round((row.finishes / row.visits) * 1000) / 10 : null,
+    }))
+    .sort((a, b) => b.visits - a.visits || a.channel.localeCompare(b.channel));
+}
+
 export type TrafficReport = {
   visits: number;
   pageviews: number;

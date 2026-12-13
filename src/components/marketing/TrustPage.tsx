@@ -34,7 +34,6 @@ const facts = [
     lines: [
       "Live federal opportunities come from Grants.gov.",
       "State, local, corporate and foundation programs are checked by hand and kept in the directory.",
-      "SAM.gov entity checks run only when that integration is enabled.",
       "Funder history reads public IRS 990 and USAspending records.",
       "A deadline, an award limit and an eligibility rule always come from the funder's own notice.",
     ],
@@ -56,7 +55,7 @@ const facts = [
       "Files are used only to compile and format your grant package. They are not sold or rented.",
       "You can delete a Vault file at any time.",
       "The AI provider receives only the content needed for that one request.",
-      "Visit counts come from our own first-party counter. There is no third-party ad script.",
+      "There is no third-party ad script.",
     ],
   },
 ];
@@ -86,9 +85,8 @@ export function TrustPage() {
             No award amount, deadline or eligibility rule is guessed. When the record does not say
             it, the page says so.
           </p>
-          <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-teal-200/80">
-            {directoryProgramCount} checked programs · directory last updated{" "}
-            {writtenDate(directoryUpdatedAt)}
+          <p className="mt-4 text-xs font-semibold text-teal-200/80">
+            {directoryProgramCount} programs checked · updated {writtenDate(directoryUpdatedAt)}
           </p>
         </div>
       </section>

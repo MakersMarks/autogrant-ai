@@ -207,7 +207,7 @@ describe("BudgetBuilder", () => {
     });
   });
 
-  it("says a search key is needed instead of failing when none is set", async () => {
+  it("offers the pasted link instead of a key name when search is off", async () => {
     searchProductPagesMock.mockResolvedValue({ configured: false, results: [] });
     render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} />);
 
@@ -216,7 +216,10 @@ describe("BudgetBuilder", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Search stores" }));
 
-    expect(await screen.findByText(/BRAVE_SEARCH_API_KEY/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Price search is not available just now/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/BRAVE_SEARCH_API_KEY/)).not.toBeInTheDocument();
   });
 
   it("reads each pasted store link and adds a line from the price the page publishes", async () => {

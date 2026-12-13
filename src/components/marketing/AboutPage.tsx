@@ -5,7 +5,6 @@ import {
   FolderArchive,
   Mail,
   Search,
-  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
@@ -18,7 +17,7 @@ const helpItems = [
   {
     icon: Search,
     title: "Grant Discovery",
-    body: "We connect to official federal sources — live opportunities from Grants.gov, SAM.gov entity checks, and Simpler.Grants.gov search where configured — to match your business with real, non-dilutive funding. Never loans or debt.",
+    body: "Live opportunities from Grants.gov, plus state, local, corporate and foundation programs checked by hand. Grants and prizes only. Never a loan or debt.",
   },
   {
     icon: FileText,
@@ -132,67 +131,11 @@ export function AboutPage() {
               life wasn&apos;t easy.
             </p>
             <p>
-              During college, I joined pitch and innovation competitions just to try and get the
-              money to get ideas off the ground. And look—when you&apos;re working a 9-to-5 just to
-              pay bills and stay afloat, that eats up your money and your time. You come home
-              exhausted and just want to relax, not spend another three or four hours a day just to
-              submit one grant at the end of the week and get turned down without even knowing why.
+              During college I entered pitch competitions to get ideas off the ground. A full-time
+              job leaves little time to chase a grant, and most answers come back as a no without a
+              reason. AutoGrant AI fixes that. You enter your details once, get help building a
+              clean package, and see real grants that fit without a loan in the way.
             </p>
-            <p>
-              That money is supposed to help you start your business, yet they make it way too hard
-              to find and apply for. That&apos;s why I built AutoGrant AI to solve those exact
-              issues.
-            </p>
-            <p>
-              Instead of you spending hours digging around or guessing what went wrong, AutoGrant
-              helps you find real grants that actually fit without loans getting in the way. You
-              drop in your info and documents once, get clear help putting your application together
-              so you aren&apos;t missing pieces or getting tripped up by confusing requirements, and
-              walk away with a clean package ready to go.
-            </p>
-            <p>
-              You shouldn&apos;t have to kill your nights and weekends just to get a fair shot at
-              funding and that&apos;s what we&apos;re fixing.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      
-
-      <section className="bg-white py-16 sm:py-20">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
-                Your data stays yours
-              </p>
-              <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-                Sensitive records, treated that way.
-              </h2>
-            </div>
-            <div className="space-y-4 text-base leading-relaxed text-slate-600">
-              <p>
-                We know you are trusting us with sensitive business records. Every document you
-                upload — from your EIN to vendor quotes — is used strictly to compile and format
-                your grant package, and stored in your private, account-scoped Vault.
-              </p>
-              <p>
-                We never sell or rent your proprietary business data. Generating drafts requires
-                sending the relevant content to our configured AI provider for that request only; we
-                do not share your data with third parties for advertising or resale.
-              </p>
-              <ul className="space-y-2 text-sm text-slate-600">
-                <li className="flex gap-3">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" aria-hidden />
-                  Vault files are private to your account, not shared with other applicants.
-                </li>
-                <li className="flex gap-3">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" aria-hidden />
-                  You can delete Vault files at any time, including uploads and generated drafts.
-                </li>
-              </ul>
-            </div>
           </div>
         </div>
       </section>

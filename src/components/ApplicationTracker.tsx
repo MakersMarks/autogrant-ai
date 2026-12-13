@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 import {
   addTask,
   deadlineCountdown,
@@ -43,6 +44,7 @@ import {
   type DraftSectionEdit,
 } from "@/lib/drafting/draft-sections";
 import { DeadlineCalendar } from "./autogrant/DeadlineCalendar";
+import { burstConfetti } from "@/lib/celebrate";
 
 const STATUS_LABELS: Record<ProposalDraft["status"], string> = {
   draft: "Draft",
@@ -123,6 +125,8 @@ export const ApplicationTracker = ({
   const [freshEyesConfirmed, setFreshEyesConfirmed] = useState(false);
   const [externalSubmissionConfirmed, setExternalSubmissionConfirmed] = useState(false);
   const [savingStatus, setSavingStatus] = useState(false);
+  /** True right after this sitting saved a submission, so the check is shown. */
+  const [submissionSaved, setSubmissionSaved] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [statusError, setStatusError] = useState("");
   const [plans, setPlans] = useState<Record<string, ApplicationPlan>>({});
@@ -177,6 +181,7 @@ export const ApplicationTracker = ({
     }
     setSelectedProposal(proposal);
     setStatusError("");
+    setSubmissionSaved(false);
     setConfirmReady(false);
     setConfirmSubmission(false);
     setTaskDraft("");
@@ -247,6 +252,14 @@ export const ApplicationTracker = ({
       trackLovableEvent("application_status_updated", { status });
       setConfirmReady(false);
       setConfirmSubmission(false);
+      // A real filing is the one moment that earns a burst. A later move to
+      // another status clears the check.
+      if (status === "submitted") {
+        setSubmissionSaved(true);
+        burstConfetti();
+      } else {
+        setSubmissionSaved(false);
+      }
     } catch (error) {
       setStatusError(
         error instanceof Error ? error.message : "Application status could not be saved.",
@@ -979,6 +992,22 @@ export const ApplicationTracker = ({
             <p role="alert" className="text-xs text-red-300">
               {statusError}
             </p>
+          )}
+          {submissionSaved && selectedProposal.status === "submitted" && (
+            <div
+              role="status"
+              data-testid="submission-success"
+              className="ag-dissolve flex items-start gap-2 rounded-lg border border-teal-600/60 bg-teal-900/40 p-3"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-300" aria-hidden />
+              <div>
+                <p className="text-xs font-semibold text-teal-100">Application marked submitted.</p>
+                <p className="mt-0.5 text-[11px] leading-snug text-teal-100/80">
+                  Keep the confirmation number and the receipt. AutoGrant does not confirm the
+                  funder received it.
+                </p>
+              </div>
+            </div>
           )}
           {noticeOpen.length > 0 && (
             <div className="rounded-lg border border-amber-700 bg-amber-950/30 p-3 space-y-1">

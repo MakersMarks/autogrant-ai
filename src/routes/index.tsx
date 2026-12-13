@@ -2812,21 +2812,25 @@ function IndexComponent() {
                     {supportStatus.text}
                   </p>
                 )}
-                <div className="border-t border-teal-800 pt-4">
-                  <h4 className="text-sm font-bold">Helping a client?</h4>
-                  <p className="mt-1 text-xs text-teal-200/70">
-                    Open the non-Vault parts of a client&apos;s account with their permission. You
-                    will need the client&apos;s sign-in email and an active grant from them.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={!userSession}
-                    onClick={() => setShowSupportConsole(true)}
-                    className="mt-3 rounded border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-bold text-teal-900 hover:bg-teal-100 disabled:opacity-50"
-                  >
-                    Open support view
-                  </button>
-                </div>
+                {/* The support console is the owner's tool. A client never sees
+                    it in their own settings. */}
+                {ownerOnly && (
+                  <div className="border-t border-teal-800 pt-4">
+                    <h4 className="text-sm font-bold">Helping a client?</h4>
+                    <p className="mt-1 text-xs text-teal-200/70">
+                      Open the non-Vault parts of a client&apos;s account with their permission. You
+                      will need the client&apos;s sign-in email and an active grant from them.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={!userSession}
+                      onClick={() => setShowSupportConsole(true)}
+                      className="mt-3 rounded border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-bold text-teal-900 hover:bg-teal-100 disabled:opacity-50"
+                    >
+                      Open support view
+                    </button>
+                  </div>
+                )}
               </section>
             </details>
 

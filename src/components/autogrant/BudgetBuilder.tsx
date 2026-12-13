@@ -323,9 +323,7 @@ export function BudgetBuilder({
       const result = await searchStorePages({ data: { query } });
       setSearchResults(result.results);
       if (!result.configured)
-        setSearchNote(
-          "Search needs a free Brave Search API key. Add BRAVE_SEARCH_API_KEY in your site's secrets, then try again. Until then, paste a product link.",
-        );
+        setSearchNote("Price search is not available just now. Paste a product link instead.");
       else if (!result.results.length)
         setSearchNote("No store page came back. Try a shorter item name, or paste a link.");
     } catch (error) {
@@ -383,9 +381,7 @@ export function BudgetBuilder({
             : "Found on a store page and saved to the shared table.",
         );
       } else if (result.status === "no_key") {
-        setFindNote(
-          "No search key is set, so AutoGrant cannot look this up. Paste the store link below, or ask the owner to add BRAVE_SEARCH_API_KEY.",
-        );
+        setFindNote("AutoGrant cannot look this up just now. Paste the store link below.");
       } else if (result.status === "key_refused") {
         setFindNote("The search key was refused. Paste the store link below.");
       } else if (result.status === "budget") {
@@ -437,9 +433,7 @@ export function BudgetBuilder({
           found.push(item);
         } else {
           missing.push(item);
-          if (result.status === "no_key")
-            blocker =
-              "No search key is set. Paste a store link for each item, or ask the owner to add BRAVE_SEARCH_API_KEY.";
+          if (result.status === "no_key") blocker = "Paste a store link for each item.";
           else if (result.status === "budget")
             blocker = `The free search budget is used (${result.used} of ${result.cap} this month). Paste a store link for the items still missing.`;
           else if (result.status === "key_refused")

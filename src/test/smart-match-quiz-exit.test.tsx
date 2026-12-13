@@ -16,15 +16,22 @@ vi.mock("@/hooks/useSmartYesNoQuiz", () => ({
     },
     finish: mocks.finish,
     goBack: vi.fn(),
-    index: 0,
+    index: 5,
     loading: false,
     matchCount: 3,
     matchCountError: "",
     needsAuth: false,
     questionCount: 6,
-    answeredCount: 0,
-    coreAnswered: 0,
-    coreTotal: 6,
+    answeredCount: 5,
+    coreAnswered: 5,
+    coreTotal: 8,
+    extraAnswered: 1,
+    extraTotal: 2,
+    guest: false,
+    guestReady: false,
+    guestMatches: [],
+    guestSetup: { state: "", businessKey: "", businessDescription: "" },
+    chooseGuestSetup: vi.fn(),
     saving: false,
   }),
 }));
@@ -43,14 +50,26 @@ vi.mock("@/integrations/supabase/client", () => ({
 import { SmartMatchQuiz } from "@/components/autogrant/SmartMatchQuiz";
 
 describe("Smart Match quiz route exits", () => {
-  it("offers a way out while a question is showing", () => {
+  it("offers a quiet exit while a question is showing", () => {
     render(<SmartMatchQuiz />);
-    expect(screen.getByRole("link", { name: "Leave" }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: "Leave quiz" }).getAttribute("href")).toBe("/");
+    // The loud "Leave" pill is gone; only the close icon is left.
+    expect(screen.queryByText("Leave")).toBeNull();
   });
 
-  it("ends the sitting early instead of forcing every remaining question", () => {
+  it("ends the sitting with a full-width button instead of a small text link", () => {
     render(<SmartMatchQuiz />);
-    fireEvent.click(screen.getByRole("button", { name: "See my matches" }));
+    const finish = screen.getByRole("button", { name: "Finish & View My Matches Now" });
+    expect(finish.className).toContain("w-full");
+    fireEvent.click(finish);
     expect(mocks.finish).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts the deeper questions in the progress instead of saying Extra", () => {
+    render(<SmartMatchQuiz />);
+    // 5 core answered + 1 deeper answered + 1 step now = step 7.
+    // 8 core + 2 deeper = 10 steps in all.
+    expect(screen.getAllByText("Step 7 of 10").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Extra")).toBeNull();
   });
 });

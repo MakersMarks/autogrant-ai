@@ -100,7 +100,7 @@ export function AuthScreen({
 
     const label = provider === "google" ? "Google" : "Apple";
     if (outcome === "disabled") {
-      setError(`${label} sign-in is not enabled for this Supabase project yet.`);
+      setError(`${label} sign-in is not available just now. Use email and password.`);
     } else if (outcome === "unreachable") {
       setError("Couldn't reach the sign-in service — try again.");
     } else if (outcome === "error") {
