@@ -47,6 +47,7 @@ import {
   planProposalSections,
   documentTypes,
   buildDocumentPrompt,
+  stripInflatedWording,
   parseDocument,
   documentSpecs,
   voiceDirective,
@@ -103,6 +104,8 @@ const grantSchema = z.object({
   prerequisites: z.array(z.string().max(2000)).max(100).optional(),
   portalUrl: z.string().url().max(2000).optional(),
   guidelinesUrl: z.string().url().max(2000).optional(),
+  /** Sets the writing register: federal money is technical, private money is mission-led. */
+  funderType: z.enum(["government", "corporate", "private_foundation", "nonprofit"]).optional(),
 });
 
 type ApplicantProfile = Tables<"profiles">;
@@ -2500,6 +2503,14 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
   const intakeText = [profile.project_name, profile.funding_purpose, profile.voice_sample]
     .filter(Boolean)
     .join(" \n ");
+  // The founder's own interview answers are the best style sample when they
+  // typed none: only their sentence length, pronouns and word choice reach the
+  // writer, never the answers themselves as a quoted block.
+  const interviewSample = factsForDraft
+    .filter((line) => line.trim())
+    .join("\n")
+    .slice(0, 4000);
+  const founderSample = (profile.voice_sample ?? "").trim() || interviewSample;
   const request = buildDocumentPrompt(
     type,
     {
@@ -2510,7 +2521,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     },
     evidence,
     grantContext,
-    voiceDirective(profile.voice_profile, intakeText, profile.voice_sample),
+    voiceDirective(profile.voice_profile, intakeText, founderSample),
     requiredSections,
     winnerResearchForProgram(grant.grantId ?? ""),
     programGuidanceForProgram(grant.grantId ?? ""),
@@ -2598,6 +2609,7 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
   } = setup;
   const rows = await readJobSections(context.supabase as unknown as LedgerDatabase, jobId);
   const figureReplacements: UngroundedFigure[] = [];
+  const inflatedRemovals: string[] = [];
   const sections = rows
     .filter((section) => section.status === "complete" && (section.content ?? "").trim())
     .sort((left, right) => left.idx - right.idx)
@@ -2607,7 +2619,9 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
         setup.groundingFacts,
       );
       figureReplacements.push(...checked.replaced);
-      return { title: section.heading, body: checked.text };
+      const wording = stripInflatedWording(checked.text);
+      inflatedRemovals.push(...wording.removed);
+      return { title: section.heading, body: wording.text };
     });
   if (sections.length !== plan.length)
     throw new Error(
@@ -2678,6 +2692,7 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
     applicationId: appId,
     voiceSource: voiceProfile ? "calibrated" : "intake",
     figureReplacements,
+    inflatedRemovals: [...new Set(inflatedRemovals)],
   };
 }
 
@@ -2741,6 +2756,7 @@ export const draftDocumentStep = createServerFn({ method: "POST" })
         fileName: finished.fileName,
         applicationId: finished.applicationId,
         figureReplacements: finished.figureReplacements,
+        inflatedRemovals: finished.inflatedRemovals,
       };
     }
     return {

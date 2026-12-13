@@ -45,6 +45,8 @@ const requiredFor = (
   label: documentSpecs[type].label,
   headings: documentSpecs[type].sections.map((section) => section.title),
   wordLimits: {},
+  characterLimits: {},
+  prompts: {},
   pageLimits: {},
   fileFormats: [],
   assumed: false,
@@ -110,6 +112,33 @@ describe("requiredDocumentsFromNotice", () => {
     expect(required[0]?.wordLimits).toEqual({
       "Describe your business and its South Carolina presence.": 150,
     });
+  });
+
+  it("quotes the notice's question and limit on the one heading it answers", () => {
+    const required = requiredDocumentsFromNotice(
+      bom([noticeDocument("statement_of_need", ["Community Need", "Project Plan"])], {
+        extractedPrompts: [
+          {
+            question: "Describe the community need with one verified figure.",
+            evidenceQuote: "Describe the community need with one verified figure.",
+            maxCharacters: 1200,
+          },
+          {
+            question: "Describe the project plan and its milestones.",
+            evidenceQuote: "Describe the project plan and its milestones.",
+            maxWords: 400,
+          },
+        ],
+      }),
+      "statement_of_need",
+    );
+
+    expect(required[0]?.prompts).toEqual({
+      "Community Need": "Describe the community need with one verified figure.",
+      "Project Plan": "Describe the project plan and its milestones.",
+    });
+    expect(required[0]?.characterLimits).toEqual({ "Community Need": 1200 });
+    expect(required[0]?.wordLimits).toEqual({ "Project Plan": 400 });
   });
 
   it("ignores form fields and attestations when deciding what to draft", () => {

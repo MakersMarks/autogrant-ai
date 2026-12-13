@@ -25,7 +25,7 @@ import {
   wordCount,
   type DocumentType,
 } from "@/lib/ai/proposal-policy";
-import { grantDeadlinePassed, type Grant } from "@/lib/grants";
+import { grantDeadlinePassed, type Grant, type UnifiedGrant } from "@/lib/grants";
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import { hasEinEvidence } from "@/lib/grants/eligibility-screen";
 import { evaluateProposalRedTeam, redTeamFindingIsProblem } from "@/lib/ai/red-team";
@@ -177,7 +177,7 @@ export function ProposalStudio({
   onClose,
   onSaved,
 }: {
-  grant: Grant;
+  grant: Grant & { funderType?: UnifiedGrant["funderType"] };
   /** The signed-in owner, so their budget is remembered per grant. */
   ownerId?: string;
   voiceCalibrated: boolean;
@@ -352,6 +352,24 @@ export function ProposalStudio({
   );
   const noticePageLimits = useMemo(
     () => Object.assign({}, ...requiredDocuments.map((document) => document.pageLimits ?? {})),
+    [requiredDocuments],
+  );
+  /** Word and character limits the notice states, by section title. */
+  const noticeSectionLimits = useMemo(() => {
+    const merged: Record<string, { maxWords?: number; maxCharacters?: number }> = {};
+    for (const document of requiredDocuments) {
+      for (const [heading, maxWords] of Object.entries(document.wordLimits)) {
+        merged[heading] = { ...merged[heading], maxWords };
+      }
+      for (const [heading, maxCharacters] of Object.entries(document.characterLimits)) {
+        merged[heading] = { ...merged[heading], maxCharacters };
+      }
+    }
+    return merged;
+  }, [requiredDocuments]);
+  /** The funder's own question for a section, when the notice states one. */
+  const noticeSectionPrompts = useMemo(
+    () => Object.assign({}, ...requiredDocuments.map((document) => document.prompts ?? {})),
     [requiredDocuments],
   );
   const readiness = useMemo(
@@ -632,6 +650,7 @@ export function ProposalStudio({
       amount: grant.amount,
       eligibilityReason: grant.eligibilityReason,
       grantId: grant.id,
+      ...(grant.funderType ? { funderType: grant.funderType } : {}),
       summaryText: grant.summaryText ?? "",
       prerequisites: grant.prerequisites ?? [],
       ...((grant.portalUrl ?? grant.officialUrl)
@@ -741,6 +760,11 @@ export function ProposalStudio({
         if (r.figureReplacements.length) {
           toast.warning(
             `${r.figureReplacements.length} number${r.figureReplacements.length === 1 ? "" : "s"} had no source in your intake, budget or Vault files. ${r.figureReplacements.length === 1 ? "It is" : "They are"} now ${r.figureReplacements.length === 1 ? "a placeholder" : "placeholders"} such as [$X,XXX] — fill ${r.figureReplacements.length === 1 ? "it" : "them"} in before you submit.`,
+          );
+        }
+        if (r.inflatedRemovals.length) {
+          toast.warning(
+            `Rewrote inflated wording in plain words: ${r.inflatedRemovals.join(", ")}. Read each sentence again and check it still says what you mean.`,
           );
         }
         if (r.applicationId) setAppId(r.applicationId);
@@ -2525,7 +2549,8 @@ export function ProposalStudio({
               })}
               <PortalAnswers
                 sections={current.sections}
-                wordLimits={noticeWordLimits}
+                limits={noticeSectionLimits}
+                prompts={noticeSectionPrompts}
                 onChange={updateBody}
               />
             </>

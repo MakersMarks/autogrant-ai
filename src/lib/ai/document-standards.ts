@@ -81,6 +81,10 @@ export type RequiredDocument = {
   noticeTitle?: string;
   headings: string[];
   wordLimits: Record<string, number>;
+  /** Character limits per section, when the notice states them. */
+  characterLimits: Record<string, number>;
+  /** The funder's own wording for a section, quoted from the notice. */
+  prompts: Record<string, string>;
   pageLimits: Record<string, number>;
   fileFormats: string[];
   /** True when the notice named nothing and this is the usual document for the program type. */
@@ -165,6 +169,52 @@ const templateLimit = (type: DocumentType, sectionTitle: string) =>
       headingMatches(sectionTitle, section.title),
   )?.maxWords;
 
+type NoticePrompt = {
+  question: string;
+  maxWords?: number | undefined;
+  maxCharacters?: number | undefined;
+};
+
+/**
+ * A notice often puts the limit on a question instead of on a heading. Attach
+ * the funder's question to the one heading its wording answers, and only when
+ * that match is unique: two similar questions must never swap their limits.
+ * A heading of one meaningful word is too loose to match, so it gets nothing.
+ */
+function noticeLimitsForHeadings(
+  headings: readonly string[],
+  prompts: readonly NoticePrompt[],
+): {
+  wordLimits: Record<string, number>;
+  characterLimits: Record<string, number>;
+  wording: Record<string, string>;
+} {
+  const matched = new Map<number, string[]>();
+  for (const heading of headings) {
+    if (significantWords(heading).length < 2) continue;
+    const indexes = prompts.flatMap((prompt, index) =>
+      headingMatches(prompt.question, heading) ? [index] : [],
+    );
+    if (indexes.length !== 1) continue;
+    const index = indexes[0]!;
+    matched.set(index, [...(matched.get(index) ?? []), heading]);
+  }
+  const wordLimits: Record<string, number> = {};
+  const characterLimits: Record<string, number> = {};
+  const wording: Record<string, string> = {};
+  for (const [index, headingsForPrompt] of matched) {
+    // One question that appears to answer two headings is ambiguous, so it
+    // keeps its wording and limits out of both.
+    if (headingsForPrompt.length !== 1) continue;
+    const prompt = prompts[index]!;
+    const heading = headingsForPrompt[0]!;
+    wording[heading] = prompt.question.trim();
+    if (prompt.maxWords !== undefined) wordLimits[heading] = prompt.maxWords;
+    if (prompt.maxCharacters !== undefined) characterLimits[heading] = prompt.maxCharacters;
+  }
+  return { wordLimits, characterLimits, wording };
+}
+
 /**
  * The documents the notice requires, in the order the notice names them.
  * Nothing here is chosen by the applicant: reading the notice is the input.
@@ -189,6 +239,7 @@ export function requiredDocumentsFromNotice(
     const headings = item.requiredHeadings.length
       ? [...(existing?.headings ?? []), ...item.requiredHeadings]
       : (existing?.headings ?? spec.sections.map((section) => section.title));
+    const noticeLimits = noticeLimitsForHeadings(headings, bom?.extractedPrompts ?? []);
     byType.set(type, {
       type,
       label: spec.label,
@@ -198,7 +249,13 @@ export function requiredDocumentsFromNotice(
           ? { noticeTitle: existing.noticeTitle }
           : {}),
       headings: [...new Set(headings)],
-      wordLimits: { ...(existing?.wordLimits ?? {}), ...(item.wordLimitsPerSection ?? {}) },
+      wordLimits: {
+        ...noticeLimits.wordLimits,
+        ...(existing?.wordLimits ?? {}),
+        ...(item.wordLimitsPerSection ?? {}),
+      },
+      characterLimits: { ...(existing?.characterLimits ?? {}), ...noticeLimits.characterLimits },
+      prompts: { ...(existing?.prompts ?? {}), ...noticeLimits.wording },
       pageLimits: { ...(existing?.pageLimits ?? {}), ...(item.pageLimitsPerSection ?? {}) },
       fileFormats: [...new Set([...(existing?.fileFormats ?? []), ...(item.fileFormats ?? [])])],
       assumed: false,
@@ -220,8 +277,11 @@ export function requiredDocumentsFromNotice(
         : "funder_requested";
     const headings = prompts.slice(0, 8).map((prompt) => prompt.question.trim().slice(0, 220));
     const wordLimits: Record<string, number> = {};
+    const characterLimits: Record<string, number> = {};
     prompts.slice(0, 8).forEach((prompt, index) => {
       if (prompt.maxWords !== undefined) wordLimits[headings[index]!] = prompt.maxWords;
+      if (prompt.maxCharacters !== undefined)
+        characterLimits[headings[index]!] = prompt.maxCharacters;
     });
     return [
       {
@@ -230,6 +290,9 @@ export function requiredDocumentsFromNotice(
         noticeTitle: "Application questions from the notice",
         headings,
         wordLimits,
+        characterLimits,
+        // The heading is the funder's own question here, so no second copy is needed.
+        prompts: {},
         pageLimits: {},
         fileFormats: [],
         assumed: false,
@@ -243,6 +306,8 @@ export function requiredDocumentsFromNotice(
       label: spec.label,
       headings: spec.sections.map((section) => section.title),
       wordLimits: {},
+      characterLimits: {},
+      prompts: {},
       pageLimits: {},
       fileFormats: [],
       assumed: true,

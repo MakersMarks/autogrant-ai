@@ -7,13 +7,29 @@ describe("portal answers", () => {
     render(
       <PortalAnswers
         sections={[{ title: "Community need", body: "One two three four five" }]}
-        wordLimits={{ "Community need": 4 }}
+        limits={{ "Community need": { maxWords: 4, maxCharacters: 20 } }}
         onChange={() => {}}
       />,
     );
 
     expect(screen.getByText(/5 \/ 4 words/)).toBeTruthy();
+    expect(screen.getByText(/23 \/ 20 characters/)).toBeTruthy();
     expect(screen.getByText(/1 words over the published limit/)).toBeTruthy();
+    expect(screen.getByText(/3 characters over the published limit/)).toBeTruthy();
+  });
+
+  it("shows the funder's own question and limit when the notice states one", () => {
+    render(
+      <PortalAnswers
+        sections={[{ title: "Use of funds", body: "Buy two ovens." }]}
+        limits={{ "Use of funds": { maxCharacters: 900 } }}
+        prompts={{ "Use of funds": "How will you spend the award?" }}
+        onChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByText(/The notice asks: “How will you spend the award\?”/)).toBeTruthy();
+    expect(screen.getByText(/14 \/ 900 characters/)).toBeTruthy();
   });
 
   it("copies the answer and passes edits to the draft", async () => {
@@ -35,5 +51,33 @@ describe("portal answers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy answer" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("Buy two ovens."));
     expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
+  });
+
+  it("blocks copying while the answer still has a bracket", () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    const { rerender } = render(
+      <PortalAnswers
+        sections={[{ title: "Use of funds", body: "Buy [X] ovens." }]}
+        onChange={() => {}}
+      />,
+    );
+
+    const blocked = screen.getByRole("button", { name: "Copy answer" }) as HTMLButtonElement;
+    expect(blocked.disabled).toBe(true);
+    expect(screen.getByText("Fill [X] before you copy.")).toBeTruthy();
+    fireEvent.click(blocked);
+    expect(writeText).not.toHaveBeenCalled();
+
+    rerender(
+      <PortalAnswers
+        sections={[{ title: "Use of funds", body: "Buy two ovens." }]}
+        onChange={() => {}}
+      />,
+    );
+
+    const open = screen.getByRole("button", { name: "Copy answer" }) as HTMLButtonElement;
+    expect(open.disabled).toBe(false);
+    expect(screen.queryByText(/before you copy/)).toBeNull();
   });
 });
