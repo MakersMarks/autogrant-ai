@@ -27,7 +27,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -57,6 +57,7 @@ const MAX_BATCHES = Number(args.get("max-batches") ?? 1);
 const PER_BATCH = Number(args.get("per-batch") ?? 40);
 const ONLY_BATCH = args.get("batch") ?? "";
 const CLEAN = args.get("clean") === "true";
+const DRY = args.get("dry") === "true";
 
 // A grant purpose that a business can use. Kept wide on purpose: this is a
 // screen that decides what to read, not a verdict.
@@ -371,7 +372,7 @@ async function readPage(url) {
   try {
     const response = await fetch(url, {
       headers: { "User-Agent": "Mozilla/5.0 AutoGrant research" },
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok) return null;
     const type = response.headers.get("content-type") ?? "";
@@ -416,7 +417,7 @@ async function ownPage(funder) {
     .filter(
       (page) => /^https?:\/\//u.test(page.url) && !NOT_OWN.test(page.url) && !NEWS.test(page.url),
     )
-    .slice(0, 4)) {
+    .slice(0, 3)) {
     let origin = "";
     try {
       origin = new URL(candidate.url).origin;
@@ -570,11 +571,46 @@ async function main() {
     }
   }
   const batchIds = [...byBatch.keys()].sort();
-  const chosen = (ONLY_BATCH ? [ONLY_BATCH] : batchIds.slice(0, MAX_BATCHES)).filter(Boolean);
+  // A batch holds filings from every state. Pick the batches that cover the
+  // most not-yet-read funders, so a short run reads real rows instead of the
+  // alphabetically first batch.
+  const remaining = new Set(all.map((target) => target.ein));
+  const coverage = batchIds.map((batch) => ({
+    batch,
+    eins: new Set((byBatch.get(batch) ?? []).map((entry) => entry.ein)),
+  }));
+  const order = [];
+  while (order.length < coverage.length) {
+    let best = null;
+    let bestGain = -1;
+    for (const group of coverage) {
+      let gain = 0;
+      for (const ein of group.eins) if (remaining.has(ein)) gain += 1;
+      if (gain > bestGain) {
+        best = group;
+        bestGain = gain;
+      }
+    }
+    if (!best) break;
+    order.push({ batch: best.batch, gained: bestGain });
+    for (const ein of best.eins) remaining.delete(ein);
+    coverage.splice(coverage.indexOf(best), 1);
+  }
+  const chosen = ONLY_BATCH ? [ONLY_BATCH] : order.slice(0, MAX_BATCHES).map((item) => item.batch);
 
   log(
     `${targets.length} ${STATE} ${KIND} grantmakers at or above $${MIN_ASSETS.toLocaleString()}; ${all.length} with a ${year} filing; ${batchIds.length} filing batches.`,
   );
+  log(
+    `Best batches by new funders: ${order
+      .slice(0, 8)
+      .map((item) => `${item.batch} (${item.gained})`)
+      .join(", ")}`,
+  );
+  if (DRY) {
+    log(`Dry run: no batch read. The newest filing per funder decides the batch.`);
+    return;
+  }
   log(`Reading ${chosen.join(", ") || "no batch"} (up to ${PER_BATCH} filings per batch).`);
 
   const rows = [];
@@ -603,48 +639,54 @@ async function main() {
         continue;
       }
       read += 1;
-      const parsed = filing.type === "990PF" ? grantsFromPrivate(xml) : grantsFromPublic(xml);
-      const business = parsed.grants.filter(
-        (grant) => BUSINESS.test(grant.purpose) && !NOT_A_GRANT.test(grant.purpose),
-      );
-      const nameKey = normal(entry.name);
-      const duplicate = [...listed].some(
-        (known) => known && (known === nameKey || (known.length > 8 && nameKey.includes(known))),
-      );
-      const hasMoney = parsed.total > 0 || parsed.grants.length > 0;
-      rows.push({
-        ein: entry.ein,
-        name: entry.name,
-        city: entry.city,
-        kind: entry.kind,
-        assets: entry.assets,
-        ntee: entry.ntee,
-        filing: {
-          year,
-          taxPeriod: filing.taxPeriod,
-          type: filing.type,
-          source: `${IRS_XML}/${year}/${batch}.zip`,
-        },
-        totalGrants: parsed.total,
-        grantCount: parsed.grants.length,
-        businessGrantCount: business.length,
-        businessGrants: business.sort((a, b) => b.amount - a.amount).slice(0, 5),
-        businessSignal: business.length ? "proven" : parsed.itemized ? "none" : "unproven",
-        status: duplicate
-          ? "already_listed"
-          : !hasMoney
-            ? "no_grants"
-            : business.length || !parsed.itemized
-              ? "needs_open_check"
-              : "not_business",
-        checkedOn: new Date().toISOString().slice(0, 10),
-      });
+      rows.push(filingRow(entry, filing, xml, year, `${IRS_XML}/${year}/${batch}.zip`, listed));
     }
     log(`  ${batch}: ${read} filings read.`);
     if (CLEAN) spawnSync("rm", ["-f", zipPath]);
   }
 
-  const toCheck = rows.filter((row) => row.status === "needs_open_check").slice(0, CHECK);
+  // The index can name a batch that does not hold the XML, and a filing can sit
+  // in a bundle this run did not choose. Read the newest filing that is on disk
+  // for a target still unread, so a wrong batch name never hides a grantmaker.
+  const done = new Set(
+    rows.filter((row) => row.status !== "no_filing_read").map((row) => row.ein),
+  );
+  const inventory = new Map();
+  for (const name of readdirSync(CACHE)) {
+    if (!name.startsWith(`${year}_TEOS_XML_`) || !name.endsWith(".zip")) continue;
+    const zipPath = join(CACHE, name);
+    for (const id of zipEntries(zipPath)) if (!inventory.has(id)) inventory.set(id, zipPath);
+  }
+  let recovered = 0;
+  for (const entry of all) {
+    if (recovered >= PER_BATCH) break;
+    if (done.has(entry.ein)) continue;
+    const filing = (filings.get(entry.ein) ?? []).find((item) => inventory.has(item.objectId));
+    if (!filing) continue;
+    const xml = unzipEntry(inventory.get(filing.objectId), filing.objectId);
+    if (!xml) continue;
+    recovered += 1;
+    done.add(entry.ein);
+    const row = filingRow(
+      entry,
+      filing,
+      xml,
+      year,
+      `${IRS_XML}/${year}/${filing.batch}.zip`,
+      listed,
+    );
+    const index = rows.findIndex((existing) => existing.ein === entry.ein);
+    if (index >= 0) rows[index] = row;
+    else rows.push(row);
+  }
+  log(`  Cached bundles: ${recovered} more funders read from a bundle the index did not name.`);
+
+  // Spend the page-check budget on the funders whose own filing names business
+  // giving first, then on public charities whose Schedule I is one total line.
+  const toCheck = rows
+    .filter((row) => row.status === "needs_open_check")
+    .sort((a, b) => b.businessGrantCount - a.businessGrantCount || b.assets - a.assets)
+    .slice(0, CHECK);
   for (const [index, row] of toCheck.entries()) {
     if (index > 0) await new Promise((resolve) => setTimeout(resolve, 1_100));
     log(`Checking ${row.name} ...`);
@@ -693,6 +735,41 @@ async function main() {
   for (const row of ready) {
     log(`  READY: ${row.name} — ${row.openCheck.program ?? "program"} — ${row.openCheck.reason}`);
   }
+}
+
+/** One staging row from one filing the run could open. */
+function filingRow(entry, filing, xml, year, source, listed) {
+  const parsed = filing.type === "990PF" ? grantsFromPrivate(xml) : grantsFromPublic(xml);
+  const business = parsed.grants.filter(
+    (grant) => BUSINESS.test(grant.purpose) && !NOT_A_GRANT.test(grant.purpose),
+  );
+  const nameKey = normal(entry.name);
+  const duplicate = [...listed].some(
+    (known) => known && (known === nameKey || (known.length > 8 && nameKey.includes(known))),
+  );
+  const hasMoney = parsed.total > 0 || parsed.grants.length > 0;
+  return {
+    ein: entry.ein,
+    name: entry.name,
+    city: entry.city,
+    kind: entry.kind,
+    assets: entry.assets,
+    ntee: entry.ntee,
+    filing: { year, taxPeriod: filing.taxPeriod, type: filing.type, source },
+    totalGrants: parsed.total,
+    grantCount: parsed.grants.length,
+    businessGrantCount: business.length,
+    businessGrants: business.sort((a, b) => b.amount - a.amount).slice(0, 5),
+    businessSignal: business.length ? "proven" : parsed.itemized ? "none" : "unproven",
+    status: duplicate
+      ? "already_listed"
+      : !hasMoney
+        ? "no_grants"
+        : business.length || !parsed.itemized
+          ? "needs_open_check"
+          : "not_business",
+    checkedOn: new Date().toISOString().slice(0, 10),
+  };
 }
 
 function filingFor(entry, present, filings) {
