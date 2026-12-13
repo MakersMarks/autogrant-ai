@@ -51,13 +51,30 @@ export type ProfileInput = {
 };
 
 const ONBOARDING_DRAFT_PREFIX = "autogrant.onboardingDraft:";
+const ONBOARDING_STEP_PREFIX = "autogrant.onboardingStep:";
 
 function draftKeyFor(userId: string | undefined) {
   return userId ? `${ONBOARDING_DRAFT_PREFIX}${userId}` : "";
 }
 
+function stepKeyFor(userId: string | undefined) {
+  return userId ? `${ONBOARDING_STEP_PREFIX}${userId}` : "";
+}
+
+/** The step the wizard should reopen on, clamped to a real step. */
+function savedStep(userId: string | undefined): number {
+  const key = stepKeyFor(userId);
+  if (!key || typeof window === "undefined") return 1;
+  const value = Number(window.localStorage.getItem(key));
+  return Number.isInteger(value) && value >= 1 && value <= 6 ? value : 1;
+}
+
 /** A draft may fill a blank field, never overwrite a saved profile answer. */
-function mergeOnboardingDraft(base: ProfileInput, userId: string | undefined): ProfileInput {
+// eslint-disable-next-line react-refresh/only-export-components -- the workspace reuses this merge on load.
+export function mergeOnboardingDraft<T extends ProfileInput>(
+  base: T,
+  userId: string | undefined,
+): T {
   if (!userId || typeof window === "undefined") return base;
   try {
     const raw = window.localStorage.getItem(draftKeyFor(userId));
@@ -86,7 +103,7 @@ function mergeOnboardingDraft(base: ProfileInput, userId: string | undefined): P
         current === undefined || current === "" || (Array.isArray(current) && current.length === 0);
       if (blank) next[key] = value;
     }
-    return next as ProfileInput;
+    return next as T;
   } catch {
     return base;
   }
@@ -145,7 +162,7 @@ export function Onboarding({
   /** Scopes the unfinished draft so a shared browser never reuses it. */
   userId?: string;
 }) {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(() => savedStep(userId));
   const [p, setP] = useState<ProfileInput>(() => {
     // The quiz answers carry into the new profile: a picked or typed trade fills
     // a blank Industry, and the picked state and town fill a blank location. A
@@ -179,6 +196,17 @@ export function Onboarding({
       // A blocked or full store must not break onboarding.
     }
   }, [p, draftKey]);
+  // A reload must not send the founder back to Step 1 and make them retype what
+  // they already answered. The step and the answers now resume together.
+  useEffect(() => {
+    const key = stepKeyFor(userId);
+    if (!key || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(key, String(step));
+    } catch {
+      // A blocked store must not break onboarding.
+    }
+  }, [step, userId]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [quizAnswers, setQuizAnswers] = useState<QuizAnswers>(() => ({
@@ -443,7 +471,7 @@ export function Onboarding({
   ];
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 pb-28">
       <div className="w-full max-w-lg space-y-6 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-8 text-slate-900 shadow-xl">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground border-b border-border pb-3">
           <span className="font-bold text-primary uppercase tracking-wider">Step {step} of 6</span>
@@ -679,6 +707,8 @@ export function Onboarding({
                   .filter((answer): answer is BusinessAnswer => Boolean(answer));
                 await onComplete({ ...p, business_answers });
                 if (draftKey) window.localStorage.removeItem(draftKey);
+                const savedStepKey = stepKeyFor(userId);
+                if (savedStepKey) window.localStorage.removeItem(savedStepKey);
               } catch (error) {
                 setSaveError(
                   error instanceof Error

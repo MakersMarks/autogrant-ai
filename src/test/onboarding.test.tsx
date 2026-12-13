@@ -9,7 +9,11 @@ vi.mock("@/lib/location/location.functions", () => ({
   reverseGeocodeDevice: vi.fn(),
 }));
 
-import { Onboarding, type ProfileInput } from "@/components/autogrant/Onboarding";
+import {
+  Onboarding,
+  mergeOnboardingDraft,
+  type ProfileInput,
+} from "@/components/autogrant/Onboarding";
 import { reverseGeocodeDevice } from "@/lib/location/location.functions";
 
 const initial: ProfileInput = {
@@ -40,6 +44,25 @@ afterEach(() => {
 });
 
 describe("Priority 5 onboarding qualifier", () => {
+  it("reopens on the step the founder reached", () => {
+    window.localStorage.setItem("autogrant.onboardingStep:user-1", "3");
+    render(<Onboarding initial={initial} onComplete={vi.fn()} userId="user-1" />);
+    expect(screen.getByText(/Step 3 of 6/)).toBeInTheDocument();
+    window.localStorage.clear();
+  });
+
+  it("fills a blank profile field from the unfinished wizard draft", () => {
+    window.localStorage.setItem(
+      "autogrant.onboardingDraft:user-2",
+      JSON.stringify({ funding_purpose: "Equipment & Machinery" }),
+    );
+    const blank = mergeOnboardingDraft({ ...initial, funding_purpose: "" }, "user-2");
+    expect(blank.funding_purpose).toBe("Equipment & Machinery");
+    const saved = mergeOnboardingDraft({ ...initial, funding_purpose: "Payroll" }, "user-2");
+    expect(saved.funding_purpose).toBe("Payroll");
+    window.localStorage.clear();
+  });
+
   it("explains what every answer means next to the option", () => {
     render(<Onboarding initial={initial} onComplete={vi.fn()} />);
 
@@ -51,7 +74,9 @@ describe("Priority 5 onboarding qualifier", () => {
       "autogrant.quizBusiness.v1",
       JSON.stringify({ key: "bakery", description: "", state: "IA", city: "Cedar Rapids" }),
     );
-    render(<Onboarding initial={{ ...initial, industry: "", location: "" }} onComplete={vi.fn()} />);
+    render(
+      <Onboarding initial={{ ...initial, industry: "", location: "" }} onComplete={vi.fn()} />,
+    );
 
     // Walk to the Industry card; the wizard order can change without breaking this.
     for (let i = 0; i < 8 && !screen.queryByLabelText("Industry / niche"); i += 1) {
@@ -69,7 +94,9 @@ describe("Priority 5 onboarding qualifier", () => {
       "autogrant.quizBusiness.v1",
       JSON.stringify({ key: "bakery", description: "", state: "IA", city: "Cedar Rapids" }),
     );
-    render(<Onboarding initial={{ ...initial, industry: "", location: "" }} onComplete={vi.fn()} />);
+    render(
+      <Onboarding initial={{ ...initial, industry: "", location: "" }} onComplete={vi.fn()} />,
+    );
     for (let i = 0; i < 3; i += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     }

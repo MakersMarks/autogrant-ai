@@ -116,12 +116,15 @@ export function AuthScreen({
     e.preventDefault();
     setError("");
     setInfo("");
+    const cleanEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(cleanEmail))
+      return setError("Enter a valid email address, such as you@business.com.");
     if (mode === "signup" && password !== confirm) return setError("Passwords do not match.");
     setBusy(true);
     try {
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
-          email,
+          email: cleanEmail,
           password,
           options: { emailRedirectTo: new URL(nextPath, window.location.origin).href },
         });
@@ -137,7 +140,10 @@ export function AuthScreen({
           else if (nextPath !== "/") window.location.assign(nextPath);
         }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
         if (error) setError(error.message);
         else if (nextPath !== "/") window.location.assign(nextPath);
       }
@@ -318,6 +324,7 @@ export function AuthScreen({
                   <input
                     type="email"
                     required
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="founder@company.com"
@@ -330,6 +337,7 @@ export function AuthScreen({
                     type="password"
                     required
                     minLength={6}
+                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className={input}
@@ -341,6 +349,7 @@ export function AuthScreen({
                     <input
                       type="password"
                       required
+                      autoComplete="new-password"
                       value={confirm}
                       onChange={(e) => setConfirm(e.target.value)}
                       className={input}

@@ -39,6 +39,19 @@ afterEach(() => {
 });
 
 describe("IntakeStudio", () => {
+  it("keeps Save off until the saved profile has loaded", () => {
+    render(<IntakeStudio initial={initial} ready={false} onSaved={vi.fn()} onError={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Save intake" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent(/Loading your saved profile/);
+  });
+
+  it("offers the five official sectors", () => {
+    render(<IntakeStudio initial={initial} onSaved={vi.fn()} onError={vi.fn()} />);
+    const sector = screen.getByLabelText("Sector");
+    expect(sector).toHaveValue("BC");
+    expect(screen.getByRole("option", { name: /ST - Science & Technology/ })).toBeInTheDocument();
+  });
+
   it("fills an empty location automatically from the device", async () => {
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
@@ -56,11 +69,7 @@ describe("IntakeStudio", () => {
     });
 
     render(
-      <IntakeStudio
-        initial={{ ...initial, location: "" }}
-        onSaved={vi.fn()}
-        onError={vi.fn()}
-      />,
+      <IntakeStudio initial={{ ...initial, location: "" }} onSaved={vi.fn()} onError={vi.fn()} />,
     );
 
     await screen.findByText(/Filled in Davenport, Iowa/);
@@ -72,9 +81,7 @@ describe("IntakeStudio", () => {
     vi.mocked(saveIntake).mockResolvedValue(
       initial as unknown as Awaited<ReturnType<typeof saveIntake>>,
     );
-    render(
-      <IntakeStudio initial={initial} onSaved={vi.fn()} onError={vi.fn()} />,
-    );
+    render(<IntakeStudio initial={initial} onSaved={vi.fn()} onError={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText("Project / venture name"), {
       target: { value: "AutoGrant AI v2" },
@@ -92,9 +99,7 @@ describe("IntakeStudio", () => {
   });
 
   it("clears the city when the state is changed by hand", () => {
-    render(
-      <IntakeStudio initial={initial} onSaved={vi.fn()} onError={vi.fn()} />,
-    );
+    render(<IntakeStudio initial={initial} onSaved={vi.fn()} onError={vi.fn()} />);
 
     expect(screen.getByLabelText("City")).toHaveValue("Ames");
     fireEvent.change(screen.getByLabelText("State"), { target: { value: "TN" } });
@@ -104,11 +109,7 @@ describe("IntakeStudio", () => {
 
   it("keeps a city typed before any state was chosen", () => {
     render(
-      <IntakeStudio
-        initial={{ ...initial, location: "" }}
-        onSaved={vi.fn()}
-        onError={vi.fn()}
-      />,
+      <IntakeStudio initial={{ ...initial, location: "" }} onSaved={vi.fn()} onError={vi.fn()} />,
     );
 
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Ames" } });
@@ -126,11 +127,7 @@ describe("IntakeStudio", () => {
     // city-only entry that matches a state name parses as the state. The city
     // is typed again after the intended state is chosen.
     render(
-      <IntakeStudio
-        initial={{ ...initial, location: "" }}
-        onSaved={vi.fn()}
-        onError={vi.fn()}
-      />,
+      <IntakeStudio initial={{ ...initial, location: "" }} onSaved={vi.fn()} onError={vi.fn()} />,
     );
 
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Washington" } });
@@ -158,9 +155,7 @@ describe("IntakeStudio", () => {
     vi.mocked(saveIntake).mockResolvedValue(
       legacy as unknown as Awaited<ReturnType<typeof saveIntake>>,
     );
-    render(
-      <IntakeStudio initial={legacy} onSaved={vi.fn()} onError={vi.fn()} />,
-    );
+    render(<IntakeStudio initial={legacy} onSaved={vi.fn()} onError={vi.fn()} />);
 
     expect(screen.getByLabelText("Lifecycle stage")).toHaveValue("Operating business");
     expect(screen.getByRole("option", { name: "Established Business (1+ Years)" })).toBeDefined();
@@ -180,9 +175,7 @@ describe("IntakeStudio", () => {
   });
 
   it("hides the business facts until the profile row has those columns", () => {
-    render(
-      <IntakeStudio initial={initial} onSaved={vi.fn()} onError={vi.fn()} />,
-    );
+    render(<IntakeStudio initial={initial} onSaved={vi.fn()} onError={vi.fn()} />);
 
     expect(screen.queryByLabelText("Employees")).toBeNull();
   });

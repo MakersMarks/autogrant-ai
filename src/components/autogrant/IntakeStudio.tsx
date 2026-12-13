@@ -11,6 +11,7 @@ import {
   type IncomeBand,
 } from "@/lib/grants/eligibility-facts";
 import { lifecycleStageOptions, US_STATE_OPTIONS } from "@/lib/intake-choices";
+import { OFFICIAL_SECTORS } from "@/lib/grants";
 import { useLocationFields } from "@/lib/location/use-location-fields";
 
 /** A blank field is unknown, never zero. */
@@ -24,6 +25,7 @@ export function IntakeStudio({
   initial,
   facts = EMPTY_ELIGIBILITY_FACTS,
   factsSupported = false,
+  ready = true,
   onFactsSaved,
   onSaved,
   onError,
@@ -32,6 +34,11 @@ export function IntakeStudio({
   facts?: EligibilityFacts;
   /** The profile row has the four fact columns; until it does, the inputs stay hidden. */
   factsSupported?: boolean;
+  /**
+   * The saved profile has arrived. Until it has, a save would send blank fields
+   * over real data, so the button stays off and the form says why.
+   */
+  ready?: boolean;
   onFactsSaved?: (facts: EligibilityFacts) => void;
   onSaved: (value: Intake) => void;
   onError: (message: string) => void;
@@ -188,6 +195,25 @@ export function IntakeStudio({
           </span>
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">
+          Sector
+          <select
+            aria-label="Sector"
+            className={inputClass}
+            value={intake.sector_code}
+            onChange={(e) => setIntake({ ...intake, sector_code: e.target.value })}
+          >
+            <option value="">Not specified</option>
+            {OFFICIAL_SECTORS.map((sector) => (
+              <option key={sector.code} value={sector.code}>
+                {sector.name}
+              </option>
+            ))}
+          </select>
+          <span className="block text-[11px] leading-relaxed">
+            The program family. It decides which federal and state programs AutoGrant searches.
+          </span>
+        </label>
+        <label className="space-y-1 text-xs text-muted-foreground">
           Demographic set-asides
           <input
             className={inputClass}
@@ -272,9 +298,14 @@ export function IntakeStudio({
           </div>
         </div>
       )}
+      {!ready && (
+        <p role="status" className="text-xs text-muted-foreground">
+          Loading your saved profile. Waiting avoids saving blank fields over your answers.
+        </p>
+      )}
       <Button
         variant="outline"
-        disabled={busy}
+        disabled={busy || !ready}
         onClick={async () => {
           setBusy(true);
           try {

@@ -114,7 +114,11 @@ import {
 import { AwardDepositForm, type AwardDepositInput } from "@/components/autogrant/AwardDepositForm";
 import { evaluateAutopilotGate } from "@/lib/grants-gov/scoring";
 import { CopilotDrawer } from "@/components/autogrant/CopilotDrawer";
-import { Onboarding, type ProfileInput } from "@/components/autogrant/Onboarding";
+import {
+  Onboarding,
+  mergeOnboardingDraft,
+  type ProfileInput,
+} from "@/components/autogrant/Onboarding";
 import { US_STATE_OPTIONS } from "@/lib/intake-choices";
 import { SupportConsole } from "@/components/autogrant/SupportConsole";
 import { supportAccessReadiness } from "@/lib/support-access.functions";
@@ -523,6 +527,8 @@ function IndexComponent() {
   // A first-run wizard must not be a trap. "Finish later" closes it, and this
   // flag stops a background profile reload from reopening it in the same visit.
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  /** The saved profile has been read. Until then the intake form must not save. */
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [settingsName, setSettingsName] = useState("");
   const [settingsEmail, setSettingsEmail] = useState("");
   const [settingsPhone, setSettingsPhone] = useState("");
@@ -775,7 +781,12 @@ function IndexComponent() {
       // A row the signup trigger created still carries the column defaults. On a
       // first login those are placeholders, not answers, so they are cleared
       // before they can appear as the applicant's legal entity or funding goal.
-      const loadedProfile = stripUnsavedProfileDefaults(profile);
+      // "Finish later" writes a browser draft. Fill blank profile fields from it
+      // so the wizard answers are not lost, and never overwrite a saved answer.
+      const loadedProfile = mergeOnboardingDraft(
+        stripUnsavedProfileDefaults(profile),
+        authData.user?.id,
+      );
       // Older builds could save a stage-selector label in entity_type. Never
       // feed that back into the legal-entity field; show the honest unset
       // value so the next intake save repairs the record.
@@ -895,6 +906,7 @@ function IndexComponent() {
     // only ever existed in this browser.
     hydrateApplicationPlans(applications ?? []);
     setProposals((applications ?? []).map(applicationToProposal));
+    setProfileLoaded(true);
   }, []);
 
   const syncBankDeposits = useCallback(async () => {
@@ -2015,9 +2027,10 @@ function IndexComponent() {
                 Complete these profile fields before drafting: {profileMissingFields.join(", ")}.
               </section>
             )}
-            {intake && intakeStudioInitial && (
+            {profileLoaded && intake && intakeStudioInitial && (
               <IntakeStudio
                 initial={intakeStudioInitial}
+                ready={profileLoaded}
                 facts={eligibilityFacts}
                 factsSupported={eligibilityFactsSupported}
                 onFactsSaved={setEligibilityFacts}
