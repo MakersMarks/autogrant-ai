@@ -1342,6 +1342,7 @@ function IndexComponent() {
       return;
     }
     if (!intakeComplete) {
+      trackEvent("draft_blocked", { properties: { reason_code: "profile_incomplete" } });
       setStatusMessage(
         "Complete the mission-critical profile fields before opening the proposal studio.",
       );
@@ -1369,7 +1370,12 @@ function IndexComponent() {
     if (verdict.status === "blocked") {
       setStatusMessage(`${grant.title}: ${verdict.reason}`);
       trackEvent("draft_blocked", {
-        properties: { grantName: grant.title, grantId: grant.id, reason: verdict.reason },
+        properties: {
+          grantName: grant.title,
+          grantId: grant.id,
+          reason: verdict.reason,
+          reason_code: verdict.code ?? "other",
+        },
       });
       return;
     }

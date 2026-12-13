@@ -74,6 +74,7 @@ export function draftVerdictForFacts(
       status: "blocked",
       reason: `This program is for a different trade, not ${business.label.toLowerCase()}.`,
       missing: [],
+      code: "different_trade",
     };
   }
   return screenEligibility(facts, grant.screen ?? { title: grant.title });

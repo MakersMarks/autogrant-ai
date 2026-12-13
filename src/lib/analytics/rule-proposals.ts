@@ -49,6 +49,16 @@ const CODE_INFO: Record<string, CodeInfo> = {
     suggestion:
       "Ask for varied sentence and paragraph length in the writer prompt. Re-run the baseline drafts.",
   },
+  bullet_heavy: {
+    label: "A page of bullets",
+    suggestion:
+      "Ask the writer for connected paragraphs, and keep a list only where the funder asks for one. Re-run the baseline drafts.",
+  },
+  weak_criteria: {
+    label: "A scored criterion under 60",
+    suggestion:
+      "Ask the writer to answer each criterion in order: the need, the approach, the evidence, and the measure. Re-run the baseline drafts.",
+  },
   budget_item_narrative_mismatch: {
     label: "A budget line the narrative does not mention",
     suggestion: DEFAULT_SUGGESTION,
@@ -77,12 +87,18 @@ const REVIEW_QUALITY_CODES = new Set([
   "bullet_heavy",
   "repetitive_lengths_or_sentences",
 ]);
-
 /** The most common findings across exports, with one suggested rule each. */
 export function ruleProposals(events: readonly AnalyticsEvent[], limit = 3): RuleProposal[] {
   const counts = new Map<string, number>();
   for (const event of events) {
     if (event.eventName !== "application_package_exported") continue;
+    // A scored criterion under 60 is stored as a count, not a code, so it is
+    // counted here from that number. One export counts once, however many
+    // criteria were weak.
+    const weak = event.properties?.["weak_criteria"];
+    if (typeof weak === "number" && weak > 0) {
+      counts.set("weak_criteria", (counts.get("weak_criteria") ?? 0) + 1);
+    }
     for (const key of ["problem_codes", "review_codes"] as const) {
       const raw = event.properties?.[key];
       if (typeof raw !== "string") continue;

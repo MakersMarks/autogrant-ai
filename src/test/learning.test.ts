@@ -59,9 +59,33 @@ describe("what AutoGrant learned", () => {
       "figures_not_in_supplied_facts",
       "banned_terms_found",
       "repetitive_lengths_or_sentences",
+      "bullet_heavy",
+      "weak_criteria",
     ]) {
       const [line] = approvedInstructions([code]);
       expect(line?.length ?? 0, code).toBeGreaterThan(40);
     }
+  });
+
+  it("turns a weak scored criterion into a critical-thinking rule", () => {
+    const events = ["a", "b", "c"].map((id) => ({
+      ...exported("", id),
+      properties: { weak_criteria: 2 },
+    }));
+    const items = learningReport(events);
+    const weak = items.find((item) => item.id === "weak_criteria");
+    expect(weak?.status).toBe("waiting");
+    expect(weak?.why).toContain("scores one criterion at a time");
+    expect(approvedInstructions(["weak_criteria"])[0]).toContain("how the funder will measure");
+  });
+
+  it("keeps a humanization rule for a bullet-heavy draft", () => {
+    const events = ["a", "b", "c"].map((id) => ({
+      ...exported("", id),
+      properties: { review_codes: "bullet_heavy" },
+    }));
+    const items = learningReport(events);
+    expect(items[0]?.id).toBe("bullet_heavy");
+    expect(approvedInstructions(["bullet_heavy"])[0]).toContain("connected paragraphs");
   });
 });

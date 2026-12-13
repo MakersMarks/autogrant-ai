@@ -58,6 +58,13 @@ export function SmartMatchQuiz() {
   useEffect(() => {
     if (!guest || guestSetup.businessKey) return;
     const key = new URLSearchParams(window.location.search).get("trade") ?? "";
+    // The home page sends "other" when a visitor's trade is not on its short
+    // list, so the typed field opens on the first step.
+    if (key === OTHER_BUSINESS_KEY) {
+      chooseGuestSetup({ businessKey: OTHER_BUSINESS_KEY });
+      setLinkedTradeKey(key);
+      return;
+    }
     if (!sortedBusinessOptions().some((item) => item.key === key)) return;
     chooseGuestSetup({ businessKey: key });
     setLinkedTradeKey(key);
@@ -121,7 +128,9 @@ export function SmartMatchQuiz() {
       : 0;
   const stepLabel = setupIncomplete ? "Set up" : (currentQuestion?.category ?? "Your matches");
   const linkedTradeLabel = linkedTradeKey
-    ? (sortedBusinessOptions().find((item) => item.key === linkedTradeKey)?.label ?? "")
+    ? linkedTradeKey === OTHER_BUSINESS_KEY
+      ? "Your own trade"
+      : (sortedBusinessOptions().find((item) => item.key === linkedTradeKey)?.label ?? "")
     : "";
   const businessReady =
     Boolean(guestSetup.businessKey) &&
@@ -494,10 +503,14 @@ export function SmartMatchQuiz() {
                 type="button"
                 disabled={!guestSetup.state}
                 onClick={() => {
-                  // A trade from the home page is already chosen, so this step
-                  // ends the setup and the questions start at once.
-                  if (guestSetup.businessKey) finishSetup();
-                  else setSetupStep(2);
+                  // A named trade from the home page is already chosen, so this
+                  // step ends the setup and the questions start at once. "Other"
+                  // still needs the visitor's own words, so it shows step 2.
+                  if (guestSetup.businessKey && guestSetup.businessKey !== OTHER_BUSINESS_KEY) {
+                    finishSetup();
+                  } else {
+                    setSetupStep(2);
+                  }
                 }}
                 className="min-h-12 w-full rounded-xl bg-amber-300 px-5 py-3 text-sm font-bold text-slate-900 shadow-sm transition hover:bg-amber-200 disabled:opacity-40"
               >

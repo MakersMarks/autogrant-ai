@@ -99,6 +99,15 @@ const commonQuestions: readonly ReadinessQuestion[] = [
     kind: "text",
   },
   {
+    id: "plan-risk",
+    label: "Biggest risk and the plan for it",
+    question: "What is the biggest risk to this plan, and what will you do if it happens?",
+    help: "Name one real risk: a delay, a cost, a hiring gap, or a partner who may not sign. Say the step you will take. A risk you already solved is not a risk.",
+    placeholder:
+      "e.g. oven delivery may slip 6 weeks; the quote has a 4-week lead time and a backup shared kitchen is reserved.",
+    kind: "text",
+  },
+  {
     id: "confirmed-partners",
     label: "Confirmed partners",
     question: "Which partners have agreed in writing to a role, and what will each one do?",

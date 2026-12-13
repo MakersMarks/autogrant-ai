@@ -72,6 +72,8 @@ const WHY: Record<string, string> = {
     "A request that is too large for your budget is a risk, not a strength. Reviewers look for a sane ratio.",
   "confirmed-partners":
     "Reviewers discount partners who have not committed in writing. A clear role is stronger than a logo.",
+  "plan-risk":
+    "A reviewer looks for the risk you already see. A plan with no risk reads as a plan that no one tested.",
 };
 
 const PROOF: Record<string, StarkQuestion["proof"]> = {
@@ -90,6 +92,7 @@ const PROOF: Record<string, StarkQuestion["proof"]> = {
   "people-delivery": "number",
   "budget-capacity": "number",
   "confirmed-partners": "detail",
+  "plan-risk": "detail",
 };
 
 /** Order used when the notice has no rubric, or no criterion matches. */
@@ -106,6 +109,7 @@ const BASE_PRIORITY: Record<string, number> = {
   "founder-proof": 66,
   "first-year-plan": 62,
   "confirmed-partners": 58,
+  "plan-risk": 60,
   "trading-history": 54,
   "financial-documents": 50,
   "indirect-match": 46,
@@ -127,6 +131,7 @@ const RUBRIC_HINT: Record<string, RegExp> = {
   "people-delivery": /capacity|staff|personnel|management|deliver|team|implementation/i,
   "budget-capacity": /budget|cost|financial|sustainab|match|value/i,
   "confirmed-partners": /partner|collaborat|community|support|commitment/i,
+  "plan-risk": /risk|sustainab|contingen|mitigat|evaluat/i,
 };
 
 function factLabels(factsText: string): Set<string> {

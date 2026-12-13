@@ -6,9 +6,19 @@ import { MarketingFooter, MarketingHeader } from "@/components/marketing/Marketi
 import { PublicGrantsPreview } from "@/components/marketing/PublicGrantsPreview";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { landingGraph } from "@/lib/seo";
-import { businessFor } from "@/lib/grants/preview-fit";
+import { businessFor, OTHER_BUSINESS_KEY, sortedBusinessOptions } from "@/lib/grants/preview-fit";
 
-const HOME_TRADES = ["bakery", "salon", "construction", "retail"] as const;
+/**
+ * The five trades most new US businesses pick. They are the first choice a
+ * visitor sees because they are the answer most visitors need. Every other
+ * trade stays one click away in the picker beside them.
+ */
+const HOME_TRADES = ["bakery", "retail", "salon", "professional", "construction"] as const;
+
+const homeTradeKeys = new Set<string>(HOME_TRADES);
+const OTHER_TRADE_OPTIONS = sortedBusinessOptions().filter(
+  (type) => !homeTradeKeys.has(type.key) && type.key !== "any",
+);
 
 const steps = [
   {
@@ -103,6 +113,30 @@ export function LandingPage({
                   {businessFor(key).label}
                 </a>
               ))}
+              <label className="inline-flex items-center gap-1.5">
+                <span className="sr-only">Not on the list? Pick another trade</span>
+                <select
+                  aria-label="Not on the list? Pick another trade"
+                  defaultValue=""
+                  onChange={(event) => {
+                    const key = event.target.value;
+                    if (key === OTHER_BUSINESS_KEY) {
+                      window.location.assign(`/discover-profile?trade=${OTHER_BUSINESS_KEY}`);
+                    } else if (key) {
+                      window.location.assign(`/discover-profile?trade=${key}`);
+                    }
+                  }}
+                  className="min-h-8 rounded-full border border-teal-400/30 bg-[#062e2f] px-2 py-1 text-xs font-semibold text-teal-100"
+                >
+                  <option value="">Not listed? Pick another trade</option>
+                  {OTHER_TRADE_OPTIONS.map((type) => (
+                    <option key={type.key} value={type.key}>
+                      {type.label}
+                    </option>
+                  ))}
+                  <option value={OTHER_BUSINESS_KEY}>Other — type your business</option>
+                </select>
+              </label>
             </div>
             <p className="mt-5 text-xs text-teal-100/55 sm:mt-8">
               No account needed for the directory or the quiz. Login is only for a saved workspace.

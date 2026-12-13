@@ -81,6 +81,16 @@ describe("Smart Match quiz for a signed-out visitor", () => {
     });
   });
 
+  it("opens the typed trade field when the home page sends another trade", async () => {
+    window.history.pushState({}, "", "/discover-profile?trade=other");
+    render(<SmartMatchQuiz />);
+
+    fireEvent.change(await screen.findByLabelText("Your state"), { target: { value: "IA" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByLabelText("Your business, in your own words")).toBeTruthy();
+  });
+
   it("records the picked state and trade once when setup ends", async () => {
     render(<SmartMatchQuiz />);
     await walkSetup();

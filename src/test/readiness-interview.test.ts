@@ -40,6 +40,7 @@ describe("readiness interview questions", () => {
       expect(labels).toContain("People served and delivery");
       expect(labels).toContain("Budget and capacity");
       expect(labels).toContain("Confirmed partners");
+      expect(labels).toContain("Biggest risk and the plan for it");
       expect(labels).not.toContain("Funder award history");
     }
   });

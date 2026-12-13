@@ -215,6 +215,25 @@ describe("OwnerAnalytics", () => {
     );
   });
 
+  it("names why founders stop from the stored cause codes", async () => {
+    load.mockResolvedValue({
+      ok: true,
+      configured: true,
+      reason: "",
+      events: [
+        event("a", "draft_blocked", { properties: { reason_code: "needs_uei" } }),
+        event("b", "draft_blocked", { properties: { reason_code: "needs_uei" } }),
+        event("c", "package_export_refused", { properties: { reason: "scaffold_text" } }),
+      ],
+    });
+    render(<OwnerAnalytics />);
+
+    const panel = await screen.findByRole("region", { name: "Why founders stop" });
+    expect(within(panel).getByText(/SAM\.gov/)).toBeTruthy();
+    expect(within(panel).getByText(/template prompt/)).toBeTruthy();
+    expect(within(panel).getByText("Blocked draft starts")).toBeTruthy();
+  });
+
   it("counts each funnel step from the session events", async () => {
     const events: AnalyticsEvent[] = [
       event("session-a", "page_view"),

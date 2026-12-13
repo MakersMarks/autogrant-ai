@@ -13,8 +13,10 @@ import {
   type AnalyticsRange,
 } from "@/lib/analytics/events";
 import { draftQualityReport } from "@/lib/analytics/draft-quality";
+import { stallReport } from "@/lib/analytics/stall-report";
 import { DraftQualityPanel } from "./DraftQualityPanel";
 import { LearningPanel } from "./LearningPanel";
+import { StallPanel } from "./StallPanel";
 import { ruleProposals } from "@/lib/analytics/rule-proposals";
 import {
   applicationSummary,
@@ -293,6 +295,7 @@ export function OwnerAnalytics() {
   const funnel = result?.ok ? funnelReport(result.events) : null;
   const demand = result?.ok ? grantLeaderboard(result.events) : [];
   const quality = result?.ok ? draftQualityReport(result.events) : null;
+  const stalls = result?.ok ? stallReport(result.events) : null;
   const proposals = result?.ok ? ruleProposals(result.events) : [];
   const founders = result?.founders ?? null;
   const applications = result?.applications ?? null;
@@ -702,6 +705,8 @@ export function OwnerAnalytics() {
             </section>
 
             <DraftQualityPanel quality={quality} proposals={proposals} />
+
+            <StallPanel report={stalls} />
 
             <LearningPanel events={result?.events ?? []} />
 

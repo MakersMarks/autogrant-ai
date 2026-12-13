@@ -792,6 +792,10 @@ export function ProposalStudio({
       setDraftError(message);
       toast.error(message);
       trackLovableEvent("draft_blocked", { grantName: grant.title, reason: blocked });
+      // A short code only: the owner sees the cause, not the founder's words.
+      trackEvent("draft_blocked", {
+        properties: { grantId: grant.id, reason_code: "studio_eligibility" },
+      });
       return;
     }
     setBusy(true);
@@ -1023,18 +1027,26 @@ export function ProposalStudio({
     }
   };
   const exportPackage = async () => {
-    if (placeholdersLeft()) return;
-    if (scaffoldLeft(Object.values(docs).flatMap((doc) => doc?.sections ?? []))) return;
+    if (placeholdersLeft()) {
+      trackEvent("package_export_refused", { properties: { reason: "placeholders_left" } });
+      return;
+    }
+    if (scaffoldLeft(Object.values(docs).flatMap((doc) => doc?.sections ?? []))) {
+      trackEvent("package_export_refused", { properties: { reason: "scaffold_text" } });
+      return;
+    }
     const documents = Object.values(docs).flatMap((doc) => (doc ? [doc] : []));
     const budget =
       budgetInput && budgetCalculation?.valid
         ? { input: budgetInput, calculation: budgetCalculation }
         : undefined;
     if (!documents.length && !budget) {
+      trackEvent("package_export_refused", { properties: { reason: "nothing_to_export" } });
       toast.error("Generate a proposal document or a valid budget before exporting.");
       return;
     }
     if (!readiness.ready) {
+      trackEvent("package_export_refused", { properties: { reason: "standards_blocked" } });
       toast.error(
         `Package blocked: ${readiness.blocking.slice(0, 3).join(" ")}${readiness.blocking.length > 3 ? ` (+${readiness.blocking.length - 3} more)` : ""}`,
       );
@@ -1125,6 +1137,7 @@ export function ProposalStudio({
       trackEvent("application_package_exported", { properties: exportedSignal.current });
       toast.success("Application package downloaded. Review all drafts before submission.");
     } catch (e) {
+      trackEvent("package_export_refused", { properties: { reason: "build_failed" } });
       toast.error(e instanceof Error ? e.message : "Could not export the application package.");
     } finally {
       setPackageBusy(false);

@@ -52,6 +52,17 @@ describe("rule proposals", () => {
     expect(proposals).toEqual([]);
   });
 
+  it("counts a weak scored criterion from its stored number", () => {
+    const proposals = ruleProposals([
+      { ...exported("", "w1"), properties: { weak_criteria: 2 } },
+      { ...exported("", "w2"), properties: { weak_criteria: 1 } },
+      { ...exported("", "w3"), properties: { weak_criteria: 0 } },
+    ]);
+    expect(proposals[0]?.code).toBe("weak_criteria");
+    expect(proposals[0]?.exports).toBe(2);
+    expect(proposals[0]?.suggestion).toContain("need, the approach");
+  });
+
   it("reports nothing when no export carried a finding", () => {
     expect(ruleProposals([])).toEqual([]);
     expect(ruleProposals([exported("")])).toEqual([]);

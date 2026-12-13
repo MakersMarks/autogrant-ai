@@ -88,6 +88,8 @@ export type EligibilityVerdict = {
   reason: string;
   /** Facts the screen still needs before it can answer. */
   missing: Array<keyof OwnerFacts>;
+  /** Short code for a block, so analytics can count the cause without the sentence. */
+  code?: string;
 };
 
 const STATE_NAMES: Record<string, string> = {
@@ -190,6 +192,7 @@ export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): El
       status: "blocked",
       reason: "This program does not accept for-profit businesses.",
       missing: [],
+      code: "not_for_profit",
     };
   }
 
@@ -204,6 +207,7 @@ export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): El
       status: "blocked",
       reason: `Limited to ${scoped.map(stateName).join(", ")}. Your business is in ${stateName(state)}.`,
       missing: [],
+      code: "state_limit",
     };
   }
 
@@ -216,6 +220,7 @@ export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): El
         status: "blocked",
         reason: `Limited to ${cities.map((city) => city.replace(/\b\w/gu, (letter) => letter.toUpperCase())).join(", ")}. Your business is in ${facts.city.trim()}.`,
         missing: [],
+        code: "city_limit",
       };
     }
   }
@@ -232,6 +237,7 @@ export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): El
         status: "blocked",
         reason: `This program is for ${ownerLabel(needed)} businesses only.`,
         missing: [],
+        code: "owner_set_aside",
       };
     }
   }
@@ -245,6 +251,7 @@ export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): El
         status: "blocked",
         reason: `The program accepts ${program.allowedEntityTypes.join(", ")}; your entity is ${facts.entityType}.`,
         missing: [],
+        code: "entity_type",
       };
     }
   }
@@ -256,6 +263,7 @@ export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): El
         status: "blocked",
         reason: `The program is for businesses ${program.maxYearsInBusiness} years old or younger.`,
         missing: [],
+        code: "too_old",
       };
     }
   }
@@ -270,6 +278,7 @@ export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): El
         status: "blocked",
         reason: `The program is for businesses open at least ${program.minMonthsInBusiness} months.`,
         missing: [],
+        code: "too_new",
       };
     }
   }
@@ -281,6 +290,7 @@ export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): El
         status: "blocked",
         reason: `The program is for businesses with at least ${program.minEmployees} employees.`,
         missing: [],
+        code: "too_few_employees",
       };
     }
   }
@@ -292,6 +302,7 @@ export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): El
         status: "blocked",
         reason: `The program is for businesses with ${program.maxEmployees} employees or fewer.`,
         missing: [],
+        code: "too_many_employees",
       };
     }
   }
@@ -302,12 +313,18 @@ export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): El
       status: "blocked",
       reason: "The program needs an active SAM.gov registration (UEI).",
       missing: [],
+      code: "needs_uei",
     };
   }
 
   if (program.requiresEin && facts.hasEin === null) missing.push("hasEin");
   if (program.requiresEin && facts.hasEin === false) {
-    return { status: "blocked", reason: "The program needs an EIN.", missing: [] };
+    return {
+      status: "blocked",
+      reason: "The program needs an EIN.",
+      missing: [],
+      code: "needs_ein",
+    };
   }
 
   if (missing.length) {

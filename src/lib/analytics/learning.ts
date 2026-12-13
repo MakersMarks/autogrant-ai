@@ -61,6 +61,23 @@ const RULES: Record<string, LearningRule> = {
     instruction:
       "Vary sentence and paragraph length. Mix one short sentence with longer ones, and do not start consecutive paragraphs the same way.",
   },
+  bullet_heavy: {
+    id: "bullet_heavy",
+    learned: "a page built from bullets instead of connected writing",
+    change: "ask the writer for paragraphs, and a list only where the funder asks for one",
+    why: "A funder reads prose for a score. A page of bullets hides the reasoning and reads as a draft, not a plan.",
+    instruction:
+      "Write connected paragraphs. Use a bullet list only where the funder asks for a list, or where the applicant supplied one. Each paragraph must still read as one idea in plain words.",
+  },
+  weak_criteria: {
+    id: "weak_criteria",
+    learned: "a scored criterion under 60 in the funder's own rubric",
+    change:
+      "ask the writer to answer each criterion in order: need, approach, evidence, and the measure",
+    why: "A reviewer scores one criterion at a time. An answer that skips the measure, or the evidence behind it, loses points even when the writing is clear.",
+    instruction:
+      "For every scored criterion, answer in this order: the need, your approach, the evidence that the approach can work, and how the funder will measure the change. Use only the supplied facts. When a fact is missing, write a bracketed placeholder instead of a general claim about what could work.",
+  },
 };
 
 /** Three exports with the same finding is the smallest honest sample. */
