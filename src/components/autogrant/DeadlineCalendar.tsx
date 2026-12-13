@@ -31,6 +31,14 @@ type Tone = { label: string; text: string; border: string; dot: string };
 
 function toneFor(item: DeadlineItem, today: Date): Tone {
   if (item.kind === "opens") {
+    if (item.expected) {
+      return {
+        label: "Expected open",
+        text: "text-emerald-200",
+        border: "border-emerald-800 border-dashed",
+        dot: "bg-emerald-400",
+      };
+    }
     return {
       label: "Opens",
       text: "text-emerald-300",
@@ -61,15 +69,22 @@ function toneFor(item: DeadlineItem, today: Date): Tone {
   return { label: "Closes", text: "text-sky-300", border: "border-sky-800", dot: "bg-sky-400" };
 }
 
+function openingTitle(item: DeadlineItem): string {
+  if (item.kind !== "opens") return `Closes: ${item.title}`;
+  return `${item.expected ? "Expected open" : "Opens"}: ${item.title}`;
+}
+
 function downloadCalendar(items: readonly DeadlineItem[]) {
   const events = items.map((item) => ({
     uid: item.id,
     date: item.date,
-    title: `${item.kind === "opens" ? "Opens" : "Closes"}: ${item.title}`,
+    title: openingTitle(item),
     description: [
       item.detail,
       item.kind === "opens"
-        ? "First day to apply"
+        ? item.expected
+          ? "Expected first day to apply. The funder opens on this day each year; confirm it on the page."
+          : "First day to apply"
         : item.source === "application"
           ? "Application deadline"
           : "Saved opportunity deadline",
@@ -93,7 +108,7 @@ function CalendarItemRow({ item, today }: { item: DeadlineItem; today: Date }) {
   const tone = toneFor(item, today);
   const googleUrl = googleCalendarUrl({
     date: item.date,
-    title: `${item.kind === "opens" ? "Opens" : "Closes"}: ${item.title}`,
+    title: openingTitle(item),
     ...(item.detail ? { description: item.detail } : {}),
     ...(item.url ? { url: item.url } : {}),
   });
@@ -210,8 +225,10 @@ export function DeadlineCalendar({
             Close dates you add to tracker applications, real close dates from opportunities you
             save from Matched Grants, and opening days for checked programmes a for-profit can
             apply to in your state. Green marks an opening day, red a close date today, and yellow
-            a close date inside one week. The .ics file adds display reminders 7, 3 and 1 day
-            before each close date and imports into Google, Apple or Outlook Calendar.
+            a close date inside one week. A dashed green day is an expected opening: the funder
+            opens on the same day each year, and the new date is not yet stated. The .ics file adds
+            display reminders 7, 3 and 1 day before each close date and imports into Google, Apple
+            or Outlook Calendar.
           </p>
         </div>
         <button
@@ -243,6 +260,13 @@ export function DeadlineCalendar({
         <span className="flex items-center gap-1 text-emerald-300">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" /> Opens that
           day
+        </span>
+        <span className="flex items-center gap-1 text-emerald-200">
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-full border border-emerald-400 bg-emerald-400/30"
+          />{" "}
+          Expected open (the funder repeats this day each year)
         </span>
         <span className="flex items-center gap-1 text-red-300">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-400" /> Closes that day

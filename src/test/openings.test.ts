@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DirectoryProgram } from "@/lib/grants/directory";
-import { programOpenings } from "@/lib/grants/openings";
+import { nextAnnualOpen, programOpenings } from "@/lib/grants/openings";
 
 const NOW = new Date(2026, 11, 13, 12, 0); // Dec 13, 2026, local time
 
@@ -59,6 +59,43 @@ describe("programOpenings", () => {
     );
 
     expect(items).toHaveLength(0);
+  });
+
+  it("shows last year's day again when the funder opens on that day each year", () => {
+    const items = programOpenings(
+      [program({ openDate: "2026-01-05", openRecursAnnually: true })],
+      { now: NOW, state: "MN" },
+    );
+
+    expect(items).toHaveLength(1);
+    expect(items[0]!.date).toBe("2027-01-05");
+    expect(items[0]!.expected).toBe(true);
+    expect(items[0]!.detail).toContain("each year");
+  });
+
+  it("drops a passed day when the funder never said it repeats", () => {
+    const items = programOpenings([program({ openDate: "2026-01-05" })], {
+      now: NOW,
+      state: "MN",
+    });
+
+    expect(items).toHaveLength(0);
+  });
+
+  it("keeps an expected day out of the calendar when it is not asked for", () => {
+    const items = programOpenings(
+      [program({ openDate: "2026-01-05", openRecursAnnually: true })],
+      { now: NOW, state: "MN", includeExpected: false },
+    );
+
+    expect(items).toHaveLength(0);
+  });
+
+  it("moves a yearly day to the next real calendar day", () => {
+    expect(nextAnnualOpen("2026-01-05", NOW)).toBe("2027-01-05");
+    expect(nextAnnualOpen("2026-02-28", NOW)).toBe("2027-02-28");
+    expect(nextAnnualOpen("2027-01-05", NOW)).toBeNull();
+    expect(nextAnnualOpen("not a date", NOW)).toBeNull();
   });
 
   it("never reads a date out of wording", () => {

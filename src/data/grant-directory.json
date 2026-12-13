@@ -4,6 +4,7 @@
   "programs": [
     {
       "id": "ia-choose-iowa-value-added",
+      "openDate": "2026-12-01",
       "grantTier": "State",
       "directoryOnly": false,
       "poolTier": "state_territory",
@@ -42,6 +43,7 @@
     },
     {
       "id": "ia-manufacturing-4-0",
+      "openDate": "2027-01-04",
       "grantTier": "State",
       "directoryOnly": true,
       "status": "unknown",
@@ -76,6 +78,8 @@
     },
     {
       "id": "tn-taep",
+      "openDate": "2026-10-01",
+      "openRecursAnnually": true,
       "grantTier": "State",
       "directoryOnly": false,
       "poolTier": "state_territory",
@@ -2040,6 +2044,7 @@
     },
     {
       "id": "fruitguys-community-fund",
+      "openDate": "2026-12-14",
       "directoryOnly": true,
       "status": "unknown",
       "grantTier": "Foundation",
@@ -2777,6 +2782,7 @@
       "summaryText": "Grants of $2,500 to $25,000 for energy improvements at businesses with 100 employees or fewer in northeast Minnesota.",
       "prerequisites": [],
       "id": "mn-business-energy-retrofit",
+      "openDate": "2026-07-01",
       "title": "Business Energy Retrofit",
       "funderName": "Iron Range Resources and Rehabilitation Board with AEOA",
       "funderType": "government",
@@ -3996,6 +4002,7 @@
       "countryScope": "US",
       "status": "open",
       "id": "colorado-green-business-equipment-grant",
+      "openRecursAnnually": true,
       "title": "Green Business Network Equipment Grant",
       "funderName": "Colorado Department of Public Health and Environment",
       "awardFloor": 0,
@@ -4304,6 +4311,7 @@
       "countryScope": "US",
       "checkedOn": "2026-12-12",
       "id": "mi-miwish-grant",
+      "openDate": "2026-10-01",
       "title": "MIWISH Safety and Health Grant",
       "funderName": "Michigan MIOSHA",
       "awardFloor": 0,

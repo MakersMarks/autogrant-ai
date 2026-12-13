@@ -19,6 +19,8 @@ export type DeadlineEntry = {
   source: DeadlineSource;
   /** `opens` is the day a programme starts taking applications. */
   kind?: DeadlineKind;
+  /** True when the day follows the funder's own stated yearly cycle. */
+  expected?: boolean;
   title: string;
   /** A real calendar day in `YYYY-MM-DD`; descriptive text such as "Rolling" is not one. */
   date?: string | undefined;
@@ -31,6 +33,8 @@ export type DeadlineItem = {
   source: DeadlineSource;
   /** Absent means a closing date, which is what most rows are. */
   kind?: DeadlineKind;
+  /** True when the opening day is next year's repeat, not a stated date. */
+  expected?: boolean;
   title: string;
   date: string;
   detail?: string;
@@ -103,6 +107,7 @@ export function collectDeadlines(entries: readonly DeadlineEntry[]): DeadlineIte
       date: entry.date,
     };
     if (entry.kind === "opens") item.kind = "opens";
+    if (entry.expected === true) item.expected = true;
     const detail = cleanText(entry.detail, 240);
     if (detail) item.detail = detail;
     const url = safeHttpUrl(entry.url);
