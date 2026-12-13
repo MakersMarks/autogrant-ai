@@ -14,6 +14,11 @@ vi.mock("@/lib/analytics/analytics.functions", () => ({
   acknowledgeOwnerAlerts: vi.fn(),
 }));
 
+vi.mock("@/lib/analytics/learning.functions", () => ({
+  loadLearning: vi.fn(async () => ({ ok: true, approvedIds: [], reason: "" })),
+  setLearningRule: vi.fn(async () => ({ ok: true, approvedIds: [], reason: "" })),
+}));
+
 import { acknowledgeOwnerAlerts, loadAnalytics } from "@/lib/analytics/analytics.functions";
 import { OwnerAnalytics } from "@/components/analytics/OwnerAnalytics";
 
@@ -183,6 +188,31 @@ describe("OwnerAnalytics", () => {
     expect(within(panel).getByText("Had an audit problem")).toBeTruthy();
     expect(screen.getByText(/Average audit problems per package: 2\./)).toBeTruthy();
     expect(screen.getByText("A paragraph with no detail")).toBeTruthy();
+  });
+
+  it("shows what it learned and applies a rule only on yes", async () => {
+    const { setLearningRule } = await import("@/lib/analytics/learning.functions");
+    load.mockResolvedValue({
+      ok: true,
+      configured: true,
+      reason: "",
+      events: ["a", "b", "c"].map((id) =>
+        event(id, "application_package_exported", {
+          properties: { review_codes: "paragraphs_without_detail" },
+        }),
+      ),
+    });
+    render(<OwnerAnalytics />);
+
+    expect(await screen.findByText("What AutoGrant learned")).toBeTruthy();
+    expect(await screen.findByText("Waiting for your yes")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, apply this rule" }));
+
+    await waitFor(() =>
+      expect(vi.mocked(setLearningRule)).toHaveBeenCalledWith({
+        data: { ruleId: "paragraphs_without_detail", approved: true },
+      }),
+    );
   });
 
   it("counts each funnel step from the session events", async () => {

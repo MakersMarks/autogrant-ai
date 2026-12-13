@@ -2514,6 +2514,11 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
   // would teach the writer clipped prose.
   const founderSample = (profile.voice_sample ?? "").trim();
   const editedToneSample = data.toneSample ? toneSampleFromFounder(data.toneSample) : "";
+  // Rules the owner approved are added on the server. An approval is a decision
+  // the owner saved on the owner account; a founder cannot add one from here.
+  const { approvedInstructions } = await import("@/lib/analytics/learning");
+  const { ownerRuleIds } = await import("@/lib/analytics/learning.server");
+  const ownerRules = approvedInstructions(await ownerRuleIds());
   const request = buildDocumentPrompt(
     type,
     {
@@ -2529,6 +2534,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     winnerResearchForProgram(grant.grantId ?? ""),
     programGuidanceForProgram(grant.grantId ?? ""),
     editedToneSample || undefined,
+    ownerRules,
   );
   // Drafting runs on the Supabase Edge Function. The Worker's CPU budget kills a
   // long generation with Cloudflare error 1102, while the function writes one

@@ -14,6 +14,7 @@ import {
 } from "@/lib/analytics/events";
 import { draftQualityReport } from "@/lib/analytics/draft-quality";
 import { DraftQualityPanel } from "./DraftQualityPanel";
+import { LearningPanel } from "./LearningPanel";
 import { ruleProposals } from "@/lib/analytics/rule-proposals";
 import {
   applicationSummary,
@@ -701,6 +702,8 @@ export function OwnerAnalytics() {
             </section>
 
             <DraftQualityPanel quality={quality} proposals={proposals} />
+
+            <LearningPanel events={result?.events ?? []} />
 
             {/* Tier 3 — demand and who the founders are. */}
             <div className="grid gap-4 lg:grid-cols-2">
