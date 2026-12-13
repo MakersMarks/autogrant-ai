@@ -11,10 +11,14 @@ const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export type DeadlineSource = "application" | "opportunity";
 
+export type DeadlineKind = "opens" | "closes";
+
 export type DeadlineEntry = {
   /** Stable identity, e.g. `application:<id>` or `opportunity:<id>`. */
   id: string;
   source: DeadlineSource;
+  /** `opens` is the day a programme starts taking applications. */
+  kind?: DeadlineKind;
   title: string;
   /** A real calendar day in `YYYY-MM-DD`; descriptive text such as "Rolling" is not one. */
   date?: string | undefined;
@@ -25,6 +29,8 @@ export type DeadlineEntry = {
 export type DeadlineItem = {
   id: string;
   source: DeadlineSource;
+  /** Absent means a closing date, which is what most rows are. */
+  kind?: DeadlineKind;
   title: string;
   date: string;
   detail?: string;
@@ -96,6 +102,7 @@ export function collectDeadlines(entries: readonly DeadlineEntry[]): DeadlineIte
       title,
       date: entry.date,
     };
+    if (entry.kind === "opens") item.kind = "opens";
     const detail = cleanText(entry.detail, 240);
     if (detail) item.detail = detail;
     const url = safeHttpUrl(entry.url);

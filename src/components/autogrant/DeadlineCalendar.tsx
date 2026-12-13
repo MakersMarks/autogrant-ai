@@ -3,6 +3,8 @@ import { useMemo, useState } from "react";
 import { deadlineCountdown, formatDeadline } from "@/lib/application-plan";
 import type { ProposalDraft } from "@/lib/autopilot";
 import { daysUntil, type DeadlineItem } from "@/lib/grants/deadlines";
+import { directoryPrograms, type DirectoryProgram } from "@/lib/grants/directory";
+import { programOpenings } from "@/lib/grants/openings";
 import { buildDeadlineCalendar, googleCalendarUrl, icsFileName, saveIcsFile } from "@/lib/grants/ics";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
@@ -21,14 +23,56 @@ function urgencyClass(days: number | null): string {
   return "text-teal-200/70";
 }
 
+/**
+ * The colour rule the founder asked for: green on the day a programme opens,
+ * red on the day it closes, yellow while a close date is less than a week away.
+ */
+type Tone = { label: string; text: string; border: string; dot: string };
+
+function toneFor(item: DeadlineItem, today: Date): Tone {
+  if (item.kind === "opens") {
+    return {
+      label: "Opens",
+      text: "text-emerald-300",
+      border: "border-emerald-700",
+      dot: "bg-emerald-400",
+    };
+  }
+  const days = daysUntil(item.date, today);
+  if (days !== null && days < 0) {
+    return { label: "Closed", text: "text-red-300", border: "border-red-800", dot: "bg-red-400" };
+  }
+  if (days === 0) {
+    return {
+      label: "Closes today",
+      text: "text-red-300",
+      border: "border-red-800",
+      dot: "bg-red-400",
+    };
+  }
+  if (days !== null && days <= 7) {
+    return {
+      label: "Closes this week",
+      text: "text-amber-300",
+      border: "border-amber-700",
+      dot: "bg-amber-400",
+    };
+  }
+  return { label: "Closes", text: "text-sky-300", border: "border-sky-800", dot: "bg-sky-400" };
+}
+
 function downloadCalendar(items: readonly DeadlineItem[]) {
   const events = items.map((item) => ({
     uid: item.id,
     date: item.date,
-    title: item.title,
+    title: `${item.kind === "opens" ? "Opens" : "Closes"}: ${item.title}`,
     description: [
       item.detail,
-      item.source === "application" ? "Application deadline" : "Saved opportunity deadline",
+      item.kind === "opens"
+        ? "First day to apply"
+        : item.source === "application"
+          ? "Application deadline"
+          : "Saved opportunity deadline",
     ]
       .filter(Boolean)
       .join("\n"),
@@ -44,19 +88,20 @@ function downloadCalendar(items: readonly DeadlineItem[]) {
     .catch(() => undefined);
 }
 
-function CalendarItemRow({ item }: { item: DeadlineItem }) {
+function CalendarItemRow({ item, today }: { item: DeadlineItem; today: Date }) {
   const days = daysUntil(item.date);
+  const tone = toneFor(item, today);
   const googleUrl = googleCalendarUrl({
     date: item.date,
-    title: item.title,
+    title: `${item.kind === "opens" ? "Opens" : "Closes"}: ${item.title}`,
     ...(item.detail ? { description: item.detail } : {}),
     ...(item.url ? { url: item.url } : {}),
   });
   return (
-    <li className="space-y-1 rounded border border-teal-800 bg-[#062e2f] p-2">
+    <li className={`space-y-1 rounded border bg-[#062e2f] p-2 ${tone.border}`}>
       <p className="text-xs font-semibold text-teal-50">{item.title}</p>
       <p className="text-[11px] text-teal-200/70">
-        {formatDeadline(item.date)} ·{" "}
+        <span className={tone.text}>{tone.label}</span> · {formatDeadline(item.date)} ·{" "}
         <span className={urgencyClass(days)}>{deadlineCountdown(item.date)}</span>
         {item.detail ? ` · ${item.detail}` : ""}
       </p>
@@ -94,11 +139,18 @@ function CalendarItemRow({ item }: { item: DeadlineItem }) {
 export function DeadlineCalendar({
   proposals,
   savedScope,
+  programs = [],
+  state,
 }: {
   proposals: ProposalDraft[];
   /** Signed-in user id so the watchlist matches the Matched Grants feed. */
   savedScope?: string | undefined;
+  /** The checked directory. Empty by default so a test controls its own rows. */
+  programs?: readonly DirectoryProgram[];
+  /** The founder's two-letter state, so another state's programme is not shown. */
+  state?: string | undefined;
 }) {
+  const openings = useMemo(() => programOpenings(programs, { state }), [programs, state]);
   const {
     today,
     items,
@@ -106,7 +158,7 @@ export function DeadlineCalendar({
     saved,
     remove: removeSaved,
     storageBlocked,
-  } = useDeadlineOverview(proposals, savedScope);
+  } = useDeadlineOverview(proposals, savedScope, openings);
   const todayIso = isoDate(today.getFullYear(), today.getMonth() + 1, today.getDate());
   const [monthCursor, setMonthCursor] = useState(
     () => new Date(today.getFullYear(), today.getMonth(), 1),
@@ -155,10 +207,11 @@ export function DeadlineCalendar({
         <div className="min-w-0">
           <h3 className="text-base font-bold">Deadline calendar</h3>
           <p className="mt-1 max-w-2xl text-xs text-teal-200/70">
-            Close dates you add to tracker applications and real close dates from opportunities you
-            save from Matched Grants. The .ics file adds display reminders 7, 3 and 1 day before
-            each date and imports into Google, Apple or Outlook Calendar; calendar apps that match
-            UIDs update the event on re-import, while some may add a second copy.
+            Close dates you add to tracker applications, real close dates from opportunities you
+            save from Matched Grants, and opening days for checked programmes a for-profit can
+            apply to in your state. Green marks an opening day, red a close date today, and yellow
+            a close date inside one week. The .ics file adds display reminders 7, 3 and 1 day
+            before each close date and imports into Google, Apple or Outlook Calendar.
           </p>
         </div>
         <button
@@ -183,6 +236,23 @@ export function DeadlineCalendar({
         </span>
         <span className="rounded-full border border-teal-800 bg-[#062e2f] px-2.5 py-1 text-teal-100/80">
           Tracked {outlook.total}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap gap-3 text-[11px]">
+        <span className="flex items-center gap-1 text-emerald-300">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" /> Opens that
+          day
+        </span>
+        <span className="flex items-center gap-1 text-red-300">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-400" /> Closes that day
+        </span>
+        <span className="flex items-center gap-1 text-amber-300">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-400" /> Closes within a
+          week
+        </span>
+        <span className="flex items-center gap-1 text-sky-300">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-sky-400" /> Later close date
         </span>
       </div>
 
@@ -227,7 +297,9 @@ export function DeadlineCalendar({
           <div className="mt-1 grid grid-cols-7 gap-1">
             {cells.map((cell, index) => {
               if (!cell) return <span key={`blank-${index}`} />;
-              const count = byDate.get(cell.date)?.length ?? 0;
+              const dayItems = byDate.get(cell.date) ?? [];
+              const count = dayItems.length;
+              const dots = new Set(dayItems.map((item) => toneFor(item, today).dot));
               const isToday = cell.date === todayIso;
               const isSelected = cell.date === selectedDate;
               return (
@@ -246,21 +318,21 @@ export function DeadlineCalendar({
                   }`}
                 >
                   <span>{cell.day}</span>
-                  {count > 0 ? (
-                    <span
-                      aria-hidden="true"
-                      className="mt-0.5 h-1.5 w-1.5 rounded-full bg-amber-400"
-                    />
-                  ) : (
-                    <span className="mt-0.5 h-1.5 w-1.5" />
-                  )}
+                  <span className="mt-0.5 flex h-1.5 items-center gap-0.5" aria-hidden="true">
+                    {["bg-emerald-400", "bg-red-400", "bg-amber-400", "bg-sky-400"]
+                      .filter((dot) => dots.has(dot))
+                      .map((dot) => (
+                        <span key={dot} className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+                      ))}
+                  </span>
                 </button>
               );
             })}
           </div>
           <p className="mt-2 text-[10px] text-teal-200/60">
-            Dots mark days with a deadline. Dates come from what you entered or saved; confirm every
-            one on the funder&apos;s official notice.
+            Dots mark days with an opening or a close date. Dates come from what you entered, from
+            the checked directory, or from a saved opportunity; confirm every one on the
+            funder&apos;s official notice.
           </p>
         </div>
 
@@ -272,12 +344,13 @@ export function DeadlineCalendar({
           {selectedItems.length > 0 ? (
             <ul className="max-h-64 space-y-2 overflow-y-auto pr-1">
               {selectedItems.map((item) => (
-                <CalendarItemRow key={item.id} item={item} />
+                <CalendarItemRow key={item.id} item={item} today={today} />
               ))}
             </ul>
           ) : (
             <p className="text-[11px] text-teal-200/60">
-              Nothing due this day. Pick a dotted day, or add a deadline to an application below.
+              Nothing opens or closes this day. Pick a dotted day, or add a deadline to an
+              application below.
             </p>
           )}
         </div>

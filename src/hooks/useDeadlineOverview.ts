@@ -47,6 +47,8 @@ function readPlans(proposals: readonly ProposalDraft[]): Record<string, Applicat
 export function useDeadlineOverview(
   proposals: readonly ProposalDraft[],
   savedScope?: string | undefined,
+  /** Opening days from the checked directory, already filtered to this founder. */
+  openings: readonly DeadlineItem[] = [],
 ): DeadlineOverview {
   const [today] = useState(() => new Date());
   const [, refreshPlans] = useReducer((value: number) => value + 1, 0);
@@ -84,6 +86,18 @@ export function useDeadlineOverview(
       detail: [grant.funder, grant.amount].filter(Boolean).join(" · ") || "Saved opportunity",
       date: grant.deadline,
       ...(grant.url ? { url: grant.url } : {}),
+    });
+  }
+
+  for (const opening of openings) {
+    entries.push({
+      id: opening.id,
+      source: opening.source,
+      kind: "opens",
+      title: opening.title,
+      date: opening.date,
+      ...(opening.detail ? { detail: opening.detail } : {}),
+      ...(opening.url ? { url: opening.url } : {}),
     });
   }
 

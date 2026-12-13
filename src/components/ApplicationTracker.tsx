@@ -44,6 +44,7 @@ import {
   type DraftSectionEdit,
 } from "@/lib/drafting/draft-sections";
 import { DeadlineCalendar } from "./autogrant/DeadlineCalendar";
+import { directoryPrograms } from "@/lib/grants/directory";
 import { burstConfetti } from "@/lib/celebrate";
 
 const STATUS_LABELS: Record<ProposalDraft["status"], string> = {
@@ -104,6 +105,8 @@ interface ApplicationTrackerProps {
   onEditProposal?: ((id: string, narrative: string) => Promise<void>) | undefined;
   /** Signed-in user id so the saved-opportunity list matches the grants feed. */
   savedScope?: string | undefined;
+  /** The founder's two-letter state, so the calendar shows only their openings. */
+  state?: string | undefined;
 }
 
 export const ApplicationTracker = ({
@@ -112,6 +115,7 @@ export const ApplicationTracker = ({
   onDeleteProposal,
   onEditProposal,
   savedScope,
+  state,
   readGrantDetails,
 }: ApplicationTrackerProps) => {
   const [selectedProposal, setSelectedProposal] = useState<ProposalDraft | null>(null);
@@ -454,7 +458,12 @@ export const ApplicationTracker = ({
       </div>
 
       <div className="mt-4">
-        <DeadlineCalendar proposals={proposals} savedScope={savedScope} />
+        <DeadlineCalendar
+          proposals={proposals}
+          savedScope={savedScope}
+          programs={directoryPrograms}
+          state={state}
+        />
       </div>
       {proposals.length === 0 ? (
         <p className="text-teal-200/70 text-sm">

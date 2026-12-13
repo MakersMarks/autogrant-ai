@@ -2357,6 +2357,7 @@ function IndexComponent() {
             <ApplicationTracker
               proposals={proposals}
               savedScope={userSession?.user.id}
+              state={settingsStateCode}
               readGrantDetails={async (grantId) => {
                 const [saved, notice] = await Promise.all([
                   loadSavedGrantRead({ data: { grantId } }),
