@@ -18,6 +18,7 @@ import { DraftQualityPanel } from "./DraftQualityPanel";
 import { LearningPanel } from "./LearningPanel";
 import { StallPanel } from "./StallPanel";
 import { WeeklyBriefPanel } from "./WeeklyBriefPanel";
+import { FoundationReviewPanel } from "./FoundationReviewPanel";
 import { ruleProposals } from "@/lib/analytics/rule-proposals";
 import {
   applicationSummary,
@@ -710,6 +711,8 @@ export function OwnerAnalytics() {
             <StallPanel report={stalls} />
 
             <WeeklyBriefPanel />
+
+            <FoundationReviewPanel />
 
             <LearningPanel events={result?.events ?? []} />
 
