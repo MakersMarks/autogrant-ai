@@ -177,7 +177,10 @@ export function ProposalStudio({
   onClose,
   onSaved,
 }: {
-  grant: Grant & { funderType?: UnifiedGrant["funderType"] };
+  grant: Grant & {
+    funderType?: UnifiedGrant["funderType"];
+    poolTier?: UnifiedGrant["poolTier"];
+  };
   /** The signed-in owner, so their budget is remembered per grant. */
   ownerId?: string;
   voiceCalibrated: boolean;
@@ -651,6 +654,7 @@ export function ProposalStudio({
       eligibilityReason: grant.eligibilityReason,
       grantId: grant.id,
       ...(grant.funderType ? { funderType: grant.funderType } : {}),
+      ...(grant.poolTier ? { poolTier: grant.poolTier } : {}),
       summaryText: grant.summaryText ?? "",
       prerequisites: grant.prerequisites ?? [],
       ...((grant.portalUrl ?? grant.officialUrl)
@@ -765,6 +769,20 @@ export function ProposalStudio({
         if (r.inflatedRemovals.length) {
           toast.warning(
             `Rewrote inflated wording in plain words: ${r.inflatedRemovals.join(", ")}. Read each sentence again and check it still says what you mean.`,
+          );
+        }
+        if (r.inflatedFlags.length) {
+          toast.warning(
+            `Write these in your own words: ${r.inflatedFlags.join(", ")}. A synonym would change what the sentence means.`,
+          );
+        }
+        if (r.claimChecks.length) {
+          toast.warning(
+            `${r.claimChecks.length} claim${r.claimChecks.length === 1 ? "" : "s"} need${r.claimChecks.length === 1 ? "s" : ""} proof: ${r.claimChecks
+              .map((item) => `“${item.claim}”`)
+              .join(
+                ", ",
+              )}. Add a Vault document that proves ${r.claimChecks.length === 1 ? "it" : "each one"}, or rewrite the sentence.`,
           );
         }
         if (r.applicationId) setAppId(r.applicationId);

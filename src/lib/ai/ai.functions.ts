@@ -7,6 +7,7 @@ import { draftJobOnEdge } from "@/lib/drafting/edge-draft";
 import { assembleNarrative, draftJobKey, planSections } from "@/lib/drafting/section-plan";
 import { assessDraftReadiness } from "@/lib/drafting/readiness";
 import { replaceUngroundedFigures, type UngroundedFigure } from "@/lib/drafting/figure-grounding";
+import { unsupportedClaims, type ClaimFinding } from "@/lib/drafting/claim-check";
 import { stripUnsavedProfileDefaults } from "@/lib/onboarding-save";
 import {
   ensureDraftJob,
@@ -106,6 +107,8 @@ const grantSchema = z.object({
   guidelinesUrl: z.string().url().max(2000).optional(),
   /** Sets the writing register: federal money is technical, private money is mission-led. */
   funderType: z.enum(["government", "corporate", "private_foundation", "nonprofit"]).optional(),
+  /** The money pool. It separates a federal program from a state one. */
+  poolTier: z.enum(["federal", "state_territory", "corporate_diversity", "foundation"]).optional(),
 });
 
 type ApplicantProfile = Tables<"profiles">;
@@ -2503,14 +2506,10 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
   const intakeText = [profile.project_name, profile.funding_purpose, profile.voice_sample]
     .filter(Boolean)
     .join(" \n ");
-  // The founder's own interview answers are the best style sample when they
-  // typed none: only their sentence length, pronouns and word choice reach the
-  // writer, never the answers themselves as a quoted block.
-  const interviewSample = factsForDraft
-    .filter((line) => line.trim())
-    .join("\n")
-    .slice(0, 4000);
-  const founderSample = (profile.voice_sample ?? "").trim() || interviewSample;
+  // The onboarding paragraph is the only style sample: it is real prose the
+  // founder wrote. Short interview answers stay facts, because clipped answers
+  // would teach the writer clipped prose.
+  const founderSample = (profile.voice_sample ?? "").trim();
   const request = buildDocumentPrompt(
     type,
     {
@@ -2610,6 +2609,8 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
   const rows = await readJobSections(context.supabase as unknown as LedgerDatabase, jobId);
   const figureReplacements: UngroundedFigure[] = [];
   const inflatedRemovals: string[] = [];
+  const inflatedFlags: string[] = [];
+  const claimChecks: ClaimFinding[] = [];
   const sections = rows
     .filter((section) => section.status === "complete" && (section.content ?? "").trim())
     .sort((left, right) => left.idx - right.idx)
@@ -2621,6 +2622,8 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
       figureReplacements.push(...checked.replaced);
       const wording = stripInflatedWording(checked.text);
       inflatedRemovals.push(...wording.removed);
+      inflatedFlags.push(...wording.flagged);
+      claimChecks.push(...unsupportedClaims(wording.text, setup.groundingFacts));
       return { title: section.heading, body: wording.text };
     });
   if (sections.length !== plan.length)
@@ -2693,6 +2696,8 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
     voiceSource: voiceProfile ? "calibrated" : "intake",
     figureReplacements,
     inflatedRemovals: [...new Set(inflatedRemovals)],
+    inflatedFlags: [...new Set(inflatedFlags)],
+    claimChecks: [...new Map(claimChecks.map((item) => [item.claim, item])).values()],
   };
 }
 
@@ -2757,6 +2762,8 @@ export const draftDocumentStep = createServerFn({ method: "POST" })
         applicationId: finished.applicationId,
         figureReplacements: finished.figureReplacements,
         inflatedRemovals: finished.inflatedRemovals,
+        inflatedFlags: finished.inflatedFlags,
+        claimChecks: finished.claimChecks,
       };
     }
     return {

@@ -720,52 +720,75 @@ describe("Day 2 document engine", () => {
 
 describe("Funder register and inflated wording", () => {
   it("reads a federal notice as technical and a foundation notice as mission-led", () => {
-    expect(funderRegister("government")).toBe("technical");
-    expect(funderRegister("private_foundation")).toBe("mission");
-    expect(funderRegister("corporate")).toBe("mission");
+    expect(funderRegister("government", "federal")).toBe("technical");
+    expect(funderRegister("government", "state_territory")).toBe("plain");
+    expect(funderRegister("government")).toBe("plain");
+    expect(funderRegister("private_foundation", "foundation")).toBe("mission");
+    expect(funderRegister("corporate", "corporate_diversity")).toBe("mission");
     expect(funderRegister("nonprofit")).toBe("mission");
     expect(funderRegister(undefined)).toBe("unspecified");
-    const federal = funderRegisterDirective("government");
+    const federal = funderRegisterDirective("government", "federal");
     expect(federal).toContain("program officer");
     expect(federal).not.toContain("people and the place");
-    const mission = funderRegisterDirective("private_foundation");
+    const mission = funderRegisterDirective("private_foundation", "foundation");
     expect(mission).toContain("people and the place");
     expect(mission).not.toContain("program officer");
+    const state = funderRegisterDirective("government", "state_territory");
+    expect(state).toContain("state, local or regional program");
+    expect(state).not.toContain("program officer");
     expect(funderRegisterDirective(null)).toContain("not known");
   });
   it("writes the register into the document system prompt", () => {
-    const federal = buildDocumentPrompt("institutional", {}, [], { funderType: "government" }, "V");
-    const mission = buildDocumentPrompt("institutional", {}, [], { funderType: "corporate" }, "V");
-    expect(federal.system).toContain("FUNDER REGISTER: a government agency");
+    const federal = buildDocumentPrompt(
+      "institutional",
+      {},
+      [],
+      { funderType: "government", poolTier: "federal" },
+      "V",
+    );
+    const mission = buildDocumentPrompt(
+      "institutional",
+      {},
+      [],
+      { funderType: "corporate", poolTier: "corporate_diversity" },
+      "V",
+    );
+    expect(federal.system).toContain("FUNDER REGISTER: a federal agency or SBIR/STTR program");
     expect(mission.system).toContain(
       "FUNDER REGISTER: a foundation, nonprofit or corporate funder",
     );
   });
-  it("replaces inflated wording with plain words and keeps every number", () => {
+  it("replaces safe wording and keeps every number", () => {
     const dirty =
-      "Furthermore, we will delve into the community tapestry and utilize cutting-edge tools. Safety is paramount. It is important to note that we serve 40 families with $18,000.";
+      "Furthermore, we will delve into the tools and utilize cutting-edge parts. It is important to note that we serve 40 families with $18,000.";
     const clean = stripInflatedWording(dirty);
     expect(clean.removed).toEqual(
       expect.arrayContaining([
         "furthermore",
-        "delve",
-        "tapestry",
+        "delve into",
         "utilize",
         "cutting-edge",
-        "paramount",
         "it is important to note",
       ]),
     );
-    expect(clean.text).toContain("We will examine the community mix and use modern tools.");
-    expect(clean.text).toContain("Safety is the highest priority.");
-    expect(clean.text).toContain("We serve 40 families with $18,000.");
+    expect(clean.text).toBe(
+      "We will examine the tools and use modern parts. We serve 40 families with $18,000.",
+    );
     expect(inflatedWordingIn(clean.text)).toEqual([]);
+  });
+  it("reports a risky phrase and leaves the sentence alone", () => {
+    const risky = stripInflatedWording(
+      "We will delve into the child care tapestry. Safety is paramount.",
+    );
+    expect(risky.flagged).toEqual(["tapestry", "paramount"]);
+    expect(risky.removed).toEqual(["delve into"]);
+    expect(risky.text).toBe("We will examine the child care tapestry. Safety is paramount.");
   });
   it("rebuilds the not only pair and leaves clean text alone", () => {
     const pair = stripInflatedWording("We not only save time but also cut waste.");
     expect(pair.removed).toContain("not only ... but also");
     expect(pair.text).toBe("We save time and cut waste.");
     const plain = "We serve 40 families in Cedar Rapids.";
-    expect(stripInflatedWording(plain)).toEqual({ text: plain, removed: [] });
+    expect(stripInflatedWording(plain)).toEqual({ text: plain, removed: [], flagged: [] });
   });
 });
