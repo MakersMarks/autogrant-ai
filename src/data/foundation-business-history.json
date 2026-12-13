@@ -1,0 +1,1184 @@
+{
+  "updatedAt": "2026-12-13",
+  "window": "tax years 2023 and later",
+  "rows": [
+    {
+      "state": "IA",
+      "ein": "471648092",
+      "funder": "ZAFAR AND MIR FOUNDATION INC",
+      "city": "CLIVE",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 18315,
+      "yearsWithBusiness": [
+        2025
+      ],
+      "lastGaveYear": 2025,
+      "lastGave": {
+        "recipient": "CORNEAGEN LLC",
+        "amount": 18315,
+        "purpose": "MEDICAL SUPPLIES"
+      },
+      "business": [
+        {
+          "year": 2025,
+          "recipient": "CORNEAGEN LLC",
+          "amount": 18315,
+          "purpose": "MEDICAL SUPPLIES",
+          "city": "SEATTLE",
+          "state": "WA",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "IA",
+      "ein": "311782614",
+      "funder": "BELIEVERS STEWARDSHIP SERVICES INC",
+      "city": "DUBUQUE",
+      "kind": "public",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 9752,
+      "yearsWithBusiness": [
+        2025
+      ],
+      "lastGaveYear": 2025,
+      "lastGave": {
+        "recipient": "TITLEVEST AGENCY LLC",
+        "amount": 9752,
+        "purpose": "GENERAL SUPPORT"
+      },
+      "business": [
+        {
+          "year": 2025,
+          "recipient": "TITLEVEST AGENCY LLC",
+          "amount": 9752,
+          "purpose": "GENERAL SUPPORT",
+          "city": "NEW YORK",
+          "state": "NY",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "411554455",
+      "funder": "NORTHLAND FOUNDATION",
+      "city": "DULUTH",
+      "kind": "public",
+      "businessGrantCount": 29,
+      "confirmedCount": 29,
+      "possibleCount": 0,
+      "businessTotal": 2070467,
+      "yearsWithBusiness": [
+        2024,
+        2025
+      ],
+      "lastGaveYear": 2025,
+      "lastGave": {
+        "recipient": "DEPOT ON CENTRAL LLC",
+        "amount": 750000,
+        "purpose": "TO SUPPORT THE ECONOMIC REVITALIZATION OF MAIN STREET CORRIDORS ACROSS NORTHEAST MINNESOTA."
+      },
+      "business": [
+        {
+          "year": 2025,
+          "recipient": "DEPOT ON CENTRAL LLC",
+          "amount": 750000,
+          "purpose": "TO SUPPORT THE ECONOMIC REVITALIZATION OF MAIN STREET CORRIDORS ACROSS NORTHEAST MINNESOTA.",
+          "city": "ELY",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "SOPHIA LEE LLC",
+          "amount": 50000,
+          "purpose": "GRANTS TO BUSINESSES IN COMMUNITIES THAT HAVE BEEN ADVERSELY AFFECTED BY STRUCTURAL RACIAL DISCRIMINATION, CIVIL UNREST, LACK OF ACCESS TO CAPITAL, A LOSS OF POPULATION OR AN AGING POPULATION, OR A LACK OF REGIONAL ECONOMIC DIVERSIFICATION.",
+          "city": "SILVER BAY",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "BEAU WALSH DESIGN LLC",
+          "amount": 50000,
+          "purpose": "GRANTS TO BUSINESSES IN COMMUNITIES THAT HAVE BEEN ADVERSELY AFFECTED BY STRUCTURAL RACIAL DISCRIMINATION, CIVIL UNREST, LACK OF ACCESS TO CAPITAL, A LOSS OF POPULATION OR AN AGING POPULATION, OR A LACK OF REGIONAL ECONOMIC DIVERSIFICATION.",
+          "city": "DULUTH",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "PINE KNOT LLC",
+          "amount": 25000,
+          "purpose": "GRANTS TO BUSINESSES IN COMMUNITIES THAT HAVE BEEN ADVERSELY AFFECTED BY STRUCTURAL RACIAL DISCRIMINATION, CIVIL UNREST, LACK OF ACCESS TO CAPITAL, A LOSS OF POPULATION OR AN AGING POPULATION, OR A LACK OF REGIONAL ECONOMIC DIVERSIFICATION.",
+          "city": "CLOQUET",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "RED SUNSET LAND DEVELOPMENT LLC",
+          "amount": 25000,
+          "purpose": "GRANTS TO BUSINESSES IN COMMUNITIES THAT HAVE BEEN ADVERSELY AFFECTED BY STRUCTURAL RACIAL DISCRIMINATION, CIVIL UNREST, LACK OF ACCESS TO CAPITAL, A LOSS OF POPULATION OR AN AGING POPULATION, OR A LACK OF REGIONAL ECONOMIC DIVERSIFICATION.",
+          "city": "COOK",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "363453471",
+      "funder": "WEST CENTRAL INITIATIVE",
+      "city": "FERGUS FALLS",
+      "kind": "public",
+      "businessGrantCount": 24,
+      "confirmedCount": 24,
+      "possibleCount": 0,
+      "businessTotal": 1125787,
+      "yearsWithBusiness": [
+        2025
+      ],
+      "lastGaveYear": 2025,
+      "lastGave": {
+        "recipient": "STERLING DEVELOPMENT GROUP FOUR LLC",
+        "amount": 199900,
+        "purpose": "DEED MAIN STREET REVITALIZATION GRANT"
+      },
+      "business": [
+        {
+          "year": 2025,
+          "recipient": "STERLING DEVELOPMENT GROUP FOUR LLC",
+          "amount": 199900,
+          "purpose": "DEED MAIN STREET REVITALIZATION GRANT",
+          "city": "MOORHEAD",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "SNIRTSTOPPER LLC",
+          "amount": 197538,
+          "purpose": "DEED MAIN STREET REVITALIZATION GRANT",
+          "city": "BROWNS VALLEY",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "LAU-GILBERTSON PROPERTIES LLC",
+          "amount": 158858,
+          "purpose": "DEED MAIN STREET REVITALIZATION GRANT",
+          "city": "MOORHEAD",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "HBOO PROPERTIES LLC",
+          "amount": 91000,
+          "purpose": "DEED MAIN STREET REVITALIZATION GRANT",
+          "city": "HAWLEY",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "BRICKYARD SUPPLIES LLC",
+          "amount": 50000,
+          "purpose": "PROMISE ACT GRANT",
+          "city": "BATTLE LAKE",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "416035163",
+      "funder": "JEROME FOUNDATION INC",
+      "city": "SAINT PAUL",
+      "kind": "private",
+      "businessGrantCount": 19,
+      "confirmedCount": 19,
+      "possibleCount": 0,
+      "businessTotal": 445000,
+      "yearsWithBusiness": [
+        2025,
+        2026
+      ],
+      "lastGaveYear": 2026,
+      "lastGave": {
+        "recipient": "Birch Films LLC",
+        "amount": 30000,
+        "purpose": "Support via the NYC Film Production program."
+      },
+      "business": [
+        {
+          "year": 2026,
+          "recipient": "Birch Films LLC",
+          "amount": 30000,
+          "purpose": "Support via the NYC Film Production program.",
+          "city": "SAINT PAUL",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2026,
+          "recipient": "Ensemble New Media LLC",
+          "amount": 30000,
+          "purpose": "Support via the NYC Film Production program.",
+          "city": "SAINT PAUL",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2026,
+          "recipient": "Sally Tran LLC",
+          "amount": 30000,
+          "purpose": "Support via the NYC Film Production program.",
+          "city": "SAINT PAUL",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2026,
+          "recipient": "SKINNYBOYZ PRODUCTION LLC",
+          "amount": 30000,
+          "purpose": "Support via the NYC Film Production program.",
+          "city": "SAINT PAUL",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2026,
+          "recipient": "The Gardeners Film LLC",
+          "amount": 30000,
+          "purpose": "Support via the NYC Film Production program.",
+          "city": "SAINT PAUL",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "416029402",
+      "funder": "MINNEAPOLIS FOUNDATION",
+      "city": "MINNEAPOLIS",
+      "kind": "public",
+      "businessGrantCount": 10,
+      "confirmedCount": 10,
+      "possibleCount": 0,
+      "businessTotal": 607832,
+      "yearsWithBusiness": [
+        2024,
+        2025
+      ],
+      "lastGaveYear": 2025,
+      "lastGave": {
+        "recipient": "GUARANTY COMMERCIAL TITLE INC - ROSE DEVELOPMENT LLC",
+        "amount": 172887,
+        "purpose": "GENERAL"
+      },
+      "business": [
+        {
+          "year": 2025,
+          "recipient": "GUARANTY COMMERCIAL TITLE INC - ROSE DEVELOPMENT LLC",
+          "amount": 172887,
+          "purpose": "GENERAL",
+          "city": "MINNEAPOLIS",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "ZURI CONSTRUCTION LLC - MAYFIELD REAL ESTATE HOLDINGS LLC",
+          "amount": 109673,
+          "purpose": "GENERAL",
+          "city": "SAINT PAUL",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "PHU BIA PRODUCE LLC",
+          "amount": 40500,
+          "purpose": "GENERAL",
+          "city": "BROOKLYN CENTER",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "1200 KMA DEVELOPMENT LLC",
+          "amount": 40000,
+          "purpose": "GENERAL",
+          "city": "MINNEAPOLIS",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "2518 N 2ND STREET LLC",
+          "amount": 40000,
+          "purpose": "GENERAL",
+          "city": "MINNEAPOLIS",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "416031510",
+      "funder": "SAINT PAUL & MINNESOTA FOUNDATION",
+      "city": "ST PAUL",
+      "kind": "public",
+      "businessGrantCount": 2,
+      "confirmedCount": 2,
+      "possibleCount": 0,
+      "businessTotal": 801870,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "ARS PARTNERSHIP LLP",
+        "amount": 788810,
+        "purpose": "MULTIPLE GRANTS FOR MULTIPLE PURPOSES"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "ARS PARTNERSHIP LLP",
+          "amount": 788810,
+          "purpose": "MULTIPLE GRANTS FOR MULTIPLE PURPOSES",
+          "city": "WOODBURY",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "RHODES FOOD LLC",
+          "amount": 13060,
+          "purpose": "MULTIPLE GRANTS FOR MULTIPLE PURPOSES",
+          "city": "SAINT PAUL",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "883613546",
+      "funder": "MINNESOTA BLACK COLLECTIVE FOUNDATION",
+      "city": "MINNEAPOLIS",
+      "kind": "public",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 10000,
+      "yearsWithBusiness": [
+        2025
+      ],
+      "lastGaveYear": 2025,
+      "lastGave": {
+        "recipient": "Black Garnet Books LLC",
+        "amount": 10000,
+        "purpose": "Discretionary Grant Collective Sum"
+      },
+      "business": [
+        {
+          "year": 2025,
+          "recipient": "Black Garnet Books LLC",
+          "amount": 10000,
+          "purpose": "Discretionary Grant Collective Sum",
+          "city": "Saint Paul",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "371758406",
+      "funder": "MARGARET A CARGILL FOUNDATION",
+      "city": "EDEN PRAIRIE",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 705000,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "INNOVATIONS FOR AGING LLC",
+        "amount": 705000,
+        "purpose": "SUPPORT FOR JUNIPER PROJECT"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "INNOVATIONS FOR AGING LLC",
+          "amount": 705000,
+          "purpose": "SUPPORT FOR JUNIPER PROJECT",
+          "city": "ARDEN HILLS",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "475203749",
+      "funder": "SUNRISE FOUNDATION FOR EDUCATION AND THE ARTS",
+      "city": "MINNETONKA",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 122000,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "Klezmer by Alicia Svigals LLC",
+        "amount": 122000,
+        "purpose": "Grant to a qualified musician to accompany the live presentation of restored silent films by charitable organizations."
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "Klezmer by Alicia Svigals LLC",
+          "amount": 122000,
+          "purpose": "Grant to a qualified musician to accompany the live presentation of restored silent films by charitable organizations.",
+          "city": "New York",
+          "state": "NY",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "453996122",
+      "funder": "GHR FOUNDATION",
+      "city": "MINNEAPOLIS",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 73542,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "markempa LLC",
+        "amount": 73542,
+        "purpose": "CCC support"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "markempa LLC",
+          "amount": 73542,
+          "purpose": "CCC support",
+          "city": "Circle Pines",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "411699714",
+      "funder": "SABES FAMILY FOUNDATION",
+      "city": "MINNETONKA",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 32000,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "DAF1 LLC",
+        "amount": 32000,
+        "purpose": "CHARITABLE"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "DAF1 LLC",
+          "amount": 32000,
+          "purpose": "CHARITABLE",
+          "city": "LAS VEGAS",
+          "state": "NV",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "776070540",
+      "funder": "HERBERT & GERTRUDE LATKIN CHARITABLE FOUNDATION TR 043091",
+      "city": "SAINT PAUL",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 2500,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "PEERBUDDIES LLC",
+        "amount": 2500,
+        "purpose": "GENERAL OPERATING"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "PEERBUDDIES LLC",
+          "amount": 2500,
+          "purpose": "GENERAL OPERATING",
+          "city": "SANTA BARBARA",
+          "state": "CA",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "656254236",
+      "funder": "DONALD W & MARGARET M ANDERSON FOUNDATION",
+      "city": "MAPLE PLAIN",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 675,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "KLN ESTATE CONSULTING LLC",
+        "amount": 675,
+        "purpose": "TO SUPPORT THE ORGANIZATION'S MISSION"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "KLN ESTATE CONSULTING LLC",
+          "amount": 675,
+          "purpose": "TO SUPPORT THE ORGANIZATION'S MISSION",
+          "city": "MINNETONKA",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "TN",
+      "ein": "800587086",
+      "funder": "GARY SINISE FOUNDATION",
+      "city": "FRANKLIN",
+      "kind": "public",
+      "businessGrantCount": 42,
+      "confirmedCount": 42,
+      "possibleCount": 0,
+      "businessTotal": 4474261,
+      "yearsWithBusiness": [
+        2025,
+        2026
+      ],
+      "lastGaveYear": 2026,
+      "lastGave": {
+        "recipient": "TRAINING TO PERFORM UNDER PRESSURE LLC",
+        "amount": 662320,
+        "purpose": "TRAINING SUPPORT - FIRST RESPONDERS"
+      },
+      "business": [
+        {
+          "year": 2026,
+          "recipient": "TRAINING TO PERFORM UNDER PRESSURE LLC",
+          "amount": 662320,
+          "purpose": "TRAINING SUPPORT - FIRST RESPONDERS",
+          "city": "CAPE CORAL",
+          "state": "FL",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2026,
+          "recipient": "MES SERVICE COMPANY LLC",
+          "amount": 149861,
+          "purpose": "EQUIPMENT GRANT - FIRE DEPARTMENT",
+          "city": "MINNESAPOLIS",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2026,
+          "recipient": "WATERDOGS SCUBA & SAFETY LLC",
+          "amount": 121688,
+          "purpose": "EQUIPMENT GRANT - FIRE DEPARTMENT",
+          "city": "CLARKSVILLE",
+          "state": "TN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2026,
+          "recipient": "TAYLORD SYSTEMS LLC",
+          "amount": 63850,
+          "purpose": "EQUIPMENT GRANT - FIRE DEPARTMENT",
+          "city": "SPOKANE VALLEY",
+          "state": "WA",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2026,
+          "recipient": "MACQUEEN EQUIPMENT LLC",
+          "amount": 61304,
+          "purpose": "FIRST RESPONDER EQUIPMENT GRANT",
+          "city": "ST PAUL",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "TN",
+      "ein": "621471789",
+      "funder": "THE COMMUNITY FDN OF MIDDLE TN INC",
+      "city": "NASHVILLE",
+      "kind": "public",
+      "businessGrantCount": 9,
+      "confirmedCount": 9,
+      "possibleCount": 0,
+      "businessTotal": 46931,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "SMALL BLESSING CHILD CARE LLC",
+        "amount": 6931,
+        "purpose": "FOR EQUIPMENT AND PROGRAM ENHANCEMENTS TO ASSIST THE CHILDCARE AGENCY IN ACHIEVING THEIR FULLY LICENSED STATUS"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "SMALL BLESSING CHILD CARE LLC",
+          "amount": 6931,
+          "purpose": "FOR EQUIPMENT AND PROGRAM ENHANCEMENTS TO ASSIST THE CHILDCARE AGENCY IN ACHIEVING THEIR FULLY LICENSED STATUS",
+          "city": "",
+          "state": "",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "GREENBRIER KIDS CONNECTION LLC",
+          "amount": 5000,
+          "purpose": "FOR PROGRAM ENHANCEMENTS AND EQUIPMENT TO INCREASE CAPACITY, STRENGTHEN QUALITY AND PROMOTE COMPLIANCE WITH LICENSING STANDARDS",
+          "city": "GREENBRIER",
+          "state": "TN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "TRAY CONSTRUCTION LLC",
+          "amount": 5000,
+          "purpose": "A. O. SMITH CORPORATION EMPLOYEE CARE FUND :: SHUMAKER, ANDREW",
+          "city": "BRISTOL",
+          "state": "VA",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "TRAY CONSTRUCTION LLC",
+          "amount": 5000,
+          "purpose": "A. O. SMITH CORPORATION EMPLOYEE CARE FUND :: SHUMAKER, ANDREW",
+          "city": "BRISTOL",
+          "state": "VA",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "LIL PUNKIN LLC",
+          "amount": 5000,
+          "purpose": "FOR PROGRAM ENHANCEMENTS AND EQUIPMENT TO INCREASE CAPACITY, STRENGTHEN QUALITY AND PROMOTE COMPLIANCE WITH LICENSING STANDARDS",
+          "city": "",
+          "state": "",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "TN",
+      "ein": "136155080",
+      "funder": "INTERNATIONAL PAPER COMPANY FOUNDATION",
+      "city": "MEMPHIS",
+      "kind": "private",
+      "businessGrantCount": 3,
+      "confirmedCount": 3,
+      "possibleCount": 0,
+      "businessTotal": 139982,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "BONTERRA LLC",
+        "amount": 128896,
+        "purpose": "INVOICE FOR: 2024-2025 CYBERGRANTS SOFTWARE"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "BONTERRA LLC",
+          "amount": 128896,
+          "purpose": "INVOICE FOR: 2024-2025 CYBERGRANTS SOFTWARE",
+          "city": "AUSTIN",
+          "state": "TX",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "BONTERRA LLC",
+          "amount": 9286,
+          "purpose": "INVOICE FOR: CONTRACT FOR ACH PROJECT",
+          "city": "AUSTIN",
+          "state": "TX",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "SNACK PAK 4 KIDS OF TEXAS LLC",
+          "amount": 1800,
+          "purpose": "EVERY SCHOOL - EVERY STUDENT IN NEED - SNACK PAK 4 KIDS",
+          "city": "AMARILLO",
+          "state": "TX",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "TN",
+      "ein": "581723645",
+      "funder": "COMMUNITY FOUNDATION OF GREATER MEMPHIS INC",
+      "city": "MEMPHIS",
+      "kind": "public",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 25000,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "ISSUE MEDIA GROUP LLC",
+        "amount": 25000,
+        "purpose": "GENERAL OPERATIONAL SUPPORT"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "ISSUE MEDIA GROUP LLC",
+          "amount": 25000,
+          "purpose": "GENERAL OPERATIONAL SUPPORT",
+          "city": "SAGINAW",
+          "state": "MI",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "TN",
+      "ein": "352006656",
+      "funder": "THE JUDITH E AND JOSEPH C COOK JR FOUNDATION INC",
+      "city": "NASHVILLE",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 15000,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "LEGAL VOCATION FELLOWSHIP LLC",
+        "amount": 15000,
+        "purpose": "UNRESTRICTED FUNDS"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "LEGAL VOCATION FELLOWSHIP LLC",
+          "amount": 15000,
+          "purpose": "UNRESTRICTED FUNDS",
+          "city": "ST LOUIS",
+          "state": "MO",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "TN",
+      "ein": "813762345",
+      "funder": "G HARBAUGH FOUNDATION",
+      "city": "THOMPSONS STN",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 3600,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "RIVER KIDS LLC",
+        "amount": 3600,
+        "purpose": "TO SUPPORT PROGRAM"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "RIVER KIDS LLC",
+          "amount": 3600,
+          "purpose": "TO SUPPORT PROGRAM",
+          "city": "CINCINNATI",
+          "state": "OH",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "TN",
+      "ein": "621518285",
+      "funder": "MELKUS FAMILY FOUNDATION",
+      "city": "NASHVILLE",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 1340,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "FROM PASSTROUGH BRIDGE WORKFORCE AND AFFORDABLE FUND II-R LP",
+        "amount": 1340,
+        "purpose": "TO FURTHER ONE OR MORE OF THE EXEMPT PURPOSES OF THE CHARITY"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "FROM PASSTROUGH BRIDGE WORKFORCE AND AFFORDABLE FUND II-R LP",
+          "amount": 1340,
+          "purpose": "TO FURTHER ONE OR MORE OF THE EXEMPT PURPOSES OF THE CHARITY",
+          "city": "SANDY",
+          "state": "UT",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "TN",
+      "ein": "134249812",
+      "funder": "REGAL FOUNDATION",
+      "city": "KNOXVILLE",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 240,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "ANNUAL REGISTRATION MANAGEMENT SERVICES LLC",
+        "amount": 240,
+        "purpose": "OPERATING"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "ANNUAL REGISTRATION MANAGEMENT SERVICES LLC",
+          "amount": 240,
+          "purpose": "OPERATING",
+          "city": "DULUTH",
+          "state": "GA",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "TN",
+      "ein": "836462178",
+      "funder": "MARIA & BERNARD A PARGH FAMILY FOUNDATION TR",
+      "city": "NASHVILLE",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 2,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "PASSTHROUGH DONATIONS FROM K-1 ENTERPRISE PRODUCTS PARTNERS LP",
+        "amount": 2,
+        "purpose": "TO FULFILL THE EXEMPT PURPOSES OF THE FOUNDATION"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "PASSTHROUGH DONATIONS FROM K-1 ENTERPRISE PRODUCTS PARTNERS LP",
+          "amount": 2,
+          "purpose": "TO FULFILL THE EXEMPT PURPOSES OF THE FOUNDATION",
+          "city": "HOUSTON",
+          "state": "TX",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "SC",
+      "ein": "576019318",
+      "funder": "COMMUNITY FOUNDATION OF GREENVILLE INC",
+      "city": "GREENVILLE",
+      "kind": "public",
+      "businessGrantCount": 9,
+      "confirmedCount": 9,
+      "possibleCount": 0,
+      "businessTotal": 120214,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "BOWSTERN LLC",
+        "amount": 26450,
+        "purpose": ""
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "BOWSTERN LLC",
+          "amount": 26450,
+          "purpose": "",
+          "city": "",
+          "state": "",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "TEALHAUS STRATEGIES LLC",
+          "amount": 18373,
+          "purpose": "",
+          "city": "",
+          "state": "",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "GREENVILLE DRIVE LLC",
+          "amount": 16814,
+          "purpose": "",
+          "city": "",
+          "state": "",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "JUD HUB LLC",
+          "amount": 12730,
+          "purpose": "",
+          "city": "",
+          "state": "",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "COMMUNITITY JOURNALS LLC",
+          "amount": 11398,
+          "purpose": "",
+          "city": "",
+          "state": "",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "SC",
+      "ein": "570351398",
+      "funder": "SPARTANBURG COUNTY FOUNDATION",
+      "city": "SPARTANBURG",
+      "kind": "public",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 1679029,
+      "yearsWithBusiness": [
+        2025
+      ],
+      "lastGaveYear": 2025,
+      "lastGave": {
+        "recipient": "Maycomb Outcomes LLC",
+        "amount": 1679029,
+        "purpose": "General Support"
+      },
+      "business": [
+        {
+          "year": 2025,
+          "recipient": "Maycomb Outcomes LLC",
+          "amount": 1679029,
+          "purpose": "General Support",
+          "city": "Brooklyn",
+          "state": "NY",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "SC",
+      "ein": "810690859",
+      "funder": "JOHNSON COMMUNITY ASSISTANCE FOUNDATION",
+      "city": "LATTA",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 500,
+      "yearsWithBusiness": [
+        2025
+      ],
+      "lastGaveYear": 2025,
+      "lastGave": {
+        "recipient": "TO RUN FOR CHRIST LLC",
+        "amount": 500,
+        "purpose": "ASSISTANCE GIVEN"
+      },
+      "business": [
+        {
+          "year": 2025,
+          "recipient": "TO RUN FOR CHRIST LLC",
+          "amount": 500,
+          "purpose": "ASSISTANCE GIVEN",
+          "city": "LATTA",
+          "state": "SC",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "SC",
+      "ein": "576153679",
+      "funder": "PHIFER-JOHNSON FOUNDATION",
+      "city": "SPARTANBURG",
+      "kind": "private",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 1,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "FROM K-1 ZCA HEDGED CREDIT STRATEGY LP",
+        "amount": 1,
+        "purpose": "GENERAL SUPPORT"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "FROM K-1 ZCA HEDGED CREDIT STRATEGY LP",
+          "amount": 1,
+          "purpose": "GENERAL SUPPORT",
+          "city": "AKRON",
+          "state": "OH",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    }
+  ]
+}

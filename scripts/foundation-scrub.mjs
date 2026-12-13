@@ -27,7 +27,16 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { createInterface } from "node:readline";
 import { join } from "node:path";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -58,6 +67,15 @@ const PER_BATCH = Number(args.get("per-batch") ?? 40);
 const ONLY_BATCH = args.get("batch") ?? "";
 const CLEAN = args.get("clean") === "true";
 const DRY = args.get("dry") === "true";
+// History mode answers a different question: who did this grantmaker pay, and
+// was the recipient a business. It reads up to three tax years of filings.
+const HISTORY = args.get("history") === "true";
+const TAX_SINCE = Number(args.get("tax-since") ?? 2023);
+const INDEX_YEARS = (args.get("index-years") ?? "2024,2025,2026")
+  .split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
+const DOWNLOADS = Number(args.get("downloads") ?? 0);
 
 // A grant purpose that a business can use. Kept wide on purpose: this is a
 // screen that decides what to read, not a verdict.
@@ -270,7 +288,15 @@ function grantsFromPrivate(xml) {
     const amount = Number(textOf(block, "Amt") || 0);
     const purpose = textOf(block, "GrantOrContributionPurposeTxt");
     if (!recipient || !amount) continue;
-    grants.push({ recipient, amount, purpose });
+    grants.push({
+      recipient,
+      amount,
+      purpose,
+      status: textOf(block, "RecipientFoundationStatusCd"),
+      recipientEin: textOf(block, "RecipientEIN"),
+      city: textOf(block, "CityNm"),
+      state: textOf(block, "StateAbbreviationCd"),
+    });
   }
   return { total, grants, itemized: true };
 }
@@ -291,7 +317,15 @@ function grantsFromPublic(xml) {
     if (amount) total += amount;
     if (!recipient || !amount) continue;
     if (/see attached|various|multiple/iu.test(recipient)) continue;
-    grants.push({ recipient, amount, purpose });
+    grants.push({
+      recipient,
+      amount,
+      purpose,
+      status: textOf(block, "RecipientFoundationStatusTxt"),
+      recipientEin: textOf(block, "RecipientEIN"),
+      city: textOf(block, "CityNm"),
+      state: textOf(block, "StateAbbreviationCd"),
+    });
   }
   const individualGroups =
     xml.match(/<GrantsOtherAsstToIndivInUSGrp>[\s\S]*?<\/GrantsOtherAsstToIndivInUSGrp>/gu) ?? [];
@@ -454,6 +488,7 @@ async function judgePage(funder, page) {
     "Return one JSON object only, no markdown. Use only the page text. If a fact is not there, use null. Never guess.",
     'Shape: {"open":"open|closed|unknown","who":"for_profit|nonprofit|both|individual|unknown","awardMin":number|null,"awardMax":number|null,"deadline":"YYYY-MM-DD"|null,"rolling":true|false,"program":"short name"|null,"applyUrl":"https://..."|null,"summary":"one plain sentence for a founder","quote":"one sentence copied from the page","reason":"one short sentence"}',
     "open means the page says applications are accepted now, or gives a future deadline. A page with no date and no application form is unknown.",
+    `Today is ${new Date().toISOString().slice(0, 10)}. A deadline before today is closed, even when the page says applications are accepted.`,
     "who means who may apply. for_profit means a business, company or LLC may apply.",
     "The quote must appear word for word in the page text, at most 25 words.",
   ].join("\n");
@@ -494,13 +529,21 @@ async function judgePage(funder, page) {
   const applyOnPage =
     /^https?:\/\//u.test(applyUrl) &&
     (page.text.includes(applyUrl) || hostOf(applyUrl) === hostOf(page.url));
+  // A deadline that has passed is closed, whatever the page still says. The
+  // model reads the text; this check reads the calendar.
+  const today = new Date().toISOString().slice(0, 10);
+  verdict.expired = verdict.deadline !== null && verdict.deadline < today;
   verdict.ready =
     verdict.open === "open" &&
+    !verdict.expired &&
     (verdict.who === "for_profit" || verdict.who === "both") &&
     verdict.quoteVerified &&
     verdict.awardMax !== null &&
     (verdict.deadline !== null || verdict.rolling === true) &&
     applyOnPage;
+  if (verdict.expired && verdict.ready === false) {
+    verdict.reason = `${verdict.reason} The stated deadline has passed.`.trim();
+  }
   return verdict;
 }
 
@@ -551,9 +594,487 @@ function candidateRow(row) {
   };
 }
 
+async function runPageChecks(rows) {
+  for (const [index, row] of rows.entries()) {
+    if (index > 0) await new Promise((resolve) => setTimeout(resolve, 1_100));
+    log(`Checking ${row.name} ...`);
+    try {
+      const page = await ownPage(row);
+      if (!page) {
+        row.openCheck = { open: "unknown", reason: "No funder page could be read.", ready: false };
+      } else {
+        row.openCheck = await judgePage(row, page);
+      }
+      row.status = row.openCheck.ready ? "ready_for_owner" : "not_confirmed";
+    } catch (error) {
+      row.openCheck = { open: "unknown", reason: error.message, ready: false };
+      row.status = "not_confirmed";
+    }
+    log(
+      `  ${row.name}: ${row.openCheck.open ?? "?"} / ${row.openCheck.who ?? "?"}` +
+        `${row.openCheck.expired ? " / deadline passed" : ""} — ${row.openCheck.reason}`,
+    );
+  }
+}
+
+// --- History mode ---------------------------------------------------------
+// Who did the grantmaker pay, and to whom? A private foundation reports each
+// recipient with a foundation status code; a public charity reports the
+// recipient's EIN. A charity code, or a name the IRS exempt list knows, means
+// the money did not go to a business, and that grant is dropped.
+
+/**
+ * The legal forms a charity cannot take. A 501(c)(3) can be an Inc or a Corp,
+ * so those names prove nothing; an LLC, an LLP or a professional corporation
+ * exists to make money for its owners. Those endings are the strict test.
+ */
+const BUSINESS_NAME = /\b(llc|l\.l\.c\.?|llp|l\.l\.p\.?|pllc|p\.c\.?|lp|dba|d\/b\/a)\s*$/iu;
+
+// A recipient name that says charity, government or a community body. The
+// 990 data usually marks these; when it does not, the name still does.
+const NONPROFIT_NAME =
+  /foundation|associat|society|church|ministr|congregation|parish|diocese|school|college|universit|academy|hospital|clinic|health|museum|council|chamber|cooperative|co-op|district|authority|institute|charit|nonprofit|non-profit|rescue|library|senior|youth|community|club|league|scout|shelter|mission|symphony|theatre|theater|historical|center|village|inc\b.*\binc\b/iu;
+const GOVERNMENT_NAME =
+  /^(city|county|town|township|village|borough|state|commonwealth) of\b|school district|fire district|housing authority|department of|board of\b/iu;
+
+const NAME_STOP = new Set([
+  "the",
+  "and",
+  "of",
+  "for",
+  "inc",
+  "llc",
+  "corp",
+  "company",
+  "fund",
+  "trust",
+  "foundation",
+  "charitable",
+  "endowment",
+  "association",
+  "society",
+]);
+
+function nameKey(value) {
+  const words = String(value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, " ")
+    .split(" ")
+    .filter((word) => word.length > 2 && !NAME_STOP.has(word));
+  return words.slice(0, 2).join(" ");
+}
+
+/** Read the first `limit` fields of one CSV line. */
+function csvFields(line, limit) {
+  const out = [];
+  let field = "";
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (quoted) {
+      if (char === '"' && line[index + 1] === '"') {
+        field += '"';
+        index += 1;
+      } else if (char === '"') quoted = false;
+      else field += char;
+      continue;
+    }
+    if (char === '"') quoted = true;
+    else if (char === ",") {
+      out.push(field);
+      if (out.length >= limit) return out;
+      field = "";
+    } else field += char;
+  }
+  out.push(field);
+  return out;
+}
+
+/**
+ * The IRS list of exempt organisations, as an EIN set and a two-word name key
+ * set. A recipient that matches either one is a known charity, so its grant is
+ * not a business grant. A near match on the first two name words counts as a
+ * match on purpose: a false charity match only drops a row, a false business
+ * match would publish one.
+ */
+async function exemptIndex(names, eins) {
+  const wantedKeys = new Set(names.map(nameKey).filter(Boolean));
+  const wantedEins = new Set(
+    eins.map((ein) => String(ein ?? "").replace(/\D/gu, "").padStart(9, "0")).filter(Boolean),
+  );
+  const foundEins = new Set();
+  const foundKeys = new Set();
+  let rows = 0;
+  for (const name of ["eo1", "eo2", "eo3", "eo4"]) {
+    const path = join(CACHE, `${name}.csv`);
+    await download(`${IRS_SOI}/${name}.csv`, path, 60);
+    const reader = createInterface({ input: createReadStream(path), crlfDelay: Infinity });
+    for await (const line of reader) {
+      if (!line || line.startsWith("EIN,")) continue;
+      const fields = csvFields(line, 28);
+      const ein = (fields[0] ?? "").replace(/\D/gu, "").padStart(9, "0");
+      if (ein.length === 9 && wantedEins.has(ein)) foundEins.add(ein);
+      if (!wantedKeys.size) continue;
+      // A name and the sort name can differ: "LEGION-AIRES DRUM AND BUGLE" is
+      // filed as "COLTS DRUM & BUGLE". Either one counts as a charity match.
+      for (const value of [fields[1], fields[27]]) {
+        const key = nameKey(value);
+        if (key && wantedKeys.has(key)) foundKeys.add(key);
+      }
+      rows += 1;
+    }
+  }
+  return { foundEins, foundKeys, rows };
+}
+
+/** Read several members of one zip in a single call. Keyed by filer EIN. */
+function unzipMany(zipPath, objectIds) {
+  const result = spawnSync(
+    "unzip",
+    ["-p", zipPath, ...objectIds.map((id) => `${id}_public.xml`)],
+    { maxBuffer: 512 * 1024 * 1024, encoding: "utf8" },
+  );
+  const out = new Map();
+  if (result.status !== 0 || !result.stdout) return out;
+  // The declaration spelling differs between filings, so split on any of it.
+  for (const chunk of result.stdout.split(/<\?xml[^>]*\?>/u)) {
+    if (!chunk.includes("<Return")) continue;
+    const ein = /<Filer>[\s\S]{0,600}?<EIN>(\d{9})<\/EIN>/u.exec(chunk);
+    if (ein) out.set(ein[1], chunk);
+  }
+  return out;
+}
+
+function isCharityRecipient(grant, evidence) {
+  const status = String(grant.status ?? "")
+    .trim()
+    .toUpperCase();
+  if (["PC", "PF", "POF", "SO"].includes(status)) return true;
+  const ein = String(grant.recipientEin ?? "")
+    .replace(/\D/gu, "")
+    .padStart(9, "0");
+  if (ein.length === 9 && evidence.foundEins.has(ein)) return true;
+  const key = nameKey(grant.recipient);
+  if (key && evidence.foundKeys.has(key)) return true;
+  return false;
+}
+
+async function runHistory() {
+  const targets = await bmfTargets();
+  const funders = new Map(targets.map((target) => [target.ein, target]));
+  log(
+    `${targets.length} ${STATE} ${KIND} grantmakers at or above $${MIN_ASSETS.toLocaleString()} in the Business Master File.`,
+  );
+
+  // The index is 60-93 MB. Read it line by line: a whole-file parse runs the
+  // process out of memory.
+  const perFunder = new Map();
+  for (const indexYear of INDEX_YEARS) {
+    const path = join(CACHE, `index_${indexYear}.csv`);
+    await download(`${IRS_XML}/${indexYear}/index_${indexYear}.csv`, path, 30);
+    const reader = createInterface({ input: createReadStream(path), crlfDelay: Infinity });
+    let header = true;
+    for await (const line of reader) {
+      if (header) {
+        header = false;
+        continue;
+      }
+      if (!line) continue;
+      const fields = csvFields(line, 10);
+      if (fields.length < 10) continue;
+      const [, , ein, taxPeriod, , , type, , objectId, batch] = fields;
+      if ((type !== "990PF" && type !== "990") || !funders.has(ein)) continue;
+      if (Number(String(taxPeriod).slice(0, 4)) < TAX_SINCE) continue;
+      const filing = { ein, taxPeriod, type, objectId, batch, indexYear };
+      // One filing per tax year per funder, newest first.
+      if (!perFunder.has(ein)) perFunder.set(ein, new Map());
+      const years = perFunder.get(ein);
+      const year = String(taxPeriod).slice(0, 4);
+      const current = years.get(year);
+      if (!current || current.taxPeriod < filing.taxPeriod) years.set(year, filing);
+    }
+  }
+  const byBatch = new Map();
+  let wanted = 0;
+  for (const years of perFunder.values()) {
+    const list = [...years.values()]
+      .sort((a, b) => String(b.taxPeriod).localeCompare(String(a.taxPeriod)))
+      .slice(0, 3);
+    for (const filing of list) {
+      if (!byBatch.has(filing.batch)) byBatch.set(filing.batch, []);
+      byBatch.get(filing.batch).push(filing);
+      wanted += 1;
+    }
+  }
+  const cached = new Set(
+    readdirSync(CACHE)
+      .filter((name) => name.endsWith(".zip"))
+      .map((name) => name.replace(/\.zip$/u, "")),
+  );
+  const missing = [...byBatch.keys()]
+    .filter((batch) => !cached.has(batch))
+    .sort((a, b) => (byBatch.get(b)?.length ?? 0) - (byBatch.get(a)?.length ?? 0));
+  log(
+    `${wanted} filings in tax year ${TAX_SINCE} and later across ${byBatch.size} bundles; ${byBatch.size - missing.length} on disk.
+` +
+      `  Missing bundles by size: ${missing
+        .slice(0, 6)
+        .map((batch) => `${batch} (${byBatch.get(batch)?.length})`)
+        .join(", ")}`,
+  );
+
+  let downloaded = 0;
+  for (const batch of missing) {
+    if (downloaded >= DOWNLOADS) break;
+    const year = batch.slice(0, 4);
+    const path = join(CACHE, `${batch}.zip`);
+    try {
+      log(`  Downloading ${batch} ...`);
+      try {
+        await download(`${IRS_XML}/${year}/${batch}.zip`, path, 3650);
+      } catch {
+        // Some 2024 index rows name the bundle in lower case.
+        await download(`${IRS_XML}/${year}/${batch.toUpperCase()}.zip`, path, 3650);
+      }
+      downloaded += 1;
+    } catch (error) {
+      log(`  ${batch}: ${error.message}`);
+    }
+  }
+
+  const grants = [];
+  const readYears = new Map();
+  let unreadFilings = 0;
+  for (const [batch, list] of byBatch) {
+    const zipPath = join(CACHE, `${batch}.zip`);
+    if (!existsSync(zipPath)) {
+      unreadFilings += list.length;
+      continue;
+    }
+    const present = zipEntries(zipPath);
+    const ids = [...new Set(list.filter((item) => present.has(item.objectId)).map((item) => item.objectId))];
+    unreadFilings += list.length - ids.length;
+    for (let index = 0; index < ids.length; index += 16) {
+      const found = unzipMany(zipPath, ids.slice(index, index + 16));
+      for (const [ein, xml] of found) {
+        const funder = funders.get(ein);
+        if (!funder) continue;
+        const taxPeriod = textOf(xml, "TaxPeriodEndDt");
+        const year = Number(String(taxPeriod).slice(0, 4)) || 0;
+        if (!year || year < TAX_SINCE) continue;
+        if (!readYears.has(ein)) readYears.set(ein, new Set());
+        readYears.get(ein).add(year);
+        const parsed = xml.includes("<GrantOrContributionPdDurYrGrp>")
+          ? grantsFromPrivate(xml)
+          : grantsFromPublic(xml);
+        for (const grant of parsed.grants) {
+          grants.push({ ...grant, funderEin: ein, year, taxPeriod });
+        }
+      }
+    }
+    log(`  ${batch}: ${ids.length} filings opened.`);
+  }
+
+  const evidence = await exemptIndex(
+    grants.map((grant) => grant.recipient),
+    grants.map((grant) => grant.recipientEin),
+  );
+  log(
+    `Read ${grants.length} grant rows from ${readYears.size} funders; the IRS exempt list has ${evidence.rows.toLocaleString()} organisations.`,
+  );
+
+  const history = new Map();
+  for (const grant of grants) {
+    const funder = funders.get(grant.funderEin);
+    if (!funder) continue;
+    if (!history.has(grant.funderEin)) {
+      history.set(grant.funderEin, {
+        ...funder,
+        years: new Set(),
+        business: [],
+        grantsSeen: 0,
+      });
+    }
+    const entry = history.get(grant.funderEin);
+    entry.years.add(grant.year);
+    entry.grantsSeen += 1;
+    if (isCharityRecipient(grant, evidence)) continue;
+    const purpose = String(grant.purpose ?? "");
+    const recipient = String(grant.recipient ?? "").trim();
+    if (NONPROFIT_NAME.test(recipient) || GOVERNMENT_NAME.test(recipient)) continue;
+    // The recipient must be a company form a charity cannot take. This drops
+    // charities, schools, governments and individuals in one step.
+    if (!BUSINESS_NAME.test(recipient)) continue;
+    // Two levels of proof. A Schedule I payee reports its EIN, so an EIN the
+    // IRS exempt list does not hold is strong evidence of a business. A
+    // private foundation reports only a status code and a name, so its row is
+    // possible, not proven.
+    const recipientEin = String(grant.recipientEin ?? "")
+      .replace(/\D/gu, "")
+      .padStart(9, "0");
+    const strong = recipientEin.length === 9 && !evidence.foundEins.has(recipientEin);
+    entry.business.push({
+      year: grant.year,
+      recipient,
+      amount: grant.amount,
+      purpose,
+      city: grant.city,
+      state: grant.state,
+      proof: strong ? "ein_not_exempt" : "status_and_name",
+      basis: strong
+        ? "a company form, and an EIN the IRS exempt list does not hold"
+        : "a company form a charity cannot take",
+    });
+  }
+
+  const funderRows = [...history.values()].map((entry) => {
+    const yearsWithBusiness = [...new Set(entry.business.map((grant) => grant.year))].sort();
+    const total = entry.business.reduce((sum, grant) => sum + grant.amount, 0);
+    const last = [...entry.business].sort((a, b) => b.year - a.year || b.amount - a.amount)[0];
+    return {
+      ein: entry.ein,
+      name: entry.name,
+      city: entry.city,
+      kind: entry.kind,
+      assets: entry.assets,
+      ntee: entry.ntee,
+      yearsRead: [...entry.years].sort(),
+      grantsSeen: entry.grantsSeen,
+      businessGrantCount: entry.business.length,
+      confirmedCount: entry.business.filter((grant) => grant.proof === "ein_not_exempt").length,
+      possibleCount: entry.business.filter((grant) => grant.proof !== "ein_not_exempt").length,
+      businessTotal: total,
+      yearsWithBusiness,
+      lastGaveYear: last?.year ?? null,
+      lastGave: last
+        ? { recipient: last.recipient, amount: last.amount, purpose: last.purpose }
+        : null,
+      business: entry.business.sort((a, b) => b.year - a.year || b.amount - a.amount).slice(0, 12),
+      checkedOn: new Date().toISOString().slice(0, 10),
+    };
+  });
+
+  funderRows.sort(
+    (a, b) =>
+      b.confirmedCount - a.confirmedCount ||
+      (b.lastGaveYear ?? 0) - (a.lastGaveYear ?? 0) ||
+      b.businessTotal - a.businessTotal,
+  );
+
+  writeFileSync(
+    join(STAGING, `history-${STATE.toLowerCase()}.json`),
+    `${JSON.stringify(
+      {
+        generatedAt: new Date().toISOString(),
+        state: STATE,
+        taxSince: TAX_SINCE,
+        indexYears: INDEX_YEARS,
+        fundersTargeted: targets.length,
+        fundersRead: history.size,
+        grantsRead: grants.length,
+        unreadFilings,
+        rows: funderRows,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+
+  // The committed summary holds only the funders that paid a business, and
+  // only the facts the filing states. The owner still decides what goes live.
+  const summaryPath = join(ROOT, "src/data/foundation-business-history.json");
+  const existing = existsSync(summaryPath) ? JSON.parse(readFileSync(summaryPath, "utf8")) : { rows: [] };
+  const kept = (existing.rows ?? []).filter((row) => row.state !== STATE);
+  const fresh = funderRows
+    .filter((row) => row.businessGrantCount > 0)
+    .map((row) => ({
+      state: STATE,
+      ein: row.ein,
+      funder: row.name,
+      city: row.city,
+      kind: row.kind,
+      businessGrantCount: row.businessGrantCount,
+      confirmedCount: row.confirmedCount,
+      possibleCount: row.possibleCount,
+      businessTotal: row.businessTotal,
+      yearsWithBusiness: row.yearsWithBusiness,
+      lastGaveYear: row.lastGaveYear,
+      lastGave: row.lastGave,
+      business: row.business.slice(0, 5),
+    }));
+  writeFileSync(
+    summaryPath,
+    `${JSON.stringify(
+      {
+        updatedAt: new Date().toISOString().slice(0, 10),
+        window: `tax years ${TAX_SINCE} and later`,
+        rows: [...kept, ...fresh],
+      },
+      null,
+      2,
+    )}\n`,
+  );
+
+  for (const row of funderRows.filter((item) => item.businessGrantCount > 0).slice(0, 40)) {
+    log(
+      [
+        String(row.lastGaveYear).padEnd(5),
+        `${row.confirmedCount} proof / ${row.possibleCount} possible`.padEnd(24),
+        `$${row.businessTotal.toLocaleString()}`.padEnd(12),
+        row.name.slice(0, 42),
+      ].join(" | "),
+    );
+  }
+
+  const paidBusiness = funderRows.filter((row) => row.businessGrantCount > 0);
+  const toCheck = paidBusiness.slice(0, CHECK);
+  for (const row of toCheck) row.status = "needs_open_check";
+  log(`\n${paidBusiness.length} funders paid a business; checking ${toCheck.length} pages.`);
+  await runPageChecks(toCheck);
+  // Write the report again so each page verdict stays with its funder.
+  writeFileSync(
+    join(STAGING, `history-${STATE.toLowerCase()}.json`),
+    `${JSON.stringify(
+      {
+        generatedAt: new Date().toISOString(),
+        state: STATE,
+        taxSince: TAX_SINCE,
+        indexYears: INDEX_YEARS,
+        fundersTargeted: targets.length,
+        fundersRead: history.size,
+        grantsRead: grants.length,
+        unreadFilings,
+        rows: funderRows,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+
+  const ready = toCheck.filter((row) => row.status === "ready_for_owner");
+  const candidatePath = CANDS;
+  const current = existsSync(candidatePath)
+    ? JSON.parse(readFileSync(candidatePath, "utf8"))
+    : { rows: [] };
+  const remaining = (current.rows ?? []).filter((row) => row.state !== STATE);
+  writeFileSync(
+    candidatePath,
+    `${JSON.stringify(
+      { updatedAt: new Date().toISOString().slice(0, 10), rows: [...remaining, ...ready.map(candidateRow)] },
+      null,
+      2,
+    )}\n`,
+  );
+  log(`\n${ready.length} ready for owner review. Review file: ${candidatePath}`);
+  for (const row of ready) {
+    log(`  READY: ${row.name} — ${row.openCheck.program ?? "program"} — ${row.openCheck.reason}`);
+  }
+}
+
 async function main() {
   ensureDir(CACHE);
   ensureDir(STAGING);
+  if (HISTORY) return runHistory();
   const targets = await bmfTargets();
   const { year, path } = await indexYear();
   const eins = new Set(targets.map((target) => target.ein));
@@ -687,22 +1208,7 @@ async function main() {
     .filter((row) => row.status === "needs_open_check")
     .sort((a, b) => b.businessGrantCount - a.businessGrantCount || b.assets - a.assets)
     .slice(0, CHECK);
-  for (const [index, row] of toCheck.entries()) {
-    if (index > 0) await new Promise((resolve) => setTimeout(resolve, 1_100));
-    log(`Checking ${row.name} ...`);
-    try {
-      const page = await ownPage(row);
-      if (!page) {
-        row.openCheck = { open: "unknown", reason: "No funder page could be read.", ready: false };
-      } else {
-        row.openCheck = await judgePage(row, page);
-      }
-      row.status = row.openCheck.ready ? "ready_for_owner" : "not_confirmed";
-    } catch (error) {
-      row.openCheck = { open: "unknown", reason: error.message, ready: false };
-      row.status = "not_confirmed";
-    }
-  }
+  await runPageChecks(toCheck);
 
   rows.sort((a, b) => b.businessGrantCount - a.businessGrantCount || b.assets - a.assets);
   writeFileSync(
