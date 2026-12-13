@@ -202,7 +202,10 @@ export function curatedPreviewRows(
         funder_name: grant.funderName,
         funder: grant.funderName,
         amount_max: amount,
-        close_date: close,
+        // A directory entry between cycles has no application deadline today.
+        // Its stored date is the next program year, so the row keeps the date
+        // in its text and does not present it as an open deadline.
+        close_date: grant.directoryOnly === true ? null : close,
         is_rolling: grant.isRolling ?? false,
         states,
         summary_text: grant.summaryText ?? "",

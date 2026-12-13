@@ -31,6 +31,7 @@ async function walkSetup() {
 beforeEach(() => {
   // Each test starts with no saved setup or sitting.
   window.sessionStorage.clear();
+  window.history.pushState({}, "", "/discover-profile");
   vi.mocked(trackEvent).mockClear();
 });
 
@@ -62,6 +63,23 @@ describe("Smart Match quiz for a signed-out visitor", () => {
     fireEvent.click(tradeContinue);
 
     expect(await screen.findByRole("button", { name: "Yes" })).toBeTruthy();
+  });
+
+  it("starts with the trade from the home page and skips its setup step", async () => {
+    window.history.pushState({}, "", "/discover-profile?trade=bakery");
+    render(<SmartMatchQuiz />);
+
+    expect(await screen.findByText(/Industry matched: Bakery or cafe/)).toBeTruthy();
+    // Only the state is left to choose, so no empty setup screen appears.
+    expect(screen.getByLabelText("Your state")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Your state"), { target: { value: "IA" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByRole("button", { name: "Yes" })).toBeTruthy();
+    expect(trackEvent).toHaveBeenCalledWith("quiz_setup_complete", {
+      properties: { state: "IA", business: "bakery", business_label: "Bakery or cafe" },
+    });
+    window.history.pushState({}, "", "/discover-profile");
   });
 
   it("records the picked state and trade once when setup ends", async () => {

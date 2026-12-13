@@ -89,6 +89,23 @@ export function LandingPage({
                 More information
               </a>
             </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-teal-100/60">Or start with your trade:</span>
+              {[
+                ["bakery", "Bakery & cafe"],
+                ["salon", "Salon & spa"],
+                ["construction", "Construction"],
+                ["retail", "Retail shop"],
+              ].map(([key, label]) => (
+                <a
+                  key={key}
+                  href={`/discover-profile?trade=${key}`}
+                  className="rounded-full border border-teal-400/30 px-3 py-1 font-semibold text-teal-100 transition hover:bg-teal-400/10"
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
             <p className="mt-5 text-xs text-teal-100/55 sm:mt-8">
               No account needed for the directory or the quiz. Login is only for a saved workspace.
             </p>

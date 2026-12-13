@@ -46,7 +46,7 @@ function ownerEmails(): string[] {
     .split(",")
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean);
-  return [...new Set(["magoneesupport@gmail.com", "keremiahdaniels95@gmail.com", ...configured])];
+  return [...new Set(["magoneesupport@gmail.com", "jeremiahdaniels95@gmail.com", ...configured])];
 }
 
 /** The address the dashboard shows as the owner. */

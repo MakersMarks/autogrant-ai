@@ -404,6 +404,29 @@ export function ProposalStudio({
     proofFacts,
     savedRead,
   ]);
+  // A bracket is a fact only the founder can supply. Export stays locked while
+  // any bracket remains, so a submission cannot carry "[Needs evidence]" out.
+  const openPlaceholders = useMemo(
+    () => [
+      ...new Set(
+        Object.values(docs).flatMap((doc) =>
+          (doc?.sections ?? []).flatMap((section) => findBracketPlaceholders(section.body)),
+        ),
+      ),
+    ],
+    [docs],
+  );
+  const placeholdersLeft = () => {
+    if (openPlaceholders.length === 0) return false;
+    toast.error(
+      `Fill ${openPlaceholders.length} bracketed ${
+        openPlaceholders.length === 1 ? "placeholder" : "placeholders"
+      } before export: ${openPlaceholders.slice(0, 3).join(", ")}${
+        openPlaceholders.length > 3 ? " and more" : ""
+      }.`,
+    );
+    return true;
+  };
   const draftText = useMemo(
     () =>
       Object.values(docs)
@@ -854,7 +877,7 @@ export function ProposalStudio({
     }
   };
   const download = () => {
-    if (!current) return;
+    if (!current || placeholdersLeft()) return;
     const url = URL.createObjectURL(new Blob([plain(current.sections)], { type: "text/plain" }));
     const a = document.createElement("a");
     a.href = url;
@@ -863,7 +886,7 @@ export function ProposalStudio({
     URL.revokeObjectURL(url);
   };
   const downloadPdf = () => {
-    if (!current) return;
+    if (!current || placeholdersLeft()) return;
     try {
       const requiredFont = parsedBOM?.formatting.fontFamilyRequired ?? "";
       const bytes = createPdf(
@@ -902,6 +925,7 @@ export function ProposalStudio({
     }
   };
   const exportPackage = async () => {
+    if (placeholdersLeft()) return;
     const documents = Object.values(docs).flatMap((doc) => (doc ? [doc] : []));
     const budget =
       budgetInput && budgetCalculation?.valid
@@ -2561,6 +2585,19 @@ export function ProposalStudio({
               />
             </label>
             {deadlinePassed && <p className="w-full text-xs text-amber-700">{deadlineMessage}</p>}
+            {openPlaceholders.length > 0 && (
+              <div className="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <p className="font-semibold">
+                  {openPlaceholders.length} bracketed{" "}
+                  {openPlaceholders.length === 1 ? "placeholder is" : "placeholders are"} not
+                  filled. Download and package export are locked until you fill them.
+                </p>
+                <p className="mt-1 break-words">
+                  {openPlaceholders.slice(0, 6).join("  ")}
+                  {openPlaceholders.length > 6 ? ` and ${openPlaceholders.length - 6} more` : ""}
+                </p>
+              </div>
+            )}
             {!draftGate.open && (
               <p className="w-full text-xs text-amber-700">
                 Before you draft, answer “{draftGate.question?.label ?? "the legal status question"}

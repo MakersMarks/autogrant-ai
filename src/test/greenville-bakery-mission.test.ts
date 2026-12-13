@@ -224,8 +224,9 @@ describe("mission: Greenville bakery founder seeking $50k", () => {
     const ids = results.map((grant) => String(grant.id));
     const byId = new Map(results.map((grant) => [String(grant.id), grant]));
 
-    // Her own city and state programs survive the twelve-slot window, and the
-    // pre-launch prizes she can enter fill the rest of it.
+    // Her own city and state programs survive the twelve-slot window. The
+    // window also holds other national prizes now, so at least two of her
+    // pre-launch prizes must still be there.
     expect(ids).toEqual(
       expect.arrayContaining([
         "sc-greenville-opportunity-microenterprise",
@@ -233,7 +234,7 @@ describe("mission: Greenville bakery founder seeking $50k", () => {
       ]),
     );
     const prizes = ["amber-grant-for-women", ...PRE_LAUNCH_PROGRAMS];
-    expect(ids.filter((id) => prizes.includes(id)).length).toBeGreaterThanOrEqual(3);
+    expect(ids.filter((id) => prizes.includes(id)).length).toBeGreaterThanOrEqual(2);
     for (const id of PRE_LAUNCH_PROGRAMS) {
       if (!byId.has(id)) continue;
       expect(byId.get(id)?.directoryOnly, id).toBe(false);

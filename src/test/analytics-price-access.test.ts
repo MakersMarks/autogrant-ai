@@ -54,7 +54,7 @@ beforeEach(() => {
     limit: async () => ({
       data: [
         { id: OWNER_ID, email: "magoneesupport@gmail.com" },
-        { id: SECOND_OWNER_ID, email: "keremiahdaniels95@gmail.com" },
+        { id: SECOND_OWNER_ID, email: "jeremiahdaniels95@gmail.com" },
       ],
       error: null,
     }),
@@ -76,7 +76,7 @@ describe("private analytics", () => {
   });
   it("tells the rail the owner flag only from a verified owner email", async () => {
     expect(await call(ownerAccess, {}, context("magoneesupport@gmail.com"))).toEqual({ owner: true });
-    expect(await call(ownerAccess, {}, context("keremiahdaniels95@gmail.com"))).toEqual({ owner: true });
+    expect(await call(ownerAccess, {}, context("jeremiahdaniels95@gmail.com"))).toEqual({ owner: true });
     expect(await call(ownerAccess, {}, context("other@example.com"))).toEqual({ owner: false });
   });
   it("refuses an unsigned report request", async () => {
@@ -90,7 +90,7 @@ describe("private analytics", () => {
   });
   it("drops the owner's own events instead of storing them", async () => {
     state.request = new Request("https://example.com", { headers: { authorization: "Bearer test" } });
-    for (const email of ["magoneesupport@gmail.com", "keremiahdaniels95@gmail.com"]) {
+    for (const email of ["magoneesupport@gmail.com", "jeremiahdaniels95@gmail.com"]) {
       state.getUserById.mockResolvedValue({ data: { user: { email } } });
       const result = await call(recordAnalytics, { events: [input] });
       expect(result).toEqual({ recorded: 0, reason: "" });
@@ -117,7 +117,7 @@ describe("private analytics", () => {
       created_at: new Date().toISOString(),
     };
     state.page.mockResolvedValue({ data: [row], error: null });
-    state.getUserById.mockResolvedValue({ data: { user: { email: "keremiahdaniels95@gmail.com" } } });
+    state.getUserById.mockResolvedValue({ data: { user: { email: "jeremiahdaniels95@gmail.com" } } });
     const result = await call(loadAnalytics, { days: 30 }, context("magoneesupport@gmail.com"));
     expect(result.events).toEqual([]);
   });

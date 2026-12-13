@@ -49,6 +49,7 @@ vi.mock("@/components/autogrant/BudgetBuilder", () => ({
 vi.mock("@/lib/lovable-error-reporting", () => ({ trackLovableEvent: vi.fn() }));
 
 import { ProposalStudio } from "@/components/autogrant/ProposalStudio";
+import { toast } from "sonner";
 import type { Grant } from "@/lib/grants";
 
 const grant: Grant = {
@@ -311,6 +312,37 @@ describe("Proposal studio document selection", () => {
     expect(facts.value).toContain("Amount: $18,400");
     // A saved answer is not asked a second time.
     expect(screen.queryByText("Which city and state?")).toBeNull();
+  });
+
+  it("locks download while a bracketed placeholder remains", async () => {
+    seedLegalFact();
+    serverFns.draftDocumentStep.mockImplementation(async () => ({
+      done: true,
+      total: 1,
+      drafted: [
+        {
+          title: "Community & Market Need",
+          body: "We serve [City] families and will buy equipment for [$X,XXX].",
+        },
+      ],
+      applicationId: "app-1",
+      fileName: "Statement of Need",
+    }));
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: "Open Statement of Need" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+
+    expect(await screen.findByText(/2 bracketed placeholders are not filled/)).toBeVisible();
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click");
+    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+
+    expect(clicked).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(expect.stringContaining("[City]"));
+    clicked.mockRestore();
   });
 
   it("sends the facts typed in the studio to the writer", async () => {

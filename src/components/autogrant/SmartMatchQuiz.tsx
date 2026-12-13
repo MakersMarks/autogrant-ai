@@ -51,6 +51,17 @@ export function SmartMatchQuiz() {
   // never appear before the visitor can see the trade they chose.
   const [setupComplete, setSetupComplete] = useState(false);
   const [setupStep, setSetupStep] = useState<1 | 2>(() => (guestSetup.state ? 2 : 1));
+  // A trade picked on the home page arrives in the link, so the visitor starts
+  // with that step done instead of an empty setup screen.
+  const [linkedTradeKey, setLinkedTradeKey] = useState("");
+
+  useEffect(() => {
+    if (!guest || guestSetup.businessKey) return;
+    const key = new URLSearchParams(window.location.search).get("trade") ?? "";
+    if (!sortedBusinessOptions().some((item) => item.key === key)) return;
+    chooseGuestSetup({ businessKey: key });
+    setLinkedTradeKey(key);
+  }, [guest, guestSetup.businessKey, chooseGuestSetup]);
 
   useEffect(() => {
     if (loading || trackedStart.current) return;
@@ -109,6 +120,9 @@ export function SmartMatchQuiz() {
       ? Math.round((Math.min(stepsDone, stepsTotal) / stepsTotal) * 100)
       : 0;
   const stepLabel = setupIncomplete ? "Set up" : (currentQuestion?.category ?? "Your matches");
+  const linkedTradeLabel = linkedTradeKey
+    ? (sortedBusinessOptions().find((item) => item.key === linkedTradeKey)?.label ?? "")
+    : "";
   const businessReady =
     Boolean(guestSetup.businessKey) &&
     (guestSetup.businessKey !== OTHER_BUSINESS_KEY ||
@@ -186,6 +200,11 @@ export function SmartMatchQuiz() {
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-teal-700">
                 Set up · Step {setupStep} of 2
               </p>
+              {linkedTradeKey && guestSetup.businessKey === linkedTradeKey && (
+                <p className="mt-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900">
+                  Industry matched: {linkedTradeLabel} · {stepsDone + 1} of {stepsTotal} steps done
+                </p>
+              )}
               {setupStep === 1 ? (
                 <>
                   <h1
@@ -474,7 +493,12 @@ export function SmartMatchQuiz() {
               <button
                 type="button"
                 disabled={!guestSetup.state}
-                onClick={() => setSetupStep(2)}
+                onClick={() => {
+                  // A trade from the home page is already chosen, so this step
+                  // ends the setup and the questions start at once.
+                  if (guestSetup.businessKey) finishSetup();
+                  else setSetupStep(2);
+                }}
                 className="min-h-12 w-full rounded-xl bg-amber-300 px-5 py-3 text-sm font-bold text-slate-900 shadow-sm transition hover:bg-amber-200 disabled:opacity-40"
               >
                 Continue

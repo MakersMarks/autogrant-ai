@@ -130,6 +130,7 @@ describe("U.S.-only and state-only programs fail closed", () => {
       "ia-early-childhood-continuum-of-care",
       "ia-main-street-open-4-business",
       "ia-manufacturing-4-0",
+      "ia-pappajohn-venture-competition",
     ]);
   });
 });

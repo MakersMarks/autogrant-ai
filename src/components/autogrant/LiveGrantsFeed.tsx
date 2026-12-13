@@ -1213,6 +1213,7 @@ export function LiveGrantsFeed({
                   return (
                     <article
                       key={grant.id}
+                      aria-label={`Program directory: ${grant.title}`}
                       className="space-y-1.5 rounded border border-teal-800 p-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
