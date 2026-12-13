@@ -1,33 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { LandingPage } from "@/components/marketing/LandingPage";
-import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/**
+ * The landing page rendered the same marketing copy as the home page under a
+ * second title, while the home page was the only indexed copy. Two addresses
+ * with one offer send mixed signals to a search engine, so this address answers
+ * with a permanent redirect. An old link or a search result still lands on the
+ * offer. Keep the home page at "/" as the single canonical copy.
+ */
 export const Route = createFileRoute("/landing")({
   staticData: { sitemap: false },
-  head: () => ({
-    meta: [
-      { title: "Small Business Grant Finder | AutoGrant AI" },
-      {
-        name: "description",
-        content:
-          "Find grants for your small business, check eligibility and draft the application. Federal, state and foundation programs. No loans or equity.",
-      },
-      { property: "og:title", content: "Small Business Grant Finder | AutoGrant AI" },
-      {
-        property: "og:description",
-        content:
-          "Find grants that fit and draft the application in one workspace. Non-dilutive funding only.",
-      },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: SITE_URL },
-      { property: "og:site_name", content: SITE_NAME },
-      { property: "og:image", content: SITE_IMAGE },
-      { property: "og:image:alt", content: SITE_IMAGE_ALT },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: SITE_IMAGE },
-    ],
-    // The page is the same offer as the home page; one canonical copy is enough.
-    links: [{ rel: "canonical", href: "/" }],
-  }),
-  component: LandingPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/", statusCode: 301 });
+  },
 });
