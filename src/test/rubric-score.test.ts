@@ -28,6 +28,27 @@ describe("funder rubric scorecard", () => {
     expect(item?.note).toContain("1. Community Need");
   });
 
+  it("flags a section whose answer comes late, and passes one that opens with it", () => {
+    const early = scoreAgainstFunderRubric({
+      text: draft,
+      criteria: [{ criterion: "Community need and data", weightPercent: 60 }],
+    });
+    expect(early?.criteria[0]?.opensWithEvidence).toBe(true);
+    expect(early?.criteria[0]?.note).not.toContain("first two sentences");
+
+    const late = scoreAgainstFunderRubric({
+      text: [
+        "## 1. Community Need",
+        "There is a problem here that matters to everyone in the region.",
+        "We hear about it every day from parents who call our office.",
+        "We counted 6,800 children and 2,314 licensed slots in 2024.",
+      ].join("\n"),
+      criteria: [{ criterion: "Community need and data", weightPercent: 60 }],
+    });
+    expect(late?.criteria[0]?.opensWithEvidence).toBe(false);
+    expect(late?.criteria[0]?.note).toContain("first two sentences");
+  });
+
   it("gives an unanswered criterion zero and names no section", () => {
     const result = scoreAgainstFunderRubric({
       text: draft,

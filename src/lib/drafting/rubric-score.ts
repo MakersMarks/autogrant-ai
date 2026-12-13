@@ -20,6 +20,12 @@ export type RubricCriterionScore = {
   missingTerms: string[];
   figures: number;
   words: number;
+  /**
+   * The answering section names the criterion or shows a number in its first
+   * two sentences, so a reviewer meets the answer early. True when no single
+   * section answers the criterion, because then there is no opening to test.
+   */
+  opensWithEvidence: boolean;
   note: string;
 };
 
@@ -34,6 +40,15 @@ export type FunderRubricScore = {
 type DraftSection = { title: string; body: string };
 
 const countWords = (text: string) => (text.trim() ? text.trim().split(/\s+/u).length : 0);
+
+/** The first two sentences, lowercased, for the "can a reviewer find it" test. */
+function openingSentences(text: string) {
+  return text
+    .split(/(?<=[.!?])\s+/u)
+    .slice(0, 2)
+    .join(" ")
+    .toLowerCase();
+}
 
 function parseSections(text: string): DraftSection[] {
   const matches = [...text.matchAll(/^(#{1,6})\s+(.+)\s*$/gmu)];
@@ -89,6 +104,12 @@ export function scoreAgainstFunderRubric(input: {
     const coverage = terms.length ? matchedTerms.length / terms.length : 0;
     const figures = figuresIn(scope);
     const words = countWords(scope);
+    // Zero-inference reading test: a scored answer must be visible in the first
+    // two sentences. Either the criterion's own words or a number must appear.
+    const opening = owner ? openingSentences(owner.body) : "";
+    const opensWithEvidence = owner
+      ? terms.some((term) => opening.includes(term)) || figuresIn(opening) > 0
+      : true;
     const placement = owner ? 1 : coverage >= 0.6 ? 0.3 : 0;
     const score = Math.max(
       0,
@@ -102,7 +123,7 @@ export function scoreAgainstFunderRubric(input: {
     );
     const evidence = `${matchedTerms.length} of ${terms.length} rubric terms`;
     const note = owner
-      ? `Answered in "${owner.title}": ${evidence}, ${figures} figure${figures === 1 ? "" : "s"}, ${words} words.`
+      ? `Answered in "${owner.title}": ${evidence}, ${figures} figure${figures === 1 ? "" : "s"}, ${words} words.${opensWithEvidence ? "" : " The answer is not in the first two sentences, so a reviewer may miss it."}`
       : score > 0
         ? `No single section answers this. Scored across the whole draft: ${evidence}, ${figures} figures.`
         : "No section answers this criterion, and its key terms do not appear in the draft.";
@@ -115,6 +136,7 @@ export function scoreAgainstFunderRubric(input: {
       missingTerms,
       figures,
       words,
+      opensWithEvidence,
       note,
     };
   });

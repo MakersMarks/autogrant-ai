@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as DiscoverProfileRouteImport } from './routes/discover-profile'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TrustRouteImport } from './routes/trust'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
@@ -43,6 +44,11 @@ const PricingRoute = PricingRouteImport.update({
   path: '/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/discover-profile': typeof DiscoverProfileRoute
   '/landing': typeof LandingRoute
   '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/trust': typeof TrustRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/discover-profile': typeof DiscoverProfileRoute
   '/landing': typeof LandingRoute
   '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/trust': typeof TrustRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/discover-profile': typeof DiscoverProfileRoute
   '/landing': typeof LandingRoute
   '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/trust': typeof TrustRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/discover-profile'
     | '/landing'
     | '/pricing'
+    | '/privacy'
     | '/sitemap.xml'
     | '/trust'
     | '/admin/analytics'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/discover-profile'
     | '/landing'
     | '/pricing'
+    | '/privacy'
     | '/sitemap.xml'
     | '/trust'
     | '/admin/analytics'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/discover-profile'
     | '/landing'
     | '/pricing'
+    | '/privacy'
     | '/sitemap.xml'
     | '/trust'
     | '/admin/analytics'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   DiscoverProfileRoute: typeof DiscoverProfileRoute
   LandingRoute: typeof LandingRoute
   PricingRoute: typeof PricingRoute
+  PrivacyRoute: typeof PrivacyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TrustRoute: typeof TrustRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
@@ -171,6 +184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
@@ -201,6 +221,7 @@ const rootRouteChildren: RootRouteChildren = {
   DiscoverProfileRoute: DiscoverProfileRoute,
   LandingRoute: LandingRoute,
   PricingRoute: PricingRoute,
+  PrivacyRoute: PrivacyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TrustRoute: TrustRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,

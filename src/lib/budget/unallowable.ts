@@ -48,6 +48,25 @@ const RULES: ReadonlyArray<{ rule: string; pattern: RegExp; detail: string }> = 
     pattern: /\b(?:bad debt|write[- ]?off|collection cost)\b/iu,
     detail: "Bad debts are unallowable in federal awards.",
   },
+  {
+    rule: "Entertainment",
+    pattern:
+      /\b(?:entertainment|concert tickets?|sporting event|recreation|amusement|party supplies?|gift cards?)\b/iu,
+    detail:
+      "Entertainment is not an allowable project cost. Confirm any exception in the funder's rules.",
+  },
+  {
+    rule: "Contributions and gifts",
+    pattern: /\b(?:charitable contribution|donations?|sponsorships?|gifts?)\b(?! shop)/iu,
+    detail:
+      "A grant cannot pay for donations, sponsorships or gifts. Keep these outside the project budget.",
+  },
+  {
+    rule: "Personal expenses",
+    pattern:
+      /\b(?:personal (?:expense|expenses|use|purchase)|groceries|clothing|rent for (?:my|our) home|personal vehicle)\b/iu,
+    detail: "Personal expenses are not project costs. Charge only costs the project needs.",
+  },
 ];
 
 /**

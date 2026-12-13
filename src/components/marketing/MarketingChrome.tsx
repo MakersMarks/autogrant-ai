@@ -122,6 +122,9 @@ export function MarketingFooter() {
           <Link to="/trust" className="transition hover:text-white">
             Trust
           </Link>
+          <Link to="/privacy" className="transition hover:text-white">
+            Privacy &amp; AI use
+          </Link>
           <a href="/?signin=1" className="transition hover:text-white">
             Login
           </a>

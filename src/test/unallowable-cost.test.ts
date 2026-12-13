@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  unallowableCostFindings,
-  unallowableSummary,
-} from "@/lib/budget/unallowable";
+import { unallowableCostFindings, unallowableSummary } from "@/lib/budget/unallowable";
 
 describe("unallowable cost check", () => {
   it("finds alcohol, lobbying and fines on a real budget line", () => {
@@ -19,6 +16,20 @@ describe("unallowable cost check", () => {
       "Fines and penalties",
     ]);
     expect(findings.every((finding) => finding.detail.length > 20)).toBe(true);
+  });
+
+  it("finds entertainment, donations and personal costs, but not a gift shop", () => {
+    const findings = unallowableCostFindings([
+      { label: "Concert tickets for the launch party", amount: 400 },
+      { label: "Charitable donation to the food bank", amount: 250 },
+      { label: "Personal vehicle payment", amount: 600 },
+      { label: "Gift shop inventory", amount: 900 },
+    ]);
+    expect(findings.map((finding) => finding.rule)).toEqual([
+      "Entertainment",
+      "Contributions and gifts",
+      "Personal expenses",
+    ]);
   });
 
   it("ignores a blank or zero line, because nothing is being charged", () => {
@@ -50,9 +61,7 @@ describe("unallowable cost check", () => {
 
   it("writes one sentence for the top of the budget", () => {
     expect(unallowableSummary([])).toBe("");
-    const summary = unallowableSummary(
-      unallowableCostFindings([{ label: "Wine", amount: 50 }]),
-    );
+    const summary = unallowableSummary(unallowableCostFindings([{ label: "Wine", amount: 50 }]));
     expect(summary).toContain("1 budget line");
     expect(summary).toContain("Alcohol");
   });

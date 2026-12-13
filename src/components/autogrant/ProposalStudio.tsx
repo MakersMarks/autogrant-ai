@@ -2404,6 +2404,22 @@ export function ProposalStudio({
                         </p>
                       );
                     })()}
+                    {(() => {
+                      const buried = audit.funderRubric.criteria
+                        .filter(
+                          (criterion) => criterion.sectionTitle && !criterion.opensWithEvidence,
+                        )
+                        .map((criterion) => criterion.sectionTitle as string);
+                      const titles = [...new Set(buried)];
+                      if (!titles.length) return null;
+                      return (
+                        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                          <span className="font-semibold">The answer comes late: </span>
+                          {titles.map((title) => `“${title}”`).join(", ")}. Start each one with the
+                          criterion and a number, so a reviewer finds it in the first minute.
+                        </p>
+                      );
+                    })()}
                     <ul className="space-y-2">
                       {audit.funderRubric.criteria.map((criterion) => (
                         <li key={criterion.criterion} className="space-y-1">
