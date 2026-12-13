@@ -79,7 +79,6 @@ describe("Smart Match quiz for a signed-out visitor", () => {
     expect(trackEvent).toHaveBeenCalledWith("quiz_setup_complete", {
       properties: { state: "IA", business: "bakery", business_label: "Bakery or cafe" },
     });
-    window.history.pushState({}, "", "/discover-profile");
   });
 
   it("records the picked state and trade once when setup ends", async () => {

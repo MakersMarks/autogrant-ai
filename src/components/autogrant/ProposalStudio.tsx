@@ -363,13 +363,20 @@ export function ProposalStudio({
       }),
     [docs, requiredDocuments, parsedBOM, budgetInput, budgetCalculation],
   );
+  // A bracket is a fact only the founder can supply. Export stays locked while
+  // any bracket remains, so a submission cannot carry "[Needs evidence]" out.
+  const openPlaceholders = useMemo(
+    () => [
+      ...new Set(
+        Object.values(docs).flatMap((doc) =>
+          (doc?.sections ?? []).flatMap((section) => findBracketPlaceholders(section.body)),
+        ),
+      ),
+    ],
+    [docs],
+  );
   /** The steps only the founder can finish, shown before any drafting starts. */
   const studioTodoList = useMemo(() => {
-    const placeholderCount = new Set(
-      Object.values(docs).flatMap((doc) =>
-        (doc?.sections ?? []).flatMap((section) => findBracketPlaceholders(section.body)),
-      ),
-    ).size;
     return studioTodos({
       noticeRead: Boolean(parsedBOM),
       savedRead,
@@ -393,7 +400,7 @@ export function ProposalStudio({
       ),
       budgetValid: Boolean(budgetCalculation?.valid),
       factsCount: proofFacts.split("\n").filter((line) => line.trim()).length,
-      placeholderCount,
+      placeholderCount: openPlaceholders.length,
     });
   }, [
     docs,
@@ -403,19 +410,8 @@ export function ProposalStudio({
     budgetCalculation,
     proofFacts,
     savedRead,
+    openPlaceholders,
   ]);
-  // A bracket is a fact only the founder can supply. Export stays locked while
-  // any bracket remains, so a submission cannot carry "[Needs evidence]" out.
-  const openPlaceholders = useMemo(
-    () => [
-      ...new Set(
-        Object.values(docs).flatMap((doc) =>
-          (doc?.sections ?? []).flatMap((section) => findBracketPlaceholders(section.body)),
-        ),
-      ),
-    ],
-    [docs],
-  );
   const placeholdersLeft = () => {
     if (openPlaceholders.length === 0) return false;
     toast.error(

@@ -6,6 +6,9 @@ import { MarketingFooter, MarketingHeader } from "@/components/marketing/Marketi
 import { PublicGrantsPreview } from "@/components/marketing/PublicGrantsPreview";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { landingGraph } from "@/lib/seo";
+import { businessFor } from "@/lib/grants/preview-fit";
+
+const HOME_TRADES = ["bakery", "salon", "construction", "retail"] as const;
 
 const steps = [
   {
@@ -91,18 +94,13 @@ export function LandingPage({
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
               <span className="text-teal-100/60">Or start with your trade:</span>
-              {[
-                ["bakery", "Bakery & cafe"],
-                ["salon", "Salon & spa"],
-                ["construction", "Construction"],
-                ["retail", "Retail shop"],
-              ].map(([key, label]) => (
+              {HOME_TRADES.map((key) => (
                 <a
                   key={key}
                   href={`/discover-profile?trade=${key}`}
                   className="rounded-full border border-teal-400/30 px-3 py-1 font-semibold text-teal-100 transition hover:bg-teal-400/10"
                 >
-                  {label}
+                  {businessFor(key).label}
                 </a>
               ))}
             </div>
