@@ -51,6 +51,8 @@ type InstitutionalDraft = {
 
 type BudgetBuilderProps = {
   awardCeiling?: number | null;
+  /** The one amount a fixed-award program pays, so the budget must tie out. */
+  exactAward?: number | null;
   costSharingPercentage?: number | null;
   /** A budget built earlier, either for this grant or the founder's last one. */
   initialInput?: BudgetInput | null;
@@ -110,6 +112,7 @@ const formatMoney = (value: number) =>
 
 export function BudgetBuilder({
   awardCeiling,
+  exactAward = null,
   costSharingPercentage,
   initialInput = null,
   initialFromOtherGrant = false,
@@ -172,8 +175,19 @@ export function BudgetBuilder({
       })),
       awardCeiling: noCeiling ? null : numberValue(ceiling),
       costSharingPercentage: noMatch ? null : numberValue(matchPercentage),
+      ...(exactAward === null ? {} : { exactAward }),
     }),
-    [track, federalCosts, equipment, institutional, noCeiling, ceiling, noMatch, matchPercentage],
+    [
+      track,
+      federalCosts,
+      equipment,
+      institutional,
+      noCeiling,
+      ceiling,
+      noMatch,
+      matchPercentage,
+      exactAward,
+    ],
   );
   const costsComplete =
     track === "federal"
@@ -686,6 +700,12 @@ export function BudgetBuilder({
             </span>
           </label>
         </div>
+        {exactAward !== null && (
+          <p className="text-xs text-teal-100/80">
+            This program pays exactly {formatMoney(exactAward)}. Your grant request must equal that
+            amount, not only stay under it.
+          </p>
+        )}
         {!termsComplete && (
           <p className="text-sm font-medium text-amber-200">
             Enter each term or confirm it is not stated before calculating.

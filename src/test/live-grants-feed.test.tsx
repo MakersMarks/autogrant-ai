@@ -479,7 +479,10 @@ describe("Live grants feed effects", () => {
     expect(screen.getAllByText(/Match evidence:|Verify before applying:/).length).toBeGreaterThan(
       0,
     );
-    expect(screen.getAllByText(/Coverage gaps:/).length).toBeGreaterThan(0);
+    // A card names the documents still to add and how the owner gets them.
+    expect(
+      screen.getAllByText(/You are \d documents? away|documents to add/).length,
+    ).toBeGreaterThan(0);
   });
 
   it("hides a dismissed grant and restores it from hidden matches", async () => {

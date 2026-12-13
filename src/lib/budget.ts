@@ -40,6 +40,11 @@ export type BudgetInput = {
   institutional: InstitutionalBudgetItem[];
   awardCeiling: number | null;
   costSharingPercentage: number | null;
+  /**
+   * The exact amount a program awards, when it names one amount. A budget for
+   * that program must equal it, not only stay under a ceiling.
+   */
+  exactAward?: number | null;
 };
 
 export type BudgetCalculation = {
@@ -152,6 +157,20 @@ export function calculateBudget(input: BudgetInput): BudgetCalculation {
     grantRequest > input.awardCeiling
   ) {
     errors.push("Grant request exceeds the entered award ceiling.");
+  }
+  // A fixed award must tie out to the cent. A reviewer throws out a budget
+  // whose lines do not add up to the amount the program pays.
+  if (input.exactAward !== null && input.exactAward !== undefined) {
+    if (!isNonnegativeFinite(input.exactAward)) {
+      errors.push("Award amount must be a nonnegative finite number.");
+    } else {
+      const gap = money(input.exactAward - grantRequest);
+      if (Math.abs(gap) >= 0.01) {
+        errors.push(
+          `This program awards ${formatMoney(input.exactAward)}. The request is ${formatMoney(grantRequest)}, so the budget is ${formatMoney(Math.abs(gap))} ${gap > 0 ? "short" : "over"}.`,
+        );
+      }
+    }
   }
 
   return {

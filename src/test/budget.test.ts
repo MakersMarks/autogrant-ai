@@ -54,6 +54,22 @@ describe("budget justification basis", () => {
   });
 });
 
+describe("fixed award tie-out", () => {
+  it("blocks a budget that does not add up to the exact award", () => {
+    const result = calculateBudget(budget({ exactAward: 1000 }));
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain(
+      "This program awards $1,000.00. The request is $976.00, so the budget is $24.00 short.",
+    );
+  });
+
+  it("accepts a budget that matches the exact award to the cent", () => {
+    const result = calculateBudget(budget({ exactAward: 976 }));
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+  });
+});
+
 describe("budget calculations", () => {
   it("calculates equipment and institutional totals, grant request, and match", () => {
     const result = calculateBudget(budget());

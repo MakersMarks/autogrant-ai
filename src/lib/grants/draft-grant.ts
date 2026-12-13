@@ -31,6 +31,7 @@ export function grantFromPool(pool: UnifiedGrant, sectorCode: string): Grant {
         : "Not listed",
     fit: "",
     awardCeiling: pool.awardCeiling > 0 ? pool.awardCeiling : null,
+    awardFloor: pool.awardFloor > 0 ? pool.awardFloor : null,
     tier: `[${tier}]`,
     categoryCode: sectorCode,
     eligibilityReason: `${pool.summaryText} Confirm current eligibility and open funding cycle on the official funder site.`,

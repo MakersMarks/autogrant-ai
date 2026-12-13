@@ -34,6 +34,7 @@ import {
   type LiveGrant,
 } from "@/lib/grants-gov/rules";
 import { OFFICIAL_SECTORS, vaultSlotLabel, type UnifiedGrant } from "@/lib/grants";
+import { documentAdvice, documentsAwayNote } from "@/lib/grants/document-advice";
 import { grantAmountLabel } from "@/lib/grants/catalog-display";
 import { grantMatchesLocation } from "@/lib/grants/geography";
 import { isDraftableGrant } from "@/lib/grants/draftable";
@@ -1447,6 +1448,19 @@ export function LiveGrantsFeed({
               detectApplicantRequirements(requirementLines.join(" ")),
               applicantFacts,
             );
+            // The stage a program is written for, in the record's own terms.
+            const minimumMonths = isLiveGrant ? 0 : (grant.minMonthsInBusiness ?? 0);
+            const stageTags = isLiveGrant ? [] : (grant.stageTags ?? []);
+            const stageNote =
+              minimumMonths > 0
+                ? `For businesses open at least ${minimumMonths} months.`
+                : stageTags.includes("pre_launch")
+                  ? "For idea and pre-launch founders."
+                  : stageTags.includes("startup")
+                    ? "For businesses in their first year."
+                    : stageTags.includes("established")
+                      ? "For businesses open a year or more."
+                      : "";
             const tier = isLiveGrant
               ? "Federal"
               : (grant.grantTier ??
@@ -1559,6 +1573,7 @@ export function LiveGrantsFeed({
                     {requirementWarnings.join(" ")}
                   </p>
                 ) : null}
+                {stageNote ? <p className="text-[11px] text-teal-200/80">{stageNote}</p> : null}
                 {(matchEvidence.evidence[0] || matchEvidence.caveats[0]) && (
                   <div className="space-y-0.5 text-[11px]">
                     <p
@@ -1581,15 +1596,24 @@ export function LiveGrantsFeed({
                         <span className="text-teal-100/80">{matchEvidence.caveats[0]}</span>
                       </p>
                     )}
-                    {score?.vaultReadiness.missing.length ? (
-                      <p className="line-clamp-2 text-amber-300/80">
-                        <span className="font-semibold">Coverage gaps:</span>{" "}
-                        {score.vaultReadiness.missing.map(vaultSlotLabel).join(", ")} not yet tagged
-                        in your Vault.
-                      </p>
-                    ) : null}
                   </div>
                 )}
+                {score?.vaultReadiness.missing.length ? (
+                  <details className="rounded-lg border border-teal-800 bg-teal-950/40 p-2 text-[11px] text-teal-100/80">
+                    <summary className="cursor-pointer font-semibold text-amber-300">
+                      {documentsAwayNote(score.vaultReadiness.missing) ??
+                        `${score.vaultReadiness.missing.length} documents to add — how to get them`}
+                    </summary>
+                    <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                      {score.vaultReadiness.missing.map((key) => (
+                        <li key={key}>
+                          <span className="font-semibold text-teal-50">{vaultSlotLabel(key)}:</span>{" "}
+                          {documentAdvice(key) ?? "Add it to your Vault when you have it."}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
                 <div className="flex flex-wrap gap-2">
                   {isLiveGrant ? (
                     <Button

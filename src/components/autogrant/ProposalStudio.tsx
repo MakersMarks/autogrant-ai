@@ -43,6 +43,7 @@ import {
   winnerResearchForProgram,
 } from "@/lib/grants/sources/winner-research";
 import { BudgetBuilder } from "./BudgetBuilder";
+import { PortalAnswers } from "./PortalAnswers";
 import { FinalSummaryPanel } from "./FinalSummaryPanel";
 import { FunderHistoryPanel } from "./FunderHistoryPanel";
 import { FunderRubricPanel } from "./FunderRubricPanel";
@@ -1478,6 +1479,11 @@ export function ProposalStudio({
             <BudgetBuilder
               key={grant.id}
               awardCeiling={grant.awardCeiling ?? null}
+              exactAward={
+                grant.awardFloor && grant.awardCeiling && grant.awardFloor === grant.awardCeiling
+                  ? grant.awardCeiling
+                  : null
+              }
               initialInput={seedBudget.input}
               initialFromOtherGrant={seedBudget.reused}
               onAskMissingDetails={onAskMissingDetails}
@@ -2517,6 +2523,11 @@ export function ProposalStudio({
                   </details>
                 );
               })}
+              <PortalAnswers
+                sections={current.sections}
+                wordLimits={noticeWordLimits}
+                onChange={updateBody}
+              />
             </>
           ) : view === "documents" ? (
             <div className="h-60 flex flex-col items-center justify-center text-center gap-2 text-sm text-muted-foreground">
