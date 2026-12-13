@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const OWNER_ID = "owner-account";
+const SECOND_OWNER_ID = "owner-account-two";
 const state = vi.hoisted(() => ({
   request: new Request("https://example.com"),
   insert: vi.fn(), update: vi.fn(), getUser: vi.fn(), from: vi.fn(),
@@ -49,8 +50,14 @@ beforeEach(() => {
   const chain: any = {
     insert: state.insert, update: state.update,
     select: () => chain, gte: () => chain, order: () => chain,
-    ilike: () => chain, limit: () => chain,
-    maybeSingle: async () => ({ data: { id: OWNER_ID }, error: null }),
+    in: () => chain,
+    limit: async () => ({
+      data: [
+        { id: OWNER_ID, email: "magoneesupport@gmail.com" },
+        { id: SECOND_OWNER_ID, email: "keremiahdaniels95@gmail.com" },
+      ],
+      error: null,
+    }),
     range: state.page,
     eq: async () => ({ count: 3, error: null }),
   };
@@ -67,8 +74,9 @@ describe("private analytics", () => {
     // The refusal happens before any analytics table read.
     expect(state.from).not.toHaveBeenCalled();
   });
-  it("tells the rail the owner flag only from the verified email", async () => {
+  it("tells the rail the owner flag only from a verified owner email", async () => {
     expect(await call(ownerAccess, {}, context("magoneesupport@gmail.com"))).toEqual({ owner: true });
+    expect(await call(ownerAccess, {}, context("keremiahdaniels95@gmail.com"))).toEqual({ owner: true });
     expect(await call(ownerAccess, {}, context("other@example.com"))).toEqual({ owner: false });
   });
   it("refuses an unsigned report request", async () => {
@@ -82,9 +90,11 @@ describe("private analytics", () => {
   });
   it("drops the owner's own events instead of storing them", async () => {
     state.request = new Request("https://example.com", { headers: { authorization: "Bearer test" } });
-    state.getUserById.mockResolvedValue({ data: { user: { email: "magoneesupport@gmail.com" } } });
-    const result = await call(recordAnalytics, { events: [input] });
-    expect(result).toEqual({ recorded: 0, reason: "" });
+    for (const email of ["magoneesupport@gmail.com", "keremiahdaniels95@gmail.com"]) {
+      state.getUserById.mockResolvedValue({ data: { user: { email } } });
+      const result = await call(recordAnalytics, { events: [input] });
+      expect(result).toEqual({ recorded: 0, reason: "" });
+    }
     expect(state.insert).not.toHaveBeenCalled();
   });
   it("leaves the owner's stored rows out of the report", async () => {
@@ -93,12 +103,23 @@ describe("private analytics", () => {
       event_name: "page_view", path: "/", created_at: new Date().toISOString(),
     });
     state.page.mockResolvedValue({
-      data: [row("a", OWNER_ID), row("b", "someone-else")],
+      data: [row("a", OWNER_ID), row("a2", SECOND_OWNER_ID), row("b", "someone-else")],
       error: null,
     });
     const result = await call(loadAnalytics, { days: 30 }, context("magoneesupport@gmail.com"));
     expect(result.ok).toBe(true);
     expect(result.events.map((event: { id: string }) => event.id)).toEqual(["b"]);
+  });
+  it("drops a stored owner row whose account has no profile row", async () => {
+    const row = {
+      id: "a3", user_id: "owner-without-profile", session_id: "session-a3",
+      event_type: "pageview", event_name: "page_view", path: "/",
+      created_at: new Date().toISOString(),
+    };
+    state.page.mockResolvedValue({ data: [row], error: null });
+    state.getUserById.mockResolvedValue({ data: { user: { email: "keremiahdaniels95@gmail.com" } } });
+    const result = await call(loadAnalytics, { days: 30 }, context("magoneesupport@gmail.com"));
+    expect(result.events).toEqual([]);
   });
   it("keeps unsigned traffic anonymous", async () => {
     await call(recordAnalytics, { events: [{ ...input, userId: "someone-else" }] });

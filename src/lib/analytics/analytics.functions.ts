@@ -37,8 +37,21 @@ function directoryFacts(): DirectoryFacts {
   return { programs: rows.length, largestAward: largest, programsWithAward: withAward };
 }
 
+/**
+ * Every email that counts as the owner. The two personal addresses always
+ * count, and ANALYTICS_OWNER_EMAILS can add more when the owner sets it.
+ */
+function ownerEmails(): string[] {
+  const configured = (process.env["ANALYTICS_OWNER_EMAILS"] ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  return [...new Set(["magoneesupport@gmail.com", "keremiahdaniels95@gmail.com", ...configured])];
+}
+
+/** The address the dashboard shows as the owner. */
 function ownerEmail(): string {
-  return (process.env["ANALYTICS_OWNER_EMAIL"] ?? "magoneesupport@gmail.com").trim().toLowerCase();
+  return (process.env["ANALYTICS_OWNER_EMAIL"] ?? ownerEmails()[0] ?? "").trim().toLowerCase();
 }
 
 /** The generated Supabase types do not know this table until Lovable creates it. */
@@ -68,23 +81,46 @@ async function accountEmail(admin: LooseClient, userId: string): Promise<string>
 }
 
 /**
- * The owner's own account id, read from the profile row that names the owner
- * email. The owner's own visits and drafts never enter the numbers, so every
- * report filters them out. A missing id only means nothing can be filtered.
+ * The owner account ids, read from the profile rows that name an owner email.
+ * The owner's own visits and drafts never enter the numbers, so every report
+ * filters them out. An empty list only means nothing can be filtered.
  */
-async function ownerUserId(admin: LooseClient): Promise<string | null> {
+async function ownerUserIds(admin: LooseClient): Promise<string[]> {
   try {
     const { data } = await admin
       .from("profiles")
-      .select("id")
-      .ilike("email", ownerEmail())
-      .limit(1)
-      .maybeSingle();
-    const id = data?.["id"] ? String(data["id"]) : "";
-    return id || null;
+      .select("id, email")
+      .in("email", ownerEmails())
+      .limit(50);
+    const ids = new Set<string>();
+    for (const row of (data ?? []) as Array<Record<string, unknown>>) {
+      const id = String(row?.["id"] ?? "");
+      if (id) ids.add(id);
+    }
+    return [...ids];
   } catch {
-    return null;
+    return [];
   }
+}
+
+/**
+ * Every owner account id in the window. A profile row gives the usual ids; an
+ * account without one is matched on the email its session was verified with.
+ */
+async function ownerAccountIds(
+  admin: LooseClient,
+  candidates: Iterable<string>,
+): Promise<Set<string>> {
+  const ids = new Set(await ownerUserIds(admin));
+  const owners = ownerEmails();
+  const unknown = [...new Set(candidates)].filter((id) => Boolean(id) && !ids.has(id));
+  // A report reads a bounded window, so 200 lookups cover it.
+  await Promise.all(
+    unknown.slice(0, 200).map(async (id) => {
+      if (isAnalyticsOwner(await accountEmail(admin, id), owners)) ids.add(id);
+    }),
+  );
+  return ids;
 }
 
 function rowToEvent(row: Record<string, unknown>): AnalyticsEvent | null {
@@ -139,7 +175,7 @@ export const recordAnalytics = createServerFn({ method: "POST" })
         userId = found?.user?.id ?? null;
         // The owner's own use of the product is not traffic and not a funnel
         // step, so the event is dropped at the door instead of stored.
-        if (userId && isAnalyticsOwner(await accountEmail(admin, userId), ownerEmail())) {
+        if (userId && isAnalyticsOwner(await accountEmail(admin, userId), ownerEmails())) {
           return { recorded: 0, reason: "" };
         }
       }
@@ -212,7 +248,7 @@ export const loadAnalytics = createServerFn({ method: "POST" })
         // Fall through to the refusal below.
       }
     }
-    if (!isAnalyticsOwner(email, ownerEmail())) {
+    if (!isAnalyticsOwner(email, ownerEmails())) {
       // Anyone else is refused before a single row is read, and the attempt is
       // flagged on their account with an email to the owner. Nothing about the
       // dashboard is returned, not even a count.
@@ -242,9 +278,8 @@ export const loadAnalytics = createServerFn({ method: "POST" })
       };
     }
 
-    // Rows the owner's own account left behind in earlier windows stay in the
+    // Rows the owner's own accounts left behind in earlier windows stay in the
     // table, so the report drops them here instead of counting them.
-    const excludedUserId = await ownerUserId(admin);
     const since = new Date(Date.now() - data.days * 86_400_000).toISOString();
     try {
       const rows: Array<Record<string, unknown>> = [];
@@ -288,13 +323,17 @@ export const loadAnalytics = createServerFn({ method: "POST" })
         rows.push(...(page ?? []));
         if (!page || page.length < 1_000) break;
       }
+      const excludedUserIds = await ownerAccountIds(
+        admin,
+        rows.map((row) => String(row["user_id"] ?? "")),
+      );
       const events = rows
         .map(rowToEvent)
         .filter((event): event is AnalyticsEvent => event !== null)
-        .filter((event) => !excludedUserId || event.userId !== excludedUserId);
+        .filter((event) => !event.userId || !excludedUserIds.has(event.userId));
       const [founders, applications, inbox] = await Promise.all([
-        readFounders(admin, since, excludedUserId),
-        readApplications(admin, excludedUserId),
+        readFounders(admin, since, excludedUserIds),
+        readApplications(admin, excludedUserIds),
         readOwnerInbox(context.userId),
       ]);
       return {
@@ -334,7 +373,7 @@ export const loadAnalytics = createServerFn({ method: "POST" })
 async function readFounders(
   admin: LooseClient,
   since: string,
-  excludedUserId: string | null,
+  excludedUserIds: ReadonlySet<string>,
 ): Promise<FounderSummary | null> {
   try {
     const rows: FounderRow[] = [];
@@ -347,7 +386,7 @@ async function readFounders(
       if (error) return null;
       for (const row of page ?? []) {
         const id = String(row?.["id"] ?? "");
-        if (!id || id === excludedUserId) continue;
+        if (!id || excludedUserIds.has(id)) continue;
         rows.push({
           id,
           entityType: row?.["entity_type"] ? String(row["entity_type"]) : null,
@@ -370,7 +409,7 @@ async function readFounders(
 
 async function readApplications(
   admin: LooseClient,
-  excludedUserId: string | null,
+  excludedUserIds: ReadonlySet<string>,
 ): Promise<ApplicationSummary | null> {
   try {
     const rows: Array<{ userId: string | null; status: string | null; narrativeLength: number; createdAt: string | null }> = [];
@@ -383,7 +422,7 @@ async function readApplications(
       if (error) return null;
       for (const row of page ?? []) {
         const owner = row?.["user_id"] ? String(row["user_id"]) : null;
-        if (owner && owner === excludedUserId) continue;
+        if (owner && excludedUserIds.has(owner)) continue;
         rows.push({
           userId: owner,
           status: row?.["status"] ? String(row["status"]) : null,
@@ -418,7 +457,7 @@ export const acknowledgeOwnerAlerts = createServerFn({ method: "POST" })
         return { cleared: 0 };
       }
     }
-    if (!isAnalyticsOwner(email, ownerEmail())) return { cleared: 0 };
+    if (!isAnalyticsOwner(email, ownerEmails())) return { cleared: 0 };
     return markOwnerAlertsRead(context.userId);
   });
 
@@ -441,5 +480,5 @@ export const ownerAccess = createServerFn({ method: "POST" })
         return { owner: false };
       }
     }
-    return { owner: isAnalyticsOwner(email, ownerEmail()) };
+    return { owner: isAnalyticsOwner(email, ownerEmails()) };
   });

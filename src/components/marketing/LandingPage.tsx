@@ -59,19 +59,6 @@ export function LandingPage({
             <p className="mt-4 max-w-md text-sm leading-relaxed text-teal-50/75 sm:mt-6 sm:text-base">
               See grants that fit your business, and write the application with AutoGrant.
             </p>
-            <div className="mt-3 max-w-md text-left">
-              <LearnMore tone="dark" summary="What you get, and what you keep">
-                <p>
-                  AutoGrant uses your own facts, prices and documents. You review every word before
-                  you send it.
-                </p>
-                <p>
-                  Grants and prizes only. A loan or a guarantee must be repaid, and equity, a
-                  royalty or an offtake payment takes a share of the business. The site leaves all
-                  of them out.
-                </p>
-              </LearnMore>
-            </div>
             {/* Look around, or answer two questions and see real matches. Both
                 paths stay open to a visitor with no account; neither opens the
                 sign-in dialog. */}

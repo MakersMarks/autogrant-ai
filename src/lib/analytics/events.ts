@@ -116,14 +116,15 @@ export function sanitizeEvent(value: unknown): AnalyticsEventInput | null {
   };
 }
 
-/** True only for the one account named as the analytics owner. */
+/** True only for an account named as the analytics owner. */
 export function isAnalyticsOwner(
   email: string | null | undefined,
-  ownerEmail: string | null | undefined,
+  ownerEmail: string | readonly string[] | null | undefined,
 ): boolean {
   const mine = (email ?? "").trim().toLowerCase();
-  const owner = (ownerEmail ?? "").trim().toLowerCase();
-  return Boolean(mine && owner && mine === owner);
+  if (!mine) return false;
+  const list = typeof ownerEmail === "string" ? [ownerEmail] : (ownerEmail ?? []);
+  return list.some((value) => value.trim().toLowerCase() === mine);
 }
 
 /** Where a visit came from, using only the stored source and referrer. */

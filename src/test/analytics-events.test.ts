@@ -67,6 +67,8 @@ describe("analytics event cleaning", () => {
     expect(isAnalyticsOwner("Owner@Example.com ", "owner@example.com")).toBe(true);
     expect(isAnalyticsOwner("other@example.com", "owner@example.com")).toBe(false);
     expect(isAnalyticsOwner("", "owner@example.com")).toBe(false);
+    expect(isAnalyticsOwner("owner@example.com", ["other@example.com", "owner@example.com"])).toBe(true);
+    expect(isAnalyticsOwner("other@example.com", [])).toBe(false);
   });
 });
 
