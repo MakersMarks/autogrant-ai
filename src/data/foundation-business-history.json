@@ -359,6 +359,141 @@
     },
     {
       "state": "MN",
+      "ein": "410975738",
+      "funder": "LAKE STREET COUNCIL",
+      "city": "MINNEAPOLIS",
+      "kind": "public",
+      "businessGrantCount": 8,
+      "confirmedCount": 8,
+      "possibleCount": 0,
+      "businessTotal": 116391,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "Kushite Art Gallery LLC",
+        "amount": 27500,
+        "purpose": "General support"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "Kushite Art Gallery LLC",
+          "amount": 27500,
+          "purpose": "General support",
+          "city": "Minneapolis",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "Odigo Properties LLC",
+          "amount": 24500,
+          "purpose": "General support",
+          "city": "Minneapolis",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "Solcana Fitness LLC",
+          "amount": 22000,
+          "purpose": "General support",
+          "city": "Minneapolis",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "Umbra Arts LLC",
+          "amount": 10648,
+          "purpose": "General support",
+          "city": "Minneapolis",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "Ocampo Plaza LLC",
+          "amount": 10000,
+          "purpose": "General support",
+          "city": "Minneapolis",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "411985423",
+      "funder": "WEST BROADWAY AREA COALITION",
+      "city": "MINNEAPOLIS",
+      "kind": "public",
+      "businessGrantCount": 4,
+      "confirmedCount": 4,
+      "possibleCount": 0,
+      "businessTotal": 45195,
+      "yearsWithBusiness": [
+        2024,
+        2025
+      ],
+      "lastGaveYear": 2025,
+      "lastGave": {
+        "recipient": "CEC Property Venture LLC",
+        "amount": 10000,
+        "purpose": ""
+      },
+      "business": [
+        {
+          "year": 2025,
+          "recipient": "CEC Property Venture LLC",
+          "amount": 10000,
+          "purpose": "",
+          "city": "Minneapolis",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "SmartFresh Laundry LLC",
+          "amount": 7695,
+          "purpose": "",
+          "city": "Minneapolis",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "Bar Brava LLC",
+          "amount": 17500,
+          "purpose": "Great Streets matching grant - Brickwork, tuckpointing, repair",
+          "city": "Minneapolis",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "Lowry Ave Properties LLC",
+          "amount": 10000,
+          "purpose": "Great Streets matching grant - building brick repair",
+          "city": "Minneapolis",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
       "ein": "416031510",
       "funder": "SAINT PAUL & MINNESOTA FOUNDATION",
       "city": "ST PAUL",
@@ -393,6 +528,48 @@
           "amount": 13060,
           "purpose": "MULTIPLE GRANTS FOR MULTIPLE PURPOSES",
           "city": "SAINT PAUL",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "MN",
+      "ein": "800163521",
+      "funder": "NORTHSIDE ECONOMIC OPPORTUNITY NETWORK",
+      "city": "MINNEAPOLIS",
+      "kind": "public",
+      "businessGrantCount": 2,
+      "confirmedCount": 2,
+      "possibleCount": 0,
+      "businessTotal": 29646,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "BETTER GREENS LLC",
+        "amount": 19646,
+        "purpose": "4AP SMALL BUSINESS EQUIPMENT GRANT FUND DISBURSEMENT."
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "BETTER GREENS LLC",
+          "amount": 19646,
+          "purpose": "4AP SMALL BUSINESS EQUIPMENT GRANT FUND DISBURSEMENT.",
+          "city": "BUFFALO",
+          "state": "MN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "MINNEBUN LLC",
+          "amount": 10000,
+          "purpose": "4AP SMALL BUSINESS EQUIPMENT GRANT FUND DISBURSEMENT.",
+          "city": "WHITE BEAR LAKE",
           "state": "MN",
           "proof": "ein_not_exempt",
           "basis": "a company form, and an EIN the IRS exempt list does not hold"
@@ -698,6 +875,79 @@
     },
     {
       "state": "TN",
+      "ein": "621765738",
+      "funder": "TENNESSEE TECHNOLOGY DEVELOPMENT CORPORATION",
+      "city": "NASHVILLE",
+      "kind": "public",
+      "businessGrantCount": 26,
+      "confirmedCount": 26,
+      "possibleCount": 0,
+      "businessTotal": 4400972,
+      "yearsWithBusiness": [
+        2024,
+        2025
+      ],
+      "lastGaveYear": 2025,
+      "lastGave": {
+        "recipient": "ROBOTIC TECHNOLOGIES OF TENNESSEE LLC",
+        "amount": 308000,
+        "purpose": "SBIR, INTERN STIPEND"
+      },
+      "business": [
+        {
+          "year": 2025,
+          "recipient": "ROBOTIC TECHNOLOGIES OF TENNESSEE LLC",
+          "amount": 308000,
+          "purpose": "SBIR, INTERN STIPEND",
+          "city": "COOKEVILLE",
+          "state": "TN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "SKYNANO LLC",
+          "amount": 304000,
+          "purpose": "SBIR, INTERN STIPEND",
+          "city": "KNOXVILLE",
+          "state": "TN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "AMALGAMATED VISION LLC",
+          "amount": 302000,
+          "purpose": "SBIR, INTERN STIPEND",
+          "city": "BRENTWOOD",
+          "state": "TN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "AVIATION RESOURCES AND CONSULTING SERVICES LLC",
+          "amount": 300000,
+          "purpose": "SBIR",
+          "city": "COOKEVILLE",
+          "state": "TN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2025,
+          "recipient": "COVERT DEFENSES LLC",
+          "amount": 300000,
+          "purpose": "SBIR",
+          "city": "WEST LAFAYETTE",
+          "state": "IN",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "TN",
       "ein": "621471789",
       "funder": "THE COMMUNITY FDN OF MIDDLE TN INC",
       "city": "NASHVILLE",
@@ -879,6 +1129,38 @@
           "purpose": "UNRESTRICTED FUNDS",
           "city": "ST LOUIS",
           "state": "MO",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "TN",
+      "ein": "810729268",
+      "funder": "MDCDC INC",
+      "city": "MEMPHIS",
+      "kind": "public",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 12233,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "EL2 LLC",
+        "amount": 12233,
+        "purpose": "Improvement"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "EL2 LLC",
+          "amount": 12233,
+          "purpose": "Improvement",
+          "city": "Memphis",
+          "state": "TN",
           "proof": "ein_not_exempt",
           "basis": "a company form, and an EIN the IRS exempt list does not hold"
         }
@@ -1086,6 +1368,58 @@
     },
     {
       "state": "SC",
+      "ein": "562049813",
+      "funder": "SOUTH CAROLINA ASSOCIATION FOR COMMUNITY ECONOMIC DEVELOPMENT",
+      "city": "CHARLESTON",
+      "kind": "public",
+      "businessGrantCount": 3,
+      "confirmedCount": 3,
+      "possibleCount": 0,
+      "businessTotal": 30000,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "Natramedics LLC",
+        "amount": 10000,
+        "purpose": "Garden Grant"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "Natramedics LLC",
+          "amount": 10000,
+          "purpose": "Garden Grant",
+          "city": "Philadelphia",
+          "state": "PA",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "Saxmore Farms LLC",
+          "amount": 10000,
+          "purpose": "Garden Grant",
+          "city": "Dorchester",
+          "state": "SC",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        },
+        {
+          "year": 2024,
+          "recipient": "Session Farm LLC",
+          "amount": 10000,
+          "purpose": "Garden Grant",
+          "city": "Hemingway",
+          "state": "SC",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "SC",
       "ein": "570351398",
       "funder": "SPARTANBURG COUNTY FOUNDATION",
       "city": "SPARTANBURG",
@@ -1142,6 +1476,38 @@
           "amount": 500,
           "purpose": "ASSISTANCE GIVEN",
           "city": "LATTA",
+          "state": "SC",
+          "proof": "ein_not_exempt",
+          "basis": "a company form, and an EIN the IRS exempt list does not hold"
+        }
+      ]
+    },
+    {
+      "state": "SC",
+      "ein": "813339941",
+      "funder": "BEAUFORT COUNTY ECONOMIC DEVELOPMENT CORPORATION",
+      "city": "BEAUFORT",
+      "kind": "public",
+      "businessGrantCount": 1,
+      "confirmedCount": 1,
+      "possibleCount": 0,
+      "businessTotal": 50000,
+      "yearsWithBusiness": [
+        2024
+      ],
+      "lastGaveYear": 2024,
+      "lastGave": {
+        "recipient": "SOLOMON PROPERTY HOLDINGS SC LLC",
+        "amount": 50000,
+        "purpose": "DEVELOPMENT INCENTIVES"
+      },
+      "business": [
+        {
+          "year": 2024,
+          "recipient": "SOLOMON PROPERTY HOLDINGS SC LLC",
+          "amount": 50000,
+          "purpose": "DEVELOPMENT INCENTIVES",
+          "city": "BLUFFTON",
           "state": "SC",
           "proof": "ein_not_exempt",
           "basis": "a company form, and an EIN the IRS exempt list does not hold"

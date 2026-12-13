@@ -175,10 +175,12 @@ async function bmfTargets() {
     if (!(assets >= MIN_ASSETS)) continue;
     const ntee = (row.NTEE_CD ?? "").trim();
     const isPrivate = code === "03" || code === "04";
-    // Public grantmakers: foundation code 15 is a public charity in the BMF,
-    // and NTEE T20-T39 is grantmaking. A school or a church (codes 10-12) also
-    // files a 990 but does not take business applications.
-    const isPublic = (code === "15" || code === "00") && /^T[23]/u.test(ntee);
+    // Public grantmakers: foundation code 15 is a public charity in the BMF.
+    // NTEE T20-T39 is grantmaking (community and corporate foundations), and
+    // S20-S39 is community and economic development, where a business grant
+    // usually lives. A school or a church (codes 10-12) also files a 990 but
+    // does not take business applications.
+    const isPublic = (code === "15" || code === "00") && /^(T[23]|S[23])/u.test(ntee);
     if (KIND === "private" && !isPrivate) continue;
     if (KIND === "public" && !isPublic) continue;
     if (KIND === "both" && !isPrivate && !isPublic) continue;
