@@ -59,7 +59,8 @@ const FORMAT_ALIASES: Record<string, string> = {
 };
 const formatExtension = (format: string) =>
   FORMAT_ALIASES[format.trim().toLowerCase()] ?? format.trim().toLowerCase().replace(/^\./u, "");
-const PLACEHOLDER = /\[(?:needs?|tbd|insert|confirm|todo)\b[^\]]*\]|\b(?:TODO|TBD)\b/iu;
+const PLACEHOLDER =
+  /\[(?:needs?|tbd|insert|confirm|todo)\b[^\]]*\]|\b(?:TODO|TBD)\b|scaffold: replace this paragraph with your own answer before filing\./iu;
 const MARKDOWN = /\*\*|^#{1,6}\s|\|/mu;
 const STOP_WORDS = new Set([
   "the",

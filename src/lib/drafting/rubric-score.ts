@@ -1,4 +1,5 @@
 import { criterionSectionIndex, criterionTerms } from "@/lib/ai/proposal-policy";
+import { wordCount as countWords } from "@/lib/text/word-count";
 
 /**
  * Score a draft against the funder's own published rubric.
@@ -39,8 +40,6 @@ export type FunderRubricScore = {
 
 type DraftSection = { title: string; body: string };
 
-const countWords = (text: string) => (text.trim() ? text.trim().split(/\s+/u).length : 0);
-
 /** The first two sentences, lowercased, for the "can a reviewer find it" test. */
 function openingSentences(text: string) {
   return text
@@ -50,7 +49,7 @@ function openingSentences(text: string) {
     .toLowerCase();
 }
 
-function parseSections(text: string): DraftSection[] {
+export function parseSections(text: string): DraftSection[] {
   const matches = [...text.matchAll(/^(#{1,6})\s+(.+)\s*$/gmu)];
   return matches.map((match, index) => {
     const title = match[2]?.trim() ?? "";

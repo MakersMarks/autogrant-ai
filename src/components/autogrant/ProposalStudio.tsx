@@ -29,8 +29,11 @@ import { grantDeadlinePassed, type Grant, type UnifiedGrant } from "@/lib/grants
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import { hasEinEvidence } from "@/lib/grants/eligibility-screen";
 import { evaluateProposalRedTeam, redTeamFindingIsProblem } from "@/lib/ai/red-team";
+import { trackEvent } from "@/lib/analytics/tracker";
+import { draftSignal } from "@/lib/analytics/export-signal";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
-import { standardTemplate } from "@/lib/ai/standard-template";
+import { isScaffoldBody, standardTemplate } from "@/lib/ai/standard-template";
+import { useFounderVoice } from "./use-founder-voice";
 import { buildBudgetJustification, type BudgetInput, BudgetCalculation } from "@/lib/budget";
 import { loadBudget, loadRecentBudget, saveBudget } from "@/lib/budget-store";
 import {
@@ -284,7 +287,10 @@ export function ProposalStudio({
       sections: string[];
     };
   } | null>(null);
-  const editedSections = useRef(new Set<string>());
+  const founderVoice = useFounderVoice();
+  // The export counts are built after the audit is derived, so the click handler
+  // reads this ref instead of a value declared further down the component.
+  const exportedSignal = useRef<Record<string, number | string>>({});
   useEffect(() => {
     let active = true;
     void Promise.resolve()
@@ -397,6 +403,20 @@ export function ProposalStudio({
     ],
     [docs],
   );
+  // A scaffold is a prompt, not an answer. Export stays locked until the founder
+  // replaces it, so a filed package cannot read "Scaffold: replace this paragraph".
+  const scaffoldSections = useMemo(
+    () => [
+      ...new Set(
+        Object.values(docs).flatMap((doc) =>
+          (doc?.sections ?? [])
+            .filter((section) => isScaffoldBody(section.body))
+            .map((section) => section.title),
+        ),
+      ),
+    ],
+    [docs],
+  );
   /** The steps only the founder can finish, shown before any drafting starts. */
   const studioTodoList = useMemo(() => {
     return studioTodos({
@@ -422,7 +442,7 @@ export function ProposalStudio({
       ),
       budgetValid: Boolean(budgetCalculation?.valid),
       factsCount: proofFacts.split("\n").filter((line) => line.trim()).length,
-      placeholderCount: openPlaceholders.length,
+      placeholderCount: openPlaceholders.length + scaffoldSections.length,
     });
   }, [
     docs,
@@ -433,7 +453,19 @@ export function ProposalStudio({
     proofFacts,
     savedRead,
     openPlaceholders,
+    scaffoldSections,
   ]);
+  /** A template prompt is not an answer, so no copy may leave the studio with it. */
+  const scaffoldLeft = (sections: ReadonlyArray<{ body: string }>) => {
+    const count = sections.filter((section) => isScaffoldBody(section.body)).length;
+    if (count === 0) return false;
+    toast.error(
+      `Replace the template prompt in ${count} ${
+        count === 1 ? "section" : "sections"
+      } before download or export.`,
+    );
+    return true;
+  };
   const placeholdersLeft = () => {
     if (openPlaceholders.length === 0) return false;
     toast.error(
@@ -606,7 +638,8 @@ export function ProposalStudio({
    * The package has to stay finishable when the model is unavailable: a free
    * daily limit or a provider outage used to leave the ZIP export disabled. This
    * fills every required document with a scaffold the applicant answers in their
-   * own words, which the standards check and the export both accept.
+   * own words. The standards check blocks the scaffold, and the export stays
+   * locked until the founder replaces it, so a prompt is never filed as an answer.
    */
   const insertStandardTemplates = () => {
     const targets = requiredDocuments.length
@@ -620,13 +653,17 @@ export function ProposalStudio({
     setDocs((previous) => {
       const next = { ...previous };
       for (const target of missing) {
+        const sections = standardTemplate({
+          type: target.type,
+          ...(target.headings.length ? { headings: target.headings } : {}),
+          grantTitle: grant.title,
+          funder: grant.funder,
+        });
+        // A scaffold is template prose. It is the original, so an edit of it
+        // cannot be mistaken for the founder's own writing.
+        founderVoice.recordGenerated(target.type, sections);
         next[target.type] = {
-          sections: standardTemplate({
-            type: target.type,
-            ...(target.headings.length ? { headings: target.headings } : {}),
-            grantTitle: grant.title,
-            funder: grant.funder,
-          }),
+          sections,
           fileName: documentSpecs[target.type].fileLabel,
         };
       }
@@ -644,36 +681,50 @@ export function ProposalStudio({
   /** Intake answers plus what the founder typed in the studio, newest last. */
   const factsForDraft = () => [...loadQuizNotes(), ...loadDraftFacts(grant.id)].slice(0, 40);
 
-  const generateInput = (docType: DocumentType, applicationId?: string) => ({
-    data: {
-      type: docType,
-      ...(sectionsFor(docType) ? { requiredSections: sectionsFor(docType) } : {}),
-      title: grant.title,
-      funder: grant.funder,
-      amount: grant.amount,
-      eligibilityReason: grant.eligibilityReason,
-      grantId: grant.id,
-      ...(grant.funderType ? { funderType: grant.funderType } : {}),
-      ...(grant.poolTier ? { poolTier: grant.poolTier } : {}),
-      summaryText: grant.summaryText ?? "",
-      prerequisites: grant.prerequisites ?? [],
-      ...((grant.portalUrl ?? grant.officialUrl)
-        ? { portalUrl: grant.portalUrl ?? grant.officialUrl }
-        : {}),
-      ...(guidelinesUrl.trim() ? { guidelinesUrl: guidelinesUrl.trim() } : {}),
-      ...(applicationId ? { applicationId } : {}),
-      requirements: parsedBOM ?? undefined,
-      // Self-reported answers from the adaptive intake quiz, so a draft can
-      // state the same facts the applicant gave instead of leaving them blank.
-      ...(factsForDraft().length ? { selfReportedFacts: factsForDraft() } : {}),
-      // A record, a lien or a tax balance is sent, but the server drops it
-      // unless this notice's own questions ask about that topic.
-      ...(loadQuizDisclosureNotes().length ? { disclosureNotes: loadQuizDisclosureNotes() } : {}),
-      ...(budgetInput && budgetCalculation?.valid
-        ? { budgetJustificationText: buildBudgetJustification(budgetInput, budgetCalculation) }
-        : {}),
-    },
-  });
+  /**
+   * Only text the founder changed in this session becomes a tone sample, so the
+   * writer never learns from its own untouched output.
+   */
+  const draftBodies = () =>
+    Object.values(docs)
+      .flatMap((doc) => doc?.sections ?? [])
+      .map((section) => section.body)
+      .join("\n\n");
+
+  const generateInput = (docType: DocumentType, applicationId?: string) => {
+    const toneSample = founderVoice.toneSample(docType);
+    return {
+      data: {
+        type: docType,
+        ...(sectionsFor(docType) ? { requiredSections: sectionsFor(docType) } : {}),
+        title: grant.title,
+        funder: grant.funder,
+        amount: grant.amount,
+        eligibilityReason: grant.eligibilityReason,
+        grantId: grant.id,
+        ...(grant.funderType ? { funderType: grant.funderType } : {}),
+        ...(grant.poolTier ? { poolTier: grant.poolTier } : {}),
+        summaryText: grant.summaryText ?? "",
+        prerequisites: grant.prerequisites ?? [],
+        ...((grant.portalUrl ?? grant.officialUrl)
+          ? { portalUrl: grant.portalUrl ?? grant.officialUrl }
+          : {}),
+        ...(guidelinesUrl.trim() ? { guidelinesUrl: guidelinesUrl.trim() } : {}),
+        ...(applicationId ? { applicationId } : {}),
+        requirements: parsedBOM ?? undefined,
+        // Self-reported answers from the adaptive intake quiz, so a draft can
+        // state the same facts the applicant gave instead of leaving them blank.
+        ...(factsForDraft().length ? { selfReportedFacts: factsForDraft() } : {}),
+        // A record, a lien or a tax balance is sent, but the server drops it
+        // unless this notice's own questions ask about that topic.
+        ...(loadQuizDisclosureNotes().length ? { disclosureNotes: loadQuizDisclosureNotes() } : {}),
+        ...(budgetInput && budgetCalculation?.valid
+          ? { budgetJustificationText: buildBudgetJustification(budgetInput, budgetCalculation) }
+          : {}),
+        ...(toneSample ? { toneSample } : {}),
+      },
+    };
+  };
 
   /**
    * One click, one section. Each call writes a single section and returns the
@@ -760,6 +811,8 @@ export function ProposalStudio({
         setProgress(null);
         const sections = r.drafted;
         const fileName = r.fileName ?? documentSpecs[type].fileLabel;
+        // New model text replaces whatever the founder had edited here.
+        founderVoice.recordGenerated(type, sections);
         setDocs((d) => ({ ...d, [type]: { sections, fileName } }));
         if (r.figureReplacements.length) {
           toast.warning(
@@ -868,6 +921,13 @@ export function ProposalStudio({
         failures.push(`${document.label}: ${e instanceof Error ? e.message : "generation failed"}`);
       }
     }
+    // Only the documents this run rewrote have new model text. An untouched
+    // document keeps its own original, so a founder's edit there still counts
+    // as the founder's words on the next draft.
+    for (const [draftType, draft] of Object.entries(drafts)) {
+      if (!pending.some((document) => document.type === draftType)) continue;
+      founderVoice.recordGenerated(draftType, draft.sections);
+    }
     setDocs(drafts);
     if (applicationId) {
       setAppId(applicationId);
@@ -902,10 +962,9 @@ export function ProposalStudio({
 
   const plain = (s: Section[]) => s.map((x) => `${x.title}\n\n${toCleanText(x.body)}`).join("\n\n");
   const copy = async () => {
-    if (current) {
-      await navigator.clipboard.writeText(plain(current.sections));
-      toast.success("Clean text copied");
-    }
+    if (!current || placeholdersLeft() || scaffoldLeft(current.sections)) return;
+    await navigator.clipboard.writeText(plain(current.sections));
+    toast.success("Clean text copied");
   };
   const copySection = async (section: Section) => {
     try {
@@ -916,7 +975,7 @@ export function ProposalStudio({
     }
   };
   const download = () => {
-    if (!current || placeholdersLeft()) return;
+    if (!current || placeholdersLeft() || scaffoldLeft(current.sections)) return;
     const url = URL.createObjectURL(new Blob([plain(current.sections)], { type: "text/plain" }));
     const a = document.createElement("a");
     a.href = url;
@@ -925,7 +984,7 @@ export function ProposalStudio({
     URL.revokeObjectURL(url);
   };
   const downloadPdf = () => {
-    if (!current || placeholdersLeft()) return;
+    if (!current || placeholdersLeft() || scaffoldLeft(current.sections)) return;
     try {
       const requiredFont = parsedBOM?.formatting.fontFamilyRequired ?? "";
       const bytes = createPdf(
@@ -965,6 +1024,7 @@ export function ProposalStudio({
   };
   const exportPackage = async () => {
     if (placeholdersLeft()) return;
+    if (scaffoldLeft(Object.values(docs).flatMap((doc) => doc?.sections ?? []))) return;
     const documents = Object.values(docs).flatMap((doc) => (doc ? [doc] : []));
     const budget =
       budgetInput && budgetCalculation?.valid
@@ -1059,6 +1119,10 @@ export function ProposalStudio({
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       trackLovableEvent("application_package_exported");
+      // Counts only: how much work the package still needed, never its text.
+      // The click runs after render, so the ref holds the counts from the latest
+      // render. No draft text is in it.
+      trackEvent("application_package_exported", { properties: exportedSignal.current });
       toast.success("Application package downloaded. Review all drafts before submission.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not export the application package.");
@@ -1069,7 +1133,7 @@ export function ProposalStudio({
   const updateBody = (i: number, body: string) => {
     if (!current) return;
     setDirty(true);
-    editedSections.current.add(`${type}:${i}`);
+    founderVoice.recordEdit(type, i, body);
     setDocs((d) => ({
       ...d,
       [type]: {
@@ -1115,11 +1179,19 @@ export function ProposalStudio({
       setAppId(r.applicationId);
       void seedApplicationDeadlineOnCreate(appId, r.applicationId, grant.deadline);
       setDirty(false);
-      if (editedSections.current.size > 0) {
+      if (founderVoice.editedCount() > 0) {
         trackLovableEvent("proposal_sections_saved", {
-          editedSectionCount: editedSections.current.size,
+          editedSectionCount: founderVoice.editedCount(),
         });
-        editedSections.current.clear();
+        // Counts only: how many sections the founder changed, never their text.
+        trackEvent("proposal_sections_saved", {
+          properties: draftSignal({
+            documents: Object.keys(docs).length,
+            text,
+            editedSections: founderVoice.editedCount(),
+          }),
+        });
+        founderVoice.clearEditedCount();
       }
       toast.success("Proposal edits saved");
       onSaved();
@@ -1200,6 +1272,11 @@ export function ProposalStudio({
         },
       })
     : null;
+  exportedSignal.current = draftSignal({
+    documents: Object.keys(docs).length,
+    text: auditProposalText,
+    audit,
+  });
   const moduleLabels: Record<string, string> = {
     structure: "Format, Prompts & Rubric",
     evidence: "Vault Evidence",
@@ -1234,7 +1311,16 @@ export function ProposalStudio({
             aria-label="Close"
             onClick={() => {
               if (dirty && !window.confirm("Discard unsaved proposal edits?")) return;
-              if (dirty) trackLovableEvent("proposal_edits_discarded");
+              if (dirty) {
+                trackLovableEvent("proposal_edits_discarded");
+                trackEvent("proposal_edits_discarded", {
+                  properties: draftSignal({
+                    documents: Object.keys(docs).length,
+                    text: draftBodies(),
+                    editedSections: founderVoice.editedCount(),
+                  }),
+                });
+              }
               onClose();
             }}
             className="text-muted-foreground"
@@ -2664,6 +2750,19 @@ export function ProposalStudio({
                 </p>
               </div>
             )}
+            {scaffoldSections.length > 0 && (
+              <div className="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <p className="font-semibold">
+                  {scaffoldSections.length}{" "}
+                  {scaffoldSections.length === 1 ? "section still holds" : "sections still hold"}{" "}
+                  the template prompt. Export is locked until you replace it with your own words.
+                </p>
+                <p className="mt-1 break-words">
+                  {scaffoldSections.slice(0, 4).join(" · ")}
+                  {scaffoldSections.length > 4 ? ` and ${scaffoldSections.length - 4} more` : ""}
+                </p>
+              </div>
+            )}
             {!draftGate.open && (
               <p className="w-full text-xs text-amber-700">
                 Before you draft, answer “{draftGate.question?.label ?? "the legal status question"}
@@ -2672,7 +2771,17 @@ export function ProposalStudio({
             )}
             <button
               disabled={busy || !draftGate.open || deadlinePassed}
-              onClick={run}
+              onClick={() => {
+                if (current) {
+                  trackEvent("proposal_section_regenerated", {
+                    properties: draftSignal({
+                      documents: Object.keys(docs).length,
+                      text: draftBodies(),
+                    }),
+                  });
+                }
+                run();
+              }}
               className="flex-1 py-2.5 bg-primary text-primary-foreground font-bold rounded-lg text-sm disabled:opacity-40"
             >
               {progress?.type === type && !current

@@ -1,0 +1,106 @@
+import type { AnalyticsEvent } from "./events";
+
+/**
+ * What the exported packages suggest changing, in plain words.
+ *
+ * This is the whole of AutoGrant's learning loop, and it stops here on purpose:
+ * the site reads its own results and proposes one rule. A person reads it,
+ * changes the rule, and runs the baseline drafts. Nothing changes by itself, so
+ * a bad week of data can never rewrite the writer.
+ */
+
+export type RuleProposal = {
+  /** The audit finding code, as an internal name. */
+  code: string;
+  /** The same finding in plain words, for the owner's page. */
+  label: string;
+  /** Exports in this window that carried the finding. */
+  exports: number;
+  /** One rule to try, or the neutral default for an unknown code. */
+  suggestion: string;
+};
+
+const DEFAULT_SUGGESTION =
+  "Read three exports with this finding, change one rule, and re-run the baseline drafts before shipping.";
+
+type CodeInfo = { label: string; suggestion: string };
+
+/** One place for a finding's plain label and the rule it suggests. Four codes
+ * name a rule for the writer; the rest are an action for the founder, so they
+ * share the default suggestion. */
+const CODE_INFO: Record<string, CodeInfo> = {
+  paragraphs_without_detail: {
+    label: "A paragraph with no detail",
+    suggestion:
+      "Ask the writer for one number or one named detail in every long paragraph. Re-run the baseline drafts.",
+  },
+  figures_not_in_supplied_facts: {
+    label: "A number with no source",
+    suggestion:
+      "Tighten the figure rule: a number the founder did not supply becomes a placeholder. Re-run the baseline drafts.",
+  },
+  banned_terms_found: {
+    label: "Inflated wording",
+    suggestion:
+      "Add the recurring term to bannedPhrases, then re-run the baseline drafts to prove nothing else moved.",
+  },
+  repetitive_lengths_or_sentences: {
+    label: "Repeated sentence or paragraph length",
+    suggestion:
+      "Ask for varied sentence and paragraph length in the writer prompt. Re-run the baseline drafts.",
+  },
+  budget_item_narrative_mismatch: {
+    label: "A budget line the narrative does not mention",
+    suggestion: DEFAULT_SUGGESTION,
+  },
+  budget_total_narrative_mismatch: {
+    label: "A total the narrative does not match",
+    suggestion: DEFAULT_SUGGESTION,
+  },
+  required_evidence_missing: {
+    label: "Required evidence that is not in the Vault",
+    suggestion: DEFAULT_SUGGESTION,
+  },
+  missing_headings: {
+    label: "A required heading that is missing",
+    suggestion: DEFAULT_SUGGESTION,
+  },
+};
+
+/**
+ * Review codes that describe the draft itself. A review code for a missing input
+ * (no budget, no verified rubric) is an action for the founder, not a rule for
+ * the writer, so it never becomes a proposal.
+ */
+const REVIEW_QUALITY_CODES = new Set([
+  "paragraphs_without_detail",
+  "bullet_heavy",
+  "repetitive_lengths_or_sentences",
+]);
+
+/** The most common findings across exports, with one suggested rule each. */
+export function ruleProposals(events: readonly AnalyticsEvent[], limit = 3): RuleProposal[] {
+  const counts = new Map<string, number>();
+  for (const event of events) {
+    if (event.eventName !== "application_package_exported") continue;
+    for (const key of ["problem_codes", "review_codes"] as const) {
+      const raw = event.properties?.[key];
+      if (typeof raw !== "string") continue;
+      for (const part of raw.split(",")) {
+        const code = part.trim();
+        if (!code) continue;
+        if (key === "review_codes" && !REVIEW_QUALITY_CODES.has(code)) continue;
+        counts.set(code, (counts.get(code) ?? 0) + 1);
+      }
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([code, exports]) => ({
+      code,
+      label: CODE_INFO[code]?.label ?? code.replace(/_/gu, " "),
+      exports,
+      suggestion: CODE_INFO[code]?.suggestion ?? DEFAULT_SUGGESTION,
+    }));
+}

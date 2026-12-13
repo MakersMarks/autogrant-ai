@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AnalyticsEvent } from "@/lib/analytics/events";
@@ -48,14 +48,31 @@ type LoadResult = {
     byStatus: Array<{ key: string; count: number }>;
   } | null;
   directory?: { programs: number; largestAward: number | null; programsWithAward: number } | null;
-  security?: { flagged: boolean; flaggedEmail: string; alertSent: boolean; alertReason: string } | null;
-  inbox?: { available: boolean; alerts: Array<{ at: string; email: string; userId: string; path: string; reason: string; readAt: string | null }> } | null;
+  security?: {
+    flagged: boolean;
+    flaggedEmail: string;
+    alertSent: boolean;
+    alertReason: string;
+  } | null;
+  inbox?: {
+    available: boolean;
+    alerts: Array<{
+      at: string;
+      email: string;
+      userId: string;
+      path: string;
+      reason: string;
+      readAt: string | null;
+    }>;
+  } | null;
   ownerEmail?: string;
   emailAlerts?: boolean;
 };
 
 const load = loadAnalytics as unknown as { mockResolvedValue: (value: LoadResult) => void };
-const acknowledge = acknowledgeOwnerAlerts as unknown as { mockResolvedValue: (value: { cleared: number }) => void };
+const acknowledge = acknowledgeOwnerAlerts as unknown as {
+  mockResolvedValue: (value: { cleared: number }) => void;
+};
 
 let seq = 0;
 
@@ -139,6 +156,33 @@ describe("OwnerAnalytics", () => {
     expect(screen.getByText("The analytics table is not created yet.")).toBeInTheDocument();
     expect(screen.queryByTestId("stat-visits")).not.toBeInTheDocument();
     expect(screen.queryByText("Bounce rate")).not.toBeInTheDocument();
+  });
+
+  it("counts export quality from the stored counts and proposes one rule", async () => {
+    load.mockResolvedValue({
+      ok: true,
+      configured: true,
+      reason: "",
+      events: [
+        event("a", "application_package_exported", {
+          properties: { audit_problems: 0, weak_criteria: 0 },
+        }),
+        event("b", "application_package_exported", {
+          properties: {
+            audit_problems: 4,
+            weak_criteria: 1,
+            review_codes: "paragraphs_without_detail",
+          },
+        }),
+      ],
+    });
+    render(<OwnerAnalytics />);
+
+    const panel = await screen.findByRole("region", { name: "Draft quality at export" });
+    expect(within(panel).getByText("Packages exported")).toBeTruthy();
+    expect(within(panel).getByText("Had an audit problem")).toBeTruthy();
+    expect(screen.getByText(/Average audit problems per package: 2\./)).toBeTruthy();
+    expect(screen.getByText("A paragraph with no detail")).toBeTruthy();
   });
 
   it("counts each funnel step from the session events", async () => {
@@ -245,7 +289,9 @@ describe("OwnerAnalytics", () => {
     expect(screen.getByTestId("velocity-visited")).toHaveTextContent("3");
     expect(screen.getByTestId("velocity-studio")).toHaveTextContent("1");
     expect(screen.getAllByText(/115 checked programs/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Largest single published award: \$25,000 \(never a sum\)/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Largest single published award: \$25,000 \(never a sum\)/),
+    ).toBeInTheDocument();
     expect(screen.getByText("Sole Proprietorship")).toBeInTheDocument();
   });
 
@@ -256,7 +302,12 @@ describe("OwnerAnalytics", () => {
       status: 403,
       reason: "This dashboard is private. Your account was flagged and the owner was notified.",
       events: [],
-      security: { flagged: true, flaggedEmail: "other@example.com", alertSent: true, alertReason: "" },
+      security: {
+        flagged: true,
+        flaggedEmail: "other@example.com",
+        alertSent: true,
+        alertReason: "",
+      },
     });
     render(<OwnerAnalytics />);
 
@@ -281,7 +332,9 @@ describe("OwnerAnalytics", () => {
     });
     render(<OwnerAnalytics />);
 
-    await waitFor(() => expect(screen.getByTestId("owner-email")).toHaveTextContent("magoneesupport@gmail.com"));
+    await waitFor(() =>
+      expect(screen.getByTestId("owner-email")).toHaveTextContent("magoneesupport@gmail.com"),
+    );
     expect(screen.getByText(/Add RESEND_API_KEY when you get it/)).toBeInTheDocument();
     expect(screen.getByTestId("owner-alert-none")).toHaveTextContent("No blocked access attempts");
   });
@@ -311,7 +364,9 @@ describe("OwnerAnalytics", () => {
     });
     render(<OwnerAnalytics />);
 
-    await waitFor(() => expect(screen.getByTestId("owner-alert-count")).toHaveTextContent("1 blocked access attempt"));
+    await waitFor(() =>
+      expect(screen.getByTestId("owner-alert-count")).toHaveTextContent("1 blocked access attempt"),
+    );
     expect(screen.getByText(/other@example\.com tried \/admin\/analytics/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));

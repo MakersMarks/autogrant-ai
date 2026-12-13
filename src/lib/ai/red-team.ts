@@ -1,6 +1,7 @@
 import type { GrantRequirementBOM } from "./rfp-parser";
 import { scoreAgainstFunderRubric, type FunderRubricScore } from "@/lib/drafting/rubric-score";
 import { ungroundedFigures } from "@/lib/drafting/figure-grounding";
+import { genericParagraphs, genericParagraphSummary } from "@/lib/drafting/specific-detail";
 
 export const redTeamRubricWeights = {
   structure: 25,
@@ -110,6 +111,23 @@ export const redTeamBannedTerms = [
   "pivotal",
   "crucial",
   "furthermore",
+] as const;
+
+/**
+ * Real names that contain a banned word. "Foster care" is a service, not the
+ * inflated verb the list means, so a true phrase is never reported as filler.
+ */
+export const redTeamAllowedPhrases = [
+  "foster care",
+  "foster family",
+  "foster families",
+  "foster youth",
+  "foster child",
+  "foster children",
+  "foster parent",
+  "foster parents",
+  "foster home",
+  "foster homes",
 ] as const;
 
 type ParsedSection = { heading: string; body: string };
@@ -435,7 +453,11 @@ function evaluateWriting(text: string) {
   }
 
   const lower = text.toLowerCase();
-  const bannedMatches = redTeamBannedTerms.filter((term) => lower.includes(term));
+  const scannable = redTeamAllowedPhrases.reduce(
+    (value, phrase) => value.split(phrase).join(" "),
+    lower,
+  );
+  const bannedMatches = redTeamBannedTerms.filter((term) => scannable.includes(term));
   const bannedRate = Math.max(0, 1 - bannedMatches.length / 3);
   findings.push(
     bannedMatches.length
@@ -487,6 +509,17 @@ function evaluateWriting(text: string) {
       : {
           code: "bullets_within_threshold",
           message: "Bullet use is within the heuristic 20% threshold.",
+        },
+  );
+
+  const generic = genericParagraphs(text);
+  findings.push(
+    generic.length
+      ? { code: "paragraphs_without_detail", message: genericParagraphSummary(generic) }
+      : {
+          code: "paragraphs_specific",
+          message:
+            "No long paragraph was flagged: each one carries a number, a named detail, or a measurement plan.",
         },
   );
 
@@ -677,6 +710,8 @@ const FIVE_C_CODE_MAP: Record<string, readonly FiveCCodeMapping[]> = {
   varied_lengths: [{ c: "coherence", status: "pass" }],
   bullet_heavy: [{ c: "coherence", status: "review" }],
   bullets_within_threshold: [{ c: "coherence", status: "pass" }],
+  paragraphs_without_detail: [{ c: "coherence", status: "review" }],
+  paragraphs_specific: [{ c: "coherence", status: "pass" }],
   budget_total_narrative_mismatch: [{ c: "consistency", status: "fail" }],
   budget_total_narrative_aligned: [{ c: "consistency", status: "pass" }],
   budget_item_narrative_mismatch: [{ c: "consistency", status: "fail" }],
@@ -698,6 +733,15 @@ const FIVE_C_CODE_MAP: Record<string, readonly FiveCCodeMapping[]> = {
 
 export function redTeamFindingIsProblem(code: string): boolean {
   return (FIVE_C_CODE_MAP[code] ?? []).some((mapping) => mapping.status === "fail");
+}
+
+/** Fail, review, pass, or null for a code the checklist does not know. */
+export function redTeamFindingStatus(code: string): FiveCCodeStatus | null {
+  const mappings = FIVE_C_CODE_MAP[code];
+  if (!mappings?.length) return null;
+  if (mappings.some((mapping) => mapping.status === "fail")) return "fail";
+  if (mappings.some((mapping) => mapping.status === "review")) return "review";
+  return "pass";
 }
 
 function fiveCsFor(modules: readonly RedTeamModuleResult[]): FiveCResult[] {

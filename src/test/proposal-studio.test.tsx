@@ -47,6 +47,7 @@ vi.mock("@/components/autogrant/BudgetBuilder", () => ({
 }));
 
 vi.mock("@/lib/lovable-error-reporting", () => ({ trackLovableEvent: vi.fn() }));
+vi.mock("@/lib/analytics/tracker", () => ({ trackEvent: vi.fn() }));
 
 import { ProposalStudio } from "@/components/autogrant/ProposalStudio";
 import { toast } from "sonner";
@@ -345,6 +346,88 @@ describe("Proposal studio document selection", () => {
     clicked.mockRestore();
   });
 
+  it("records a regenerate as counts, never the draft text", async () => {
+    const { trackEvent } = await import("@/lib/analytics/tracker");
+    seedLegalFact();
+    serverFns.draftDocumentStep.mockImplementation(async () => ({
+      done: true,
+      total: 1,
+      drafted: [
+        {
+          title: "Community & Market Need",
+          body: "We serve 96 families in Cedar Rapids, Iowa and will buy one oven for $18,400.",
+        },
+      ],
+      applicationId: "app-1",
+      fileName: "Statement of Need",
+    }));
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: "Open Statement of Need" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Regenerate/ }));
+
+    await vi.waitFor(() => {
+      expect(vi.mocked(trackEvent)).toHaveBeenCalledWith(
+        "proposal_section_regenerated",
+        expect.anything(),
+      );
+    });
+    expect(JSON.stringify(vi.mocked(trackEvent).mock.calls)).not.toContain("Cedar Rapids");
+  });
+
+  it("keeps the founder's own sentence as a voice sample after Save", async () => {
+    seedLegalFact();
+    serverFns.draftDocumentStep.mockImplementation(async () => ({
+      done: true,
+      total: 1,
+      drafted: [
+        {
+          title: "Community & Market Need",
+          body: "We serve 96 families in Cedar Rapids, Iowa and will buy one oven for $18,400.",
+        },
+      ],
+      applicationId: "app-1",
+      fileName: "Statement of Need",
+    }));
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: "Open Statement of Need" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+    await screen.findAllByDisplayValue(/96 families/u);
+
+    const editor = screen
+      .getAllByRole("textbox")
+      .find(
+        (box) =>
+          !box.getAttribute("aria-label") &&
+          (box as HTMLTextAreaElement).value.includes("96 families"),
+      )!;
+    const founder = " Our back room is already full in March and families wait outside.";
+    fireEvent.change(editor, {
+      target: { value: `${(editor as HTMLTextAreaElement).value}${founder}` },
+    });
+    const save = screen
+      .getAllByRole("button")
+      .find((button) => /^Save( Edits)?$/u.test(button.textContent ?? ""))!;
+    fireEvent.click(save);
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Regenerate/ }));
+
+    await waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalledTimes(2));
+    const input = serverFns.draftDocumentStep.mock.calls.at(-1)?.[0] as {
+      data: { toneSample?: string };
+    };
+    expect(input.data.toneSample).toContain("Our back room is already full in March");
+    expect(input.data.toneSample).not.toContain("96 families");
+  });
+
   it("sends the facts typed in the studio to the writer", async () => {
     seedLegalFact();
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
@@ -553,5 +636,57 @@ describe("Proposal studio document selection", () => {
     );
     expect(screen.getAllByText("Passes check")).toHaveLength(2);
     expect(serverFns.draftDocumentStep).toHaveBeenCalledTimes(2);
+  });
+
+  it("locks the export while a section still holds the template prompt", async () => {
+    seedLegalFact();
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: "Insert standard templates" }));
+
+    expect(await screen.findByText(/still hold the template prompt/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Export Application Package/ }));
+
+    // The scaffold carries a bracket the export lock refuses.
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+      expect.stringContaining("bracketed placeholder"),
+    );
+  });
+
+  it("records the export at the click, as counts and no draft text", async () => {
+    const { trackEvent } = await import("@/lib/analytics/tracker");
+    // jsdom has no blob URLs; the export still has to reach its own event.
+    URL.createObjectURL = vi.fn(() => "blob:test-package");
+    URL.revokeObjectURL = vi.fn();
+    seedLegalFact();
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: /Draft all required \(2 left\)/ }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Draft all required \(0 left\)/ })).toBeVisible(),
+    );
+
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click");
+    fireEvent.click(screen.getByRole("button", { name: /Export Application Package/ }));
+
+    await waitFor(() =>
+      expect(vi.mocked(trackEvent)).toHaveBeenCalledWith(
+        "application_package_exported",
+        expect.anything(),
+      ),
+    );
+    const exported = vi
+      .mocked(trackEvent)
+      .mock.calls.find(([name]) => name === "application_package_exported");
+    const properties = (exported?.[1] as { properties?: Record<string, unknown> }).properties ?? {};
+    expect(typeof properties["documents"]).toBe("number");
+    expect(JSON.stringify(properties)).not.toContain("Community");
+    clicked.mockRestore();
   });
 });

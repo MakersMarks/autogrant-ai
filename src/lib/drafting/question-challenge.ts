@@ -1,0 +1,92 @@
+import { HAS_NUMBER_WORD } from "./number-words";
+
+/**
+ * The second question Stark asks when an answer sounds complete but cannot be
+ * checked. A grant reviewer looks for a source, a number, a date or a signed
+ * document. This check names the one thing the answer lacks, in plain words.
+ *
+ * It is deterministic and it never blocks the founder: the answer still saves.
+ */
+
+export type AnswerChallenge = {
+  kind: "source" | "proof" | "number" | "commitment";
+  /** The follow-up question, written as Stark would say it. */
+  ask: string;
+};
+
+const UNNAMED_SOURCE =
+  /\b(?:studies|research|data|reports?|statistics)\s+(?:show|shows|suggest|suggests|prove|proves|say|says|found|finds|report|reports|estimate|estimates)\b|\ba\s+(?:(?:new|recent|national|independent)\s+)?(?:\d{4}\s+)?(?:study|survey|report|analysis)\s+(?:found|finds|shows|reports|estimates|says)\b|\beveryone knows\b|\bexperts?\s+(?:say|agree|recommend)\b|\bindustry[- ]standard\b/iu;
+
+const SUPERLATIVE =
+  /\b(?:best|only|first|largest|leading|world[- ]class|unmatched|unique|number one)\b/iu;
+
+/** A comparison or a published source is proof; a count or a year is not. */
+const SUPERLATIVE_PROOF =
+  /\b(?:out of|one of|ranked|compared|survey|study|report|counted|registry|state data|per the)\b/iu;
+
+const NEED_WORD = /\b(?:need|needs|problem|shortage|gap|lack|waitlist|crisis|demand)\b/iu;
+
+/** A need for staff or equipment is a budget question, not a population count. */
+const STAFFING_NEED =
+  /\bneed(?:s|ed)?\s+(?:to\s+)?(?:hire|add|buy|purchase|build|renovate|lease|rent|expand|replace)\b|\bneed(?:s|ed)?\s+(?:more|another|a|an)\s+(?:staff|teacher|employee|person|room|office|van|car|oven|machine)\b/iu;
+
+/** Only a need about people asks for a local count. */
+const POPULATION_NEED =
+  /\b(?:families|children|infants?|toddlers?|parents|residents|community|households|patients|students|clients|people|neighborhood|county|city|town|region)\b/iu;
+
+/** A building or equipment need is a cost, not a population count. */
+const CAPITAL_NEED =
+  /\b(?:roof|building|equipment|kitchen|van|oven|machine|renovation|furniture|lease|facility|office|vehicle)\b/iu;
+
+const PARTNER_WORD = /\b(?:partner|partnership|supported by|commitment|letter of support)\b/iu;
+
+// A letter is not proof that it is signed or dated, so it is not listed here.
+const PARTNER_PROOF =
+  /\b(?:signed|agreement|MOU|contract|dated|in discussion|not yet|awaiting)\b/iu;
+
+export function challengeAnswer(answer: string): AnswerChallenge | null {
+  const clean = answer.replace(/\s+/gu, " ").trim();
+  // A short answer is handled by the vagueness check, not this one.
+  if (clean.length < 12) return null;
+
+  const ownData =
+    /\b(?:our|my)\s+(?:data|records|counts|numbers)\b|\bwe\s+(?:counted|tracked|measured)\b/iu.test(
+      clean,
+    );
+  if (UNNAMED_SOURCE.test(clean) && !ownData) {
+    return {
+      kind: "source",
+      ask: "Name the study or the place that publishes the number. A reviewer checks the source, not the claim.",
+    };
+  }
+
+  // "The only provider, and 41 families use us" is still an unproven comparison.
+  if (SUPERLATIVE.test(clean) && !SUPERLATIVE_PROOF.test(clean)) {
+    return {
+      kind: "proof",
+      ask: "What proves that? Give a date, a count, or the document a reviewer can open.",
+    };
+  }
+
+  if (
+    NEED_WORD.test(clean) &&
+    POPULATION_NEED.test(clean) &&
+    !STAFFING_NEED.test(clean) &&
+    !CAPITAL_NEED.test(clean) &&
+    !HAS_NUMBER_WORD.test(clean)
+  ) {
+    return {
+      kind: "number",
+      ask: "Add the local count and who publishes it. One real number is stronger than a description of the problem.",
+    };
+  }
+
+  if (PARTNER_WORD.test(clean) && !PARTNER_PROOF.test(clean)) {
+    return {
+      kind: "commitment",
+      ask: 'Is it signed? If not, write "in discussion", so the draft does not claim a commitment you do not have.',
+    };
+  }
+
+  return null;
+}

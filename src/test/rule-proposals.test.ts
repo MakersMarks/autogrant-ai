@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { ruleProposals } from "@/lib/analytics/rule-proposals";
+import type { AnalyticsEvent } from "@/lib/analytics/events";
+
+function exported(problemCodes: string, id = "e"): AnalyticsEvent {
+  return {
+    id,
+    sessionId: "sess-12345678",
+    eventType: "draft_action",
+    eventName: "application_package_exported",
+    path: "/",
+    createdAt: "2026-12-13T10:00:00.000Z",
+    properties: { audit_problems: 1, problem_codes: problemCodes },
+  };
+}
+
+describe("rule proposals", () => {
+  it("names the most common finding and one rule to try", () => {
+    const proposals = ruleProposals([
+      exported("figures_not_in_supplied_facts,paragraphs_without_detail", "a"),
+      exported("figures_not_in_supplied_facts", "b"),
+      exported("figures_not_in_supplied_facts", "c"),
+    ]);
+    expect(proposals[0]?.code).toBe("figures_not_in_supplied_facts");
+    expect(proposals[0]?.exports).toBe(3);
+    expect(proposals[0]?.suggestion).toContain("Re-run the baseline");
+  });
+
+  it("keeps a human in the loop with a default rule for an unknown code", () => {
+    const proposals = ruleProposals([exported("some_new_finding")]);
+    expect(proposals[0]?.suggestion).toContain("Read three exports");
+  });
+
+  it("reads a review code, so a nudge can still become a rule", () => {
+    const proposals = ruleProposals([
+      {
+        ...exported("", "r"),
+        properties: { review_codes: "paragraphs_without_detail" },
+      },
+    ]);
+    expect(proposals[0]?.code).toBe("paragraphs_without_detail");
+    expect(proposals[0]?.label).toContain("paragraph");
+  });
+
+  it("keeps a missing input out of the writer's rule list", () => {
+    const proposals = ruleProposals([
+      {
+        ...exported("", "m"),
+        properties: { review_codes: "figures_not_checked,budget_line_items_not_supplied" },
+      },
+    ]);
+    expect(proposals).toEqual([]);
+  });
+
+  it("reports nothing when no export carried a finding", () => {
+    expect(ruleProposals([])).toEqual([]);
+    expect(ruleProposals([exported("")])).toEqual([]);
+  });
+});

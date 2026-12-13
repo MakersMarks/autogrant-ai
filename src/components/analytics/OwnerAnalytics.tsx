@@ -12,6 +12,9 @@ import {
   type AnalyticsEvent,
   type AnalyticsRange,
 } from "@/lib/analytics/events";
+import { draftQualityReport } from "@/lib/analytics/draft-quality";
+import { DraftQualityPanel } from "./DraftQualityPanel";
+import { ruleProposals } from "@/lib/analytics/rule-proposals";
 import {
   applicationSummary,
   boardKpis,
@@ -288,6 +291,8 @@ export function OwnerAnalytics() {
   const traffic = result?.ok ? trafficReport(result.events, days) : null;
   const funnel = result?.ok ? funnelReport(result.events) : null;
   const demand = result?.ok ? grantLeaderboard(result.events) : [];
+  const quality = result?.ok ? draftQualityReport(result.events) : null;
+  const proposals = result?.ok ? ruleProposals(result.events) : [];
   const founders = result?.founders ?? null;
   const applications = result?.applications ?? null;
   const applied = applications ?? applicationSummary([]);
@@ -694,6 +699,8 @@ export function OwnerAnalytics() {
                 </details>
               ) : null}
             </section>
+
+            <DraftQualityPanel quality={quality} proposals={proposals} />
 
             {/* Tier 3 — demand and who the founders are. */}
             <div className="grid gap-4 lg:grid-cols-2">

@@ -96,6 +96,29 @@ describe("site_grants SQL prefilter", () => {
     expect(paged.rows).toHaveLength(PAGE_SIZE + 7);
     expect(paged.truncated).toBe(false);
   });
+
+  it("falls back to the chronological page when a topical query fails", async () => {
+    const plans: SiteGrantQueryPlan[] = [];
+    let first = true;
+    const result = await fetchSiteGrantRows(
+      async (plan) => {
+        plans.push(plan);
+        if (first) {
+          first = false;
+          return { data: null, error: { message: "statement timeout" } };
+        }
+        return { data: [{ id: 1 }], error: null };
+      },
+      { topics: ["software"], naicsCodes: [] },
+      500,
+    );
+    expect(result.rows).toHaveLength(1);
+    expect(plans).toHaveLength(2);
+    const topical = (plan: SiteGrantQueryPlan) =>
+      plan.predicates.some((item) => item.op === "or" && item.value.includes("ilike"));
+    expect(topical(plans[0]!)).toBe(true);
+    expect(topical(plans[1]!)).toBe(false);
+  });
 });
 
 describe("entity prefilter", () => {

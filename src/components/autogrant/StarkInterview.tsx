@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ReadinessTrack } from "@/lib/drafting/readiness-interview";
+import { challengeAnswer } from "@/lib/drafting/question-challenge";
 import {
   starkAnswerPushback,
   starkCriterionKey,
@@ -9,9 +10,14 @@ import {
   type StarkCriterion,
 } from "@/lib/drafting/stark-interview";
 
-type SkipState = { questions: string[]; criteria: string[] };
+type SkipState = {
+  questions: string[];
+  criteria: string[];
+  /** Question id to the kind of follow-up the founder already saw and kept. */
+  answered: Record<string, string>;
+};
 
-const EMPTY_SKIPS: SkipState = { questions: [], criteria: [] };
+const EMPTY_SKIPS: SkipState = { questions: [], criteria: [], answered: {} };
 
 function skipKey(storageKey: string | undefined): string | null {
   return storageKey ? `autogrant:stark-interview-skip:${storageKey}` : null;
@@ -27,7 +33,17 @@ function loadSkips(storageKey: string | undefined): SkipState {
       Array.isArray(value)
         ? value.filter((item): item is string => typeof item === "string").slice(-40)
         : [];
-    return { questions: clean(record["questions"]), criteria: clean(record["criteria"]) };
+    const answered: Record<string, string> = {};
+    const rawAnswered = record["answered"];
+    if (rawAnswered && typeof rawAnswered === "object" && !Array.isArray(rawAnswered)) {
+      for (const [key, value] of Object.entries(rawAnswered as Record<string, unknown>).slice(
+        0,
+        40,
+      )) {
+        if (typeof value === "string" && key.length <= 64) answered[key] = value.slice(0, 32);
+      }
+    }
+    return { questions: clean(record["questions"]), criteria: clean(record["criteria"]), answered };
   } catch {
     return EMPTY_SKIPS;
   }
@@ -73,13 +89,20 @@ export function StarkInterview({
   );
   const gate = useMemo(() => starkEligibilityGate({ track, factsText }), [track, factsText]);
   const [draft, setDraft] = useState("");
+  // A founder who saved an answer after a question was asked gets no second run
+  // at the same point. The nudge is advice, not a wall.
   const [skips, setSkips] = useState<SkipState>(() => loadSkips(storageKey));
+  const [answered, setAnswered] = useState<Record<string, string>>(
+    () => loadSkips(storageKey).answered,
+  );
   const storedKey = useRef(storageKey);
 
   useEffect(() => {
     if (storedKey.current === storageKey) return;
     storedKey.current = storageKey;
-    setSkips(loadSkips(storageKey));
+    const saved = loadSkips(storageKey);
+    setSkips(saved);
+    setAnswered(saved.answered);
   }, [storageKey]);
 
   const highKeys = useMemo(
@@ -105,8 +128,16 @@ export function StarkInterview({
   const allSkipped = !current && plan.questions.length > 0;
 
   const clean = draft.replace(/\s+/gu, " ").trim();
+  const challenge = clean.length > 0 ? challengeAnswer(clean) : null;
+  const shownChallenge =
+    challenge && current && answered[current.id] !== challenge.kind ? challenge : null;
   const save = () => {
     if (!current || !clean) return;
+    if (challenge) {
+      const next = { ...skips, answered: { ...answered, [current.id]: challenge.kind } };
+      setAnswered(next.answered);
+      storeSkips(storageKey, next);
+    }
     onSaveFact(current.label, clean);
     toast.success("Saved. Stark will use this answer in the draft.");
     setDraft("");
@@ -119,6 +150,7 @@ export function StarkInterview({
     const next: SkipState = {
       questions: [...new Set([...skips.questions, current.id])].slice(-40),
       criteria: [...new Set([...skips.criteria, ...criteriaKeys])].slice(-40),
+      answered,
     };
     setSkips(next);
     storeSkips(storageKey, next);
@@ -126,6 +158,7 @@ export function StarkInterview({
   };
   const reset = () => {
     setSkips(EMPTY_SKIPS);
+    setAnswered(EMPTY_SKIPS.answered);
     storeSkips(storageKey, EMPTY_SKIPS);
     setDraft("");
   };
@@ -260,6 +293,15 @@ export function StarkInterview({
               className="rounded-lg border border-amber-600/40 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900"
             >
               <span className="font-semibold">Stark's note:</span> {warning}
+            </p>
+          )}
+
+          {shownChallenge && clean.length > 0 && (
+            <p
+              role="status"
+              className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-[11px] leading-relaxed text-foreground"
+            >
+              <span className="font-semibold">Stark asks:</span> {shownChallenge.ask}
             </p>
           )}
 

@@ -8,6 +8,7 @@ import { assembleNarrative, draftJobKey, planSections } from "@/lib/drafting/sec
 import { assessDraftReadiness } from "@/lib/drafting/readiness";
 import { replaceUngroundedFigures, type UngroundedFigure } from "@/lib/drafting/figure-grounding";
 import { unsupportedClaims, type ClaimFinding } from "@/lib/drafting/claim-check";
+import { toneSampleFromFounder } from "@/lib/drafting/tone-sample";
 import { stripUnsavedProfileDefaults } from "@/lib/onboarding-save";
 import {
   ensureDraftJob,
@@ -2409,6 +2410,8 @@ const documentRequestSchema = grantSchema.extend({
     .optional(),
   /** Deterministic budget worksheet narrative, so the AI can defend every line. */
   budgetJustificationText: z.string().max(30_000).optional(),
+  /** Sections the founder edited in this session. Cleaned again on the server. */
+  toneSample: z.string().max(2_000).optional(),
   /**
    * Applicant statements from the adaptive intake quiz (ownership, veteran
    * status, work authorization, evidence on hand). They describe the applicant,
@@ -2510,6 +2513,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
   // founder wrote. Short interview answers stay facts, because clipped answers
   // would teach the writer clipped prose.
   const founderSample = (profile.voice_sample ?? "").trim();
+  const editedToneSample = data.toneSample ? toneSampleFromFounder(data.toneSample) : "";
   const request = buildDocumentPrompt(
     type,
     {
@@ -2524,6 +2528,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     requiredSections,
     winnerResearchForProgram(grant.grantId ?? ""),
     programGuidanceForProgram(grant.grantId ?? ""),
+    editedToneSample || undefined,
   );
   // Drafting runs on the Supabase Edge Function. The Worker's CPU budget kills a
   // long generation with Cloudflare error 1102, while the function writes one

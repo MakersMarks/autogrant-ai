@@ -1,4 +1,3 @@
-import { recordAnalytics } from "./analytics.functions";
 import type { AnalyticsEventInput, AnalyticsEventType } from "./events";
 
 /**
@@ -44,7 +43,9 @@ function readUtm(): Utm {
     const utm: Utm = {
       ...(params.get("utm_source") ? { source: params.get("utm_source")!.slice(0, 120) } : {}),
       ...(params.get("utm_medium") ? { medium: params.get("utm_medium")!.slice(0, 120) } : {}),
-      ...(params.get("utm_campaign") ? { campaign: params.get("utm_campaign")!.slice(0, 160) } : {}),
+      ...(params.get("utm_campaign")
+        ? { campaign: params.get("utm_campaign")!.slice(0, 160) }
+        : {}),
       ...(params.get("utm_term") ? { term: params.get("utm_term")!.slice(0, 160) } : {}),
       ...(params.get("utm_content") ? { content: params.get("utm_content")!.slice(0, 160) } : {}),
     };
@@ -62,17 +63,21 @@ export function eventTypeFor(name: string): AnalyticsEventType {
   return "funnel_step";
 }
 
-let queue: AnalyticsEventInput[] = [];
+const queue: AnalyticsEventInput[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 function flush(): void {
   if (!queue.length) return;
   const batch = queue.splice(0, 25);
-  void recordAnalytics({
-    data: { events: batch, sessionId: batch[0]?.sessionId },
-  }).catch(() => {
-    // Tracking must never surface an error to the applicant.
-  });
+  // Loaded on the first flush, so a page that never tracks never loads the
+  // server-function client and the studio does not depend on it to render.
+  void import("./analytics.functions")
+    .then(({ recordAnalytics }) =>
+      recordAnalytics({ data: { events: batch, sessionId: batch[0]?.sessionId } }),
+    )
+    .catch(() => {
+      // Tracking must never surface an error to the applicant.
+    });
 }
 
 function schedule(): void {

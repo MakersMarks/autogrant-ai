@@ -97,7 +97,12 @@ export function topicOrFilter(
         // Spaces are kept: NAICS industry phrases ("car wash", "nail salon") are
         // what these programs call themselves, and a comma or quote would split
         // the PostgREST filter.
-        .map((value) => value.replace(/[^a-z0-9-]+/g, " ").replace(/\s+/g, " ").trim())
+        .map((value) =>
+          value
+            .replace(/[^a-z0-9-]+/g, " ")
+            .replace(/\s+/g, " ")
+            .trim(),
+        )
         .filter((value) => /^[a-z0-9][a-z0-9 -]{2,29}$/u.test(value)),
     ),
   ].slice(0, 8);
@@ -228,13 +233,25 @@ export async function fetchSiteGrantRows<T>(
 ): Promise<{ rows: T[]; truncated: boolean }> {
   const rows: T[] = [];
   let offset = filter.offset ?? 0;
+  // A topical page runs many `ilike` scans. On a large table that can fail on
+  // the server. Drop the topic words once and keep the chronological page,
+  // which still returns open programs, instead of losing the whole feed.
+  let topical = (filter.topics?.length ?? 0) > 0 || (filter.naicsCodes?.length ?? 0) > 0;
   while (rows.length < maxRows) {
-    const plan = buildSiteGrantPlan({
+    const limit = Math.min(PAGE_SIZE, maxRows - rows.length);
+    let plan = buildSiteGrantPlan({
       ...filter,
-      limit: Math.min(PAGE_SIZE, maxRows - rows.length),
+      ...(topical ? {} : { topics: [], naicsCodes: [] }),
+      limit,
       offset,
     });
-    const { data, error } = await build(plan);
+    let result = await build(plan);
+    if (result.error && topical) {
+      topical = false;
+      plan = buildSiteGrantPlan({ ...filter, topics: [], naicsCodes: [], limit, offset });
+      result = await build(plan);
+    }
+    const { data, error } = result;
     if (error) throw new Error(error.message);
     const page = data ?? [];
     rows.push(...page);

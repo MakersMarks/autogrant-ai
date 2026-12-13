@@ -11,6 +11,34 @@ import { documentSpecs, type DocumentType } from "./proposal-policy";
  */
 export type TemplateSection = { title: string; body: string };
 
+/** The first sentence of every scaffold section, and the marker the export
+ * lock reads. A package that still holds it is not the founder's work. */
+export const SCAFFOLD_OPENING =
+  "Scaffold: replace this paragraph with your own answer before filing.";
+
+/** The bracket that keeps a scaffold section locked, even after its first
+ * sentence is deleted. The export lock already refuses any bracketed text. */
+export const SCAFFOLD_MARKER = "[Insert your answer here]";
+
+/**
+ * Every phrase a scaffold paragraph is built from. A section is still a prompt
+ * while any one of them remains, so deleting the opening line and the bracket
+ * does not make the rest of the template the founder's answer.
+ */
+const SCAFFOLD_SIGNATURES = [
+  SCAFFOLD_OPENING.toLowerCase(),
+  SCAFFOLD_MARKER.toLowerCase(),
+  "keep it to what",
+  "answer this section in your own words",
+  "delete this first sentence once your own words are in place.",
+];
+
+/** True while a section still holds the template prompt instead of an answer. */
+export function isScaffoldBody(body: string): boolean {
+  const lower = body.toLowerCase();
+  return SCAFFOLD_SIGNATURES.some((signature) => lower.includes(signature));
+}
+
 const PROMPTS: ReadonlyArray<readonly [RegExp, string]> = [
   [
     /\b(?:need|problem|challenge|gap|demand)\b/iu,
@@ -101,9 +129,12 @@ export function standardTemplate(input: {
   return headings.map((title) => ({
     title,
     body: [
-      "Scaffold: replace this paragraph with your own answer before filing.",
+      SCAFFOLD_OPENING,
       promptFor(title),
       `Keep it to what ${funder} asks for under ${program}, and delete this first sentence once your own words are in place.`,
+      // A bracket at the end survives a founder who deletes only the opening
+      // line, so the export lock still sees that this section is unanswered.
+      SCAFFOLD_MARKER,
     ].join(" "),
   }));
 }

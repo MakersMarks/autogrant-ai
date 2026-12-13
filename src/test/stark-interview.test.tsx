@@ -123,6 +123,19 @@ describe("StarkInterview", () => {
     expect(onDraft).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a second question that challenges a weak answer", () => {
+    render(<StarkInterview track="new" factsText="" onSaveFact={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText(/What is your legal status/), {
+      target: {
+        value: "Iowa LLC, registered May 2026. Everyone knows this town needs more child care.",
+      },
+    });
+
+    expect(screen.getByText(/Stark asks:/)).toBeInTheDocument();
+    expect(screen.getByText(/Name the study or the place that publishes the number/)).toBeInTheDocument();
+  });
+
   it("remembers a Not sure for the grant after the panel closes", () => {
     const view = () => (
       <StarkInterview
