@@ -16,6 +16,20 @@ describe("site grant mapping", () => {
       mapped.find((grant) => grant.id === "sbir-solicitation")?.requiresPriorFederalAward,
     ).toBeUndefined();
   });
+
+  it("keeps an all-tags rule on a Black women's program in the database copy", () => {
+    const mapped = mapSiteGrantsForFeed([
+      row({
+        id: "dream-forward-fund",
+        title: "Dream Forward Fund",
+        summary_text: "A grant for Black women who own an existing business.",
+        demographic_set_asides: ["african_diaspora", "women_owned"],
+        requires_strict_demographic: true,
+      }),
+    ]);
+
+    expect(mapped[0]?.demographicMatch).toBe("all");
+  });
 });
 
 function row(overrides: Partial<SiteGrantRow>): SiteGrantRow {

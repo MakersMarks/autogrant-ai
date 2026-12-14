@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SearchX, SlidersHorizontal, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { isResearchOnlyFederalListing } from "@/lib/grants/federal-relevance";
+import {
+  isBusinessRelevantFederalListing,
+  isNonCompetitiveFederalNotice,
+} from "@/lib/grants/federal-relevance";
 import {
   fetchSiteGrantRows,
   siteGrantEntityType,
@@ -328,11 +331,25 @@ export function LiveGrantsFeed({
         rows.push(row);
       }
 
+      const profileText = [
+        profile?.industry,
+        profile?.sector,
+        profile?.problemStatement,
+        profile?.solutionArchitecture,
+        profile?.projectName,
+        profile?.fundingPurpose,
+      ]
+        .filter(Boolean)
+        .join(" ");
       setSiteGrants(
         mapSiteGrantsForFeed(rows)
-          // Relevance before eligibility: a research grant can legally accept
-          // a for-profit and still be unusable, and it closes soonest.
-          .filter((grant) => !isResearchOnlyFederalListing(grant.title, grant.summaryText))
+          // A federal notice has to be a competition and name the founder's own
+          // work. A walrus study or a single-source notice is not a match.
+          .filter(
+            (grant) =>
+              grant.grantTier !== "Federal" ||
+              isBusinessRelevantFederalListing(grant.title, grant.summaryText, profileText),
+          )
           .filter((grant) => grantMatchesLocation(grant, profile?.location ?? ""))
           .filter((grant) => !isOtherCityOnly(grant.title, profile?.location ?? "")),
       );
@@ -361,6 +378,9 @@ export function LiveGrantsFeed({
     profile?.industry,
     profile?.sector,
     profile?.problemStatement,
+    profile?.solutionArchitecture,
+    profile?.projectName,
+    profile?.fundingPurpose,
   ]);
 
   useEffect(() => {
@@ -441,14 +461,16 @@ export function LiveGrantsFeed({
             : Promise.resolve({ grants: [], error: "" }),
         ]);
         setGrants(
-          r.grants.filter((grant) =>
-            isNonDilutiveListing(
-              grant.title,
-              grant.description,
-              grant.eligibilityNotes,
-              (grant.eligibility ?? []).join(" "),
+          r.grants
+            .filter((grant) => !isNonCompetitiveFederalNotice(grant.title, grant.description))
+            .filter((grant) =>
+              isNonDilutiveListing(
+                grant.title,
+                grant.description,
+                grant.eligibilityNotes,
+                (grant.eligibility ?? []).join(" "),
+              ),
             ),
-          ),
         );
         setSbirGrants(sbirResult.grants);
         setSbirError(sbirResult.error);
@@ -669,9 +691,14 @@ export function LiveGrantsFeed({
   // The scorer already knows why a program cannot qualify (no prior federal
   // award, a demographic restriction, a closed or wrong-state program). The
   // directory list used to ignore it and offer every program anyway.
-  const { fitting: fittingDirectories, excluded: excludedDirectories } = partitionDirectoriesByFit(
+  const { fitting: fittingDirectories, excluded: excludedByFit } = partitionDirectoriesByFit(
     programDirectories,
     (id) => scoreById.get(id),
+  );
+  // A program reserved for an owner type the founder did not pick is not a
+  // near miss; it is not for them, so it stays out of the review list too.
+  const excludedDirectories = excludedByFit.filter(
+    ({ reasons }) => !reasons.some((reason) => /^Restricted to founders matching:/iu.test(reason)),
   );
   const lastChanceCount = grants.filter(
     (g) => isLastChance(g.daysLeft) && !suppressedIds.has(g.id),
@@ -807,33 +834,25 @@ export function LiveGrantsFeed({
     setKeyword(next);
     void run(next ? [next] : scout);
   };
+  const isTechProfile =
+    /software|saas|technology|tech|data|app|it services/i.test(profileIndustry) ||
+    (profile?.sector ?? "").includes("ST");
   const quickFilters: { label: string; active: boolean; onClick: () => void }[] = [
-    {
-      label: "Women-owned",
-      active: keyword.trim().toLowerCase() === "women-owned",
-      onClick: () => quickSearch("women-owned"),
-    },
-    {
-      label: "Veteran-owned",
-      active: keyword.trim().toLowerCase() === "veteran-owned",
-      onClick: () => quickSearch("veteran-owned"),
-    },
-    {
-      label: "Minority-owned",
-      active: keyword.trim().toLowerCase() === "minority-owned",
-      onClick: () => quickSearch("minority-owned"),
-    },
-    {
-      label: "Tech",
-      active: category.split("|").includes("ST"),
-      onClick: () =>
-        setCategory((current) => {
-          const parts = current.split("|").filter(Boolean);
-          return parts.includes("ST")
-            ? parts.filter((part) => part !== "ST").join("|")
-            : [...parts, "ST"].join("|");
-        }),
-    },
+    ...(isTechProfile
+      ? [
+          {
+            label: "Tech",
+            active: category.split("|").includes("ST"),
+            onClick: () =>
+              setCategory((current) => {
+                const parts = current.split("|").filter(Boolean);
+                return parts.includes("ST")
+                  ? parts.filter((part) => part !== "ST").join("|")
+                  : [...parts, "ST"].join("|");
+              }),
+          },
+        ]
+      : []),
     {
       label: "Equipment",
       active: keyword.trim().toLowerCase() === "equipment",
@@ -871,6 +890,20 @@ export function LiveGrantsFeed({
   const filterControls = (
     <>
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <select
+          aria-label="Source"
+          className={field}
+          value={tierFilter}
+          onChange={(e) => setTierFilter(e.target.value as typeof tierFilter)}
+        >
+          {(["All", "Federal", "State", "Local", "Corporate", "Foundation"] as const).map(
+            (tier) => (
+              <option key={tier} value={tier}>
+                {tier === "All" ? "All sources" : tier}
+              </option>
+            ),
+          )}
+        </select>
         <select
           aria-label="Sector"
           className={field}
@@ -938,6 +971,23 @@ export function LiveGrantsFeed({
             Focus on grants available in {userState}
           </label>
         )}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {quickFilters.map((chip) => (
+          <button
+            key={chip.label}
+            type="button"
+            aria-pressed={chip.active}
+            onClick={chip.onClick}
+            className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${
+              chip.active
+                ? "border-amber-300 bg-amber-300 text-[#062e2f]"
+                : "border-teal-800 bg-[#062e2f] text-teal-100/80 hover:border-teal-600"
+            }`}
+          >
+            {chip.label}
+          </button>
+        ))}
       </div>
       <button
         type="button"
@@ -1148,38 +1198,6 @@ export function LiveGrantsFeed({
           Search
         </Button>
       </form>
-
-      <div className="flex flex-wrap items-center gap-2">
-        {(["All", "Federal", "State", "Local", "Corporate", "Foundation"] as const).map((tier) => (
-          <button
-            key={tier}
-            type="button"
-            aria-pressed={tierFilter === tier}
-            onClick={() => setTierFilter(tier)}
-            className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${tierFilter === tier ? "border-teal-600 bg-teal-600 text-white" : "border-teal-800 bg-[#062e2f] text-teal-100/80"}`}
-          >
-            {tier}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {quickFilters.map((chip) => (
-          <button
-            key={chip.label}
-            type="button"
-            aria-pressed={chip.active}
-            onClick={chip.onClick}
-            className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${
-              chip.active
-                ? "border-amber-300 bg-amber-300 text-[#062e2f]"
-                : "border-teal-800 bg-[#062e2f] text-teal-100/80 hover:border-teal-600"
-            }`}
-          >
-            {chip.label}
-          </button>
-        ))}
-      </div>
 
       <div className="sm:hidden">
         <button

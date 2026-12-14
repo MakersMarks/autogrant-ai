@@ -21,6 +21,8 @@ export interface SiteGrantRow {
   demographic_tags?: string[] | null;
   required_documents?: string[] | null;
   requires_strict_demographic?: boolean | null;
+  /** Present only when the shared table names a Black-women-style all-tags rule. */
+  requires_all_demographics?: boolean | null;
   status?: "open" | "closed" | "unknown" | null;
   application_time_minutes: number | null;
   deadline: string | null;
@@ -76,6 +78,14 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
   const requiresPriorFederalAward =
     /SBIR\s*\/?\s*STTR/iu.test(row.title) && /match/iu.test(row.title);
 
+  const setAsides = row.demographic_set_asides ?? [];
+  // The shared table has no all-tags column, so the one checked Black women's
+  // program would otherwise match a Black man on the Black tag alone. The
+  // directory row states this rule; keep it on the database copy too.
+  const requiresAllDemographics =
+    row.requires_all_demographics === true ||
+    (setAsides.includes("african_diaspora") && setAsides.includes("women_owned"));
+
   return {
     id: row.id,
     ...(requiresPriorFederalAward ? { requiresPriorFederalAward: true } : {}),
@@ -109,8 +119,8 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
     eligibleEntityTypes: (row.eligible_entity_types ?? [
       "for_profit",
     ]) as UnifiedGrant["eligibleEntityTypes"],
-    demographicSetAsides: (row.demographic_set_asides ??
-      []) as UnifiedGrant["demographicSetAsides"],
+    demographicSetAsides: setAsides as UnifiedGrant["demographicSetAsides"],
+    ...(requiresAllDemographics ? { demographicMatch: "all" as const } : {}),
     // A row that states no geography is left unstated. Defaulting it to "state"
     // made a nationwide foundation look like a state program and put a local
     // reading on a page that never named one.

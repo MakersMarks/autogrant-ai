@@ -140,6 +140,15 @@ export function isSmallBusinessOpportunity(record, today = new Date().toISOStrin
   const unrestrictedBusiness = codes.includes("99") && BUSINESS_SIGNAL.test(text);
   if (!namedBusiness && !unrestrictedBusiness) return false;
   if (LOAN_SIGNAL.test(text) && !NEGATED_LOAN.test(text)) return false;
+  // A single-source award or a notice of intent has no competition to enter.
+  // It also has no closing date, so storing it would make it look rolling.
+  if (
+    /\b(?:single[- ]source|sole[- ]source|non[- ]competitive|notice of intent(?: to award)?|intends? to award|intention to (?:award|fund)|not a request for (?:proposals|applications)|no (?:applications|proposals) (?:are|will be) (?:accepted|solicited))\b/iu.test(
+      text,
+    )
+  ) {
+    return false;
+  }
   return true;
 }
 
