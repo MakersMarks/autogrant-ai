@@ -1,5 +1,5 @@
 {
-  "note": "Programs taken out of the live directory because no round was open when a person checked. Each entry keeps what the funder's own page said and the date it was read, so the next check starts from facts, not from memory. recheckOn is our own reminder date, never a funder deadline. A row returns to grant-directory.json only after the source page states an amount, who may apply and an open window.",
+  "note": "Everything taken out of the live directory is recorded here, with the reason and the date. The live directory holds only money a founder can apply for now. A row in programs is a named fund that paid money. A row in notPrograms named an organization, chamber, network or portal, not one award. recheckOn is our own reminder, never a funder deadline. A program returns to grant-directory.json only after its page states an amount, who may apply and an open window.",
   "programs": [
     {
       "id": "naacp-grants",
@@ -30,6 +30,148 @@
       "reason": "No round is open. BREAKTHROUGH recruitment ran March 10 to May 8 and is past.",
       "statedFacts": "Programs: START, BIG, BREAKTHROUGH, Do You Fellowship, The C-Suite Circle and CapXS. BREAKTHROUGH asks for age 18 or older, a U.S. business registered for at least a year, majority ownership, $50,000 annual revenue and a site within 100 miles of the cohort area. No grant amount is stated.",
       "recheckOn": "2027-01-15"
+    },
+    {
+      "id": "coalition-back-black-business",
+      "title": "Coalition to Back Black Businesses",
+      "funderName": "Coalition to Back Black Businesses",
+      "sourceUrl": "https://www.coalitiontobackblackbusinesses.com",
+      "checkedOn": "2026-12-14",
+      "reason": "The funder's site did not answer on this date: the connection failed on both the www and plain host names. The removed row carried no amount, no eligibility check and no window.",
+      "statedFacts": "No fact is recorded for this program. The directory row named the fund and the site only. Do not show it again until the funder's own page states an amount, who may apply and an open window.",
+      "recheckOn": "2027-02-01"
+    },
+    {
+      "id": "sogal-black-founder-startup-grant",
+      "title": "SoGal Black Founder Startup Grant",
+      "funderName": "SoGal Foundation",
+      "sourceUrl": "https://iamsogal.com/",
+      "checkedOn": "2026-12-14",
+      "reason": "The home page no longer names the Black Founder Startup Grant or any grant. It shows the SoGal Foundation, Fempiere, SoGal Academy and a jobs board only.",
+      "statedFacts": "No amount, eligibility rule or deadline is stated on the home page. Other sites list the grant as up to $10,000 and rolling, but that is not the funder's own page, so it is not recorded as fact.",
+      "recheckOn": "2027-02-01"
+    }
+  ],
+  "notPrograms": [
+    {
+      "id": "founders-first-cdc-grants",
+      "title": "Founders First CDC Grants",
+      "funderName": "Founders First CDC",
+      "sourceUrl": "https://foundersfirstcdc.org",
+      "checkedOn": "2026-12-09",
+      "reason": "The removed row named the organization's grants page, not one award. It stated $0, no window and the placeholder text 'research directory'."
+    },
+    {
+      "id": "us-chamber-foundation-programs",
+      "title": "U.S. Chamber Foundation Programs",
+      "funderName": "U.S. Chamber of Commerce Foundation",
+      "sourceUrl": "https://www.uschamberfoundation.org",
+      "checkedOn": "2026-12-09",
+      "reason": "The removed row named a program index, not one award. It stated $0, no window and the placeholder text 'research directory'."
+    },
+    {
+      "id": "hello-alice",
+      "title": "Hello Alice Grant Programs",
+      "funderName": "Hello Alice",
+      "sourceUrl": "https://www.helloalice.com",
+      "checkedOn": "2026-12-09",
+      "reason": "A platform that hosts many corporate grants, not one fund. The removed row stated $0 and no window. A single Hello Alice grant goes in the directory only when its own page states an amount and a window."
+    },
+    {
+      "id": "ifundwomen",
+      "title": "iFundWomen Grants",
+      "funderName": "iFundWomen",
+      "sourceUrl": "https://ifundwomen.com",
+      "checkedOn": "2026-12-09",
+      "reason": "A crowdfunding and grant platform, not one fund. The removed row stated $0 and no window."
+    },
+    {
+      "id": "lban",
+      "title": "Latino Business Action Network",
+      "funderName": "Latino Business Action Network",
+      "sourceUrl": "https://lban.org",
+      "checkedOn": "2026-12-14",
+      "reason": "The site did not answer on this date. LBAN runs accelerators and education for Latino founders, not a cash grant, so it is not a money row."
+    },
+    {
+      "id": "ushcc",
+      "title": "United States Hispanic Chamber of Commerce",
+      "funderName": "United States Hispanic Chamber of Commerce",
+      "sourceUrl": "https://ushcc.com",
+      "checkedOn": "2026-12-14",
+      "reason": "The home page offers membership, advocacy, events, a Lendistry loan link, a Ford discount and a travel club. It names no grant, no amount and no window."
+    },
+    {
+      "id": "mbda",
+      "title": "MBDA Financial Resources",
+      "funderName": "Minority Business Development Agency",
+      "sourceUrl": "https://www.mbda.gov/financial-resources/grants",
+      "checkedOn": "2026-12-09",
+      "reason": "A federal agency resource page. MBDA gives grants to business centers, not to one founder. The removed row stated $0 and no window."
+    },
+    {
+      "id": "grants-gov-small-business",
+      "title": "Grants.gov Small Business Opportunities",
+      "funderName": "U.S. Federal Agencies",
+      "sourceUrl": "https://www.grants.gov",
+      "checkedOn": "2026-12-09",
+      "reason": "A search portal, not an award. Live federal notices already come from the Grants.gov API, so a fixed row for the portal is noise."
+    },
+    {
+      "id": "first-nations",
+      "title": "First Nations Development Institute Grants",
+      "funderName": "First Nations Development Institute",
+      "sourceUrl": "https://www.firstnations.org",
+      "checkedOn": "2026-12-09",
+      "reason": "The removed row named the organization's page, not one award. First Nations gives most grants to nonprofits, not to for-profit founders. The row stated $0 and no window."
+    },
+    {
+      "id": "native-cdfi-network",
+      "title": "Native CDFI Network Programs",
+      "funderName": "Native CDFI Network",
+      "sourceUrl": "https://nativecdfi.net",
+      "checkedOn": "2026-12-09",
+      "reason": "A network of lenders that serves Native communities, not one award. The removed row stated $0 and no window."
+    },
+    {
+      "id": "national-ace",
+      "title": "National ACE Programs",
+      "funderName": "National Asian/Pacific Islander American Chamber of Commerce and Entrepreneurship",
+      "sourceUrl": "https://www.nationalace.org",
+      "checkedOn": "2026-12-09",
+      "reason": "A chamber page with programs, not one award. The removed row stated $0 and no window."
+    },
+    {
+      "id": "gold-house-ventures",
+      "title": "Gold House Ventures",
+      "funderName": "Gold House",
+      "sourceUrl": "https://goldhouse.org",
+      "checkedOn": "2026-12-09",
+      "reason": "A venture fund and network for Asian founders, which takes equity. The row stated $0 and no window, and equity funding is outside this directory."
+    },
+    {
+      "id": "nglcc",
+      "title": "National LGBT Chamber of Commerce Programs",
+      "funderName": "National LGBT Chamber of Commerce",
+      "sourceUrl": "https://nglcc.org",
+      "checkedOn": "2026-12-09",
+      "reason": "A chamber page with certification and programs, not one award. The removed row stated $0 and no window."
+    },
+    {
+      "id": "startout",
+      "title": "StartOut Programs",
+      "funderName": "StartOut",
+      "sourceUrl": "https://startout.org",
+      "checkedOn": "2026-12-09",
+      "reason": "A network and accelerator for LGBTQ founders, not one award. The removed row stated $0 and no window."
+    },
+    {
+      "id": "upwardly-global",
+      "title": "Upwardly Global Entrepreneur Resources",
+      "funderName": "Upwardly Global",
+      "sourceUrl": "https://www.upwardlyglobal.org",
+      "checkedOn": "2026-12-09",
+      "reason": "A jobs and training nonprofit for immigrants, not a grant. The removed row stated $0 and no window."
     }
   ]
 }
