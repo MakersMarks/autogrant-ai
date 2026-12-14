@@ -219,7 +219,9 @@ const drafts: Draft[] = [
     "i_immigrant",
     "identity",
     "Was the owner born outside the United States, or are they a first-generation American?",
-    { help: "Several funds specifically support immigrant and first-generation founders." },
+    {
+      help: "Few U.S. grants are written only for immigrant founders. Your answer is used when a funder names them; confirm every program on the funder's own page.",
+    },
   ),
   single(
     "i_work_auth",

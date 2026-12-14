@@ -138,12 +138,22 @@ export function applicationRouteSummary(
   url: string,
 ): { own: boolean; portal: boolean; distinctDomains: number };
 export function programTitleFromPage(html: string): string;
-export function verifyProgramPage(html: string, url?: string): ProgramPageVerdict;
+export function verifyProgramPage(
+  html: string,
+  url?: string,
+  nowIso?: string,
+): ProgramPageVerdict;
+/** A past application date the page prints, as YYYY-MM-DD; null when none. */
+export function pastDeadlineFromPage(text: string, nowIso?: string): string | null;
 /** A closing date the page labels, as YYYY-MM-DD; null when none or already past. */
 export function deadlineFromPage(text: string, nowIso?: string): string | null;
 /** An award range the page states; zeroes when the page does not state one. */
 export function amountFromPage(text: string): { min: number; max: number };
 export function eligibilityFromPage(text: string): string[];
+/** A demographic rule the page states, or null. */
+export function demographicFromPage(text: string): string | null;
+/** True when the page says it costs money to apply. */
+export function applicationFeeFromPage(text: string): boolean;
 /** Two-letter state codes the page writes as "City, ST" or a full state name. */
 export function statesInText(text: string): string[];
 /** Where the page says its program applies, from the page or a checked municipal host. */

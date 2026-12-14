@@ -30,18 +30,26 @@ const RECORD_CLOSE = /<\/(OpportunitySynopsisDetail_1_0|OpportunityForecastDetai
 
 /**
  * Grants.gov eligible-applicant codes this product can serve: nonprofits and
- * businesses that apply for themselves. Government, tribal and higher-education
- * codes are excluded even though they are legitimate funders of other work, and
- * "unrestricted" (99) is excluded too: it is dominated by research and
- * institutional programs that a small business cannot win, and keeping it turned
- * a 55% pass rate into a directory that looked full and matched nobody.
+ * businesses that apply for themselves. The small-business code is 23; code 22
+ * is a for-profit that is not a small business, and 13 is a nonprofit without
+ * 501(c)(3) status. Getting 13 and 23 mixed up dropped every small-business-only
+ * federal notice, including most DOD, USDA and HHS notices.
+ *
+ * Government, tribal and higher-education codes stay out. "Unrestricted" (99)
+ * is kept only when the notice itself names small business, commerce or
+ * commercialization; on its own it is dominated by research and institutional
+ * programs that a shop cannot win.
  */
 const ELIGIBLE_CODES = new Map([
   ["11", "nonprofit"],
   ["12", "nonprofit"],
-  ["13", "for_profit"],
+  ["13", "nonprofit"],
   ["22", "for_profit"],
+  ["23", "for_profit"],
 ]);
+
+const BUSINESS_SIGNAL =
+  /\b(small business(?:es)?|for[\s-]?profit|commerciali[sz](?:ation|e)|entrepreneur(?:s|ial)?|start[\s-]?up|SBIR|STTR|small manufacturer|minority business|women-owned|veteran-owned)\b/iu;
 
 /** Contracts are procurement, not grants. */
 const ALLOWED_INSTRUMENTS = new Set(["G", "CA", "O"]);
@@ -127,8 +135,10 @@ export function isSmallBusinessOpportunity(record, today = new Date().toISOStrin
   if (record.closingDate && record.closingDate < today) return false;
   if (record.archiveDate && record.archiveDate < today) return false;
   const codes = record.eligibleCodes;
-  if (!codes.some((code) => ELIGIBLE_CODES.has(code))) return false;
   const text = `${record.title} ${record.summary}`;
+  const namedBusiness = codes.some((code) => ELIGIBLE_CODES.has(code));
+  const unrestrictedBusiness = codes.includes("99") && BUSINESS_SIGNAL.test(text);
+  if (!namedBusiness && !unrestrictedBusiness) return false;
   if (LOAN_SIGNAL.test(text) && !NEGATED_LOAN.test(text)) return false;
   return true;
 }

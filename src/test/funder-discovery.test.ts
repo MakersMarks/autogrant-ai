@@ -13,8 +13,12 @@ import {
   parseAwardLeads,
   amountFromPage,
   deadlineFromPage,
+  demographicFromPage,
   deriveGeographicScope,
+  eligibilityFromPage,
+  funderNameFromPage,
   parseFoundationLead,
+  programTitleFromPage,
   parseSearchLinks,
   programPageToSiteGrant,
   usaspendingRequest,
@@ -83,6 +87,23 @@ describe("funder discovery situations", () => {
       expect(entry.awardKeyword.length).toBeGreaterThan(0);
       expect(entry.foundationKeyword.length).toBeGreaterThan(0);
     }
+  });
+
+  it("searches the missing programs on the whole web, not only .org", () => {
+    for (const key of [
+      "agriculture",
+      "childcare",
+      "arts",
+      "local-government",
+      "company-grants",
+    ]) {
+      expect(situation(key).searchScope, key).toBe("any");
+    }
+    expect(situation("company-grants").search).toContain("chase.com");
+    expect(situation("company-grants").search).toContain("staples.com");
+    expect(situation("local-government").keywords.join(" ")).toContain(
+      "county small business grant program site:gov",
+    );
   });
 
   it("covers every demographic set-aside the directory supports", () => {
@@ -245,6 +266,9 @@ describe("live program page discovery", () => {
     const links = parseSearchLinks(html);
     expect(links.map((link) => link.host)).toEqual(["naacp.org", "usblackchambers.org"]);
     expect(isNoiseSearchHost("facebook.com")).toBe(true);
+    expect(isNoiseSearchHost("nav.com")).toBe(true);
+    expect(isNoiseSearchHost("godaddy.com")).toBe(true);
+    expect(isNoiseSearchHost("thegrantportal.com")).toBe(true);
     expect(isArticleUrl("https://example.org/blog/a-post")).toBe(true);
   });
 
@@ -311,6 +335,28 @@ describe("live program page discovery", () => {
       ].join(""),
     });
     expect(verifyProgramPage(listicle, "https://grantking.net/black-owned").ok).toBe(false);
+
+    const roundup = funderPage({
+      title: "Small Business Grants in New York: State, NYC, and County Programs",
+      links: '<a href="/apply">Apply now</a>',
+    });
+    expect(verifyProgramPage(roundup, "https://nav.com/resource/new-york").ok).toBe(false);
+
+    const guide = funderPage({
+      title: "How to Get a Small Business Grant",
+      links: '<a href="/apply">Apply now</a>',
+    });
+    expect(verifyProgramPage(guide, "https://example.com/how-to-get").ok).toBe(false);
+
+    for (const title of [
+      "All Grants - WomensNet",
+      "Small Business Grants for Women in New York",
+      "Home - WomensNet",
+      "How Do I Get a Small Business Grant?",
+    ]) {
+      const page = funderPage({ title, links: '<a href="/apply">Apply now</a>' });
+      expect(verifyProgramPage(page, "https://example.com/grant").ok).toBe(false);
+    }
   });
 
   it("rejects a directory that links out to several funders", () => {
@@ -374,6 +420,138 @@ describe("live program page discovery", () => {
       nowIso: NOW,
     });
     expect(row?.summary_text).not.toMatch(/fbq|function\(|callMethod/u);
+  });
+});
+
+describe("Newburgh and Amber page checks", () => {
+  const NEWBURGH_HTML = `<html><head><title>Small Business Grant Program | Newburgh, NY</title><meta property="og:site_name" content="cityofnewburgh ny"></head><body>
+<h1>Small Business Grant Program</h1>
+<p>The City of Newburgh supports small businesses as the backbone of the community and has allocated up to $200,000 of its federal American Rescue Plan Act award to support small businesses affected by COVID-19.</p>
+<p>Grant awards of up to $10,000 will help businesses keep their doors open, protect local jobs, support community recovery, and increase resiliency.</p>
+<p>Eligibility: Be a for-profit business based within City of Newburgh limits; have 50 or fewer employees; be registered to do business in the State of New York; be independently owned and operated.</p>
+<p>Application Packets must be delivered no later than 4pm, Friday July 28, 2023 to: City of Newburgh, Office of Planning and Development.</p>
+<a href="/apply">Apply now</a>
+</body></html>`;
+
+  const AMBER_HTML = `<html><head><title>APPLY NOW FOR AN AMBER GRANT - WomensNet | Grants for Women in Business | Small Business Grants</title><meta property="og:site_name" content="WomensNet | Grants for Women in Business | Small Business Grants"></head><body>
+<h1>APPLY NOW FOR AN AMBER GRANT</h1>
+<p>Note: One application covers every Amber Grant for which you're eligible.</p>
+<p>What matters is YOU — the woman (or women) behind the business.</p>
+<p>Tell us what you would do with the money if awarded a grant. Please be specific about your plans if you won the $15,000 and the $75,000 year end grant.</p>
+<p>There is a standard $15 application fee payable via secure checkout.</p>
+<a href="/apply">Apply Now</a>
+<footer>© 2026 WomensNet all rights reserved</footer>
+</body></html>`;
+
+  it("rejects Newburgh's 2023 deadline as closed", () => {
+    const verdict = verifyProgramPage(
+      NEWBURGH_HTML,
+      "https://www.cityofnewburgh-ny.gov/626/Small-Business-Grant-Program",
+    );
+    expect(verdict.ok).toBe(false);
+    expect(verdict.reason).toMatch(/deadline has passed|closed/u);
+  });
+
+  it("reads Newburgh's per-business award, not the total allocation", () => {
+    expect(
+      amountFromPage(
+        "The City allocated up to $200,000. Grant awards of up to $10,000 will help businesses.",
+      ),
+    ).toEqual({ min: 0, max: 10_000 });
+    expect(eligibilityFromPage("Be a for-profit business based within City limits.")).toEqual([
+      "for_profit",
+    ]);
+    expect(programTitleFromPage(NEWBURGH_HTML)).toBe("Small Business Grant Program");
+    expect(funderNameFromPage(NEWBURGH_HTML, "cityofnewburgh-ny.gov")).toMatch(
+      /City of Newburgh/u,
+    );
+  });
+
+  it("reads Amber's year-end award, title and funder", () => {
+    expect(amountFromPage("the $15,000 and the $75,000 year end grant")).toEqual({
+      min: 15_000,
+      max: 75_000,
+    });
+    expect(programTitleFromPage(AMBER_HTML)).toBe("APPLY NOW FOR AN AMBER GRANT");
+    expect(funderNameFromPage(AMBER_HTML, "ambergrantsforwomen.com")).toBe("WomensNet");
+  });
+
+  it("rejects Amber as a paid page", () => {
+    const row = programPageToSiteGrant({
+      page: AMBER_HTML,
+      url: "https://ambergrantsforwomen.com/get-an-amber-grant/apply-now",
+      host: "ambergrantsforwomen.com",
+      situation: situation("company-grants"),
+      nowIso: NOW,
+    });
+    expect(row).not.toBeNull();
+    expect(row?.is_free_to_apply).toBe(false);
+    expect(row?.demographic_set_asides).toEqual(["women_owned"]);
+    expect(row?.requires_strict_demographic).toBe(true);
+    expect(row?.award_ceiling).toBe(75_000);
+    expect(row?.title).toBe("APPLY NOW FOR AN AMBER GRANT");
+    expect(row?.funder_name).toBe("WomensNet");
+    expect(admissionProblem(row!)).toMatch(/fee/u);
+  });
+
+  it("rejects a known paid host even when the landing page hides the fee", () => {
+    const landing = AMBER_HTML.replace(
+      /<p>There is a standard \$15 application fee[\s\S]*?<\/p>/u,
+      "",
+    );
+    const row = programPageToSiteGrant({
+      page: landing,
+      url: "https://ambergrantsforwomen.com/all-grants",
+      host: "ambergrantsforwomen.com",
+      situation: situation("company-grants"),
+      nowIso: NOW,
+    });
+    expect(row).not.toBeNull();
+    expect(row?.is_free_to_apply).toBe(false);
+    expect(admissionProblem(row!)).toMatch(/fee/u);
+  });
+
+  it("rejects Newburgh as a closed page", () => {
+    const row = programPageToSiteGrant({
+      page: NEWBURGH_HTML,
+      url: "https://www.cityofnewburgh-ny.gov/626/Small-Business-Grant-Program",
+      host: "cityofnewburgh-ny.gov",
+      situation: situation("local-government"),
+      nowIso: NOW,
+    });
+    expect(row).toBeNull();
+  });
+
+  it("rejects a fund page that lists several sub-programs", () => {
+    const HUB_HTML = `<html><head><title>Small Business Resiliency Fund - City of Minneapolis</title></head><body>
+<h1>Small Business Resiliency Fund</h1>
+<p>The City created a fund to support small businesses in the recovery from a major disruption.</p>
+<p>The fund includes license fee relief, free event permits and grants for cultural market operators.</p>
+<p>Business support programs include consulting, marketing and activation funding for local businesses.</p>
+<p>Coming soon: venue and music activation grants for independent music venues.</p>
+<a href="/apply">Apply now</a>
+</body></html>`;
+    const verdict = verifyProgramPage(
+      HUB_HTML,
+      "https://www.minneapolismn.gov/business-services/business-assistance/resiliency-fund",
+    );
+    expect(verdict.ok).toBe(false);
+    expect(verdict.reason).toMatch(/hub/u);
+  });
+
+  it("keeps only the city name, not the skip link", () => {
+    const html = `<html><body><h1>Small Business Resiliency Fund</h1>
+<p>The City of Minneapolis Skip Navigation Skip, MN created a fund for small businesses.</p>
+</body></html>`;
+    expect(funderNameFromPage(html, "minneapolismn.gov")).toBe("City of Minneapolis, MN");
+  });
+
+  it("does not gate a program that is open to all small businesses", () => {
+    expect(
+      demographicFromPage(
+        "The program assists small, women and minority-owned, for-profit Newport News companies.",
+      ),
+    ).toBeNull();
   });
 });
 

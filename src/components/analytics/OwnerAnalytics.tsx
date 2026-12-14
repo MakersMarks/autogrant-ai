@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Printer } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import { supabase } from "@/integrations/supabase/client";
 import { acknowledgeOwnerAlerts, loadAnalytics } from "@/lib/analytics/analytics.functions";
@@ -32,6 +33,7 @@ import {
   type ApplicationSummary,
   type DirectoryFacts,
   type FounderSummary,
+  type SignupRow,
 } from "@/lib/analytics/board";
 import { sectorName } from "@/lib/grants";
 import { US_STATE_OPTIONS } from "@/lib/intake-choices";
@@ -52,6 +54,7 @@ type LoadResult = {
   events: AnalyticsEvent[];
   founders?: FounderSummary | null;
   applications?: ApplicationSummary | null;
+  signups?: SignupRow[] | null;
   directory?: DirectoryFacts | null;
   security?: Security | null;
   inbox?: OwnerInbox | null;
@@ -394,6 +397,7 @@ export function OwnerAnalytics() {
             <span data-testid="health-email">
               {result?.emailAlerts ? "Email alerts: On" : "Email alerts: Off"}
             </span>
+            <span data-testid="health-test-accounts">Test accounts: left out of every number</span>
             <span>AI usage: Not tracked</span>
           </div>
         </div>
@@ -483,7 +487,28 @@ export function OwnerAnalytics() {
           </section>
         ) : null}
 
-        {loading ? <p className="text-sm text-slate-500">Loading the owner records…</p> : null}
+        {loading ? (
+          <div aria-busy="true" className="space-y-3">
+            <p role="status" className="sr-only">
+              Loading the owner records…
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[0, 1, 2, 3].map((cardIndex) => (
+                <div key={cardIndex} className={card}>
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="mt-3 h-8 w-20" />
+                  <Skeleton className="mt-3 h-3 w-full" />
+                </div>
+              ))}
+            </div>
+            <div className={card}>
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="mt-3 h-3 w-full" />
+              <Skeleton className="mt-2 h-3 w-5/6" />
+              <Skeleton className="mt-2 h-3 w-2/3" />
+            </div>
+          </div>
+        ) : null}
 
         {!loading && reason ? (
           <section className={`${card} space-y-2`}>
@@ -845,6 +870,72 @@ export function OwnerAnalytics() {
                 </p>
               </section>
             </div>
+
+            {/* Every account that signed up, with the name it gave and its trade. */}
+            <section className={card} aria-label="Signups">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-sm font-bold text-slate-900">Signups</h2>
+                <p className="text-[11px] text-slate-500">
+                  {result.signups
+                    ? `${result.signups.length} account${result.signups.length === 1 ? "" : "s"} created`
+                    : "Signups could not be read"}
+                </p>
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Every account from the auth record, newest first. The name is the one typed at
+                signup; the business type is the saved profile. An account with no profile row shows
+                no business type.
+              </p>
+              {result.signups && result.signups.length > 0 ? (
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full min-w-[30rem] text-left text-xs">
+                    <thead>
+                      <tr className="text-[10px] uppercase tracking-wide text-slate-500">
+                        <th className="py-1 pr-2 font-semibold">Name</th>
+                        <th className="py-1 pr-2 font-semibold">Email</th>
+                        <th className="py-1 pr-2 font-semibold">Business type</th>
+                        <th className="py-1 text-right font-semibold">Signed up</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {result.signups.map((signup) => {
+                        const businessType =
+                          signup.industry ||
+                          (signup.sectorCode ? sectorName(signup.sectorCode) : "") ||
+                          signup.projectName ||
+                          "";
+                        return (
+                          <tr key={signup.id} data-testid="signup-row">
+                            <td className="py-1.5 pr-2 text-slate-800">
+                              {signup.name || <span className="text-slate-400">Not given</span>}
+                            </td>
+                            <td className="max-w-[14rem] truncate py-1.5 pr-2 text-slate-700">
+                              {signup.email || "No email on the account"}
+                            </td>
+                            <td className="py-1.5 pr-2 text-slate-700">
+                              {businessType || (
+                                <span className="text-slate-400">No saved profile</span>
+                              )}
+                            </td>
+                            <td className={`py-1.5 text-right text-slate-500 ${num}`}>
+                              {signup.createdAt
+                                ? new Date(signup.createdAt).toLocaleDateString("en-US")
+                                : "Not recorded"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-slate-500">
+                  {result.signups
+                    ? "No accounts yet."
+                    : "The account list could not be read just now. Reload the page to try again."}
+                </p>
+              )}
+            </section>
 
             {/* The trade and state a visitor picks before the questions. */}
             <section className={card} aria-label="Quiz interest by trade and state">

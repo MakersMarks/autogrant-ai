@@ -1118,6 +1118,8 @@ export type HonestEligibilityGrant = {
   min_months_in_business?: number | null;
   requires_low_income?: boolean | null;
   requires_strict_demographic?: boolean | null;
+  /** Every listed set-aside is required, not one of them. */
+  requires_all_demographics?: boolean | null;
   demographic_tags?: readonly string[] | null;
   cost_sharing_required?: boolean | null;
   cost_share_percentage?: number | null;
@@ -1311,8 +1313,14 @@ export function evaluateHonestEligibility(
 
   const profileTags = profile.demographic_tags ?? [];
   const grantTags = grant.demographic_tags ?? [];
+  const demographicMatch =
+    grantTags.length === 0
+      ? false
+      : grant.requires_all_demographics === true
+        ? grantTags.every((tag) => demographicRequirementMatches([tag], profileTags))
+        : demographicRequirementMatches(grantTags, profileTags);
   if (grant.requires_strict_demographic === true && grantTags.length > 0) {
-    if (!demographicRequirementMatches(grantTags, profileTags)) {
+    if (!demographicMatch) {
       reasons.push(`Restricted to founders matching: ${grantTags.join(", ")}.`);
     }
   }
@@ -1386,7 +1394,7 @@ export function evaluateHonestEligibility(
   }
   const awardAndMatchBurden = awardSizeFit + matchBurdenFit;
 
-  const matchesPriority = demographicRequirementMatches(grantTags, profileTags);
+  const matchesPriority = demographicMatch;
   const demographicAndGeographicPriority = matchesPriority
     ? 10
     : grantTags.length > 0

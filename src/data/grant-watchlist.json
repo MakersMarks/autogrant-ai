@@ -50,6 +50,236 @@
       "reason": "The home page no longer names the Black Founder Startup Grant or any grant. It shows the SoGal Foundation, Fempiere, SoGal Academy and a jobs board only.",
       "statedFacts": "No amount, eligibility rule or deadline is stated on the home page. Other sites list the grant as up to $10,000 and rolling, but that is not the funder's own page, so it is not recorded as fact.",
       "recheckOn": "2027-02-01"
+    },
+    {
+      "id": "kirabo-grant",
+      "title": "Kirabo Grant",
+      "funderName": "Kirabo Equity",
+      "sourceUrl": "https://www.kiraboequity.com/grants",
+      "checkedOn": "2026-12-14",
+      "reason": "The funder's page says: Application Closed - 2026 Grant Recipient Will Be Announced Soon. The 2027 cycle has no stated dates.",
+      "statedFacts": "$5,000 non-dilutive grant to one founder or small business owner a year, plus a Kirabo membership and a coaching session. Eligible businesses must come from historically under-resourced communities, such as Black, Hispanic, Indigenous, rural and immigrant communities; anyone facing systemic barriers may apply. For-profit, nonprofit and unregistered entities in the United States are eligible. Proof of citizenship is not required. Gross profit and total funding must each be under $750,000.",
+      "recheckOn": "2027-01-15"
+    },
+    {
+      "id": "afghan-entrepreneurship-grant",
+      "title": "Afghan Entrepreneurship Grant",
+      "funderName": "Afghan Community Center",
+      "sourceUrl": "https://afghancenter.org/grants/",
+      "checkedOn": "2026-12-14",
+      "reason": "The grants page says Application Is Now Open and links a form, but it states no award amount and no deadline. The newest round notice (Round 14) set a December 10, 2026 deadline, which has passed.",
+      "statedFacts": "For Afghans who arrived in the United States after August 2021, starting or growing a small business in St. Louis, who have not received this grant before. An applicant needs an LLC or business license and an EIN, a one-page business plan, a pitch deck and proof of arrival. Subscription businesses, franchise businesses and businesses run mainly on Amazon, Etsy or eBay are not eligible. No award amount is published on the page.",
+      "recheckOn": "2027-01-15"
+    },
+    {
+      "id": "immigrants-rising-entrepreneurship-fund",
+      "title": "Immigrants Rising Entrepreneurship Fund",
+      "funderName": "Immigrants Rising",
+      "sourceUrl": "https://immigrantsrising.org/financial-support/entrepreneurship-fund",
+      "checkedOn": "2026-12-14",
+      "reason": "The funder's page says: We have temporarily closed applications for our Entrepreneurship Fund.",
+      "statedFacts": "Kickstarter Grants of up to $2,000 that are short-term and non-renewable, and Fellowship Grants of $5,000 to $50,000 for one year, for undocumented and immigrant entrepreneurs. The page names no open window and says applications are temporarily closed.",
+      "recheckOn": "2027-01-31"
+    },
+    {
+      "id": "neococo-funding-program",
+      "title": "Neococo Funding Program",
+      "funderName": "Neococo Collective",
+      "sourceUrl": "https://neococo.org/pages/neococo-funding-program",
+      "checkedOn": "2026-12-14",
+      "reason": "The page describes microgrants for immigrant and refugee women in Los Angeles but states no award amount and no application window.",
+      "statedFacts": "Microgrants plus coaching and business planning for immigrant and refugee women in Los Angeles, run by Neococo Collective, a 501(c)(3) with EIN 99-3958093. The page says women in the program submit business ideas and receive mentorship, and ventures ready to launch receive direct financial support. No dollar amount, deadline or public application link is stated.",
+      "recheckOn": "2027-01-15"
+    },
+    {
+      "id": "dc-aspire-entrepreneurship",
+      "title": "Aspire to Entrepreneurship",
+      "funderName": "DC Department of Small and Local Business Development",
+      "sourceUrl": "https://dslbd.dc.gov/page/aspire-entrepreneurship",
+      "checkedOn": "2026-12-14",
+      "reason": "The row carried a $0 award and no stated window; its own text said amounts and dates change each round and are not published on the page.",
+      "statedFacts": "Annual grant support from the District of Columbia for returning-citizen-led small businesses in DC. The page does not publish an award amount or the dates of the current round.",
+      "recheckOn": "2027-02-01"
+    },
+    {
+      "id": "bia-ibip",
+      "title": "BIA Indian Business Incubators Program",
+      "funderName": "U.S. Bureau of Indian Affairs",
+      "sourceUrl": "https://www.bia.gov",
+      "checkedOn": "2026-12-14",
+      "reason": "The row carried a $0 award and no window, and its own summary called it a research directory. The link is the agency home page, not an award page.",
+      "statedFacts": "No amount, eligibility rule or current application window was stated on the linked page.",
+      "recheckOn": "2027-02-01"
+    },
+    {
+      "id": "wes-mariam-assefa",
+      "title": "Mariam Assefa Fund",
+      "funderName": "World Education Services",
+      "sourceUrl": "https://www.wes.org/mariam-assefa-fund",
+      "checkedOn": "2026-12-14",
+      "reason": "The row carried a $0 award and no window, and the fund backs organizations that serve immigrants rather than one business.",
+      "statedFacts": "The fund is run by World Education Services and supports organizations that help immigrants and refugees. No award amount and no application window for a single business were stated on the row.",
+      "recheckOn": "2027-02-01"
+    },
+    {
+      "id": "makersmindset-winter-2026-grant",
+      "title": "Makers Mindset Winter 2026 Grant",
+      "funderName": "Makers Mindset",
+      "sourceUrl": "https://makersmindset.com/mm-winter-2026-grant-application",
+      "checkedOn": "2026-12-14",
+      "reason": "The page states eligibility and a January 8, 2027 deadline but publishes no award amount, so the row cannot say what the money is.",
+      "statedFacts": "For U.S.-registered businesses selling a CPG product in beauty, food, beverage, pet, tech goods or home goods; at least 51% women-owned; annual revenue over $50,000 and no more than $1 million; at least one full year of revenue; founders 18 or older. Applications close January 8, 2027 at 11:59 p.m. PST. No dollar amount is stated.",
+      "recheckOn": "2027-01-15"
+    },
+    {
+      "id": "foundher-kapalili-accelerator",
+      "title": "Hawai'i FoundHer Kapalili Accelerator",
+      "funderName": "Hawai'i FoundHer (Purple Mai'a Foundation)",
+      "sourceUrl": "https://foundher.org/pages/kapalili",
+      "checkedOn": "2026-12-14",
+      "reason": "The page says applications open January 2027 but gives no day, so there is no date to put on the calendar yet. The program also needs a woman owner of Native Hawaiian, Pacific Islander or Asian descent, and one row cannot require both.",
+      "statedFacts": "A six-month accelerator for for-profit businesses on Hawai'i Island in agriculture, food systems or value-added products. Owners must be at least 51% women of Native Hawaiian, Pacific Islander or Asian descent, with proof of concept. Each accepted founder gets a $20,000 grant and a $4,000 care stipend.",
+      "recheckOn": "2027-01-05"
+    },
+    {
+      "id": "founders-first-lgbtqia-grant",
+      "title": "Founders First CDC LGBTQIA+ National Business Grant",
+      "funderName": "Founders First CDC",
+      "sourceUrl": "https://foundersfirstcdc.org/pride-grant",
+      "checkedOn": "2026-12-14",
+      "reason": "The 2026 round is closed. Pre-registration opens January 1, 2027 and the next application window runs April 27 to June 1, 2027, so no application can be filed today.",
+      "statedFacts": "$1,000 to each of 20 LGBTQIA+ business owners, plus free access to one Founders First program. Owners must be the CEO, president or owner of a U.S. business with 2 to 100 employees, at least one year in business and no more than $5 million in revenue.",
+      "recheckOn": "2027-04-01"
+    },
+    {
+      "id": "caal-ignite-fund",
+      "title": "CAAL Ignite Fund",
+      "funderName": "Coalition of Asian American Leaders",
+      "sourceUrl": "https://caalmn.org/caal-ignite",
+      "checkedOn": "2026-12-14",
+      "reason": "The page states one window, June 8 to July 13, 2026, and it has passed. No next round is posted.",
+      "statedFacts": "$5,000 for emerging entrepreneurs and $15,000 for small businesses and nonprofits that serve Minnesota's Asian American community. The 2026 window ran June 8 to July 13.",
+      "recheckOn": "2027-05-15"
+    },
+    {
+      "id": "montana-indian-equity-fund",
+      "title": "Montana Indian Equity Fund Small Business Grant",
+      "funderName": "Montana Department of Commerce",
+      "sourceUrl": "https://commerce.mt.gov/Business/Indian-Country/Indian-Country-Financial-Assistance/The-Indian-Equity-Fund-Small-Business-Grant",
+      "checkedOn": "2026-12-14",
+      "reason": "The stated application period, July 1 to September 30, 2026, has passed. The page shows no next window.",
+      "statedFacts": "$320,000 in total for Native American businesses in Montana, for equipment or a new product line. Open to enrolled members of the eight federally recognized tribes in Montana, with a Certified Indian Blood Form or tribal ID.",
+      "recheckOn": "2027-06-15"
+    },
+    {
+      "id": "1517-medici-project",
+      "title": "1517 Medici Project",
+      "funderName": "1517 Fund",
+      "sourceUrl": "https://1517fund.com/medici",
+      "checkedOn": "2026-12-14",
+      "reason": "The page states a minimum of $1,000 and no maximum, and it pays for a student's own project rather than a business. A row that states no ceiling would misstate the award.",
+      "statedFacts": "A stipend of at least $1,000, with no equity and no claim on the work, for high school students, college students and dropouts in North America. Projects must be self-directed, not for school or grades. Applications are rolling by email with a five-minute video, and the page gives no deadline.",
+      "recheckOn": "2027-02-01"
+    },
+    {
+      "id": "redemption-ventures",
+      "title": "Redemption Ventures",
+      "funderName": "Redemption Ventures",
+      "sourceUrl": "https://redemptionventures.org/apply",
+      "checkedOn": "2026-12-14",
+      "reason": "The page says it is preparing to launch its application process, so it is not taking applications today. It also states no award amount; the form only asks how a grant of up to $30,000 would be used.",
+      "statedFacts": "Grants, mentorship and connections for formerly incarcerated entrepreneurs. The application form asks how the founder would use a grant of up to $30,000. No amount, window or deadline is stated.",
+      "recheckOn": "2027-01-15"
+    },
+    {
+      "id": "loving-you-into-freedom-grant",
+      "title": "Loving You Into Freedom Grant Competition",
+      "funderName": "Loving You Into Freedom",
+      "sourceUrl": "https://grantcompass.co/grants/loving-you-into-freedom-grant-competition",
+      "checkedOn": "2026-12-14",
+      "reason": "The 2026 round ended on October 12, 2026 and the next window is not posted.",
+      "statedFacts": "A pitch competition with a $25,000 to $50,000 prize pool shared among winners, for businesses led by returning citizens or their families in New York, New Jersey and Connecticut. The split between winners is not published.",
+      "recheckOn": "2027-06-01"
+    },
+    {
+      "id": "pmahcc-viva-grants",
+      "title": "PMAHCC VIVA Grants",
+      "funderName": "Pittsburgh Metropolitan Area Hispanic Chamber of Commerce",
+      "sourceUrl": "https://pmahcc.org/Grants",
+      "checkedOn": "2026-12-14",
+      "reason": "The page shows a live form but states no application window and no deadline. Its award notice still points to the week of October 13, 2026.",
+      "statedFacts": "$2,500, $5,000 and $10,000 grants for for-profit businesses in Southwest Pennsylvania that are at least 51% owned by people from a historically disadvantaged community. The owner must be a Pennsylvania resident and the business at least three months old. No membership is needed. Funded by the Pennsylvania Department of Community and Economic Development.",
+      "recheckOn": "2027-01-15"
+    },
+    {
+      "id": "hcls-hispanic-owned-grant",
+      "title": "Hispanic Owned Small Businesses Grant (Louisiana)",
+      "funderName": "Hispanic Chamber of Commerce of Louisiana",
+      "sourceUrl": "https://hispanicchamberla.com/hispanic-owned-small-businesses-grant",
+      "checkedOn": "2026-12-14",
+      "reason": "The page says the window is open, but its rules ask for 2020 and 2021 statements and trade in 2020, and they require paid chamber membership and LED certification, so the page is out of date and the terms are not open to all Hispanic owners.",
+      "statedFacts": "$2,500 grants for businesses at least 51% Hispanic owned in Louisiana, to cover rent, equipment, utilities, wages, inventory or payables. Applicants must be HCCL members and LED certified and show economic loss.",
+      "recheckOn": "2027-02-01"
+    },
+    {
+      "id": "sheamoisture-community-commerce-fund",
+      "title": "SheaMoisture Community Commerce Fund",
+      "funderName": "SheaMoisture",
+      "sourceUrl": "https://www.sheamoisture.com/grant-programs",
+      "checkedOn": "2026-12-14",
+      "reason": "The page lists several Black-owned business programs and states no current round, award amount or deadline.",
+      "statedFacts": "The grants page lists Black-owned business programs, including The Next Black Millionaires at $100,000. A business must be Black-owned or Black-led and U.S.-based. No current round is posted.",
+      "recheckOn": "2027-02-01"
+    },
+    {
+      "id": "mo-step",
+      "title": "MO STEP Export Grant",
+      "funderName": "Missouri Department of Economic Development",
+      "sourceUrl": "https://ded.mo.gov/programs/business/mo-step",
+      "checkedOn": "2026-12-09",
+      "reason": "The row carried a $0 award and no published cap or close date. The funder page says to confirm the current STEP cycle.",
+      "statedFacts": "Missouri cost-share reimbursement for approved export activities by small businesses with 500 or fewer employees. Apply before the activity takes place. No award cap or close date is stated.",
+      "recheckOn": "2027-02-01"
+    },
+    {
+      "id": "ky-bssc-grant-in-aid",
+      "title": "Bluegrass State Skills Corporation Grant-in-Aid",
+      "funderName": "Kentucky Cabinet for Economic Development",
+      "sourceUrl": "https://ced.ky.gov/workforce/BSSC",
+      "checkedOn": "2026-12-09",
+      "reason": "The row carried a $0 award. The page points to a fact sheet for the current reimbursement limits and states no application window.",
+      "statedFacts": "Cash reimbursement for occupational and skills-upgrade training at Kentucky businesses. Applications are considered at BSSC board meetings. The current reimbursement limits are in the GIA fact sheet, not on the program page.",
+      "recheckOn": "2027-02-01"
+    },
+    {
+      "id": "il-grocery-initiative",
+      "title": "Illinois Grocery Initiative",
+      "funderName": "Illinois Department of Commerce and Economic Opportunity (DCEO)",
+      "sourceUrl": "https://dceo.illinois.gov/illinois-grocery-initiative.html",
+      "checkedOn": "2026-12-09",
+      "reason": "The New Stores round closed December 9, 2026, and the row published no per-business award amount.",
+      "statedFacts": "Illinois grants to open or reopen grocery stores in food deserts and to upgrade refrigeration, HVAC and lighting. Independent grocers must have under 500 employees and fewer than five locations, and stores must accept SNAP and WIC. The rescue and equipment rounds run through June 30, 2027. No per-business amount is stated.",
+      "recheckOn": "2027-04-01"
+    },
+    {
+      "id": "wi-focus-on-energy-business",
+      "title": "Focus on Energy Business Rebates",
+      "funderName": "Focus on Energy (Wisconsin utilities)",
+      "sourceUrl": "https://focusonenergy.com/business/rebates",
+      "checkedOn": "2026-12-09",
+      "reason": "The row carried a $0 award. The program publishes rebate rules, not one per-business grant amount or a single application window.",
+      "statedFacts": "Wisconsin business rebates and custom incentives for efficient lighting, refrigeration, HVAC and other equipment, plus free Energy Advisor support. Prescriptive rebates are claimed with the current year's application. No fixed per-business award is stated.",
+      "recheckOn": "2027-02-01"
+    },
+    {
+      "id": "mn-make-it-minnesota",
+      "title": "Make It Minnesota Cost-Share (AGRI)",
+      "funderName": "Minnesota Department of Agriculture",
+      "sourceUrl": "https://www.mda.state.mn.us/business-dev-loans-grants/make-it-minnesota-cost-share-program",
+      "checkedOn": "2026-12-09",
+      "reason": "The page states a $400,000 cost-share pool but no per-business award amount, so the row cannot say what one business may receive.",
+      "statedFacts": "A $400,000 cost-share pool for Minnesota food, beverage and pet food makers. FY27 funds are open, first come. The funder does not state a per-business amount on the program page.",
+      "recheckOn": "2027-02-01"
     }
   ],
   "notPrograms": [
@@ -172,6 +402,30 @@
       "sourceUrl": "https://www.upwardlyglobal.org",
       "checkedOn": "2026-12-09",
       "reason": "A jobs and training nonprofit for immigrants, not a grant. The removed row stated $0 and no window."
+    },
+    {
+      "id": "va-export-programs",
+      "title": "Virginia Export Grants and Programs",
+      "funderName": "Virginia Economic Development Partnership (VEDP)",
+      "sourceUrl": "https://www.exportvirginia.org/service/programs-and-grants",
+      "checkedOn": "2026-12-09",
+      "reason": "The row named a state index of several export programs, not one award. It stated $0, no window and no single set of terms."
+    },
+    {
+      "id": "binc-foundation-grants",
+      "title": "BINC Foundation Grants",
+      "funderName": "Book Industry Charitable Foundation",
+      "sourceUrl": "https://www.bincfoundation.org/",
+      "checkedOn": "2026-12-09",
+      "reason": "The row named the foundation's grants page, not one award. It stated $0, no window and no single set of terms."
+    },
+    {
+      "id": "usda-rdbg",
+      "title": "USDA Rural Business Development Grants",
+      "funderName": "USDA Rural Development",
+      "sourceUrl": "https://www.rd.usda.gov/programs-services/business-programs/rural-business-development-grants",
+      "checkedOn": "2026-12-09",
+      "reason": "The removed row named the program page, not one award. It stated $0, no window and the placeholder text 'research directory'."
     }
   ]
 }

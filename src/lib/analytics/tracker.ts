@@ -8,6 +8,35 @@ import type { AnalyticsEventInput, AnalyticsEventType } from "./events";
 
 const SESSION_KEY = "autogrant.analytics.session.v1";
 const UTM_KEY = "autogrant.analytics.utm.v1";
+const TEST_KEY = "autogrant.analytics.test.v1";
+
+/** A link opened with test=1 is a browser test, not a visitor. */
+export function isTestTrackingUrl(search: string): boolean {
+  try {
+    return new URLSearchParams(search).get("test") === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True when this tab belongs to a product test. Opening one page with test=1
+ * marks the tab, and later pages keep the mark, so a test run never adds a
+ * visitor to the owner's numbers.
+ */
+function testRun(): boolean {
+  if (!browser()) return false;
+  try {
+    if (window.sessionStorage.getItem(TEST_KEY) === "1") return true;
+    if (isTestTrackingUrl(window.location.search)) {
+      window.sessionStorage.setItem(TEST_KEY, "1");
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
 
 type Utm = {
   source?: string;
@@ -92,7 +121,7 @@ export function trackEvent(
   name: string,
   options: { type?: AnalyticsEventType; properties?: Record<string, unknown> } = {},
 ): void {
-  if (!browser()) return;
+  if (!browser() || testRun()) return;
   const sessionId = analyticsSessionId();
   if (!sessionId) return;
   const utm = readUtm();

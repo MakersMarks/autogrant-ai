@@ -36,3 +36,10 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/grants-gov-bulk.mjs
+
+      # Grants.gov does not carry most DoD SBIR/STTR topics. DSIP does.
+      - name: Upsert open DoD SBIR/STTR topics from DSIP
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/sync-dod-sbir.mjs

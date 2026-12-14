@@ -68,6 +68,8 @@ export interface UnifiedGrant {
   minEmployees?: number | null;
   stageTags?: string[];
   demographicTags?: string[];
+  /** All listed set-asides apply, not just one of them. */
+  demographicMatch?: "all" | "any";
   requiredDocuments?: string[];
   requiresStrictDemographic?: boolean;
   status?: "open" | "closed" | "unknown" | string;

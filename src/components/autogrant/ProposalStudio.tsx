@@ -58,6 +58,9 @@ import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { loadDraftFacts, saveDraftFacts } from "@/lib/drafting/proof-notes";
 import { findBracketPlaceholders } from "@/lib/drafting/submission-checklist";
 import { SubmissionTasksPanel } from "./SubmissionTasksPanel";
+import { EmptyState } from "./EmptyState";
+import { JourneyStepper } from "./JourneyStepper";
+import { ClipboardCheck, FileText } from "lucide-react";
 import { studioTodos, type StudioTodo } from "@/lib/drafting/studio-todos";
 import { factLine, factQuestionsFromText } from "@/lib/drafting/fact-questions";
 import { readinessTrackFor } from "@/lib/drafting/readiness-interview";
@@ -1302,6 +1305,28 @@ export function ProposalStudio({
     review: { label: "Review", className: "text-amber-700" },
     fail: { label: "Fix", className: "text-destructive" },
   };
+  const studioStage =
+    view === "history" || view === "requirements"
+      ? 0
+      : view === "documents"
+        ? draftGate.open
+          ? 2
+          : 1
+        : 3;
+  const studioSteps = [
+    {
+      label: "Readiness",
+      done: Boolean(parsedBOM || savedRead),
+      onClick: () => setView("requirements"),
+    },
+    { label: "Stark interview", done: draftGate.open, onClick: () => setView("documents") },
+    {
+      label: "Section drafts",
+      done: Object.keys(docs).length > 0,
+      onClick: () => setView("documents"),
+    },
+    { label: "Pre-flight", done: readiness.ready, onClick: () => setView("audit") },
+  ];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-0 backdrop-blur-sm sm:p-4">
@@ -1393,6 +1418,12 @@ export function ProposalStudio({
             </button>
           )}
         </div>
+        <JourneyStepper
+          steps={studioSteps}
+          active={studioStage}
+          label="Proposal studio steps"
+          className="shrink-0 px-4 pb-1 pt-2 sm:px-5"
+        />
         {/* min-h-0 lets this pane shrink inside the max-height modal, so the
             Generate / Continue footer below it stays on screen and clickable. */}
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
@@ -2625,9 +2656,21 @@ export function ProposalStudio({
                 </div>
               </div>
             ) : (
-              <div className="h-60 flex items-center justify-center text-sm text-muted-foreground">
-                Generate or edit proposal documents to run the audit.
-              </div>
+              <EmptyState
+                icon={ClipboardCheck}
+                title="No draft to audit yet"
+                description="Generate or edit proposal documents to run the audit. The audit checks the funder's published rubric, the five Cs and your own facts."
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setView("documents")}
+                    className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                  >
+                    Open proposal documents
+                  </button>
+                }
+                className="mx-auto max-w-xl"
+              />
             )
           ) : view === "documents" && busy ? (
             <div className="h-60 flex items-center justify-center gap-2 text-sm text-primary">
@@ -2688,13 +2731,21 @@ export function ProposalStudio({
               />
             </>
           ) : view === "documents" ? (
-            <div className="h-60 flex flex-col items-center justify-center text-center gap-2 text-sm text-muted-foreground">
-              <p>
-                {documentSpecs[type].sections.length} sections:{" "}
-                {documentSpecs[type].sections.map((s) => s.title).join(" · ")}
-              </p>
-              <p className="text-xs">Built from your intake and Vault documents.</p>
-            </div>
+            <EmptyState
+              icon={FileText}
+              title={`No ${documentSpecs[type].label.toLowerCase()} draft yet`}
+              description={`This document has ${documentSpecs[type].sections.length} sections: ${documentSpecs[type].sections.map((s) => s.title).join(" · ")}. Generate it from your intake and Vault documents, or insert the standard template and write your own answers.`}
+              action={
+                <button
+                  type="button"
+                  onClick={() => setView("requirements")}
+                  className="rounded-lg border border-border px-4 py-2 text-xs font-semibold"
+                >
+                  Read the grant requirements
+                </button>
+              }
+              className="mx-auto max-w-2xl"
+            />
           ) : null}
         </div>
         {view === "documents" && progress?.type === type && (

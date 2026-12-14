@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   isAnalyticsOwner,
+  isTestAccountEmail,
   sanitizeEvent,
   type AnalyticsEvent,
   type AnalyticsEventInput,
@@ -12,9 +13,13 @@ import {
 import {
   applicationSummary,
   founderSummary,
+  signupRows,
   type ApplicationSummary,
   type FounderRow,
   type FounderSummary,
+  type SignupProfile,
+  type SignupRow,
+  type SignupUser,
 } from "./board";
 import {
   acknowledgeOwnerAlerts as markOwnerAlertsRead,
@@ -49,6 +54,30 @@ function ownerEmails(): string[] {
   return [...new Set(["magoneesupport@gmail.com", "jeremiahdaniels95@gmail.com", ...configured])];
 }
 
+/**
+ * The one account used for product testing. It is never counted as a founder,
+ * so the owner's numbers show real people only.
+ */
+const TEST_ACCOUNT_EMAIL = "qa.autogrant.20261213@example.com";
+
+function testAccountEmails(): string[] {
+  const configured = (process.env["ANALYTICS_TEST_EMAILS"] ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  return [...new Set([TEST_ACCOUNT_EMAIL, ...configured])];
+}
+
+/** Every account left out of the numbers: the owners and the test accounts. */
+function excludedEmails(): string[] {
+  return [...new Set([...ownerEmails(), ...testAccountEmails()])];
+}
+
+/** True for an owner or a test account, from its verified email. */
+function isLeftOut(email: string): boolean {
+  return isAnalyticsOwner(email, ownerEmails()) || isTestAccountEmail(email);
+}
+
 /** The address the dashboard shows as the owner. */
 function ownerEmail(): string {
   return (process.env["ANALYTICS_OWNER_EMAIL"] ?? ownerEmails()[0] ?? "").trim().toLowerCase();
@@ -61,6 +90,10 @@ type LooseClient = {
     getUser: (token: string) => Promise<{ data: { user: { id?: string } | null } }>;
     admin: {
       getUserById: (id: string) => Promise<{ data: { user: { email?: string } | null } }>;
+      listUsers: (input?: { page?: number; perPage?: number }) => Promise<{
+        data: { users?: Array<Record<string, unknown>> } | null;
+        error?: unknown;
+      }>;
     };
   };
 };
@@ -90,7 +123,7 @@ async function ownerUserIds(admin: LooseClient): Promise<string[]> {
     const { data } = await admin
       .from("profiles")
       .select("id, email")
-      .in("email", ownerEmails())
+      .in("email", excludedEmails())
       .limit(50);
     const ids = new Set<string>();
     for (const row of (data ?? []) as Array<Record<string, unknown>>) {
@@ -112,12 +145,11 @@ async function ownerAccountIds(
   candidates: Iterable<string>,
 ): Promise<Set<string>> {
   const ids = new Set(await ownerUserIds(admin));
-  const owners = ownerEmails();
   const unknown = [...new Set(candidates)].filter((id) => Boolean(id) && !ids.has(id));
   // A report reads a bounded window, so 200 lookups cover it.
   await Promise.all(
     unknown.slice(0, 200).map(async (id) => {
-      if (isAnalyticsOwner(await accountEmail(admin, id), owners)) ids.add(id);
+      if (isLeftOut(await accountEmail(admin, id))) ids.add(id);
     }),
   );
   return ids;
@@ -173,9 +205,9 @@ export const recordAnalytics = createServerFn({ method: "POST" })
         const admin = await adminClient();
         const { data: found } = await admin.auth.getUser(token);
         userId = found?.user?.id ?? null;
-        // The owner's own use of the product is not traffic and not a funnel
-        // step, so the event is dropped at the door instead of stored.
-        if (userId && isAnalyticsOwner(await accountEmail(admin, userId), ownerEmails())) {
+        // The owner's own use and every test account are not traffic and not a
+        // funnel step, so the event is dropped at the door instead of stored.
+        if (userId && isLeftOut(await accountEmail(admin, userId))) {
           return { recorded: 0, reason: "" };
         }
       }
@@ -331,10 +363,11 @@ export const loadAnalytics = createServerFn({ method: "POST" })
         .map(rowToEvent)
         .filter((event): event is AnalyticsEvent => event !== null)
         .filter((event) => !event.userId || !excludedUserIds.has(event.userId));
-      const [founders, applications, inbox] = await Promise.all([
+      const [founders, applications, inbox, signups] = await Promise.all([
         readFounders(admin, since, excludedUserIds),
         readApplications(admin, excludedUserIds),
         readOwnerInbox(context.userId),
+        readSignups(admin, excludedUserIds),
       ]);
       return {
         ok: true,
@@ -344,6 +377,7 @@ export const loadAnalytics = createServerFn({ method: "POST" })
         events,
         founders,
         applications,
+        signups,
         directory: directoryFacts(),
         security: null,
         inbox,
@@ -409,6 +443,77 @@ async function readFounders(
       if (!page || page.length < 1_000) break;
     }
     return founderSummary(rows, since);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Every account that signed up, newest first: the auth record gives the email,
+ * the signup name and the date, and the saved profile gives the business type.
+ * An account without a profile row still appears, because it still signed up.
+ * A failed read returns null so the panel says so instead of showing zero.
+ */
+async function readSignups(
+  admin: LooseClient,
+  excludedUserIds: ReadonlySet<string>,
+): Promise<SignupRow[] | null> {
+  try {
+    const users: SignupUser[] = [];
+    // PostgREST caps each page at 1,000 rows; five pages cover 5,000 accounts.
+    for (let page = 1; page <= 5; page += 1) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1_000 });
+      if (error) return null;
+      const list = data?.users ?? [];
+      for (const user of list) {
+        const id = String(user["id"] ?? "");
+        if (!id || excludedUserIds.has(id)) continue;
+        const meta = (user["user_metadata"] ?? {}) as Record<string, unknown>;
+        users.push({
+          id,
+          email: String(user["email"] ?? ""),
+          name: String(meta["full_name"] ?? meta["name"] ?? ""),
+          createdAt: user["created_at"] ? String(user["created_at"]) : null,
+        });
+      }
+      if (list.length < 1_000) break;
+    }
+    const profiles = await readSignupProfiles(admin);
+    if (!profiles) return signupRows(users, []);
+    const wanted = new Set(users.map((user) => user.id));
+    return signupRows(
+      users,
+      profiles.filter((profile) => wanted.has(profile.id)),
+    );
+  } catch {
+    return null;
+  }
+}
+
+async function readSignupProfiles(admin: LooseClient): Promise<SignupProfile[] | null> {
+  try {
+    const rows: SignupProfile[] = [];
+    for (let offset = 0; offset <= 5_000; offset += 1_000) {
+      const { data: page, error } = await admin
+        .from("profiles")
+        .select("id, industry, sector_code, project_name, onboarded")
+        .order("created_at", { ascending: true })
+        .range(offset, offset + 999);
+      if (error) return null;
+      for (const row of page ?? []) {
+        const id = String(row?.["id"] ?? "");
+        if (!id) continue;
+        rows.push({
+          id,
+          industry: row?.["industry"] ? String(row["industry"]) : null,
+          sectorCode: row?.["sector_code"] ? String(row["sector_code"]) : null,
+          projectName: row?.["project_name"] ? String(row["project_name"]) : null,
+          onboarded: row?.["onboarded"] === true,
+        });
+      }
+      if (!page || page.length < 1_000) break;
+    }
+    return rows;
   } catch {
     return null;
   }

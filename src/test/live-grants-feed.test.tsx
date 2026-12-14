@@ -110,6 +110,38 @@ describe("Live grants feed effects", () => {
     });
   });
 
+  it("shows a combined sector choice for a tech profile instead of falling back", async () => {
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Software studio",
+          sector: "BC",
+          industry: "Software",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Working capital",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    const sector = (await screen.findByLabelText("Sector")) as HTMLSelectElement;
+    await waitFor(() => expect(sector.value).toBe("BC|ST"));
+    expect(
+      within(sector).getByRole("option", {
+        name: "Business and Commerce + Science & Technology (SBIR/STTR)",
+      }),
+    ).toBeTruthy();
+
+    fireEvent.change(sector, { target: { value: "BC" } });
+    expect(sector.value).toBe("BC");
+  });
+
   it("drops a neutral-titled federal loan from the live results", async () => {
     serverFns.searchLiveGrants.mockResolvedValueOnce({
       total: 1,

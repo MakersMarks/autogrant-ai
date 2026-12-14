@@ -19,7 +19,7 @@ const xml = `<Grants>
 <AwardCeiling>50000</AwardCeiling>
 <AwardFloor>5000</AwardFloor>
 <FundingInstrumentType>G</FundingInstrumentType>
-<EligibleApplicants>13</EligibleApplicants>
+<EligibleApplicants>23</EligibleApplicants>
 <Description>A grant for small businesses in rural counties.</Description>
 </OpportunitySynopsisDetail_1_0>
 <OpportunitySynopsisDetail_1_0>
@@ -56,7 +56,7 @@ describe("Grants.gov bulk extract", () => {
       awardCeiling: 50000,
       awardFloor: 5000,
       instrument: "G",
-      eligibleCodes: ["13"],
+      eligibleCodes: ["23"],
     });
   });
 
@@ -81,6 +81,40 @@ describe("Grants.gov bulk extract", () => {
       <ClosingDate>2027-01-01</ClosingDate><FundingInstrumentType>G</FundingInstrumentType>
       <EligibleApplicants>01</EligibleApplicants>`);
     expect(isSmallBusinessOpportunity(govOnly!, TODAY)).toBe(false);
+  });
+
+  it("keeps code 23 small-business notices and code 22 other for-profits", () => {
+    const small = parseRecord(`
+      <OpportunityID>4</OpportunityID><OpportunityTitle>Defense prototyping grant</OpportunityTitle>
+      <AgencyName>Department of Defense</AgencyName>
+      <ClosingDate>2027-02-01</ClosingDate><FundingInstrumentType>G</FundingInstrumentType>
+      <EligibleApplicants>23</EligibleApplicants>
+      <Description>Prototype work for small businesses.</Description>`);
+    expect(isSmallBusinessOpportunity(small!, TODAY)).toBe(true);
+    expect(toSiteGrant(small!).eligible_entity_types).toEqual(["for_profit"]);
+
+    const other = parseRecord(`
+      <OpportunityID>5</OpportunityID><OpportunityTitle>Commercialization grant</OpportunityTitle>
+      <ClosingDate>2027-02-01</ClosingDate><FundingInstrumentType>G</FundingInstrumentType>
+      <EligibleApplicants>22</EligibleApplicants>
+      <Description>A grant for for-profit organizations.</Description>`);
+    expect(isSmallBusinessOpportunity(other!, TODAY)).toBe(true);
+  });
+
+  it("keeps unrestricted funding only when the notice names business work", () => {
+    const business = parseRecord(`
+      <OpportunityID>6</OpportunityID><OpportunityTitle>Small business innovation challenge</OpportunityTitle>
+      <ClosingDate>2027-02-01</ClosingDate><FundingInstrumentType>G</FundingInstrumentType>
+      <EligibleApplicants>99</EligibleApplicants>
+      <Description>Open to any entity; small business teams may apply.</Description>`);
+    expect(isSmallBusinessOpportunity(business!, TODAY)).toBe(true);
+
+    const research = parseRecord(`
+      <OpportunityID>7</OpportunityID><OpportunityTitle>University research consortium</OpportunityTitle>
+      <ClosingDate>2027-02-01</ClosingDate><FundingInstrumentType>G</FundingInstrumentType>
+      <EligibleApplicants>99</EligibleApplicants>
+      <Description>Open to any entity for basic research.</Description>`);
+    expect(isSmallBusinessOpportunity(research!, TODAY)).toBe(false);
   });
 
   it("keeps a grant whose wording explicitly rules out loans", () => {

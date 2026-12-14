@@ -4,7 +4,7 @@ import { deadlineCountdown, formatDeadline } from "@/lib/application-plan";
 import type { ProposalDraft } from "@/lib/autopilot";
 import { daysUntil, type DeadlineItem } from "@/lib/grants/deadlines";
 import { directoryPrograms, type DirectoryProgram } from "@/lib/grants/directory";
-import { programOpenings } from "@/lib/grants/openings";
+import { openingCheck, programOpenings } from "@/lib/grants/openings";
 import { buildDeadlineCalendar, googleCalendarUrl, icsFileName, saveIcsFile } from "@/lib/grants/ics";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
@@ -166,6 +166,7 @@ export function DeadlineCalendar({
   state?: string | undefined;
 }) {
   const openings = useMemo(() => programOpenings(programs, { state }), [programs, state]);
+  const check = useMemo(() => openingCheck(programs, { state }), [programs, state]);
   const {
     today,
     items,
@@ -224,11 +225,11 @@ export function DeadlineCalendar({
           <p className="mt-1 max-w-2xl text-xs text-teal-200/70">
             Close dates you add to tracker applications, real close dates from opportunities you
             save from Matched Grants, and opening days for checked programmes a for-profit can
-            apply to in your state. Green marks an opening day, red a close date today, and yellow
-            a close date inside one week. A dashed green day is an expected opening: the funder
-            opens on the same day each year, and the new date is not yet stated. The .ics file adds
-            display reminders 7, 3 and 1 day before each close date and imports into Google, Apple
-            or Outlook Calendar.
+            apply to in your state over the next two months. A programme that opens in January is
+            on the January grid now. This list is not the same as Find grants: a programme appears
+            here on its opening day, and it appears in Find grants only when the funder is taking
+            applications. The .ics file adds display reminders 7, 3 and 1 day before each close
+            date and imports into Google, Apple or Outlook Calendar.
           </p>
         </div>
         <button
@@ -240,6 +241,15 @@ export function DeadlineCalendar({
           Download .ics calendar ({items.length})
         </button>
       </div>
+
+      <p className="text-[11px] leading-relaxed text-teal-200/70" data-testid="opening-check">
+        {check.openings === 0
+          ? "No checked programme opens in your state in the next two months."
+          : `${check.openings} checked programme${check.openings === 1 ? " opens" : "s open"} in your state in the next two months.`}
+        {check.oldestCheckedOn
+          ? ` The oldest of those rows was last read on ${formatDeadline(check.oldestCheckedOn)}. The list is re-read every month; the next check is due ${check.nextCheckOn ? formatDeadline(check.nextCheckOn) : "soon"}${check.dueForCheck ? " — this check is now due" : ""}.`
+          : " Each row carries the date it was last read against the funder's own page."}
+      </p>
 
       <div className="flex flex-wrap gap-2 text-[11px]">
         <span className="rounded-full border border-red-800 bg-red-950/50 px-2.5 py-1 text-red-200">
@@ -258,8 +268,8 @@ export function DeadlineCalendar({
 
       <div className="flex flex-wrap gap-3 text-[11px]">
         <span className="flex items-center gap-1 text-emerald-300">
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" /> Opens that
-          day
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" /> A checked
+          programme opens that day
         </span>
         <span className="flex items-center gap-1 text-emerald-200">
           <span
@@ -269,7 +279,8 @@ export function DeadlineCalendar({
           Expected open (the funder repeats this day each year)
         </span>
         <span className="flex items-center gap-1 text-red-300">
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-400" /> Closes that day
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-400" /> A close date is
+          that day (yours or a saved grant)
         </span>
         <span className="flex items-center gap-1 text-amber-300">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-400" /> Closes within a

@@ -19,6 +19,7 @@ import { isDraftableGrant } from "@/lib/grants/draftable";
 import { grantMatchesLocation } from "@/lib/grants/geography";
 import {
   isCurrentOrDirectoryGrant,
+  isFreeToEnter,
   isNonDilutiveGrant,
   isNonDilutiveListing,
   SMALL_GRANT_CEILING,
@@ -308,6 +309,8 @@ type SiteGrantSearch = {
   location?: string;
   lifecycleStage?: string;
   entityType?: string;
+  /** Owner tags the applicant claimed, so a set-aside program can rank first. */
+  demographics?: string[];
   includeFederal?: boolean;
   maxAward?: number;
 };
@@ -424,6 +427,7 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
     if (!isCurrentOrDirectoryGrant(grant)) return false;
     if (!isNonDilutiveGrant(grant)) return false;
     if (!isDraftableGrant(grant)) return false;
+    if (!isFreeToEnter(grant)) return false;
     if (grant.awardFloor > maxAwardCap) return false;
     if (input.agency && !grant.funderName.toLowerCase().includes(input.agency.toLowerCase())) {
       return false;
@@ -457,10 +461,14 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
   // dozen national micro-grants used to fill the result window and push the one
   // Greenville program she could actually win off the end of the list.
   const matched = noKeywordMatch ? regionalPool : keywordMatches;
+  const ownerTags = new Set((input.demographics ?? []).map((tag) => tag.toLowerCase()));
+  const demographicFit = (grant: UnifiedGrant) =>
+    grant.demographicSetAsides.some((tag) => ownerTags.has(tag.toLowerCase())) ? 1 : 0;
   const scopedFirst = [...matched].sort(
     (a, b) =>
       Number(b.geographicScope.level !== "national") -
-      Number(a.geographicScope.level !== "national"),
+        Number(a.geographicScope.level !== "national") ||
+      demographicFit(b) - demographicFit(a),
   );
 
   const regional = scopedFirst.map((grant) => ({
@@ -800,7 +808,7 @@ export function selectRegistryPools(data: RegistryPoolInput): Record<string, Uni
 
   const nonDilutive = (grants: UnifiedGrant[]) => grants.filter(isNonDilutiveGrant);
   // A held program must be one AutoGrant can draft and package end to end.
-  const usable = (grants: UnifiedGrant[]) => nonDilutive(grants).filter(isDraftableGrant);
+  const usable = (grants: UnifiedGrant[]) => nonDilutive(grants).filter(isDraftableGrant).filter(isFreeToEnter);
 
   return {
     Federal: [],

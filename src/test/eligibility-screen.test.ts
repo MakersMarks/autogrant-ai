@@ -188,6 +188,16 @@ describe("saved facts", () => {
     expect(fromProfile.hasUei).toBeNull();
   });
 
+  it("reads an EIN and UEI the Vault wrote to the profile", () => {
+    const fromProfile = factsFromProfile({
+      entity_type: "LLC",
+      ein: "12-3456789",
+      uei: "ABCDEFGHIJKL",
+    });
+    expect(fromProfile.hasEin).toBe(true);
+    expect(fromProfile.hasUei).toBe(true);
+  });
+
   it("lays saved answers over the profile facts", () => {
     const merged = factsFromSaved(
       { entity_type: "LLC", location: "Des Moines, IA 50309", months_in_business: 12 },

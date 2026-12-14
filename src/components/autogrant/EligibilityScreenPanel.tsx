@@ -14,6 +14,7 @@ import {
 import { draftVerdictForFacts } from "@/lib/grants/draft-fit";
 import type { Grant } from "@/lib/grants";
 import { loadQuizAnswers } from "@/lib/quiz/storage";
+import { EinHelpButton } from "@/components/EinHelpButton";
 
 /**
  * Ask the eligibility questions once and save the answers on the account.
@@ -41,6 +42,7 @@ export function EligibilityScreenPanel({
   hasEinDocument?: boolean | undefined;
 }) {
   const [facts, setFacts] = useState<OwnerFacts>(EMPTY_OWNER_FACTS);
+  const [profileEin, setProfileEin] = useState("");
   const [einFromVault, setEinFromVault] = useState(false);
   const [vaultEinHandled, setVaultEinHandled] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -55,6 +57,23 @@ export function EligibilityScreenPanel({
         const session = await supabase.auth?.getSession?.();
         if (!active) return;
         const saved = session?.data?.session?.user?.user_metadata?.["grant_eligibility"];
+        // The Vault writes the EIN and UEI it reads into the profile. Read them
+        // back here so the screen shows the number and does not ask again.
+        const userId = session?.data?.session?.user?.id;
+        let ein = "";
+        let uei = "";
+        const profileQuery = userId ? supabase.from?.("profiles") : undefined;
+        if (userId && profileQuery) {
+          const { data: profile } = await profileQuery
+            .select("ein, uei")
+            .eq("id", userId)
+            .maybeSingle();
+          const row = profile as { ein?: string | null; uei?: string | null } | null;
+          ein = typeof row?.ein === "string" ? row.ein.trim() : "";
+          uei = typeof row?.uei === "string" ? row.uei.trim() : "";
+        }
+        if (!active) return;
+        setProfileEin(ein);
         setFacts(
           factsWithQuizAnswers(
             factsFromSaved(
@@ -62,6 +81,8 @@ export function EligibilityScreenPanel({
                 entity_type: applicant?.entityType ?? "",
                 location: applicant?.location ?? "",
                 demographics: applicant?.demographics ?? [],
+                ein,
+                uei,
               },
               saved,
             ),
@@ -272,6 +293,15 @@ export function EligibilityScreenPanel({
               </select>
             </label>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2">
+            <span className="text-xs text-muted-foreground">No EIN yet?</span>
+            <EinHelpButton />
+          </div>
+
+          {profileEin && facts.hasEin === true && (
+            <p className="text-[11px] text-teal-700">EIN on file: {profileEin}</p>
+          )}
 
           {einFromVault && facts.hasEin === true && (
             <p className="text-[11px] text-teal-700">

@@ -28,6 +28,7 @@ describe("DeadlineCalendar", () => {
 
     expect(screen.getByText("Deadline calendar")).toBeInTheDocument();
     expect(screen.getByText("Tracked 1")).toBeInTheDocument();
+    expect(screen.getByTestId("opening-check")).toHaveTextContent("next two months");
     expect(screen.getByRole("button", { name: /Download \.ics calendar \(1\)/ })).toBeEnabled();
   });
 

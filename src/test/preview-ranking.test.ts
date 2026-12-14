@@ -119,9 +119,9 @@ describe("public preview ranking", () => {
       (grant) => grant.isFreeToApply === false && grant.feeWaivedOnRequest !== true,
     );
     expect(feeOnly.length).toBeGreaterThan(0);
+    // Amber charges $15; the waiver is no longer accepted, so it stays out.
+    expect(feeOnly.map((grant) => grant.id)).toContain("amber-grant-for-women");
     for (const grant of feeOnly) expect(ids.has(grant.id)).toBe(false);
-    // Amber charges $15 but publishes a hardship waiver, so it stays listed.
-    expect(ids.has("amber-grant-for-women")).toBe(true);
   });
 
   it("adds hand-checked state programs so the preview is not four states wide", () => {
@@ -161,6 +161,29 @@ describe("public preview ranking", () => {
     // A different state's program with the same words is not a duplicate.
     const minnesota = { ...curated, id: "mn-manufacturing-4-0", states: ["MN"] };
     expect(dedupePreviewRows([live, minnesota])).toHaveLength(2);
+  });
+
+  it("dedupes the same funder page under two host spellings", () => {
+    const first = {
+      id: "shophand-a",
+      title: "Shophand Small Business Boost Grant",
+      funder_name: "Shophand",
+      funder: "Shophand",
+      amount_max: 5_000,
+      close_date: "2027-05-31",
+      is_rolling: false,
+      states: [],
+      summary_text: "",
+      deadline_text: null,
+      source_url: "https://www.shophand.com/small-business-boost-grant",
+    };
+    const second = {
+      ...first,
+      id: "shophand-b",
+      title: "Shophand $5K Small Business Boost Grant",
+      source_url: "https://shophand.com/small-business-boost-grant/?utm=email",
+    };
+    expect(dedupePreviewRows([first, second]).map((row) => row.id)).toEqual(["shophand-a"]);
   });
 
   it("lets a trade word find Iowa's child care programs while they are between rounds", () => {

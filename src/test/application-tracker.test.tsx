@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApplicationTracker } from "@/components/ApplicationTracker";
 import type { ProposalDraft } from "@/lib/autopilot";
@@ -32,7 +32,8 @@ describe("ApplicationTracker", () => {
     render(<ApplicationTracker proposals={[proposal]} />);
 
     expect(screen.getByText(/Example Foundation/)).toBeTruthy();
-    expect(screen.getByText(/\$5,000/)).toBeTruthy();
+    const row = screen.getByRole("button", { name: /Community Grant/ });
+    expect(within(row).getByText(/\$5,000/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Community Grant/ }));
 

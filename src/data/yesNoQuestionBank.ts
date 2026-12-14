@@ -101,14 +101,14 @@ const STARTER: Omit<YesNoQuestion, "id">[] = [
     tag: "technology_business",
     category: "Your work",
     question: "Does the business build software, hardware or another technology product?",
-    helper: "Opens technology, prototyping and research funding.",
+    helper: "For example software, hardware, a device or a lab prototype.",
     skippedForTrade: true,
   },
   {
     tag: "food_agriculture",
     category: "Your work",
     question: "Does the business produce, process or sell food or farm products?",
-    helper: "Opens food systems, farm and rural programs.",
+    helper: "For example a farm, a kitchen, a restaurant or a packaged food product.",
     skippedForTrade: true,
   },
   {

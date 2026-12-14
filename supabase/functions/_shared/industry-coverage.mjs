@@ -13,7 +13,13 @@
  */
 
 /** Applicant situations that are not tied to an industry (population-based). */
-export const CROSS_CUTTING_SITUATIONS = Object.freeze(["youth", "recovery", "reentry"]);
+export const CROSS_CUTTING_SITUATIONS = Object.freeze([
+  "youth",
+  "recovery",
+  "reentry",
+  "local-government",
+  "company-grants",
+]);
 
 export const NAICS_SECTORS = Object.freeze(
   [

@@ -50,6 +50,7 @@ export function AuthScreen({
   nextPath?: string;
 } = {}) {
   const [mode, setMode] = useState<"login" | "signup">("login");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -119,6 +120,8 @@ export function AuthScreen({
     const cleanEmail = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(cleanEmail))
       return setError("Enter a valid email address, such as you@business.com.");
+    if (mode === "signup" && name.trim().length < 2)
+      return setError("Enter your first and last name.");
     if (mode === "signup" && password !== confirm) return setError("Passwords do not match.");
     setBusy(true);
     try {
@@ -126,7 +129,11 @@ export function AuthScreen({
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
-          options: { emailRedirectTo: new URL(nextPath, window.location.origin).href },
+          options: {
+            emailRedirectTo: new URL(nextPath, window.location.origin).href,
+            // The owner's signup list reads this name; nothing else uses it.
+            data: { full_name: name.trim() },
+          },
         });
         if (error) {
           setError(
@@ -319,6 +326,21 @@ export function AuthScreen({
                 </>
               )}
               <form onSubmit={submit} className="space-y-4">
+                {mode === "signup" && (
+                  <label className="block">
+                    <span className={label}>Your name</span>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      autoComplete="name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Jordan Lee"
+                      className={input}
+                    />
+                  </label>
+                )}
                 <label className="block">
                   <span className={label}>Email address</span>
                   <input

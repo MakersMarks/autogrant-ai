@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { PreviewProgram } from "@/lib/grants/preview-ranking";
+import { dedupePreviewRows, type PreviewProgram } from "@/lib/grants/preview-ranking";
 import { directoryPreviewPrograms } from "@/lib/grants/directory";
 import {
   applicantAllowsForProfit,
@@ -203,20 +203,21 @@ describe("the real directory", () => {
   const rows = directoryPreviewPrograms("2026-12-10");
 
   it("gives a salon and a daycare different lists", () => {
-    const salon = applyFilters(rows, filters({ state: "IA", business: businessFor("salon") }));
-    const daycare = applyFilters(
-      rows,
-      filters({ state: "IA", business: businessFor("childcare") }),
+    const salonOnly = row({ id: "salon-only", title: "Salon equipment grant" });
+    const daycareOnly = row({ id: "daycare-only", title: "Child care equipment grant" });
+    const salon = applyFilters(
+      [salonOnly, daycareOnly],
+      filters({ state: "ALL", business: businessFor("salon") }),
     );
-    const salonIds = salon.matches
-      .map((item) => item.id)
-      .sort()
-      .join(",");
-    const daycareIds = daycare.matches
-      .map((item) => item.id)
-      .sort()
-      .join(",");
-    expect(salonIds).not.toBe(daycareIds);
+    const daycare = applyFilters(
+      [salonOnly, daycareOnly],
+      filters({ state: "ALL", business: businessFor("childcare") }),
+    );
+    expect(salon.matches.map((item) => item.id)).toEqual(["salon-only"]);
+    expect(daycare.matches.map((item) => item.id)).toContain("daycare-only");
+    expect(daycare.matches.map((item) => item.id)).not.toEqual(
+      salon.matches.map((item) => item.id),
+    );
   });
 
   it("keeps an Iowa salon's matches to Iowa or nationwide programs", () => {
@@ -230,10 +231,14 @@ describe("the real directory", () => {
     }
   });
 
-  it("hides another town's program when the founder's town is known", () => {
+  it("hides a town-only program when the founder's town is unknown or different", () => {
     const withoutTown = applyFilters(
       rows,
       filters({ state: "IA", business: businessFor("salon") }),
+    );
+    const davenport = applyFilters(
+      rows,
+      filters({ state: "IA", business: businessFor("salon"), location: "Davenport, IA" }),
     );
     const cedarRapids = applyFilters(
       rows,
@@ -241,20 +246,61 @@ describe("the real directory", () => {
     );
     const ids = (list: typeof rows) => list.map((item) => item.id);
 
-    // A Davenport-only and a Des Moines-only program are listed for Iowa, then
-    // leave the list once the founder says where the business is.
-    expect(ids(withoutTown.matches)).toContain("ia-ddp-entrepreneur-grant");
+    // A Davenport-only program is not for every Iowa founder. It appears only
+    // when the founder names Davenport.
+    expect(ids(withoutTown.matches)).not.toContain("ia-ddp-entrepreneur-grant");
+    expect(ids(davenport.matches)).toContain("ia-ddp-entrepreneur-grant");
     expect(ids(cedarRapids.matches)).not.toContain("ia-ddp-entrepreneur-grant");
     expect(ids(cedarRapids.matches)).not.toContain("ia-invest-dsm-commercial-grant");
-    // A county-and-town program stays: her county is not in the address, so the
-    // app does not rule her out. The card says which county it serves.
-    const greene = cedarRapids.matches.find(
-      (item) => item.id === "ia-greene-county-small-business-grant",
-    );
+    // A county-only program stays out until the county is known.
+    expect(ids(withoutTown.matches)).not.toContain("ia-greene-county-small-business-grant");
+    const greene = applyFilters(
+      rows,
+      filters({
+        state: "IA",
+        business: businessFor("salon"),
+        location: "Greene County, IA",
+      }),
+    ).matches.find((item) => item.id === "ia-greene-county-small-business-grant");
     if (greene) expect(regionLabel(greene)).toContain("Greene County");
-    // Nationwide programs and Iowa-wide programs stay.
+    // Nationwide programs stay. An Iowa-wide program with no real date is not
+    // offered as a match; it sits in the hard list with its "verify" line.
     expect(ids(cedarRapids.matches)).toContain("business-freedom-grant");
-    expect(ids(cedarRapids.matches)).toContain("ia-main-street-open-4-business");
+    expect(ids(cedarRapids.hard)).toContain("ia-main-street-open-4-business");
+  });
+
+  it("keeps a city-only program out when no town is given", () => {
+    const cityOnly = row({
+      cities: ["Davenport"],
+      region: { scope: "state", states: ["IA"] },
+    });
+    expect(classify(cityOnly, filters({ state: "IA" }))).toBe("no");
+    expect(classify(cityOnly, filters({ state: "IA", location: "Davenport, IA" }))).toBe(
+      "match",
+    );
+  });
+
+  it("keeps a program with no date and no rolling window out of the matches", () => {
+    const noDate = row({ close_date: null, is_rolling: false });
+    expect(classify(noDate, filters())).toBe("hard");
+    const rolling = row({ close_date: null, is_rolling: true });
+    expect(classify(rolling, filters())).toBe("match");
+  });
+
+  it("keeps a training-partner program out of the match list", () => {
+    const ampd = row({
+      title: "AMP'D Iowa",
+      audience_note: "Awards go to training and workforce partners, not to one small business.",
+    });
+    expect(classify(ampd, filters())).toBe("hard");
+  });
+
+  it("lists Shophand once and keeps AMP'D out of the match list", () => {
+    const shophand = dedupePreviewRows(rows).filter((item) => /shophand/iu.test(item.title));
+    expect(shophand).toHaveLength(1);
+    const result = applyFilters(rows, filters({ state: "IA", business: businessFor("salon") }));
+    expect(result.matches.map((item) => item.id)).not.toContain("ia-ampd");
+    expect(result.hard.map((item) => item.id)).toContain("ia-ampd");
   });
 
   it("keeps a program that wants 12 months away from a newer business", () => {
@@ -274,9 +320,9 @@ describe("the real directory", () => {
     expect(classify(upcoming, filters({ state: "ALL", today: "2027-01-02" }))).toBe("match");
   });
 
-  it("states the women-only rule on the Amber Grant", () => {
-    const amber = rows.find((item) => /amber grant/i.test(item.title));
-    expect(amber).toBeTruthy();
-    expect(restrictionLine(amber!)).toContain("Women-owned");
+  it("states the women-only rule on a free women's grant", () => {
+    const women = rows.find((item) => /galaxy grant for women/i.test(item.title));
+    expect(women).toBeTruthy();
+    expect(restrictionLine(women!)).toContain("Women-owned");
   });
 });

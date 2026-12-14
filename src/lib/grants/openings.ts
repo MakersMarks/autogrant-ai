@@ -14,9 +14,18 @@
 import { daysUntil, isIsoDate, type DeadlineItem } from "./deadlines";
 import type { DirectoryProgram } from "./directory";
 
+/**
+ * Two months of opening days. A founder needs the next cycle, not only this
+ * month, so a January opening is on the calendar while it is still December.
+ */
+export const OPENING_LOOKAHEAD_DAYS = 60;
+
+/** A checked row older than this is due for its monthly re-read. */
+export const OPENING_RECHECK_DAYS = 31;
+
 export type OpeningOptions = {
   now?: Date;
-  /** How far ahead to look. The next 31 days covers a whole month. */
+  /** How far ahead to look. The default covers the next two months. */
   days?: number;
   /** The founder's two-letter state. */
   state?: string | null | undefined;
@@ -48,6 +57,51 @@ export function nextAnnualOpen(openDate: string, now: Date = new Date()): string
   return null;
 }
 
+export type OpeningCheck = {
+  /** Opening days the window holds. */
+  openings: number;
+  /** The oldest checkedOn among those rows; null when none carries a date. */
+  oldestCheckedOn: string | null;
+  /** True when the oldest row was last read more than a month ago. */
+  dueForCheck: boolean;
+  /** The day the oldest row is due for its next monthly read. */
+  nextCheckOn: string | null;
+};
+
+/**
+ * Was the opening list read within the last month? The answer uses only the
+ * checkedOn dates the directory already carries, so the calendar can say when
+ * the list was last checked instead of implying it is live.
+ */
+export function openingCheck(
+  programs: readonly DirectoryProgram[],
+  options: OpeningOptions = {},
+): OpeningCheck {
+  const now = options.now ?? new Date();
+  const items = programOpenings(programs, options);
+  const byId = new Map(programs.map((program) => [`opening:${program.id}`, program]));
+  let oldest: string | null = null;
+  for (const item of items) {
+    const checked = byId.get(item.id)?.checkedOn;
+    if (!checked || !isIsoDate(checked)) continue;
+    if (!oldest || checked < oldest) oldest = checked;
+  }
+  if (!oldest) {
+    return { openings: items.length, oldestCheckedOn: null, dueForCheck: false, nextCheckOn: null };
+  }
+  const since = daysUntil(oldest, now);
+  const age = since === null ? null : -since;
+  const [year, month, day] = oldest.split("-").map(Number);
+  const next = new Date(year!, month! - 1, day! + OPENING_RECHECK_DAYS);
+  const nextCheckOn = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`;
+  return {
+    openings: items.length,
+    oldestCheckedOn: oldest,
+    dueForCheck: age !== null && age > OPENING_RECHECK_DAYS,
+    nextCheckOn,
+  };
+}
+
 /**
  * Opening days inside the window, newest last. A programme whose status is
  * closed is never shown, and a state-specific programme is shown only to a
@@ -59,7 +113,7 @@ export function programOpenings(
   options: OpeningOptions = {},
 ): DeadlineItem[] {
   const now = options.now ?? new Date();
-  const days = options.days ?? 31;
+  const days = options.days ?? OPENING_LOOKAHEAD_DAYS;
   const includeExpected = options.includeExpected !== false;
   const state = String(options.state ?? "")
     .trim()

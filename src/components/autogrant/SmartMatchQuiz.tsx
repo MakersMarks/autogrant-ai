@@ -4,6 +4,7 @@ import { useSmartYesNoQuiz } from "@/hooks/useSmartYesNoQuiz";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
 import { JsonLd } from "@/components/marketing/JsonLd";
+import { JourneyStepper } from "./JourneyStepper";
 import { pageGraph } from "@/lib/seo";
 import type { YesNoQuestion } from "@/data/yesNoQuestionBank";
 import { US_STATE_OPTIONS } from "@/lib/intake-choices";
@@ -191,6 +192,17 @@ export function SmartMatchQuiz() {
                 style={{ width: `${Math.max(4, Math.min(100, progress))}%` }}
               />
             </div>
+            <JourneyStepper
+              tone="dark"
+              active={atEnd ? 2 : setupIncomplete ? 0 : 1}
+              steps={[
+                { label: "Your business" },
+                { label: "Your answers" },
+                { label: "Your matches" },
+              ]}
+              label="Quiz steps"
+              className="mt-3"
+            />
           </div>
         </header>
 

@@ -184,7 +184,7 @@ describe("Smart Match quiz profile integration", () => {
     ];
   });
 
-  it("counts database and portal-pool matches and saves the answer as a tag", async () => {
+  it("counts database and portal-pool matches and advances past the answered question", async () => {
     const { result } = renderHook(() => useSmartYesNoQuiz());
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.matchCount).toBe(2);
@@ -197,11 +197,12 @@ describe("Smart Match quiz profile integration", () => {
       },
     });
 
-    // Question one is a business fact, so its answer is saved as a tag too.
+    // Question one is a business fact. It changes the match count, but it is
+    // not an identity tag, so it must not inflate the saved demographic list.
     await act(async () => {
       await result.current.answer("yes");
     });
-    expect(mockState.profileTags).toContain(STARTER_QUESTIONS[0]!.tag);
+    expect(mockState.profileTags).not.toContain(STARTER_QUESTIONS[0]!.tag);
 
     // The answered question leaves the list for good.
     expect(result.current.questionIds).not.toContain(STARTER_QUESTIONS[0]!.id);

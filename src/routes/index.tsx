@@ -94,15 +94,19 @@ import {
 } from "../lib/business-stage";
 import { normalizeLegalEntityType } from "../lib/legal-entity";
 import { ProposalStudio, type ProposalStudioView } from "@/components/autogrant/ProposalStudio";
-import { NonDilutiveFundingPanel } from "@/components/autogrant/NonDilutiveFundingPanel";
 import { DeadlineStrip } from "@/components/autogrant/DeadlineStrip";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
 import { grantFromPool } from "@/lib/grants/draft-grant";
 import { directoryPrograms } from "@/lib/grants/directory";
+import { programOpenings } from "@/lib/grants/openings";
+import { needToKnow } from "@/lib/grants/notices";
+import { NotificationBell } from "@/components/autogrant/NotificationBell";
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import { trackEvent } from "@/lib/analytics/tracker";
 import { ownerAccess } from "@/lib/analytics/analytics.functions";
 import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
+import { EmptyState } from "@/components/autogrant/EmptyState";
+import { Compass, Upload } from "lucide-react";
 import { composeLocation, parseLocation, type LiveGrant } from "@/lib/grants-gov/rules";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
 import {
@@ -459,7 +463,27 @@ function IndexComponent() {
   const [vaultDocs, setVaultDocs] = useState<VaultDocument[]>([]);
   const [pendingIntake, setPendingIntake] = useState<PendingVaultIntake | null>(null);
   const [proposals, setProposals] = useState<ProposalDraft[]>([]);
-  const deadlineOverview = useDeadlineOverview(proposals, userSession?.user?.id);
+  // Opening days for the founder's state, so the header notices and the
+  // tracker calendar read one list.
+  const deadlineState = useMemo(
+    () => parseLocation(intake?.location).stateCode,
+    [intake?.location],
+  );
+  const openingItems = useMemo(
+    () => programOpenings(directoryPrograms, { state: deadlineState }),
+    [deadlineState],
+  );
+  const deadlineOverview = useDeadlineOverview(proposals, userSession?.user?.id, openingItems);
+  const notices = useMemo(
+    () =>
+      needToKnow({
+        proposals,
+        items: deadlineOverview.items,
+        saved: deadlineOverview.saved,
+        now: deadlineOverview.today,
+      }),
+    [proposals, deadlineOverview.items, deadlineOverview.saved, deadlineOverview.today],
+  );
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [cockpitView, setCockpitView] = useState<WorkspaceView>(DEFAULT_WORKSPACE_VIEW);
   // The owner link is decided on the server from the verified session, so the
@@ -1683,6 +1707,7 @@ function IndexComponent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <NotificationBell notices={notices} onOpenTracker={() => setCockpitView("Tracker")} />
           <select
             value={entityType}
             onChange={(e) => {
@@ -2145,17 +2170,23 @@ function IndexComponent() {
               }}
             />
             {intake && (
-              <NonDilutiveFundingPanel
-                profile={{
-                  industry: intake.industry ?? "",
-                  fundingGoal: intake.funding_goal,
-                  location: intake.location,
-                  entityType: intake.entity_type,
-                  lifecycleStage: intake.lifecycle_stage,
-                  fundingPurpose: intake.funding_purpose,
-                  projectName: intake.project_name,
-                }}
-              />
+              <section className="rounded-xl border border-teal-900/40 bg-[#0b3d3a] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-bold text-white">Non-dilutive funding</h2>
+                    <p className="text-xs text-teal-200/70">
+                      Grants and prizes only. No loans or equity.
+                    </p>
+                  </div>
+                  <a
+                    href="/trust#non-dilutive-funding"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-teal-700 px-3 py-1.5 text-xs font-semibold text-teal-100 transition hover:border-teal-400 hover:text-white"
+                  >
+                    What it can pay for
+                    <span aria-hidden>→</span>
+                  </a>
+                </div>
+              </section>
             )}
           </section>
 
@@ -2250,7 +2281,13 @@ function IndexComponent() {
                 />
               </label>
               {vaultDocs.length === 0 && (
-                <p className="text-xs text-teal-200/70">No evidence uploaded yet.</p>
+                <EmptyState
+                  tone="dark"
+                  icon={Upload}
+                  title="Your Vault is empty"
+                  description="Upload a photo ID, business license, tax letter, vendor quote or financial statement. Choose a document type above so matching and drafting can use the file."
+                  className="border-teal-700 bg-[#062e2f] p-4"
+                />
               )}
               <div className="grid gap-2 sm:grid-cols-2">
                 {vaultDocs.map((doc) => {
@@ -2311,38 +2348,36 @@ function IndexComponent() {
               </div>
             )}
             {!selectedGrant && (
-              <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center">
-                <p className="text-sm font-semibold text-slate-800">
-                  Choose a qualifying grant first
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Starting a proposal opens its editor with the documents, budget and audit for that
-                  grant. Track what you started under {viewLabel("Tracker")}.
-                </p>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  {topMatch && intakeComplete ? (
-                    <Button
-                      onClick={() =>
-                        void handleDraftProposal(grantFromPool(topMatch, selectedSector))
-                      }
-                    >
-                      Start a proposal for {topMatch.title.slice(0, 48)}
-                      {topMatch.title.length > 48 ? "…" : ""}
-                    </Button>
-                  ) : (
-                    <Button onClick={() => setCockpitView("Grants")}>Show my top match</Button>
-                  )}
-                  {topMatch && intakeComplete && (
-                    <button
-                      type="button"
-                      onClick={() => setCockpitView("Grants")}
-                      className="text-xs font-semibold text-teal-700 underline-offset-2 hover:underline"
-                    >
-                      See all matches
-                    </button>
-                  )}
-                </div>
-              </div>
+              <EmptyState
+                icon={Compass}
+                title="Choose a qualifying grant first"
+                description="Starting a proposal opens its editor with the documents, budget and audit for that grant. Track what you started under the Tracker."
+                action={
+                  <>
+                    {topMatch && intakeComplete ? (
+                      <Button
+                        onClick={() =>
+                          void handleDraftProposal(grantFromPool(topMatch, selectedSector))
+                        }
+                      >
+                        Start a proposal for {topMatch.title.slice(0, 48)}
+                        {topMatch.title.length > 48 ? "…" : ""}
+                      </Button>
+                    ) : (
+                      <Button onClick={() => setCockpitView("Grants")}>Show my top match</Button>
+                    )}
+                    {topMatch && intakeComplete && (
+                      <button
+                        type="button"
+                        onClick={() => setCockpitView("Grants")}
+                        className="text-xs font-semibold text-teal-700 underline-offset-2 hover:underline"
+                      >
+                        See all matches
+                      </button>
+                    )}
+                  </>
+                }
+              />
             )}
           </section>
 
@@ -2412,6 +2447,7 @@ function IndexComponent() {
                 setStatusMessage("Edited draft saved to your application record.");
                 await reloadWorkspace();
               }}
+              onFindGrants={() => setCockpitView("Grants")}
               onDeleteProposal={async (id) => {
                 if (!userSession) {
                   setShowAuth(true);

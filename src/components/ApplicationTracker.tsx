@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Compass } from "lucide-react";
 import {
   addTask,
   deadlineCountdown,
@@ -46,6 +46,7 @@ import {
 import { DeadlineCalendar } from "./autogrant/DeadlineCalendar";
 import { directoryPrograms } from "@/lib/grants/directory";
 import { burstConfetti } from "@/lib/celebrate";
+import { EmptyState } from "./autogrant/EmptyState";
 
 const STATUS_LABELS: Record<ProposalDraft["status"], string> = {
   draft: "Draft",
@@ -107,6 +108,8 @@ interface ApplicationTrackerProps {
   savedScope?: string | undefined;
   /** The founder's two-letter state, so the calendar shows only their openings. */
   state?: string | undefined;
+  /** Opens the matched-grants view from the first-run empty state. */
+  onFindGrants?: (() => void) | undefined;
 }
 
 export const ApplicationTracker = ({
@@ -117,6 +120,7 @@ export const ApplicationTracker = ({
   savedScope,
   state,
   readGrantDetails,
+  onFindGrants,
 }: ApplicationTrackerProps) => {
   const [selectedProposal, setSelectedProposal] = useState<ProposalDraft | null>(null);
   const [confirmSubmission, setConfirmSubmission] = useState(false);
@@ -466,9 +470,32 @@ export const ApplicationTracker = ({
         />
       </div>
       {proposals.length === 0 ? (
-        <p className="text-teal-200/70 text-sm">
-          No drafts or submissions yet. Choose a real opportunity to start a proposal.
-        </p>
+        <EmptyState
+          tone="dark"
+          icon={Compass}
+          title="No applications yet"
+          description="You have not started a draft or saved an application. Pick an open grant that fits your business, then start a proposal. Ten short quiz questions can narrow the list first."
+          action={
+            <>
+              {onFindGrants ? (
+                <button
+                  type="button"
+                  onClick={onFindGrants}
+                  className="rounded-lg bg-amber-300 px-4 py-2 text-xs font-bold text-slate-900"
+                >
+                  Find a grant
+                </button>
+              ) : null}
+              <a
+                href="/discover-profile"
+                className="rounded-lg border border-teal-700 px-4 py-2 text-xs font-semibold text-teal-100"
+              >
+                Take the match quiz
+              </a>
+            </>
+          }
+          className="mt-4"
+        />
       ) : (
         <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
           {proposals.map((proposal) => {

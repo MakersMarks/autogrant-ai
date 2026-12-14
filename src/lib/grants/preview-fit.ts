@@ -25,62 +25,62 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
     label: "Salon, barber or spa",
     words: ["salon", "beauty", "barber", "cosmetolog", "stylist", "spa", "personal care"],
     excluded:
-      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bmanufactur|\bagricultur|\bfarm(?:er|ing)?\b|\bfood\b|\bexport\b|\bconstruction\b|\bchild ?care\b|\bdaycare\b|\bpreschool\b|\bhealth ?care\b|\bmedical\b|\bmining\b|\benergy\b|\btransit\b/iu,
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bmanufactur|\bagricultur|\bfarm(?:er|ing)?\b|\bfood\b|\bexport\b|\bconstruction\b|\bchild ?care\b|\bdaycare\b|\bpreschool\b|\bhealth ?care\b|\bmedical\b|\bmining\b|\benergy\b|\btransit\b/iu,
   },
   {
     key: "bakery",
     label: "Bakery or cafe",
     words: ["bakery", "baker", "cafe", "coffee", "pastry", "restaurant", "food"],
     excluded:
-      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bmanufactur|\bchild ?care\b|\bdaycare\b|\bconstruction\b|\bmining\b|\bexport\b/iu,
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bEtsy\b|\bmanufactur|\bchild ?care\b|\bdaycare\b|\bconstruction\b|\bmining\b|\bexport\b/iu,
   },
   {
     key: "restaurant",
     label: "Restaurant or food truck",
     words: ["restaurant", "food truck", "catering", "kitchen", "food", "hospitality"],
     excluded:
-      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bmanufactur|\bchild ?care\b|\bdaycare\b|\bconstruction\b|\bmining\b|\bexport\b/iu,
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bEtsy\b|\bmanufactur|\bchild ?care\b|\bdaycare\b|\bconstruction\b|\bmining\b|\bexport\b/iu,
   },
   {
     key: "auto",
     label: "Auto repair or detailing",
     words: ["auto", "automotive", "repair shop", "mechanic", "car wash", "detailing", "tire"],
     excluded:
-      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bmanufactur|\bagricultur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b|\bexport\b/iu,
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bmanufactur|\bagricultur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b|\bexport\b/iu,
   },
   {
     key: "childcare",
     label: "Daycare or preschool",
     words: ["child care", "childcare", "daycare", "preschool", "early childhood", "education"],
     excluded:
-      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bmanufactur|\bconstruction\b|\bmining\b|\bexport\b/iu,
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bmanufactur|\bconstruction\b|\bmining\b|\bexport\b/iu,
   },
   {
     key: "landscaping",
     label: "Landscaping or lawn care",
     words: ["landscap", "lawn", "garden", "nursery", "tree service", "outdoor"],
     excluded:
-      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bmining\b|\bexport\b/iu,
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bchild ?care\b|\bdaycare\b|\bmining\b|\bexport\b/iu,
   },
   {
     key: "retail",
     label: "Retail shop",
     words: ["retail", "storefront", "shop", "boutique", "merchant"],
     excluded:
-      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bmanufactur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b|\bmining\b|\bexport\b/iu,
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bmanufactur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b|\bmining\b|\bexport\b/iu,
   },
   {
     key: "construction",
     label: "Construction or trades",
     words: ["construction", "contractor", "trades", "plumbing", "electrical", "hvac"],
-    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bchild ?care\b|\bdaycare\b|\bexport\b/iu,
+    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bchild ?care\b|\bdaycare\b|\bexport\b/iu,
   },
   {
     key: "cleaning",
     label: "Cleaning or janitorial",
     words: ["cleaning", "janitor", "maid", "housekeeping", "pressure wash", "window cleaning"],
     excluded:
-      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\bagricultur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b/iu,
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bagricultur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b/iu,
   },
   {
     key: "professional",
@@ -330,11 +330,23 @@ const OWNER_LABELS: Record<string, string> = {
   minority: "Minority-owned businesses only",
   african_diaspora: "Black-owned businesses only",
   black_owned: "Black-owned businesses only",
+  hispanic_owned: "Hispanic or Latino founders only",
+  asian_owned: "Asian American founders only",
+  pacific_islander_owned: "Pacific Islander founders only",
+  indigenous_owned: "Native American or Indigenous founders only",
+  mena_owned: "Middle Eastern or North African founders only",
   lgbtq: "LGBTQ+-owned businesses only",
   lgbtq_owned: "LGBTQ+-owned businesses only",
   rural: "Rural businesses only",
   rural_business: "Rural businesses only",
+  immigrant_owned: "Immigrant or refugee founders only",
+  refugee_owned: "Immigrant or refugee founders only",
+  military_spouse_owned: "Military spouses only",
+  disability_owned: "Founders with a disability only",
+  hubzone_or_low_income: "Low-income or HUBZone founders only",
+  justice_impacted: "Justice-impacted founders only",
   student: "Students only",
+  student_founder: "Students only",
   youth: "Young founders only",
 };
 
@@ -347,10 +359,39 @@ export function restrictionLine(row: PreviewProgram): string | null {
         .filter(Boolean),
     ),
   ] as string[];
-  return labels.length ? `${labels.join("; ")}.` : null;
+  if (!labels.length) return null;
+  if (labels.length === 1) return `${labels[0]}.`;
+  const tags = new Set((row.set_asides ?? []).map((tag) => tag.toLowerCase()));
+  if (
+    row.demographic_match === "all" &&
+    tags.has("african_diaspora") &&
+    tags.has("women_owned")
+  ) {
+    return "Black women only.";
+  }
+  const joiner = row.demographic_match === "all" ? " and " : " or ";
+  return `${labels.map((label) => label.replace(/ only$/u, "")).join(joiner)}.`;
 }
 
-export type OwnerType = "any" | "woman" | "veteran" | "minority" | "black" | "lgbtq" | "rural";
+export type OwnerType =
+  | "any"
+  | "woman"
+  | "veteran"
+  | "minority"
+  | "black"
+  | "lgbtq"
+  | "rural"
+  | "immigrant"
+  | "indigenous"
+  | "hispanic"
+  | "asian"
+  | "pacific_islander"
+  | "mena"
+  | "military_spouse"
+  | "disability"
+  | "low_income"
+  | "justice_impacted"
+  | "student";
 
 /** One owner type from the picker, or every set-aside the founder fits. */
 export type OwnerFilter = OwnerType | readonly OwnerType[];
@@ -363,6 +404,17 @@ export function ownerFits(row: PreviewProgram, owner: OwnerFilter): boolean {
   );
   // A restricted prize is not a match for someone who has not said they fit it.
   if (!owners.length) return false;
+  // A program that names every set-aside needs every one of them. Dream Forward
+  // pays Black women, so a Black man or a non-Black woman is not a match.
+  if (row.demographic_match === "all") {
+    const tags = (row.set_asides ?? []).map((tag) => tag.toLowerCase());
+    if (!tags.length) return true;
+    return tags.every((tag) => {
+      const types = SET_ASIDE_OWNER_TYPES[tag];
+      if (types?.length) return types.some((type) => owners.includes(type));
+      return owners.some((value) => OWNER_TESTS[value].test(restriction));
+    });
+  }
   // A founder can fit more than one set-aside; one program is enough to match.
   return owners.some((value) => OWNER_TESTS[value].test(restriction));
 }
@@ -372,6 +424,36 @@ export function ownerFits(row: PreviewProgram, owner: OwnerFilter): boolean {
  * is tagged black_owned, while a program may say african_diaspora, so the two
  * spellings meet here instead of leaving the program unmatched.
  */
+const SET_ASIDE_OWNER_TYPES: Record<string, readonly Exclude<OwnerType, "any">[]> = {
+  women_owned: ["woman"],
+  woman_owned: ["woman"],
+  women: ["woman"],
+  veteran_owned: ["veteran"],
+  veteran: ["veteran"],
+  minority_owned: ["minority"],
+  minority: ["minority"],
+  african_diaspora: ["black"],
+  black_owned: ["black"],
+  hispanic_owned: ["hispanic"],
+  asian_owned: ["asian"],
+  pacific_islander_owned: ["pacific_islander"],
+  indigenous_owned: ["indigenous"],
+  mena_owned: ["mena"],
+  lgbtq: ["lgbtq"],
+  lgbtq_owned: ["lgbtq"],
+  rural: ["rural"],
+  rural_business: ["rural"],
+  immigrant_owned: ["immigrant"],
+  refugee_owned: ["immigrant"],
+  military_spouse_owned: ["military_spouse"],
+  disability_owned: ["disability"],
+  hubzone_or_low_income: ["low_income"],
+  justice_impacted: ["justice_impacted"],
+  student: ["student"],
+  student_founder: ["student"],
+  youth: ["student"],
+};
+
 const OWNER_TESTS: Record<Exclude<OwnerType, "any">, RegExp> = {
   woman: /women-owned/iu,
   veteran: /veteran-owned/iu,
@@ -379,6 +461,17 @@ const OWNER_TESTS: Record<Exclude<OwnerType, "any">, RegExp> = {
   black: /black-owned/iu,
   lgbtq: /lgbtq/iu,
   rural: /rural/iu,
+  immigrant: /immigrant|refugee/iu,
+  indigenous: /native american|indigenous/iu,
+  hispanic: /hispanic|latino/iu,
+  asian: /asian american/iu,
+  pacific_islander: /pacific islander/iu,
+  mena: /middle eastern|north african/iu,
+  military_spouse: /military spouse/iu,
+  disability: /disability/iu,
+  low_income: /low-income|hubzone/iu,
+  justice_impacted: /justice-impacted/iu,
+  student: /students only/iu,
 };
 
 /** Turn a directory scope object into a region. A missing scope is not national. */
@@ -660,14 +753,18 @@ function placeFits(row: PreviewProgram, location: string | undefined): boolean {
   const countyKnown = Boolean(parsed.county);
   const cityOk = !cities.length || (cityKnown && placeNameMatches(cities, parsed.city));
   const countyOk = !counties.length || (countyKnown && placeNameMatches(counties, parsed.county));
+  // A town- or county-only program is not for every visitor. Without a place,
+  // the app cannot say the founder is inside the fence, so it stays out of the
+  // match list instead of being offered to the whole country.
+  if (!cityKnown && !countyKnown) return false;
   if (cities.length && counties.length) {
     // A town or county match is enough. Hide only when both are known and both
     // rule the applicant out.
     if (cityKnown && countyKnown && !cityOk && !countyOk) return false;
     return true;
   }
-  if (cities.length) return !cityKnown || cityOk;
-  return !countyKnown || countyOk;
+  if (cities.length) return cityKnown && cityOk;
+  return countyKnown && countyOk;
 }
 
 /**
@@ -688,6 +785,20 @@ export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSec
   if (!tradeFits(row, filters.business)) return "no";
   // A card with no amount and no close date is not money an owner can plan on.
   if (!row.amount_max && !row.close_date) return "hard";
+  // A real date or a rolling window is money an owner can plan on. A row with
+  // an amount but no date is not a match; it stays in the hard list with the
+  // funder's own "check current cycle" line.
+  if (!row.close_date && row.is_rolling !== true) return "hard";
+  // Some programs pay a training partner or a city, not one business. The card
+  // says so; it must not sit in the match list with a Start Draft link.
+  if (
+    row.audience_note &&
+    /not (?:to|for) (?:one|a single) (?:small )?business|training and workforce partners|awards? go(?:es)? to/iu.test(
+      row.audience_note,
+    )
+  ) {
+    return "hard";
+  }
   const region = regionFor(row);
   if (region.scope === "unstated") return "hard";
   if (!regionFits(row, filters.state)) return "no";

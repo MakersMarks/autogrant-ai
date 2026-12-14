@@ -275,6 +275,7 @@ const SITUATION_SEEDS = [
     label: "Farming and food producers",
     keywords: ["beginning farmer", "local food producer"],
     search: "beginning farmer grant application",
+    searchScope: "any",
     tag: null,
   },
   {
@@ -289,6 +290,7 @@ const SITUATION_SEEDS = [
     label: "Child care businesses",
     keywords: ["child care small business", "child care provider"],
     search: "child care provider grant application",
+    searchScope: "any",
     tag: null,
   },
   {
@@ -310,6 +312,7 @@ const SITUATION_SEEDS = [
     label: "Arts, media and creative businesses",
     keywords: ["arts organization", "creative entrepreneur"],
     search: "arts creative business grant application",
+    searchScope: "any",
     tag: null,
   },
   {
@@ -472,6 +475,35 @@ const SITUATION_SEEDS = [
       "community development financial institution grant",
     ],
     search: "facade improvement equipment microgrant small business application",
+    searchScope: "any",
+    tag: null,
+  },
+  {
+    key: "local-government",
+    label: "City and county small business programs",
+    keywords: [
+      "site:cityofmadison.com OR site:baltimoredevelopment.com OR site:minneapolismn.gov OR site:nnva.gov small business grant",
+      "city county small business grant site:gov",
+      "city small business grant program site:gov",
+      "county small business grant program site:gov",
+      "city facade improvement grant site:gov",
+    ],
+    search:
+      "site:cityofmadison.com OR site:baltimoredevelopment.com OR site:minneapolismn.gov OR site:nnva.gov small business grant",
+    searchScope: "any",
+    tag: null,
+  },
+  {
+    key: "company-grants",
+    label: "Company and corporate grants",
+    // Generic "company grant" queries return listicles. Search the company
+    // program pages themselves, then let the page check decide if one is open.
+    keywords: [
+      "site:fedex.com OR site:comcast.com OR site:verizon.com OR site:ambergrantsforwomen.com OR site:chase.com OR site:bankofamerica.com OR site:usbank.com OR site:wellsfargo.com OR site:truist.com OR site:att.com OR site:staples.com small business grant",
+      "company small business grant program apply now",
+    ],
+    search:
+      "site:fedex.com OR site:comcast.com OR site:verizon.com OR site:ambergrantsforwomen.com OR site:chase.com OR site:bankofamerica.com OR site:usbank.com OR site:wellsfargo.com OR site:truist.com OR site:att.com OR site:staples.com small business grant",
     searchScope: "any",
     tag: null,
   },
@@ -779,7 +811,7 @@ export function foundationLeadToSiteGrant(lead, situation, nowIso) {
 
 /** Titles that describe an article about grants rather than a program. */
 const LISTICLE_TITLE =
-  /\b\d+\s+(?:options|grants|programs|ways|places|funders|resources)\b|\btop\s+\d+\b|\bthe\s+best\s+grants\b|\bgrants?\s+for\b[^.]{0,60}\b(?:options|programs|guide)\b|what'?s still running|\bguide to\b|\bhow to find\b|\bfunding guide\b|\b20\d\d\b[^.]{0,20}\bguide\b/iu;
+  /\b\d+\s+(?:options|grants|programs|ways|places|funders|resources)\b|\btop\s+\d+\b|\bthe\s+best\s+grants\b|\bgrants?\s+for\b[^.]{0,60}\b(?:options|programs|guide)\b|what'?s still running|\bguide to\b|\bhow to find\b|\bfunding guide\b|\b20\d\d\b[^.]{0,20}\bguide\b|\bhow to get\b|\bhow do i get\b|\bfree money\b|\bfree grant tips\b|\ball grants\b|^\s*home\b|\bgrants?\s+(?:in|for)\b[^.]{0,30}\b(?:state|city|county|programs?|new york|ohio|texas|florida|california)\b/iu;
 
 /**
  * Application platforms a funder links to instead of hosting its own form. One of
@@ -838,6 +870,21 @@ const NOISE_DOMAINS = [
   "grantconnect.com",
   "candid.org",
   "guidestar.org",
+  "nav.com",
+  "godaddy.com",
+  "grantors.org",
+  "thegrantportal.com",
+  "forbes.com",
+  "entrepreneur.com",
+  "inc.com",
+  "nerdwallet.com",
+  "bankrate.com",
+  "businessnewsdaily.com",
+  "usnews.com",
+  "lendingtree.com",
+  "fundera.com",
+  "legalzoom.com",
+  "nolo.com",
 ];
 
 const APPLY_SIGNALS =
@@ -846,6 +893,16 @@ const CLOSED_SIGNALS =
   /\b(applications? (?:are |is )?(?:now )?closed|no longer accepting|closed for (?:this|the) (?:cycle|year)|deadline has passed|not currently accepting)\b/iu;
 const GRANT_SIGNALS = /\b(grant|grants|funding|award)\b/iu;
 const MIN_PAGE_TEXT = 400;
+const MONTH_PATTERN =
+  "January|February|March|April|May|June|July|August|September|October|November|December";
+/** A page that charges to apply is not free money, whatever else it says. */
+const APPLICATION_FEE_SIGNAL =
+  /\b(?:application|entry|submission)\s+fee\b|\$\s?\d{1,4}\s+(?:application|entry|submission)\s+fee|\bfee\s+(?:is|of)\s+\$?\d/iu;
+const NO_FEE_SIGNAL =
+  /\b(?:no|without|free of)\s+(?:an?\s+)?(?:application|entry|submission)\s+fee\b|\bno fee\b|\bfree to apply\b/iu;
+/** Navigation and cookie text is not a quote from the program. */
+const NAVIGATION_SIGNAL =
+  /\b(?:toggle navigation|skip to main content|sign in|search government|about us|free grant tips|past recipients|faqs|apply now)\b/iu;
 
 /** Decode DuckDuckGo Lite result links, keep distinct pages, drop noise. */
 function registrableDomain(host) {
@@ -960,18 +1017,37 @@ export function parseSearchLinks(html, limit = 10) {
 
 /** The funder's name as the page presents it, falling back to the domain. */
 export function funderNameFromPage(html, host) {
+  const raw = String(html ?? "");
+  const text = decodeEntities(raw);
+  const cleanHost = String(host ?? "").toLowerCase().replace(/^www\./u, "");
+  // A city page names itself in the body ("The City of Newburgh supports...").
+  const city = /\bCity of ([A-Z][A-Za-z.'-]*(?:\s+[A-Z][A-Za-z.'-]*){0,3})\b/u.exec(text);
+  if (city) {
+    // City templates often put a skip link in the same line: "City of
+    // Minneapolis Skip Navigation Skip, MN". Keep only the city name.
+    const cityName = city[1].replace(/\s+Skip\b.*$/iu, "").trim();
+    const municipal = MUNICIPAL_HOST_SCOPE[cleanHost];
+    return cleanText(`City of ${cityName}${municipal?.state ? `, ${municipal.state}` : ""}`, 120);
+  }
+  // A footer copyright names the brand when the site title is a long keyword list.
+  const copyright = /(?:©|&copy;|copyright)\s*\d{4}\s*([A-Z][A-Za-z0-9&.' -]{2,60})/iu.exec(text);
+  if (copyright?.[1]) {
+    return cleanText(copyright[1].replace(/\s+all rights reserved.*$/iu, ""), 120);
+  }
   const siteName = /<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)["']/iu.exec(
-    String(html ?? ""),
+    raw,
   );
-  if (siteName?.[1]) return cleanText(siteName[1], 120);
-  const root = host.split(".").slice(0, -1).join(".");
-  return cleanText(root.replace(/[-_]+/gu, " "), 120) || host;
+  if (siteName?.[1] && siteName[1].length <= 60 && !/[|–—-].*[|–—-]/u.test(siteName[1])) {
+    return cleanText(siteName[1], 120);
+  }
+  const root = cleanHost.split(".").slice(0, -1).join(".");
+  return cleanText(root.replace(/[-_]+/gu, " "), 120) || cleanHost;
 }
 
 export function programTitleFromPage(html) {
-  const title = /<title[^>]*>([\s\S]*?)<\/title>/iu.exec(String(html ?? ""));
   const heading = /<h1[^>]*>([\s\S]*?)<\/h1>/iu.exec(String(html ?? ""));
-  const raw = decodeEntities(title?.[1] ?? heading?.[1] ?? "");
+  const title = /<title[^>]*>([\s\S]*?)<\/title>/iu.exec(String(html ?? ""));
+  const raw = decodeEntities(heading?.[1] ?? title?.[1] ?? "");
   return raw
     .replace(/\s+[|–—-]\s+[^|–—-]{2,40}$/u, "")
     .trim()
@@ -989,26 +1065,39 @@ export function programTitleFromPage(html) {
  * "apply" on a city page is usually site navigation ("Apply for a permit") or a
  * cookie banner, and quoting that reads as nonsense on a grant card.
  */
-function bestApplySnippet(text) {
+function bestQuoteSnippet(text) {
   const sentences = String(text ?? "")
     .split(/(?<=[.!?])\s+/u)
     .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.length >= 40 && sentence.length <= 300);
-  return (
-    sentences.find((sentence) => APPLY_SIGNALS.test(sentence) && GRANT_SIGNALS.test(sentence)) ??
-    ""
+    .filter((sentence) => sentence.length >= 40 && sentence.length <= 300)
+    .filter((sentence) => !NAVIGATION_SIGNAL.test(sentence));
+  const withGrant = sentences.filter((sentence) => GRANT_SIGNALS.test(sentence));
+  const withApply = withGrant.find((sentence) => APPLY_SIGNALS.test(sentence));
+  if (withApply) return withApply;
+  const withEligibility = withGrant.find((sentence) =>
+    /\b(?:eligible|eligibility|for[\s-]?profit|nonprofit|women|woman|business|small business)\b/iu.test(
+      sentence,
+    ),
   );
+  return withEligibility ?? withGrant[0] ?? "";
 }
 
-export function verifyProgramPage(html, url = "") {
+export function verifyProgramPage(html, url = "", nowIso = new Date().toISOString()) {
   const raw = String(html ?? "");
   const text = decodeEntities(raw);
   if (text.length < MIN_PAGE_TEXT) return { ok: false, reason: "page too small to judge" };
   if (!GRANT_SIGNALS.test(text)) return { ok: false, reason: "no funding language" };
   if (!APPLY_SIGNALS.test(text)) return { ok: false, reason: "no application route" };
   if (CLOSED_SIGNALS.test(text)) return { ok: false, reason: "page says applications are closed" };
+  const past = pastDeadlineFromPage(text, nowIso);
+  if (past) return { ok: false, reason: `deadline has passed (${past})` };
   if (/\btop\s+\d{1,3}\s+grants\b|\blist of grants\b|\bbest grants of\b/iu.test(text)) {
     return { ok: false, reason: "listicle, not a program page" };
+  }
+  // A fund page that lists several sub-programs is not one program. The
+  // amounts and eligibility on the page belong to different programs.
+  if (/\bthe fund includes\b|\bbusiness support programs\b|\bcoming soon\b|\bmultiple programs\b/iu.test(text)) {
+    return { ok: false, reason: "program hub, not one program" };
   }
   const title = programTitleFromPage(raw);
   if (title.length < 4) return { ok: false, reason: "no usable title" };
@@ -1028,10 +1117,12 @@ export function verifyProgramPage(html, url = "") {
   ) {
     return { ok: false, reason: "reads as a loan, equity or royalty program" };
   }
+  const snippet = bestQuoteSnippet(text);
+  if (!snippet) return { ok: false, reason: "no quote sentence on the page" };
   return {
     ok: true,
     title,
-    snippet: bestApplySnippet(text),
+    snippet,
     checkedAtText: text.slice(0, 200),
     routeOwn: routes.own,
   };
@@ -1080,6 +1171,23 @@ function isoFromPrintedDate(raw) {
 }
 
 /**
+ * A date the page prints beside application language, when that date is already
+ * past. A page that says "Application Packets must be delivered no later than
+ * July 28, 2023" is a closed cycle even when it never uses the word "closed".
+ */
+export function pastDeadlineFromPage(text, nowIso = new Date().toISOString()) {
+  const body = String(text ?? "");
+  const pattern = new RegExp(
+    `\\b(?:application|applications|packets?|submission|proposal|grant)\\b[^.!?]{0,120}?\\b((?:${MONTH_PATTERN})\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}\\/\\d{1,2}\\/\\d{4})\\b`,
+    "iu",
+  );
+  const match = pattern.exec(body);
+  const iso = isoFromPrintedDate(match?.[1]);
+  if (!iso) return null;
+  return iso < nowIso.slice(0, 10) ? iso : null;
+}
+
+/**
  * The closing date the page itself prints, and only when it labels one. A date
  * beside "application deadline", "applications due" or "closes" is evidence; a
  * bare date in a news item is not, and an already-passed date is not published.
@@ -1110,6 +1218,22 @@ export function amountFromPage(text) {
 
       .map((match) => Number(match[1].replace(/,/gu, "")))
       .filter((amount) => Number.isFinite(amount) && amount >= 500 && amount <= 5_000_000);
+  // The per-business award is the number a founder can use. A total program
+  // allocation ("allocated up to $200,000") is not the award size.
+  const perBusiness =
+    /\b(?:grant awards?|awards?|grants?)\s+(?:of\s+)?up to\s+\$\s?([\d,]{4,12})/iu.exec(body);
+  if (perBusiness?.[1]) {
+    const max = Number(perBusiness[1].replace(/,/gu, ""));
+    if (max >= 500 && max <= 5_000_000) return { min: 0, max };
+  }
+  // A year-end grant can be larger than the monthly award. Keep both bounds.
+  const yearEnd =
+    /\$\s?([\d,]{4,12})\s+and\s+the\s+\$\s?([\d,]{4,12})\s+year[- ]end\s+grant/iu.exec(body);
+  if (yearEnd?.[1] && yearEnd?.[2]) {
+    const min = Number(yearEnd[1].replace(/,/gu, ""));
+    const max = Number(yearEnd[2].replace(/,/gu, ""));
+    if (min >= 500 && max >= min && max <= 5_000_000) return { min, max };
+  }
   const span =
     /(?:awards?|grants?|funding|up to|maximum|up to a maximum of)[^.!?\n]{0,30}\$\s?([\d,]{4,12})\s*(?:to|-|–|and)\s*\$\s?([\d,]{4,12})/iu.exec(
       body,
@@ -1123,27 +1247,77 @@ export function amountFromPage(text) {
     /(?:awards? (?:of )?up to|up to|maximum (?:award|grant|funding)(?: of)?|grants? of|awards? of)[^.!?\n]{0,20}\$\s?([\d,]{4,12})/iu.exec(
       body,
     );
-  const parsed = numbers(single?.[1] ? `$${single[1]}` : "");
-  return parsed.length ? { min: 0, max: parsed[0] } : { min: 0, max: 0 };
+  if (single?.[1]) {
+    const before = body.slice(Math.max(0, single.index - 40), single.index).toLowerCase();
+    if (!/\b(?:allocated|total|budget|program funding|funding pool)\b/u.test(before)) {
+      const parsed = numbers(`$${single[1]}`);
+      if (parsed.length) return { min: 0, max: parsed[0] };
+    }
+  }
+  return { min: 0, max: 0 };
 }
 
 /** Who the page says may apply. Only a page that says so changes the default. */
 export function eligibilityFromPage(text) {
   const body = String(text ?? "").toLowerCase();
-  const nonprofitOnly = /(?:only\s+nonprofits?|nonprofits?\s+only)/u.test(body);
-  const forProfit = /for[\s-]?profit|small business|businesses/u.test(body);
-  if (nonprofitOnly && !forProfit) return ["nonprofit_501c3"];
+  const nonprofit = /non-?profit|501\s*\(c\)/u.test(body);
+  const forProfit = /for[\s-]?profit/u.test(body);
+  const business = /\bsmall business(?:es)?\b|\bbusiness(?:es)?\b/u.test(body);
+  const nonprofitOnly = /(?:only\s+non-?profits?|non-?profits?\s+only)/u.test(body);
+  if (nonprofitOnly) return ["nonprofit_501c3"];
+  if (forProfit && !nonprofit) return ["for_profit"];
+  if (business && !nonprofit) return ["for_profit"];
+  if (nonprofit && !forProfit && !business) return ["nonprofit_501c3"];
   return ["for_profit", "nonprofit_501c3"];
 }
 
+/** A demographic rule the page itself states, so the row is gated. */
+export function demographicFromPage(text) {
+  const body = String(text ?? "").toLowerCase();
+  // "Small, women and minority-owned companies" is open to all small
+  // businesses; the set-aside only changes the award size. Do not gate it.
+  if (
+    /\b(?:small|all|any)\b[^.]{0,80}\b(?:women|woman|minority|veteran|black|hispanic|latino|asian)\b[^.]{0,40}\b(?:owned|business|companies)\b/iu.test(
+      body,
+    )
+  ) {
+    return null;
+  }
+  if (/\b(?:woman|women|female)\b/u.test(body)) return "women_owned";
+  if (/\bveteran\b/u.test(body)) return "veteran_owned";
+  if (/\b(?:black|african american|minority)\b/u.test(body)) return "minority_owned";
+  if (/\bhispanic|latino\b/u.test(body)) return "hispanic_owned";
+  if (/\basian\b/u.test(body)) return "asian_owned";
+  if (/\bnative american|indigenous\b/u.test(body)) return "indigenous_owned";
+  if (/\blgbtq?\b/u.test(body)) return "lgbtq";
+  if (/\bdisabilit(?:y|ies)\b/u.test(body)) return "disability_owned";
+  if (/\bimmigrant|refugee\b/u.test(body)) return "immigrant_owned";
+  if (/\brural\b/u.test(body)) return "rural";
+  if (/\bstudent|youth\b/u.test(body)) return "student_founder";
+  if (/\bformerly incarcerated|reentry\b/u.test(body)) return "justice_impacted";
+  return null;
+}
+
+/** True when the page says it costs money to apply. */
+export function applicationFeeFromPage(text) {
+  const body = String(text ?? "");
+  if (NO_FEE_SIGNAL.test(body)) return false;
+  return APPLICATION_FEE_SIGNAL.test(body);
+}
+
 export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
-  const verdict = verifyProgramPage(page, url);
+  const verdict = verifyProgramPage(page, url, nowIso);
   if (!verdict.ok) return null;
   const funder = funderNameFromPage(page, host);
   const text = decodeEntities(page);
   const deadline = deadlineFromPage(text, nowIso);
   const amount = amountFromPage(text);
   const eligibility = eligibilityFromPage(text);
+  const pageTag = demographicFromPage(text);
+  // A landing page can hide the fee that the application page charges. These
+  // hosts are known to charge, so their pages are never marked free.
+  const knownPaidHost = /(^|\.)(?:ambergrantsforwomen\.com|hersuitespot\.com)$/u.test(host);
+  const isFree = !knownPaidHost && !applicationFeeFromPage(text);
   // A city, county or state page is not a national program. This used to be
   // hard-coded to "national" for every discovered page, so a Madison facade
   // grant was offered to founders in every state.
@@ -1163,10 +1337,10 @@ export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
       : "no award amount printed on the page",
   ].join("; ");
   const summary =
-    `Live page checked ${nowIso.slice(0, 10)}: ${verdict.snippet || verdict.title}. ` +
+    `Live page checked ${nowIso.slice(0, 10)}: ${verdict.snippet}. ` +
     `deadline and amount read from the funder's page on ${nowIso.slice(0, 10)} — ${facts}. ` +
     `Geography: ${scope.basis}. ` +
-    `This is ${funder}'s own page, found by searching for “${situation.keywords[0]}” work. ` +
+    `This is ${funder}'s own page, found by searching for “${situation.search}” work. ` +
     "Confirm the current cycle and eligibility on the funder's page before applying.";
   return rowFor({
     id: `web-${situation.key}-${slug(host + url, 70)}`,
@@ -1182,6 +1356,7 @@ export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
       amount.max > 0
         ? "Award size was read from the page; confirm the current round's amount"
         : "Award size was not printed on the page",
+      ...(isFree ? [] : ["The page states an application fee; this is not free to apply"]),
     ],
     funderType: /\.(?:gov|us|mil)$/u.test(host) ? "government" : "nonprofit",
     source: SOURCE_SYSTEMS.web,
@@ -1191,6 +1366,8 @@ export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
     amount,
     eligibility,
     scope,
+    demographicTag: pageTag,
+    isFreeToApply: isFree,
     // A page that carries its own application route is an application, not a
     // directory entry, so Smart Match may rank it.
     appliesDirectly: verdict.routeOwn === true,
@@ -1263,6 +1440,7 @@ const STATE_CODE_SET = new Set(Object.values(STATE_NAMES));
  * Every entry names a page that publishes its own program rules.
  */
 const MUNICIPAL_HOST_SCOPE = Object.freeze({
+  "cityofnewburgh-ny.gov": { level: "city", city: "Newburgh", state: "NY" },
   "cityofmadison.com": { level: "city", city: "Madison", state: "WI" },
   "baltimoredevelopment.com": { level: "city", city: "Baltimore", state: "MD" },
   "minneapolismn.gov": { level: "city", city: "Minneapolis", state: "MN" },
@@ -1471,10 +1649,12 @@ function rowFor({
   deadline = null,
   amount = { min: 0, max: 0 },
   eligibility = null,
+  demographicTag = null,
+  isFreeToApply = true,
   appliesDirectly = false,
   scope = null,
 }) {
-  const tag = situation?.tag ?? null;
+  const tag = demographicTag ?? situation?.tag ?? null;
   const resolvedScope = scope ?? {
     restriction: null,
     states: [],
@@ -1519,7 +1699,7 @@ function rowFor({
     official_application_url: url,
     portal_url: url,
     source_solicitation_url: url,
-    is_free_to_apply: true,
+    is_free_to_apply: isFreeToApply,
     // A directory entry links out; a program with its own application route can
     // be ranked and drafted from.
     directory_only: !appliesDirectly,
@@ -1548,6 +1728,7 @@ export function admissionProblem(row) {
   if (row.title.length > 160) return "title too long";
   if (!cleanText(row.funder_name, 160)) return "no named funder";
   if (!/^https:\/\//u.test(String(row.portal_url ?? ""))) return "source must be https";
+  if (row.is_free_to_apply !== true) return "page charges an application fee";
   // A stated deadline or amount is published only when the row records that it
   // was read off the funder's page on a date, so nothing is ever inferred.
   const pageEvidence = /read from the funder's page on \d{4}-\d{2}-\d{2}/u.test(

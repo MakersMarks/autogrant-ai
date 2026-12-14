@@ -34,6 +34,63 @@ export type FounderReadiness = {
   withoutAnyOfEinFormationAddress: number;
 };
 
+/** One account that signed up, as the auth record holds it. */
+export type SignupUser = {
+  id: string;
+  email: string;
+  /** The name the account gave at signup, or an empty string. */
+  name: string;
+  createdAt: string | null;
+};
+
+/** The profile fields that say what the business does. */
+export type SignupProfile = {
+  id: string;
+  industry: string | null;
+  sectorCode: string | null;
+  projectName: string | null;
+  onboarded: boolean;
+};
+
+export type SignupRow = {
+  id: string;
+  email: string;
+  name: string;
+  industry: string | null;
+  sectorCode: string | null;
+  projectName: string | null;
+  onboarded: boolean;
+  createdAt: string | null;
+};
+
+/**
+ * One row per account that signed up, newest first. The email and the name come
+ * from the account itself; the business type comes from its saved profile and
+ * stays empty when the founder has not saved one.
+ */
+export function signupRows(
+  users: readonly SignupUser[],
+  profiles: readonly SignupProfile[],
+): SignupRow[] {
+  const byId = new Map(profiles.map((profile) => [profile.id, profile]));
+  return users
+    .filter((user) => Boolean(user.id))
+    .map((user) => {
+      const profile = byId.get(user.id);
+      return {
+        id: user.id,
+        email: user.email.trim().toLowerCase(),
+        name: user.name.trim(),
+        industry: profile?.industry?.trim() || null,
+        sectorCode: profile?.sectorCode?.trim() || null,
+        projectName: profile?.projectName?.trim() || null,
+        onboarded: profile?.onboarded === true,
+        createdAt: user.createdAt,
+      };
+    })
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+}
+
 export type ApplicationRow = {
   userId: string | null;
   status: string | null;

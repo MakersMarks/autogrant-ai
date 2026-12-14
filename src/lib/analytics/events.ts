@@ -116,6 +116,30 @@ export function sanitizeEvent(value: unknown): AnalyticsEventInput | null {
   };
 }
 
+/**
+ * Emails that belong to product testing, never to a founder. A test account is
+ * left out of every analytics number, so the owner never sees it as a person.
+ */
+const TEST_EMAIL_PATTERNS = [
+  /^qa[._-]/u,
+  /^audit/u,
+  /^autogrant\./u,
+  /^buffy[._-]/u,
+  /^live[._-]/u,
+  /^iowa[._-]/u,
+  /^eunesheah[._-]/u,
+  /^founder_audit/u,
+  /\.audit\./u,
+  /@autogrant\.(ai|org|test)$/u,
+  /@autogrant-live\./u,
+  /@autogrant-test\./u,
+];
+
+export function isTestAccountEmail(email: string | null | undefined): boolean {
+  const value = (email ?? "").trim().toLowerCase();
+  return Boolean(value) && TEST_EMAIL_PATTERNS.some((pattern) => pattern.test(value));
+}
+
 /** True only for an account named as the analytics owner. */
 export function isAnalyticsOwner(
   email: string | null | undefined,

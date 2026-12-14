@@ -21,8 +21,16 @@ import type { PreviewRegion } from "@/lib/grants/preview-ranking";
  * dropped before it reaches a card.
  */
 const GRANTS_GOV_SEARCH = "https://api.grants.gov/v1/api/search2";
-const PREVIEW_FEDERAL_ROWS = 6;
+const PREVIEW_FEDERAL_ROWS = 10;
+const PREVIEW_DETAIL_LOOKUPS = 40;
+const DETAIL_CONCURRENCY = 6;
+const MAX_ROWS_PER_AGENCY = 2;
+// The first page is mostly NIH research. Read four pages so the non-research
+// notices from DOD, USDA, HHS, NEA, SBA and the other agencies are in reach.
+const SEARCH_STARTS = [0, 100, 200, 300];
 const CACHE_MS = 15 * 60 * 1000;
+
+type FederalDetail = Awaited<ReturnType<typeof federalOpportunityDetail>>;
 
 type Cache = { rows: PreviewProgram[]; expiresAt: number };
 let cache: Cache | null = null;
@@ -57,31 +65,123 @@ function federalRegion(title: string, description: string, notes: string): Previ
   return regionFromText(`${title} ${description} ${notes}`);
 }
 
+/**
+ * A federal notice is nationwide unless its own text names a state or a place.
+ * "Scope not stated" is not a restriction; treating it as one hid every federal
+ * notice from the public match list.
+ */
+export function nationwideFederalRegion(region: PreviewRegion): PreviewRegion {
+  return region.scope === "unstated" ? { scope: "nationwide", states: [] } : region;
+}
+
+/** The agency name from the search hit, never a person's name from the notice. */
+export function federalAgencyName(
+  hit: Record<string, unknown>,
+  detail: { agencyName?: string } | null,
+): string {
+  const fromHit = String(hit["agency"] ?? "").trim();
+  if (fromHit) return fromHit;
+  const fromDetail = String(detail?.agencyName ?? "").trim();
+  if (
+    fromDetail &&
+    /\b(?:department|administration|agency|office|service|institute|commission|foundation|corporation|center)\b/iu.test(
+      fromDetail,
+    )
+  ) {
+    return fromDetail;
+  }
+  return "Federal agency";
+}
+
+/** Titles and descriptions that are research calls, not a small-business program. */
+const RESEARCH_ONLY_NOTICE =
+  /\b(?:genomic|genome|clinical trials?|R01|U01|R21|R34|UM1|U24|research program|research project|research center|research grant|research awards?|research service award|training programs?|medical scientist training|fellowship|postdocs?|postdoctoral|academic|university|college|scholarship|dissertation|basic research|translational research)\b/iu;
+const NOT_A_COMPETITION =
+  /\b(?:notice of intent to award|not a request for applications|no applications? (?:are|will be) (?:accepted|solicited)|intention to fund)\b/iu;
+const NON_BUSINESS_NOTICE =
+  /\b(?:residential services|home study|post-release services|unaccompanied alien children|social services|child welfare|foster care|rental assistance|housing assistance|test agency|IVV-FT-OPP)\b/iu;
+
+/**
+ * True when the notice is a research or academic call that a shop cannot use.
+ * SBIR and STTR are research programs for small businesses, so they stay.
+ */
+export function isResearchOnlyFederalNotice(title: string, description = ""): boolean {
+  const text = `${title} ${description.slice(0, 600)}`;
+  if (/\bSBIR\b|\bSTTR\b/iu.test(text)) return false;
+  if (NOT_A_COMPETITION.test(text)) return true;
+  // The user asked for DOD coverage. Keep its notices even when the topic is
+  // research; the card carries the research warning.
+  if (/\bDOD\b|Department of Defense|\bDoW\b/iu.test(text)) return false;
+  return RESEARCH_ONLY_NOTICE.test(text);
+}
+
+/** A notice a small business cannot use: research, a social service, or a test. */
+export function isUnusableFederalNotice(title: string, description = ""): boolean {
+  const text = `${title} ${description.slice(0, 600)}`;
+  if (NON_BUSINESS_NOTICE.test(text)) return true;
+  return isResearchOnlyFederalNotice(title, description);
+}
+
+/**
+ * Keep a mix of agencies: at most two rows per agency, then fill the rest in
+ * close-date order. One agency cannot fill the whole federal section.
+ */
+export function diversifyFederalRows<T extends { funder_name: string | null }>(
+  rows: readonly T[],
+  maxRows: number,
+  perAgency = MAX_ROWS_PER_AGENCY,
+): T[] {
+  const kept: T[] = [];
+  const overflow: T[] = [];
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const agency = (row.funder_name ?? "Federal agency").trim().toLowerCase();
+    const count = counts.get(agency) ?? 0;
+    if (count < perAgency && kept.length < maxRows) {
+      kept.push(row);
+      counts.set(agency, count + 1);
+    } else {
+      overflow.push(row);
+    }
+  }
+  for (const row of overflow) {
+    if (kept.length >= maxRows) break;
+    kept.push(row);
+  }
+  return kept.slice(0, maxRows);
+}
+
 async function loadFederalRows(): Promise<PreviewProgram[]> {
   /**
-   * Eligibility code 07 is "Small businesses" and funding category BC is
-   * business and commerce. Without both, the closest deadlines are university
-   * research centres and state agencies that a shop cannot apply to.
+   * Eligibility code 23 is "Small businesses". The old query used 07, which is
+   * "Native American tribal governments", and also forced the business-and-
+   * commerce category. That hid every small-business notice from DOD, USDA,
+   * HHS, NEA and other agencies whose category is not BC.
    */
-  async function search(keyword: string) {
+  async function searchPage(startRecordNum: number) {
     const response = await fetch(GRANTS_GOV_SEARCH, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
-        keyword,
+        keyword: "",
         oppStatuses: "posted",
         sortBy: "closeDate|asc",
-        eligibilities: "07",
-        fundingCategories: "BC",
-        rows: 40,
+        eligibilities: "23",
+        rows: 100,
+        startRecordNum,
       }),
     });
     if (!response.ok) throw new Error(`Grants.gov answered ${response.status}.`);
     return parseGrantsGovSearchResponse(await response.json()).hits;
   }
-  const first = await search("small business");
-  const hits = first.length >= 4 ? first : [...first, ...(await search(""))];
+  const pages = await Promise.all(SEARCH_STARTS.map((start) => searchPage(start)));
+  const byId = new Map<string, (typeof pages)[number][number]>();
+  for (const hit of pages.flat()) {
+    const id = String(hit["id"] ?? "");
+    if (id && !byId.has(id)) byId.set(id, hit);
+  }
+  const hits = [...byId.values()];
 
   const open = hits.filter((hit) => {
     // Grants.gov dates are MM/DD/YYYY; daysUntil reads that form, not ISO.
@@ -91,17 +191,36 @@ async function loadFederalRows(): Promise<PreviewProgram[]> {
     return left !== null && left >= 0 && !isOtherStateOnly(title, "");
   });
 
+  // The first 100 hits are mostly NIH research calls. Read the details in small
+  // parallel batches so the non-research notices further down the list are not
+  // cut off by a slow one-by-one loop.
+  const candidates = open
+    .filter((hit) => !isUnusableFederalNotice(String(hit["title"] ?? "")))
+    .slice(0, PREVIEW_DETAIL_LOOKUPS);
+  const details = new Map<string, FederalDetail | null>();
+  for (let index = 0; index < candidates.length; index += DETAIL_CONCURRENCY) {
+    const batch = candidates.slice(index, index + DETAIL_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map(async (hit) => {
+        const id = String(hit["id"] ?? "");
+        if (!id) return [id, null] as const;
+        try {
+          return [id, await federalOpportunityDetail(id)] as const;
+        } catch {
+          return [id, null] as const;
+        }
+      }),
+    );
+    for (const [id, detail] of results) if (id) details.set(id, detail);
+  }
+
   const rows: PreviewProgram[] = [];
-  for (const hit of open.slice(0, PREVIEW_FEDERAL_ROWS)) {
+  for (const hit of candidates) {
     const id = String(hit["id"] ?? "");
     if (!id) continue;
     const title = String(hit["title"] ?? "");
-    let detail: Awaited<ReturnType<typeof federalOpportunityDetail>> | null = null;
-    try {
-      detail = await federalOpportunityDetail(id);
-    } catch {
-      detail = null;
-    }
+    const detail = details.get(id) ?? null;
+    if (isUnusableFederalNotice(title, detail?.description ?? "")) continue;
     if (
       !isNonDilutiveListing(
         title,
@@ -121,25 +240,29 @@ async function loadFederalRows(): Promise<PreviewProgram[]> {
     const close = isoDate(String(hit["closeDate"] ?? ""));
     const description = detail?.description ?? "";
     const notes = detail?.eligibilityNotes ?? "";
-    const region = federalRegion(title, description, notes);
+    const region = nationwideFederalRegion(federalRegion(title, description, notes));
+    const funder = federalAgencyName(hit, detail);
     rows.push({
       id: `federal-${id}`,
       title,
-      funder_name: String(hit["agency"] ?? detail?.agencyName ?? "Federal agency"),
-      funder: String(hit["agency"] ?? detail?.agencyName ?? "Federal agency"),
+      funder_name: funder,
+      funder,
       amount_max: detail?.awardCeiling ?? null,
       close_date: close,
       is_rolling: false,
       states: region.scope === "nationwide" ? ["ALL"] : region.states,
       summary_text: description,
       deadline_text: detail?.responseDate ?? null,
-      scope_stated: region.scope !== "unstated",
+      // A federal notice is national unless its own text names a state or place.
+      scope_stated: true,
       origin: "federal",
       keywords: [],
       source_url: grantUrl(id),
       checked_on: localToday(),
       eligibility_line: eligibilitySentence(detail?.eligibility ?? [], notes),
-      audience_note: /\bSBIR\b|\bSTTR\b|research|clinical trial/i.test(title)
+      audience_note: /\bSBIR\b|\bSTTR\b|research|clinical trial/i.test(
+        `${title} ${description.slice(0, 300)}`,
+      )
         ? "Research and development program. A shop or salon usually cannot use this."
         : null,
       region,
@@ -151,7 +274,7 @@ async function loadFederalRows(): Promise<PreviewProgram[]> {
       apply_url: detail?.assistUrl ?? null,
     });
   }
-  return rows;
+  return diversifyFederalRows(rows, PREVIEW_FEDERAL_ROWS);
 }
 
 export const getLiveFederalPreview = createServerFn({ method: "GET" }).handler(async () => {

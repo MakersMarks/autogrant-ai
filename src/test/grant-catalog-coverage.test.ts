@@ -239,12 +239,13 @@ describe("A hairstylist in Iowa opening her own studio", () => {
 
     expect(actionable).toEqual(
       expect.arrayContaining([
-        "amber-grant-for-women",
         "galaxy-grant-women-minority",
         "skys-the-limit-friends-family-fund",
         "business-freedom-grant",
       ]),
     );
+    // Amber charges $15 and its waiver is no longer accepted.
+    expect(actionable).not.toContain("amber-grant-for-women");
     expect(actionable.length).toBeGreaterThan(0);
 
     // Every pay-to-enter program without a published waiver is gone, even

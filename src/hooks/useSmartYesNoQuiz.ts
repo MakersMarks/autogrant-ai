@@ -37,6 +37,7 @@ type SiteGrantRowLoose = {
   stage_tags?: string[];
   demographic_tags?: string[];
   demographic_set_asides?: string[];
+  demographic_match?: "all" | "any";
   requires_strict_demographic?: boolean;
 };
 import {
@@ -45,8 +46,9 @@ import {
   parseLocation,
   stateCodeFromLocation,
 } from "@/lib/grants-gov/rules";
-import { standardizedDemographicTags } from "@/lib/grants-gov/scoring";
+import { identityTagsOnly, standardizedDemographicTags } from "@/lib/grants-gov/scoring";
 import { directoryPreviewPrograms } from "@/lib/grants/directory";
+import { dedupePreviewRows } from "@/lib/grants/preview-ranking";
 import {
   applyFilters,
   businessForIndustry,
@@ -87,6 +89,7 @@ type SiteGrantRow = {
   stage_tags?: string[] | null;
   demographic_tags?: string[] | null;
   demographic_set_asides?: string[] | null;
+  demographic_match?: "all" | "any" | null;
   requires_strict_demographic?: boolean | null;
   directory_only?: boolean | null;
   status?: string | null;
@@ -113,6 +116,7 @@ type MatchCountGrant = {
   stageTags?: readonly string[] | null;
   demographicTags?: readonly string[] | null;
   demographicSetAsides?: readonly string[] | null;
+  demographic_match?: "all" | "any";
   requiresStrictDemographic?: boolean | null;
 };
 
@@ -131,11 +135,16 @@ function matchesSmartMatchProfile(
     grant.demographicTags?.length ? grant.demographicTags : (grant.demographicSetAsides ?? []),
   );
   const profileDemographicTags = standardizedDemographicTags(profile.demographics);
-  if (
-    grant.requiresStrictDemographic === true &&
-    demographicTags.length > 0 &&
-    !demographicRequirementMatches(demographicTags, profileDemographicTags)
-  ) {
+  const allRequired = grant.demographic_match === "all";
+  const demographicMatch =
+    demographicTags.length === 0
+      ? false
+      : allRequired
+        ? demographicTags.every((tag) =>
+            demographicRequirementMatches([tag], profileDemographicTags),
+          )
+        : demographicRequirementMatches(demographicTags, profileDemographicTags);
+  if (grant.requiresStrictDemographic === true && demographicTags.length > 0 && !demographicMatch) {
     return false;
   }
   const states = grant.states ?? grant.eligibleStates;
@@ -157,6 +166,9 @@ function matchesSmartMatchProfile(
       ...(grant.requiresStrictDemographic === undefined
         ? {}
         : { requires_strict_demographic: grant.requiresStrictDemographic }),
+      ...(grant.demographic_match === undefined
+        ? {}
+        : { requires_all_demographics: allRequired }),
     },
     {
       state: profile.state,
@@ -255,6 +267,9 @@ async function loadMatchCount(
           ...(grant.requires_strict_demographic === undefined
             ? {}
             : { requiresStrictDemographic: grant.requires_strict_demographic }),
+          ...(grant.demographic_match === undefined || grant.demographic_match === null
+            ? {}
+            : { requiresAllDemographics: grant.demographic_match === "all" }),
         },
         profile,
       )
@@ -514,6 +529,23 @@ export function ownersFromTags(tags: readonly string[]): OwnerType[] {
   if (tags.includes("black_owned")) owners.push("black");
   if (tags.includes("lgbtq_owned")) owners.push("lgbtq");
   if (tags.includes("rural_business")) owners.push("rural");
+  // A funder that writes a grant only for immigrant or refugee founders uses
+  // this tag; the founder's answer has to reach it or the row never matches.
+  if (tags.includes("immigrant_owned") || tags.includes("refugee_owned")) {
+    owners.push("immigrant");
+  }
+  // Every identity tag the quiz can set has to reach a row of the same kind.
+  // Without these, the row stayed open to everyone or matched nobody.
+  if (tags.includes("indigenous_owned")) owners.push("indigenous");
+  if (tags.includes("hispanic_owned")) owners.push("hispanic");
+  if (tags.includes("asian_owned")) owners.push("asian");
+  if (tags.includes("pacific_islander_owned")) owners.push("pacific_islander");
+  if (tags.includes("mena_owned")) owners.push("mena");
+  if (tags.includes("military_spouse_owned")) owners.push("military_spouse");
+  if (tags.includes("disability_owned")) owners.push("disability");
+  if (tags.includes("hubzone_or_low_income")) owners.push("low_income");
+  if (tags.includes("justice_impacted")) owners.push("justice_impacted");
+  if (tags.includes("student_founder")) owners.push("student");
   return owners.length ? owners : ["any"];
 }
 
@@ -539,7 +571,7 @@ function filteredGuestMatches(
   if (businessKey === OTHER_BUSINESS_KEY && !businessDescription.trim()) {
     throw new Error("Type your business in your own words first.");
   }
-  const rows = directoryPreviewPrograms();
+  const rows = dedupePreviewRows(directoryPreviewPrograms());
   const { matches } = applyFilters(rows, {
     business: businessFromInput(businessKey, businessDescription),
     state,
@@ -910,9 +942,12 @@ export function useSmartYesNoQuiz() {
     } = await supabase.auth.getUser();
     if (authError) throw authError;
     if (!user) throw new Error("Sign in to save your quiz answers.");
+    // Only identity answers belong in the profile. A stage, purpose or trade
+    // tag is a business fact, and storing it here inflated the owner board's
+    // demographic reach with founders who named no group at all.
     const { error } = await supabase
       .from("profiles")
-      .update({ demographics: nextTags })
+      .update({ demographics: identityTagsOnly(nextTags) })
       .eq("id", user.id);
     if (error) throw new Error(`Could not save your profile: ${error.message}`);
   }, []);

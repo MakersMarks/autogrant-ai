@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { DirectoryProgram } from "@/lib/grants/directory";
-import { nextAnnualOpen, programOpenings } from "@/lib/grants/openings";
+import {
+  OPENING_LOOKAHEAD_DAYS,
+  nextAnnualOpen,
+  openingCheck,
+  programOpenings,
+} from "@/lib/grants/openings";
 
 const NOW = new Date(2026, 11, 13, 12, 0); // Dec 13, 2026, local time
 
@@ -16,6 +21,7 @@ function program(overrides: Partial<DirectoryProgram> = {}): DirectoryProgram {
     geographicScope: { level: "state_specific", allowedStates: ["MN"] },
     awardCeiling: 25000,
     sourceUrl: "https://example.org/grant",
+    checkedOn: "2026-12-01",
     ...overrides,
   } as unknown as DirectoryProgram;
 }
@@ -96,6 +102,34 @@ describe("programOpenings", () => {
     expect(nextAnnualOpen("2026-02-28", NOW)).toBe("2027-02-28");
     expect(nextAnnualOpen("2027-01-05", NOW)).toBeNull();
     expect(nextAnnualOpen("not a date", NOW)).toBeNull();
+  });
+
+  it("looks two months ahead so a January opening is on the December calendar", () => {
+    expect(OPENING_LOOKAHEAD_DAYS).toBe(60);
+    const items = programOpenings(
+      [
+        program({ id: "jan", openDate: "2027-01-04" }),
+        program({ id: "feb", openDate: "2027-02-05" }),
+        program({ id: "mar", openDate: "2027-03-01" }),
+      ],
+      { now: NOW, state: "MN" },
+    );
+
+    expect(items.map((item) => item.id)).toEqual(["opening:jan", "opening:feb"]);
+  });
+
+  it("reports when the opening rows were last read and when the check is due", () => {
+    const fresh = openingCheck(
+      [program({ checkedOn: "2026-12-01" }), program({ id: "p-2", checkedOn: "2026-11-20" })],
+      { now: NOW, state: "MN" },
+    );
+    expect(fresh.openings).toBe(2);
+    expect(fresh.oldestCheckedOn).toBe("2026-11-20");
+    expect(fresh.dueForCheck).toBe(false);
+    expect(fresh.nextCheckOn).toBe("2026-12-21");
+
+    const stale = openingCheck([program({ checkedOn: "2026-10-01" })], { now: NOW, state: "MN" });
+    expect(stale.dueForCheck).toBe(true);
   });
 
   it("never reads a date out of wording", () => {

@@ -353,6 +353,11 @@ export function factsFromProfile(profile: Record<string, unknown> | null | undef
     return Number.isFinite(parsed) ? parsed : null;
   };
   const months = number(profile["months_in_business"]);
+  // The Vault writes the EIN and UEI it reads into these profile columns. A
+  // saved value is proof the business has the number, so the screen does not
+  // ask the same question again.
+  const ein = String(profile["ein"] ?? "").trim();
+  const uei = String(profile["uei"] ?? "").trim();
   const place = parseLocation(String(profile["location"] ?? ""));
   const demographics = Array.isArray(profile["demographics"])
     ? (profile["demographics"] as unknown[]).map((item) => String(item).toLowerCase())
@@ -366,13 +371,13 @@ export function factsFromProfile(profile: Record<string, unknown> | null | undef
         : "";
   return {
     entityType: String(profile["entity_type"] ?? ""),
-    hasEin: null,
+    hasEin: ein ? true : null,
     yearsInBusiness: months === null ? null : Math.floor(months / 12),
     employeeCount: number(profile["employee_count"]),
     state: place.stateCode,
     city: place.city,
     ownerType,
-    hasUei: null,
+    hasUei: uei ? true : null,
     monthsInBusiness: months,
   };
 }

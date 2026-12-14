@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useIsMobile } from "@/hooks/use-mobile";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import type { ReadinessTrack } from "@/lib/drafting/readiness-interview";
 import { challengeAnswer } from "@/lib/drafting/question-challenge";
 import {
@@ -88,6 +96,8 @@ export function StarkInterview({
     [track, factsText, criteria],
   );
   const gate = useMemo(() => starkEligibilityGate({ track, factsText }), [track, factsText]);
+  const isMobile = useIsMobile();
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [draft, setDraft] = useState("");
   // A founder who saved an answer after a question was asked gets no second run
   // at the same point. The nudge is advice, not a wall.
@@ -163,7 +173,7 @@ export function StarkInterview({
     setDraft("");
   };
 
-  return (
+  const panel = (
     <section className="space-y-3 rounded-xl border border-primary/40 bg-background p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="text-sm font-bold">Stark's questions before you draft</h4>
@@ -333,5 +343,36 @@ export function StarkInterview({
         </div>
       )}
     </section>
+  );
+  if (!isMobile) return panel;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setSheetOpen(true)}
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-primary/40 bg-background px-4 py-3 text-left"
+      >
+        <span>
+          <span className="block text-sm font-bold">Stark&apos;s questions before you draft</span>
+          <span className="mt-0.5 block text-[11px] text-muted-foreground">
+            {current ? `${remaining.length} left · tap to answer` : "Tap to review your answers"}
+          </span>
+        </span>
+        <span aria-hidden className="text-lg text-primary">
+          ›
+        </span>
+      </button>
+      <Drawer open={sheetOpen} onOpenChange={setSheetOpen}>
+        <DrawerContent className="max-h-[88dvh]">
+          <DrawerHeader className="text-left">
+            <DrawerTitle>Stark&apos;s questions before you draft</DrawerTitle>
+            <DrawerDescription className="text-xs text-muted-foreground">
+              Answer in your own words. Stark uses these facts in the draft.
+            </DrawerDescription>
+          </DrawerHeader>
+          <div className="overflow-y-auto px-4 pb-8">{panel}</div>
+        </DrawerContent>
+      </Drawer>
+    </>
   );
 }

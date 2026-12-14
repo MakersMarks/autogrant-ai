@@ -2,8 +2,15 @@ import { useState } from "react";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
 import { ArrowRight, FileText, Search, Send } from "lucide-react";
+import { EinHelpButton } from "@/components/EinHelpButton";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { PublicGrantsPreview } from "@/components/marketing/PublicGrantsPreview";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { landingGraph } from "@/lib/seo";
 import { businessFor, OTHER_BUSINESS_KEY, sortedBusinessOptions } from "@/lib/grants/preview-fit";
@@ -218,6 +225,72 @@ export function LandingPage({
             Take the quiz
             <ArrowRight className="h-4 w-4" />
           </a>
+        </div>
+      </section>
+
+      <section id="faq" className="border-t border-slate-200 bg-slate-50 py-16 sm:py-20">
+        <div className="mx-auto max-w-3xl px-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
+            Common questions
+          </p>
+          <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+            What to know before you start.
+          </h2>
+          <Accordion
+            type="single"
+            collapsible
+            className="mt-8 rounded-2xl border border-slate-200 bg-white px-5"
+          >
+            <AccordionItem value="repay">
+              <AccordionTrigger>Do I have to repay the money?</AccordionTrigger>
+              <AccordionContent className="text-slate-600">
+                No. AutoGrant lists non-dilutive grants and prizes only. Loan, equity, royalty and
+                offtake programs are left out. Check each funder&apos;s terms before you apply.
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="submit">
+              <AccordionTrigger>Does AutoGrant submit the application?</AccordionTrigger>
+              <AccordionContent className="text-slate-600">
+                No. AutoGrant prepares the draft, budget and checklist. You submit on the
+                funder&apos;s official portal and keep the receipt.
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="facts">
+              <AccordionTrigger>Where do the grant facts come from?</AccordionTrigger>
+              <AccordionContent className="text-slate-600">
+                Federal listings come from Grants.gov. State, local, corporate and foundation
+                programs come from the funder&apos;s own page. A listing shows an amount, who may
+                apply and a window only when the funder states it. Confirm every detail on the
+                funder&apos;s page.
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="account">
+              <AccordionTrigger>Do I need an account?</AccordionTrigger>
+              <AccordionContent className="text-slate-600">
+                No for the directory and the match quiz. An account saves your profile, Vault files,
+                drafts and tracker.
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="vault">
+              <AccordionTrigger>Who can see my Vault?</AccordionTrigger>
+              <AccordionContent className="text-slate-600">
+                Only your account. Vault files sit in a private bucket. AutoGrant sends a file to
+                the AI only when you attach it to a draft.
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+
+          <div className="mt-6 rounded-2xl border border-teal-200 bg-teal-50 p-5">
+            <p className="text-sm font-bold text-slate-900">
+              No EIN yet? The IRS gives them away free.
+            </p>
+            <p className="mt-1 text-xs text-slate-600">
+              It is your business tax ID. Skip any website that asks for money.
+            </p>
+            <div className="mt-3">
+              <EinHelpButton />
+            </div>
+          </div>
         </div>
       </section>
 

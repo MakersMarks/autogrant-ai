@@ -54,6 +54,8 @@ export type PreviewProgram = PreviewScopeFields & {
   eligible_entity_types?: readonly string[];
   /** Women-owned, veteran-owned and similar set-asides. */
   set_asides?: readonly string[];
+  /** "all" when every set-aside is required, "any" for a union. */
+  demographic_match?: "all" | "any";
   /** True when the funder requires the owner to put money in. */
   match_required?: boolean | null;
   /** Cash, reimbursement, or not stated. */
@@ -72,6 +74,8 @@ export type PreviewProgram = PreviewScopeFields & {
   openDate?: string | null;
   /** Where the work must happen, with the states that are allowed. */
   region?: PreviewRegion;
+  /** False when many programs share one application page, such as DoD topics. */
+  dedupeByPage?: boolean;
 };
 
 function scopedStates(states: readonly string[] | null): readonly string[] {
@@ -213,6 +217,7 @@ export function curatedPreviewRows(
         scope_stated: grant.geographicScope !== undefined,
         origin: "curated" as const,
         keywords: grant.industryTags ?? [],
+        demographic_match: grant.demographicMatch ?? "any",
         cities: grant.geographicScope?.allowedCities ?? [],
         counties: grant.geographicScope?.allowedCounties ?? [],
         minMonthsInBusiness: grant.minMonthsInBusiness ?? null,
@@ -230,9 +235,29 @@ export function curatedPreviewRows(
  */
 export function dedupePreviewRows<T extends PreviewProgram>(rows: readonly T[]): T[] {
   const seen = new Set<string>();
+  const seenPages = new Set<string>();
+  // The same funder page can arrive under two ids and two host spellings
+  // (www.shophand.com and shophand.com). Normalize the page, not only the id.
+  const pageKey = (row: PreviewProgram): string => {
+    const raw = row.source_url ?? row.apply_url ?? "";
+    if (!raw) return "";
+    try {
+      const url = new URL(raw);
+      url.hash = "";
+      url.search = "";
+      const host = url.hostname.toLowerCase().replace(/^www\./u, "");
+      const path = url.pathname.replace(/\/+$/u, "").toLowerCase();
+      return `${host}${path}`;
+    } catch {
+      return "";
+    }
+  };
   const unique = rows.filter((row) => {
     if (seen.has(row.id)) return false;
     seen.add(row.id);
+    const page = row.dedupeByPage === false ? "" : pageKey(row);
+    if (page && seenPages.has(page)) return false;
+    if (page) seenPages.add(page);
     return true;
   });
   const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");

@@ -85,6 +85,8 @@ export type ScoringOpportunity = {
   demographicSetAsides?: readonly UnifiedGrant["demographicSetAsides"][number][];
   demographicTags?: readonly string[];
   requiresStrictDemographic?: boolean;
+  /** Every listed set-aside is required, not one of them. */
+  requiresAllDemographics?: boolean;
   requiredDocuments?: readonly string[];
   geographicScope?: UnifiedGrant["geographicScope"];
   geographicRestriction?: LiveGrant["geographicRestriction"];
@@ -188,6 +190,36 @@ export function standardizedDemographicTags(tags: readonly string[]): string[] {
   ];
 }
 
+/**
+ * Tags that describe the owner or a set-aside, not a business fact. A saved
+ * profile keeps only these, so a stage, purpose or trade answer never lands in
+ * the demographics list as if it were an identity group.
+ */
+const IDENTITY_TAGS = new Set([
+  "women_owned",
+  "veteran_owned",
+  "military_spouse_owned",
+  "immigrant_owned",
+  "lgbtq_owned",
+  "disability_owned",
+  "indigenous_owned",
+  "justice_impacted",
+  "hubzone_or_low_income",
+  "black_owned",
+  "hispanic_owned",
+  "asian_owned",
+  "pacific_islander_owned",
+  "mena_owned",
+  "minority_owned",
+  "rural_business",
+  "student_founder",
+]);
+
+/** The identity part of a tag list, standardized and in order. */
+export function identityTagsOnly(tags: readonly string[]): string[] {
+  return standardizedDemographicTags(tags).filter((tag) => IDENTITY_TAGS.has(tag));
+}
+
 /** Only reported award and applicant counts can change the competition score. */
 const COMPETITION_WEIGHTS = {
   award_rate: 60,
@@ -264,6 +296,7 @@ const INDUSTRY_TAG_ALIASES: Record<string, readonly string[]> = {
     "app",
     "tech",
     "information technology",
+    "cybersecurity",
   ],
   "information technology": [
     "software",
@@ -274,18 +307,138 @@ const INDUSTRY_TAG_ALIASES: Record<string, readonly string[]> = {
     "platform",
     "app",
     "tech",
+    "cybersecurity",
   ],
-  "advanced manufacturing": ["manufacturing", "factory", "production", "fabrication"],
+  "artificial intelligence": [
+    "ai",
+    "machine learning",
+    "software",
+    "technology",
+    "data",
+  ],
+  cybersecurity: ["security", "software", "technology", "information technology", "data"],
+  "advanced manufacturing": [
+    "manufacturing",
+    "factory",
+    "production",
+    "fabrication",
+    "maker",
+    "3d printing",
+  ],
+  manufacturing: ["factory", "production", "fabrication", "maker", "assembly"],
   bioscience: [
     "biotech",
+    "biotechnology",
     "life sciences",
     "pharmaceutical",
     "medical device",
     "therapeutics",
     "diagnostics",
   ],
-  agriculture: ["farm", "farming", "agribusiness", "agricultural", "ranch", "crop", "livestock"],
-  retail: ["store", "shop", "restaurant", "cafe", "bakery", "food service", "hospitality"],
+  biotech: ["bioscience", "biotechnology", "life sciences", "pharmaceutical"],
+  "life sciences": ["bioscience", "biotech", "biotechnology", "medical device"],
+  agriculture: [
+    "farm",
+    "farming",
+    "agribusiness",
+    "agricultural",
+    "ranch",
+    "crop",
+    "livestock",
+  ],
+  farm: ["farming", "agriculture", "agribusiness", "ranch", "crop", "livestock"],
+  farming: ["farm", "agriculture", "agribusiness", "ranch", "crop", "livestock"],
+  agribusiness: ["agriculture", "farm", "farming", "ranch", "crop", "livestock"],
+  retail: [
+    "store",
+    "shop",
+    "storefront",
+    "boutique",
+    "restaurant",
+    "cafe",
+    "bakery",
+    "food service",
+    "hospitality",
+  ],
+  grocery: ["grocery store", "supermarket", "food store", "convenience store", "food retail"],
+  "food retail": ["grocery", "supermarket", "food store", "convenience store", "food retail"],
+  "child care": [
+    "childcare",
+    "child care",
+    "child day care",
+    "daycare",
+    "day care",
+    "preschool",
+    "early childhood",
+    "nursery school",
+  ],
+  "child day care": [
+    "childcare",
+    "child care",
+    "daycare",
+    "day care",
+    "preschool",
+    "early childhood",
+    "nursery school",
+  ],
+  daycare: ["childcare", "child care", "child day care", "day care", "preschool", "early childhood"],
+  "early childhood": ["childcare", "child care", "child day care", "daycare", "preschool"],
+  facilities: ["cleaning", "janitorial", "facility", "maintenance", "property management"],
+  "etsy sellers": [
+    "etsy",
+    "ecommerce",
+    "e-commerce",
+    "online store",
+    "shopify",
+    "marketplace",
+    "craft",
+    "maker",
+  ],
+  "online shop or e-commerce": [
+    "etsy",
+    "ecommerce",
+    "e-commerce",
+    "online store",
+    "shopify",
+    "marketplace",
+  ],
+  "sidewalk vendor": [
+    "food truck",
+    "street food",
+    "sidewalk vendor",
+    "vendor",
+    "market stall",
+    "cart",
+  ],
+  "pet food": ["pet", "pet food", "dog food", "cat food", "veterinary"],
+  wholesale: ["wholesale", "distributor", "distribution", "supplier"],
+  export: ["export", "exporter", "international trade", "global market", "trade show"],
+  import: ["import", "importer", "international trade", "global sourcing"],
+  "international trade": ["export", "import", "exporter", "importer", "global market"],
+  creative: [
+    "artist",
+    "designer",
+    "photography",
+    "photographer",
+    "music",
+    "musician",
+    "maker",
+    "craft",
+    "creative",
+  ],
+  design: ["designer", "graphic design", "creative", "illustrator"],
+  photography: ["photographer", "photography", "videograph"],
+  music: ["musician", "music", "artist", "performer"],
+  maker: ["maker", "craft", "artisan", "handmade"],
+  "energy efficiency": ["energy", "efficiency", "weatherization", "retrofit"],
+  energy: ["energy efficiency", "weatherization", "retrofit", "solar", "renewable"],
+  "auto repair": ["auto", "automotive", "mechanic", "car repair", "detailing"],
+  construction: ["contractor", "trades", "plumbing", "electrical", "hvac", "builder"],
+  landscaping: ["landscaping", "lawn", "garden", "nursery", "tree service"],
+  logistics: ["trucking", "delivery", "freight", "courier", "transportation", "shipping"],
+  healthcare: ["health", "medical", "clinic", "dental", "pharmacy", "therapy", "therapist"],
+  consulting: ["consultant", "professional services", "advisory", "coaching"],
+  research: ["research", "research and development", "laboratory", "lab"],
 };
 
 /**
@@ -293,7 +446,7 @@ const INDUSTRY_TAG_ALIASES: Record<string, readonly string[]> = {
  * overlaps one of them. "Advanced manufacturing" is not a gold mine, and a
  * generic small-business grant with no tags stays open to every industry.
  */
-function industryTagsMatchProfile(
+export function industryTagsMatchProfile(
   tags: readonly string[],
   profile: Pick<GrantScoringProfile, "industry" | "sectorCode">,
 ): boolean {
@@ -777,10 +930,16 @@ export function scoreGrantOpportunity(input: {
   const grantTags = opportunity.demographicTags?.length
     ? standardizedDemographicTags(opportunity.demographicTags)
     : standardizedDemographicTags(setAsides);
+  const demographicMatch =
+    grantTags.length === 0
+      ? false
+      : opportunity.requiresAllDemographics === true
+        ? grantTags.every((tag) => demographicRequirementMatches([tag], profileTags))
+        : demographicRequirementMatches(grantTags, profileTags);
   if (
     opportunity.requiresStrictDemographic === true &&
     grantTags.length > 0 &&
-    !demographicRequirementMatches(grantTags, profileTags)
+    !demographicMatch
   ) {
     hardDisqualifiers.push(`Restricted to founders matching: ${grantTags.join(", ")}.`);
   }
@@ -859,6 +1018,9 @@ export function scoreGrantOpportunity(input: {
         : {}),
       ...(opportunity.requiresStrictDemographic !== undefined
         ? { requires_strict_demographic: opportunity.requiresStrictDemographic }
+        : {}),
+      ...(opportunity.requiresAllDemographics !== undefined
+        ? { requires_all_demographics: opportunity.requiresAllDemographics }
         : {}),
       demographic_tags: grantTags,
       ...(opportunity.costSharingRequired !== undefined
@@ -1067,6 +1229,9 @@ export function scoringInputFromUnifiedGrant(grant: UnifiedGrant): ScoringOpport
     ...(grant.demographicTags !== undefined ? { demographicTags: grant.demographicTags } : {}),
     ...(grant.requiresStrictDemographic !== undefined
       ? { requiresStrictDemographic: grant.requiresStrictDemographic }
+      : {}),
+    ...(grant.demographicMatch !== undefined
+      ? { requiresAllDemographics: grant.demographicMatch === "all" }
       : {}),
     ...(grant.requiredDocuments !== undefined
       ? { requiredDocuments: grant.requiredDocuments }

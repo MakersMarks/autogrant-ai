@@ -1,18 +1,20 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
+const { getSession, from } = vi.hoisted(() => ({ getSession: vi.fn(), from: vi.fn() }));
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { getSession } },
+  supabase: { auth: { getSession }, from },
 }));
 
 import { EligibilityScreenPanel } from "@/components/autogrant/EligibilityScreenPanel";
 
 beforeEach(() => {
   getSession.mockReset();
+  from.mockReset();
+  from.mockReturnValue(undefined);
   getSession.mockResolvedValue({
-    data: { session: { user: { user_metadata: {} } } },
+    data: { session: { user: { id: "user-1", user_metadata: {} } } },
   });
 });
 
@@ -38,6 +40,23 @@ describe("EligibilityScreenPanel EIN answer", () => {
       expect((screen.getByLabelText("EIN") as HTMLSelectElement).value).toBe("yes"),
     );
     expect(screen.getByText(/EIN letter is in your Vault/)).toBeTruthy();
+  });
+
+  it("shows the EIN the Vault wrote to the profile", async () => {
+    from.mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: { ein: "12-3456789" } }),
+        }),
+      }),
+    });
+    render(<EligibilityScreenPanel />);
+
+    await screen.findByLabelText("EIN");
+    await waitFor(() =>
+      expect((screen.getByLabelText("EIN") as HTMLSelectElement).value).toBe("yes"),
+    );
+    expect(screen.getByText(/EIN on file: 12-3456789/)).toBeTruthy();
   });
 
   it("keeps a saved No answer even when the Vault has an EIN letter", async () => {

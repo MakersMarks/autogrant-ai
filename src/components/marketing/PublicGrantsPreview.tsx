@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, Search, X } from "lucide-react";
 import {
@@ -6,14 +6,12 @@ import {
   dedupePreviewRows,
   type PreviewProgram,
 } from "../../lib/grants/preview-ranking";
-import {
-  directoryPreviewPrograms,
-  directoryProgramCount,
-  directoryUpdatedAt,
-} from "../../lib/grants/directory";
+import { directoryPreviewPrograms, directoryUpdatedAt } from "../../lib/grants/directory";
 import { getLiveFederalPreview } from "../../lib/grants-gov/public-federal";
 import { getPublicStarterPack, type PublicPackItem } from "../../lib/prices/public-pack.functions";
 import { US_STATE_OPTIONS } from "../../lib/intake-choices";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { supabase } from "@/integrations/supabase/client";
 
 import { packTotalText } from "../../lib/prices/price-table";
 import {
@@ -48,20 +46,95 @@ import {
  */
 type PreviewLoad = {
   rows: PreviewProgram[];
-  federalCount: number;
   federalFailed: boolean;
 };
 
-async function readPool(loadFederal: () => Promise<PreviewProgram[]>): Promise<PreviewLoad> {
-  const [federalResult, curatedResult] = await Promise.allSettled([
+type DodRow = {
+  id: string;
+  title: string;
+  funder_name: string | null;
+  funder: string | null;
+  summary_text: string | null;
+  deadline: string | null;
+  award_ceiling: number | null;
+  amount_max: number | null;
+  close_date: string | null;
+  is_rolling: boolean | null;
+  eligible_states: string[] | null;
+  geographic_scope: {
+    allowedStates?: string[];
+    allowedCities?: string[];
+    allowedCounties?: string[];
+  } | null;
+  eligible_entity_types: string[] | null;
+  demographic_set_asides: string[] | null;
+  direct_apply_url: string | null;
+  source_solicitation_url: string | null;
+  last_synced_at: string | null;
+  open_date: string | null;
+  min_months_in_business: number | null;
+};
+
+function dodRowToPreview(row: DodRow): PreviewProgram {
+  const scope = row.geographic_scope ?? {};
+  const states = row.eligible_states?.length ? row.eligible_states : (scope.allowedStates ?? []);
+  return {
+    id: row.id,
+    title: row.title,
+    funder_name: row.funder_name ?? row.funder ?? "U.S. Department of Defense",
+    funder: row.funder ?? row.funder_name ?? "U.S. Department of Defense",
+    is_rolling: row.is_rolling,
+    summary_text: row.summary_text,
+    deadline_text: row.deadline,
+    amount_max: row.award_ceiling ?? row.amount_max ?? null,
+    close_date: row.close_date,
+    states,
+    scope_stated: Boolean(row.geographic_scope || row.eligible_states?.length),
+    origin: "live",
+    source_url: row.source_solicitation_url ?? row.direct_apply_url,
+    checked_on: row.last_synced_at,
+    ...(row.eligible_entity_types ? { eligible_entity_types: row.eligible_entity_types } : {}),
+    ...(row.demographic_set_asides ? { set_asides: row.demographic_set_asides } : {}),
+    apply_url: row.direct_apply_url,
+    ...(scope.allowedCities ? { cities: scope.allowedCities } : {}),
+    ...(scope.allowedCounties ? { counties: scope.allowedCounties } : {}),
+    minMonthsInBusiness: row.min_months_in_business,
+    openDate: row.open_date,
+    region: { scope: states.length ? "state" : "nationwide", states },
+    // Every DoD topic shares its release page, so the page is not a duplicate key.
+    dedupeByPage: false,
+  };
+}
+
+async function loadDodPreview(): Promise<PreviewProgram[]> {
+  // The table has no index on source_system, so a filter on it scans 31k rows
+  // and times out. The DoD ids share a prefix on the primary key, and that
+  // range uses the index.
+  const { data, error } = await supabase
+    .from("site_grants")
+    .select("*")
+    .gte("id", "dod-sbir-")
+    .lt("id", "dod-sbir.")
+    .eq("status", "open")
+    .limit(200);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => dodRowToPreview(row as unknown as DodRow));
+}
+
+async function readPool(
+  loadFederal: () => Promise<PreviewProgram[]>,
+  loadDod: () => Promise<PreviewProgram[]>,
+): Promise<PreviewLoad> {
+  const [federalResult, curatedResult, dodResult] = await Promise.allSettled([
     loadFederal(),
     Promise.resolve(directoryPreviewPrograms()),
+    loadDod(),
   ]);
   const curated = curatedResult.status === "fulfilled" ? curatedResult.value : [];
   const federal = federalResult.status === "fulfilled" ? federalResult.value : [];
+  const dod = dodResult.status === "fulfilled" ? dodResult.value : [];
   return {
-    rows: dedupePreviewRows([...federal, ...curated]),
-    federalCount: federal.length,
+    rows: dedupePreviewRows([...federal, ...dod, ...curated]),
     federalFailed: federalResult.status === "rejected",
   };
 }
@@ -78,6 +151,15 @@ function matchesText(grant: PreviewProgram, needle: string): boolean {
     .toLowerCase()
     .includes(needle);
 }
+
+/** Words a founder types that the checked rows describe in another way. */
+const SEARCH_SYNONYMS: Record<string, readonly string[]> = {
+  dryer: ["salon", "equipment", "laundry", "laundromat"],
+  chair: ["salon", "barber", "equipment"],
+  chairs: ["salon", "barber", "equipment"],
+  towels: ["salon", "equipment", "laundry"],
+  towel: ["salon", "equipment", "laundry"],
+};
 
 /** A pick carried in the link, so the quiz can open the same business and state. */
 function pickFromLink(key: "business" | "state", allowed: readonly string[], fallback: string) {
@@ -133,6 +215,8 @@ export function PublicGrantsPreview({
   const [pack, setPack] = useState<PublicPackItem[] | null>(null);
   const [packMeta, setPackMeta] = useState<{ label: string; matched: boolean } | null>(null);
   const [packNote, setPackNote] = useState("");
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, true, onClose);
   const loadFederal = useServerFn(getLiveFederalPreview);
   const loadPack = useServerFn(getPublicStarterPack);
   const business = businessFromInput(businessKey, businessDescription);
@@ -141,7 +225,7 @@ export function PublicGrantsPreview({
 
   useEffect(() => {
     let active = true;
-    readPool(async () => (await loadFederal()).rows)
+    readPool(async () => (await loadFederal()).rows, loadDodPreview)
       .then((result) => {
         if (!active) return;
         setLoad(result);
@@ -184,17 +268,15 @@ export function PublicGrantsPreview({
     };
   }, [loadPack, businessKey, businessDescription]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const searched = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const base = (rows ?? []).filter((row) => matchesText(row, needle));
+    const synonyms = Object.entries(SEARCH_SYNONYMS)
+      .filter(([word]) => needle.includes(word))
+      .flatMap(([, values]) => values);
+    const needles = [needle, ...synonyms].filter(Boolean);
+    const base = (rows ?? []).filter(
+      (row) => needles.length === 0 || needles.some((value) => matchesText(row, value)),
+    );
     return microOnly
       ? base.filter((row) => (row.amount_max ?? 0) > 0 && (row.amount_max ?? 0) <= 25_000)
       : base;
@@ -229,7 +311,7 @@ export function PublicGrantsPreview({
   const stateName = (code: string) =>
     US_STATE_OPTIONS.find(([value]) => value === code)?.[1] ?? code;
   const stateUnverified = state !== "all" && !checkedStates.has(state);
-  const total = directoryProgramCount + (load?.federalCount ?? 0);
+  const total = rows?.length ?? 0;
   const shownCount = filtered.matches.length + filtered.hard.length;
   /** A typed word with no result is an error state, not an empty page. */
   const noMatch = query.trim().length >= 2 && shownCount === 0;
@@ -239,10 +321,12 @@ export function PublicGrantsPreview({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Live grant directory preview"
-      className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/60 sm:items-start sm:overflow-y-auto sm:p-8"
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/60 outline-none sm:items-start sm:overflow-y-auto sm:p-8"
     >
       <div className="flex h-[100dvh] w-full max-w-3xl flex-col bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
         {/* On a phone every fixed row steals height from the program list, so
@@ -269,7 +353,7 @@ export function PublicGrantsPreview({
           </button>
         </div>
 
-        <div className="grid max-h-[60dvh] shrink-0 grid-cols-3 gap-2 overflow-y-auto border-b border-slate-200 bg-slate-50 px-3 py-2 sm:max-h-none sm:grid-cols-2 sm:overflow-visible sm:px-6 sm:py-3 lg:grid-cols-3">
+        <div className="grid max-h-[18dvh] shrink-0 grid-cols-3 gap-2 overflow-y-auto overscroll-contain border-b border-slate-200 bg-slate-50 px-3 py-2 sm:max-h-[16dvh] sm:grid-cols-2 sm:px-6 sm:py-3 md:max-h-none md:overflow-visible lg:grid-cols-3">
           <label className="min-w-0 space-y-0.5 text-xs sm:space-y-1">
             <span className="hidden font-medium text-slate-700 sm:block">Business type</span>
             <select
@@ -323,13 +407,13 @@ export function PublicGrantsPreview({
             onClick={() => setShowMoreFilters((value) => !value)}
             aria-expanded={showMoreFilters}
             aria-controls="preview-more-filters"
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 sm:hidden"
+            className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 md:hidden"
           >
             {showMoreFilters ? "Fewer filters" : "More filters"}
           </button>
           <div
             id="preview-more-filters"
-            className={`${showMoreFilters ? "contents" : "hidden"} sm:contents`}
+            className={`${showMoreFilters ? "contents" : "hidden"} md:contents`}
           >
             <label className="space-y-1 text-xs">
               <span className="block font-medium text-slate-700">Search</span>
@@ -338,7 +422,7 @@ export function PublicGrantsPreview({
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="dryer, chair, towels…"
+                  placeholder="salon, bakery, equipment…"
                   aria-label="Search grants by trade or keyword"
                   aria-invalid={noMatch || undefined}
                   className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-9 text-sm text-slate-900"
@@ -458,15 +542,17 @@ export function PublicGrantsPreview({
                 Reset
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowMoreFilters(false)}
-              className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white sm:hidden"
-            >
-              Show results
-            </button>
           </div>
         </div>
+        {showMoreFilters && (
+          <button
+            type="button"
+            onClick={() => setShowMoreFilters(false)}
+            className="w-full shrink-0 border-b border-slate-200 bg-teal-700 px-3 py-2 text-xs font-semibold text-white md:hidden"
+          >
+            Show results
+          </button>
+        )}
 
         <div className="flex shrink-0 gap-1.5 border-b border-slate-200 bg-white p-1.5 sm:hidden">
           <button
@@ -530,7 +616,7 @@ export function PublicGrantsPreview({
           )}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-[40dvh] flex-1 overflow-y-auto md:min-h-0">
           <div id="preview-programs" className={mobilePanel === "prices" ? "hidden sm:block" : ""}>
             {rows === null && <p className="p-6 text-sm text-slate-500">Loading open programs…</p>}
             {rows !== null && shown.length === 0 && (

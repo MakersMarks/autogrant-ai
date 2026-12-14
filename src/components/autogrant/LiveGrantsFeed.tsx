@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { SearchX, SlidersHorizontal, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isResearchOnlyFederalListing } from "@/lib/grants/federal-relevance";
 import {
@@ -91,7 +91,15 @@ import { SamRegistrationCheck } from "@/components/autogrant/SamRegistrationChec
 import { FunderResearchLinks } from "@/components/autogrant/FunderResearchLinks";
 import { useSavedGrants } from "@/hooks/useSavedGrants";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { EmptyState } from "./EmptyState";
 
 type Detail = Awaited<ReturnType<typeof getGrantDetail>>;
 type SiteGrantsClient = {
@@ -229,6 +237,7 @@ export function LiveGrantsFeed({
   >("All");
   const includeFederal = tierFilter === "All" || tierFilter === "Federal";
   const [showEligibilityReasons, setShowEligibilityReasons] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [grants, setGrants] = useState<LiveGrant[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchedAt, setFetchedAt] = useState<Date | null>(null);
@@ -777,10 +786,173 @@ export function LiveGrantsFeed({
   };
 
   const field = "bg-[#062e2f] border border-teal-800 rounded-lg px-2.5 py-1.5 text-xs text-white";
+  const sectorLabel = (value: string) =>
+    value
+      .split("|")
+      .filter(Boolean)
+      .map(
+        (code) =>
+          OFFICIAL_SECTORS.find((sector) => sector.code === code)?.name.replace(/^\w+ - /u, "") ??
+          code,
+      )
+      .join(" + ");
   const freshness = fetchedAt ? describeFetchTime(fetchedAt, freshnessNow) : null;
   const openScore = open ? scoreById.get(open.id) : undefined;
   const openProvenance = open ? provenance.get(open.id) : undefined;
   const openMatchEvidence = summarizeMatchEvidence(openScore?.qualificationProof);
+
+  const quickSearch = (value: string) => {
+    const next = keyword.trim().toLowerCase() === value.toLowerCase() ? "" : value;
+    keywordRef.current = next;
+    setKeyword(next);
+    void run(next ? [next] : scout);
+  };
+  const quickFilters: { label: string; active: boolean; onClick: () => void }[] = [
+    {
+      label: "Women-owned",
+      active: keyword.trim().toLowerCase() === "women-owned",
+      onClick: () => quickSearch("women-owned"),
+    },
+    {
+      label: "Veteran-owned",
+      active: keyword.trim().toLowerCase() === "veteran-owned",
+      onClick: () => quickSearch("veteran-owned"),
+    },
+    {
+      label: "Minority-owned",
+      active: keyword.trim().toLowerCase() === "minority-owned",
+      onClick: () => quickSearch("minority-owned"),
+    },
+    {
+      label: "Tech",
+      active: category.split("|").includes("ST"),
+      onClick: () =>
+        setCategory((current) => {
+          const parts = current.split("|").filter(Boolean);
+          return parts.includes("ST")
+            ? parts.filter((part) => part !== "ST").join("|")
+            : [...parts, "ST"].join("|");
+        }),
+    },
+    {
+      label: "Equipment",
+      active: keyword.trim().toLowerCase() === "equipment",
+      onClick: () => quickSearch("equipment"),
+    },
+    {
+      label: "Under $25k",
+      active: maxAmt === "25000",
+      onClick: () => setMaxAmt((current) => (current === "25000" ? "" : "25000")),
+    },
+    ...(userState
+      ? [
+          {
+            label: `${userState} only`,
+            active: localOnly,
+            onClick: () => setLocalOnly((value) => !value),
+          },
+        ]
+      : []),
+  ];
+  const clearFilters = () => {
+    keywordRef.current = "";
+    setKeyword("");
+    setCategory(profile ? scoutCategories(profile.sector, profile.industry) : "BC");
+    setEligibility(eligibilityCodesFor(mode));
+    setDeadline("any");
+    setMinAmt("");
+    setMaxAmt("");
+    setAwardScaleOnly(false);
+    setTierFilter("All");
+    setSavedOnly(false);
+    setLocalOnly(true);
+    void run(scout);
+  };
+  const filterControls = (
+    <>
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <select
+          aria-label="Sector"
+          className={field}
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        >
+          <option value="">All sectors</option>
+          {category.includes("|") ? (
+            <option value={category}>{sectorLabel(category)}</option>
+          ) : null}
+          {OFFICIAL_SECTORS.map((s) => (
+            <option key={s.code} value={s.code}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Eligibility"
+          className={field}
+          value={eligibility}
+          onChange={(e) => setEligibility(e.target.value)}
+        >
+          {ELIGIBILITY_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Deadline"
+          className={field}
+          value={deadline}
+          onChange={(e) => setDeadline(e.target.value)}
+        >
+          {DEADLINES.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+              {o.value === "last" ? ` (${lastChanceCount})` : ""}
+            </option>
+          ))}
+        </select>
+        <input
+          aria-label="Minimum award"
+          className={field}
+          inputMode="numeric"
+          placeholder="Minimum award"
+          value={minAmt}
+          onChange={(e) => setMinAmt(e.target.value.replace(/\D/g, ""))}
+        />
+        <input
+          aria-label="Maximum award"
+          className={field}
+          inputMode="numeric"
+          placeholder="Maximum award"
+          value={maxAmt}
+          onChange={(e) => setMaxAmt(e.target.value.replace(/\D/g, ""))}
+        />
+        {userState && (
+          <label className="flex items-center gap-2 text-xs text-teal-100/80">
+            <input
+              type="checkbox"
+              checked={localOnly}
+              onChange={(e) => setLocalOnly(e.target.checked)}
+            />
+            Focus on grants available in {userState}
+          </label>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={clearFilters}
+        className="mt-2 text-[11px] font-semibold text-teal-200 underline underline-offset-2"
+      >
+        Clear all filters
+      </button>
+      {signedIn && showAdvancedCompliance && (
+        <div className="mt-3">
+          <SamRegistrationCheck />
+        </div>
+      )}
+    </>
+  );
   return (
     <div className="bg-[#0b3d3a] border border-teal-800 rounded-xl p-5 shadow-lg space-y-4">
       <div className="space-y-1">
@@ -991,82 +1163,53 @@ export function LiveGrantsFeed({
         ))}
       </div>
 
-      <details className="rounded-lg border border-teal-800 bg-[#062e2f] p-3">
-        <summary className="cursor-pointer text-xs font-semibold text-teal-100">
-          More Filters & Registration Check
-        </summary>
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <select
-            aria-label="Sector"
-            className={field}
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
+      <div className="flex flex-wrap gap-2">
+        {quickFilters.map((chip) => (
+          <button
+            key={chip.label}
+            type="button"
+            aria-pressed={chip.active}
+            onClick={chip.onClick}
+            className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${
+              chip.active
+                ? "border-amber-300 bg-amber-300 text-[#062e2f]"
+                : "border-teal-800 bg-[#062e2f] text-teal-100/80 hover:border-teal-600"
+            }`}
           >
-            <option value="">All sectors</option>
-            {OFFICIAL_SECTORS.map((s) => (
-              <option key={s.code} value={s.code}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Eligibility"
-            className={field}
-            value={eligibility}
-            onChange={(e) => setEligibility(e.target.value)}
-          >
-            {ELIGIBILITY_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Deadline"
-            className={field}
-            value={deadline}
-            onChange={(e) => setDeadline(e.target.value)}
-          >
-            {DEADLINES.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-                {o.value === "last" ? ` (${lastChanceCount})` : ""}
-              </option>
-            ))}
-          </select>
-          <input
-            aria-label="Minimum award"
-            className={field}
-            inputMode="numeric"
-            placeholder="Minimum award"
-            value={minAmt}
-            onChange={(e) => setMinAmt(e.target.value.replace(/\D/g, ""))}
-          />
-          <input
-            aria-label="Maximum award"
-            className={field}
-            inputMode="numeric"
-            placeholder="Maximum award"
-            value={maxAmt}
-            onChange={(e) => setMaxAmt(e.target.value.replace(/\D/g, ""))}
-          />
-          {userState && (
-            <label className="flex items-center gap-2 text-xs text-teal-100/80">
-              <input
-                type="checkbox"
-                checked={localOnly}
-                onChange={(e) => setLocalOnly(e.target.checked)}
-              />
-              Focus on grants available in {userState}
-            </label>
-          )}
-        </div>
-        {signedIn && showAdvancedCompliance && (
-          <div className="mt-3">
-            <SamRegistrationCheck />
-          </div>
-        )}
-      </details>
+            {chip.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="sm:hidden">
+        <button
+          type="button"
+          onClick={() => setFiltersOpen(true)}
+          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-teal-800 bg-[#062e2f] px-3 py-2 text-xs font-semibold text-teal-100"
+        >
+          <SlidersHorizontal className="h-4 w-4" aria-hidden />
+          Filters and registration check
+        </button>
+      </div>
+      <div className="hidden sm:block">
+        <details className="rounded-lg border border-teal-800 bg-[#062e2f] p-3">
+          <summary className="cursor-pointer text-xs font-semibold text-teal-100">
+            More Filters & Registration Check
+          </summary>
+          {filterControls}
+        </details>
+      </div>
+      <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <DrawerContent className="max-h-[88dvh]">
+          <DrawerHeader className="text-left">
+            <DrawerTitle>Filters and registration check</DrawerTitle>
+            <DrawerDescription className="text-xs text-muted-foreground">
+              Narrow the feed without leaving the list.
+            </DrawerDescription>
+          </DrawerHeader>
+          <div className="overflow-y-auto px-4 pb-8">{filterControls}</div>
+        </DrawerContent>
+      </Drawer>
 
       {!keyword.trim() && scout.length > 0 && (
         <details className="rounded-lg border border-teal-800 bg-[#062e2f] px-3 py-2">
@@ -1157,7 +1300,30 @@ export function LiveGrantsFeed({
         </button>
       )}
       {loading ? (
-        <p className="text-xs text-teal-200/70">Loading live grant sources…</p>
+        <div aria-busy="true" className="space-y-3">
+          <p className="sr-only" role="status">
+            Loading live grant sources…
+          </p>
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="space-y-3 rounded-xl border border-teal-800 bg-[#062e2f] p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="w-full space-y-2">
+                  <Skeleton className="h-3 w-24 bg-teal-800/70" />
+                  <Skeleton className="h-4 w-3/4 bg-teal-800/70" />
+                  <Skeleton className="h-3 w-40 bg-teal-800/70" />
+                </div>
+                <Skeleton className="h-6 w-24 shrink-0 bg-teal-800/70" />
+              </div>
+              <div className="flex gap-2">
+                <Skeleton className="h-5 w-28 bg-teal-800/70" />
+                <Skeleton className="h-5 w-20 bg-teal-800/70" />
+                <Skeleton className="h-5 w-16 bg-teal-800/70" />
+              </div>
+              <Skeleton className="h-3 w-full bg-teal-800/70" />
+              <Skeleton className="h-3 w-2/3 bg-teal-800/70" />
+            </div>
+          ))}
+        </div>
       ) : (
         <div className="flex flex-col gap-3 max-h-[560px] overflow-y-auto pr-1">
           {!error &&
@@ -1178,6 +1344,30 @@ export function LiveGrantsFeed({
               “Showing saved only” above to see every match again.
             </p>
           )}
+          {!loading &&
+            !error &&
+            !savedOnly &&
+            suppressedIds.size === 0 &&
+            allEligibleGrants.length === 0 &&
+            closestMatches.length === 0 &&
+            fittingDirectories.length === 0 &&
+            excludedDirectories.length === 0 && (
+              <EmptyState
+                tone="dark"
+                icon={SearchX}
+                title="No grants match these filters"
+                description="Clear a filter, widen the award range or try another word. Every listing here is non-dilutive; the funder still decides who gets the money."
+                action={
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="rounded-lg bg-amber-300 px-4 py-2 text-xs font-bold text-slate-900"
+                  >
+                    Clear all filters
+                  </button>
+                }
+              />
+            )}
           {signedIn && fittingDirectories.length > 0 && (
             <section className="order-last space-y-2 rounded-lg border border-teal-800 bg-[#062e2f] p-3">
               <div>
@@ -1498,6 +1688,12 @@ export function LiveGrantsFeed({
             const directApplyHref = isLiveGrant
               ? grant.url
               : grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl;
+            const cardDaysLeft = isLiveGrant ? grant.daysLeft : poolDaysLeft(grant, todayDate);
+            const stateOnly = !isLiveGrant && grant.geographicScope?.level === "state_specific";
+            const stateNames =
+              stateOnly && grant.geographicScope?.level === "state_specific"
+                ? (grant.geographicScope.allowedStates ?? [])
+                : [];
 
             return (
               <article
@@ -1536,6 +1732,26 @@ export function LiveGrantsFeed({
                   <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80">
                     Deadline · {closing}
                   </span>
+                  {cardDaysLeft !== null &&
+                    cardDaysLeft !== undefined &&
+                    cardDaysLeft >= 0 &&
+                    cardDaysLeft <= 14 && (
+                      <span className="rounded border border-red-800 bg-red-950 px-1.5 py-0.5 text-red-300">
+                        {cardDaysLeft === 0
+                          ? "Closes today"
+                          : `Closing in ${cardDaysLeft} day${cardDaysLeft === 1 ? "" : "s"}`}
+                      </span>
+                    )}
+                  <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80">
+                    No repayment
+                  </span>
+                  {stateOnly && (
+                    <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80">
+                      {stateNames.length > 0
+                        ? `${stateNames.slice(0, 2).join(", ")}${stateNames.length > 2 ? " +" + (stateNames.length - 2) : ""} only`
+                        : "Local / state only"}
+                    </span>
+                  )}
                   {score && (
                     <span className="rounded border border-teal-800 bg-teal-950 px-1.5 py-0.5 text-teal-200">
                       Fit {score.fitScore}/{MAX_FIT_SCORE}
@@ -1779,14 +1995,17 @@ export function LiveGrantsFeed({
         </div>
       )}
 
-      <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
+      <Drawer open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+        <DrawerContent className="max-h-[88dvh]">
           {open && (
             <>
-              <SheetHeader>
-                <SheetTitle className="pr-6">{open.title}</SheetTitle>
-              </SheetHeader>
-              <div className="space-y-4 text-sm mt-4">
+              <DrawerHeader className="text-left">
+                <DrawerTitle className="pr-6">{open.title}</DrawerTitle>
+                <DrawerDescription className="text-xs text-muted-foreground">
+                  Read the official announcement before you apply.
+                </DrawerDescription>
+              </DrawerHeader>
+              <div className="space-y-4 overflow-y-auto px-4 pb-8 text-sm">
                 <p className="text-muted-foreground">
                   {open.agency} · {open.number}
                 </p>
@@ -1965,8 +2184,8 @@ export function LiveGrantsFeed({
               </div>
             </>
           )}
-        </SheetContent>
-      </Sheet>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }

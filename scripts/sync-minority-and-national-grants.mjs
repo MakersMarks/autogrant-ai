@@ -16,20 +16,6 @@ function recordDatabaseSyncSkipped(skipped) {
 
 const PROGRAMS = [
   [
-    "bia-ibip",
-    "BIA Indian Business Incubators Program",
-    "U.S. Bureau of Indian Affairs",
-    "https://www.bia.gov",
-    ["indigenous_owned"],
-  ],
-  [
-    "wes-mariam-assefa",
-    "Mariam Assefa Fund",
-    "WES",
-    "https://www.wes.org/mariam-assefa-fund",
-    ["immigrant_owned"],
-  ],
-  [
     "usda-rdbg",
     "USDA Rural Business Development Grants",
     "USDA Rural Development",
@@ -43,6 +29,12 @@ const PROGRAMS = [
  * a founder to a directory, so they are removed from the table on the next run.
  */
 const REMOVED_PROGRAM_IDS = [
+  // Organization and research pages, not one award. Both carried $0 and no
+  // window, and one was tagged immigrant_owned, which looked like newcomer
+  // coverage that did not exist.
+  "bia-ibip",
+  "wes-mariam-assefa",
+  "dc-aspire-entrepreneurship",
   "ushcc",
   "lban",
   "coalition-back-black-business",

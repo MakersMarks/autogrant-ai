@@ -26,6 +26,7 @@ const feedInput = {
   location: "12 Main St, Greenville, SC 29601",
   lifecycleStage: "Idea / Pre-Launch Founder",
   entityType: "LLC",
+  demographics: ["women_owned"],
   includeFederal: false,
 };
 
@@ -233,7 +234,12 @@ describe("mission: Greenville bakery founder seeking $50k", () => {
         "sc-scra-startup-grant",
       ]),
     );
-    const prizes = ["amber-grant-for-women", ...PRE_LAUNCH_PROGRAMS];
+    // The paid women's prizes are no longer matches; free pre-launch programs remain.
+    const prizes = [
+      "galaxy-grant-women-minority",
+      "skip-10k-growth-grant",
+      "verizon-digital-ready-grant",
+    ];
     expect(ids.filter((id) => prizes.includes(id)).length).toBeGreaterThanOrEqual(2);
     for (const id of PRE_LAUNCH_PROGRAMS) {
       if (!byId.has(id)) continue;
@@ -241,7 +247,7 @@ describe("mission: Greenville bakery founder seeking $50k", () => {
     }
   });
 
-  it("closes the winter rounds when their dates pass and keeps the rolling ones", async () => {
+  it("drops closed and paid rounds", async () => {
     vi.setSystemTime(new Date("2027-02-01T12:00:00Z"));
     const ids = new Set(
       (await searchSiteGrantListings(feedInput)).map((grant) => String(grant.id)),
@@ -250,8 +256,9 @@ describe("mission: Greenville bakery founder seeking $50k", () => {
     expect(ids.has("women-founders-grant")).toBe(false);
     expect(ids.has("galaxy-grant-women-minority")).toBe(false);
     expect(ids.has("verizon-digital-ready-grant")).toBe(false);
-    expect(ids.has("amber-grant-for-women")).toBe(true);
-    expect(ids.has("herrise-microgrant")).toBe(true);
+    // Paid programs stay out even when their next round is open.
+    expect(ids.has("amber-grant-for-women")).toBe(false);
+    expect(ids.has("herrise-microgrant")).toBe(false);
 
     const expired = await getSiteGrantDetails("women-founders-grant");
     expect(expired.status).toBe("closed");

@@ -25,6 +25,8 @@ export type DirectoryProgram = UnifiedGrant & {
   eligibleEntityTypes?: string[];
   /** Women-owned, veteran-owned and similar set-asides. */
   demographicSetAsides?: string[];
+  /** "all" when every set-aside is required, "any" for a union. */
+  demographicMatch?: "all" | "any";
   /** True when the funder requires the owner to put money in. */
   costSharingRequired?: boolean;
   /** Documents the funder names, in the funder's words. */
@@ -70,6 +72,7 @@ export function directoryPreviewPrograms(
       region: regionFromScope(program?.geographicScope?.level, program?.geographicScope?.allowedStates),
       eligible_entity_types: program?.eligibleEntityTypes ?? [],
       set_asides: program?.demographicSetAsides ?? [],
+      demographic_match: program?.demographicMatch ?? row.demographic_match ?? "any",
       match_required: program?.costSharingRequired ?? null,
       documents: program?.prerequisites ?? [],
       apply_url: program?.directApplyUrl ?? null,
