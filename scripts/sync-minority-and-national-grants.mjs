@@ -16,20 +16,6 @@ function recordDatabaseSyncSkipped(skipped) {
 
 const PROGRAMS = [
   [
-    "naacp-grants",
-    "NAACP Grants",
-    "NAACP",
-    "https://naacp.org/find-resources/grants",
-    ["black_owned"],
-  ],
-  [
-    "black-girl-ventures",
-    "Black Girl Ventures",
-    "Black Girl Ventures",
-    "https://blackgirlventures.org",
-    ["black_owned", "women_owned"],
-  ],
-  [
     "bia-ibip",
     "BIA Indian Business Incubators Program",
     "U.S. Bureau of Indian Affairs",
@@ -60,6 +46,9 @@ const REMOVED_PROGRAM_IDS = [
   "ushcc",
   "lban",
   "coalition-back-black-business",
+  "naacp-grants",
+  "black-girl-ventures",
+  "digitalundivided-programs",
   "first-nations",
   "native-cdfi-network",
   "national-ace",

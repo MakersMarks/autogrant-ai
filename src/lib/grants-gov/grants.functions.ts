@@ -890,8 +890,17 @@ export const searchSamOpportunities = createServerFn({ method: "POST" })
     url.searchParams.set("api_key", apiKey);
     url.searchParams.set("limit", String(data.limit));
     if (data.keyword) {
-      url.searchParams.set("title", data.keyword);
+      url.searchParams.set("keyword", data.keyword);
     }
+    // The live API rejects a search with no date range, although its reference
+    // page marks postedFrom and postedTo optional. Ninety days is the window a
+    // small business can still act on.
+    const postedTo = new Date();
+    const postedFrom = new Date(postedTo.getTime() - 90 * 24 * 60 * 60 * 1000);
+    const samDate = (date: Date) =>
+      `${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}/${date.getFullYear()}`;
+    url.searchParams.set("postedFrom", samDate(postedFrom));
+    url.searchParams.set("postedTo", samDate(postedTo));
 
     const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
     if (res.status === 401 || res.status === 403) {
