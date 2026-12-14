@@ -328,6 +328,12 @@ const OWNER_LABELS: Record<string, string> = {
   veteran: "Veteran-owned businesses only",
   minority_owned: "Minority-owned businesses only",
   minority: "Minority-owned businesses only",
+  african_diaspora: "Black-owned businesses only",
+  black_owned: "Black-owned businesses only",
+  lgbtq: "LGBTQ+-owned businesses only",
+  lgbtq_owned: "LGBTQ+-owned businesses only",
+  rural: "Rural businesses only",
+  rural_business: "Rural businesses only",
   student: "Students only",
   youth: "Young founders only",
 };
@@ -344,7 +350,7 @@ export function restrictionLine(row: PreviewProgram): string | null {
   return labels.length ? `${labels.join("; ")}.` : null;
 }
 
-export type OwnerType = "any" | "woman" | "veteran" | "minority";
+export type OwnerType = "any" | "woman" | "veteran" | "minority" | "black" | "lgbtq" | "rural";
 
 /** One owner type from the picker, or every set-aside the founder fits. */
 export type OwnerFilter = OwnerType | readonly OwnerType[];
@@ -358,10 +364,22 @@ export function ownerFits(row: PreviewProgram, owner: OwnerFilter): boolean {
   // A restricted prize is not a match for someone who has not said they fit it.
   if (!owners.length) return false;
   // A founder can fit more than one set-aside; one program is enough to match.
-  return owners.some((value) =>
-    new RegExp(value === "woman" ? "women-owned" : `${value}-owned`, "iu").test(restriction),
-  );
+  return owners.some((value) => OWNER_TESTS[value].test(restriction));
 }
+
+/**
+ * How each owner type is named in a program's set-aside line. A Black founder
+ * is tagged black_owned, while a program may say african_diaspora, so the two
+ * spellings meet here instead of leaving the program unmatched.
+ */
+const OWNER_TESTS: Record<Exclude<OwnerType, "any">, RegExp> = {
+  woman: /women-owned/iu,
+  veteran: /veteran-owned/iu,
+  minority: /minority-owned/iu,
+  black: /black-owned/iu,
+  lgbtq: /lgbtq/iu,
+  rural: /rural/iu,
+};
 
 /** Turn a directory scope object into a region. A missing scope is not national. */
 export function regionFromScope(

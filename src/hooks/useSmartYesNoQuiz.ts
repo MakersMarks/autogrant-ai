@@ -503,11 +503,17 @@ const MINORITY_TAGS = [
   "mena_owned",
 ];
 
-function ownersFromTags(tags: readonly string[]): OwnerType[] {
+export function ownersFromTags(tags: readonly string[]): OwnerType[] {
   const owners: OwnerType[] = [];
   if (tags.includes("women_owned")) owners.push("woman");
   if (tags.includes("veteran_owned")) owners.push("veteran");
   if (tags.some((tag) => MINORITY_TAGS.includes(tag))) owners.push("minority");
+  // A program may name the set-aside with the row's tag, not the quiz tag:
+  // african_diaspora for a Black founder, lgbtq for an LGBTQ+ one, and rural
+  // for a rural business. Without these the row was open to everyone.
+  if (tags.includes("black_owned")) owners.push("black");
+  if (tags.includes("lgbtq_owned")) owners.push("lgbtq");
+  if (tags.includes("rural_business")) owners.push("rural");
   return owners.length ? owners : ["any"];
 }
 

@@ -30,55 +30,12 @@ const PROGRAMS = [
     ["black_owned", "women_owned"],
   ],
   [
-    "coalition-back-black-business",
-    "Coalition to Back Black Businesses",
-    "CBBB",
-    "https://www.coalitiontobackblackbusinesses.com",
-    ["black_owned"],
-  ],
-  [
-    "first-nations",
-    "First Nations Development Institute Grants",
-    "First Nations Development Institute",
-    "https://www.firstnations.org",
-    ["indigenous_owned"],
-  ],
-  [
-    "native-cdfi-network",
-    "Native CDFI Network Programs",
-    "Native CDFI Network",
-    "https://nativecdfi.net",
-    ["indigenous_owned"],
-  ],
-  [
     "bia-ibip",
     "BIA Indian Business Incubators Program",
     "U.S. Bureau of Indian Affairs",
     "https://www.bia.gov",
     ["indigenous_owned"],
   ],
-  [
-    "national-ace",
-    "National ACE Programs",
-    "National ACE",
-    "https://www.nationalace.org",
-    ["asian_owned"],
-  ],
-  [
-    "gold-house-ventures",
-    "Gold House Ventures",
-    "Gold House",
-    "https://goldhouse.org",
-    ["asian_owned"],
-  ],
-  [
-    "nglcc",
-    "National LGBT Chamber of Commerce Programs",
-    "NGLCC",
-    "https://nglcc.org",
-    ["lgbtq_owned"],
-  ],
-  ["startout", "StartOut Programs", "StartOut", "https://startout.org", ["lgbtq_owned"]],
   [
     "wes-mariam-assefa",
     "Mariam Assefa Fund",
@@ -87,40 +44,11 @@ const PROGRAMS = [
     ["immigrant_owned"],
   ],
   [
-    "upwardly-global",
-    "Upwardly Global Entrepreneurship Resources",
-    "Upwardly Global",
-    "https://www.upwardlyglobal.org",
-    ["immigrant_owned"],
-  ],
-  [
-    "mbda",
-    "MBDA Grants",
-    "Minority Business Development Agency",
-    "https://www.mbda.gov/financial-resources/grants",
-    ["minority_owned"],
-  ],
-  [
-    "hello-alice",
-    "Hello Alice Grants",
-    "Hello Alice",
-    "https://www.helloalice.com",
-    ["black_owned", "hispanic_owned", "women_owned", "veteran_owned"],
-  ],
-  ["ifundwomen", "iFundWomen Grants", "iFundWomen", "https://ifundwomen.com", ["women_owned"]],
-  [
     "usda-rdbg",
     "USDA Rural Business Development Grants",
     "USDA Rural Development",
     "https://www.rd.usda.gov/programs-services/business-programs/rural-business-development-grants",
     ["rural_business"],
-  ],
-  [
-    "grants-gov-small-business",
-    "Grants.gov Small Business Listings",
-    "U.S. Federal Agencies",
-    "https://www.grants.gov",
-    ["women_owned", "minority_owned", "veteran_owned", "rural_business"],
   ],
 ];
 
@@ -128,7 +56,22 @@ const PROGRAMS = [
  * Rows that are an organization page, not a grant. They paid no money and sent
  * a founder to a directory, so they are removed from the table on the next run.
  */
-const REMOVED_PROGRAM_IDS = ["ushcc", "lban"];
+const REMOVED_PROGRAM_IDS = [
+  "ushcc",
+  "lban",
+  "coalition-back-black-business",
+  "first-nations",
+  "native-cdfi-network",
+  "national-ace",
+  "gold-house-ventures",
+  "nglcc",
+  "startout",
+  "upwardly-global",
+  "mbda",
+  "hello-alice",
+  "ifundwomen",
+  "grants-gov-small-business",
+];
 
 const grants = PROGRAMS.map(([id, title, funder, portalUrl, demographicTags]) => ({
   id,
