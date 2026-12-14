@@ -3,6 +3,42 @@
   "note": "One checked directory. Every row has a source link and the date it was read. Grants and prizes only.",
   "programs": [
     {
+      "id": "skip-10k-growth-grant",
+      "closeDate": "2026-12-17",
+      "grantTier": "Corporate",
+      "directoryOnly": false,
+      "poolTier": "corporate_diversity",
+      "title": "Skip's $10k Growth Grants",
+      "funderName": "Skip",
+      "funderType": "corporate",
+      "awardFloor": 10000,
+      "awardCeiling": 10000,
+      "deadline": "Apply by December 17, 2026 at 11:59 p.m. ET; the page header lists December 18, 2026 at 4 a.m.",
+      "status": "open",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": ["for_profit", "individual"],
+      "demographicSetAsides": [],
+      "requiresStrictDemographic": false,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://helloskip.com/funding-details/10k-grants-fall-2026",
+      "isFreeToApply": true,
+      "summaryText": "One $10,000 cash grant this round for a U.S. entrepreneur or small business owner aged 18 or older. Skip says it has given grants to more than 2,000 entrepreneurs. The application asks a few questions and closes December 17, 2026 at 11:59 p.m. ET.",
+      "prerequisites": [
+        "U.S. entrepreneur or small business owner, age 18 or older",
+        "Complete the short application questions on Skip's site"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://helloskip.com/funding-details/10k-grants-fall-2026",
+      "checkedOn": "2026-12-14",
+      "eligibilityLine": "U.S. entrepreneurs and small business owners, age 18 and older.",
+      "audienceNote": "Open to all founders. One grant this round."
+    },
+    {
       "id": "dream-forward-fund",
       "openDate": "2026-11-16",
       "closeDate": "2026-12-15",
