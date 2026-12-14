@@ -154,6 +154,34 @@ describe("grant eligibility and competition scoring", () => {
     expect(womanOwnedBusiness.eligible).toBe(true);
   });
 
+  it("does not match a Black women's program to a Black man", () => {
+    const result = scoreGrantOpportunity({
+      opportunity: {
+        ...opportunity,
+        demographicSetAsides: ["african_diaspora", "women_owned"],
+        requiresStrictDemographic: true,
+        requiresAllDemographics: true,
+      },
+      profile: { ...profile, demographics: ["black_owned"] },
+      evidence: [],
+    });
+
+    expect(result.eligible).toBe(false);
+    expect(result.hardDisqualifiers.join(" ")).toContain("Restricted to founders matching:");
+
+    const blackWoman = scoreGrantOpportunity({
+      opportunity: {
+        ...opportunity,
+        demographicSetAsides: ["african_diaspora", "women_owned"],
+        requiresStrictDemographic: true,
+        requiresAllDemographics: true,
+      },
+      profile: { ...profile, demographics: ["black_owned", "women_owned"] },
+      evidence: [],
+    });
+    expect(blackWoman.eligible).toBe(true);
+  });
+
   it("matches an explicit minority-owned requirement to a saved Black-owned profile tag", () => {
     const result = scoreGrantOpportunity({
       opportunity: {
