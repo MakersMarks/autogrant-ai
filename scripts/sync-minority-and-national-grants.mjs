@@ -37,14 +37,6 @@ const PROGRAMS = [
     ["black_owned"],
   ],
   [
-    "ushcc",
-    "U.S. Hispanic Chamber of Commerce Grants",
-    "US Hispanic Chamber of Commerce",
-    "https://www.ushcc.com",
-    ["hispanic_owned"],
-  ],
-  ["lban", "Latino Business Action Network", "LBAN", "https://lbaf.org", ["hispanic_owned"]],
-  [
     "first-nations",
     "First Nations Development Institute Grants",
     "First Nations Development Institute",
@@ -132,6 +124,12 @@ const PROGRAMS = [
   ],
 ];
 
+/**
+ * Rows that are an organization page, not a grant. They paid no money and sent
+ * a founder to a directory, so they are removed from the table on the next run.
+ */
+const REMOVED_PROGRAM_IDS = ["ushcc", "lban"];
+
 const grants = PROGRAMS.map(([id, title, funder, portalUrl, demographicTags]) => ({
   id,
   title,
@@ -188,9 +186,9 @@ if (error) throw new Error(`Supabase upsert failed: ${error.message}`);
 const { error: cleanupError } = await supabase
   .from("site_grants")
   .delete()
-  .in("id", Array.from(REPAYABLE_PROGRAM_IDS));
+  .in("id", [...REPAYABLE_PROGRAM_IDS, ...REMOVED_PROGRAM_IDS]);
 if (cleanupError) {
-  throw new Error(`Supabase repayable cleanup failed: ${cleanupError.message}`);
+  throw new Error(`Supabase cleanup failed: ${cleanupError.message}`);
 }
 
 recordDatabaseSyncSkipped(false);
