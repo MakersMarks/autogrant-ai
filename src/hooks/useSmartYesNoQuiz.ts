@@ -386,8 +386,10 @@ function clearSitting() {
   }
 }
 
-/** A guest sitting never asks more than this many questions in all. */
+/** A signed-in sitting asks no more than this many questions in all. */
 export const MAX_SITTING_QUESTIONS = 15;
+/** A visitor with no account sees matches after this many questions. */
+export const MAX_GUEST_QUESTIONS = 10;
 /** A sitting ends with at most this many deeper questions. */
 export const MAX_FOLLOW_UPS = 3;
 /** How many deeper questions one matched path may add. */
@@ -412,6 +414,8 @@ export function buildQuestionSequence(
   answers: Readonly<Record<string, Answer>>,
   /** Questions the picked trade already answers "no" for. */
   skippedTags: ReadonlySet<string> = new Set<string>(),
+  /** How many more questions this sitting may ask. A guest stops at 10. */
+  maxQuestions: number = MAX_SITTING_QUESTIONS,
 ): YesNoQuestion[] {
   // A saved profile can hold a label such as "woman-owned" instead of the tag,
   // so the standard tag is read alongside it. Without this, a saved answer
@@ -436,9 +440,9 @@ export function buildQuestionSequence(
     usedPerPath.set(parent, used + 1);
     deeper.push(followUp);
   }
-  // The setup steps are not questions. The questions stop at the limit, so a
-  // visitor is never asked more than 15 of them before an account exists.
-  return [...shared, ...deeper].slice(0, MAX_SITTING_QUESTIONS);
+  // The setup steps are not questions. `maxQuestions` is how many more this
+  // sitting may ask, so the list stops there.
+  return [...shared, ...deeper].slice(0, Math.max(0, maxQuestions));
 }
 
 /**
@@ -855,10 +859,20 @@ export function useSmartYesNoQuiz() {
   );
   const skippedQuestions = useMemo(() => skippedIndustryQuestions(business), [business]);
 
-  const questions = useMemo(
-    () => buildQuestionSequence(new Set(tags), new Set(documentKeys), answers, skippedQuestions),
-    [answers, documentKeys, tags, skippedQuestions],
-  );
+  // A guest has an account still to make, so the quiz stops after 10 questions
+  // and shows the real matches. A signed-in founder can answer up to 15. The
+  // budget counts the answers already given, so a deeper question that comes
+  // free when an earlier one is answered cannot extend the sitting.
+  const questions = useMemo(() => {
+    const budget = (guest ? MAX_GUEST_QUESTIONS : MAX_SITTING_QUESTIONS) - Object.keys(answers).length;
+    return buildQuestionSequence(
+      new Set(tags),
+      new Set(documentKeys),
+      answers,
+      skippedQuestions,
+      Math.max(0, budget),
+    );
+  }, [answers, documentKeys, guest, tags, skippedQuestions]);
 
   // The sitting survives a reload or a return to the tab, so no question is
   // asked twice.

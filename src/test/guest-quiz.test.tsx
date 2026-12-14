@@ -100,6 +100,33 @@ describe("Smart Match quiz for a signed-out visitor", () => {
     });
   });
 
+  it("shows the matches after ten questions, not thirty", async () => {
+    render(<SmartMatchQuiz />);
+    await walkSetup();
+
+    for (let step = 0; step < 12; step += 1) {
+      if (screen.queryByRole("heading", { name: "Your matches" })) break;
+      if (screen.queryByRole("button", { name: "Yes" })) {
+        fireEvent.click(screen.getByRole("button", { name: "Prefer not to say" }));
+        continue;
+      }
+      const fixed = /^(Back|Continue|Finish & View My Matches Now|Prefer not to say|Skip these questions|Change my state or business type)$/u;
+      const option = screen
+        .getAllByRole("button")
+        .find((button) => !fixed.test(button.textContent?.trim() ?? ""));
+      expect(option).toBeTruthy();
+      if (!option) return;
+      fireEvent.click(option);
+      const next = screen.queryByRole("button", { name: "Continue" });
+      if (next && !(next as HTMLButtonElement).disabled) fireEvent.click(next);
+    }
+
+    expect(await screen.findByRole("heading", { name: "Your matches" })).toBeTruthy();
+    expect(screen.getByText(/checked programs fit your answers/)).toBeTruthy();
+    // The whole sitting is two setup steps and ten questions.
+    expect(screen.getAllByText("Step 12 of 12").length).toBeGreaterThan(0);
+  });
+
   it("answers, counts real checked programs and links to the directory with the picks", async () => {
     render(<SmartMatchQuiz />);
     await walkSetup();

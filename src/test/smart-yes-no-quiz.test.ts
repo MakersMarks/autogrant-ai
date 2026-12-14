@@ -6,6 +6,7 @@ import {
 } from "@/data/yesNoQuestionBank";
 import {
   MAX_FOLLOW_UPS,
+  MAX_GUEST_QUESTIONS,
   MAX_SITTING_QUESTIONS,
   applyChoiceAnswer,
   buildQuestionSequence,
@@ -93,6 +94,20 @@ describe("Smart Match question bank", () => {
       (question) => question.parentTag,
     );
     expect(deeper).toHaveLength(MAX_FOLLOW_UPS);
+  });
+
+  it("stops a visitor with no account at ten questions", () => {
+    const sequence = buildQuestionSequence(
+      new Set(),
+      new Set(),
+      {},
+      new Set(),
+      MAX_GUEST_QUESTIONS,
+    );
+    expect(MAX_GUEST_QUESTIONS).toBe(10);
+    expect(sequence).toHaveLength(10);
+    // No deeper question: the shared ten fill the sitting.
+    expect(sequence.every((question) => !question.parentTag)).toBe(true);
   });
 
   it("asks no more than 15 questions in one guest sitting", () => {
