@@ -96,11 +96,12 @@ import { normalizeLegalEntityType } from "../lib/legal-entity";
 import { ProposalStudio, type ProposalStudioView } from "@/components/autogrant/ProposalStudio";
 import { DeadlineStrip } from "@/components/autogrant/DeadlineStrip";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
-import { grantFromPool } from "@/lib/grants/draft-grant";
+import { grantFromPool, grantFromSaved } from "@/lib/grants/draft-grant";
 import { directoryPrograms } from "@/lib/grants/directory";
 import { programOpenings } from "@/lib/grants/openings";
-import { needToKnow } from "@/lib/grants/notices";
+import { needToKnow, type NeedNotice } from "@/lib/grants/notices";
 import { NotificationBell } from "@/components/autogrant/NotificationBell";
+import { GrantNoticeDialog, type NoticeTarget } from "@/components/autogrant/GrantNoticeDialog";
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import { trackEvent } from "@/lib/analytics/tracker";
 import { ownerAccess } from "@/lib/analytics/analytics.functions";
@@ -369,6 +370,8 @@ function IndexComponent() {
   const [studioInitialView, setStudioInitialView] = useState<ProposalStudioView | undefined>();
   // The feed's first-ranked directory match, so the studio's empty state can start it.
   const [topMatch, setTopMatch] = useState<UnifiedGrant | null>(null);
+  // The grant or application a header notification points at.
+  const [noticeTarget, setNoticeTarget] = useState<NoticeTarget | null>(null);
   // One restore per account: the saved grant loads once and does not fight a
   // later choice made during this visit.
   const restoredGrantFor = useRef<string | null>(null);
@@ -486,6 +489,54 @@ function IndexComponent() {
   );
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [cockpitView, setCockpitView] = useState<WorkspaceView>(DEFAULT_WORKSPACE_VIEW);
+  /** Open the grant or application behind a notification line. */
+  const openNotice = (notice: NeedNotice) => {
+    if (notice.kind === "application") {
+      setNoticeTarget({ kind: "application", notice });
+      return;
+    }
+    const saved = notice.grantId
+      ? deadlineOverview.saved.find((row) => row.id === notice.grantId)
+      : undefined;
+    if (saved) {
+      setNoticeTarget({
+        kind: "grant",
+        notice,
+        grant: grantFromSaved(saved, intake?.sector_code ?? "BC"),
+      });
+      return;
+    }
+    const program = notice.grantId
+      ? directoryPrograms.find((row) => row.id === notice.grantId)
+      : undefined;
+    if (program) {
+      setNoticeTarget({
+        kind: "grant",
+        notice,
+        grant: grantFromPool(program, intake?.sector_code ?? "BC"),
+      });
+      return;
+    }
+    const isOpening = notice.kind === "opening";
+    setNoticeTarget({
+      kind: "grant",
+      notice,
+      grant: {
+        id: notice.grantId ?? notice.id,
+        title: notice.title,
+        funder: "",
+        amount: "Not listed",
+        fit: "",
+        tier: "[Opportunity]",
+        categoryCode: intake?.sector_code ?? "BC",
+        eligibilityReason:
+          "Confirm current eligibility and open funding cycle on the official funder site.",
+        deadline: isOpening ? `Opens ${notice.date ?? "soon"}` : (notice.date ?? "Check current cycle"),
+        ...(!isOpening && notice.date ? { closeDate: notice.date } : {}),
+        ...(notice.url ? { officialUrl: notice.url } : {}),
+      },
+    });
+  };
   // The owner link is decided on the server from the verified session, so the
   // address is never listed in the browser bundle and no other account sees it.
   const [ownerOnly, setOwnerOnly] = useState(false);
@@ -1447,6 +1498,9 @@ function IndexComponent() {
     hasSubmitted,
     hasOutcome,
   });
+  // Name the grant the later steps build, so the path explains itself when the
+  // Matched Grants list has nothing else to show.
+  const activeGrantTitle = selectedGrant?.title ?? latestProposal?.grantTitle;
   // Keep the intake form's initial object stable across unrelated parent
   // renders; otherwise its sync effect can discard unsaved edits.
   const intakeStudioInitial = useMemo(
@@ -1707,7 +1761,11 @@ function IndexComponent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <NotificationBell notices={notices} onOpenTracker={() => setCockpitView("Tracker")} />
+          <NotificationBell
+            notices={notices}
+            onOpenTracker={() => setCockpitView("Tracker")}
+            onOpenNotice={openNotice}
+          />
           <select
             value={entityType}
             onChange={(e) => {
@@ -1805,7 +1863,11 @@ function IndexComponent() {
         />
 
         <div className="min-w-0 space-y-4">
-          <ApplicationPath steps={applicationPath} onOpen={openPathStep} />
+          <ApplicationPath
+            steps={applicationPath}
+            onOpen={openPathStep}
+            {...(activeGrantTitle ? { activeGrantTitle } : {})}
+          />
           {statusMessage && (
             <p
               role={/error|could not|failed/i.test(statusMessage) ? "alert" : "status"}
@@ -2350,11 +2412,19 @@ function IndexComponent() {
             {!selectedGrant && (
               <EmptyState
                 icon={Compass}
-                title="Choose a qualifying grant first"
-                description="Starting a proposal opens its editor with the documents, budget and audit for that grant. Track what you started under the Tracker."
+                title={
+                  latestProposal ? "Continue your saved application" : "Choose a qualifying grant first"
+                }
+                description={
+                  latestProposal
+                    ? `You started ${latestProposal.grantTitle}. Open it in the Tracker to finish the draft, or choose another grant to start a new proposal.`
+                    : "Starting a proposal opens its editor with the documents, budget and audit for that grant. Track what you started under the Tracker."
+                }
                 action={
                   <>
-                    {topMatch && intakeComplete ? (
+                    {latestProposal ? (
+                      <Button onClick={() => setCockpitView("Tracker")}>Open my application</Button>
+                    ) : topMatch && intakeComplete ? (
                       <Button
                         onClick={() =>
                           void handleDraftProposal(grantFromPool(topMatch, selectedSector))
@@ -2372,7 +2442,7 @@ function IndexComponent() {
                         onClick={() => setCockpitView("Grants")}
                         className="text-xs font-semibold text-teal-700 underline-offset-2 hover:underline"
                       >
-                        See all matches
+                        {latestProposal ? "Choose another grant" : "See all matches"}
                       </button>
                     )}
                   </>
@@ -3022,6 +3092,24 @@ function IndexComponent() {
           }
         />
       )}
+      {noticeTarget ? (
+        <GrantNoticeDialog
+          target={noticeTarget}
+          onClose={() => setNoticeTarget(null)}
+          onStartProposal={(grant) => {
+            setNoticeTarget(null);
+            void handleDraftProposal(grant);
+          }}
+          onOpenGrants={() => {
+            setNoticeTarget(null);
+            setCockpitView("Grants");
+          }}
+          onOpenTracker={() => {
+            setNoticeTarget(null);
+            setCockpitView("Tracker");
+          }}
+        />
+      ) : null}
       <CopilotDrawer
         isAuthenticated={!!userSession}
         onSignIn={() => setShowAuth(true)}

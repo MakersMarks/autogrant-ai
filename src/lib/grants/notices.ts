@@ -21,6 +21,10 @@ export type NeedNotice = {
   date?: string;
   /** Days from today; negative means the date has passed; null means no date. */
   days: number | null;
+  /** The saved row or directory program to open when the founder clicks this line. */
+  grantId?: string;
+  /** The funder's own page, when the saved row or opening states one. */
+  url?: string;
 };
 
 /** Statuses that still need work from the founder. */
@@ -51,6 +55,7 @@ export function needToKnow(input: {
         title: proposal.grantTitle,
         detail: "No close date set. Add one in the tracker so this date can remind you.",
         days: null,
+        ...(proposal.grantId ? { grantId: proposal.grantId } : {}),
       });
       continue;
     }
@@ -61,6 +66,7 @@ export function needToKnow(input: {
       detail: `Close date ${item.date}`,
       date: item.date,
       days: daysUntil(item.date, now),
+      ...(proposal.grantId ? { grantId: proposal.grantId } : {}),
     });
   }
 
@@ -77,6 +83,8 @@ export function needToKnow(input: {
       detail: `Saved grant closes ${grant.deadline}`,
       date: grant.deadline,
       days,
+      grantId: grant.id,
+      ...(grant.url ? { url: grant.url } : {}),
     });
   }
 
@@ -84,6 +92,7 @@ export function needToKnow(input: {
     if (item.kind !== "opens") continue;
     const days = daysUntil(item.date, now);
     if (days === null || days < 0 || days > OPENING_WINDOW_DAYS) continue;
+    const grantId = item.id.replace(/^(?:opening|opportunity):/u, "");
     notices.push({
       id: `notice:${item.id}`,
       kind: "opening",
@@ -93,6 +102,8 @@ export function needToKnow(input: {
         .join(" · "),
       date: item.date,
       days,
+      ...(grantId !== item.id ? { grantId } : {}),
+      ...(item.url ? { url: item.url } : {}),
     });
   }
 

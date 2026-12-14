@@ -189,6 +189,16 @@ describe("question bank", () => {
 });
 
 describe("question paths", () => {
+  it("keeps the cost-share questions on the established path only", () => {
+    const ids = (values: QuizAnswers) => visibleQuestions(values).map((question) => question.id);
+
+    expect(ids({ b_stage: "pre_launch" })).not.toContain("c_cost_share");
+    expect(ids({ b_stage: "startup" })).not.toContain("c_cost_share");
+    expect(ids({ b_stage: "established" })).toContain("c_cost_share");
+    expect(ids({ b_stage: "established", c_cost_share: true })).toContain("c_match_funds");
+    expect(ids({ b_stage: "established", c_cost_share: false })).not.toContain("c_match_funds");
+  });
+
   it("never asks more than the sitting limit for any persona", () => {
     for (const persona of [blackImmigrantFounder, ruralVeteran, nonprofit]) {
       expect(buildPath(persona).length).toBeLessThanOrEqual(MAX_QUESTIONS);

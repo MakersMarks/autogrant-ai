@@ -49,6 +49,23 @@ describe("Smart Match question bank", () => {
     );
   });
 
+  it("keeps the matching-funds question for an established business", () => {
+    const prompt = "Can the business provide matching funds if required?";
+    const established = buildQuestionSequence(
+      new Set(["equipment_purchase", "over_three_years"]),
+      new Set(),
+      {},
+    );
+    const newBusiness = buildQuestionSequence(
+      new Set(["equipment_purchase", "under_one_year"]),
+      new Set(),
+      {},
+    );
+
+    expect(established.some((question) => question.question === prompt)).toBe(true);
+    expect(newBusiness.some((question) => question.question === prompt)).toBe(false);
+  });
+
   it("asks for facts, not whether help would be useful", () => {
     for (const question of FOLLOW_UP_QUESTION_BANK) {
       expect(question.question).not.toMatch(/\bwould\b.*\b(help|useful|valuable|fit your plans)\b/iu);

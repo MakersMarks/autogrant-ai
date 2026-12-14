@@ -450,6 +450,7 @@ export function buildQuestionSequence(
     if (deeper.length >= MAX_FOLLOW_UPS) break;
     const parent = followUp.parentTag;
     if (!parent || !known.has(parent) || stops(followUp)) continue;
+    if (followUp.skipForTags?.some((tag) => known.has(tag))) continue;
     const used = usedPerPath.get(parent) ?? 0;
     if (used >= FOLLOW_UPS_PER_PATH) continue;
     usedPerPath.set(parent, used + 1);

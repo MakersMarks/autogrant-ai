@@ -1,5 +1,31 @@
 import type { Grant, UnifiedGrant } from "@/lib/grants";
 import { screenProgramForPool } from "@/lib/grants/draft-fit";
+import type { SavedGrant } from "@/lib/grants/watchlist";
+
+/**
+ * A saved opportunity carries only the facts the feed stored. Keep those facts
+ * and send the founder to the official page for anything the row does not state.
+ * The summary stays a description, so the eligibility line says only what is true:
+ * the listing did not state who may apply.
+ */
+export function grantFromSaved(saved: SavedGrant, sectorCode: string): Grant {
+  const summaryText = saved.summaryText?.trim();
+  return {
+    id: saved.id,
+    title: saved.title,
+    funder: saved.funder,
+    amount: saved.amount || "Not listed",
+    fit: "",
+    tier: "[Saved]",
+    categoryCode: sectorCode,
+    eligibilityReason:
+      "The saved listing does not state who may apply. Confirm current eligibility and the open funding cycle on the official funder site.",
+    deadline: saved.deadline || "Check current cycle",
+    ...(saved.deadline ? { closeDate: saved.deadline } : {}),
+    ...(summaryText ? { summaryText } : {}),
+    ...(saved.url ? { officialUrl: saved.url } : {}),
+  };
+}
 
 /**
  * Converts a curated/pooled opportunity into the Grant shape the proposal studio

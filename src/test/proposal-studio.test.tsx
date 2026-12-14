@@ -23,6 +23,10 @@ vi.mock("@tanstack/react-start", () => ({
 
 vi.mock("@/lib/ai/ai.functions", () => serverFns);
 
+vi.mock("@/lib/grants-gov/grants.functions", () => ({
+  summarizeGrantListing: vi.fn(),
+}));
+
 vi.mock("@/lib/grants/funder-history.functions", () => ({
   lookupFunderHistory: serverFns.lookupFunderHistory,
 }));
@@ -174,6 +178,23 @@ describe("Proposal studio document selection", () => {
 
     expect(await screen.findByText("Executive summary comes last")).toBeInTheDocument();
     await waitFor(() => expect(serverFns.loadGrantRequirements).toHaveBeenCalled());
+  });
+
+  it("shows a grant summary and the official page for every grant", async () => {
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    expect(
+      await screen.findByRole("button", { name: "Summarize this grant" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("What the listing says")).toBeInTheDocument();
+    expect(screen.getByText("$25,000")).toBeInTheDocument();
+
+    const links = screen.getAllByRole("link", { name: "Open the funder's official page" });
+    expect(links.length).toBeGreaterThanOrEqual(2);
+    expect(links[0]).toHaveAttribute("href", "https://example.org/program");
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant summary" }));
+    expect(screen.getByRole("button", { name: "Summarize this grant" })).toBeInTheDocument();
   });
 
   it("loads public funder history automatically without applicant links or forms", async () => {

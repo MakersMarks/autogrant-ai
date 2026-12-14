@@ -48,6 +48,41 @@ describe("ApplicationPath", () => {
     expect(onOpen).toHaveBeenCalledWith("profile");
   });
 
+  it("names the grant already chosen on the later steps", () => {
+    const steps = buildApplicationPath({
+      hasProfile: true,
+      hasGrant: true,
+      hasApplication: false,
+      hasSummary: false,
+      hasSubmitted: false,
+      hasOutcome: false,
+    });
+
+    render(
+      <ApplicationPath steps={steps} onOpen={() => {}} activeGrantTitle="Community Grant" />,
+    );
+
+    expect(screen.getByRole("heading", { name: "Next: Build the application" })).toBeInTheDocument();
+    expect(screen.getByText("Grant: Community Grant")).toBeInTheDocument();
+  });
+
+  it("keeps the grant name off the step where the grant is chosen", () => {
+    const steps = buildApplicationPath({
+      hasProfile: true,
+      hasGrant: false,
+      hasApplication: false,
+      hasSummary: false,
+      hasSubmitted: false,
+      hasOutcome: false,
+    });
+
+    render(
+      <ApplicationPath steps={steps} onOpen={() => {}} activeGrantTitle="Community Grant" />,
+    );
+
+    expect(screen.queryByText("Grant: Community Grant")).not.toBeInTheDocument();
+  });
+
   it("offers the tracker when the application is complete", () => {
     const onOpen = vi.fn();
     const steps = buildApplicationPath({

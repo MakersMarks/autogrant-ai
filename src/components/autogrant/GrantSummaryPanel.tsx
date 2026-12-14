@@ -1,0 +1,163 @@
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+
+import { Button } from "@/components/ui/button";
+import type { Grant } from "@/lib/grants";
+import { summarizeGrantListing } from "@/lib/grants-gov/grants.functions";
+
+type SummaryGrant = Grant & {
+  eligibleEntityTypes?: readonly string[];
+};
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-muted/30 px-3 py-2">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        {label}
+      </p>
+      <p className="mt-0.5 break-words text-xs text-foreground">{value || "Not stated"}</p>
+    </div>
+  );
+}
+
+/**
+ * The grant itself, before any writing starts.
+ *
+ * Every grant opens here, including a checked directory row. The saved facts are
+ * shown first, so there is always something to read even when the AI is busy or
+ * unavailable. The model summary is an extra, never the only source.
+ */
+export function GrantSummaryPanel({ grant }: { grant: SummaryGrant }) {
+  const summarize = useServerFn(summarizeGrantListing);
+  const [summary, setSummary] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const officialUrl =
+    [grant.portalUrl, grant.officialUrl, grant.guidelinesUrl].find((url) =>
+      /^https?:\/\//iu.test(url ?? ""),
+    ) ?? "";
+  const eligibility =
+    grant.eligibilityReason ||
+    (grant.eligibleEntityTypes?.length
+      ? grant.eligibleEntityTypes.map((value) => value.replaceAll("_", " ")).join(", ")
+      : "Not stated in the saved listing.");
+  const requirements = grant.prerequisites ?? [];
+  const summaryText = grant.summaryText?.trim() ?? "";
+
+  const run = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await summarize({
+        data: {
+          title: grant.title,
+          funder: grant.funder,
+          summaryText,
+          eligibility,
+          amount: grant.amount ?? "",
+          deadline: grant.deadline ?? "",
+          requirements,
+          ...(officialUrl ? { officialUrl } : {}),
+        },
+      });
+      setSummary(result.summary);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The summary could not be written.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="space-y-3 rounded-xl border border-border bg-background p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h4 className="break-words text-sm font-bold">Grant summary</h4>
+          <p className="mt-1 text-xs text-muted-foreground">
+            What the saved listing says. Confirm every amount and date on the funder&apos;s page.
+          </p>
+        </div>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void run()}>
+          {busy ? "Summarizing…" : "Summarize this grant"}
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <Fact label="Award" value={grant.amount ?? ""} />
+        <Fact label="Deadline" value={grant.deadline ?? ""} />
+        <Fact label="Funder" value={grant.funder ?? ""} />
+        <Fact label="Who can apply" value={eligibility} />
+      </div>
+
+      <div>
+        <p className="text-xs font-semibold">What the listing says</p>
+        <p
+          className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground"
+          style={{
+            display: "-webkit-box",
+            WebkitBoxOrient: "vertical",
+            WebkitLineClamp: 4,
+            overflow: "hidden",
+          }}
+        >
+          {summaryText ||
+            "The saved listing has no description. Open the funder's page to read the full notice."}
+        </p>
+        {summaryText.length > 420 && (
+          <details className="mt-1">
+            <summary className="cursor-pointer text-[11px] font-semibold text-primary">
+              Read the full saved listing
+            </summary>
+            <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
+              {summaryText}
+            </p>
+          </details>
+        )}
+      </div>
+
+      {requirements.length > 0 && (
+        <div>
+          <p className="text-xs font-semibold">What the funder requires</p>
+          <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+            {requirements.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {officialUrl ? (
+        <a
+          href={officialUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex text-xs font-semibold text-primary underline underline-offset-2"
+        >
+          Open the funder&apos;s official page
+        </a>
+      ) : (
+        <p className="text-xs text-amber-700">
+          No official page is saved for this grant. Search the funder&apos;s site before you apply.
+        </p>
+      )}
+
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+
+      {summary && (
+        <div className="rounded-lg border border-primary/30 bg-muted/30 p-3">
+          <p className="text-xs font-semibold">Summary</p>
+          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed">{summary}</p>
+          <p className="mt-2 text-[10px] text-muted-foreground">
+            Summary of the saved listing, not a new source. Check the funder&apos;s page before you
+            apply.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

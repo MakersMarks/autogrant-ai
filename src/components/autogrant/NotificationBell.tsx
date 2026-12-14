@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, ChevronRight } from "lucide-react";
 
 import { deadlineCountdown, formatDeadline } from "@/lib/application-plan";
 import type { NeedNotice } from "@/lib/grants/notices";
@@ -25,9 +25,12 @@ function toneClass(notice: NeedNotice): string {
 export function NotificationBell({
   notices,
   onOpenTracker,
+  onOpenNotice,
 }: {
   notices: readonly NeedNotice[];
   onOpenTracker: () => void;
+  /** Opens the grant, or the application in the tracker, behind this line. */
+  onOpenNotice: (notice: NeedNotice) => void;
 }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement | null>(null);
@@ -77,7 +80,7 @@ export function NotificationBell({
         <div
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 top-full z-50 mt-2 w-[20rem] rounded-xl border border-slate-200 bg-white p-3 shadow-lg"
+          className="absolute left-0 top-full z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-3 shadow-lg sm:left-auto sm:right-0"
         >
           <div className="flex items-baseline justify-between gap-2">
             <p className="text-xs font-bold text-slate-900">Needs you now</p>
@@ -94,24 +97,38 @@ export function NotificationBell({
           ) : (
             <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto pr-1">
               {notices.map((notice) => (
-                <li key={notice.id} className="rounded-lg border border-slate-100 bg-slate-50/70 p-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-                    {KIND_LABEL[notice.kind]}
-                  </p>
-                  <p className="mt-0.5 text-xs font-semibold leading-snug text-slate-900">
-                    {notice.title}
-                  </p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
-                    {notice.detail}
-                    {notice.date ? (
-                      <>
-                        {" · "}
-                        <span className={toneClass(notice)}>
-                          {formatDeadline(notice.date)} ({deadlineCountdown(notice.date)})
-                        </span>
-                      </>
-                    ) : null}
-                  </p>
+                <li key={notice.id}>
+                  <button
+                    type="button"
+                    aria-label={`Open ${notice.title}`}
+                    onClick={() => {
+                      setOpen(false);
+                      onOpenNotice(notice);
+                    }}
+                    className="w-full rounded-lg border border-slate-100 bg-slate-50/70 p-2 text-left transition hover:border-teal-300 hover:bg-white"
+                  >
+                    <span className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                      {KIND_LABEL[notice.kind]}
+                    </span>
+                    <span className="mt-0.5 block text-xs font-semibold leading-snug text-slate-900">
+                      {notice.title}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] leading-snug text-slate-600">
+                      {notice.detail}
+                      {notice.date ? (
+                        <>
+                          {" · "}
+                          <span className={toneClass(notice)}>
+                            {formatDeadline(notice.date)} ({deadlineCountdown(notice.date)})
+                          </span>
+                        </>
+                      ) : null}
+                    </span>
+                    <span className="mt-1 flex items-center gap-0.5 text-[10px] font-semibold text-teal-700">
+                      {notice.kind === "application" ? "Open application" : "Open grant"}
+                      <ChevronRight className="h-3 w-3" aria-hidden />
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>

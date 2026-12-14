@@ -35,6 +35,7 @@ describe("needToKnow", () => {
     expect(notices).toHaveLength(1);
     expect(notices[0]!.kind).toBe("application");
     expect(notices[0]!.days).toBe(6);
+    expect(notices[0]!.grantId).toBe("grant-1");
     expect(notices[0]!.detail).toContain("2026-12-20");
   });
 
@@ -84,6 +85,7 @@ describe("needToKnow", () => {
     const notices = needToKnow({ proposals: [], items: [], saved, now: NOW });
 
     expect(notices.map((notice) => notice.id)).toEqual(["notice:saved:saved-1"]);
+    expect(notices[0]!.grantId).toBe("saved-1");
   });
 
   it("names a checked programme that opens within 30 days and sorts by date", () => {
@@ -111,6 +113,7 @@ describe("needToKnow", () => {
     expect(notices[0]!.kind).toBe("opening");
     expect(notices[0]!.detail).toContain("Opens · 2027-01-04");
     expect(notices[0]!.detail).toContain("Example Fund");
+    expect(notices[0]!.grantId).toBe("jan");
   });
 
   it("puts the soonest date first", () => {

@@ -48,6 +48,7 @@ import {
 import { BudgetBuilder } from "./BudgetBuilder";
 import { PortalAnswers } from "./PortalAnswers";
 import { FinalSummaryPanel } from "./FinalSummaryPanel";
+import { GrantSummaryPanel } from "./GrantSummaryPanel";
 import { FunderHistoryPanel } from "./FunderHistoryPanel";
 import { FunderRubricPanel } from "./FunderRubricPanel";
 import { EligibilityScreenPanel } from "./EligibilityScreenPanel";
@@ -168,7 +169,15 @@ function defaultDocumentType(grant: Grant): DocumentType {
 }
 
 export type ProposalStudioView =
-  "history" | "documents" | "budget" | "summary" | "audit" | "requirements" | "winners" | "submit";
+  | "overview"
+  | "history"
+  | "documents"
+  | "budget"
+  | "summary"
+  | "audit"
+  | "requirements"
+  | "winners"
+  | "submit";
 
 export function ProposalStudio({
   grant,
@@ -1306,13 +1315,17 @@ export function ProposalStudio({
     fail: { label: "Fix", className: "text-destructive" },
   };
   const studioStage =
-    view === "history" || view === "requirements"
+    view === "overview" || view === "history" || view === "requirements"
       ? 0
       : view === "documents"
         ? draftGate.open
           ? 2
           : 1
         : 3;
+  const studioOfficialUrl =
+    [grant.portalUrl, grant.officialUrl, grant.guidelinesUrl].find((url) =>
+      /^https?:\/\//iu.test(url ?? ""),
+    ) ?? "";
   const studioSteps = [
     {
       label: "Readiness",
@@ -1332,17 +1345,27 @@ export function ProposalStudio({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-0 backdrop-blur-sm sm:p-4">
       <div className="flex h-[100dvh] w-full max-w-4xl flex-col rounded-none border border-border bg-card shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
         <div className="flex shrink-0 justify-between items-start gap-4 border-b border-border p-4 sm:p-5">
-          <div>
+          <div className="min-w-0">
             <h3 className="text-lg font-display font-bold">Proposal studio</h3>
-            <p className="text-xs text-muted-foreground">
+            <p className="break-words text-xs text-muted-foreground">
               {grant.title} · {grant.funder}
             </p>
+            {studioOfficialUrl && (
+              <a
+                href={studioOfficialUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 inline-block text-[11px] font-semibold text-primary underline underline-offset-2"
+              >
+                Open the funder&apos;s official page
+              </a>
+            )}
             <span
               className={`inline-block mt-2 text-[11px] px-2 py-0.5 rounded-full border ${voiceCalibrated ? "border-success/40 text-success" : "border-primary/40 text-primary"}`}
             >
               {voiceCalibrated
                 ? "Voice: calibrated from your writing sample"
-                : "Voice: mirrored from your intake answers (calibrate in Vault for better match)"}
+                : "Voice: from your intake answers"}
             </span>
           </div>
           <button
@@ -1366,7 +1389,13 @@ export function ProposalStudio({
             ✕
           </button>
         </div>
-        <div className="flex shrink-0 gap-2 overflow-x-auto px-4 pb-1 pt-3 sm:px-5 sm:pt-4">
+        <div className="flex shrink-0 flex-wrap gap-2 px-4 pb-2 pt-3 sm:px-5 sm:pt-4">
+          <button
+            onClick={() => setView("overview")}
+            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "overview" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+          >
+            Grant summary
+          </button>
           <button
             onClick={() => setView("history")}
             className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "history" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
@@ -1427,10 +1456,24 @@ export function ProposalStudio({
         {/* min-h-0 lets this pane shrink inside the max-height modal, so the
             Generate / Continue footer below it stays on screen and clickable. */}
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
-          <p className="text-[11px] text-muted-foreground">
-            Funder History loads automatically. Then read Grant Requirements, draft, build the
-            budget, and write the executive summary last.
-          </p>
+          {view === "overview" && <GrantSummaryPanel grant={grant} />}
+          {view === "documents" && <GrantSummaryPanel grant={grant} />}
+          {view === "documents" && !draftGate.open && (
+            <div
+              role="status"
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            >
+              <span className="font-semibold">Before you draft:</span> {draftGateMessage}
+            </div>
+          )}
+          {view === "documents" && deadlinePassed && (
+            <div
+              role="status"
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            >
+              {deadlineMessage}
+            </div>
+          )}
           {view === "documents" && (
             <details>
               <summary className="cursor-pointer text-xs text-muted-foreground">
@@ -2795,12 +2838,11 @@ export function ProposalStudio({
                 }}
                 rows={3}
                 placeholder={
-                  "e.g. 2 full-time staff; $18,400 equipment quote from Iowa Machinery, valid to March 2027; partner letter from Cedar Rapids Food Bank"
+                  "e.g. 2 full-time staff; $18,400 equipment quote, valid to March 2027; partner letter dated 2/2027"
                 }
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs leading-relaxed"
               />
             </label>
-            {deadlinePassed && <p className="w-full text-xs text-amber-700">{deadlineMessage}</p>}
             {openPlaceholders.length > 0 && (
               <div className="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                 <p className="font-semibold">
@@ -2827,12 +2869,6 @@ export function ProposalStudio({
                 </p>
               </div>
             )}
-            {!draftGate.open && (
-              <p className="w-full text-xs text-amber-700">
-                Before you draft, answer “{draftGate.question?.label ?? "the legal status question"}
-                ” in Stark's questions above. A Not sure does not unlock the draft.
-              </p>
-            )}
             <button
               disabled={busy || !draftGate.open || deadlinePassed}
               onClick={() => {
@@ -2846,48 +2882,56 @@ export function ProposalStudio({
                 }
                 run();
               }}
-              className="flex-1 py-2.5 bg-primary text-primary-foreground font-bold rounded-lg text-sm disabled:opacity-40"
+              title={documentSpecs[type].label}
+              className="w-full py-2.5 bg-primary text-primary-foreground font-bold rounded-lg text-sm disabled:opacity-40 sm:w-auto sm:flex-1"
             >
               {progress?.type === type && !current
                 ? `Continue — section ${Math.min(progress.done + 1, progress.total)} of ${progress.total}`
-                : `${current ? "Regenerate" : "Generate"} ${documentSpecs[type].label}`}
+                : `${current ? "Regenerate" : "Generate"} ${documentSpecs[type].label.split(" (")[0]}`}
             </button>
             <button
               disabled={busy}
               onClick={insertStandardTemplates}
               title="Fill every required section with prompts you answer yourself, so the package can be exported without the AI."
-              className="px-4 py-2.5 border border-border rounded-lg text-sm font-semibold disabled:opacity-40"
+              className="w-full px-4 py-2.5 border border-border rounded-lg text-sm font-semibold disabled:opacity-40 sm:w-auto"
             >
               Insert standard templates
             </button>
-            <button
-              disabled={!current || busy}
-              onClick={saveEdits}
-              className="px-4 py-2.5 border border-primary/50 text-primary rounded-lg text-sm font-semibold disabled:opacity-40"
-            >
-              {dirty ? "Save Edits" : "Save"}
-            </button>
-            <button
-              disabled={!current || busy}
-              onClick={copy}
-              className="px-4 py-2.5 border border-border rounded-lg text-sm font-semibold disabled:opacity-40"
-            >
-              Copy Clean Text
-            </button>
-            <button
-              disabled={!current || busy}
-              onClick={download}
-              className="px-4 py-2.5 border border-border rounded-lg text-sm font-semibold disabled:opacity-40"
-            >
-              Download
-            </button>
-            <button
-              disabled={!current || busy}
-              onClick={downloadPdf}
-              className="px-4 py-2.5 border border-border rounded-lg text-sm font-semibold disabled:opacity-40"
-            >
-              Download PDF
-            </button>
+            <details className="w-full">
+              <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
+                Save, copy or download
+              </summary>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  disabled={!current || busy}
+                  onClick={saveEdits}
+                  className="px-4 py-2 border border-primary/50 text-primary rounded-lg text-xs font-semibold disabled:opacity-40"
+                >
+                  {dirty ? "Save Edits" : "Save"}
+                </button>
+                <button
+                  disabled={!current || busy}
+                  onClick={copy}
+                  className="px-4 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40"
+                >
+                  Copy Clean Text
+                </button>
+                <button
+                  disabled={!current || busy}
+                  onClick={download}
+                  className="px-4 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40"
+                >
+                  Download
+                </button>
+                <button
+                  disabled={!current || busy}
+                  onClick={downloadPdf}
+                  className="px-4 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40"
+                >
+                  Download PDF
+                </button>
+              </div>
+            </details>
             <label className="w-full flex items-center gap-2 text-xs text-muted-foreground">
               <input
                 type="checkbox"

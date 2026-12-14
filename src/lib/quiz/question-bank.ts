@@ -600,7 +600,8 @@ const drafts: Draft[] = [
     ),
   ),
   boolean("c_cost_share", "capital", "Can the business contribute a cost share or match?", {
-    help: "Some programs require you to cover part of the project yourself.",
+    ...branch(["b_stage"], (answers) => answers["b_stage"] === "established"),
+    help: "Established businesses often plan for this in their business plan. Some programs require you to cover part of the project yourself.",
   }),
   number(
     "c_match_funds",

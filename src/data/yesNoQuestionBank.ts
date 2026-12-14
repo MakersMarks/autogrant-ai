@@ -35,6 +35,8 @@ export type YesNoQuestion = {
   options?: YesNoOption[];
   /** Present on a multi-choice question: how many answers are accepted. */
   maxSelections?: number;
+  /** Tags that make this question irrelevant to the business, so it is skipped. */
+  skipForTags?: readonly string[];
 };
 
 const STARTER: Omit<YesNoQuestion, "id">[] = [
@@ -185,8 +187,8 @@ const FOLLOW_UPS: Record<string, readonly string[]> = {
   ],
   equipment_purchase: [
     "Do you have vendor quotes or estimates for the equipment?",
-    "Will the purchase increase production capacity?",
     "Can the business provide matching funds if required?",
+    "Will the purchase increase production capacity?",
   ],
   research_development: [
     "Do you have a working prototype or proof of concept?",
@@ -254,6 +256,11 @@ const FOLLOW_UPS: Record<string, readonly string[]> = {
   ],
 };
 
+/** A question that belongs to an established business plan only. */
+const FOLLOW_UP_SKIP_FOR_TAGS: Record<string, readonly string[]> = {
+  "Can the business provide matching funds if required?": ["under_one_year"],
+};
+
 const FOLLOW_UP_CATEGORY: Record<string, string> = {
   pre_launch: "Your business",
   early_stage: "Your business",
@@ -314,15 +321,19 @@ const FOLLOW_UP_DOCUMENTS: Record<string, readonly string[]> = {
 
 export const FOLLOW_UP_QUESTION_BANK: readonly YesNoQuestion[] = Object.entries(FOLLOW_UPS).flatMap(
   ([tag, prompts]) =>
-    prompts.map((prompt, followUpIndex) => ({
-      id: `${tag}-followup-${followUpIndex + 1}`,
-      tag: `${tag}_detail_${followUpIndex + 1}`,
-      category: FOLLOW_UP_CATEGORY[tag] ?? "Program fit",
-      question: prompt,
-      helper: `Helps prioritize ${(FOLLOW_UP_CATEGORY[tag] ?? "program").toLowerCase()} opportunities.`,
-      parentTag: tag,
-      ...(FOLLOW_UP_DOCUMENTS[prompt] ? { satisfiedByDocument: FOLLOW_UP_DOCUMENTS[prompt] } : {}),
-    })),
+    prompts.map((prompt, followUpIndex) => {
+      const skipForTags = FOLLOW_UP_SKIP_FOR_TAGS[prompt];
+      return {
+        id: `${tag}-followup-${followUpIndex + 1}`,
+        tag: `${tag}_detail_${followUpIndex + 1}`,
+        category: FOLLOW_UP_CATEGORY[tag] ?? "Program fit",
+        question: prompt,
+        helper: `Helps prioritize ${(FOLLOW_UP_CATEGORY[tag] ?? "program").toLowerCase()} opportunities.`,
+        parentTag: tag,
+        ...(FOLLOW_UP_DOCUMENTS[prompt] ? { satisfiedByDocument: FOLLOW_UP_DOCUMENTS[prompt] } : {}),
+        ...(skipForTags ? { skipForTags } : {}),
+      };
+    }),
 );
 
 export const YES_NO_QUESTION_BANK: readonly YesNoQuestion[] = [
