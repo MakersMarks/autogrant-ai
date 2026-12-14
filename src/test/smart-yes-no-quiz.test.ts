@@ -40,11 +40,19 @@ describe("Smart Match question bank", () => {
     expect(traits?.options?.some((option) => option.tags?.includes("veteran_owned"))).toBe(true);
   });
 
-  it("keeps three deeper questions per path and unique ids", () => {
-    expect(FOLLOW_UP_QUESTION_BANK).toHaveLength(60);
+  it("keeps a factual deeper question per path, with unique ids", () => {
+    // The bank holds facts only. A question about whether help would be nice
+    // was cut: it never changed a match.
+    expect(FOLLOW_UP_QUESTION_BANK).toHaveLength(40);
     expect(new Set(YES_NO_QUESTION_BANK.map((question) => question.id)).size).toBe(
       YES_NO_QUESTION_BANK.length,
     );
+  });
+
+  it("asks for facts, not whether help would be useful", () => {
+    for (const question of FOLLOW_UP_QUESTION_BANK) {
+      expect(question.question).not.toMatch(/\bwould\b.*\b(help|useful|valuable|fit your plans)\b/iu);
+    }
   });
 
   it("points every deeper question at a tag the bank can produce", () => {

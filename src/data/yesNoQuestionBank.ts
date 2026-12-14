@@ -168,8 +168,12 @@ const STARTER: Omit<YesNoQuestion, "id">[] = [
  * Deeper questions, keyed by the tag that makes them relevant. A tag can come
  * from a choice, a yes answer, or a saved profile, so the set-aside still works
  * when the answer was given in another sitting.
+ *
+ * Every one asks for a fact. A question about whether coaching, mentorship or
+ * some other help would be nice is a survey: no funder checks it and it never
+ * changes a match, so it is not asked.
  */
-const FOLLOW_UPS: Record<string, [string, string, string]> = {
+const FOLLOW_UPS: Record<string, readonly string[]> = {
   pre_launch: [
     "Have you chosen the business's legal structure yet?",
     "Do you have a prototype or initial service offering?",
@@ -178,7 +182,6 @@ const FOLLOW_UPS: Record<string, [string, string, string]> = {
   early_stage: [
     "Has the business generated revenue in the last 12 months?",
     "Are you seeking funds to validate product-market fit?",
-    "Would founder coaching or commercialization support help?",
   ],
   equipment_purchase: [
     "Do you have vendor quotes or estimates for the equipment?",
@@ -198,7 +201,6 @@ const FOLLOW_UPS: Record<string, [string, string, string]> = {
   technology_business: [
     "Is the product at prototype or testing stage?",
     "Are you seeking funding for software or hardware R&D?",
-    "Would commercialization or intellectual-property support be useful?",
   ],
   food_agriculture: [
     "Do you process or add value to locally produced agricultural products?",
@@ -208,7 +210,6 @@ const FOLLOW_UPS: Record<string, [string, string, string]> = {
   rural_business: [
     "Is your business in a town with fewer than 50,000 residents?",
     "Does your project create or retain jobs locally?",
-    "Would broadband or infrastructure investment help the business?",
   ],
   f_federal: [
     "Is the business registered in SAM.gov?",
@@ -217,58 +218,39 @@ const FOLLOW_UPS: Record<string, [string, string, string]> = {
   ],
   black_owned: [
     "Do you hold or plan to pursue MBE certification?",
-    "Would business coaching or technical assistance be useful alongside funding?",
     "Are you seeking capital for business growth within the next year?",
   ],
-  hispanic_owned: [
-    "Would bilingual business support help you apply for funding?",
-    "Are you connected with a Hispanic-serving business organization?",
-    "Would export or market-expansion assistance help your business?",
-  ],
   asian_owned: [
-    "Would support tailored to first-generation business owners be useful?",
     "Are you pursuing a new product or market launch?",
-    "Would mentorship from an experienced founder be valuable?",
   ],
   pacific_islander_owned: [
     "Does your business serve Native Hawaiian or Pacific Islander communities?",
-    "Would culturally specific business support help your growth?",
     "Are you seeking funds for equipment or expansion?",
   ],
   indigenous_owned: [
     "Is your business tribally enrolled, certified, or affiliated?",
     "Does your project benefit a tribal or Native community?",
-    "Would help navigating federal programs be useful?",
   ],
   mena_owned: [
-    "Would immigrant-founder business advising be helpful?",
     "Does your business serve a multilingual customer base?",
     "Are you seeking funds to expand into a new market?",
   ],
   immigrant_owned: [
-    "Would help documenting foreign credentials or experience support your business?",
-    "Would language-accessible business advising be useful?",
     "Is the business creating jobs in your local community?",
   ],
   women_owned: [
     "Do you hold or plan to pursue WBE or WOSB certification?",
-    "Would women-founder mentorship support your growth?",
     "Are you seeking working capital or equipment funding?",
   ],
   lgbtq_owned: [
-    "Would LGBTQ+-affirming business mentorship be helpful?",
     "Are you interested in supplier-diversity certification?",
-    "Would a pitch competition or accelerator fit your plans?",
   ],
   veteran_owned: [
     "Are you service-disabled-veteran-owned or pursuing SDVOSB certification?",
-    "Would veteran-specific procurement assistance be useful?",
     "Does your business provide services to military communities?",
   ],
   disability_owned: [
-    "Would accessibility improvements or adaptive equipment support your business?",
-    "Would disability-owned business certification help you compete?",
-    "Would accessible coaching or application assistance be valuable?",
+    "Do you hold or plan to pursue a disability-owned business certification?",
   ],
 };
 
