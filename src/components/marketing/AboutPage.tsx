@@ -131,10 +131,27 @@ export function AboutPage() {
               life wasn&apos;t easy.
             </p>
             <p>
-              During college I entered pitch competitions to get ideas off the ground. A full-time
-              job leaves little time to chase a grant, and most answers come back as a no without a
-              reason. AutoGrant AI fixes that. You enter your details once, get help building a
-              clean package, and see real grants that fit without a loan in the way.
+              During college, I joined pitch and innovation competitions just to try and get the
+              money to get ideas off the ground. And look—when you&apos;re working a 9-to-5 just to
+              pay bills and stay afloat, that eats up your money and your time. You come home
+              exhausted and just want to relax, not spend another three or four hours a day just to
+              submit one grant at the end of the week and get turned down without even knowing why.
+            </p>
+            <p>
+              That money is supposed to help you start your business, yet they make it way too hard
+              to find and apply for. That&apos;s why I built AutoGrant AI to solve those exact
+              issues.
+            </p>
+            <p>
+              Instead of you spending hours digging around or guessing what went wrong, AutoGrant
+              helps you find real grants that actually fit without loans getting in the way. You
+              drop in your info and documents once, get clear help putting your application together
+              so you aren&apos;t missing pieces or getting tripped up by confusing requirements, and
+              walk away with a clean package ready to go.
+            </p>
+            <p>
+              You shouldn&apos;t have to kill your nights and weekends just to get a fair shot at
+              funding and that&apos;s what we&apos;re fixing.
             </p>
           </div>
         </div>
