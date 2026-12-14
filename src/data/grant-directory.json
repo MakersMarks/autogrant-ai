@@ -1,7 +1,45 @@
 {
-  "updatedAt": "2026-12-12",
+  "updatedAt": "2026-12-14",
   "note": "One checked directory. Every row has a source link and the date it was read. Grants and prizes only.",
   "programs": [
+    {
+      "id": "dream-forward-fund",
+      "openDate": "2026-11-16",
+      "closeDate": "2026-12-15",
+      "grantTier": "Foundation",
+      "directoryOnly": false,
+      "poolTier": "corporate_diversity",
+      "title": "Dream Forward Fund",
+      "funderName": "Dream Chaser Foundation",
+      "funderType": "nonprofit",
+      "awardFloor": 0,
+      "awardCeiling": 1500,
+      "deadline": "Applications opened November 16, 2026 and close December 16, 2026",
+      "status": "open",
+      "isRolling": false,
+      "costSharingRequired": false,
+      "eligibleEntityTypes": ["for_profit", "individual"],
+      "demographicSetAsides": ["african_diaspora", "women_owned"],
+      "requiresStrictDemographic": true,
+      "minMonthsInBusiness": 36,
+      "geographicRestriction": "national",
+      "geographicScope": {
+        "level": "national"
+      },
+      "applicationMethod": "online_portal",
+      "directApplyUrl": "https://www.dreamchasergroup.com/dcfund",
+      "isFreeToApply": true,
+      "summaryText": "Grants of up to $1,500 to Black women who live in the United States, for new artistic work, a degree or an existing business. One application per person; awards are announced in January 2027.",
+      "prerequisites": [
+        "Black woman, age 25 or older, living in the United States",
+        "The business has operated for at least 36 months"
+      ],
+      "countryScope": "US",
+      "sourceUrl": "https://www.dreamchasergroup.com/dcfund",
+      "checkedOn": "2026-12-14",
+      "eligibilityLine": "Black women 25 and older in the U.S.; the business must be 36 months old.",
+      "audienceNote": "Black women founders only."
+    },
     {
       "id": "ia-choose-iowa-value-added",
       "openDate": "2026-12-01",

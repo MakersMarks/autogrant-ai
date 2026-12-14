@@ -1,0 +1,35 @@
+{
+  "note": "Programs taken out of the live directory because no round was open when a person checked. Each entry keeps what the funder's own page said and the date it was read, so the next check starts from facts, not from memory. recheckOn is our own reminder date, never a funder deadline. A row returns to grant-directory.json only after the source page states an amount, who may apply and an open window.",
+  "programs": [
+    {
+      "id": "naacp-grants",
+      "title": "NAACP Grants and Business Resources",
+      "funderName": "NAACP",
+      "sourceUrl": "https://naacp.org/find-resources/grants",
+      "checkedOn": "2026-12-14",
+      "reason": "The page says: All grant applications are closed for this season.",
+      "statedFacts": "Powershift Entrepreneur Grant: $25,000 for Black entrepreneurs. Leslie's Certification Boost Grant: $5,000 for businesses in Arizona, California, Florida, Georgia and Texas. The Inclusive Beauty Fund round closed April 23, 2026. No open window is stated.",
+      "recheckOn": "2027-01-15"
+    },
+    {
+      "id": "black-girl-ventures",
+      "title": "Black Girl Ventures Programs",
+      "funderName": "Black Girl Ventures",
+      "sourceUrl": "https://blackgirlventures.org",
+      "checkedOn": "2026-12-14",
+      "reason": "The site says: No upcoming events right now. The programs page returns 404.",
+      "statedFacts": "BGV Foundation supports multicultural founders through pitch programs and community. No open grant round, award amount or deadline is stated on the site.",
+      "recheckOn": "2027-02-01"
+    },
+    {
+      "id": "digitalundivided-programs",
+      "title": "digitalundivided Programs",
+      "funderName": "digitalundivided",
+      "sourceUrl": "https://digitalundivided.com/programs",
+      "checkedOn": "2026-12-14",
+      "reason": "No round is open. BREAKTHROUGH recruitment ran March 10 to May 8 and is past.",
+      "statedFacts": "Programs: START, BIG, BREAKTHROUGH, Do You Fellowship, The C-Suite Circle and CapXS. BREAKTHROUGH asks for age 18 or older, a U.S. business registered for at least a year, majority ownership, $50,000 annual revenue and a site within 100 miles of the cohort area. No grant amount is stated.",
+      "recheckOn": "2027-01-15"
+    }
+  ]
+}
