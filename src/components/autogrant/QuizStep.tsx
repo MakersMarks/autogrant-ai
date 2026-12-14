@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { MAX_QUESTIONS, nextQuestion, quizProgress } from "@/lib/quiz/engine";
+import { MAX_QUESTIONS, MORE_QUESTIONS, nextQuestion, quizProgress } from "@/lib/quiz/engine";
 import type { QuizAnswer, QuizAnswers, QuizQuestion } from "@/lib/quiz/types";
 
 /**
@@ -20,7 +20,7 @@ const ECHO_QUESTIONS: Record<string, string> = {
  * once and never asked to declare a separate Asian or Hispanic majority, while
  * an immigrant is asked about work authorization instead of about programs that
  * need a prior federal award. The sitting stops at MAX_QUESTIONS however large
- * the bank is.
+ * the bank is. A founder who wants to answer more gets 10 more per request.
  */
 export function QuizStep({
   answers,
@@ -31,11 +31,15 @@ export function QuizStep({
 }) {
   const [history, setHistory] = useState<string[]>([]);
   const [skipped, setSkipped] = useState(false);
+  const [limit, setLimit] = useState(MAX_QUESTIONS);
   const current = useMemo(
-    () => (skipped || history.length >= MAX_QUESTIONS ? null : nextQuestion(answers, history)),
-    [answers, history, skipped],
+    () => (skipped || history.length >= limit ? null : nextQuestion(answers, history)),
+    [answers, history, limit, skipped],
   );
   const progress = quizProgress(answers);
+  // A founder who reaches the limit sees the matches screen. More questions
+  // stay one click away, never in the way.
+  const hasMore = !skipped && Boolean(nextQuestion(answers, history));
 
   const answer = (question: QuizQuestion, value: QuizAnswer) => {
     onChange({ ...answers, [question.id]: value });
@@ -61,8 +65,23 @@ export function QuizStep({
               ? `${progress.answered} answer${progress.answered === 1 ? "" : "s"} saved. They set your matching tags and the facts your drafts can state about the business.`
               : "No answers were given. You can continue and the app will use the profile you already entered."}
           </p>
+          {!skipped && hasMore && (
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              That is the limit for now. You can stop here, or answer more if you want sharper
+              matches.
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
+          {!skipped && hasMore && (
+            <button
+              type="button"
+              onClick={() => setLimit((current) => current + MORE_QUESTIONS)}
+              className="rounded-lg border border-primary px-4 py-2 text-xs font-semibold text-primary"
+            >
+              Answer {MORE_QUESTIONS} more questions
+            </button>
+          )}
           <button
             type="button"
             onClick={back}
@@ -77,6 +96,7 @@ export function QuizStep({
               onChange({});
               setHistory([]);
               setSkipped(false);
+              setLimit(MAX_QUESTIONS);
             }}
             className="rounded-lg border border-border px-4 py-2 text-xs"
           >
@@ -95,7 +115,7 @@ export function QuizStep({
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xl font-display font-bold">A few questions that change your matches</h2>
         <span className="text-xs text-muted-foreground">
-          {Math.min(history.length + 1, MAX_QUESTIONS)} of up to {MAX_QUESTIONS}
+          {Math.min(history.length + 1, limit)} of up to {limit}
         </span>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">

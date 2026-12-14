@@ -386,6 +386,8 @@ function clearSitting() {
   }
 }
 
+/** A guest sitting never asks more than this many questions in all. */
+export const MAX_SITTING_QUESTIONS = 15;
 /** A sitting ends with at most this many deeper questions. */
 export const MAX_FOLLOW_UPS = 3;
 /** How many deeper questions one matched path may add. */
@@ -434,7 +436,9 @@ export function buildQuestionSequence(
     usedPerPath.set(parent, used + 1);
     deeper.push(followUp);
   }
-  return [...shared, ...deeper];
+  // The setup steps are not questions. The questions stop at the limit, so a
+  // visitor is never asked more than 15 of them before an account exists.
+  return [...shared, ...deeper].slice(0, MAX_SITTING_QUESTIONS);
 }
 
 /**

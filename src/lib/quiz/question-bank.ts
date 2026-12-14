@@ -2,8 +2,8 @@ import { BUSINESS_CATEGORY_CHOICES } from "@/lib/grants/business-categories";
 import type { QuizAnswers, QuizOption, QuizQuestion, QuizSection } from "./types";
 
 /**
- * The bank: one pool of questions, of which an applicant is asked at most 25 in
- * a sitting. Branch conditions are declared with `branch(deps, predicate)` so the
+ * The bank: one pool of questions, of which an applicant is asked at most 15 in
+ * a sitting. More answers stay one click away after that. Branch conditions are declared with `branch(deps, predicate)` so the
  * dependency is checkable rather than buried in a closure, and so a test can
  * prove every branch points at a question that really exists earlier in the
  * bank.
@@ -17,7 +17,7 @@ import type { QuizAnswers, QuizOption, QuizQuestion, QuizSection } from "./types
  * the questions that decide matching and drafting.
  *
  * Sittings are cumulative: answered questions drop out of the candidate list, so
- * a returning applicant is asked the next 25 instead of starting over.
+ * a returning applicant is asked the next 15 instead of starting over.
  */
 
 type Draft = Omit<QuizQuestion, "priority">;

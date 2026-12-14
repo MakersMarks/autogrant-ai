@@ -6,6 +6,7 @@ import {
 } from "@/data/yesNoQuestionBank";
 import {
   MAX_FOLLOW_UPS,
+  MAX_SITTING_QUESTIONS,
   applyChoiceAnswer,
   buildQuestionSequence,
 } from "@/hooks/useSmartYesNoQuiz";
@@ -92,6 +93,16 @@ describe("Smart Match question bank", () => {
       (question) => question.parentTag,
     );
     expect(deeper).toHaveLength(MAX_FOLLOW_UPS);
+  });
+
+  it("asks no more than 15 questions in one guest sitting", () => {
+    const tags = new Set([
+      ...STARTER_QUESTIONS.map((question) => question.tag),
+      ...FOLLOW_UP_QUESTION_BANK.map((question) => question.parentTag!),
+    ]);
+    const sequence = buildQuestionSequence(tags, new Set(), {});
+    expect(MAX_SITTING_QUESTIONS).toBe(15);
+    expect(sequence.length).toBeLessThanOrEqual(MAX_SITTING_QUESTIONS);
   });
 
   it("never asks an answered question twice", () => {

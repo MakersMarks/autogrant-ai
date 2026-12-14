@@ -1,8 +1,11 @@
 import { questions } from "./question-bank";
 import type { QuizAnswer, QuizAnswers, QuizQuestion } from "./types";
 
-/** A sitting never asks more than this, however large the bank grows. */
-export const MAX_QUESTIONS = 25;
+/** A sitting stops at this many answers. The founder can ask for more. */
+export const MAX_QUESTIONS = 15;
+
+/** The extra answers one "Answer more questions" choice adds. */
+export const MORE_QUESTIONS = 10;
 
 export function isAnswered(question: QuizQuestion, answers: QuizAnswers): boolean {
   const value: QuizAnswer | undefined = answers[question.id];

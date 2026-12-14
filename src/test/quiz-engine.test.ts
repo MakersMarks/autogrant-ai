@@ -189,7 +189,7 @@ describe("question bank", () => {
 });
 
 describe("question paths", () => {
-  it("never asks more than 25 questions for any persona", () => {
+  it("never asks more than the sitting limit for any persona", () => {
     for (const persona of [blackImmigrantFounder, ruralVeteran, nonprofit]) {
       expect(buildPath(persona).length).toBeLessThanOrEqual(MAX_QUESTIONS);
     }
@@ -198,8 +198,11 @@ describe("question paths", () => {
   it("takes an immigrant founder down the work-authorization path", () => {
     const path = buildPath(blackImmigrantFounder);
     expect(path).toContain("i_immigrant");
-    expect(path).toContain("i_work_auth");
-    expect(path).toContain("i_first_gen");
+    // The work-authorization follow-ups sit past the default 15 questions, so
+    // they stay visible on the path and the founder can ask for them.
+    const visible = visibleQuestions(blackImmigrantFounder).map((question) => question.id);
+    expect(visible).toContain("i_work_auth");
+    expect(visible).toContain("i_first_gen");
     // The visa question only appears for a work visa, not for a green card.
     expect(path).not.toContain("i_visa_type");
   });
@@ -295,22 +298,24 @@ describe("question paths", () => {
     const firstSitting = visibleQuestions({})
       .slice(0, MAX_QUESTIONS)
       .map((question) => question.id);
+    // Fifteen answers hold the facts that decide matching. The branch
+    // follow-ups and the funder questions come after, behind "Answer more".
     expect(firstSitting).toEqual(
       expect.arrayContaining([
         "b_entity",
         "b_stage",
         "b_industry",
+        "b_sector",
         "b_city",
         "b_state",
+        "b_months",
+        "b_employees",
+        "b_revenue",
         "c_goal",
         "i_ownership",
         "i_woman",
         "i_veteran",
         "i_immigrant",
-        "j_justice_impacted",
-        "i_age_band",
-        "c_use",
-        "f_funder_type",
       ]),
     );
   });
