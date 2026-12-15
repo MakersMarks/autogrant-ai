@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getRouterInstance } from "@tanstack/react-start";
 import { publicSiteOrigin, sitemapStaticPaths, sitemapXML, type SitemapEntry } from "@/lib/sitemap";
+import { publicHubPaths } from "@/lib/grants/public-hubs";
 
 export const Route = createFileRoute("/sitemap.xml")({
   staticData: { sitemap: false },
@@ -17,7 +18,15 @@ export const Route = createFileRoute("/sitemap.xml")({
           });
         }
         const router = await getRouterInstance();
-        const entries: SitemapEntry[] = sitemapStaticPaths(router).map((path) => ({ path }));
+        const staticPaths = sitemapStaticPaths(router);
+        // The grant hubs use one route with a parameter, so the route tree
+        // cannot expand them. Their real paths come from the same checked data
+        // that builds the pages, and a hub with nothing to show is not listed.
+        const known = new Set(staticPaths.map((path) => path.replace(/\/+$/u, "") || "/"));
+        const hubPaths = publicHubPaths().filter(
+          (path) => !known.has(path.replace(/\/+$/u, "") || "/"),
+        );
+        const entries: SitemapEntry[] = [...staticPaths, ...hubPaths].map((path) => ({ path }));
         if (entries.length === 0) {
           return new Response(
             'No pages are included in this sitemap. Check route decisions and ancestor exclusions. Setting "exclude-subtree" on the root excludes the entire site.',

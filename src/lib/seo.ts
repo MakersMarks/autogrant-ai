@@ -85,7 +85,9 @@ export function pageGraph(input: {
   path: string;
   title: string;
   description: string;
-  type?: "WebPage" | "AboutPage" | "FAQPage";
+  type?: "WebPage" | "AboutPage" | "FAQPage" | "CollectionPage";
+  /** ISO date the facts on the page were last checked. Never a guess. */
+  dateModified?: string;
 }): Record<string, unknown> {
   const url = absoluteUrl(input.path);
   return {
@@ -101,6 +103,7 @@ export function pageGraph(input: {
         isPartOf: { "@id": `${SITE_URL}/#website` },
         about: { "@id": `${SITE_URL}/#organization` },
         inLanguage: "en-US",
+        ...(input.dateModified ? { dateModified: input.dateModified } : {}),
       },
       {
         "@type": "BreadcrumbList",

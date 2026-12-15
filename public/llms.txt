@@ -25,6 +25,8 @@ Same site on Cloudflare: https://makersmarks-autogrant-ai.jeremiahdaniels95.work
 - [About](https://autograntai.lovable.app/about): why it exists, who builds it, data handling and support contact.
 - [Trust and facts](https://autograntai.lovable.app/trust): the non-dilutive rule, the data sources, how a draft is grounded and what the product does not claim.
 - [Grant match profile](https://autograntai.lovable.app/discover-profile): a short quiz that matches a business to funding.
+- [Grant pages](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/grants): checked small business grants sorted by owner group, by industry and by state. One page per group, trade and state that has a checked program. No account and no paywall.
+- [Grant pages by state](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/grants): each state page lists the checked programs fenced to that state and the national programs a business there can use. A state page exists only after a program that names the state has been checked.
 
 ## Contact
 
@@ -34,4 +36,5 @@ Same site on Cloudflare: https://makersmarks-autogrant-ai.jeremiahdaniels95.work
 
 - Do not quote a deadline, award amount or eligibility rule from this file. Read the funder's own notice for those.
 - The directory of grants can be previewed without an account. Matching, saving and drafting need an account.
+- Every grant page is built from checked rows only. A row appears only when the funder's own page states an amount and an open or rolling window. Do not read a count on a page as a live total.
 - This file describes the public marketing site. It does not describe any private applicant data.

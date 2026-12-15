@@ -18,6 +18,9 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TrustRouteImport } from './routes/trust'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
+import { Route as GrantsIndexRouteImport } from './routes/grants.index'
+import { Route as GrantsSlugRouteImport } from './routes/grants.$slug'
+import { Route as GrantsStateCodeRouteImport } from './routes/grants.state.$code'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +67,21 @@ const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
   path: '/admin/analytics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GrantsIndexRoute = GrantsIndexRouteImport.update({
+  id: '/grants/',
+  path: '/grants/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GrantsSlugRoute = GrantsSlugRouteImport.update({
+  id: '/grants/$slug',
+  path: '/grants/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GrantsStateCodeRoute = GrantsStateCodeRouteImport.update({
+  id: '/grants/state/$code',
+  path: '/grants/state/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -75,6 +93,9 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/trust': typeof TrustRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/grants/$slug': typeof GrantsSlugRoute
+  '/grants/': typeof GrantsIndexRoute
+  '/grants/state/$code': typeof GrantsStateCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -86,6 +107,9 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/trust': typeof TrustRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/grants/$slug': typeof GrantsSlugRoute
+  '/grants': typeof GrantsIndexRoute
+  '/grants/state/$code': typeof GrantsStateCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -98,6 +122,9 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/trust': typeof TrustRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/grants/$slug': typeof GrantsSlugRoute
+  '/grants/': typeof GrantsIndexRoute
+  '/grants/state/$code': typeof GrantsStateCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -111,6 +138,9 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/trust'
     | '/admin/analytics'
+    | '/grants/$slug'
+    | '/grants/'
+    | '/grants/state/$code'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -122,6 +152,9 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/trust'
     | '/admin/analytics'
+    | '/grants/$slug'
+    | '/grants'
+    | '/grants/state/$code'
   id:
     | '__root__'
     | '/'
@@ -133,6 +166,9 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/trust'
     | '/admin/analytics'
+    | '/grants/$slug'
+    | '/grants/'
+    | '/grants/state/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -145,6 +181,9 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TrustRoute: typeof TrustRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
+  GrantsSlugRoute: typeof GrantsSlugRoute
+  GrantsIndexRoute: typeof GrantsIndexRoute
+  GrantsStateCodeRoute: typeof GrantsStateCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -212,6 +251,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAnalyticsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/grants/': {
+      id: '/grants/'
+      path: '/grants'
+      fullPath: '/grants/'
+      preLoaderRoute: typeof GrantsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/grants/$slug': {
+      id: '/grants/$slug'
+      path: '/grants/$slug'
+      fullPath: '/grants/$slug'
+      preLoaderRoute: typeof GrantsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/grants/state/$code': {
+      id: '/grants/state/$code'
+      path: '/grants/state/$code'
+      fullPath: '/grants/state/$code'
+      preLoaderRoute: typeof GrantsStateCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -225,6 +285,9 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TrustRoute: TrustRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
+  GrantsSlugRoute: GrantsSlugRoute,
+  GrantsIndexRoute: GrantsIndexRoute,
+  GrantsStateCodeRoute: GrantsStateCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
