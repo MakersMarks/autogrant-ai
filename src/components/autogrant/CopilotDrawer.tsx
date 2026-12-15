@@ -135,6 +135,7 @@ export function CopilotDrawer({
   const dictationBase = useRef("");
   const dictationFinal = useRef("");
   const lastResponse = useRef<CopilotResponseFacts | null>(null);
+  const authWasConfirmed = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -168,6 +169,11 @@ export function CopilotDrawer({
 
   useEffect(() => {
     if (!isAuthenticated) {
+      // The workspace can render for a moment before the saved session
+      // resolves. Do not erase chat history during that gap. Only clear after
+      // this drawer has seen a signed-in user and then signs out.
+      if (!authWasConfirmed.current) return;
+      authWasConfirmed.current = false;
       messagesRef.current = [];
       setMessages((current) => (current.length ? [] : current));
       setDraft("");
@@ -178,6 +184,7 @@ export function CopilotDrawer({
       }
       return;
     }
+    authWasConfirmed.current = true;
     if (typeof window !== "undefined") {
       try {
         window.localStorage.setItem(COPILOT_STORAGE_KEY, JSON.stringify(messages));
@@ -372,6 +379,20 @@ export function CopilotDrawer({
         itemIndex === index ? { ...message, actionStatus: "Running…" } : message,
       ),
     );
+    if (action.type === "add_budget_equipment_item") {
+      setMessages((current) =>
+        current.map((message, itemIndex) =>
+          itemIndex === index
+            ? {
+                ...message,
+                actionStatus: `Completed: Added ${action.itemName} to your budget worksheet.`,
+              }
+            : message,
+        ),
+      );
+      onActionComplete(action);
+      return;
+    }
     try {
       const result = await withTimeout(
         runAction({ data: action }),
@@ -450,6 +471,7 @@ export function CopilotDrawer({
     if (action.type === "update_application_status") label = "Update tracker status";
     if (action.type === "remove_application") label = "Remove application from tracker";
     if (action.type === "add_budget_line_item") label = "Add budget line item";
+    if (action.type === "add_budget_equipment_item") label = "Add equipment line";
     if (action.type === "edit_vault_file") label = "Revise Vault document";
     if (action.type === "update_settings") label = `Update ${action.field.replaceAll("_", " ")}`;
     if (action.type === "delete_vault_file") label = "Delete Vault file";
@@ -502,6 +524,20 @@ export function CopilotDrawer({
               {action.category}: {action.description}
             </p>
             <p>${action.amount.toLocaleString()}</p>
+          </div>
+        )}
+        {action.type === "add_budget_equipment_item" && (
+          <div>
+            <p>{action.itemName}</p>
+            <p>
+              {action.vendor} · quantity {action.quantity} · $
+              {action.unitCost.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </p>
+            <p className="break-words">{action.priceSource}</p>
+            <p className="break-all">{action.priceLink}</p>
           </div>
         )}
         {action.type === "analyze_guidelines" && (

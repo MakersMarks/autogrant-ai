@@ -150,7 +150,7 @@ describe("protected price operations", () => {
   });
   it("keeps shared price lookup working through the server", async () => {
     const row = { id: "price", product_key: "styling-chair", product_name: "Styling chair", industry: "salon", store_name: "Shop", product_url: "https://example.com/chair", price_cents: 10000, currency: "USD", variant: "", checked_on: "2026-12-10" };
-    state.from.mockReturnValue({ select: () => ({ eq: () => ({ limit: async () => ({ data: [row], error: null }) }) }) });
+    state.from.mockReturnValue({ select: () => ({ limit: async () => ({ data: [row], error: null }) }) });
     const result = await call(findEquipmentPrice, { query: "styling chair", industry: "salon" }, context("other@example.com"));
     expect(result).toMatchObject({ status: "saved", price: { priceCents: 10000 } });
     expect(state.callerFrom).not.toHaveBeenCalled();

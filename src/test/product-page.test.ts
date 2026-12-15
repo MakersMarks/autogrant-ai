@@ -43,6 +43,29 @@ describe("product page reading", () => {
     ]);
   });
 
+  it("finds common retail product links on a laptop category page", () => {
+    const bestBuyHtml = `
+      <a href="/site/dell-inspiron-15-laptop/6446604.p?skuId=6446604">Dell Inspiron 15 Laptop</a>
+      <a href="/site/computers-pcs/laptop-computers/abcat0502000.c">All laptops</a>`;
+    expect(
+      productLinksFromHtml(
+        bestBuyHtml,
+        "https://www.bestbuy.com/site/computers-pcs/laptop-computers/abcat0502000.c",
+        ["laptop"],
+      ),
+    ).toEqual(["https://www.bestbuy.com/site/dell-inspiron-15-laptop/6446604.p"]);
+    const walmartHtml = `
+      <a href="/ip/HP-15-Laptop/123456789">HP 15 Laptop</a>
+      <a href="/cp/computers-laptops-tablets/1089430">All laptops</a>`;
+    expect(
+      productLinksFromHtml(
+        walmartHtml,
+        "https://www.walmart.com/cp/computers-laptops-tablets/1089430",
+        ["laptop"],
+      ),
+    ).toEqual(["https://www.walmart.com/ip/HP-15-Laptop/123456789"]);
+  });
+
   it("does not follow a link that names none of the item's words", () => {
     const html = `<a href="/products/hood-dryer">Hood dryer</a>`;
     expect(

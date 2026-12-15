@@ -46,6 +46,47 @@ describe("BudgetBuilder", () => {
     getStarterPackIndustriesMock.mockResolvedValue({ industries: ["salon"] });
   });
 
+  it("opens Copilot with the current line details and fills a chosen chat line", async () => {
+    const onAskMissingDetails = vi.fn();
+    const view = render(
+      <BudgetBuilder
+        awardCeiling={10000}
+        costSharingPercentage={null}
+        onAskMissingDetails={onAskMissingDetails}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Vendor"), { target: { value: "Office Depot" } });
+    fireEvent.change(screen.getByLabelText("Unit cost ($)"), { target: { value: "109.99" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Ask Copilot about this line" })[0]!);
+
+    expect(onAskMissingDetails).toHaveBeenCalledWith(
+      "equipment item 1",
+      expect.objectContaining({ vendor: "Office Depot", unitCost: "109.99" }),
+    );
+
+    view.rerender(
+      <BudgetBuilder
+        awardCeiling={10000}
+        costSharingPercentage={null}
+        onAskMissingDetails={onAskMissingDetails}
+        incomingEquipment={{
+          id: 1,
+          vendor: "bestbuy.com",
+          quantity: 1,
+          unitCost: 549.99,
+          priceLink: "https://www.bestbuy.com/site/laptop/6446604.p",
+          priceSource: "bestbuy.com, \"Laptop\", https://www.bestbuy.com/site/laptop/6446604.p, Read Dec 15, 2026",
+        }}
+      />,
+    );
+
+    expect(await screen.findByDisplayValue("bestbuy.com")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("549.99")).toBeInTheDocument();
+    expect(screen.getByDisplayValue(/6446604\.p/)).toBeInTheDocument();
+    expect(screen.getByText(/Basis: bestbuy\.com/)).toBeInTheDocument();
+  });
+
   it("reads a saved shared price first and adds the line with its link and date", async () => {
     findEquipmentPriceMock.mockResolvedValue({
       status: "saved",

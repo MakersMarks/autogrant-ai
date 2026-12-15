@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   bestSavedMatch,
+  matchingSavedPrices,
   centsFromPriceText,
   isOldPrice,
   isProductPageUrl,
@@ -42,6 +43,24 @@ describe("product key", () => {
     // A different product with one shared word must not reuse this price.
     expect(bestSavedMatch(rows, "pedicure chair")).toBeNull();
     expect(bestSavedMatch(rows, "hydraulic styling chair")).toBeNull();
+  });
+
+  it("returns several distinct saved options for the same item", () => {
+    const rows = [
+      row({}),
+      row({
+        product_name: "Deluxe Styling Chair",
+        product_url: "https://www.othershop.com/product/deluxe-styling-chair",
+      }),
+      row({ product_url: "https://www.minervabeauty.com/product/lunet-salon-styling-chair" }),
+      row({ product_key: "hair-clipper", product_name: "Clipper", product_url: "https://shop.example/clipper" }),
+    ];
+    const matches = matchingSavedPrices(rows, "styling chair", 3);
+    expect(matches).toHaveLength(2);
+    expect(matches.map((item) => item.product_url)).toEqual([
+      "https://www.minervabeauty.com/product/lunet-salon-styling-chair",
+      "https://www.othershop.com/product/deluxe-styling-chair",
+    ]);
   });
 });
 
@@ -86,6 +105,8 @@ describe("price freshness", () => {
       ),
     ).toBe(false);
     expect(isProductPageUrl("https://shop.example.com/collections/all")).toBe(false);
+    expect(isProductPageUrl("https://www.walmart.com/ip/HP-15-Laptop/123456789")).toBe(true);
+    expect(isProductPageUrl("https://www.bestbuy.com/site/laptop/6446604.p?skuId=6446604")).toBe(true);
     expect(isProductPageUrl("https://shop.example.com/?s=chair")).toBe(false);
     expect(isProductPageUrl("not a url")).toBe(false);
   });

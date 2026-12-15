@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { readProductPrice, searchProductPages } from "@/lib/ai/ai.functions";
@@ -49,6 +49,38 @@ type InstitutionalDraft = {
   milestone: string;
 };
 
+export type BudgetEquipmentDetails = {
+  vendor: string;
+  quantity: string;
+  unitCost: string;
+  freight: string;
+  tax: string;
+  purpose: string;
+  milestone: string;
+  priceLink: string;
+};
+
+export type BudgetInstitutionalDetails = {
+  category: string;
+  basis: string;
+  amount: string;
+  purpose: string;
+  milestone: string;
+};
+
+export type BudgetLineDetails = BudgetEquipmentDetails | BudgetInstitutionalDetails;
+
+export type IncomingBudgetEquipment = {
+  id: number;
+  vendor: string;
+  quantity: number;
+  unitCost: number;
+  purpose?: string | undefined;
+  milestone?: string | undefined;
+  priceLink: string;
+  priceSource: string;
+};
+
 type BudgetBuilderProps = {
   awardCeiling?: number | null;
   /** The one amount a fixed-award program pays, so the budget must tie out. */
@@ -61,7 +93,11 @@ type BudgetBuilderProps = {
   savedBudgetDocs?: VaultDocument[];
   onOpenVaultDoc?: (doc: VaultDocument) => void;
   onChange?: (input: BudgetInput, calculation: BudgetCalculation | null) => void;
-  onAskMissingDetails?: ((context?: string) => void) | undefined;
+  onAskMissingDetails?:
+    | ((context?: string, details?: BudgetLineDetails) => void)
+    | undefined;
+  /** A priced equipment line chosen in chat, added once to the worksheet. */
+  incomingEquipment?: IncomingBudgetEquipment | null | undefined;
 };
 
 const newEquipment = (): EquipmentDraft => ({
@@ -120,7 +156,9 @@ export function BudgetBuilder({
   onOpenVaultDoc,
   onChange,
   onAskMissingDetails,
+  incomingEquipment = null,
 }: BudgetBuilderProps) {
+  const addedIncomingLine = useRef<number | null>(null);
   const initialDrafts = initialInput ? draftsFromBudget(initialInput) : null;
   const [track, setTrack] = useState<"small_business" | "federal">(
     initialInput?.track ?? "small_business",
@@ -238,6 +276,36 @@ export function BudgetBuilder({
   useEffect(() => {
     onChange?.(input, calculation);
   }, [input, calculation, onChange]);
+
+  useEffect(() => {
+    if (!incomingEquipment || addedIncomingLine.current === incomingEquipment.id) return;
+    addedIncomingLine.current = incomingEquipment.id;
+    const line: EquipmentDraft = {
+      ...newEquipment(),
+      vendor: incomingEquipment.vendor,
+      quantity: String(incomingEquipment.quantity),
+      unitCost: String(incomingEquipment.unitCost),
+      purpose: incomingEquipment.purpose ?? "",
+      milestone: incomingEquipment.milestone ?? "",
+      priceLink: incomingEquipment.priceLink,
+      priceSource: incomingEquipment.priceSource,
+    };
+    setEquipment((items) => {
+      const kept = items.filter((item) =>
+        [
+          item.vendor,
+          item.quantity,
+          item.unitCost,
+          item.freight,
+          item.tax,
+          item.purpose,
+          item.milestone,
+        ].some((value) => value.trim()),
+      );
+      return [...kept, line];
+    });
+    toast.success("Added the chosen store price to your budget.");
+  }, [incomingEquipment]);
 
   const updateEquipment = (index: number, patch: Partial<EquipmentDraft>) => {
     setEquipment((items) =>
@@ -993,7 +1061,18 @@ export function BudgetBuilder({
                   />
                   <button
                     type="button"
-                    onClick={() => onAskMissingDetails?.(`equipment item ${index + 1}`)}
+                    onClick={() =>
+                      onAskMissingDetails?.(`equipment item ${index + 1}`, {
+                        vendor: item.vendor,
+                        quantity: item.quantity,
+                        unitCost: item.unitCost,
+                        freight: item.freight,
+                        tax: item.tax,
+                        purpose: item.purpose,
+                        milestone: item.milestone,
+                        priceLink: item.priceLink,
+                      })
+                    }
                     className="py-2 text-xs text-primary underline"
                   >
                     Ask Copilot about this line
@@ -1114,7 +1193,15 @@ export function BudgetBuilder({
                 />
                 <button
                   type="button"
-                  onClick={() => onAskMissingDetails?.(`other project cost ${index + 1}`)}
+                  onClick={() =>
+                    onAskMissingDetails?.(`other project cost ${index + 1}`, {
+                      category: item.category,
+                      basis: item.basis,
+                      amount: item.amount,
+                      purpose: item.purpose,
+                      milestone: item.milestone,
+                    })
+                  }
                   className="py-2 text-xs text-primary underline"
                 >
                   Ask Copilot about this line

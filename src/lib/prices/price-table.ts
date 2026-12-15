@@ -114,34 +114,48 @@ function normalizeToken(token: string): string {
 }
 
 /**
- * The saved row that matches the words the founder used. Every word of the
- * query must name the saved product, so "salon styling chair" finds
- * "styling-chair", while "pedicure chair" and "hydraulic styling chair" do not:
- * those are different products with their own price, and reusing the styling
- * chair's number would put the wrong price in a budget.
+ * Every saved row that matches the words the founder used, best first.
+ * Every word of the query must name the saved product, so "salon styling
+ * chair" finds "styling-chair", while "pedicure chair" and "hydraulic styling
+ * chair" do not: those are different products with their own price, and
+ * reusing the styling chair's number would put the wrong price in a budget.
  */
-export function bestSavedMatch<T extends SavedPriceRow>(
+export function matchingSavedPrices<T extends SavedPriceRow>(
   rows: readonly T[],
   query: string,
-): T | null {
+  limit = 3,
+): T[] {
   const wanted = new Set(tokens(productKey(query)).map(normalizeToken));
-  if (wanted.size === 0) return null;
-  let best: T | null = null;
-  let bestScore = 0;
-  for (const row of rows) {
+  if (wanted.size === 0) return [];
+  const scored: { row: T; score: number; index: number }[] = [];
+  for (const [index, row] of rows.entries()) {
     const available = new Set(
       tokens(`${row.product_key}-${productKey(row.product_name)}`).map(normalizeToken),
     );
     const covered = [...wanted].filter((token) => available.has(token)).length;
     if (covered < wanted.size) continue;
     // Fewer extra words means a closer match: "chair" beats "salon-chair".
-    const score = wanted.size / Math.max(available.size, 1);
-    if (score > bestScore) {
-      best = row;
-      bestScore = score;
-    }
+    scored.push({ row, score: wanted.size / Math.max(available.size, 1), index });
   }
-  return best;
+  scored.sort((left, right) => right.score - left.score || left.index - right.index);
+  const matches: T[] = [];
+  const seenUrls = new Set<string>();
+  for (const entry of scored) {
+    const url = entry.row.product_url.trim();
+    if (seenUrls.has(url)) continue;
+    seenUrls.add(url);
+    matches.push(entry.row);
+    if (matches.length >= Math.max(limit, 1)) break;
+  }
+  return matches;
+}
+
+/** The single saved row that best matches the words the founder used. */
+export function bestSavedMatch<T extends SavedPriceRow>(
+  rows: readonly T[],
+  query: string,
+): T | null {
+  return matchingSavedPrices(rows, query, 1)[0] ?? null;
 }
 
 /** The month key used to count searches, e.g. "2026-12". */
@@ -180,7 +194,11 @@ export function isProductPageUrl(url: string): boolean {
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
     if (parsed.searchParams.has("s")) return false;
     if (LISTING_PATH.test(parsed.pathname)) return false;
-    return /\/(?:product|products|p)\//iu.test(parsed.pathname) || /\.html?$/iu.test(parsed.pathname);
+    return (
+      /\/(?:product|products|p|ip|dp|gp\/product)\//iu.test(parsed.pathname) ||
+      /\.html?$/iu.test(parsed.pathname) ||
+      /\.p$/iu.test(parsed.pathname)
+    );
   } catch {
     return false;
   }

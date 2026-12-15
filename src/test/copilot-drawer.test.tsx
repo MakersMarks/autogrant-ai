@@ -17,6 +17,7 @@ import { copilotChat, executeCopilotAction, reportCopilotDiagnostic } from "@/li
 describe("Copilot drawer access", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     vi.mocked(reportCopilotDiagnostic).mockResolvedValue({ recorded: true });
   });
 
@@ -40,6 +41,64 @@ describe("Copilot drawer access", () => {
 
     expect(onSignIn).toHaveBeenCalledOnce();
     expect(screen.getByText(/Sign in to chat with Stark/)).toBeInTheDocument();
+  });
+
+  it("keeps stored chat messages when the saved session resolves after first render", () => {
+    window.localStorage.setItem(
+      "autogrant.copilot.messages.v1",
+      JSON.stringify([
+        { role: "user", content: "I have a driver's license and an EIN." },
+        { role: "assistant", content: "Got it. You have an EIN." },
+      ]),
+    );
+    const props = {
+      onSignIn: vi.fn(),
+      onUploadFile: vi.fn(),
+      onActionComplete: vi.fn(),
+    };
+    const view = render(<CopilotDrawer isAuthenticated={false} {...props} />);
+    view.rerender(<CopilotDrawer isAuthenticated {...props} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    expect(screen.getByText(/I have a driver's license and an EIN/)).toBeInTheDocument();
+    expect(screen.getByText(/You have an EIN/)).toBeInTheDocument();
+    expect(window.localStorage.getItem("autogrant.copilot.messages.v1")).toContain("EIN");
+  });
+
+  it("adds a chosen priced equipment line to the budget worksheet after confirmation", async () => {
+    const action = {
+      type: "add_budget_equipment_item" as const,
+      vendor: "bestbuy.com",
+      itemName: "HP 15.6 Laptop",
+      quantity: 1,
+      unitCost: 549.99,
+      priceLink: "https://www.bestbuy.com/site/laptop/6446604.p",
+      priceSource: "bestbuy.com, \"HP 15.6 Laptop\", https://www.bestbuy.com/site/laptop/6446604.p, Read Dec 15, 2026",
+    };
+    vi.mocked(copilotChat).mockResolvedValue({ reply: "Option 1 is $549.99 at Best Buy.", action });
+    const onActionComplete = vi.fn();
+    render(
+      <CopilotDrawer
+        isAuthenticated
+        onSignIn={vi.fn()}
+        onUploadFile={vi.fn()}
+        onActionComplete={onActionComplete}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    fireEvent.change(screen.getByLabelText("Message Stark"), {
+      target: { value: "Use option 1." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const confirm = await screen.findByRole("button", { name: /Confirm & Add equipment line/ });
+    expect(screen.getByText("HP 15.6 Laptop")).toBeInTheDocument();
+    fireEvent.click(confirm);
+
+    await vi.waitFor(() => expect(onActionComplete).toHaveBeenCalledWith(action));
+    expect(executeCopilotAction).not.toHaveBeenCalled();
+    expect(screen.getByText(/Added HP 15\.6 Laptop to your budget worksheet/)).toBeInTheDocument();
   });
 
   it("shows the guideline analysis action with the funder URL before confirmation", async () => {

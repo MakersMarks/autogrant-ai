@@ -105,7 +105,11 @@ import { GrantNoticeDialog, type NoticeTarget } from "@/components/autogrant/Gra
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import { trackEvent } from "@/lib/analytics/tracker";
 import { ownerAccess } from "@/lib/analytics/analytics.functions";
-import { BudgetBuilder } from "@/components/autogrant/BudgetBuilder";
+import {
+  BudgetBuilder,
+  type BudgetLineDetails,
+  type IncomingBudgetEquipment,
+} from "@/components/autogrant/BudgetBuilder";
 import { EmptyState } from "@/components/autogrant/EmptyState";
 import { Compass, Upload } from "lucide-react";
 import { composeLocation, parseLocation, type LiveGrant } from "@/lib/grants-gov/rules";
@@ -482,6 +486,9 @@ function IndexComponent() {
   const [copilotQuestion, setCopilotQuestion] = useState<
     { id: number; text: string } | undefined
   >();
+  const [incomingBudgetLine, setIncomingBudgetLine] = useState<IncomingBudgetEquipment | null>(
+    null,
+  );
   const activeProject = intake?.project_name || "No project specified";
   const [fundingGoal, setFundingGoal] = useState<number>(0);
   const [eligibilityFacts, setEligibilityFacts] =
@@ -809,6 +816,20 @@ function IndexComponent() {
     }
     return parts.join(" | ");
   }, [bankAccount, bankDeposits]);
+
+  const askCopilotAboutBudgetLine = (context = "budget line item", details?: BudgetLineDetails) => {
+    const fields = details
+      ? Object.entries(details)
+          .filter(([, value]) => value.trim().length > 0)
+          .map(([key, value]) => `${key}: ${value.trim()}`)
+          .join("; ")
+      : "";
+    const detailText = fields ? ` Current line fields: ${fields}.` : "";
+    setCopilotQuestion((current) => ({
+      id: (current?.id ?? 0) + 1,
+      text: `Help me with ${context} on my Budget page.${detailText} Ask me for missing details one at a time. If I do not know the price, look up real store prices and show me a few priced options. Do not guess any amount, freight, tax, purpose, or milestone.`,
+    }));
+  };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -2317,6 +2338,8 @@ function IndexComponent() {
                   /budget/i.test(`${doc.name} ${doc.slotKey ?? ""}`),
                 )}
                 onOpenVaultDoc={(doc) => setViewing(doc)}
+                onAskMissingDetails={askCopilotAboutBudgetLine}
+                incomingEquipment={incomingBudgetLine}
               />
             </div>
           </section>
@@ -3141,12 +3164,7 @@ function IndexComponent() {
           }}
           onClose={() => setStudioOpen(false)}
           onSaved={() => void reloadWorkspace()}
-          onAskMissingDetails={(context = "budget line item") =>
-            setCopilotQuestion((current) => ({
-              id: (current?.id ?? 0) + 1,
-              text: `I am adding a ${context}${bankContextSummary ? ` (Context: ${bankContextSummary})` : ""}. Ask me for the missing details one at a time: what the money is for, the amount or quote/estimate, and the goal or milestone it supports. Do not guess or supply answers for me.`,
-            }))
-          }
+          onAskMissingDetails={askCopilotAboutBudgetLine}
         />
       )}
       {noticeTarget ? (
@@ -3176,6 +3194,21 @@ function IndexComponent() {
         onUploadFile={(file) => uploadVaultFile(file, { source: "spark" })}
         onReplyComplete={() => void reloadWorkspace()}
         onActionComplete={(action: Exclude<CopilotAction, { type: "none" }>) => {
+          if (action.type === "add_budget_equipment_item") {
+            setCockpitView("Budget");
+            setIncomingBudgetLine((current) => ({
+              id: (current?.id ?? 0) + 1,
+              vendor: action.vendor,
+              quantity: action.quantity,
+              unitCost: action.unitCost,
+              priceLink: action.priceLink,
+              priceSource: action.priceSource,
+              ...(action.purpose ? { purpose: action.purpose } : {}),
+              ...(action.milestone ? { milestone: action.milestone } : {}),
+            }));
+            setStatusMessage(`Added ${action.itemName} to your Budget worksheet.`);
+            return;
+          }
           if (action.type === "search_grants" || action.type === "analyze_guidelines")
             setCockpitView("Grants");
           if (

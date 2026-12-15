@@ -195,7 +195,9 @@ export function productLinksFromHtml(
     if (resolved.hostname !== new URL(baseUrl).hostname) continue;
     const path = resolved.pathname;
     const looksLikeProduct =
-      /\/(?:product|products|p)\//iu.test(path) || /\.html?$/iu.test(path);
+      /\/(?:product|products|p|ip|dp|gp\/product)\//iu.test(path) ||
+      /\.html?$/iu.test(path) ||
+      /\.p$/iu.test(path);
     if (!looksLikeProduct) continue;
     const text = `${path} ${match[2] ?? ""}`.toLowerCase();
     const hits = wanted.filter((word) => word.length > 2 && text.includes(word)).length;

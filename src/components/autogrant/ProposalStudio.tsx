@@ -46,7 +46,7 @@ import {
   programGuidanceForProgram,
   winnerResearchForProgram,
 } from "@/lib/grants/sources/winner-research";
-import { BudgetBuilder } from "./BudgetBuilder";
+import { BudgetBuilder, type BudgetLineDetails } from "./BudgetBuilder";
 import { PortalAnswers } from "./PortalAnswers";
 import { FinalSummaryPanel } from "./FinalSummaryPanel";
 import { GrantSummaryPanel } from "./GrantSummaryPanel";
@@ -203,7 +203,7 @@ export function ProposalStudio({
   vaultAttachments?: readonly { fileName: string; storagePath: string }[];
   applicant?: PackageApplicant;
   initialView?: ProposalStudioView;
-  onAskMissingDetails?: () => void;
+  onAskMissingDetails?: (context?: string, details?: BudgetLineDetails) => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
