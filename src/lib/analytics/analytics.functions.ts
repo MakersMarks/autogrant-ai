@@ -196,8 +196,14 @@ export const recordAnalytics = createServerFn({ method: "POST" })
 
     let userId: string | null = null;
     let country: string | null = null;
+    // The address that served this page. When the same app runs on two hosts,
+    // each visit is stored with the host that wrote it, so one report can show
+    // both sites without guessing which number came from where.
+    let site: string | null = null;
     try {
       const request = getRequest();
+      const host = (request?.headers.get("host") ?? "").trim().toLowerCase();
+      if (/^[a-z0-9.-]{3,120}$/u.test(host)) site = host;
       const token = request?.headers.get("authorization")?.replace(/^Bearer\s+/iu, "") ?? "";
       const header = request?.headers.get("cf-ipcountry")?.toUpperCase() ?? "";
       if (/^[A-Z]{2}$/u.test(header)) country = header;
@@ -230,7 +236,11 @@ export const recordAnalytics = createServerFn({ method: "POST" })
           utm_campaign: event.utmCampaign ?? null,
           utm_term: event.utmTerm ?? null,
           utm_content: event.utmContent ?? null,
-          properties: { ...(event.properties ?? {}), ...(country ? { country } : {}) },
+          properties: {
+            ...(event.properties ?? {}),
+            ...(country ? { country } : {}),
+            ...(site ? { site } : {}),
+          },
         })),
       );
       if (error) return { recorded: 0, reason: "Analytics could not store the events." };

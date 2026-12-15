@@ -8,6 +8,7 @@ import {
   growthSuggestions,
   isAnalyticsOwner,
   sanitizeEvent,
+  siteName,
   trafficReport,
   type AnalyticsEvent,
 } from "@/lib/analytics/events";
@@ -88,6 +89,35 @@ describe("traffic report", () => {
       { key: "Organic search", count: 1 },
     ]);
     expect(report.devices).toEqual([{ key: "mobile", count: 2 }]);
+  });
+
+  it("counts each session under the site that served it", () => {
+    const events = [
+      event({
+        id: "1",
+        sessionId: "session-0001",
+        properties: { site: "makersmarks-autogrant-ai.example.workers.dev" },
+      }),
+      event({
+        id: "2",
+        sessionId: "session-0001",
+        properties: { site: "makersmarks-autogrant-ai.example.workers.dev" },
+      }),
+      event({ id: "3", sessionId: "session-0002", properties: { site: "autogrant-ai.lovable.app" } }),
+      event({ id: "4", sessionId: "session-0003", properties: {} }),
+    ];
+
+    const report = trafficReport(events, 7);
+
+    expect(report.visits).toBe(3);
+    expect(report.sites).toEqual([
+      { key: "Cloudflare Worker", count: 1 },
+      { key: "Lovable", count: 1 },
+      { key: "Not recorded", count: 1 },
+    ]);
+    expect(siteName("autogrant-ai.lovable.app")).toBe("Lovable");
+    expect(siteName("autogrant.example.com")).toBe("autogrant.example.com");
+    expect(siteName("")).toBe("Not recorded");
   });
 
   it("classifies AI, social and marketing sources", () => {

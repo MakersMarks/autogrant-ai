@@ -973,6 +973,18 @@ export function OwnerAnalytics() {
                 The first stored event of a session names the source. A finish means the session
                 fired the quiz finish event.
               </p>
+              <div className="mt-3" data-testid="traffic-by-site">
+                <MixList
+                  title="Visits by site"
+                  items={traffic.sites}
+                  total={traffic.visits}
+                />
+                <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
+                  Each session counts once, under the address that served it. A visit stored
+                  before the site was recorded says “Not recorded”. Lovable&apos;s own dashboard
+                  counts page loads its own way, so its total can differ from this table.
+                </p>
+              </div>
               {channels.length ? (
                 <div className="mt-2 overflow-x-auto">
                   <table className="w-full min-w-[22rem] text-left text-xs">

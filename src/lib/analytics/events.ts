@@ -213,6 +213,19 @@ export function channelConversion(events: readonly AnalyticsEvent[]): ChannelCon
     .sort((a, b) => b.visits - a.visits || a.channel.localeCompare(b.channel));
 }
 
+/**
+ * The plain name of the site that served a visit, from the stored host. Two
+ * deployments of the same app write to one table, so the owner reads one number
+ * and sees how much of it came from each place.
+ */
+export function siteName(host: string | null | undefined): string {
+  const value = (host ?? "").trim().toLowerCase();
+  if (!value) return "Not recorded";
+  if (value.endsWith("lovable.app") || value === "lovable.dev") return "Lovable";
+  if (value.endsWith("workers.dev")) return "Cloudflare Worker";
+  return value;
+}
+
 export type TrafficReport = {
   visits: number;
   pageviews: number;
@@ -222,6 +235,8 @@ export type TrafficReport = {
   devices: Array<{ key: string; count: number }>;
   channels: Array<{ key: string; count: number }>;
   countries: Array<{ key: string; count: number }>;
+  /** One count per session, under the site that served its first event. */
+  sites: Array<{ key: string; count: number }>;
 };
 
 function counted(values: Iterable<string>): Array<{ key: string; count: number }> {
@@ -281,6 +296,7 @@ export function trafficReport(
     countries: counted(
       firsts.map((event) => String(event.properties?.["country"] ?? "Not recorded")),
     ),
+    sites: counted(firsts.map((event) => siteName(String(event.properties?.["site"] ?? "")))),
   };
 }
 
