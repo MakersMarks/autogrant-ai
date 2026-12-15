@@ -75,7 +75,7 @@ export function FunderRubricPanel({
             </button>
           ) : (
             <p className="text-[11px] text-amber-700">
-              Open Grant Requirements to paste the notice text or upload its PDF. The rubric is read
+              Open Grant Requirements to paste the notice text or upload its PDF. The rubric comes
               from that source.
             </p>
           )}
@@ -148,7 +148,7 @@ export function FunderRubricPanel({
         <>
           <p className="text-xs text-muted-foreground">
             {extractionStatus === "portal_only"
-              ? "AutoGrant could not read the public notice text. Open the funder's portal and check its review criteria; AutoGrant will not guess."
+              ? "AutoGrant could not read the public notice text. Open the funder's portal and check its review criteria. AutoGrant will not guess."
               : "The notice AutoGrant read published no list of scored criteria. Check the funder's review section or ask the program officer before you draft."}
           </p>
           {sourceUrl && (
@@ -166,8 +166,8 @@ export function FunderRubricPanel({
 
       {read && periodMonths ? (
         <p className="text-[11px] text-muted-foreground">
-          Period of performance: {periodMonths} months. Plan the work from the award date through
-          that window.
+          Period of performance: {periodMonths} months. Plan the work from the award date for that
+          many months.
         </p>
       ) : null}
       {read && fromSavedRead && canRead && onRead ? (

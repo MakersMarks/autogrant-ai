@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import type { Grant } from "@/lib/grants";
 import { summarizeGrantListing } from "@/lib/grants-gov/grants.functions";
+import { grantNeeds } from "@/lib/grants/grant-needs";
+import { GrantNeedsPanel } from "./GrantNeedsPanel";
 
 type SummaryGrant = Grant & {
   eligibleEntityTypes?: readonly string[];
@@ -44,6 +46,14 @@ export function GrantSummaryPanel({ grant }: { grant: SummaryGrant }) {
       : "Not stated in the saved listing.");
   const requirements = grant.prerequisites ?? [];
   const summaryText = grant.summaryText?.trim() ?? "";
+  const needs = grantNeeds({
+    title: grant.title,
+    summaryText: grant.summaryText,
+    eligibilityReason: grant.eligibilityReason,
+    prerequisites: grant.prerequisites,
+    requiredDocuments: grant.requiredDocuments,
+    screen: grant.screen,
+  });
 
   const run = async () => {
     setBusy(true);
@@ -89,6 +99,8 @@ export function GrantSummaryPanel({ grant }: { grant: SummaryGrant }) {
         <Fact label="Funder" value={grant.funder ?? ""} />
         <Fact label="Who can apply" value={eligibility} />
       </div>
+
+      <GrantNeedsPanel needs={needs} />
 
       <div>
         <p className="text-xs font-semibold">What the listing says</p>

@@ -293,7 +293,7 @@ export function BudgetBuilder({
       const reading = await readPrice({ data: { url } });
       setPriceResults((current) => ({ ...current, [index]: reading }));
       toast.success(
-        `Read ${reading.prices.length} price${reading.prices.length === 1 ? "" : "s"} from ${reading.store}. Pick the one you will use.`,
+        `Read ${reading.prices.length} price${reading.prices.length === 1 ? "" : "s"} from ${reading.store}. Pick the one to use.`,
       );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "That product page could not be read.");
@@ -391,7 +391,7 @@ export function BudgetBuilder({
         setFoundPrice(result.price);
         setFindNote(
           result.status === "saved"
-            ? `Saved price from another search. ${result.price.old ? "It is old — confirm it on the store page." : "Read from the store page."}`
+            ? `Price saved from another search. ${result.price.old ? "It is old. Confirm it on the store page." : "Read from the store page."}`
             : "Found on a store page and saved to the shared table.",
         );
       } else if (result.status === "no_key") {
@@ -400,7 +400,7 @@ export function BudgetBuilder({
         setFindNote("The search key was refused. Paste the store link below.");
       } else if (result.status === "budget") {
         setFindNote(
-          `The free search budget is used (${result.used} of ${result.cap} this month). Paste a store link, or read a saved price.`,
+          `The free searches for this month are used (${result.used} of ${result.cap}). Paste a store link, or read a saved price.`,
         );
       } else if (result.status === "not_found") {
         setFindNote("No price found yet. Tell us the exact model, or paste the store link below.");
@@ -449,7 +449,7 @@ export function BudgetBuilder({
           missing.push(item);
           if (result.status === "no_key") blocker = "Paste a store link for each item.";
           else if (result.status === "budget")
-            blocker = `The free search budget is used (${result.used} of ${result.cap} this month). Paste a store link for the items still missing.`;
+            blocker = `The free searches for this month are used (${result.used} of ${result.cap}). Paste a store link for the missing items.`;
           else if (result.status === "key_refused")
             blocker = "The search key was refused. Paste a store link for each item.";
         }
@@ -468,7 +468,7 @@ export function BudgetBuilder({
     } else {
       setWantedNote(
         blocker ||
-          `No real price found for: ${missing.join(", ")}. Paste a store link for each item, and AutoGrant will read the price from the page.`,
+          `No real price found for: ${missing.join(", ")}. Paste a store link for each item. AutoGrant will read the price from the page.`,
       );
     }
   };
@@ -539,7 +539,7 @@ export function BudgetBuilder({
     });
     setLinkResults((items) => items.filter((item) => item.reading !== reading));
     toast.success(
-      "Line added with the store, price and basis. Add freight, tax, purpose and milestone.",
+      "Line added with the store, price and source. Add freight, tax, purpose and milestone.",
     );
   };
   /** Use a price the page printed, and keep the store, link and read date as the basis. */
@@ -561,14 +561,14 @@ export function BudgetBuilder({
       delete next[index];
       return next;
     });
-    toast.success("Unit cost and basis set from the page you linked.");
+    toast.success("Unit cost and source set from the page you linked.");
   };
   const copyJustification = async () => {
     try {
       await navigator.clipboard.writeText(justification);
       toast.success("Budget justification copied");
     } catch {
-      toast.error("Could not copy the justification");
+      toast.error("Could not copy the text.");
     }
   };
 
@@ -577,23 +577,23 @@ export function BudgetBuilder({
       <div>
         <h4 className="text-base font-bold">Budget</h4>
         <p className="text-sm text-teal-100/80 mt-1">
-          Enter costs from quotes or documented estimates and terms from the official grant notice.
-          This worksheet calculates the project total, grant request, and required match; it will
-          not guess missing amounts.
+          Enter costs from quotes or estimates. Enter award terms from the grant notice. This sheet
+          adds up the project total, the grant request and the match you need. It will not guess a
+          missing amount.
         </p>
       </div>
 
       {savedBudgetDocs.length > 0 && (
         <section className="bg-teal-950 border border-teal-800 rounded-xl p-4 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <h5 className="font-semibold text-sm">Saved budget records in Vault</h5>
+            <h5 className="font-semibold text-sm">Saved budget files in Vault</h5>
             <span className="text-[11px] font-mono text-teal-200">
               {savedBudgetDocs.length} saved
             </span>
           </div>
           <p className="text-xs text-teal-100/80">
-            Budget line items added in chat and saved budget justifications are stored in your Vault
-            so they persist across sessions.
+            Budget lines from chat and saved budget justifications stay in your Vault. That way
+            they are still here next time.
           </p>
           <div className="space-y-1.5">
             {savedBudgetDocs.map((doc) => (
@@ -626,7 +626,7 @@ export function BudgetBuilder({
             onClick={() => setTrack("small_business")}
             className={`px-3 py-2 rounded-lg border text-xs font-semibold ${track === "small_business" ? "border-primary bg-primary/10 text-primary" : "border-border"}`}
           >
-            Small Business — Itemized Quotes
+            Small Business — Cost lines with quotes
           </button>
           <button
             type="button"
@@ -634,13 +634,13 @@ export function BudgetBuilder({
             onClick={() => setTrack("federal")}
             className={`px-3 py-2 rounded-lg border text-xs font-semibold ${track === "federal" ? "border-primary bg-primary/10 text-primary" : "border-border"}`}
           >
-            Federal — SF-424A Planning Worksheet
+            Federal — SF-424A planning sheet
           </button>
         </div>
         {track === "federal" && (
           <p className="text-sm text-amber-200">
-            Planning aid only. This does not create or submit the official SF-424A. Verify
-            categories and amounts against the agency solicitation and current federal form.
+            This is a planning aid only. It does not create or submit the official SF-424A. Check
+            each amount against the agency notice. Also check the current federal form.
           </p>
         )}
       </section>
@@ -648,12 +648,12 @@ export function BudgetBuilder({
       <section className="bg-teal-950 border border-teal-800 rounded-xl p-4 space-y-4">
         <h5 className="font-semibold text-sm">Grant terms</h5>
         <p className="text-sm text-teal-100/80">
-          Copy the award limit and cost-share rate from the grant notice. If the notice does not
-          state one, check the box to say so.
+          Copy the award limit and match rate from the grant notice. If the notice does not state
+          one, check the box to say so.
         </p>
         <div className="grid gap-4 md:grid-cols-2">
           <label className="space-y-1 text-xs">
-            <span className="block font-medium">Award ceiling ($)</span>
+            <span className="block font-medium">Most the funder will pay ($)</span>
             <input
               aria-label="Award ceiling"
               type="number"
@@ -671,13 +671,11 @@ export function BudgetBuilder({
                 checked={noCeiling}
                 onChange={(e) => setNoCeiling(e.target.checked)}
               />
-              No award ceiling stated in the terms
+              No award limit stated in the notice
             </span>
           </label>
           <label className="space-y-1 text-xs">
-            <span className="block font-medium">
-              Cost-sharing percentage of total project costs
-            </span>
+            <span className="block font-medium">Match you must put in (% of total cost)</span>
             <input
               aria-label="Cost-sharing percentage"
               type="number"
@@ -696,14 +694,14 @@ export function BudgetBuilder({
                 checked={noMatch}
                 onChange={(e) => setNoMatch(e.target.checked)}
               />
-              No cost-sharing percentage stated in the terms
+              No match rate stated in the notice
             </span>
           </label>
         </div>
         {exactAward !== null && (
           <p className="text-xs text-teal-100/80">
             This program pays exactly {formatMoney(exactAward)}. Your grant request must equal that
-            amount, not only stay under it.
+            amount. It cannot be less.
           </p>
         )}
         {!termsComplete && (
@@ -720,8 +718,8 @@ export function BudgetBuilder({
               <div>
                 <h5 className="font-semibold text-sm">Equipment</h5>
                 <p className="text-sm text-teal-100/80">
-                  Use a vendor quote for quantity, unit price, freight, and tax. Explain why the
-                  item is needed and what project milestone it supports.
+                  Use a vendor quote for quantity, unit price, freight and tax. Say why you need
+                  the item and which goal it supports.
                 </p>
               </div>
               <button
@@ -738,8 +736,8 @@ export function BudgetBuilder({
             <div className="rounded-lg border border-teal-700/60 bg-[#0b3d3a]/60 p-3 space-y-2">
               <p className="text-sm font-semibold">Name what you need. We find the real prices.</p>
               <p className="text-xs text-teal-100/80">
-                Put one item per line. AutoGrant finds a store page, reads the published price, and
-                adds the line with the link and the read date. It never guesses a market price.
+                Put one item per line. AutoGrant finds a store page and reads its price. It adds the
+                line with the link and the date it read. It never guesses a market price.
               </p>
               <textarea
                 aria-label="Items you need"
@@ -766,9 +764,9 @@ export function BudgetBuilder({
             <div className="rounded-lg border border-teal-700/60 bg-[#0b3d3a]/60 p-3 space-y-2">
               <p className="text-sm font-semibold">Find a real price (saved for every user)</p>
               <p className="text-xs text-teal-100/80">
-                AutoGrant looks for the store page, reads the price the page publishes, and saves it
-                with the link and the date. The same product is not searched twice. If it cannot
-                find a price, it says so and asks for the model or a store link.
+                AutoGrant looks for the store page and reads the price it shows. It saves the price
+                with the link and the date. It does not search the same product twice. If it finds
+                no price, it says so. Then it asks for the model or a store link.
               </p>
               <div className="flex flex-wrap items-end gap-2">
                 <label className="min-w-[13rem] flex-1 space-y-1 text-xs">
@@ -849,9 +847,9 @@ export function BudgetBuilder({
             <div className="rounded-lg border border-primary/40 bg-[#0b3d3a]/60 p-3 space-y-2">
               <p className="text-sm font-semibold">Read prices from store links</p>
               <p className="text-xs text-teal-100/80">
-                Paste one product link per line. AutoGrant reads the price the page publishes and
-                adds a line with the store, the price and the basis. Freight, tax, purpose and
-                milestone are still yours to enter.
+                Paste one product link per line. AutoGrant reads the price on the page. It adds a
+                line with the store, the price and the source. You still enter freight, tax,
+                purpose and milestone.
               </p>
               <div className="flex flex-wrap items-end gap-2">
                 <label className="min-w-[14rem] flex-1 space-y-1 text-xs">
@@ -875,8 +873,8 @@ export function BudgetBuilder({
                 </button>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Search returns store pages, not prices. Pick one, and AutoGrant reads the price the
-                page publishes.
+                Search returns store pages, not prices. Pick one. AutoGrant then reads the price on
+                the page.
               </p>
               {searchNote && <p className="text-xs text-amber-300">{searchNote}</p>}
               {searchResults.map((result) => (
@@ -1060,7 +1058,7 @@ export function BudgetBuilder({
             ))}
             {equipment.length === 0 && (
               <p className="text-sm text-teal-200/70">
-                No equipment costs. Add a line only if equipment is part of the project.
+                No equipment costs. Add a line only if you need equipment for the project.
               </p>
             )}
           </section>
@@ -1069,8 +1067,8 @@ export function BudgetBuilder({
               <div>
                 <h5 className="font-semibold text-sm">Other project costs</h5>
                 <p className="text-sm text-teal-100/80">
-                  For non-equipment costs, name the category, show the quote or calculation behind
-                  the amount, and explain its purpose and milestone.
+                  Use this for costs that are not equipment. Name the category and show the quote or
+                  math behind the amount. Say what it pays for and which goal it supports.
                 </p>
               </div>
               <button
@@ -1081,7 +1079,7 @@ export function BudgetBuilder({
                 }}
                 className="px-3 py-2 border border-border rounded-lg text-xs font-semibold"
               >
-                Add institutional cost
+                Add another cost
               </button>
             </div>
             {institutional.map((item, index) => (
@@ -1135,7 +1133,7 @@ export function BudgetBuilder({
             ))}
             {institutional.length === 0 && (
               <p className="text-sm text-teal-200/70">
-                No other project costs. Add a line for each non-equipment cost.
+                No other project costs. Add a line for each cost that is not equipment.
               </p>
             )}
           </section>
@@ -1144,8 +1142,8 @@ export function BudgetBuilder({
         <section className="bg-teal-950 border border-teal-800 rounded-xl p-4 space-y-3">
           <h5 className="font-semibold text-sm">Federal cost categories</h5>
           <p className="text-sm text-teal-100/80">
-            Enter the amount requested in each category from the federal notice. Use 0 for
-            categories with no costs and confirm each cost is allowed by the notice.
+            Enter the amount you ask for in each category from the federal notice. Use 0 for
+            categories with no cost. Check that the notice allows each cost.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             {federalBudgetCategoryNames.map((category) => (
@@ -1169,8 +1167,8 @@ export function BudgetBuilder({
 
       {termsComplete && !costsComplete && (
         <p className="text-sm font-medium text-amber-200">
-          Enter each amount, or 0 when there is no cost, before calculating. Use a quote or
-          documented estimate as your source.
+          Enter each amount, or 0 if there is no cost, before you calculate. Use a quote or
+          estimate as your source.
         </p>
       )}
       {(() => {
@@ -1211,7 +1209,7 @@ export function BudgetBuilder({
       {initialFromOtherGrant && (
         <p className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs text-teal-800">
           You started from your last budget. The lines and prices are yours. Check each one for this
-          funder, and fit them to the cap below if it is smaller.
+          funder. If the cap below is smaller, fit the lines to it.
         </p>
       )}
       {!termsComplete || !costsComplete || !calculation ? null : ceilingValue === null ||
@@ -1224,10 +1222,10 @@ export function BudgetBuilder({
           </h5>
           <p className={`text-xs ${capExceeded ? "text-red-700" : "text-teal-800"}`}>
             The funder&apos;s maximum is <strong>{formatMoney(ceilingValue)}</strong>. Your request
-            is <strong>{formatMoney(calculation.grantRequest)}</strong>
+            is <strong>{formatMoney(calculation.grantRequest)}</strong>.{" "}
             {capExceeded
-              ? `, which is ${formatMoney(calculation.grantRequest - ceilingValue)} over. A reviewer can reject a budget above the maximum.`
-              : ", which is inside the cap."}
+              ? `That is ${formatMoney(calculation.grantRequest - ceilingValue)} over the cap. A reviewer can reject a budget above the limit.`
+              : "That is inside the cap."}
           </p>
           {capExceeded && (
             <button

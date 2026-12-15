@@ -2,6 +2,7 @@ import raw from "@/data/grant-directory.json";
 import type { UnifiedGrant } from "@/lib/grants";
 import { curatedPreviewRows, type PreviewProgram } from "@/lib/grants/preview-ranking";
 import { regionFromScope } from "@/lib/grants/preview-fit";
+import { grantNeeds } from "@/lib/grants/grant-needs";
 
 /**
  * The one checked directory.
@@ -63,6 +64,7 @@ export function directoryPreviewPrograms(
     includeStateDirectories: true,
   }).map((row) => {
     const program = byId.get(row.id);
+    const needs = program ? grantNeeds(program) : null;
     return {
       ...row,
       source_url: program?.sourceUrl ?? null,
@@ -74,7 +76,14 @@ export function directoryPreviewPrograms(
       set_asides: program?.demographicSetAsides ?? [],
       demographic_match: program?.demographicMatch ?? row.demographic_match ?? "any",
       match_required: program?.costSharingRequired ?? null,
-      documents: program?.prerequisites ?? [],
+      // Name only the files this record actually asks the founder to upload.
+      documents: needs
+        ? needs.documents.filter((document) => document.kind === "upload").map((document) => document.name)
+        : [],
+      ...(needs ? { ein_status: needs.ein.status } : {}),
+      ...(needs && needs.info.length
+        ? { info_needs: needs.info.map((item) => item.label) }
+        : {}),
       apply_url: program?.directApplyUrl ?? null,
     };
   });

@@ -80,8 +80,7 @@ export function FinalSummaryPanel({
         <div>
           <h4 className="text-sm font-bold">Executive summary comes last</h4>
           <p className="mt-1 text-xs text-muted-foreground">
-            It uses your profile, Vault evidence, grant, drafted narrative and budget. Finish these
-            first:
+            It uses your profile, Vault evidence, grant, draft and budget. Finish these first:
           </p>
         </div>
         <ul className="space-y-1.5 text-xs text-muted-foreground">
@@ -111,12 +110,12 @@ export function FinalSummaryPanel({
       <div>
         <h4 className="text-sm font-bold">Executive summary</h4>
         <p className="mt-1 text-xs text-muted-foreground">
-          Written last. Keep it to one page unless the funder allows more. It uses your profile,
-          Vault evidence, grant, budget and drafted narrative. Write continuous prose. Use headings
-          only when the funder&apos;s own prompt requires them. Plain text, no Markdown.{" "}
+          Write this last. Keep it to one page unless the funder allows more. It uses your profile,
+          Vault evidence, grant, budget and draft. Write in full sentences. Use headings only if the
+          funder&apos;s prompt asks for them. Use plain text, not Markdown.{" "}
           {limit
             ? `Limit from the notice: ${limitText}. AutoGrant follows it.`
-            : `AutoGrant limit: ${limitText}. No summary limit was read from the notice; check the funder's portal.`}
+            : `AutoGrant limit: ${limitText}. The notice gave no summary limit. Check the funder's portal.`}
         </p>
       </div>
 
@@ -167,7 +166,7 @@ export function FinalSummaryPanel({
               setNarrative(result.narrative);
               onSummarySaved?.();
             } catch (e) {
-              setError(e instanceof Error ? e.message : "Summary generation failed.");
+              setError(e instanceof Error ? e.message : "The summary could not be written.");
             } finally {
               setBusy(false);
             }

@@ -83,7 +83,7 @@ export function ReadinessInterview({
   const header = (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h4 className="text-sm font-bold">Before you draft: readiness interview</h4>
+        <h4 className="text-sm font-bold">Before you draft: a short interview</h4>
         <p className="mt-0.5 text-[11px] text-muted-foreground">
           {readinessTrackLabel(track)} track · {answeredCount} of {questions.length} answered
         </p>
@@ -106,7 +106,7 @@ export function ReadinessInterview({
         <p className="text-xs text-muted-foreground">
           {answeredCount === questions.length
             ? "Every question has an answer. Open to review or change one."
-            : "Open to answer the questions funders expect before a draft. Your answers are used as facts."}
+            : "Open to answer the questions funders expect before a draft. We use your answers as facts."}
         </p>
       </section>
     );
@@ -118,8 +118,8 @@ export function ReadinessInterview({
       <p className="text-xs leading-relaxed text-muted-foreground">{readinessIntro(track)}</p>
       {!stage?.trim() && (
         <p className="rounded-lg border border-amber-600/40 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-          Your profile has no business stage, so these are new-business questions. Set the stage in
-          Intake Studio to change the questions and the document checklist.
+          Your profile has no business stage. So these are new-business questions. Set the stage in
+          Intake Studio to change the questions and the document list.
         </p>
       )}
 
@@ -148,7 +148,7 @@ export function ReadinessInterview({
                 >
                   <p className="font-semibold">{question.label}</p>
                   <p className={answer ? "mt-1 text-muted-foreground" : "mt-1 text-amber-700"}>
-                    {answer || "Not answered. Skip is allowed; the writer will not invent it."}
+                    {answer || "Not answered. You can skip it. The writer will not make it up."}
                   </p>
                 </li>
               );
@@ -238,8 +238,9 @@ export function ReadinessInterview({
             </p>
           )}
           <p className="text-[11px] text-muted-foreground">
-            Answers stay on this device for this grant and go to the writer as your facts. Do not
-            enter passwords, bank account numbers, Social Security numbers, or other secrets.
+            Answers stay on this device for this grant. They go to the writer as your facts. Do not
+            enter passwords or bank account numbers. Do not enter private IDs, like a Social
+            Security number.
           </p>
         </div>
       )}
@@ -267,11 +268,11 @@ export function ReadinessInterview({
 
       <details className="rounded-lg border border-border bg-muted/20 p-3">
         <summary className="cursor-pointer text-xs font-semibold text-primary">
-          Documents funders may ask for — and what to do if you do not have one
+          Documents a funder may ask for, and what to do if you lack one
         </summary>
         <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-          Not every funder requires every document. Read the notice first, then ask the funder
-          whether it accepts an alternative. Do not create or alter a document to fit a requirement.
+          Each funder asks for its own files. Read the notice first. Then ask the funder if it
+          accepts something else. Do not create or change a document to fit a rule.
         </p>
         <ul className="mt-2 space-y-2">
           {documents.map((document) => (

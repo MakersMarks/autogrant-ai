@@ -530,7 +530,7 @@ function IndexComponent() {
         tier: "[Opportunity]",
         categoryCode: intake?.sector_code ?? "BC",
         eligibilityReason:
-          "Confirm current eligibility and open funding cycle on the official funder site.",
+          "Confirm who can apply and the current funding round on the funder's official page.",
         deadline: isOpening ? `Opens ${notice.date ?? "soon"}` : (notice.date ?? "Check current cycle"),
         ...(!isOpening && notice.date ? { closeDate: notice.date } : {}),
         ...(notice.url ? { officialUrl: notice.url } : {}),
@@ -567,7 +567,7 @@ function IndexComponent() {
   const openPathStep = (step: ApplicationStepKey) => {
     if (step === "profile") {
       if (!userSession) {
-        setStatusMessage("Sign in to save your business profile; it takes about five minutes.");
+        setStatusMessage("Sign in to save your business profile. It takes about five minutes.");
         setShowAuth(true);
         return;
       }
@@ -587,9 +587,9 @@ function IndexComponent() {
     if (!selectedGrant) {
       if (proposals.length > 0) {
         changeWorkspaceView("Tracker");
-        setStatusMessage("Open the saved application in the tracker to continue this step.");
+        setStatusMessage("Open the saved application in the tracker to continue.");
       } else {
-        setStatusMessage("Choose a grant to open this step in the Proposal studio.");
+        setStatusMessage("Choose a grant first, then open this step in the proposal studio.");
       }
       return;
     }
@@ -718,8 +718,8 @@ function IndexComponent() {
       await persistBankState(updated, bankDeposits);
       setStatusMessage(
         updated.connected
-          ? `Saved bank details for ${updated.institutionName} (${updated.accountType} ••••${updated.mask}). This is a manual reference; no bank connection was created.`
-          : "Saved bank profile details. No bank connection was created.",
+          ? `Saved bank details for ${updated.institutionName} (${updated.accountType} ••••${updated.mask}). You entered these by hand. No bank connection was made.`
+          : "Saved bank details. No bank connection was made.",
       );
     },
     [bankDeposits, persistBankState],
@@ -744,7 +744,7 @@ function IndexComponent() {
       setBankDeposits(updatedDeposits);
       await persistBankState(bankAccount, updatedDeposits);
       setStatusMessage(
-        `Recorded $${input.amount.toLocaleString()} deposit (${newRecord.sourceLabel}) and updated recorded awarded funds.`,
+        `Recorded the $${input.amount.toLocaleString()} deposit (${newRecord.sourceLabel}). Your recorded awards are up to date.`,
       );
     },
     [bankAccount, bankDeposits, persistBankState],
@@ -799,7 +799,7 @@ function IndexComponent() {
   const reloadWorkspace = useCallback(async () => {
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError) {
-      setStatusMessage(`Could not verify the current user while reloading: ${authError.message}`);
+      setStatusMessage(`Could not check your sign-in while reloading: ${authError.message}`);
       return;
     }
     const [profileResult, documentsResult, applicationsResult] = await Promise.all([
@@ -814,7 +814,7 @@ function IndexComponent() {
     ].filter(Boolean);
     if (loadErrors.length) {
       setStatusMessage(
-        `Workspace could not be fully loaded: ${loadErrors.map((error) => error?.message).join("; ")}`,
+        `Could not load all of your workspace: ${loadErrors.map((error) => error?.message).join("; ")}`,
       );
       return;
     }
@@ -1137,7 +1137,7 @@ function IndexComponent() {
     // so a signed-out visitor is asked to sign in rather than shown a dialog whose
     // every action is disabled.
     if (!userSession) {
-      setStatusMessage("Sign in to turn Autopilot on; the preference is saved to your profile.");
+      setStatusMessage("Sign in to turn Autopilot on. Your choice is saved to your profile.");
       setShowAuth(true);
       return;
     }
@@ -1148,7 +1148,7 @@ function IndexComponent() {
     }
     if (!(await writeAutopilotPreference(true))) return;
     setStatusMessage(
-      "Autopilot preference is on. Applications still require your review and portal submission.",
+      "Autopilot is on. You still review each application and submit it in the funder's portal.",
     );
   };
 
@@ -1184,7 +1184,7 @@ function IndexComponent() {
     }
     if (!settingsCity.trim() || !settingsStateCode.trim()) {
       setStatusMessage(
-        "Add your city and state so grant matching and drafted documents can use your location.",
+        "Add your city and state. Grant matching and drafts use your location.",
       );
       return;
     }
@@ -1247,14 +1247,14 @@ function IndexComponent() {
     setSettingsSaving(false);
     if (metadataError) {
       setStatusMessage(
-        `Notification email was saved, but name/preferences were not: ${metadataError.message}`,
+        `Notification email saved. Name and preferences were not saved: ${metadataError.message}`,
       );
       return;
     }
     if (data.user)
       setUserSession((current) => (current ? { ...current, user: data.user } : current));
     setStatusMessage(
-      "Settings saved. Notification opt-in is recorded, but email alerts are not currently sent by AutoGrant.",
+      "Settings saved. We recorded your email choice. AutoGrant does not send email alerts yet.",
     );
   };
 
@@ -1299,8 +1299,8 @@ function IndexComponent() {
       setSupportStatus({
         kind: "ok",
         text: normalized
-          ? `Support grant saved for ${normalized}. They must sign in with that exact email.`
-          : "Support access is off. No one can open your account through this support view.",
+          ? `Support access saved for ${normalized}. They must sign in with that exact email.`
+          : "Support access is off. No one can open your account through the support view.",
       });
     } catch (cause) {
       setSupportStatus({
@@ -1375,7 +1375,7 @@ function IndexComponent() {
       setConfirmNewPassword("");
       setPasswordStatus({
         kind: "ok",
-        text: "Password updated. Use the new password the next time you sign in.",
+        text: "Password updated. Use the new password when you sign in again.",
       });
     } catch {
       setPasswordStatus({
@@ -1393,7 +1393,7 @@ function IndexComponent() {
       const result = await withTimeout(
         deleteVaultFileFn({ data: { documentId: doc.id } }),
         20_000,
-        "The delete request timed out. Refresh the page to check whether the file was removed.",
+        "The delete request timed out. Refresh the page to check if the file was removed.",
       );
       const remaining = vaultDocs.filter((item) => item.id !== doc.id);
       setVaultDocs(remaining);
@@ -1419,7 +1419,7 @@ function IndexComponent() {
     if (!intakeComplete) {
       trackEvent("draft_blocked", { properties: { reason_code: "profile_incomplete" } });
       setStatusMessage(
-        "Complete the mission-critical profile fields before opening the proposal studio.",
+        "Fill in these key profile fields before you open the proposal studio.",
       );
       return;
     }
@@ -1545,7 +1545,7 @@ function IndexComponent() {
                   Autopilot readiness
                 </h2>
                 <p className="mt-1 text-xs text-teal-200/70">
-                  Autopilot needs {AUTOPILOT_REQUIREMENTS_SENTENCE}. Add the missing items here,
+                  Autopilot needs {AUTOPILOT_REQUIREMENTS_SENTENCE}. Add the missing items below,
                   then turn it on.
                 </p>
               </div>
@@ -1640,8 +1640,8 @@ function IndexComponent() {
               </Button>
             </div>
             <p className="text-[11px] text-teal-200/70">
-              Autopilot does not submit applications to funder portals. Review every draft and
-              submit it yourself.
+              Autopilot does not submit to any funder portal. You review each draft and submit it
+              yourself.
             </p>
           </section>
         </div>
@@ -1696,7 +1696,7 @@ function IndexComponent() {
               });
               if (metadataResult.error)
                 throw new Error(
-                  `Profile saved, but the follow-up answers could not be saved: ${metadataResult.error.message}`,
+                  `Profile saved. The follow-up answers could not be saved: ${metadataResult.error.message}`,
                 );
               setBusinessAnswers(profile.business_answers ?? []);
               setBusinessStory(data.voice_sample ?? "");
@@ -1721,8 +1721,8 @@ function IndexComponent() {
               );
               setStatusMessage(
                 profile.voice_sample?.trim() && !saved.calibrated
-                  ? "Intake saved. Your voice sample is stored, but it could not be analyzed yet; drafts still mirror the sample."
-                  : "Intake questionnaire completed and saved.",
+                  ? "Intake saved. Your voice sample is stored but not analyzed yet. Drafts still copy the sample."
+                  : "Profile questionnaire saved.",
               );
             }}
             onRequestSupport={() => setShowSupportConsole(true)}
@@ -1754,8 +1754,8 @@ function IndexComponent() {
             </div>
             <p className="mt-0.5 truncate text-xs text-slate-500">
               {businessStage === "pre_launch"
-                ? "Pre-Launch · prototype, seed, local innovation, and foundational setup"
-                : "Established · scale-up, equipment, matching, compliance, and capital allocation"}
+                ? "Pre-Launch · early idea, prototype, seed, local innovation, and setup"
+                : "Established · growth, equipment, matching funds, compliance, and spending plans"}
             </p>
           </div>
         </div>
@@ -1887,7 +1887,9 @@ function IndexComponent() {
                   {viewLabel("Dashboard")}
                 </h2>
               </div>
-              <p className="text-xs text-slate-500">Your non-dilutive funding snapshot</p>
+              <p className="text-xs text-slate-500">
+                Your funding at a glance. Grants only: no loans or equity.
+              </p>
             </div>
             {intakeComplete ? null : (
               <StartHere
@@ -1895,7 +1897,7 @@ function IndexComponent() {
                 onStart={() => {
                   if (!userSession) {
                     setStatusMessage(
-                      "Sign in to save your business profile; it takes about five minutes.",
+                      "Sign in to save your business profile. It takes about five minutes.",
                     );
                     setShowAuth(true);
                     return;
@@ -1999,11 +2001,11 @@ function IndexComponent() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="font-display text-base font-bold text-slate-900">
-                        Business bank details (manual)
+                        Business bank details (entered by hand)
                       </h3>
                       <p className="text-xs leading-relaxed text-slate-500">
                         {bankAccount.connected
-                          ? `${bankAccount.institutionName} (${bankAccount.accountType} ••••${bankAccount.mask}) — details you entered for reference${bankAccount.lastSyncedAt ? `, saved ${new Date(bankAccount.lastSyncedAt).toLocaleString()}` : ""}. No bank connection is active.`
+                          ? `${bankAccount.institutionName} (${bankAccount.accountType} ••••${bankAccount.mask}). You entered these details for reference${bankAccount.lastSyncedAt ? `, saved ${new Date(bankAccount.lastSyncedAt).toLocaleString()}` : ""}. No bank connection is active.`
                           : "No bank details saved. Enter them in Settings or record a grant deposit below. AutoGrant does not connect to your bank."}
                       </p>
                     </div>
@@ -2043,7 +2045,7 @@ function IndexComponent() {
                   role="alert"
                   className="border border-amber-700 bg-amber-950/40 rounded-xl p-4 text-xs text-amber-200"
                 >
-                  Complete these profile fields before drafting: {profileMissingFields.join(", ")}.
+                  Fill in these profile fields before drafting: {profileMissingFields.join(", ")}.
                   <button
                     type="button"
                     onClick={() => setCockpitView("Profile")}
@@ -2059,7 +2061,7 @@ function IndexComponent() {
                     Grant readiness
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Profile and evidence currently in your workspace.
+                    The profile and files saved in your workspace right now.
                   </p>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -2068,7 +2070,7 @@ function IndexComponent() {
                     ready={intakeComplete}
                   />
                   <ReadinessItem
-                    label={`Core Vault documents ${coreVaultReadyCount}/${vaultReuse.requiredTotal} required`}
+                    label={`Core Vault files ${coreVaultReadyCount} of ${vaultReuse.requiredTotal} ready`}
                     ready={coreVaultReadyCount === vaultReuse.requiredTotal}
                   />
                   <ReadinessItem
@@ -2081,7 +2083,7 @@ function IndexComponent() {
                   getIndustryDocumentRequirements(intake.industry, intake.entity_type).length >
                     0 && (
                     <div className="border-t border-teal-800 pt-3 space-y-2 text-xs">
-                      <p className="text-teal-200/70">Industry evidence checklist</p>
+                      <p className="text-teal-200/70">Documents for your industry</p>
                       {getIndustryDocumentRequirements(intake.industry, intake.entity_type).map(
                         (requirement) => (
                           <ReadinessItem
@@ -2109,7 +2111,7 @@ function IndexComponent() {
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Profile")}</h2>
               <p className="text-xs text-teal-200/70">
-                Update your applicant details; these guide grant matching and AI drafts.
+                Update your business details. They guide grant matching and AI drafts.
               </p>
             </div>
             {!intakeComplete && (
@@ -2117,7 +2119,7 @@ function IndexComponent() {
                 role="alert"
                 className="border border-amber-700 bg-amber-950/40 rounded-xl p-4 text-xs text-amber-200"
               >
-                Complete these profile fields before drafting: {profileMissingFields.join(", ")}.
+                Fill in these profile fields before drafting: {profileMissingFields.join(", ")}.
               </section>
             )}
             {profileLoaded && intake && intakeStudioInitial && (
@@ -2148,7 +2150,7 @@ function IndexComponent() {
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Grants")}</h2>
               <p className="text-xs text-teal-200/70">
-                Live federal listings and curated state, local, corporate and foundation programs.
+                Live federal listings. Also checked state, local, corporate, and foundation grants.
               </p>
             </div>
             <div className="bg-[#0b3d3a] border border-teal-800 rounded-xl p-4 space-y-3">
@@ -2161,9 +2163,9 @@ function IndexComponent() {
                 </p>
               </div>
               <p className="text-[11px] text-slate-500">
-                AI drafting sends your saved profile and any Vault documents you attach to the
-                configured AI provider. Do not upload SSNs, bank account or routing numbers,
-                passwords, or confidential assay data you are not authorized to share.
+                AI drafting sends your saved profile and any Vault files you attach to our AI
+                provider. Never upload government ID numbers, bank numbers, or passwords. Also
+                keep out private lab test (assay) data you cannot share.
               </p>
             </div>
             <LiveGrantsFeed
@@ -2235,7 +2237,7 @@ function IndexComponent() {
               <section className="rounded-xl border border-teal-900/40 bg-[#0b3d3a] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="text-sm font-bold text-white">Non-dilutive funding</h2>
+                    <h2 className="text-sm font-bold text-white">Funding you do not pay back</h2>
                     <p className="text-xs text-teal-200/70">
                       Grants and prizes only. No loans or equity.
                     </p>
@@ -2256,12 +2258,12 @@ function IndexComponent() {
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Budget")}</h2>
               <p className="text-xs text-teal-200/70">
-                Build and review an equipment or operational budget before attaching it to a
+                Build and check a budget for equipment or daily costs. Then attach it to your
                 proposal.
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                This planner is separate from an application. Open Proposal studio for a specific
-                grant; build its budget before the executive summary.
+                This planner is not an application. Open the proposal studio for a grant. Build its
+                budget before the summary.
               </p>
             </div>
             <div className="rounded-xl border border-teal-800 bg-[#0b3d3a] p-4">
@@ -2280,8 +2282,8 @@ function IndexComponent() {
                 <div>
                   <h2 className="text-base font-bold">{viewLabel("Vault")}</h2>
                   <p className="text-xs text-teal-200/70">
-                    Upload and categorize supporting documents. Every file is read, checked for
-                    business or grant relevance, and saved only after you confirm.
+                    Upload and label your supporting files. AutoGrant reads each file and checks if
+                    it fits your business or grant. It saves the file only after you confirm.
                   </p>
                 </div>
                 <span className="text-[10px] font-mono text-blue-300">
@@ -2295,12 +2297,12 @@ function IndexComponent() {
                 </p>
                 <p className="mt-1 text-[11px] text-teal-200/70">
                   {vaultReuse.missing.length > 0
-                    ? `Still missing: ${vaultReuse.missing.join(", ")}. These documents feed matching and Vault-readiness scores; drafting also requires a project name, photo ID, and at least one document.`
-                    : "Every required core document is in place. Drafts reuse these files — you do not re-upload them for each application."}
+                    ? `Still missing: ${vaultReuse.missing.join(", ")}. Matching and Vault-readiness scores use these files. Drafting also needs a project name, a photo ID, and at least one file.`
+                    : "All required core files are in place. Drafts reuse these files, so you do not upload them again for each grant."}
                 </p>
               </div>
               <label className="block text-xs text-teal-200/70">
-                Evidence category
+                File category
                 <select
                   value={uploadCategory}
                   onChange={(e) => setUploadCategory(e.target.value as typeof uploadCategory)}
@@ -2313,9 +2315,9 @@ function IndexComponent() {
                 </select>
               </label>
               <label className="block text-xs text-teal-200/70">
-                Document type
+                File type
                 <select
-                  aria-label="Vault document type"
+                  aria-label="Vault file type"
                   value={uploadSlotKey}
                   onChange={(event) => setUploadSlotKey(event.target.value)}
                   className="mt-1 block w-full bg-[#062e2f] border border-teal-800 rounded px-2 py-2 text-xs text-white"
@@ -2328,7 +2330,7 @@ function IndexComponent() {
                   ))}
                 </select>
                 <span className="mt-1 block text-[10px] text-slate-500">
-                  Choose a type to connect this upload to grant matching and Vault readiness.
+                  Pick a type so this file can help grant matching and Vault readiness.
                 </span>
               </label>
               <label className="block text-xs text-teal-200/70">
@@ -2347,7 +2349,7 @@ function IndexComponent() {
                   tone="dark"
                   icon={Upload}
                   title="Your Vault is empty"
-                  description="Upload a photo ID, business license, tax letter, vendor quote or financial statement. Choose a document type above so matching and drafting can use the file."
+                  description="Upload a photo ID or business license. You can also add a tax letter, vendor quote, or financial report. Pick a file type above so matching and drafting can use it."
                   className="border-teal-700 bg-[#062e2f] p-4"
                 />
               )}
@@ -2395,7 +2397,7 @@ function IndexComponent() {
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Studio")}</h2>
               <p className="text-xs text-slate-500">
-                Prepare, review, export, and hand off proposal materials.
+                Write, check, export, and share your proposal files.
               </p>
             </div>
             {selectedGrant && !studioOpen && (
@@ -2417,8 +2419,8 @@ function IndexComponent() {
                 }
                 description={
                   latestProposal
-                    ? `You started ${latestProposal.grantTitle}. Open it in the Tracker to finish the draft, or choose another grant to start a new proposal.`
-                    : "Starting a proposal opens its editor with the documents, budget and audit for that grant. Track what you started under the Tracker."
+                    ? `You started ${latestProposal.grantTitle}. Open it in the Tracker to finish the draft. Or choose another grant to start a new proposal.`
+                    : "A new proposal opens with the documents, budget, and audit for that grant. Find what you started under the Tracker."
                 }
                 action={
                   <>
@@ -2455,7 +2457,7 @@ function IndexComponent() {
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Tracker")}</h2>
               <p className="text-xs text-teal-200/70">
-                Track drafts and record external submissions; AutoGrant does not submit to funder
+                Track drafts and record what you submit. AutoGrant does not submit to funder
                 portals.
               </p>
             </div>
@@ -2494,7 +2496,7 @@ function IndexComponent() {
                   status === "submitted"
                     ? "External submission confirmation saved."
                     : status === "submission_ready"
-                      ? "Human review sign-off saved. You still submit through the official portal."
+                      ? "Review sign-off saved. You still submit through the official portal."
                       : status === "under_review"
                         ? "Application marked as under review."
                         : status === "awarded"
@@ -2544,7 +2546,7 @@ function IndexComponent() {
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Settings")}</h2>
               <p className="text-xs text-teal-200/70">
-                Save your display name and the email address to use for future notifications.
+                Save the name and email address you want AutoGrant to use.
               </p>
             </div>
             <NextStepMode
@@ -2591,12 +2593,12 @@ function IndexComponent() {
               </label>
               <fieldset className="space-y-3 rounded-lg border border-teal-800 bg-[#062e2f]/60 p-3">
                 <legend className="px-1 text-xs font-semibold text-teal-100">
-                  Business location for grant matching
+                  Your business location
                 </legend>
                 <p className="text-xs text-teal-200/70">
-                  City and state drive state, county and municipal eligibility, local need in your
-                  drafts, and the applicant cover page in the ZIP package. Street, county and ZIP
-                  are optional; the county and ZIP sharpen county and local program matching.
+                  Your city and state set your state, county, and city grant options. They also
+                  fill local need in your drafts and your cover page. Street, county, and ZIP are
+                  optional. County and ZIP improve local grant matching.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block space-y-1 text-xs">
@@ -2703,12 +2705,12 @@ function IndexComponent() {
               </label>
               <details className="border-t border-teal-800 pt-4">
                 <summary className="cursor-pointer text-xs font-bold text-teal-100">
-                  Business bank details (optional — manual payout reference)
+                  Bank details for payout records (optional)
                 </summary>
                 <div className="mt-3 space-y-3">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block space-y-1 text-xs">
-                      <span>Bank / Institution name</span>
+                      <span>Bank name</span>
                       <input
                         value={bankAccount.institutionName}
                         onChange={(event) =>
@@ -2792,8 +2794,7 @@ function IndexComponent() {
                   onChange={(event) => setNotificationsEnabled(event.target.checked)}
                 />
                 <span>
-                  Opt in to future AutoGrant email alerts. AutoGrant does not currently send these
-                  alerts.
+                  Opt in to future AutoGrant emails. AutoGrant does not send these emails yet.
                 </span>
               </label>
               <Button type="submit" disabled={settingsSaving || !userSession}>
@@ -2829,8 +2830,8 @@ function IndexComponent() {
                   </label>
                   <p className="text-[11px] text-teal-200/70">
                     They must use this exact email on their own AutoGrant account. If they do not
-                    have one yet, ask them to create it before using this grant. Granting access
-                    does not give them your password or let them see your Vault documents.
+                    have an account yet, ask them to make one first. Access does not give them your
+                    password or let them see your Vault files.
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -2873,7 +2874,7 @@ function IndexComponent() {
                     role="alert"
                     className="rounded border border-amber-800 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
                   >
-                    The support service is not available on this deployment yet.{" "}
+                    The support service is not available here yet.{" "}
                     {supportUnavailableReason || "Ask an administrator to configure it."}
                   </p>
                 )}
@@ -2925,8 +2926,8 @@ function IndexComponent() {
                     </div>
                     <p className="text-[10px] text-amber-200/70">
                       The request was sent by {supportStatusRequest.requestedBy} on{" "}
-                      {new Date(supportStatusRequest.requestedAt).toLocaleString()}. Approval still
-                      follows the application&apos;s normal status rules.
+                      {new Date(supportStatusRequest.requestedAt).toLocaleString()}. The normal
+                      status rules still apply when you approve.
                     </p>
                   </div>
                 )}
@@ -2944,8 +2945,9 @@ function IndexComponent() {
                   <div className="border-t border-teal-800 pt-4">
                     <h4 className="text-sm font-bold">Helping a client?</h4>
                     <p className="mt-1 text-xs text-teal-200/70">
-                      Open the non-Vault parts of a client&apos;s account with their permission. You
-                      will need the client&apos;s sign-in email and an active grant from them.
+                      Open parts of a client&apos;s account with their permission. Vault files stay
+                      private. You need the client&apos;s sign-in email and an active access grant
+                      from them.
                     </p>
                     <button
                       type="button"
@@ -3130,7 +3132,7 @@ function IndexComponent() {
           if (action.type === "add_budget_line_item") setCockpitView("Vault");
           if (action.type === "delete_vault_file" && viewing?.id === action.documentId)
             setViewing(null);
-          setStatusMessage("Stark's action completed and saved.");
+          setStatusMessage("Stark finished the action and saved it.");
           void reloadWorkspace();
         }}
       />

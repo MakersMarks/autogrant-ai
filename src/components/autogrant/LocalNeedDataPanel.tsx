@@ -137,7 +137,7 @@ export function LocalNeedDataPanel({
 
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             Source: U.S. Census Bureau {figures.releaseName} ({figures.releaseYears}). This is a
-            public statistic, not your own result. Add your own local data when you have it.
+            public fact, not your own result. Add your own local data when you have it.
           </p>
 
           <button

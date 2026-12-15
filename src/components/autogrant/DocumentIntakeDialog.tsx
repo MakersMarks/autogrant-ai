@@ -22,7 +22,7 @@ export type DocumentIntakeRequest = {
 };
 
 const VAULT_INTAKE_SAVE_TIMEOUT_MESSAGE =
-  "Saving is taking longer than expected. It may still finish; check your Vault before adding this file again.";
+  "Saving is taking longer than expected. It may still finish. Check your Vault before you add this file again.";
 
 function fileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -209,8 +209,8 @@ export function DocumentIntakeDialog({
               Add a document
             </h2>
             <p className="mt-1 text-xs text-slate-600">
-              I read the document, identify it, check that it belongs here, and suggest where it
-              should go before anything is saved to your Vault.
+              I read the document and check that it fits your business. Then I suggest where it
+              should go. Nothing is saved to your Vault until you say so.
             </p>
           </div>
           <button
@@ -254,12 +254,12 @@ export function DocumentIntakeDialog({
               />
             </label>
             <p className="text-[11px] text-slate-500">
-              Be specific. The document still has to match what it says; a label alone cannot make
-              an unrelated file relevant.
+              Be specific. The file itself must match what you say it is. A label alone does not
+              make an unrelated file relevant.
             </p>
             {request.preferredSlotName && (
               <p className="text-[11px] text-slate-600">
-                Selected Vault type:{" "}
+                Vault type you picked:{" "}
                 <span className="font-semibold text-slate-900">{request.preferredSlotName}</span>
               </p>
             )}
@@ -284,7 +284,7 @@ export function DocumentIntakeDialog({
         {phase === "reading" && (
           <div className="mt-6 flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-teal-600 border-t-transparent" />
-            Reading every page and checking whether this document belongs in your Vault…
+            Reading every page and checking if this document fits your Vault…
           </div>
         )}
 
@@ -302,7 +302,7 @@ export function DocumentIntakeDialog({
                   ? "I couldn't read this document"
                   : analysis.relevant
                     ? "This document aligns with your business or grant work"
-                    : "This document doesn't align with what you're working on"}
+                    : "This document does not fit your business or grant work"}
               </p>
               <p className="mt-1 text-xs text-slate-600">{analysis.summary}</p>
               {!analysis.relevant && analysis.rejectionReason && (
@@ -342,8 +342,8 @@ export function DocumentIntakeDialog({
                   {analysis.charactersRead.toLocaleString("en-US")} characters
                   {analysis.textTruncated
                     ? analysis.method === "ai"
-                      ? " (full text extracted; AI reviewed a head-and-tail excerpt because it is very long)"
-                      : " (full text extracted; local rules scanned a long excerpt)"
+                      ? " (full text saved; the AI read a short start and end because the file is very long)"
+                      : " (full text saved; simple rules scanned a long excerpt)"
                     : ""}
                 </dd>
               </div>
@@ -353,7 +353,8 @@ export function DocumentIntakeDialog({
                   <div className="grid grid-cols-[7rem_1fr] gap-2">
                     <dt className="text-slate-500">Suggestion</dt>
                     <dd className="text-amber-700">
-                      {analysis.destinationLabel} — saving under your selected Vault type instead.
+                      We suggest {analysis.destinationLabel}. We will save it under the Vault type
+                      you picked instead.
                     </dd>
                   </div>
                 )}
@@ -362,7 +363,7 @@ export function DocumentIntakeDialog({
             {analysis.facts && analysis.facts.length > 0 && (
               <div className="rounded-lg border border-teal-200 bg-teal-50 p-3">
                 <p className="text-xs font-bold text-teal-900">
-                  Details I found in this document
+                  Details found in this document
                 </p>
                 <ul className="mt-2 space-y-2">
                   {analysis.facts.map((fact) => (
@@ -376,7 +377,7 @@ export function DocumentIntakeDialog({
                   ))}
                 </ul>
                 <p className="mt-2 text-[11px] text-slate-600">
-                  On save, I put these into your profile only when that field is empty. I never
+                  When you save, I add these to your profile only if the field is empty. I never
                   replace an answer you already gave.
                 </p>
               </div>
@@ -445,7 +446,7 @@ export function DocumentIntakeDialog({
             </div>
             <p className="text-[10px] text-slate-500">
               {analysis.relevant
-                ? "Nothing is saved until you choose Save to Vault. The file is in a private staging area during this review."
+                ? "Nothing is saved until you click Save to Vault. The file stays in a private holding area during this review."
                 : "This file was rejected and is not in your Vault."}
             </p>
           </div>

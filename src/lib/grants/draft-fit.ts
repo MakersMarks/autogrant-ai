@@ -7,6 +7,7 @@ import {
   type ScreenProgram,
 } from "@/lib/grants/eligibility-screen";
 import { businessForIndustry, tradeFits } from "@/lib/grants/preview-fit";
+import { einNeed } from "@/lib/grants/grant-needs";
 
 /**
  * The rules a pooled program publishes, in the shape the eligibility screen
@@ -38,6 +39,8 @@ export function screenProgramForPool(pool: UnifiedGrant): ScreenProgram {
       ? { allowsForProfit: false }
       : {}),
     ...(grantsGov ? { federal: true, requiresUei: true } : {}),
+    // Only the grant's own checked words can make an EIN a rule.
+    ...(einNeed(pool).status === "required" ? { requiresEin: true } : {}),
   };
 }
 

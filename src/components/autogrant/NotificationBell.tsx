@@ -91,8 +91,8 @@ export function NotificationBell({
 
           {count === 0 ? (
             <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-              No application is waiting for you, no saved grant closes in the next two weeks, and no
-              checked programme opens in the next 30 days.
+              No application is waiting for you. No saved grant closes in the next two weeks. No
+              checked program opens in the next 30 days.
             </p>
           ) : (
             <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto pr-1">
@@ -145,8 +145,8 @@ export function NotificationBell({
             Open the deadline calendar
           </button>
           <p className="mt-2 text-[10px] leading-snug text-slate-500">
-            Dates come from your tracker, your saved grants and the checked directory. Confirm every
-            one on the funder&apos;s official notice.
+            Dates come from your tracker, your saved grants and the checked directory. Check each
+            date on the funder&apos;s official notice.
           </p>
         </div>
       ) : null}

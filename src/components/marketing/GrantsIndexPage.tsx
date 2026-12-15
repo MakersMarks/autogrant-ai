@@ -36,7 +36,7 @@ export function GrantsIndexPage({
 }) {
   const title = "Small Business Grants by Owner, Trade and State | AutoGrant AI";
   const description =
-    "Browse checked small business grants by owner group, by industry and by state. Amounts, deadlines and the funder's own application page on every listing.";
+    "Browse checked small business grants by owner group, industry and state. See the amount, deadline and the funder's own application page on every listing.";
   return (
     <div className="min-h-screen bg-white text-slate-900">
       <JsonLd
@@ -55,9 +55,9 @@ export function GrantsIndexPage({
             Small business grants, sorted the way you search.
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-teal-50/80 sm:text-base">
-            Pick your owner group, your trade or your state. Every page lists checked
-            programs with the funder&apos;s own amount, deadline and application link. No
-            account and no paywall.
+            Pick your owner group, your trade or your state. Each page lists checked programs
+            with the funder&apos;s amount, deadline and application link. No account and no
+            paywall.
           </p>
           <p className="mt-4 text-xs text-teal-100/60">
             Directory checked {checkedLabel(today).replace("Checked ", "")}. A program
@@ -106,9 +106,9 @@ export function GrantsIndexPage({
             By state
           </h2>
           <p className="mt-2 text-sm text-slate-600">
-            A state page lists the checked programs that name that state, then the national
-            programs a business there can also use. We publish a state page only after we
-            have checked a program that names it.
+            A state page lists checked programs that name that state. It also lists national
+            programs a business there can use. We publish a state page only after we check a
+            program that names that state.
           </p>
           <ul className="mt-5 flex flex-wrap gap-2">
             {states.map((state) => (
@@ -131,10 +131,10 @@ export function GrantsIndexPage({
           </h2>
           <p className="mt-2 text-sm text-slate-600">
             Federal listings come from Grants.gov. State, local, corporate and foundation
-            programs come from the funder&apos;s own page. A program is listed only when its
-            page states an amount and a current window, or says it is rolling. A program that
-            charges an entry fee is left out, because a founder should not pay to be
-            considered. Read more on the{" "}
+            programs come from the funder&apos;s own page. We list a program only when its page
+            states an amount and a current window, or says it is rolling. We leave out any
+            program that charges an entry fee. A founder should not pay to be considered. Read
+            more on the{" "}
             <a href="/trust" className="font-semibold text-teal-700 underline">
               trust page
             </a>

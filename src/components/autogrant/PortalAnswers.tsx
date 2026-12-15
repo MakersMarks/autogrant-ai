@@ -69,8 +69,8 @@ export function PortalAnswers({
         </span>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Open the funder's form next to this page. Copy each answer into the matching box. A word or
-        character limit appears only when the notice states one.
+        Open the funder's form next to this page. Copy each answer into the matching box. A limit
+        shows only when the notice states one.
       </p>
       <div className="mt-3 space-y-3">
         {sections.map((section, index) => {

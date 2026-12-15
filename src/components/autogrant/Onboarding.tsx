@@ -307,7 +307,7 @@ export function Onboarding({
     {
       title: "Location & Geography",
       subtitle:
-        "Your city and state decide which state, county and city programs you match, and they anchor the local need and cover page in every draft.",
+        "Your city and state decide which local programs you match. They also fill in the local need and cover page in every draft.",
       content: (
         <div className="space-y-4">
           <div className="space-y-3 rounded-xl border border-slate-300 bg-white p-4">
@@ -326,9 +326,9 @@ export function Onboarding({
               {locating ? "Finding your location…" : "Use my current location"}
             </button>
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              This fills in automatically when your browser allows it; the button retries if it does
-              not. Coordinates are sent once to this app and the U.S. Census Bureau geocoder and are
-              not stored.
+              This fills in by itself when your browser allows it. The button tries again if it does
+              not. Your coordinates go once to this app and the U.S. Census Bureau geocoder. We do
+              not store them.
             </p>
             {locationNote && (
               <p role="status" className="text-xs leading-relaxed text-foreground">
@@ -364,9 +364,9 @@ export function Onboarding({
             </label>
           </div>
           <div>
-            <h3 className="text-sm font-semibold">Extra location-based eligibility</h3>
+            <h3 className="text-sm font-semibold">Other place-based rules</h3>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Optional. Pick any that apply — each one has a short explanation.
+              Optional. Pick any that apply. Each one has a short note.
             </p>
           </div>
           <div className="space-y-2">
@@ -385,7 +385,7 @@ export function Onboarding({
     {
       title: "Business Stage",
       subtitle:
-        "How far along the business is decides which programs consider you ready, and which questions and documents AutoGrant asks for next.",
+        "This tells us how far along your business is. It decides which programs fit you now. It also sets the next questions and documents.",
       content: (
         <div className="space-y-2">
           {STAGE_CHOICES.map((choice) => (
@@ -426,7 +426,7 @@ export function Onboarding({
     {
       title: "Industry & Unique Identifiers",
       subtitle:
-        "Industry is required for matching; the identifiers below are optional and unlock a few specialized programs.",
+        "We need your industry to match grants. The IDs below are optional. They open a few special programs.",
       content: (
         <div className="space-y-3">
           <label className="block space-y-1 text-xs text-muted-foreground">
@@ -440,11 +440,11 @@ export function Onboarding({
               className="w-full p-3 rounded-xl border border-slate-300 bg-white text-foreground"
             />
             <span className="block text-[11px] leading-relaxed">
-              A few words are enough — it is used to find industry-specific programs.
+              A few words are enough. We use it to find programs for your industry.
             </span>
           </label>
           <div className="space-y-2 border-t border-border pt-3">
-            <p className="text-sm font-semibold">Follow-up questions about the business</p>
+            <p className="text-sm font-semibold">More questions about your business</p>
             <BusinessFollowUps
               story={p.voice_sample ?? ""}
               sectorCode={p.sector_code}
@@ -502,7 +502,7 @@ export function Onboarding({
             <div>
               <h2 className="text-xl font-display font-bold">Who is applying?</h2>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                This appears on every application you generate.
+                We put this name on every application you make.
               </p>
             </div>
             <label className="block space-y-1 text-xs text-muted-foreground">
@@ -524,7 +524,7 @@ export function Onboarding({
             />
             {choiceList(
               "What is your business entity type?",
-              "The legal shape of the business. Pick the closest match; you can change it later.",
+              "The legal type of your business. Pick the closest one. You can change it later.",
               ENTITY_CHOICES,
               "entity_type",
             )}
@@ -533,7 +533,7 @@ export function Onboarding({
         {step === 2 &&
           choiceList(
             "Which sector fits best?",
-            "The sector decides which federal and state programs the app searches. Pick the closest fit, not a perfect one.",
+            "The sector decides which federal and state programs we search. Pick the closest fit.",
             SECTOR_CHOICES,
             "sector_code",
           )}
@@ -542,7 +542,7 @@ export function Onboarding({
             <div>
               <h2 className="text-xl font-display font-bold">How much funding do you need?</h2>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                A rough total is fine. It is used to match award sizes, not to promise an amount.
+                A rough total is fine. We use it to match award sizes. It is not a promise of money.
               </p>
             </div>
             <label className="block space-y-1 text-xs text-muted-foreground">
@@ -567,11 +567,11 @@ export function Onboarding({
           <div className="space-y-5">
             <div>
               <h2 className="text-xl font-display font-bold">
-                Requirements that decide your matches
+                Details that shape your matches
               </h2>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                Every section below stays on the page. Nothing is hidden behind a next button, so a
-                required answer cannot be missed.
+                Everything is on one page. We do not hide any question behind a Next button, so you
+                will not miss one.
               </p>
             </div>
             {qualifierCards.map((card, index) => (
@@ -589,7 +589,7 @@ export function Onboarding({
         )}
         {step === 6 && (
           <div className="space-y-3">
-            <h2 className="text-xl font-display font-bold">Profile Setup Complete</h2>
+            <h2 className="text-xl font-display font-bold">Your profile is ready</h2>
             <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
               <p>
                 <strong>Project:</strong> {p.project_name || "Not specified"}
@@ -674,13 +674,13 @@ export function Onboarding({
               ].filter(Boolean) as string[];
               if (missingIntake.length) {
                 setSaveError(
-                  `Grant matching needs a complete intake. Add: ${missingIntake.join(", ")}. Use Back to reach them.`,
+                  `Grant matching needs a few more answers. Add: ${missingIntake.join(", ")}. Use Back to fill them in.`,
                 );
                 return;
               }
               if (!place.city.trim() || !place.stateCode) {
                 setSaveError(
-                  "Add your city and state so grant matching and drafted documents can use your location.",
+                  "Add your city and state. Grant matching and drafts use your location.",
                 );
                 return;
               }

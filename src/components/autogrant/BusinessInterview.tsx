@@ -27,9 +27,9 @@ export function BusinessStoryField({
         className="w-full rounded-xl border border-border bg-background p-3 text-sm leading-relaxed text-foreground"
       />
       <span className="block text-[11px] leading-relaxed">
-        Write two or three sentences the way you would explain it to a neighbor. AutoGrant uses this
-        to find grants, ask follow-up questions, and copy the sound of your sentences in drafts. You
-        can edit it later.
+        Write two or three sentences as if you were telling a neighbor. AutoGrant uses this to
+        find grants and ask follow-ups. It also copies the sound of your writing in drafts. You can
+        edit this later.
       </span>
       <span className="block text-[11px] text-muted-foreground">
         {value.length} / 4000 characters
@@ -90,9 +90,9 @@ export function BusinessFollowUps({
   return (
     <div className="space-y-3">
       <p className="text-xs leading-relaxed text-muted-foreground">
-        These questions change with the business. A food business is asked about its kitchen and
-        permits; a contractor is asked about licensing and bonds. Answer what is true and skip what
-        you do not know.
+        These questions change with the business. A food business gets questions about its kitchen
+        and permits. A contractor gets questions about licenses and bonds. Answer what is true and
+        skip what you do not know.
       </p>
       {questions.map((question) => {
         const saved = byId.get(question.id);
@@ -145,8 +145,8 @@ export function BusinessFollowUps({
         );
       })}
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        Saved with your profile. These answers are used for matching and to avoid asking the same
-        question in the Studio.
+        Saved with your profile. We use these answers for matching. They also stop the Studio from
+        asking the same question again.
       </p>
     </div>
   );

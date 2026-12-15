@@ -43,7 +43,7 @@ export function ApplicationPath({
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">
             {current
               ? current.description
-              : "You have recorded an outcome for this application. Keep the record for your files."}
+              : "You recorded a result for this application. Keep it for your files."}
           </p>
         </div>
         <button
@@ -91,8 +91,8 @@ export function ApplicationPath({
         ))}
       </ol>
       <p className="mt-2 text-[11px] text-slate-500">
-        AutoGrant checks the funder history for you. The executive summary is last. AutoGrant
-        prepares the package; you submit in the funder&apos;s portal.
+        AutoGrant checks the funder history for you. Last of all, write the executive summary.
+        AutoGrant builds the package; you submit in the funder&apos;s portal.
       </p>
     </section>
   );

@@ -5,6 +5,7 @@ import { useDialogFocus } from "@/hooks/useDialogFocus";
 import type { Grant } from "@/lib/grants";
 import { deadlineCountdown, formatDeadline } from "@/lib/application-plan";
 import type { NeedNotice } from "@/lib/grants/notices";
+import { einExplanation, einLabel, grantNeeds } from "@/lib/grants/grant-needs";
 
 export type NoticeTarget =
   | { kind: "grant"; notice: NeedNotice; grant: Grant }
@@ -49,6 +50,16 @@ export function GrantNoticeDialog({
       )
     : "";
   const dateLabel = notice.kind === "opening" ? "Opens" : "Deadline";
+  const needs = grant
+    ? grantNeeds({
+        title: grant.title,
+        summaryText: grant.summaryText,
+        eligibilityReason: grant.eligibilityReason,
+        prerequisites: grant.prerequisites,
+        requiredDocuments: grant.requiredDocuments,
+        screen: grant.screen,
+      })
+    : null;
 
   return (
     <div
@@ -96,7 +107,7 @@ export function GrantNoticeDialog({
               </p>
             ) : null}
             <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
-              This application is already in your tracker. Open it there to continue the draft or
+              This grant is already in your tracker. Open it there to continue the draft or
               update its status.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -135,6 +146,19 @@ export function GrantNoticeDialog({
               <Fact label="Award" value={grant?.amount ?? ""} />
               <Fact label={dateLabel} value={notice.date ? formatDeadline(notice.date) : notice.detail} />
               <Fact label="Listing" value={notice.kind === "opening" ? "Opening soon" : "Saved grant"} />
+              {needs && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 sm:col-span-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                    EIN
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-900">
+                    {einLabel(needs.ein.status)}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
+                    {einExplanation(needs.ein)}
+                  </p>
+                </div>
+              )}
             </div>
 
             {grant?.summaryText ? (
@@ -161,7 +185,7 @@ export function GrantNoticeDialog({
             )}
 
             <p className="mt-3 text-[10px] leading-snug text-slate-500">
-              Confirm the amount, deadline and eligibility on the funder&apos;s page. AutoGrant
+              Check the amount, deadline and rules on the funder&apos;s page. AutoGrant
               shows only the facts in the saved row.
             </p>
 

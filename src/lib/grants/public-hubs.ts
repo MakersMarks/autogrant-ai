@@ -73,9 +73,9 @@ const EDITORIAL_HUBS: readonly PublicHub[] = [
     kind: "owner",
     heading: "Grants for Women-Owned Small Businesses",
     description:
-      "Checked grants and prizes for women-owned small businesses, with the funder's own amount, deadline and application page.",
+      "Checked grants and prizes for women-owned small businesses. Each one shows the funder's amount, deadline and application page.",
     intro:
-      "Every program here names women-owned businesses in its own text: in its title, its summary or its eligibility line. A short list of programs open to any small business follows, because a woman-owned business can apply to those too.",
+      "Each program here names women-owned businesses in its own text. That text can be the title or the summary. It can also be the line about who can apply. A short list of programs open to any small business follows. A woman-owned business can apply to those too.",
     leadPattern:
       /\bwomen[- ]owned\b|\bwoman[- ]owned\b|\bwomen(?:['’]s)? (?:business|founders?|entrepreneurs?|owned)|\\bmompreneur|\\bwomen-owned\\b/iu,
     owner: ["woman"],
@@ -85,9 +85,9 @@ const EDITORIAL_HUBS: readonly PublicHub[] = [
     kind: "owner",
     heading: "Grants for Veteran-Owned Small Businesses",
     description:
-      "Checked grants and prizes for veteran-owned small businesses, with the funder's own amount, deadline and application page.",
+      "Checked grants and prizes for veteran-owned small businesses. Each one shows the funder's amount, deadline and application page.",
     intro:
-      "Every program here names veterans or veteran-owned businesses in its own text. The set-aside line on each card says who the funder allows.",
+      "Each program here names veterans or veteran-owned businesses in its own text. A line on each card says who the funder allows.",
     leadPattern: /\bveteran/iu,
     owner: ["veteran"],
   },
@@ -96,9 +96,9 @@ const EDITORIAL_HUBS: readonly PublicHub[] = [
     kind: "owner",
     heading: "Grants for Minority-Owned Small Businesses",
     description:
-      "Checked grants and prizes for minority-owned small businesses, including Black, Hispanic, Asian American, Indigenous and Middle Eastern founders.",
+      "Checked grants and prizes for minority-owned small businesses. This includes Black, Hispanic, Asian American, Indigenous and Middle Eastern founders.",
     intro:
-      "Every program here names a minority founder group in its own text or in its set-aside list. The card says which group the funder allows, so you can check it against your own business.",
+      "Each program here names a minority founder group in its own text or set-aside list. The card says which group the funder allows. Check it against your own business.",
     leadPattern:
       /\bminority[- ]owned\b|\bblack[- ]owned\b|\bhispanic\b|\blatin[oa]\b|\basian[- ]owned\b|\bnative american\b|\bindigenous\b/iu,
     owner: ["minority", "black", "hispanic", "asian", "pacific_islander", "indigenous", "mena"],
@@ -108,9 +108,9 @@ const EDITORIAL_HUBS: readonly PublicHub[] = [
     kind: "amount",
     heading: "Small Business Microgrants Under $25,000",
     description:
-      "Checked microgrants for small businesses that publish a maximum award of $25,000 or less, with the deadline and the funder's page.",
+      "Checked microgrants for small businesses that list a top award of $25,000 or less. Each one shows the deadline and the funder's page.",
     intro:
-      "Every program on this page publishes a maximum award of $25,000 or less. A small award is often the fastest first win, and it starts a record a larger funder can read.",
+      "Every program on this page lists a top award of $25,000 or less. A small award is often the fastest first win. It also gives you a track record for larger funders.",
     maxAward: 25_000,
   },
   {
@@ -118,9 +118,9 @@ const EDITORIAL_HUBS: readonly PublicHub[] = [
     kind: "industry",
     heading: "Grants for Restaurants, Cafes and Food Businesses",
     description:
-      "Checked grants and prizes for restaurants, cafes, bakeries and food trucks, with the funder's own amount and deadline.",
+      "Checked grants and prizes for restaurants, cafes, bakeries and food trucks. Each one shows the funder's amount and deadline.",
     intro:
-      "Programs here name a kitchen or a food business in their own text: restaurants, cafes, bakeries, caterers and food trucks. A program that names another trade only is left off the page.",
+      "Each program here names a kitchen or food business in its own text. That includes restaurants, cafes, bakeries, caterers and food trucks. A program that names another trade only is left off the page.",
     trades: ["restaurant", "bakery", "events"],
     leadPattern:
       /\brestaurant|\bcaf[eé]\b|\bbakery|\bbaker\b|\bfood\b|\bcoffee\b|\bpastry|\bcatering|\bkitchen\b|\bfood truck/iu,
@@ -130,9 +130,9 @@ const EDITORIAL_HUBS: readonly PublicHub[] = [
     kind: "industry",
     heading: "Grants for Retail Shops and Online Stores",
     description:
-      "Checked grants and prizes for retail shops, boutiques and online stores, with the funder's own amount and deadline.",
+      "Checked grants and prizes for retail shops, boutiques and online stores. Each one shows the funder's amount and deadline.",
     intro:
-      "Programs here name a shop or an online store in their own text: retail, boutique, e-commerce and marketplace sellers. Each row carries the funder's own amount and window.",
+      "Each program here names a shop or online store in its text. This includes retail shops, boutiques and online stores. Marketplace sellers count too. Each row shows the funder's amount and window.",
     trades: ["retail", "ecommerce"],
     leadPattern:
       /\bretail|\bstorefront|\bshop\b|\bboutique|\be-?commerce|\bonline store|\betsy\b|\bshopify/iu,
@@ -142,9 +142,9 @@ const EDITORIAL_HUBS: readonly PublicHub[] = [
     kind: "industry",
     heading: "Grants for Contractors, Trades and Cleaning Businesses",
     description:
-      "Checked grants and prizes for contractors, landscapers, auto shops and cleaning businesses, with the funder's own amount and deadline.",
+      "Checked grants and prizes for contractors, landscapers, auto shops and cleaning businesses. Each one shows the funder's amount and deadline.",
     intro:
-      "Programs here name a trade in their own text: construction, HVAC, plumbing, electrical, landscaping, auto repair and cleaning. Equipment grants are common in this group.",
+      "Each program here names a trade in its own text. Trades here include construction, HVAC, plumbing and electrical work. Landscaping, auto repair and cleaning count too. Equipment grants are common in this group.",
     trades: ["construction", "cleaning", "landscaping", "auto"],
     leadPattern:
       /\bconstruction|\bcontractor|\bplumb|\belectrical|\bhvac\b|\blandscap|\blaw n\b|\bauto repair|\bmechanic|\bcleaning\b|\bjanitorial/iu,
@@ -154,9 +154,9 @@ const EDITORIAL_HUBS: readonly PublicHub[] = [
     kind: "industry",
     heading: "Grants for Software and Tech Companies",
     description:
-      "Checked grants and prizes for software, SaaS and technology companies, with the funder's own amount and deadline.",
+      "Checked grants and prizes for software, SaaS and technology companies. Each one shows the funder's amount and deadline.",
     intro:
-      "Programs here name software, technology or a new technical product in their own text, including federal research money for small firms. Each row names the applicant the funder allows.",
+      "Each program here names software, technology or a new technical product in its text. This includes federal research money for small firms. Each row names who the funder allows to apply.",
     trades: ["tech"],
     leadPattern: /\bsoftware\b|\bsaas\b|\btechnology\b|\bdeveloper\b|\bstartup|\bdigital\b/iu,
   },
@@ -165,9 +165,9 @@ const EDITORIAL_HUBS: readonly PublicHub[] = [
     kind: "industry",
     heading: "Grants for Daycares, Preschools and Child Care",
     description:
-      "Checked grants and prizes for daycares, preschools and early childhood businesses, with the funder's own amount and deadline.",
+      "Checked grants and prizes for daycares, preschools and early childhood businesses. Each one shows the funder's amount and deadline.",
     intro:
-      "Programs here name a child care business in their own text: daycare, preschool and early childhood education. Each row shows the amount and who may apply.",
+      "Each program here names a child care business in its own text. This includes daycare, preschool and early childhood programs. Each row shows the amount and who may apply.",
     trades: ["childcare"],
     leadPattern: /\bchild ?care\b|\bdaycare\b|\bpreschool\b|\bearly childhood\b/iu,
   },
@@ -185,66 +185,66 @@ const TRADE_HUB_COPY: Record<
   salon: {
     heading: "Grants for Salons, Barbers and Spas",
     description:
-      "Checked grants and prizes for salons, barbers, spas and personal care businesses, with the funder's own amount and deadline.",
+      "Checked grants and prizes for salons, barbers and spas. Each one shows the funder's amount and deadline.",
     pattern: /\b(?:salons?|beauty|barbers?(?:shop)?|cosmetolog\w*|stylists?|spas?|personal care)\b/iu,
   },
   professional: {
     heading: "Grants for Consultants and Professional Services",
     description:
-      "Checked grants and prizes for consultants, bookkeepers, marketers, architects and engineers, with the funder's own amount and deadline.",
+      "Checked grants and prizes for consultants, bookkeepers and marketers. And for architects and engineers too. Each one shows the funder's amount and deadline.",
     pattern:
       /\b(?:consult(?:ant|ants|ing)?|accountants?|accounting|bookkeeping|law firms?|marketing|advertis\w*|architects?|engineers?|engineering)\b/iu,
   },
   healthcare: {
     heading: "Grants for Clinics, Dental and Health Practices",
     description:
-      "Checked grants and prizes for clinics, dental practices, therapists and pharmacies, with the funder's own amount and deadline.",
+      "Checked grants and prizes for clinics, dental practices, therapists and pharmacies. Each one shows the funder's amount and deadline.",
     pattern:
       /\b(?:clinics?|dental|dentists?|medical|health ?care|therapy|therapists?|pharmac(?:y|ies)|chiropract\w*|physicians?)\b/iu,
   },
   fitness: {
     heading: "Grants for Gyms, Studios and Fitness Businesses",
     description:
-      "Checked grants and prizes for gyms, yoga and pilates studios and personal trainers, with the funder's own amount and deadline.",
+      "Checked grants and prizes for gyms, yoga and pilates studios and personal trainers. Each one shows the funder's amount and deadline.",
     pattern: /\b(?:gyms?|fitness|yoga|pilates|personal training|martial arts|dance studio)\b/iu,
   },
   creative: {
     heading: "Grants for Artists, Photographers and Makers",
     description:
-      "Checked grants and prizes for artists, photographers, designers and makers, with the funder's own amount and deadline.",
+      "Checked grants and prizes for artists, photographers, designers and makers. Each one shows the funder's amount and deadline.",
     pattern:
       /\b(?:artists?|photograph\w*|creatives?|designers?|illustrators?|musicians?|makers?|craft\w*|videograph\w*)\b/iu,
   },
   transportation: {
     heading: "Grants for Trucking, Delivery and Logistics",
     description:
-      "Checked grants and prizes for trucking, courier, delivery and logistics businesses, with the funder's own amount and deadline.",
+      "Checked grants and prizes for trucking, courier, delivery and logistics firms. Each one shows the funder's amount and deadline.",
     pattern:
       /\b(?:trucks?|trucking|freight|logistics|transportation|rideshare|couriers?|delivery)\b/iu,
   },
   manufacturing: {
     heading: "Grants for Manufacturers and Makers",
     description:
-      "Checked grants and prizes for manufacturers, factories and fabrication shops, with the funder's own amount and deadline.",
+      "We check grants and prizes for manufacturers and factories. We check them for fabrication shops too. Each one shows the funder's amount and deadline.",
     pattern: /\b(?:manufactur\w*|factor(?:y|ies)|fabricat\w*|assembly)\b/iu,
   },
   farm: {
     heading: "Grants for Farms, Ranches and Agriculture",
     description:
-      "Checked grants and prizes for farms, ranches and agricultural businesses, with the funder's own amount and deadline.",
+      "Checked grants and prizes for farms, ranches and agricultural businesses. Each one shows the funder's amount and deadline.",
     pattern:
       /\b(?:farms?|farmers?|farming|ranch\w*|agricultur\w*|livestock|crops?|dairy|greenhouses?|vineyards?|orchards?)\b/iu,
   },
   realestate: {
     heading: "Grants for Real Estate and Property Businesses",
     description:
-      "Checked grants and prizes for realtors, landlords and property management businesses, with the funder's own amount and deadline.",
+      "Checked grants and prizes for realtors and landlords. Also for firms that manage property. Each one shows the funder's amount and deadline.",
     pattern: /\b(?:real estate|property management|landlords?|realtors?|rental property)\b/iu,
   },
   pets: {
     heading: "Grants for Pet Care and Grooming",
     description:
-      "Checked grants and prizes for pet care, grooming, kennels and veterinary businesses, with the funder's own amount and deadline.",
+      "Checked grants and prizes for pet care, grooming, kennels and veterinary businesses. Each one shows the funder's amount and deadline.",
     pattern:
       /\b(?:pets?|pet care|grooming|kennels?|veterinary|veterinarians?|animal care)\b/iu,
   },
@@ -261,56 +261,56 @@ const OWNER_HUB_COPY: readonly {
     slug: "lgbtq-owned",
     heading: "Grants for LGBTQ+-Owned Small Businesses",
     description:
-      "Checked grants and prizes for LGBTQ+-owned small businesses, with the funder's own amount, deadline and application page.",
+      "Checked grants and prizes for LGBTQ+-owned small businesses. Each one shows the funder's amount, deadline and application page.",
     owner: ["lgbtq"],
   },
   {
     slug: "rural-businesses",
     heading: "Grants for Rural Small Businesses",
     description:
-      "Checked grants and prizes for small businesses in a rural county or town, with the funder's own amount and deadline.",
+      "Checked grants and prizes for small businesses in a rural county or town. Each one shows the funder's amount and deadline.",
     owner: ["rural"],
   },
   {
     slug: "immigrant-owned",
     heading: "Grants for Immigrant and Refugee Founders",
     description:
-      "Checked grants and prizes for immigrant and refugee small business owners, with the funder's own amount and deadline.",
+      "Checked grants and prizes for immigrant and refugee owners. Each one shows the funder's amount and deadline.",
     owner: ["immigrant"],
   },
   {
     slug: "military-spouse-owned",
     heading: "Grants for Military Spouse-Owned Businesses",
     description:
-      "Checked grants and prizes for military spouse business owners, with the funder's own amount and deadline.",
+      "Checked grants and prizes for military spouse business owners. Each one shows the funder's amount and deadline.",
     owner: ["military_spouse"],
   },
   {
     slug: "disability-owned",
     heading: "Grants for Founders with a Disability",
     description:
-      "Checked grants and prizes for founders with a disability, with the funder's own amount and deadline.",
+      "Checked grants and prizes for founders with a disability. Each one shows the funder's amount and deadline.",
     owner: ["disability"],
   },
   {
     slug: "low-income-founders",
     heading: "Grants for Low-Income and HUBZone Founders",
     description:
-      "Checked grants and prizes for founders in a low-income area or HUBZone, with the funder's own amount and deadline.",
+      "Checked grants and prizes for founders in a low-income area or HUBZone. Each one shows the funder's amount and deadline.",
     owner: ["low_income"],
   },
   {
     slug: "justice-impacted-owned",
     heading: "Grants for Justice-Impacted Entrepreneurs",
     description:
-      "Checked grants and prizes for founders with a past conviction, with the funder's own amount and deadline.",
+      "Checked grants and prizes for founders with a past conviction. Each one shows the funder's amount and deadline.",
     owner: ["justice_impacted"],
   },
   {
     slug: "student-founders",
     heading: "Grants for Student Founders",
     description:
-      "Checked grants and prizes for student business owners, with the funder's own amount and deadline.",
+      "Checked grants and prizes for student business owners. Each one shows the funder's amount and deadline.",
     owner: ["student"],
   },
 ];
@@ -324,7 +324,7 @@ function generatedTradeHubs(): PublicHub[] {
       kind: "industry" as const,
       heading: copy.heading,
       description: copy.description,
-      intro: `Programs here name this trade in their own text. Each card shows the funder's own amount, deadline and application page, plus a short list of programs open to any small business.`,
+      intro: `Each program here names this trade in its own text. Each card shows the funder's amount, deadline and application page. You also get a short list of programs open to any small business.`,
       trades: [key],
       leadPattern: copy.pattern,
       generated: true as const,
@@ -487,16 +487,16 @@ export function hubGroups(
       key: "lead",
       heading:
         hub.kind === "owner"
-          ? "Programs that name this owner group"
+          ? "Programs for this owner group"
           : hub.kind === "industry"
-            ? "Programs that name this trade"
+            ? "Programs for this trade"
             : hub.heading,
       note:
         hub.kind === "owner"
           ? "The funder's own text names the owner group. The card says who may apply."
           : hub.kind === "industry"
             ? "The program's own text names this trade. Confirm every detail on the funder's page."
-            : "Amounts and deadlines are the funder's own. Confirm every detail on the funder's page.",
+            : "The funder wrote each amount and deadline. Confirm every detail on the funder's page.",
       rows: lead,
     },
   ];
@@ -594,7 +594,7 @@ export function stateHubGroups(
     {
       key: "in-state" as const,
       heading: "Programs for this state",
-      note: "Each program here names a place in this state, or the state itself, as the place the business must be. The card names that place.",
+      note: "Each program here names a place in this state, or the state itself. Your business must be in that place. The card names it.",
       rows: stateRows,
     },
     {

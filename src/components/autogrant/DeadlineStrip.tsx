@@ -29,8 +29,8 @@ export function DeadlineStrip({
             ) : null}
           </h3>
           <p className="mt-1 max-w-prose text-xs leading-relaxed text-teal-200/60">
-            Close dates you add to tracker applications and real close dates from opportunities you
-            save from Matched Grants. The month calendar and .ics reminders live in the tracker.
+            Close dates from your tracker applications. Also close dates from grants you save in
+            Matched Grants. The month calendar and .ics reminders are in the tracker.
           </p>
         </div>
         <button
@@ -86,8 +86,8 @@ export function DeadlineStrip({
         </p>
       ) : (
         <p className="rounded border border-dashed border-teal-800 bg-[#062e2f] p-2 text-xs text-teal-200/70">
-          No dated deadlines yet. Add a close date to a tracker application, or save a match that
-          lists a real close date to put that date here.
+          No dated deadlines yet. Add a close date to a tracker application. Or save a match that
+          lists a real close date.
         </p>
       )}
     </section>

@@ -31,20 +31,20 @@ const steps = [
   {
     icon: Search,
     title: "Discover",
-    body: "Search live federal opportunities alongside checked state, local, corporate and foundation programs — filtered by your business type and your state.",
-    detail: "Federal + regional programs",
+    body: "Search live federal grants and checked state, local, corporate and foundation programs. Results filter by your trade and your state.",
+    detail: "Federal and state programs",
   },
   {
     icon: FileText,
     title: "Draft",
-    body: "Turn one saved profile and Vault into proposal sections grounded in your own evidence, with reusable content blocks and rubric-aware structure.",
+    body: "Draft sections from one saved profile and your Vault. Each section uses your own proof and the funder's scoring rules. You can reuse it next time.",
     detail: "Reusable answers, not rewrites",
   },
   {
     icon: Send,
     title: "Submit",
-    body: "Work through every form, letter and registration the notice names, each with a date, then file on the funder's portal and save the receipt.",
-    detail: "You stay in control of submission",
+    body: "Follow each form, letter and sign-up the notice asks for. Each step gets a date. Then file on the funder's portal and save the receipt.",
+    detail: "You control the submission",
   },
 ];
 
@@ -90,7 +90,7 @@ export function LandingPage({
                 }}
                 className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 shadow-lg shadow-amber-900/20 transition hover:bg-amber-200"
               >
-                Explore Grants
+                Explore grants
                 <ArrowRight className="h-4 w-4" />
               </button>
               <a
@@ -100,13 +100,13 @@ export function LandingPage({
                 }
                 className="hidden items-center gap-2 rounded-full bg-teal-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-teal-400 sm:inline-flex"
               >
-                Get Started
+                Get started
               </a>
               <a
                 href="/trust"
                 className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 px-5 py-3 text-sm font-semibold text-teal-100 transition hover:bg-teal-400/10"
               >
-                More information
+                Learn more
               </a>
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
@@ -141,12 +141,12 @@ export function LandingPage({
                       {type.label}
                     </option>
                   ))}
-                  <option value={OTHER_BUSINESS_KEY}>Other — type your business</option>
+                  <option value={OTHER_BUSINESS_KEY}>                  Other - type your business</option>
                 </select>
               </label>
             </div>
             <p className="mt-5 text-xs text-teal-100/55 sm:mt-8">
-              No account needed for the directory or the quiz. Login is only for a saved workspace.
+              No account is needed to browse or take the quiz. Log in only to save your workspace.
             </p>
           </div>
           <div className="relative h-[210px] sm:h-auto sm:min-h-[300px] lg:min-h-[600px]">
@@ -158,7 +158,7 @@ export function LandingPage({
               />
               <img
                 src="/images/landing-team.jpg?v=4"
-                alt="Bakery owner in a flour-dusted kitchen reading a grant application beside her laptop and calculator"
+                alt="Bakery owner in a kitchen, reading a grant letter by her laptop"
                 width={1248}
                 height={832}
                 loading="eager"
@@ -178,11 +178,11 @@ export function LandingPage({
             How it works
           </p>
           <h2 className="mt-4 max-w-2xl font-display text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            One workspace, from first search to a package you can file.
+            One workspace, from your first search to a ready package.
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
-            Your profile, drafts, budgets and deadlines stay in one place. Write it once and reuse
-            it on the next application.
+            Keep your profile, drafts, budgets and deadlines in one place. Write it once, then use
+            it again on your next application.
           </p>
           <div className="mt-14 grid gap-10 md:grid-cols-3">
             {steps.map(({ icon: Icon, title, body, detail }) => (
@@ -214,8 +214,8 @@ export function LandingPage({
               See which grants you qualify for.
             </h2>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-teal-50/75">
-              Answer a few questions about your business. You get a real count of the checked
-              programs that fit you, and the same picks open in the directory. No account needed.
+              Answer a few questions about your business. You get a real count of checked
+              programs that fit you. The same picks open in the directory. No account needed.
             </p>
           </div>
           <a
@@ -244,12 +244,14 @@ export function LandingPage({
             <AccordionItem value="repay">
               <AccordionTrigger>Do I have to repay the money?</AccordionTrigger>
               <AccordionContent className="text-slate-600">
-                No. AutoGrant lists non-dilutive grants and prizes only. Loan, equity, royalty and
-                offtake programs are left out. Check each funder&apos;s terms before you apply.
+                No. We list grants and prizes only. You do not repay them, and you keep full
+                ownership. We leave out loans and any deal that takes part of your business or a
+                share of your sales. We also leave out deals that claim part of what you make.
+                Check each funder&apos;s terms before you apply.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="submit">
-              <AccordionTrigger>Does AutoGrant submit the application?</AccordionTrigger>
+              <AccordionTrigger>Does AutoGrant send my application in?</AccordionTrigger>
               <AccordionContent className="text-slate-600">
                 No. AutoGrant prepares the draft, budget and checklist. You submit on the
                 funder&apos;s official portal and keep the receipt.
@@ -259,30 +261,30 @@ export function LandingPage({
               <AccordionTrigger>Where do the grant facts come from?</AccordionTrigger>
               <AccordionContent className="text-slate-600">
                 Federal listings come from Grants.gov. State, local, corporate and foundation
-                programs come from the funder&apos;s own page. A listing shows an amount, who may
-                apply and a window only when the funder states it. Confirm every detail on the
+                programs come from the funder&apos;s own page. We show an amount, who may apply
+                and a time window only when the funder states it. Confirm every detail on the
                 funder&apos;s page.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="account">
               <AccordionTrigger>Do I need an account?</AccordionTrigger>
               <AccordionContent className="text-slate-600">
-                No for the directory and the match quiz. An account saves your profile, Vault files,
-                drafts and tracker.
+                No, not for the directory or the match quiz. An account saves your profile, Vault
+                files, drafts and tracker.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="vault">
               <AccordionTrigger>Who can see my Vault?</AccordionTrigger>
               <AccordionContent className="text-slate-600">
-                Only your account. Vault files sit in a private bucket. AutoGrant sends a file to
-                the AI only when you attach it to a draft.
+                Only you. Vault files sit in private storage. AutoGrant sends a file to the AI only
+                when you attach it to a draft.
               </AccordionContent>
             </AccordionItem>
           </Accordion>
 
           <div className="mt-6 rounded-2xl border border-teal-200 bg-teal-50 p-5">
             <p className="text-sm font-bold text-slate-900">
-              No EIN yet? The IRS gives them away free.
+              No EIN yet? The IRS gives them out for free.
             </p>
             <p className="mt-1 text-xs text-slate-600">
               It is your business tax ID. Skip any website that asks for money.

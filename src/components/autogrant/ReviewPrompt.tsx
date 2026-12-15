@@ -44,8 +44,9 @@ export function ReviewPrompt({ page }: ReviewPromptProps) {
           How is AutoGrant working for you?
         </h3>
         <p className="mt-1 text-xs text-slate-600">
-          Rate how easy this workspace is to use, and tell us what is going on in 300 words or less.
-          Sending one opens a prefilled GitHub issue you can edit before posting.
+          Rate how easy this workspace is to use. Then tell us what happened in 300 words or less.
+          Sending opens a GitHub issue with your words already in it. You can edit it before you
+          post.
         </p>
       </div>
       <div
@@ -83,7 +84,7 @@ export function ReviewPrompt({ page }: ReviewPromptProps) {
           id="review-prompt-note"
           value={note}
           rows={4}
-          placeholder="What worked, what got in the way, and what you expected to happen instead."
+          placeholder="What worked. What got in the way. What you expected to happen instead."
           onChange={(event) => {
             setNote(limitReviewWords(event.target.value));
             setSent(false);

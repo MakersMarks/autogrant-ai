@@ -144,7 +144,7 @@ export function EligibilityScreenPanel({
       setError(`The answers were not saved: ${saveError.message}`);
       return;
     }
-    setMessage("Saved to your account. Every program check uses these answers.");
+    setMessage("Saved to your account. AutoGrant uses these answers for every grant.");
   };
 
   const boolValue = (value: boolean | null) => (value === null ? "" : value ? "yes" : "no");
@@ -161,14 +161,14 @@ export function EligibilityScreenPanel({
   return (
     <section className="space-y-3 rounded-xl border border-border bg-background p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="text-sm font-bold">Eligibility screen</h4>
+        <h4 className="text-sm font-bold">Check you can apply</h4>
         <span className="text-[11px] text-muted-foreground">
-          Asked once, saved to your account.
+          Answer once. AutoGrant saves it to your account.
         </span>
       </div>
       <p className="text-xs text-muted-foreground">
-        These answers block a program you cannot win, with the reason in one line, before you write
-        anything. A missing answer is asked for, never guessed.
+        These answers stop a grant you cannot win before you write. AutoGrant names the reason in
+        one line. A blank answer is asked for, never guessed.
       </p>
 
       {!loaded ? (
@@ -202,6 +202,9 @@ export function EligibilityScreenPanel({
 
             <label className="space-y-1 text-xs">
               <span className="block font-medium">EIN</span>
+              <span className="block text-[11px] text-muted-foreground">
+                EIN means Employer Identification Number. It is a free tax ID from the IRS.
+              </span>
               <select
                 aria-label="EIN"
                 value={boolValue(facts.hasEin)}

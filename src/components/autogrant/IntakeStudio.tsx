@@ -98,8 +98,8 @@ export function IntakeStudio({
     <section className="space-y-4 border-y border-border py-5 text-foreground">
       <h2 className="text-lg font-semibold">Active intake</h2>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        These answers feed grant matching, eligibility checks and every draft. Fields marked * are
-        required.
+        Your answers shape your grant matches and every draft. They also help check who can apply.
+        Fields marked * are required.
       </p>
       <h3 className="text-sm font-semibold">Business basics</h3>
       <label className="block space-y-1 text-xs text-muted-foreground">
@@ -113,7 +113,7 @@ export function IntakeStudio({
           placeholder="What do you make or do? Who do you serve? What have you already done? What do you need the money to pay for?"
         />
         <span className="block text-[11px] leading-relaxed">
-          Used to find grants, ask follow-up questions, and mirror your voice in drafts. You can
+          We use this to find grants, ask follow-ups and match your voice in drafts. You can
           change it here at any time.
         </span>
       </label>
@@ -133,9 +133,9 @@ export function IntakeStudio({
         <div className="sm:col-span-2 space-y-2 rounded-md border border-border p-3">
           <h3 className="text-sm font-semibold">Where the business is</h3>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            City and state decide which state, county and city programs you match. They fill in
-            automatically when your browser allows it; coordinates go once to the U.S. Census Bureau
-            geocoder and are not stored. You can also type them yourself.
+            City and state decide which local programs you match. If your browser allows it, we
+            fill them in for you. Your coordinates go once to the U.S. Census Bureau geocoder and
+            are not stored. You can also type them yourself.
           </p>
           <button
             type="button"
@@ -191,7 +191,7 @@ export function IntakeStudio({
             ))}
           </select>
           <span className="block text-[11px] leading-relaxed">
-            How far along the business is. Programs use this to judge who is ready to apply.
+            How far along your business is. Programs use this to judge who can apply.
           </span>
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">
@@ -210,7 +210,7 @@ export function IntakeStudio({
             ))}
           </select>
           <span className="block text-[11px] leading-relaxed">
-            The program family. It decides which federal and state programs AutoGrant searches.
+            The program family. This decides which federal and state programs AutoGrant searches.
           </span>
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">
@@ -224,16 +224,16 @@ export function IntakeStudio({
             }
           />
           <span className="block text-[11px] leading-relaxed">
-            Comma-separated tags, e.g. Woman-Owned, Veteran-Owned.
+            Tags separated by commas. For example: Woman-Owned, Veteran-Owned.
           </span>
         </label>
       </div>
       {factsSupported && (
         <div className="space-y-2 border-t border-border pt-4">
-          <h3 className="text-sm font-semibold">Business facts used for eligibility</h3>
+          <h3 className="text-sm font-semibold">Business facts for eligibility</h3>
           <p className="text-xs text-muted-foreground">
-            These decide employee-count limits, operating-tenure rules and low/moderate-income
-            programs. Leave a field blank when you do not know the answer.
+            These set limits on staff, time in business and low-income programs. Leave a field
+            blank if you do not know.
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-xs text-muted-foreground">
@@ -300,7 +300,7 @@ export function IntakeStudio({
       )}
       {!ready && (
         <p role="status" className="text-xs text-muted-foreground">
-          Loading your saved profile. Waiting avoids saving blank fields over your answers.
+          Loading your saved profile. We wait so blank fields do not overwrite your answers.
         </p>
       )}
       <Button
@@ -311,7 +311,7 @@ export function IntakeStudio({
           try {
             await persist();
           } catch (e) {
-            onError(e instanceof Error ? e.message : "Profile save failed.");
+            onError(e instanceof Error ? e.message : "Your profile could not be saved.");
           } finally {
             setBusy(false);
           }

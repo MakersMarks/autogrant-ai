@@ -235,8 +235,8 @@ export function SmartMatchQuiz() {
                     Where is your business located?
                   </h1>
                   <p className="mt-1.5 text-sm leading-6 text-slate-600">
-                    Pick your state to start. A town is optional; it keeps programs that serve only
-                    another city out of your list.
+                    Pick your state to start. A town is optional. Add it to keep programs for other
+                    cities off your list.
                   </p>
                   <label className="mt-4 block text-xs font-semibold text-slate-700">
                     Your state
@@ -327,7 +327,7 @@ export function SmartMatchQuiz() {
                         className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
                       />
                       <span className="mt-1 block text-[11px] font-normal text-slate-500">
-                        We match your words to the closest trade, then use that trade&apos;s rules.
+                        We match your words to the closest trade. Then we use that trade&apos;s rules.
                       </span>
                     </label>
                   )}
@@ -407,8 +407,8 @@ export function SmartMatchQuiz() {
                 Your matches
               </h1>
               <p className="mt-1.5 text-sm text-slate-600">
-                {matchCount} checked programs fit your answers. A match is not a funding decision;
-                the funder decides.
+                {matchCount} checked programs fit your answers. A match is not a promise of money.
+                The funder decides.
               </p>
               {guest && guestMatches.length > 0 && (
                 <ul className="mt-3 space-y-2 text-left">

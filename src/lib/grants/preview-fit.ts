@@ -715,6 +715,13 @@ export function documentsFor(row: PreviewProgram): string[] {
   return [...new Set((row.documents ?? []).map((item) => item.trim()).filter(Boolean))];
 }
 
+/** One line about the EIN rule, with silence kept as "not stated". */
+export function einStatusLabel(status: PreviewProgram["ein_status"]): string {
+  if (status === "required") return "Required";
+  if (status === "not_required") return "Not needed";
+  return "Not stated";
+}
+
 export type MatchSection = "match" | "hard" | "no";
 
 export type PreviewFilters = {

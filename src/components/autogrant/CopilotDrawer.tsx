@@ -442,7 +442,7 @@ export function CopilotDrawer({
     let label = "Run requested action";
     if (action.type === "analyze_guidelines")
       label = "Read guidelines and save the verified checklist";
-    if (action.type === "draft_summary") label = "Create executive summary in Vault";
+    if (action.type === "draft_summary") label = "Draft a short summary for Vault";
     if (action.type === "draft_custom_document") label = "Create document in Vault";
     if (action.type === "update_intake") label = `Update ${action.field.replaceAll("_", " ")}`;
     if (action.type === "update_location") label = "Save location";
@@ -456,7 +456,7 @@ export function CopilotDrawer({
     if (action.type === "search_grants") label = "Open grant discovery";
     return (
       <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
-        <p className="font-semibold">Proposed action · confirmation required</p>
+        <p className="font-semibold">Suggested action · we need your OK</p>
         {action.type === "update_intake" && (
           <p>
             {action.field}: {action.value}
@@ -521,7 +521,7 @@ export function CopilotDrawer({
             <p>Document: {action.title}</p>
             <p>Request: {action.request}</p>
             <p className="mt-1 text-warning">
-              This will be an editable draft for your review, not a legal or certified filing.
+              This is an editable draft for you to review. It is not a legal or certified filing.
             </p>
           </div>
         )}
@@ -569,7 +569,7 @@ export function CopilotDrawer({
               </h2>
               <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                Grant strategist · your workspace
+                Grant helper · your workspace
               </p>
             </div>
             <button
@@ -589,8 +589,8 @@ export function CopilotDrawer({
                     Let’s get you funded.
                   </p>
                   <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                    Grants, strategy, your Vault, a document you need drafted — ask me anything.
-                    You’ll get a straight answer, not a sales pitch.
+                    Ask me about grants, strategy or your Vault. I can also draft a document you
+                    need. You will get a straight answer, not a sales pitch.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -599,6 +599,9 @@ export function CopilotDrawer({
                     "What’s my biggest application gap?",
                     "Review my Vault",
                     "Draft my project summary",
+                    "Am I eligible for this grant?",
+                    "What do I need before I apply?",
+                    "How do I sound human, not like AI?",
                   ].map((suggestion) => (
                     <button
                       key={suggestion}
@@ -617,7 +620,7 @@ export function CopilotDrawer({
                   ))}
                 </div>
                 <p className="text-[10px] leading-relaxed text-muted-foreground">
-                  Every change to your profile, tracker or Vault asks for your confirmation first.
+                  We ask before we change your profile, tracker or Vault.
                 </p>
               </div>
             )}
@@ -762,7 +765,7 @@ export function CopilotDrawer({
             </div>
             <p className="mt-2 px-1 text-[10px] leading-relaxed text-muted-foreground">
               {isAuthenticated
-                ? "Enter to send · Shift+Enter for a new line · drop a file and Stark reviews it before saving to your Vault"
+                ? "Press Enter to send. Press Shift+Enter for a new line. Drop a file and Stark reviews it before it goes in your Vault."
                 : "Sign in to chat with Stark or upload documents to your private Vault."}
             </p>
           </div>

@@ -245,7 +245,7 @@ export const ApplicationTracker = ({
     details?: StatusDetails,
   ) => {
     if (!onStatusChange) {
-      setStatusError("Application status changes are unavailable.");
+      setStatusError("You cannot change the status right now.");
       return;
     }
     setSavingStatus(true);
@@ -270,7 +270,7 @@ export const ApplicationTracker = ({
       }
     } catch (error) {
       setStatusError(
-        error instanceof Error ? error.message : "Application status could not be saved.",
+        error instanceof Error ? error.message : "We could not save the status.",
       );
     } finally {
       setSavingStatus(false);
@@ -312,7 +312,7 @@ export const ApplicationTracker = ({
       setStatusError(
         error instanceof Error
           ? error.message
-          : "Deadline and tasks could not be saved to your account.",
+          : "We could not save the deadline and tasks to your account.",
       );
     });
   };
@@ -352,7 +352,7 @@ export const ApplicationTracker = ({
       return;
     }
     if (text.length > 500_000) {
-      setStatusError("The whole draft must be 500,000 characters or fewer.");
+      setStatusError("The draft must be 500,000 characters or fewer.");
       return;
     }
     setSavingDraft(true);
@@ -365,7 +365,7 @@ export const ApplicationTracker = ({
       trackLovableEvent("application_draft_edited");
     } catch (error) {
       setStatusError(
-        error instanceof Error ? error.message : "The edited draft could not be saved.",
+        error instanceof Error ? error.message : "We could not save your edit.",
       );
     } finally {
       setSavingDraft(false);
@@ -386,7 +386,7 @@ export const ApplicationTracker = ({
       rememberCriteria(proposal.id, details);
     } catch (error) {
       setStatusError(
-        error instanceof Error ? error.message : "The saved grant read could not be loaded.",
+        error instanceof Error ? error.message : "We could not load the saved grant.",
       );
     } finally {
       setDetailsBusyId(null);
@@ -395,7 +395,7 @@ export const ApplicationTracker = ({
 
   const handleDelete = async (proposal: ProposalDraft) => {
     if (!onDeleteProposal) {
-      setStatusError("Application deletion is unavailable.");
+      setStatusError("You cannot delete an application right now.");
       return;
     }
     if (!window.confirm(`Delete "${proposal.grantTitle}" from your application tracker?`)) {
@@ -409,7 +409,7 @@ export const ApplicationTracker = ({
         setSelectedProposal(null);
       }
     } catch (error) {
-      setStatusError(error instanceof Error ? error.message : "Application could not be deleted.");
+      setStatusError(error instanceof Error ? error.message : "We could not delete the application.");
     } finally {
       setDeletingId(null);
     }
@@ -432,9 +432,9 @@ export const ApplicationTracker = ({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-teal-200/70">
-            Deadlines and task checklists are saved to your application record, so they follow your
-            account. Saved opportunities stay in this browser. Confirm dates in the funder&apos;s
-            official notice; status changes and confirmations are recorded here.
+            We save deadlines and task lists to your account. Saved opportunities stay in this
+            browser. Confirm dates in the funder&apos;s official notice. We record status changes
+            and confirmation numbers here.
           </p>
         </div>
         <button
@@ -474,7 +474,7 @@ export const ApplicationTracker = ({
           tone="dark"
           icon={Compass}
           title="No applications yet"
-          description="You have not started a draft or saved an application. Pick an open grant that fits your business, then start a proposal. Ten short quiz questions can narrow the list first."
+          description="You have no drafts or saved applications yet. Pick an open grant that fits your business. Then start a proposal. Ten short quiz questions can narrow the list first."
           action={
             <>
               {onFindGrants ? (
@@ -587,7 +587,8 @@ export const ApplicationTracker = ({
               {!grantDetails.text && grantDetails.criteria.length === 0 ? (
                 <p className="text-xs text-teal-200/70">
                   AutoGrant has not read this notice yet. Open the proposal studio and choose “Read
-                  the notice and show the rubric” so this button has the funder's own words to show.
+                  the notice and show the rubric”. Then this button has the funder's own words to
+                  show.
                 </p>
               ) : (
                 <>
@@ -609,7 +610,7 @@ export const ApplicationTracker = ({
                       </ul>
                     ) : (
                       <p className="mt-1 text-xs text-teal-200/70">
-                        The saved read found no published list of criteria for this grant.
+                        The saved read found no public list of criteria for this grant.
                       </p>
                     )}
                   </div>
@@ -666,8 +667,8 @@ export const ApplicationTracker = ({
               <span className="text-[10px] text-teal-200/60">Your account</span>
             </div>
             <p className="text-[11px] text-teal-200/70">
-              Record the result, one debrief note and the date to resubmit. It stays with this
-              application for the next cycle.
+              Record the result, one note on what you learned, and the date to apply again. It
+              stays with this application for the next cycle.
             </p>
             <label className="flex flex-wrap items-center gap-2 text-xs">
               Result
@@ -723,7 +724,7 @@ export const ApplicationTracker = ({
             </label>
             {selectedPlan.outcome?.resubmitOn && (
               <p className="text-[11px] text-amber-300/90">
-                Reminder: prepare the resubmission for{" "}
+                Note: get the new application ready for{" "}
                 {formatDeadline(selectedPlan.outcome.resubmitOn)}.
               </p>
             )}
@@ -918,13 +919,13 @@ export const ApplicationTracker = ({
           {selectedProposal.status === "draft" && (
             <section className="space-y-1 rounded border border-teal-800 bg-[#0b3d3a] p-3">
               <h4 className="text-xs font-semibold">
-                Before AutoGrant marks this submission-ready
+                Before you mark it ready to submit
               </h4>
               {checklist.length === 0 ? (
                 <p className="text-xs text-teal-200">
                   {criteriaKnown
-                    ? "No bracketed placeholders, and every published criterion has a number in its section."
-                    : "No bracketed placeholders. Read the grant once to check the funder's criteria too."}
+                    ? "There are no bracketed placeholders. Each published criterion has a number in its section."
+                    : "There are no bracketed placeholders. Read the grant once to check the funder's criteria too."}
                 </p>
               ) : (
                 <>
@@ -945,7 +946,7 @@ export const ApplicationTracker = ({
                   {warnings.length > 0 && (
                     <div className="mt-2 space-y-2 rounded border border-amber-900/60 bg-amber-950/20 p-2">
                       <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-300/80">
-                        Warnings — confirm past these with a note
+                        Warnings: add a note to pass each one
                       </p>
                       {warnings.slice(0, 12).map((item, index) => {
                         const noteKey = checklistNoteKey(item);
@@ -1057,7 +1058,7 @@ export const ApplicationTracker = ({
                 </p>
               ))}
               <p className="text-[11px] text-amber-100/60">
-                Open the proposal studio, then Prepare to Submit, to tick them off.
+                Open the proposal studio, then Prepare to Submit, to mark them done.
               </p>
             </div>
           )}
@@ -1116,8 +1117,8 @@ export const ApplicationTracker = ({
             selectedProposal.status === "under_review") && (
             <section className="space-y-2 border-t border-teal-800 pt-3">
               <p className="text-xs text-teal-100/80">
-                Update this record when you receive a decision or review notice. AutoGrant does not
-                verify funder decisions.
+                Update this record when you get a decision or a review notice. AutoGrant does not
+                confirm what the funder decides.
               </p>
               <div className="flex flex-wrap gap-2">
                 {selectedProposal.status === "submitted" && (
@@ -1149,10 +1150,10 @@ export const ApplicationTracker = ({
           {selectedProposal.status === "awarded" && (
             <section className="space-y-3 border-t border-teal-800 pt-3">
               <div>
-                <h4 className="text-sm font-semibold text-teal-200">Post-award follow-through</h4>
+                <h4 className="text-sm font-semibold text-teal-200">After you win the grant</h4>
                 <p className="mt-1 text-xs text-teal-100/80">
-                  Review award conditions, schedule reporting dates, track outcomes, and keep the
-                  funder informed about approved project changes.
+                  Read the award terms. Set your report dates. Track results. Tell the funder about
+                  any approved project change.
                 </p>
               </div>
               <button
@@ -1167,8 +1168,7 @@ export const ApplicationTracker = ({
           {confirmReady && (
             <div className="p-3 border border-amber-700 bg-amber-950/30 rounded-lg space-y-3">
               <p className="text-xs text-amber-200">
-                This records your review; it is not legal advice or a funder compliance
-                certification.
+                This saves your review. It is not legal advice. It is not a funder approval.
               </p>
               <label className="flex gap-2 text-xs">
                 <input
@@ -1176,7 +1176,8 @@ export const ApplicationTracker = ({
                   checked={accuracyConfirmed}
                   onChange={(event) => setAccuracyConfirmed(event.target.checked)}
                 />
-                I verified every statement, number, source, partner, and budget against my records.
+                I checked every fact, number, source, partner and budget item against my own
+                records.
               </label>
               <label className="flex gap-2 text-xs">
                 <input
@@ -1184,7 +1185,7 @@ export const ApplicationTracker = ({
                   checked={funderRulesConfirmed}
                   onChange={(event) => setFunderRulesConfirmed(event.target.checked)}
                 />
-                I checked the funder’s AI-use rules and completed any required disclosure.
+                I checked the funder's AI rules and made any note they ask for.
               </label>
               <label className="flex gap-2 text-xs">
                 <input
@@ -1192,8 +1193,7 @@ export const ApplicationTracker = ({
                   checked={requirementsConfirmed}
                   onChange={(event) => setRequirementsConfirmed(event.target.checked)}
                 />
-                I checked the current solicitation, required forms, attachments, signatures, and
-                portal steps.
+                I checked the current rules, forms, attachments, signatures and portal steps.
               </label>
               <label className="flex gap-2 text-xs">
                 <input
@@ -1201,7 +1201,7 @@ export const ApplicationTracker = ({
                   checked={auditReviewed}
                   onChange={(event) => setAuditReviewed(event.target.checked)}
                 />
-                I reviewed the proposal studio self-check and resolved critical findings.
+                I did the studio self-check and fixed every critical finding.
               </label>
               <label className="flex gap-2 text-xs">
                 <input
@@ -1209,7 +1209,7 @@ export const ApplicationTracker = ({
                   checked={freshEyesConfirmed}
                   onChange={(event) => setFreshEyesConfirmed(event.target.checked)}
                 />
-                I completed a separate fresh-eyes review of the full application package.
+                I read the full application again with fresh eyes.
               </label>
               <div className="flex justify-end gap-2">
                 <button
@@ -1249,8 +1249,7 @@ export const ApplicationTracker = ({
           {confirmSubmission && (
             <div className="p-3 border border-amber-700 bg-amber-950/30 rounded-lg space-y-3">
               <p className="text-xs text-amber-200">
-                Only confirm after you personally complete submission in the funder’s official
-                portal.
+                Confirm this only after you file it yourself on the funder's site.
               </p>
               <label className="flex gap-2 text-xs">
                 <input

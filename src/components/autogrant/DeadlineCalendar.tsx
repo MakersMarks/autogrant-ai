@@ -223,13 +223,13 @@ export function DeadlineCalendar({
         <div className="min-w-0">
           <h3 className="text-base font-bold">Deadline calendar</h3>
           <p className="mt-1 max-w-2xl text-xs text-teal-200/70">
-            Close dates you add to tracker applications, real close dates from opportunities you
-            save from Matched Grants, and opening days for checked programmes a for-profit can
-            apply to in your state over the next two months. A programme that opens in January is
-            on the January grid now. This list is not the same as Find grants: a programme appears
-            here on its opening day, and it appears in Find grants only when the funder is taking
-            applications. The .ics file adds display reminders 7, 3 and 1 day before each close
-            date and imports into Google, Apple or Outlook Calendar.
+            This calendar shows three things. It shows close dates you add to tracker applications.
+            It shows close dates from grants you save in Matched Grants. It shows the first day to
+            apply for a checked program in your state in the next two months. A program that opens
+            in January is on the January grid now. This list is not the same as Find grants. A
+            program appears here on its opening day. It appears in Find grants only when the funder
+            takes applications. The .ics file adds reminders 7, 3 and 1 day before each close date.
+            It works with most calendar apps.
           </p>
         </div>
         <button
@@ -244,11 +244,11 @@ export function DeadlineCalendar({
 
       <p className="text-[11px] leading-relaxed text-teal-200/70" data-testid="opening-check">
         {check.openings === 0
-          ? "No checked programme opens in your state in the next two months."
-          : `${check.openings} checked programme${check.openings === 1 ? " opens" : "s open"} in your state in the next two months.`}
+          ? "No checked program opens in your state in the next two months."
+          : `${check.openings} checked program${check.openings === 1 ? " opens" : "s open"} in your state in the next two months.`}
         {check.oldestCheckedOn
-          ? ` The oldest of those rows was last read on ${formatDeadline(check.oldestCheckedOn)}. The list is re-read every month; the next check is due ${check.nextCheckOn ? formatDeadline(check.nextCheckOn) : "soon"}${check.dueForCheck ? " — this check is now due" : ""}.`
-          : " Each row carries the date it was last read against the funder's own page."}
+          ? ` The oldest row was last read on ${formatDeadline(check.oldestCheckedOn)}. We re-read the list every month. The next check is due ${check.nextCheckOn ? formatDeadline(check.nextCheckOn) : "soon"}${check.dueForCheck ? ". This check is due now." : "."}`
+          : " Each row shows the date we last read the funder's own page."}
       </p>
 
       <div className="flex flex-wrap gap-2 text-[11px]">
@@ -272,11 +272,8 @@ export function DeadlineCalendar({
           programme opens that day
         </span>
         <span className="flex items-center gap-1 text-emerald-200">
-          <span
-            aria-hidden="true"
-            className="h-2 w-2 rounded-full border border-emerald-400 bg-emerald-400/30"
-          />{" "}
-          Expected open (the funder repeats this day each year)
+                    <span aria-hidden="true" className="h-2 w-2 rounded-full border border-emerald-400 bg-emerald-400/30" />{" "}
+          Expected open (the funder opens on this day each year)
         </span>
         <span className="flex items-center gap-1 text-red-300">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-400" /> A close date is
@@ -365,9 +362,9 @@ export function DeadlineCalendar({
             })}
           </div>
           <p className="mt-2 text-[10px] text-teal-200/60">
-            Dots mark days with an opening or a close date. Dates come from what you entered, from
-            the checked directory, or from a saved opportunity; confirm every one on the
-            funder&apos;s official notice.
+            Dots mark days with an opening or a close date. Dates come from what you typed, the
+            checked directory, or a saved grant. Check each date on the funder&apos;s official
+            notice.
           </p>
         </div>
 
@@ -402,14 +399,14 @@ export function DeadlineCalendar({
         </div>
         {storageBlocked ? (
           <p role="status" className="text-[11px] text-amber-300">
-            This browser is blocking site storage, so saved-list changes apply to this session only
-            and will not survive a reload.
+            This browser blocks site storage. Changes to your saved list last for this visit only.
+            They will be gone after a reload.
           </p>
         ) : null}
         {saved.length === 0 ? (
           <p className="text-[11px] text-teal-200/60">
-            Nothing saved yet. Saving a grant with a real close date adds that date to this calendar
-            and keeps the program on one shortlist while you compare options.
+            Nothing saved yet. When you save a grant with a real close date, that date joins this
+            calendar. The grant also stays on one shortlist for you to compare.
           </p>
         ) : (
           <ul className="space-y-2">
@@ -475,8 +472,7 @@ export function DeadlineCalendar({
         {undatedCount > 0 ? (
           <p className="text-[10px] text-teal-200/60">
             {undatedCount} saved opportunit{undatedCount === 1 ? "y has" : "ies have"} no machine
-            date (rolling or “check current cycle”), so it stays in this list but not on the
-            calendar.
+            date (rolling or “check current cycle”). It stays in this list, but not on the calendar.
           </p>
         ) : null}
       </div>

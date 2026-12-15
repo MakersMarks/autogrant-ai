@@ -10,13 +10,13 @@ export const Route = createFileRoute("/trust")({
       {
         name: "description",
         content:
-          "What AutoGrant AI indexes, the non-dilutive rule, the data sources, how a draft is grounded and how your data is handled.",
+          "What AutoGrant AI lists, the money it leaves out, where the facts come from, and how we protect your data.",
       },
       { property: "og:title", content: "Trust and Facts | AutoGrant AI" },
       {
         property: "og:description",
         content:
-          "Non-dilutive grants only. Data from Grants.gov and checked programs. Private Vault. No guessed amounts or deadlines.",
+          "Grants and prizes only, with no loans. Data from Grants.gov and checked programs. A private Vault. No guessed amounts or deadlines.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${SITE_URL}/trust` },

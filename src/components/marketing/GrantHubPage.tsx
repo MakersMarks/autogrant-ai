@@ -38,7 +38,7 @@ function GrantRow({ row, today }: { row: PreviewProgram; today: string }) {
             )}
           </h3>
           <p className="mt-1 text-xs text-slate-500">
-            {row.funder_name || "Funder listed on the record"}
+            {row.funder_name || "Funder on record"}
             <span className="mx-1.5">·</span>
             {regionLabel(row)}
           </p>
@@ -131,8 +131,8 @@ export function GrantHubPage({
             {intro}
           </p>
           <p className="mt-4 text-xs text-teal-100/60">
-            Directory checked {checkedLabel(hubCheckedDate).replace("Checked ", "")}. Amounts
-            and deadlines are the funder&apos;s own words. Free to read, no account needed.
+            Directory checked {checkedLabel(hubCheckedDate).replace("Checked ", "")}. The funder
+            wrote each amount and deadline. Free to read. No account needed.
           </p>
         </div>
       </section>
@@ -151,8 +151,8 @@ export function GrantHubPage({
             </div>
             {group.truncated && (
               <p className="border-t border-slate-200 pt-4 text-sm text-slate-600">
-                This list shows the nearest deadlines. The full checked directory holds
-                more, and the match quiz reads all of it.
+                This list shows the closest deadlines. The full checked directory has more, and
+                the match quiz reads all of it.
               </p>
             )}
           </section>
@@ -163,8 +163,8 @@ export function GrantHubPage({
             See the programs that fit your own business
           </h2>
           <p className="mt-2 text-sm text-slate-600">
-            Answer two questions about your trade and your state. You get a real count of the
-            checked programs that fit you, and you can open any of them. No account needed.
+            Answer two questions about your trade and state. You get a real count of checked
+            programs that fit you, and you can open any of them. No account needed.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <a
@@ -202,9 +202,9 @@ export function GrantHubPage({
         <section className="mt-10 border-t border-slate-200 pt-6 text-xs leading-relaxed text-slate-500">
           <p className="flex items-start gap-2">
             <CalendarDays className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            A program appears only when the funder&apos;s own page states an amount and a
-            current application window, or says it takes applications on a rolling basis.
-            Confirm every detail on the funder&apos;s page before you apply.
+            We list a program only when the funder&apos;s page states an amount and a current
+            window. Or it must say it takes applications on a rolling basis. Confirm every detail
+            on the funder&apos;s page before you apply.
           </p>
           <p className="mt-2 flex items-start gap-2">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />

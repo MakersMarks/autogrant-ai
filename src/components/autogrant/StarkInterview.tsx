@@ -81,6 +81,7 @@ export function StarkInterview({
   onSaveFact,
   onDraft,
   draftBusy = false,
+  onAskHelp,
 }: {
   track: ReadinessTrack;
   factsText: string;
@@ -90,6 +91,8 @@ export function StarkInterview({
   onSaveFact: (label: string, answer: string) => void;
   onDraft?: (() => void) | undefined;
   draftBusy?: boolean;
+  /** Ask Stark to find the answer when the founder does not know it. */
+  onAskHelp?: ((question: { label: string; question: string }) => void) | undefined;
 }) {
   const plan = useMemo(
     () => starkInterviewPlan({ track, factsText, criteria }),
@@ -187,36 +190,47 @@ export function StarkInterview({
           {plan.highWeight.length > 0 ? (
             <p className="text-xs leading-relaxed text-muted-foreground">
               Every high-weight scored area now has a saved answer or a Not sure. Saved answers go
-              to the writer. Stark will not invent the ones you marked Not sure.
+              to the writer. Stark will not make up an answer you marked Not sure.
             </p>
           ) : allSkipped ? null : (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Stark has the answers he needs for this pass. They are saved as facts, and the next
-              draft will use them.
+              Stark has the answers he needs for this pass. They are saved as facts. The next draft
+              will use them.
             </p>
           )}
           {plan.unaskable.length > 0 && (
             <p className="text-xs leading-relaxed text-amber-300">
               The notice also scores{" "}
               {plan.unaskable.map((item) => `“${item.criterion}”`).join(", ")}. This interview has
-              no question for {plan.unaskable.length === 1 ? "it" : "them"}, so check{" "}
+              no question for {plan.unaskable.length === 1 ? "it" : "them"}. Check{" "}
               {plan.unaskable.length === 1 ? "it" : "them"} in the funder rubric.
             </p>
           )}
           {allSkipped && (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              You marked these as not sure, so Stark will not invent an answer. The full readiness
-              interview below has more prompts, and you can come back to these.
+              You marked these as not sure. Stark will not make up an answer. The full readiness
+              interview below has more prompts. You can come back to these.
             </p>
           )}
           {!gate.open && gate.question && (
             <p className="rounded-lg border border-amber-600/40 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
               <span className="font-semibold">Before drafting:</span> answer “{gate.question.label}”
-              with a real answer. Stark cannot write an eligibility claim you have not confirmed,
-              and Not sure does not unlock the draft.
+              with a real answer. Stark cannot write an eligibility claim you have not confirmed.
+              Not sure does not unlock the draft.
             </p>
           )}
           <div className="flex flex-wrap gap-2">
+            {!gate.open && gate.question && onAskHelp && (
+              <button
+                type="button"
+                onClick={() =>
+                  onAskHelp({ label: gate.question!.label, question: gate.question!.question })
+                }
+                className="rounded-lg border border-primary/50 px-3 py-2 text-xs font-semibold text-primary"
+              >
+                Help me find the answer
+              </button>
+            )}
             {hasSkips && (
               <button
                 type="button"
@@ -241,10 +255,10 @@ export function StarkInterview({
       ) : (
         <div className="space-y-3">
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Stark is your grant strategist. He asks the questions a reviewer will care about most,
-            using this funder's published rubric. With a weighted rubric, he keeps going until each
-            scored area worth 20% or more has an answer or a Not sure. Give the real number. If you
-            do not have it, choose Not sure. He will not make one up.
+            Stark is your grant strategist. He asks what a reviewer will care about most. He uses
+            this funder's published rubric. If the rubric has weights, he keeps asking about each
+            scored area worth 20% or more. You can answer or pick Not sure. Give the real number.
+            If you do not have it, pick Not sure. He will not make one up.
           </p>
 
           <div className="space-y-1">
@@ -320,6 +334,15 @@ export function StarkInterview({
               {current.kind === "choice" ? "Choose one" : `${draft.length} / 300 characters`}
             </span>
             <span className="flex-1" />
+            {onAskHelp && (
+              <button
+                type="button"
+                onClick={() => onAskHelp({ label: current.label, question: current.question })}
+                className="rounded-lg border border-border px-3 py-2 text-xs font-semibold"
+              >
+                I don't know — help me find it
+              </button>
+            )}
             <button
               type="button"
               onClick={skip}
@@ -337,8 +360,9 @@ export function StarkInterview({
             </button>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Saved on this device for this grant and sent to the writer as your fact. Do not enter
-            passwords, bank account numbers, Social Security numbers, or other secrets.
+            Saved on this device for this grant. Sent to the writer as your fact. Do not enter
+            passwords or bank account numbers. Do not enter private IDs, like a Social Security
+            number.
           </p>
         </div>
       )}

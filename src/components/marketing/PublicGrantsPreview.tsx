@@ -20,6 +20,7 @@ import {
   checkedLabel,
   closeLabel,
   documentsFor,
+  einStatusLabel,
   eligibilityLine,
   fundingFormLabel,
   localToday,
@@ -338,7 +339,7 @@ export function PublicGrantsPreview({
               Live grant directory
             </h2>
             <p className="mt-1 hidden text-sm text-slate-600 sm:block">
-              Checked programs and live federal opportunities. Pick your business type and state. A
+              Checked programs and live federal grants. Pick your business type and state. A
               program is a match only when a business like yours may apply. An account is needed
               only to save, match or draft.
             </p>
@@ -671,14 +672,24 @@ export function PublicGrantsPreview({
                     <dt className="inline font-semibold text-slate-700">Money: </dt>
                     <dd className="inline">{fundingFormLabel(grant)}</dd>
                   </div>
-                  <div className="sm:col-span-2">
-                    <dt className="inline font-semibold text-slate-700">Documents: </dt>
+                  <div>
+                    <dt className="inline font-semibold text-slate-700">EIN: </dt>
+                    <dd className="inline">{einStatusLabel(grant.ein_status)}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold text-slate-700">Files to upload: </dt>
                     <dd className="inline">
                       {documentsFor(grant).length
                         ? documentsFor(grant).join(" · ")
-                        : "Not listed on our record — check the funder page"}
+                        : "Not listed — check the funder page"}
                     </dd>
                   </div>
+                  {grant.info_needs && grant.info_needs.length > 0 && (
+                    <div className="sm:col-span-2">
+                      <dt className="inline font-semibold text-slate-700">Info they ask for: </dt>
+                      <dd className="inline">{grant.info_needs.join(" · ")}</dd>
+                    </div>
+                  )}
                 </dl>
                 <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px]">
                   {grant.source_url && (

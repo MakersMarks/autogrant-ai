@@ -60,8 +60,12 @@ export type PreviewProgram = PreviewScopeFields & {
   match_required?: boolean | null;
   /** Cash, reimbursement, or not stated. */
   funding_form?: FundingForm;
-  /** Documents the funder names, in the funder's words. */
+  /** Files the record says the founder must upload, read from its own words. */
   documents?: readonly string[];
+  /** Does the record ask for an EIN, rule it out, or stay silent? */
+  ein_status?: "required" | "not_required" | "not_stated";
+  /** Base facts the record names, in short plain labels. */
+  info_needs?: readonly string[];
   /** The page where the application is filed, when the record has one. */
   apply_url?: string | null;
   /** Towns the program is limited to, when the record names them. */

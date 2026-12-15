@@ -29,23 +29,23 @@ export function SamRegistrationCheck() {
         );
       } else if (result.status === "active") {
         setMessage(
-          `SAM.gov reports an active registration${result.expirationDate ? ` through ${result.expirationDate}` : ""}. Confirm the current notice's requirements before applying.`,
+          `SAM.gov reports an active registration${result.expirationDate ? ` through ${result.expirationDate}` : ""}. Check the notice's rules before you apply.`,
         );
       } else if (result.status === "expired") {
         setMessage(
-          "SAM.gov reports that this registration is expired. Renew it before applying if the notice requires active registration.",
+          "SAM.gov says this registration is expired. Renew it before you apply if the notice asks for an active registration.",
         );
       } else if (result.status === "identifier_mismatch") {
         setMessage(
-          "SAM.gov found a record, but the submitted UEI and CAGE code did not match the same entity. Confirm both directly with SAM.gov.",
+          "SAM.gov found a record. But the UEI and CAGE code did not point to the same business. Check both on SAM.gov.",
         );
       } else if (result.status === "not_found") {
         setMessage(
-          "SAM.gov did not return a registration for this UEI. Confirm the number and registration status directly with SAM.gov.",
+          "SAM.gov found no registration for this UEI. Check the number and status on SAM.gov.",
         );
       } else {
         setMessage(
-          "SAM.gov returned a record, but its registration status could not be confirmed. Verify it directly with SAM.gov.",
+          "SAM.gov returned a record. But we could not confirm its status. Check it on SAM.gov.",
         );
       }
     } catch (error) {

@@ -103,7 +103,7 @@ export function SubmissionTasksPanel({
           <p className="mt-1 text-xs text-muted-foreground">
             {open.length
               ? `${open.length} required task${open.length === 1 ? "" : "s"} still open.`
-              : "Every required task is done. File on the portal and save the receipt."}
+              : "Every required task is done. Submit on the funder's portal and save the receipt."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -155,7 +155,7 @@ export function SubmissionTasksPanel({
                     {task.label}
                     {task.required ? null : (
                       <span className="ml-1 text-[10px] font-normal text-muted-foreground">
-                        (check it, does not block)
+                        (check it; it does not block)
                       </span>
                     )}
                   </p>
@@ -189,8 +189,8 @@ export function SubmissionTasksPanel({
         </ul>
       )}
       <p className="text-[11px] text-muted-foreground">
-        Dates run back from the funder&apos;s close date. Where the notice gives no date, the task
-        carries none and AutoGrant does not invent one.
+        Dates count back from the funder&apos;s close date. If the notice gives no date, the task
+        has none. AutoGrant does not make one up.
       </p>
 
       <div className="rounded-lg border border-teal-800/15 bg-teal-50/40 p-3">
@@ -229,8 +229,8 @@ export function SubmissionTasksPanel({
           ))}
         </ol>
         <p className="mt-2 text-[11px] text-muted-foreground">
-          These are general filing steps. The funder&apos;s notice decides the real portal, forms,
-          fees and deadline.
+          These are general filing steps. The funder&apos;s notice sets the real portal, forms, fees
+          and deadline.
         </p>
       </div>
     </section>

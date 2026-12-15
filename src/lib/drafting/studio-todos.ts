@@ -47,7 +47,7 @@ export function studioTodos(input: {
       ? input.savedRead
         ? "Read from your saved copy. Read it again if the funder changed the notice."
         : "The studio has the funder's own prompts, limits and criteria."
-      : "Without a read, the draft follows a standard outline, not the funder's questions.",
+      : "Without a read, the draft follows a standard outline. It does not use the funder's own questions.",
     done: input.noticeRead,
   });
 
@@ -58,7 +58,7 @@ export function studioTodos(input: {
       label: item.name,
       detail: item.available
         ? "A matching file is in your Vault. Check that it is the version the funder asks for."
-        : "No matching file found in your Vault. Upload it, or confirm the notice does not require it.",
+        : "No matching file found in your Vault. Upload it, or confirm the notice does not ask for it.",
       done: item.available,
     });
   }
@@ -69,7 +69,7 @@ export function studioTodos(input: {
       id: `document:${document.type}`,
       label: document.label,
       detail: document.drafted
-        ? "Drafted. Read it and replace every bracketed placeholder."
+        ? "Drafted. Read it and replace each bracketed placeholder."
         : "Not drafted yet. Use “Draft all required” or open this document.",
       done: document.drafted,
     });
@@ -81,8 +81,8 @@ export function studioTodos(input: {
       id: "budget",
       label: "Budget with a vendor and a quote or estimate per line",
       detail: input.budgetValid
-        ? "Every cost line has a vendor and a stated basis, and the request is within the ceiling."
-        : "Fill the budget worksheet, or paste a store link so the price comes from the seller. Each nonzero cost needs a vendor, a quote or estimate, a purpose and a milestone.",
+        ? "Every cost line has a vendor and a stated basis. The request is within the ceiling."
+        : "Fill the budget worksheet, or paste a store link so the seller's price is used. Each cost needs a vendor, a quote or estimate, a purpose and a milestone.",
       done: input.budgetValid,
     });
   }
@@ -91,9 +91,9 @@ export function studioTodos(input: {
     kind: "facts",
     id: "facts",
     label: "Type the facts this draft must state",
-    detail: input.factsCount
-      ? `${input.factsCount} fact${input.factsCount === 1 ? "" : "s"} saved for this grant. Add any figure the draft still lacks.`
-      : "Numbers, dates, partners and quotes go in “Facts and proof to use in this draft”, so the writer uses them instead of brackets.",
+          detail: input.factsCount
+      ? `${input.factsCount} fact${input.factsCount === 1 ? "" : "s"} saved for this grant. Add any number the draft still lacks.`
+      : "Numbers, dates, partners and quotes go in “Facts and proof to use in this draft”. The writer uses them instead of brackets.",
     done: input.factsCount > 0,
   });
 
@@ -103,7 +103,7 @@ export function studioTodos(input: {
       id: "placeholders",
       label: `${input.placeholderCount} bracketed placeholder${input.placeholderCount === 1 ? "" : "s"} left`,
       detail:
-        "Open the document and replace each bracket with a real fact, or add the fact above and draft it again.",
+        "Open the document and replace each bracket with a real fact. Or add the fact above and draft again.",
       done: false,
     });
   }

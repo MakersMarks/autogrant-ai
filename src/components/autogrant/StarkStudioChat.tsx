@@ -1,0 +1,607 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Sparkles, X } from "lucide-react";
+import { toast } from "sonner";
+import { StarkMarkdown } from "@/components/autogrant/StarkMarkdown";
+import {
+  copilotChat,
+  executeCopilotAction,
+  type CopilotAction,
+} from "@/lib/ai/ai.functions";
+import { withTimeout } from "@/lib/async-timeout";
+import type { Grant } from "@/lib/grants";
+import { einExplanation, einLabel, type EinNeed } from "@/lib/grants/grant-needs";
+import type { ReadinessQuestion, ReadinessTrack } from "@/lib/drafting/readiness-interview";
+import {
+  starkEligibilityGate,
+  starkInterviewPlan,
+  type StarkCriterion,
+} from "@/lib/drafting/stark-interview";
+
+type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+  action?: CopilotAction;
+  actionStatus?: string;
+};
+
+type StoredChat = {
+  messages: ChatMessage[];
+  handled: string[];
+};
+
+type ChatTask = {
+  id: string;
+  kind: "fact" | "file";
+  label: string;
+  prompt: string;
+  focus: { label: string; question: string };
+  choices?: readonly string[];
+};
+
+const CHAT_STORAGE_PREFIX = "autogrant:stark-chat:";
+const MAX_STORED_MESSAGES = 60;
+
+/** Short, simple wording for each interview question, one at a time. */
+const SIMPLE_QUESTION: Record<string, string> = {
+  "need-evidence": "What numbers show your area needs this? Add the place and year if you know them.",
+  "people-delivery": "How many people will you serve? Who will run the work each day?",
+  "budget-capacity": "What is your yearly budget or revenue? What share would this grant cover?",
+  "plan-risk": "What is the biggest risk? What will you do if it happens?",
+  "confirmed-partners": "Which partners agreed in writing? What will each one do?",
+  "legal-route": "How will you apply? Are you using your own group, a fiscal sponsor, or a partner?",
+  "founder-proof": "What have you done that shows you can do this? Add dates and results.",
+  "test-evidence": "What have you tested or sold so far? Add dates and numbers.",
+  "first-year-plan":
+    "What are your first-year costs and income? What are your main guesses?",
+  "legal-status": "What is your legal status? When did you register? Do you have an EIN?",
+  "trading-history": "When did you start selling? What has changed since then?",
+  "customer-evidence": "What sales or customers can you show? Add the period and numbers.",
+  "operating-history":
+    "How many years have you run? What were sales and costs in each of the last three years?",
+  outcomes:
+    "What changed for the people you serve? Add the number, period, and how you measured it.",
+  "financial-documents": "Which financial papers can you share today?",
+  "indirect-match": "What indirect rate will you use? What match is confirmed in writing?",
+};
+
+const HELP_PATTERN =
+  /\b(?:i\s*)?(?:do(?:n't| not)\s+know|don'?t know|not sure|unsure|no idea|idk|no clue|dunno|can'?t find)\b/iu;
+const NO_FILE_PATTERN =
+  /^(?:no|nope|not yet|i don'?t have|i do not have|none|no i don'?t)\b/iu;
+const YES_PATTERN =
+  /^(?:yes|yeah|yep|i do|got it)$|^(?:yes,?\s+)?(?:i\s+)?(?:have it|have one|already have|i have (?:one|it|a copy)|it(?:'s| is) in my vault|added it|i added it|uploaded it|i uploaded it)\b/iu;
+
+function chatStorageKey(grantId: string): string {
+  return `${CHAT_STORAGE_PREFIX}${grantId}`;
+}
+
+function loadStoredChat(key: string): StoredChat {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return { messages: [], handled: [] };
+    const parsed = JSON.parse(raw) as { messages?: unknown; handled?: unknown };
+    const messages: ChatMessage[] = Array.isArray(parsed.messages)
+      ? parsed.messages
+          .filter(
+            (item): item is ChatMessage =>
+              Boolean(item) &&
+              typeof item === "object" &&
+              ((item as ChatMessage).role === "user" ||
+                (item as ChatMessage).role === "assistant") &&
+              typeof (item as ChatMessage).content === "string",
+          )
+          .slice(-MAX_STORED_MESSAGES)
+          .map((item) => ({
+            role: item.role,
+            content: item.content.slice(0, 4000),
+            ...(item.action ? { action: item.action } : {}),
+            ...(item.actionStatus && !item.actionStatus.startsWith("Running")
+              ? { actionStatus: item.actionStatus }
+              : {}),
+          }))
+      : [];
+    const handled = Array.isArray(parsed.handled)
+      ? parsed.handled.filter((item): item is string => typeof item === "string").slice(-40)
+      : [];
+    return { messages, handled };
+  } catch {
+    return { messages: [], handled: [] };
+  }
+}
+
+function saveStoredChat(key: string, chat: StoredChat): void {
+  try {
+    window.localStorage.setItem(
+      key,
+      JSON.stringify({
+        messages: chat.messages.slice(-MAX_STORED_MESSAGES),
+        handled: chat.handled.slice(-40),
+      }),
+    );
+  } catch {
+    // Keep the chat in memory if the browser blocks storage.
+  }
+}
+
+function safeUrl(url: string | undefined): string | undefined {
+  return url && /^https?:\/\//iu.test(url) ? url : undefined;
+}
+
+function actionNote(action: CopilotAction): string {
+  if (action.type === "draft_custom_document") return `Draft “${action.title}” in your Vault.`;
+  if (action.type === "draft_summary") return "Draft a short summary for your Vault.";
+  if (action.type === "analyze_guidelines")
+    return `Read the official guidelines for ${action.grantTitle}.`;
+  if (action.type === "edit_vault_file") return "Revise a Vault file.";
+  if (action.type === "delete_vault_file") return "Delete a Vault file.";
+  if (action.type === "save_application") return `Save ${action.title} to your tracker.`;
+  if (action.type === "add_budget_line_item") return "Add a budget line item.";
+  if (action.type === "search_grants") return "Open grant discovery.";
+  return "Run Stark's suggestion.";
+}
+
+/**
+ * Stark's small chat box in the bottom-right corner of the studio.
+ * When the founder is not ready, a short hello bubble pops up. Clicking it opens
+ * a compact chat. Stark introduces himself the first time, then asks simple
+ * questions one at a time. If the founder does not know an answer, he says it is
+ * okay and helps them find it. The grant needs sheet goes with each request so
+ * he answers from this grant's own listing and the Vault, never from a guess.
+ */
+export function StarkStudioChat({
+  open,
+  onOpen,
+  onClose,
+  needsAttention,
+  grant,
+  track,
+  factsText,
+  onSaveFact,
+  criteria,
+  ein,
+  info,
+  uploads,
+  writes,
+  vaultFiles,
+  onSaved,
+}: {
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  needsAttention: boolean;
+  grant: Grant;
+  track: ReadinessTrack;
+  factsText: string;
+  onSaveFact: (label: string, answer: string) => void;
+  criteria?: readonly StarkCriterion[] | undefined;
+  ein: EinNeed;
+  info: readonly { label: string; detail: string }[];
+  uploads: readonly { name: string; mandatory: boolean; inVault: boolean }[];
+  writes: readonly { name: string; drafted: boolean }[];
+  vaultFiles: readonly string[];
+  onSaved?: (() => void) | undefined;
+}) {
+  const askCopilot = useServerFn(copilotChat);
+  const runAction = useServerFn(executeCopilotAction);
+  const storageKey = chatStorageKey(grant.id);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadStoredChat(storageKey).messages);
+  const [handled, setHandled] = useState<string[]>(() => loadStoredChat(storageKey).handled);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const missingUploads = useMemo(() => uploads.filter((item) => !item.inVault), [uploads]);
+  const gate = useMemo(
+    () => starkEligibilityGate({ track, factsText }),
+    [track, factsText],
+  );
+  const plan = useMemo(
+    () => starkInterviewPlan({ track, factsText, ...(criteria ? { criteria } : {}) }),
+    [track, factsText, criteria],
+  );
+
+  const orderedTasks = useMemo<ChatTask[]>(() => {
+    const factTasks: ChatTask[] = [];
+    const seen = new Set<string>();
+    const addQuestion = (question: ReadinessQuestion) => {
+      if (seen.has(question.id)) return;
+      seen.add(question.id);
+      factTasks.push({
+        id: `fact:${question.id}`,
+        kind: "fact",
+        label: question.label,
+        prompt: SIMPLE_QUESTION[question.id] ?? question.question,
+        focus: { label: question.label, question: question.question },
+        ...(question.kind === "choice" && question.choices?.length
+          ? { choices: question.choices }
+          : {}),
+      });
+    };
+    if (!gate.open && gate.question) addQuestion(gate.question);
+    for (const question of plan.questions) addQuestion(question);
+    const fileTasks: ChatTask[] = missingUploads.map((item) => ({
+      id: `file:${item.name}`,
+      kind: "file",
+      label: item.name,
+      prompt: `This grant asks for a ${item.name}. Do you have one you can add to your Vault?`,
+      focus: {
+        label: item.name,
+        question: `The grant asks for ${item.name}. The founder may not have it yet.`,
+      },
+    }));
+    return [...fileTasks, ...factTasks];
+  }, [gate, plan.questions, missingUploads]);
+
+  const pendingTasks = orderedTasks.filter((task) => !handled.includes(task.id));
+  const activeTask = pendingTasks[0] ?? null;
+  const tasksTotal = orderedTasks.length;
+
+  useEffect(() => {
+    saveStoredChat(storageKey, { messages, handled });
+  }, [storageKey, messages, handled]);
+
+  useEffect(() => {
+    if (!open) return;
+    setMessages((current) => {
+      if (current.length > 0) return current;
+      const lines = [
+        `Hey, I am Stark. I am your grant writer. You picked ${grant.title}, and it looks like a good fit for your business. I can help you apply.`,
+      ];
+      if (missingUploads.length > 0) {
+        lines.push(
+          "I checked your Vault. Some files this grant needs are not there yet. We need them to give you the best chance.",
+        );
+      } else if (tasksTotal > 0) {
+        lines.push(
+          "I checked your Vault. I need a few facts from you before I write. They help us give you the best chance.",
+        );
+      } else {
+        lines.push("I checked your Vault. Things look good so far.");
+      }
+      lines.push(
+        "Let's go one question at a time. If you do not know an answer, that is okay. I will help you find it.",
+      );
+      return lines.map((content) => ({ role: "assistant" as const, content }));
+    });
+  }, [open, grant.id, grant.title, missingUploads.length, tasksTotal]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    scrollRef.current?.scrollTo?.({ top: scrollRef.current.scrollHeight });
+  }, [open, messages.length, activeTask?.id, busy]);
+
+  const activeGrant = {
+    id: grant.id,
+    title: grant.title,
+    funder: grant.funder,
+    amount: grant.amount,
+    deadline: grant.deadline,
+    ...(grant.summaryText ? { summaryText: grant.summaryText } : {}),
+    ...(grant.prerequisites ? { prerequisites: grant.prerequisites } : {}),
+    ...(safeUrl(grant.portalUrl) ? { portalUrl: safeUrl(grant.portalUrl) } : {}),
+    ...(safeUrl(grant.guidelinesUrl) ? { guidelinesUrl: safeUrl(grant.guidelinesUrl) } : {}),
+    ...(safeUrl(grant.officialUrl) ? { officialUrl: safeUrl(grant.officialUrl) } : {}),
+  };
+
+  const studioContext = (focus?: { label: string; question: string }) => ({
+    einStatus: ein.status,
+    einLabel: einLabel(ein.status),
+    einExplanation: einExplanation(ein),
+    ...(info.length
+      ? { info: info.map((item) => ({ label: item.label, detail: item.detail })) }
+      : {}),
+    ...(writes.length
+      ? {
+          autoGrantWrites: writes.map((item) => ({
+            name: item.name,
+            drafted: item.drafted,
+          })),
+        }
+      : {}),
+    filesToUpload: uploads.map((item) => ({
+      name: item.name,
+      mandatory: item.mandatory,
+      inVault: item.inVault,
+    })),
+    ...(vaultFiles.length ? { vaultFiles: vaultFiles.slice(0, 200) } : {}),
+    ...(focus ? { focusQuestion: `${focus.label}: ${focus.question}` } : {}),
+  });
+
+  const askStark = async (
+    clean: string,
+    displayMessages: ChatMessage[],
+    historyMessages: ChatMessage[],
+    focus?: { label: string; question: string },
+  ) => {
+    if (busy) return;
+    setBusy(true);
+    setMessages(displayMessages);
+    try {
+      const reply = await withTimeout(
+        askCopilot({
+          data: {
+            message: clean,
+            messages: historyMessages.map(({ role, content }) => ({ role, content })),
+            activePage: "Proposal studio",
+            activeGrant,
+            studio: studioContext(focus),
+          },
+        }),
+        120_000,
+        "Stark took too long to answer. Try again in a moment.",
+      );
+      setMessages((current) => [
+        ...current,
+        {
+          role: "assistant",
+          content: reply.reply,
+          ...(reply.action && reply.action.type !== "none" ? { action: reply.action } : {}),
+        },
+      ]);
+    } catch (error) {
+      const note =
+        error instanceof Error && error.message.trim()
+          ? error.message
+          : "Stark could not answer that. Try again in a moment.";
+      setMessages((current) => [...current, { role: "assistant", content: note }]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const send = (raw: string) => {
+    const clean = raw.replace(/\s+/gu, " ").trim();
+    if (!clean || busy) return;
+    setInput("");
+    const prior = messages;
+    const userMessage: ChatMessage = { role: "user", content: clean };
+    const base = [...prior, userMessage];
+    const task = activeTask;
+    if (!task) {
+      void askStark(clean, base, base);
+      return;
+    }
+    const dontKnow = HELP_PATTERN.test(clean) || (task.kind === "file" && NO_FILE_PATTERN.test(clean));
+    const asking = /\?/u.test(clean);
+    if (task.kind === "fact" && !dontKnow && !asking) {
+      onSaveFact(task.label, clean.slice(0, 280));
+      setMessages([...base, { role: "assistant", content: "Thanks. I saved that." }]);
+      return;
+    }
+    if (task.kind === "file" && !dontKnow && !asking && YES_PATTERN.test(clean)) {
+      setHandled((current) => (current.includes(task.id) ? current : [...current, task.id]));
+      setMessages([
+        ...base,
+        {
+          role: "assistant",
+          content: "Great. Add it to your Vault when you can. I will check for it there.",
+        },
+      ]);
+      return;
+    }
+    const display = [...base];
+    if (dontKnow) {
+      display.push({
+        role: "assistant",
+        content:
+          task.kind === "file"
+            ? "That is OK. Let me see what I can find."
+            : "That is OK. Let me help you find it.",
+      });
+    }
+    void askStark(clean, display, base, task.focus);
+  };
+
+  const confirmAction = async (action: CopilotAction, index: number) => {
+    if (action.type === "none") return;
+    const status = messages[index]?.actionStatus ?? "";
+    if (status.startsWith("Running") || status.startsWith("Done:")) return;
+    setMessages((current) =>
+      current.map((message, itemIndex) =>
+        itemIndex === index ? { ...message, actionStatus: "Running…" } : message,
+      ),
+    );
+    try {
+      const result = await withTimeout(
+        runAction({ data: action }),
+        30_000,
+        "That action took too long. Refresh the page to check it.",
+      );
+      setMessages((current) =>
+        current.map((message, itemIndex) =>
+          itemIndex === index ? { ...message, actionStatus: `Done: ${result.message}` } : message,
+        ),
+      );
+      toast.success("Stark finished that change.");
+      onSaved?.();
+    } catch (error) {
+      setMessages((current) =>
+        current.map((message, itemIndex) =>
+          itemIndex === index
+            ? {
+                ...message,
+                actionStatus: `Could not run: ${
+                  error instanceof Error ? error.message : "Unknown error."
+                }`,
+              }
+            : message,
+        ),
+      );
+    }
+  };
+
+  return (
+    <div className="pointer-events-none absolute bottom-3 right-3 z-30 flex w-[min(380px,calc(100vw-1.5rem))] flex-col items-end gap-2">
+      {open ? (
+        <section
+          role="dialog"
+          aria-label="Chat with Stark"
+          className="pointer-events-auto flex h-[min(72vh,560px)] w-full flex-col overflow-hidden rounded-2xl border border-primary/40 bg-card shadow-2xl"
+        >
+          <header className="flex shrink-0 items-center gap-3 border-b border-border px-3 py-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary font-display text-sm font-bold text-primary-foreground">
+              S
+            </span>
+            <div className="min-w-0 flex-1">
+              <h4 className="font-display text-sm font-bold">Stark</h4>
+              <p className="text-[11px] text-muted-foreground">Your grant writer</p>
+            </div>
+            <button
+              type="button"
+              aria-label="Close Stark"
+              onClick={onClose}
+              className="rounded-lg border border-border p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </header>
+          <div
+            ref={scrollRef}
+            className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3"
+            aria-live="polite"
+          >
+            {messages.map((message, index) =>
+              message.role === "user" ? (
+                <div key={`${index}-user`} className="flex justify-end">
+                  <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-xs text-primary-foreground">
+                    {message.content}
+                  </p>
+                </div>
+              ) : (
+                <div key={`${index}-assistant`} className="space-y-1.5">
+                  <div className="max-w-[92%] rounded-2xl rounded-bl-sm border border-border bg-secondary/40 px-3 py-2 text-xs leading-relaxed">
+                    <StarkMarkdown text={message.content} />
+                  </div>
+                  {message.action && message.action.type !== "none" && (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">
+                      <p className="font-semibold">Stark can do this for you</p>
+                      <p className="mt-0.5">{actionNote(message.action)}</p>
+                      <button
+                        type="button"
+                        disabled={
+                          message.actionStatus?.startsWith("Running") ||
+                          message.actionStatus?.startsWith("Done:")
+                        }
+                        onClick={() => void confirmAction(message.action!, index)}
+                        className="mt-2 rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground disabled:opacity-50"
+                      >
+                        Yes, do that
+                      </button>
+                      {message.actionStatus && (
+                        <p className="mt-1" role="status">
+                          {message.actionStatus}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ),
+            )}
+            {busy && (
+              <p role="status" className="text-[11px] text-muted-foreground">
+                Stark is typing…
+              </p>
+            )}
+            {activeTask && (
+              <div className="max-w-[92%] rounded-2xl rounded-bl-sm border border-primary/30 bg-primary/5 px-3 py-2 text-xs leading-relaxed">
+                <StarkMarkdown text={activeTask.prompt} />
+              </div>
+            )}
+            {!activeTask && messages.length > 0 && !busy && (
+              <div className="max-w-[92%] rounded-2xl rounded-bl-sm border border-border bg-secondary/40 px-3 py-2 text-xs leading-relaxed">
+                That is all I need for now. Thank you. You can keep going in your studio.
+              </div>
+            )}
+          </div>
+          <form
+            className="shrink-0 border-t border-border bg-card p-2.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              send(input);
+            }}
+          >
+            {activeTask?.choices?.length ? (
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {activeTask.choices.map((choice) => (
+                  <button
+                    key={choice}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => send(choice)}
+                    className="rounded-full border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-secondary disabled:opacity-40"
+                  >
+                    {choice}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div className="flex items-end gap-2">
+              <textarea
+                aria-label="Message Stark"
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    send(input);
+                  }
+                }}
+                rows={1}
+                maxLength={2000}
+                placeholder={activeTask ? "Type your answer" : "Ask Stark a question"}
+                className="min-h-[38px] min-w-0 flex-1 resize-none rounded-xl border border-border bg-background px-3 py-2 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={busy || !input.trim()}
+                className="rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
+              >
+                Send
+              </button>
+            </div>
+            {activeTask && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => send(activeTask.kind === "file" ? "I do not have it" : "I do not know")}
+                className="mt-2 rounded-full border border-primary/40 bg-primary/5 px-3 py-1 text-[11px] font-semibold text-primary disabled:opacity-40"
+              >
+                {activeTask.kind === "file" ? "I don't have it" : "I don't know"}
+              </button>
+            )}
+          </form>
+        </section>
+      ) : (
+        <div className="pointer-events-auto flex flex-col items-end gap-2">
+          {needsAttention && (
+            <button
+              type="button"
+              onClick={onOpen}
+              className="max-w-full rounded-2xl rounded-br-sm border border-primary/40 bg-card px-3.5 py-2.5 text-left text-xs font-semibold shadow-lg"
+            >
+              Hey, let's talk. I need some information.
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpen}
+            className="flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-xl"
+          >
+            <Sparkles className="h-4 w-4" />
+            Chat with Stark
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

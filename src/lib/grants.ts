@@ -28,6 +28,8 @@ export type Grant = {
   costSharingRequired?: boolean;
   summaryText?: string;
   prerequisites?: string[];
+  /** Vault slot keys the funder's listing names, such as "w9" or "business_plan". */
+  requiredDocuments?: string[];
   portalUrl?: string;
   guidelinesUrl?: string;
   officialUrl?: string;

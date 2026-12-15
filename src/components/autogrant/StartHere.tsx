@@ -18,11 +18,11 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
       <div>
         <p className="text-[11px] font-mono uppercase tracking-widest text-teal-300">Start here</p>
         <h3 id="start-here-title" className="mt-1 text-lg font-bold">
-          One profile, then everything follows
+          One profile, then you can start
         </h3>
         <p className="mt-1 text-xs text-slate-400">
-          Every grant you work on keeps its narrative, budget and documents together in this
-          workspace, so you never rebuild the same answer from scratch.
+          Each grant keeps its story, budget and files in one place. You never have to write the
+          same answer twice.
         </p>
       </div>
 
@@ -32,8 +32,8 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
             1.
           </span>
           <span>
-            <strong className="text-slate-100">Tell us about your business.</strong> Location, stage
-            and funding goal, in about five minutes.
+            <strong className="text-slate-100">Tell us about your business.</strong> Your location,
+            stage and funding goal. It takes about five minutes.
           </span>
         </li>
         <li className="flex gap-2">
@@ -41,8 +41,8 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
             2.
           </span>
           <span>
-            <strong className="text-slate-100">See what you qualify for.</strong> Matches are
-            limited to non-dilutive grants and filtered by where you are and what you do.
+            <strong className="text-slate-100">See what you qualify for.</strong> We show only
+            grants you do not pay back. We filter by your place and your trade.
           </span>
         </li>
         <li className="flex gap-2">
@@ -59,8 +59,8 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
             4.
           </span>
           <span>
-            <strong className="text-slate-100">Build the budget.</strong> The summary cannot state
-            the request until the costs are complete.
+            <strong className="text-slate-100">Build the budget.</strong> Add your costs first.
+            Then the summary can state the amount you ask for.
           </span>
         </li>
         <li className="flex gap-2">
@@ -68,8 +68,9 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
             5.
           </span>
           <span>
-            <strong className="text-slate-100">Draft, then summarize.</strong> Write the narrative,
-            then the executive summary last. Submit it through the funder&apos;s own portal.
+            <strong className="text-slate-100">Draft, then summarize.</strong> Write the main text
+            first. Then write the executive summary last. You submit through the funder&apos;s own
+            portal.
           </span>
         </li>
       </ol>
@@ -92,8 +93,8 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
       </div>
 
       <p className="text-[11px] text-slate-500">
-        AutoGrant never submits an application, signs anything, or connects to your bank. Drafts are
-        yours to review before anything is sent.
+        You press Submit. AutoGrant never sends it for you. It does not sign anything or connect
+        to your bank. You review every draft before you send it.
       </p>
     </section>
   );

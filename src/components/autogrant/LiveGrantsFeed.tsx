@@ -38,6 +38,7 @@ import {
 } from "@/lib/grants-gov/rules";
 import { OFFICIAL_SECTORS, vaultSlotLabel, type UnifiedGrant } from "@/lib/grants";
 import { documentAdvice, documentsAwayNote } from "@/lib/grants/document-advice";
+import { einLabel, grantNeeds, type GrantNeeds } from "@/lib/grants/grant-needs";
 import { grantAmountLabel } from "@/lib/grants/catalog-display";
 import { grantMatchesLocation } from "@/lib/grants/geography";
 import { isDraftableGrant } from "@/lib/grants/draftable";
@@ -1019,13 +1020,13 @@ export function LiveGrantsFeed({
           Improve matches with the smart match quiz
         </a>
         <p className="text-[11px] text-teal-200/70">
-          Federal opportunities come from Grants.gov, and SBIR/STTR solicitations from SBIR.gov when
-          your profile matches. Curated state, local, corporate and foundation programs are not live
-          feeds and need confirming at the funder&apos;s page.
+          Federal grants come from Grants.gov. Small business research grants come from SBIR.gov
+          when your profile matches. State, local, corporate and foundation programs are checked
+          by hand. Check their facts on the funder&apos;s page.
         </p>
         <p className="text-[11px] text-teal-200/90">
-          Non-dilutive grants and prizes only. Loan, guarantee, equity, royalty, and offtake
-          programs are excluded because they must be repaid or dilute ownership.
+          Grants and prizes only. No loans, equity or royalty deals. Those must be repaid or give
+          up ownership.
         </p>
       </div>
 
@@ -1034,16 +1035,16 @@ export function LiveGrantsFeed({
           Free to apply. No fees. Nothing repaid. Leave a review if the site helped you.
         </p>
         <p className="text-[11px] text-amber-200">
-          Scam warning: we never ask for your card, your Social Security number, or a fee to submit
-          an application. Any grant office that demands payment to apply is a scam — apply only at
-          the funder&apos;s own official site.
+          Scam warning: we never ask for your card or bank number. We never charge a fee to submit.
+          Any office that asks for money to apply is a scam. Apply only at the funder&apos;s own
+          official site.
         </p>
       </div>
 
       {storageBlocked ? (
         <p role="status" className="text-[11px] text-amber-300">
-          This browser is blocking site storage, so saved-list changes apply to this session only
-          and will not survive a reload.
+          This browser blocks saved lists. Your saved list changes last for this visit only. They
+          will be gone after a reload.
         </p>
       ) : null}
 
@@ -1052,8 +1053,8 @@ export function LiveGrantsFeed({
           {saved.length > 0 ? (
             <>
               <strong>{saved.length}</strong> saved opportunit{saved.length === 1 ? "y" : "ies"} ·
-              deadlines appear on your application tracker calendar. Saved lists stay in this
-              browser; AutoGrant does not send email alerts.
+              deadlines show on your tracker calendar. Saved lists stay in this browser. AutoGrant
+              does not send email alerts.
             </>
           ) : (
             <>
@@ -1084,8 +1085,8 @@ export function LiveGrantsFeed({
             Hidden from matches ({suppressedIds.size})
           </summary>
           <p className="mt-2 text-[11px] text-teal-200/70">
-            Hiding never creates or changes a tracker record. Manual hides can be restored here;
-            applications from your tracker return on their own schedule, described below.
+            Hiding never changes your tracker. You can restore a hidden grant here. Applications
+            from your tracker come back on their own. The list below explains when.
           </p>
           {manualHidden.length > 0 && (
             <ul className="mt-2 space-y-2">
@@ -1147,9 +1148,9 @@ export function LiveGrantsFeed({
                 </p>
               )}
               <p className="mt-1 text-[10px] text-teal-200/60">
-                Submitted, under-review and awarded applications stay hidden for 12 months. A
-                not-selected result returns so you can reapply. Changing a submitted
-                application&apos;s status in the tracker can bring it back sooner.
+                Sent, in-review and awarded grants stay hidden for 12 months. A not-selected result
+                comes back so you can reapply. You can change a sent grant&apos;s status in the
+                tracker to bring it back sooner.
               </p>
             </div>
           )}
@@ -1270,8 +1271,8 @@ export function LiveGrantsFeed({
       )}
       {statePortal && (
         <p className="text-xs text-teal-100/80">
-          Official {statePortal.stateName} business/economic development agency link (not a live
-          grant listing):{" "}
+          Official {statePortal.stateName} business agency link. This is not a list of open
+          grants:{" "}
           <a
             className="text-blue-300 underline"
             href={statePortal.url}
@@ -1290,9 +1291,8 @@ export function LiveGrantsFeed({
             grant.poolTier === "state_territory",
         ) && (
           <p className="text-[11px] text-teal-200/70">
-            No currently actionable state or local grant listings match this profile for {userState}
-            . Program directories below link to additional sources but are not confirmed open
-            awards.
+            No open state or local grants match this profile for {userState} right now. The
+            directories below link to other sites. They are not confirmed open awards.
           </p>
         )}
       {error && (
@@ -1374,7 +1374,7 @@ export function LiveGrantsFeed({
                 tone="dark"
                 icon={SearchX}
                 title="No grants match these filters"
-                description="Clear a filter, widen the award range or try another word. Every listing here is non-dilutive; the funder still decides who gets the money."
+                description="Clear a filter, widen the award range or try another word. Every grant here is free money. The funder still decides who gets it."
                 action={
                   <button
                     type="button"
@@ -1393,10 +1393,9 @@ export function LiveGrantsFeed({
                   Program directories ({fittingDirectories.length})
                 </h3>
                 <p className="text-xs text-teal-200/70">
-                  Named programs and funder directories, with the requirements listed in-app. Every
-                  program here opens in the proposal studio, including closed ones, so you can
-                  prepare now. The funder&apos;s page is for confirming the next cycle and
-                  submitting.
+                  Programs and funder directories. Each one lists its needs on this site.
+                  Every program here opens in the proposal studio, even closed ones, so you can
+                  start now. Use the funder&apos;s page to check the next cycle and submit.
                 </p>
               </div>
               <div className="max-h-72 space-y-2 overflow-y-auto">
@@ -1561,8 +1560,7 @@ export function LiveGrantsFeed({
                     Eligibility checks — needs review
                   </h3>
                   <p className="text-xs text-teal-200/70">
-                    The reasons below explain why these programs are not currently shown as
-                    eligible.
+                    The reasons below show why these programs are not in your eligible list yet.
                   </p>
                 </div>
                 {closestMatches.map((grant) => {
@@ -1702,6 +1700,27 @@ export function LiveGrantsFeed({
               : grant.eligibleEntityTypes.map((entity) => entity.replaceAll("_", " ")).join(", ");
             const isClosed = !isLiveGrant && grant.status === "closed";
             const isDirectory = !isLiveGrant && grant.directoryOnly;
+            // Each checked record states its own EIN rule, base facts and files.
+            const needs: GrantNeeds | null = isLiveGrant
+              ? null
+              : grantNeeds({
+                  title: grant.title,
+                  summaryText: grant.summaryText,
+                  prerequisites: grant.prerequisites,
+                  requiredDocuments: grant.requiredDocuments,
+                  minMonthsInBusiness: grant.minMonthsInBusiness,
+                  maxEmployees: grant.maxEmployees,
+                  minEmployees: grant.minEmployees,
+                  costSharingRequired: grant.costSharingRequired,
+                  demographicSetAsides: grant.demographicSetAsides,
+                  directoryOnly: grant.directoryOnly,
+                  geographicScope: grant.geographicScope,
+                  screen:
+                    grant.poolTier === "federal"
+                      ? { federal: true, requiresUei: true }
+                      : null,
+                });
+            const uploadNeeds = needs?.documents.filter((item) => item.kind === "upload") ?? [];
             const recordSource = provenance.get(grant.id) ?? null;
             const directApplyHref = isLiveGrant
               ? grant.url
@@ -1763,6 +1782,17 @@ export function LiveGrantsFeed({
                   <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80">
                     No repayment
                   </span>
+                  {needs && (
+                    <span
+                      className={`rounded border px-1.5 py-0.5 ${
+                        needs.ein.status === "required"
+                          ? "border-amber-700 bg-amber-950 text-amber-200"
+                          : "border-teal-800 bg-[#0b3d3a] text-teal-100/80"
+                      }`}
+                    >
+                      {einLabel(needs.ein.status)}
+                    </span>
+                  )}
                   {stateOnly && (
                     <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80">
                       {stateNames.length > 0
@@ -1929,6 +1959,30 @@ export function LiveGrantsFeed({
                   </summary>
                   <div className="mt-2 space-y-2 text-xs text-teal-200/70">
                     {!isLiveGrant && grant.summaryText && <p>{grant.summaryText}</p>}
+                    {needs && (
+                      <div>
+                        <strong className="text-teal-100/80">What this grant needs:</strong>
+                        <p className="mt-1">
+                          {needs.ein.status === "required"
+                            ? "It asks for an EIN."
+                            : needs.ein.status === "not_required"
+                              ? "It does not ask for an EIN."
+                              : "The listing does not say if you need an EIN."}
+                        </p>
+                        {needs.info.length > 0 && (
+                          <p className="mt-1">
+                            <span className="text-teal-100/80">Info you give:</span>{" "}
+                            {needs.info.map((item) => item.label).join(" · ")}
+                          </p>
+                        )}
+                        {uploadNeeds.length > 0 && (
+                          <p className="mt-1">
+                            <span className="text-teal-100/80">Files you upload:</span>{" "}
+                            {uploadNeeds.map((item) => item.name).join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     {!isLiveGrant && grant.prerequisites && grant.prerequisites.length > 0 && (
                       <div>
                         <strong className="text-teal-100/80">What they require:</strong>
@@ -1970,8 +2024,8 @@ export function LiveGrantsFeed({
                     ) : null}
                     {score?.requiresSamWarning && (
                       <p>
-                        Requires active SAM.gov + UEI registration; start at least 10 business days
-                        ahead. IRS or entity-validation delays may extend processing.
+                        This grant needs an active SAM.gov and UEI registration. Start at least 10
+                        business days early. IRS checks or ID checks can take longer.
                       </p>
                     )}
                     {score && <ScoreBreakdown score={score} />}
@@ -2020,7 +2074,7 @@ export function LiveGrantsFeed({
               <DrawerHeader className="text-left">
                 <DrawerTitle className="pr-6">{open.title}</DrawerTitle>
                 <DrawerDescription className="text-xs text-muted-foreground">
-                  Read the official announcement before you apply.
+                  Read the official notice before you apply.
                 </DrawerDescription>
               </DrawerHeader>
               <div className="space-y-4 overflow-y-auto px-4 pb-8 text-sm">
@@ -2029,13 +2083,13 @@ export function LiveGrantsFeed({
                 </p>
                 {openProvenance && freshness && (
                   <p className="text-xs text-muted-foreground">
-                    {openProvenance} listing · {freshness.label} · Confirm deadlines and required
-                    forms on the official announcement.
+                    {openProvenance} listing · {freshness.label} · Check deadlines and required
+                    forms on the official notice.
                   </p>
                 )}
                 <div className="rounded-lg border border-blue-900 bg-blue-950/30 p-3 space-y-1">
                   <p className="text-xs font-semibold">
-                    Read the official announcement before applying
+                    Read the official notice before applying
                   </p>
                   <a
                     className="text-xs underline break-all"
@@ -2048,8 +2102,8 @@ export function LiveGrantsFeed({
                       : "Open official Grants.gov opportunity"}
                   </a>
                   <p className="text-[11px] text-muted-foreground">
-                    The information below is the Grants.gov listing; it may not contain the full
-                    announcement or application forms.
+                    The information below comes from the Grants.gov listing. It may not include the
+                    full notice or the application forms.
                   </p>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
@@ -2074,8 +2128,8 @@ export function LiveGrantsFeed({
                       : "…"}
                   </div>
                   <div className="col-span-2">
-                    <b>Required attachments:</b> Not listed here; confirm forms and file formats in
-                    the official announcement.
+                    <b>Required attachments:</b> Not listed here. Check forms and file formats in the
+                    official notice.
                   </div>
                 </div>
                 {openScore && (
@@ -2180,8 +2234,8 @@ export function LiveGrantsFeed({
                       <p className="text-xs leading-relaxed">
                         The Grants.gov listing does not publish the funder's review criteria, so
                         AutoGrant will not guess them. Open the proposal studio to read the notice:
-                        it shows each scored criterion and weight before you draft. Confirm them in
-                        the official announcement.
+                        it shows each scored criterion and weight before you draft. Check them in
+                        the official notice.
                       </p>
                       <a
                         className="mt-1 inline-block text-xs text-primary underline"
@@ -2189,13 +2243,13 @@ export function LiveGrantsFeed({
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Read the official announcement
+                        Read the official notice
                       </a>
                     </section>
                     <p className="text-[11px] text-muted-foreground">
-                      The Grants.gov synopsis may omit mandatory forms, attachment formats,
-                      evaluation criteria, or other application instructions. Verify those in the
-                      official announcement.
+                      The Grants.gov listing may leave out required forms and file formats. It may
+                      also leave out scoring criteria and other rules. Check all of these in the
+                      official notice.
                     </p>
                   </>
                 )}
@@ -2252,7 +2306,7 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
             : `${score.lowCompetitionScore}/100 · ${score.lowCompetitionTier}`}
         </span>
         <span>
-          Reported award rate (awards / applications):{" "}
+          Share of applications funded:{" "}
           {score.historicalAwardRatePct === null
             ? "Not estimable"
             : `${score.historicalAwardRatePct}%`}
@@ -2267,14 +2321,13 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
           ))}
         </div>
         <p>
-          Legal eligibility is evaluated separately. A competition score needs reported applicant
-          and application counts. Eligibility limits, deadlines and program facts below are context,
-          not odds.
+          Who can apply is checked on its own. This score needs both applicant and award counts
+          from the funder. The facts below are context only. They are not your odds of winning.
         </p>
         {score.competitionDataStatus === "partial" && (
           <p>
-            Only one reported count is available; a competition score needs both an award rate and
-            applicant volume.
+            The funder reports only one count. This score needs both an award rate and how many
+            people applied.
           </p>
         )}
         {score.lowCompetitionScore !== null && (
@@ -2289,7 +2342,7 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
         )}
         {score.eligibilityReasons.length > 0 && (
           <div className="space-y-1">
-            <p className="font-semibold">Eligibility facts (context, not odds)</p>
+            <p className="font-semibold">Who can apply (not odds)</p>
             <ul className="list-disc space-y-0.5 pl-4">
               {score.eligibilityReasons.map((reason) => (
                 <li key={reason}>{reason}</li>
@@ -2303,12 +2356,14 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
             <ul className="space-y-1">{measured.map(componentRow)}</ul>
           </div>
         ) : (
-          <p>No reported award or applicant counts are available; competition is not estimable.</p>
+          <p>
+            The funder reports no award or applicant counts. We cannot score competition here.
+          </p>
         )}
         {context.length > 0 && (
           <div className="space-y-1">
             <p className="font-semibold">
-              Eligibility, deadline and program facts (context, not odds)
+              Who can apply, deadline and program facts (not odds)
             </p>
             <ul className="space-y-1">{context.map(componentRow)}</ul>
           </div>

@@ -16,18 +16,18 @@ const supportEmail = "magoneesupport@gmail.com";
 const helpItems = [
   {
     icon: Search,
-    title: "Grant Discovery",
-    body: "Live opportunities from Grants.gov, plus state, local, corporate and foundation programs checked by hand. Grants and prizes only. Never a loan or debt.",
+    title: "Find grants",
+    body: "See live grants from Grants.gov. See state, local, corporate and foundation programs checked by hand. We list grants and prizes only, never a loan or debt.",
   },
   {
     icon: FileText,
-    title: "Custom Document Drafting",
-    body: "Our AI generates tailored proposals, budgets, executive summaries, and supporting narratives designed to meet strict reviewer standards.",
+    title: "Draft your documents",
+    body: "Our AI writes draft proposals, budgets, summaries and supporting stories for your grant. Each one is made to meet strict reviewer rules.",
   },
   {
     icon: FolderArchive,
-    title: "Submission-Ready Organization",
-    body: "We combine your core business records — such as your EIN, leases, and vendor quotes — into a single, cleanly formatted ZIP folder ready for submission.",
+    title: "Get a ready-to-file package",
+    body: "We gather your core records, like your EIN letter, leases and vendor quotes. We format them into one clean ZIP folder that is ready to file.",
   },
 ];
 
@@ -39,7 +39,7 @@ export function AboutPage() {
           path: "/about",
           title: "About AutoGrant AI",
           description:
-            "AutoGrant AI helps small businesses find non-dilutive grants and prepare submission-ready applications.",
+            "AutoGrant AI helps small businesses find grants they do not repay. It also helps them get applications ready to file.",
           type: "AboutPage",
         })}
       />
@@ -51,18 +51,17 @@ export function AboutPage() {
             About AutoGrant AI
           </span>
           <h1 className="mt-6 max-w-4xl font-display text-4xl font-bold leading-[1.02] tracking-tight sm:text-5xl lg:text-6xl">
-            Funding shouldn&rsquo;t be locked behind the cost of a grant writer.
+            You should not need to pay a grant writer to get funding.
           </h1>
           <div className="mt-6 max-w-2xl space-y-4 text-base leading-relaxed text-teal-50/75">
             <p>
-              Grant writing is slow, expensive, and easy to get wrong. Professional help can cost
-              thousands of dollars, and doing it yourself means hours of research, formatting, and
-              paperwork. Administrative mistakes and missing files can sink an otherwise strong
-              application.
+              Grant writing is slow, costly and easy to get wrong. A grant writer can cost
+              thousands of dollars. Doing it yourself takes hours of research, formatting and
+              paperwork. One missing file or small mistake can sink a strong application.
             </p>
             <p>
-              We built AutoGrant AI to make that work faster and more organized — without pretending
-              it guarantees an award.
+              We built AutoGrant AI to make that work faster and better organized. We do not
+              claim it will win you an award.
             </p>
           </div>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -70,7 +69,7 @@ export function AboutPage() {
               href="/?signin=1"
               className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 transition hover:bg-amber-200"
             >
-              Start Your Grant Package
+              Start your grant package
               <ArrowRight className="h-4 w-4" />
             </a>
             <a
@@ -86,10 +85,10 @@ export function AboutPage() {
       <section id="how-we-help" className="scroll-mt-20 bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-6xl px-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
-            How we help you win
+            How we help you apply
           </p>
           <h2 className="mt-4 max-w-2xl font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            We handle the heavy lifting so you can run the business.
+            We do the paperwork so you can run your business.
           </h2>
           <div className="mt-12 grid gap-8 md:grid-cols-3">
             {helpItems.map(({ icon: Icon, title, body }) => (
@@ -103,8 +102,8 @@ export function AboutPage() {
             ))}
           </div>
           <p className="mt-8 max-w-3xl rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
-            AutoGrant AI prepares comprehensive grant application materials and administrative
-            packages. It does not provide legally binding contracts or legal counsel.
+            AutoGrant AI helps you write grant papers. It does not make binding contracts. It does
+            not give legal advice.
           </p>
         </div>
       </section>
@@ -125,33 +124,30 @@ export function AboutPage() {
           </div>
           <div className="space-y-4 text-base leading-relaxed text-slate-600">
             <p>
-              I&apos;m Jeremiah Daniels, a first-gen University of Iowa Tippie grad and the founder
-              behind Magonee. Growing up in New York and working my way through school, hotel ops,
-              and early-stage ventures, I held onto my dream of being a business owner even when
-              life wasn&apos;t easy.
+              I&apos;m Jeremiah Daniels. I started Magonee. I was the first in my family to go
+              to college. I went to the University of Iowa. I was in the Tippie program. I grew up
+              in New York. I worked my way through school, hotel work and early business ventures.
+              I kept my dream of owning a business, even when life was hard.
             </p>
             <p>
-              During college, I joined pitch and innovation competitions just to try and get the
-              money to get ideas off the ground. And look—when you&apos;re working a 9-to-5 just to
-              pay bills and stay afloat, that eats up your money and your time. You come home
-              exhausted and just want to relax, not spend another three or four hours a day just to
-              submit one grant at the end of the week and get turned down without even knowing why.
+              In college, I entered pitch and innovation contests to get money for my ideas. When
+              you work a full-time job just to pay bills, it takes your money and your time. You
+              come home tired. You do not want to spend three or four more hours a day on one
+              grant. Then you get turned down and never learn why.
             </p>
             <p>
-              That money is supposed to help you start your business, yet they make it way too hard
-              to find and apply for. That&apos;s why I built AutoGrant AI to solve those exact
-              issues.
+              That money is meant to help you start a business. Yet it is far too hard to find and
+              apply for. That is why I built AutoGrant AI.
             </p>
             <p>
-              Instead of you spending hours digging around or guessing what went wrong, AutoGrant
-              helps you find real grants that actually fit without loans getting in the way. You
-              drop in your info and documents once, get clear help putting your application together
-              so you aren&apos;t missing pieces or getting tripped up by confusing requirements, and
-              walk away with a clean package ready to go.
+              You should not spend hours searching or guessing what went wrong. AutoGrant helps you
+              find real grants that fit, with no loans in the mix. You enter your info and documents
+              once. We help you put the application together, so you do not miss pieces or trip on
+              confusing rules. Then you have a clean package ready to go.
             </p>
             <p>
-              You shouldn&apos;t have to kill your nights and weekends just to get a fair shot at
-              funding and that&apos;s what we&apos;re fixing.
+              You should not have to give up your nights and weekends for a fair shot at funding.
+              That is what we are fixing.
             </p>
           </div>
         </div>
@@ -171,12 +167,12 @@ export function AboutPage() {
                 We read every note.
               </h2>
               <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
-                We keep refining the platform so grant funding is simpler for small businesses
-                everywhere. Tell us where the work gets stuck and what you would change.
+                We keep making the site better. We want grant money to be easy to find for small
+                businesses everywhere. Tell us where you get stuck and what you would change.
               </p>
               <p className="mt-6 flex flex-wrap items-center gap-2 text-sm text-slate-600">
                 <Mail className="h-4 w-4 text-teal-700" aria-hidden />
-                Have questions or feedback? Reach out anytime at{" "}
+                Have a question or feedback? Email us at{" "}
                 <a
                   href={`mailto:${supportEmail}`}
                   className="font-semibold text-teal-700 underline decoration-teal-700/40 underline-offset-2 hover:decoration-teal-700"
@@ -204,7 +200,7 @@ export function AboutPage() {
             href="/?signin=1"
             className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 transition hover:bg-amber-200"
           >
-            Start Your Grant Package
+            Start your grant package
             <ArrowRight className="h-4 w-4" />
           </a>
         </div>

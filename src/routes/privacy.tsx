@@ -15,7 +15,7 @@ export const Route = createFileRoute("/privacy")({
       {
         name: "description",
         content:
-          "What AutoGrant AI sends to an AI provider, what it keeps private, and why the applicant is responsible for every fact and citation in a document.",
+          "What AutoGrant AI sends to an AI provider, what stays private, and why you must check every fact and source in a document.",
       },
       { property: "og:title", content: "Privacy and AI Use | AutoGrant AI" },
       {
@@ -51,10 +51,10 @@ function PrivacyPage() {
         <section className="space-y-3">
           <h2 className={heading}>What AutoGrant sends to an AI provider</h2>
           <p className={body}>
-            When you ask for a draft, a grant read, a document review or a Copilot answer, AutoGrant
-            sends only what that request needs: the business profile fields, the budget figures, the
-            text of the Vault files you attached, and the notice text. The request goes to the AI
-            provider that this deployment is configured with. It is not kept by AutoGrant beyond the
+            You can ask for a draft, a grant read, a document review or a Copilot answer. For each
+            one, AutoGrant sends only what that request needs. That can be your profile and budget
+            figures. It can be the Vault files you attached and the notice text. The request goes
+            to the AI provider set up for this site. AutoGrant does not keep it except for the
             result you save.
           </p>
         </section>
@@ -62,17 +62,17 @@ function PrivacyPage() {
         <section className="space-y-3">
           <h2 className={heading}>What you should not upload</h2>
           <p className={body}>
-            Do not upload a Social Security number, a bank account or routing number, a password, or
-            confidential material you are not allowed to share. The Vault stores what you give it.
-            Remove a file when you no longer need it.
+            Do not upload your Social Security number. Do not upload a bank account or routing
+            number. Do not upload a password or private material you cannot share. The Vault stores
+            what you give it. Remove a file when you no longer need it.
           </p>
         </section>
 
         <section className="space-y-3">
           <h2 className={heading}>Your documents and your data</h2>
           <p className={body}>
-            Vault files are private to your account and stored in a private bucket. You can delete a
-            file at any time. Traffic statistics are first-party counts. They do not include the
+            Vault files are private to your account and stored in private storage. You can delete a
+            file at any time. We count site traffic ourselves. These counts do not include the
             text of your messages or your quiz answers.
           </p>
         </section>
@@ -80,20 +80,20 @@ function PrivacyPage() {
         <section className="space-y-3">
           <h2 className={heading}>AI writes, you answer for the facts</h2>
           <p className={body}>
-            AutoGrant uses an AI model to write and to read notices. The model can be wrong. Every
-            fact, number, date, partner and credential in a document is your responsibility. Read
-            every draft before you submit it, and fill every bracketed placeholder with your own
+            AutoGrant uses an AI model to write and to read notices. The model can be wrong. You are
+            in charge of every fact and number in a document. That includes dates, partners and
+            credentials. Read every draft before you submit it. Fill every bracket with your own
             value.
           </p>
           <p className={body}>
-            Some funders now ask applicants to say whether they used AI to prepare a proposal, and
-            how. Check the notice's own rules. When the notice asks, disclose it in the place the
-            notice names. AutoGrant does not submit anything to a funder for you.
+            Some funders ask applicants to say if they used AI to prepare a proposal, and how. Check
+            the rules in the notice. If the notice asks, say so in the place it names. AutoGrant
+            does not submit anything to a funder for you.
           </p>
           <p className={body}>
-            AutoGrant does not decide eligibility, an award amount, or a deadline. Those come from
-            the funder's official notice. It is not legal, tax or investment advice, and it does not
-            guarantee an award.
+            AutoGrant does not decide who can apply, the award amount or the deadline. Those come
+            from the funder's official notice. It is not legal, tax or investment advice, and it
+            does not guarantee an award.
           </p>
         </section>
 
@@ -104,11 +104,11 @@ function PrivacyPage() {
             <Link to="/trust" className="underline">
               Trust page
             </Link>{" "}
-            lists the data sources and what the product does not claim. The{" "}
+            lists our data sources and what we do not claim. The{" "}
             <Link to="/about" className="underline">
               About page
             </Link>{" "}
-            carries the support contact.
+            has our support contact.
           </p>
         </section>
       </main>

@@ -28,6 +28,7 @@ import {
 import { grantDeadlinePassed, type Grant, type UnifiedGrant } from "@/lib/grants";
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import { hasEinEvidence } from "@/lib/grants/eligibility-screen";
+import { einExplanation, einLabel, grantNeeds } from "@/lib/grants/grant-needs";
 import { evaluateProposalRedTeam, redTeamFindingIsProblem } from "@/lib/ai/red-team";
 import { trackEvent } from "@/lib/analytics/tracker";
 import { draftSignal } from "@/lib/analytics/export-signal";
@@ -52,20 +53,17 @@ import { GrantSummaryPanel } from "./GrantSummaryPanel";
 import { FunderHistoryPanel } from "./FunderHistoryPanel";
 import { FunderRubricPanel } from "./FunderRubricPanel";
 import { EligibilityScreenPanel } from "./EligibilityScreenPanel";
-import { ReadinessInterview } from "./ReadinessInterview";
-import { StarkInterview } from "./StarkInterview";
 import { LocalNeedDataPanel } from "./LocalNeedDataPanel";
+import { StarkStudioChat } from "./StarkStudioChat";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { loadDraftFacts, saveDraftFacts } from "@/lib/drafting/proof-notes";
 import { findBracketPlaceholders } from "@/lib/drafting/submission-checklist";
 import { SubmissionTasksPanel } from "./SubmissionTasksPanel";
 import { EmptyState } from "./EmptyState";
-import { JourneyStepper } from "./JourneyStepper";
 import { ClipboardCheck, FileText } from "lucide-react";
-import { studioTodos, type StudioTodo } from "@/lib/drafting/studio-todos";
 import { factLine, factQuestionsFromText } from "@/lib/drafting/fact-questions";
 import { readinessTrackFor } from "@/lib/drafting/readiness-interview";
-import { starkEligibilityGate } from "@/lib/drafting/stark-interview";
+import { starkEligibilityGate, starkInterviewPlan } from "@/lib/drafting/stark-interview";
 import { seedApplicationDeadlineOnCreate } from "@/lib/application-plan-store";
 
 type Section = { title: string; body: string };
@@ -254,7 +252,11 @@ export function ProposalStudio({
   } | null>(null);
   const [includeVaultEvidence, setIncludeVaultEvidence] = useState(false);
   /** Facts and proof the founder types just before drafting this grant. */
-  const [proofFacts, setProofFacts] = useState("");
+  const [proofFacts, setProofFacts] = useState(() => loadDraftFacts(grant.id).join("\n"));
+  /** The document open in the editor, or null when the list is showing. */
+  const [openDoc, setOpenDoc] = useState<DocumentType | null>(null);
+  /** Stark's bottom-right chat. The panel opens when the founder clicks it or the warning button. */
+  const [starkOpen, setStarkOpen] = useState(false);
   /** Answers to the brackets the draft left, before they become saved facts. */
   const [factAnswers, setFactAnswers] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -367,6 +369,23 @@ export function ProposalStudio({
     () => requiredDocuments.map((document) => ({ label: document.label })),
     [requiredDocuments],
   );
+  /** This grant's own EIN rule, base facts, written documents and upload files. */
+  const needs = useMemo(
+    () =>
+      grantNeeds(
+        {
+          title: grant.title,
+          summaryText: grant.summaryText,
+          eligibilityReason: grant.eligibilityReason,
+          prerequisites: grant.prerequisites,
+          requiredDocuments: grant.requiredDocuments,
+          costSharingRequired: grant.costSharingRequired,
+          screen: grant.screen,
+        },
+        { requiredDocuments, bom: parsedBOM },
+      ),
+    [grant, requiredDocuments, parsedBOM],
+  );
   const noticeWordLimits = useMemo(
     () => Object.assign({}, ...requiredDocuments.map((document) => document.wordLimits ?? {})),
     [requiredDocuments],
@@ -429,44 +448,6 @@ export function ProposalStudio({
     ],
     [docs],
   );
-  /** The steps only the founder can finish, shown before any drafting starts. */
-  const studioTodoList = useMemo(() => {
-    return studioTodos({
-      noticeRead: Boolean(parsedBOM),
-      savedRead,
-      documents: requiredDocuments.map((document) => ({
-        type: document.type,
-        label: document.label,
-        drafted:
-          Boolean(docs[document.type]) ||
-          (document.type === "budget_justification" && Boolean(budgetCalculation?.valid)),
-      })),
-      evidence: (parsedBOM?.userRequiredEvidence ?? [])
-        .filter((item) => item.isMandatory)
-        .map((item) => ({
-          name: item.name,
-          available:
-            availableEvidenceIds.includes(item.evidenceId) ||
-            availableEvidenceIds.includes(item.autoMatchVaultTag),
-        })),
-      budgetRequired: requiredDocuments.some(
-        (document) => document.type === "budget_justification",
-      ),
-      budgetValid: Boolean(budgetCalculation?.valid),
-      factsCount: proofFacts.split("\n").filter((line) => line.trim()).length,
-      placeholderCount: openPlaceholders.length + scaffoldSections.length,
-    });
-  }, [
-    docs,
-    requiredDocuments,
-    parsedBOM,
-    availableEvidenceIds,
-    budgetCalculation,
-    proofFacts,
-    savedRead,
-    openPlaceholders,
-    scaffoldSections,
-  ]);
   /** A template prompt is not an answer, so no copy may leave the studio with it. */
   const scaffoldLeft = (sections: ReadonlyArray<{ body: string }>) => {
     const count = sections.filter((section) => isScaffoldBody(section.body)).length;
@@ -537,24 +518,6 @@ export function ProposalStudio({
     saveDraftFacts(grant.id, next.slice(-40));
     setProofFacts(loadDraftFacts(grant.id).join("\n"));
   };
-  const todoDone = studioTodoList.filter((todo) => todo.done).length;
-  const openTodo = (todo: StudioTodo) => {
-    if (todo.kind === "notice") {
-      setView("requirements");
-      return;
-    }
-    if (todo.kind === "budget") {
-      setView("budget");
-      return;
-    }
-    if (todo.kind === "document") {
-      const documentType = todo.id.slice("document:".length);
-      if (isDocumentType(documentType)) {
-        setType(documentType);
-        setView("documents");
-      }
-    }
-  };
   const winnerResearch = winnerResearchForProgram(grant.id);
   const publicProgramGuidance = programGuidanceForProgram(grant.id);
   const chooseRequirementDocument = (documentType: string) => {
@@ -565,6 +528,7 @@ export function ProposalStudio({
           ? "portal_answers"
           : documentType;
     if (!isDocumentType(mappedType)) return;
+    setOpenDoc(mappedType);
     setType(mappedType);
     setView("documents");
   };
@@ -659,7 +623,7 @@ export function ProposalStudio({
       : [{ type, label: documentSpecs[type].label, headings: [] as string[] }];
     const missing = targets.filter((target) => !docs[target.type]);
     if (!missing.length) {
-      toast.success("Every required document already has content.");
+      toast.success("All required documents have a draft.");
       return;
     }
     setDocs((previous) => {
@@ -785,6 +749,38 @@ export function ProposalStudio({
   const deadlinePassed = grantDeadlinePassed(grant);
   const deadlineMessage = `The stated deadline (${grant.deadline}) has passed. Check the funder page for a new cycle before you draft.`;
 
+  const starkTrack = readinessTrackFor(applicant?.lifecycleStage, applicant?.entityType);
+  const starkQuestions = useMemo(
+    () =>
+      starkInterviewPlan({
+        track: starkTrack,
+        factsText: proofFacts,
+        criteria: parsedBOM?.rubricCriteria,
+      }).questions,
+    [starkTrack, proofFacts, parsedBOM],
+  );
+  const uploadRows = useMemo(
+    () =>
+      needs.documents
+        .filter((document) => document.kind === "upload")
+        .map((document) => ({
+          key: document.key,
+          name: document.name,
+          mandatory: document.mandatory,
+          inVault: (document.vaultTags ?? [document.key]).some((tag) =>
+            availableEvidenceIds.includes(tag),
+          ),
+        })),
+    [needs, availableEvidenceIds],
+  );
+  const uploadGaps = uploadRows.filter((row) => row.mandatory && !row.inVault);
+  const notReady = !draftGate.open || starkQuestions.length > 0 || uploadGaps.length > 0;
+  const openDocument = (documentType: DocumentType) => {
+    setType(documentType);
+    setOpenDoc(documentType);
+    setView("documents");
+  };
+
   const run = async () => {
     if (deadlinePassed) {
       const message = `${grant.title}: ${deadlineMessage}`;
@@ -886,7 +882,7 @@ export function ProposalStudio({
   const draftRequired = async () => {
     const pending = requiredDocuments.filter((document) => !docs[document.type]);
     if (!pending.length) {
-      toast.success("Every required document is already drafted.");
+      toast.success("All required documents are drafted.");
       return;
     }
     if (deadlinePassed) {
@@ -1054,7 +1050,7 @@ export function ProposalStudio({
         : undefined;
     if (!documents.length && !budget) {
       trackEvent("package_export_refused", { properties: { reason: "nothing_to_export" } });
-      toast.error("Generate a proposal document or a valid budget before exporting.");
+      toast.error("Draft a section or a valid budget before you export.");
       return;
     }
     if (!readiness.ready) {
@@ -1184,7 +1180,7 @@ export function ProposalStudio({
       .join("\n\n");
     if (!text.trim()) {
       toast.error(
-        "Generate a proposal document or enter a complete budget with a stated basis for every line before saving.",
+        "Draft a section first. Or fill in the budget with a price source for each line.",
       );
       return;
     }
@@ -1326,24 +1322,324 @@ export function ProposalStudio({
     [grant.portalUrl, grant.officialUrl, grant.guidelinesUrl].find((url) =>
       /^https?:\/\//iu.test(url ?? ""),
     ) ?? "";
-  const studioSteps = [
-    {
-      label: "Readiness",
-      done: Boolean(parsedBOM || savedRead),
-      onClick: () => setView("requirements"),
-    },
-    { label: "Stark interview", done: draftGate.open, onClick: () => setView("documents") },
-    {
-      label: "Section drafts",
-      done: Object.keys(docs).length > 0,
-      onClick: () => setView("documents"),
-    },
-    { label: "Pre-flight", done: readiness.ready, onClick: () => setView("audit") },
-  ];
+  const eligibilityPanel = (
+    <EligibilityScreenPanel
+      grant={grant}
+      applicant={applicant}
+      hasEinDocument={hasEinEvidence(availableEvidenceIds)}
+    />
+  );
+  const rubricPanel = (
+    <FunderRubricPanel
+      read={parsedBOM !== null}
+      criteria={parsedBOM?.rubricCriteria}
+      extractionStatus={parsedBOM?.extractionStatus}
+      periodMonths={parsedBOM?.periodOfPerformance?.months}
+      outline={preflight?.outline?.sections}
+      sourceUrl={parsedBOM?.guidelinesUrl ?? (guidelinesUrl.trim() || undefined)}
+      summary={grant.summaryText}
+      fromSavedRead={savedRead && Boolean(parsedBOM)}
+      canRead={guidelinesUrl.trim().length > 0 || solicitationText.trim().length >= 100}
+      onRead={() => void parseSolicitation()}
+      readBusy={parseBusy}
+      readError={parseError}
+    />
+  );
+  const noticePanel = noticeText ? (
+    <section className="space-y-2 rounded-xl border border-border bg-background p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="text-sm font-bold">The notice AutoGrant read</h4>
+        <span className="text-[11px] text-muted-foreground">
+          {noticeText.length.toLocaleString()} characters · saved in your Vault
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        This is the funder&apos;s own text. AutoGrant added a short header. It copied every prompt,
+        limit and criterion from this text.
+      </p>
+      <details>
+        <summary className="cursor-pointer text-xs font-semibold text-primary">
+          Read the notice text
+        </summary>
+        <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted/30 p-3 text-[11px] leading-relaxed">
+          {noticeText}
+        </pre>
+      </details>
+    </section>
+  ) : null;
+  const draftedCount = requiredDocuments.filter((document) => docs[document.type]).length;
+  const pendingRequired = requiredDocuments.filter((document) => !docs[document.type]);
+
+  const nextStepPanel = deadlinePassed ? (
+    <div
+      role="status"
+      className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+    >
+      {deadlineMessage}
+    </div>
+  ) : !draftGate.open ? (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+    >
+      <p className="min-w-0 flex-1">
+        <span className="font-semibold">Before you draft:</span> {draftGateMessage}
+      </p>
+      <button
+        type="button"
+        onClick={() => setStarkOpen(true)}
+        className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
+      >
+        Answer Stark's questions
+      </button>
+    </div>
+  ) : !parsedBOM ? (
+    <section
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-background px-4 py-3"
+    >
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold">Next step</p>
+        <p className="text-xs text-muted-foreground">
+          Read the official notice. Then AutoGrant knows what this funder asks for.
+        </p>
+      </div>
+      <button
+        type="button"
+        disabled={parseBusy}
+        onClick={() => {
+          setView("requirements");
+          void parseSolicitation();
+        }}
+        className="rounded-lg border border-primary/50 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-40"
+      >
+        {parseBusy ? "Reading the notice…" : "Read the official notice"}
+      </button>
+    </section>
+  ) : pendingRequired.length > 0 ? (
+    <section
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-background px-4 py-3"
+    >
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold">Next step</p>
+        <p className="text-xs text-muted-foreground">
+          AutoGrant writes each required document from your facts and Vault files.
+        </p>
+      </div>
+      <button
+        type="button"
+        disabled={busy || !draftGate.open || deadlinePassed}
+        onClick={() => void draftRequired()}
+        className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
+      >
+        {busy ? "Drafting…" : `Draft all required (${pendingRequired.length} left)`}
+      </button>
+    </section>
+  ) : (
+    <section
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-background px-4 py-3"
+    >
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="text-xs font-semibold">Next step</p>
+        <p className="text-xs text-muted-foreground">
+          All required documents have a draft. Check them, then export the package.
+        </p>
+        <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={includeVaultEvidence}
+            onChange={(event) => setIncludeVaultEvidence(event.target.checked)}
+          />
+          Include all Vault files in the ZIP (may include sensitive tax/financial records)
+        </label>
+      </div>
+      <button
+        type="button"
+        disabled={packageBusy || busy}
+        onClick={() => void exportPackage()}
+        className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
+      >
+        {packageBusy ? "Preparing package…" : "Export Application Package (.zip)"}
+      </button>
+    </section>
+  );
+
+  const documentsPacket = (
+    <section className="rounded-xl border border-primary/30 bg-background">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4">
+        <div>
+          <h4 className="text-sm font-bold">Required documents</h4>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {parsedBOM
+              ? "The notice sets this list. You do not pick the documents."
+              : "AutoGrant has not read the notice yet. This is the usual document for this grant type."}
+          </p>
+        </div>
+        <span className="text-xs text-muted-foreground">
+          {draftedCount} of {requiredDocuments.length} drafted
+        </span>
+      </div>
+      <div className="mt-4 border-t border-border px-4 py-3">
+        <p className="text-xs font-semibold">AutoGrant writes these documents</p>
+        <ul className="mt-1 divide-y divide-border">
+          {requiredDocuments.map((document) => {
+            const drafted = Boolean(docs[document.type]);
+            const check = readiness.documents.find((item) => item.type === document.type);
+            const blocking =
+              check?.issues.filter((issue) => issue.severity === "blocking") ?? [];
+            return (
+              <li
+                key={document.type}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5 last:pb-0"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">{document.noticeTitle ?? document.label}</p>
+                  <p
+                    className={
+                      drafted
+                        ? blocking.length
+                          ? "text-[11px] font-semibold text-amber-700"
+                          : "text-[11px] font-semibold text-success"
+                        : "text-[11px] text-muted-foreground"
+                    }
+                  >
+                    {drafted
+                      ? blocking.length
+                        ? `${blocking.length} fix${blocking.length === 1 ? "" : "es"} needed`
+                        : "Passes check"
+                      : "Not drafted"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openDocument(document.type)}
+                  className="text-xs font-semibold text-primary underline-offset-2 hover:underline"
+                >
+                  Open {document.label}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div className="border-t border-border px-4 py-3">
+        <p className="text-xs font-semibold">Files you upload</p>
+        {uploadRows.length > 0 ? (
+          <ul className="mt-1 divide-y divide-border">
+            {uploadRows.map((upload) => (
+              <li
+                key={upload.key}
+                className="flex flex-wrap items-center justify-between gap-2 py-2 last:pb-0"
+              >
+                <p className="min-w-0 flex-1 text-xs font-medium">
+                  {upload.name}
+                  {!upload.mandatory && (
+                    <span className="font-normal text-muted-foreground">
+                      {" "}
+                      (requested, not required)
+                    </span>
+                  )}
+                </p>
+                <span
+                  className={`text-[11px] font-semibold ${
+                    upload.inVault ? "text-success" : "text-amber-700"
+                  }`}
+                >
+                  {upload.inVault ? "In your Vault" : "Not in your Vault yet"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-xs text-muted-foreground">
+            This grant does not list any files for you to upload. Check the funder page to confirm.
+          </p>
+        )}
+      </div>
+      <div className="border-t border-border px-4 py-3">
+        <p className="text-xs font-semibold">EIN</p>
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span
+            aria-hidden="true"
+            className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+              needs.ein.status === "required"
+                ? "bg-amber-500"
+                : needs.ein.status === "not_required"
+                  ? "bg-teal-600"
+                  : "bg-slate-400"
+            }`}
+          />
+          <p
+            className={`text-sm font-bold ${
+              needs.ein.status === "required"
+                ? "text-amber-800"
+                : needs.ein.status === "not_required"
+                  ? "text-teal-800"
+                  : "text-muted-foreground"
+            }`}
+          >
+            {einLabel(needs.ein.status)}
+          </p>
+          <p className="text-xs leading-snug text-muted-foreground">
+            {einExplanation(needs.ein)}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+
+  const preflightPanel = preflight ? (
+    <section className="rounded-xl border border-amber-600/40 bg-background p-4 space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="text-sm font-bold">Before you draft</h4>
+        <span className="text-[11px] text-muted-foreground">
+          Private to you · never included in the document
+        </span>
+      </div>
+      {preflight.outline && (
+        <p className="text-[11px] text-muted-foreground">
+          {preflight.outline.source === "notice-headings"
+            ? "Outline: the notice's required headings"
+            : preflight.outline.source === "notice-prompts"
+              ? "Outline: the notice's own questions"
+              : preflight.outline.source === "notice-criteria"
+                ? "Outline: one section per criterion the funder scores"
+                : "Outline: standard six-part proposal (the notice lists no headings)"}
+          {" — "}
+          {preflight.outline.sections.join(" · ")}
+        </p>
+      )}
+      {preflight.warnings.length > 0 && (
+        <ul className="space-y-1.5">
+          {preflight.warnings.map((warning) => (
+            <li key={warning.id} className="text-xs">
+              <span
+                className={
+                  warning.severity === "blocker"
+                    ? "font-semibold text-destructive"
+                    : "font-semibold text-amber-800"
+                }
+              >
+                {warning.title}:
+              </span>{" "}
+              <span className="text-muted-foreground">{warning.detail}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-[11px] text-muted-foreground">
+        AutoGrant writes in your business&apos;s voice. A bracket marks a fact that is still
+        missing. Fill each bracket with your own number or date before you paste it. Check the
+        funder&apos;s word limit first.
+      </p>
+    </section>
+  ) : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-0 backdrop-blur-sm sm:p-4">
-      <div className="flex h-[100dvh] w-full max-w-4xl flex-col rounded-none border border-border bg-card shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-0 backdrop-blur-sm sm:p-2">
+      <div className="relative flex h-[100dvh] w-full max-w-4xl flex-col rounded-none border border-border bg-card shadow-2xl sm:h-full sm:rounded-2xl">
         <div className="flex shrink-0 justify-between items-start gap-4 border-b border-border p-4 sm:p-5">
           <div className="min-w-0">
             <h3 className="text-lg font-display font-bold">Proposal studio</h3>
@@ -1360,13 +1656,6 @@ export function ProposalStudio({
                 Open the funder&apos;s official page
               </a>
             )}
-            <span
-              className={`inline-block mt-2 text-[11px] px-2 py-0.5 rounded-full border ${voiceCalibrated ? "border-success/40 text-success" : "border-primary/40 text-primary"}`}
-            >
-              {voiceCalibrated
-                ? "Voice: calibrated from your writing sample"
-                : "Voice: from your intake answers"}
-            </span>
           </div>
           <button
             aria-label="Close"
@@ -1389,173 +1678,70 @@ export function ProposalStudio({
             ✕
           </button>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2 px-4 pb-2 pt-3 sm:px-5 sm:pt-4">
-          <button
-            onClick={() => setView("overview")}
-            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "overview" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+        <div className="shrink-0 space-y-2 px-4 pb-2 pt-3 sm:px-5 sm:pt-4">
+          <div
+            role="group"
+            aria-label="Main proposal steps"
+            className="flex gap-1.5 overflow-x-auto pb-0.5"
           >
-            Grant summary
-          </button>
-          <button
-            onClick={() => setView("history")}
-            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "history" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-          >
-            Funder History
-          </button>
-          <button
-            onClick={() => setView("requirements")}
-            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "requirements" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-          >
-            Grant Requirements
-          </button>
-          <button
-            onClick={() => setView("documents")}
-            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "documents" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-          >
-            Proposal documents
-          </button>
-          <button
-            onClick={() => setView("budget")}
-            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "budget" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-          >
-            Budget
-          </button>
-          <button
-            onClick={() => setView("summary")}
-            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "summary" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-          >
-            Executive summary (last)
-          </button>
-          <button
-            onClick={() => setView("audit")}
-            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "audit" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-          >
-            Audit &amp; readiness
-          </button>
-          <button
-            onClick={() => setView("submit")}
-            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "submit" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-          >
-            Prepare to Submit
-          </button>
-          {grant.publicWinnerHistoryUrl && (
-            <button
-              onClick={() => setView("winners")}
-              className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${view === "winners" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-            >
-              Winner Research
-            </button>
-          )}
+            {(
+              [
+                ["overview", "Grant summary"],
+                ["requirements", "Grant Requirements"],
+                ["documents", "Proposal documents"],
+                ["budget", "Budget"],
+                ["summary", "Executive summary (last)"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={view === key}
+                onClick={() => setView(key)}
+                className={`shrink-0 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-semibold ${view === key ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="More studio tools">
+            {(
+              [
+                ["audit", "Audit & readiness"],
+                ["submit", "Prepare to Submit"],
+                ["history", "Funder History"],
+                ...(grant.publicWinnerHistoryUrl
+                  ? [["winners", "Winner Research"] as const]
+                  : []),
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={view === key}
+                onClick={() => setView(key)}
+                className={`shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${view === key ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <JourneyStepper
-          steps={studioSteps}
-          active={studioStage}
-          label="Proposal studio steps"
-          className="shrink-0 px-4 pb-1 pt-2 sm:px-5"
-        />
         {/* min-h-0 lets this pane shrink inside the max-height modal, so the
+            Generate / Continue footer below it stays on screen and clickable. */}        {/* min-h-0 lets this pane shrink inside the max-height modal, so the
             Generate / Continue footer below it stays on screen and clickable. */}
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
           {view === "overview" && <GrantSummaryPanel grant={grant} />}
-          {view === "documents" && <GrantSummaryPanel grant={grant} />}
-          {view === "documents" && !draftGate.open && (
-            <div
-              role="status"
+          {view === "documents" && nextStepPanel}
+          {view === "documents" && !openDoc && draftError && (
+            <p
+              role="alert"
               className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
             >
-              <span className="font-semibold">Before you draft:</span> {draftGateMessage}
-            </div>
+              {draftError}
+            </p>
           )}
-          {view === "documents" && deadlinePassed && (
-            <div
-              role="status"
-              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
-            >
-              {deadlineMessage}
-            </div>
-          )}
-          {view === "documents" && (
-            <details>
-              <summary className="cursor-pointer text-xs text-muted-foreground">
-                Add a document the notice did not require
-              </summary>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {documentTypes
-                  .filter((t) => !requiredDocuments.some((document) => document.type === t))
-                  .map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => setType(t)}
-                      className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold border ${t === type ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-                    >
-                      {documentSpecs[t].label}
-                      {docs[t] ? " ✓" : ""}
-                    </button>
-                  ))}
-              </div>
-            </details>
-          )}
-          {view === "documents" && (
-            <StarkInterview
-              track={readinessTrackFor(applicant?.lifecycleStage, applicant?.entityType)}
-              factsText={proofFacts}
-              criteria={parsedBOM?.rubricCriteria}
-              storageKey={grant.id}
-              onSaveFact={saveReadinessFact}
-              onDraft={() => void run()}
-              draftBusy={busy}
-            />
-          )}
-          {view === "documents" && (
-            <LocalNeedDataPanel
-              state={applicant?.state ?? ""}
-              county={applicant?.county ?? ""}
-              onSaveFact={saveReadinessFact}
-            />
-          )}
-          {view === "documents" && (
-            <section className="space-y-2 rounded-xl border border-border bg-background p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h4 className="text-sm font-bold">What this grant needs from you</h4>
-                <span className="text-[11px] text-muted-foreground">
-                  {todoDone} of {studioTodoList.length} ready
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                AutoGrant writes the documents. These steps are yours, and every draft uses what you
-                put here.
-              </p>
-              <ul className="space-y-1.5">
-                {studioTodoList.map((todo) => {
-                  const canOpen =
-                    todo.kind === "notice" || todo.kind === "budget" || todo.kind === "document";
-                  return (
-                    <li key={todo.id} className="text-xs">
-                      <span className={todo.done ? "text-success" : "text-amber-600"}>
-                        {todo.done ? "✓" : "•"}
-                      </span>{" "}
-                      {!todo.done && canOpen ? (
-                        <button
-                          type="button"
-                          onClick={() => openTodo(todo)}
-                          className="font-semibold text-primary underline-offset-2 hover:underline"
-                        >
-                          {todo.label}
-                        </button>
-                      ) : (
-                        <span className="font-semibold">{todo.label}</span>
-                      )}{" "}
-                      <span className="text-muted-foreground">{todo.detail}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="text-[11px] text-muted-foreground">
-                A bracket in a draft is a fact AutoGrant does not have. It never fills one with a
-                guess.
-              </p>
-            </section>
-          )}
+          {view === "documents" && documentsPacket}
           {view === "documents" && factQuestions.length > 0 && (
             <section className="space-y-2 rounded-xl border border-primary/40 bg-background p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1598,97 +1784,24 @@ export function ProposalStudio({
               </div>
             </section>
           )}
-          {(view === "documents" || view === "requirements") && (
-            <EligibilityScreenPanel
-              grant={grant}
-              applicant={applicant}
-              hasEinDocument={hasEinEvidence(availableEvidenceIds)}
-            />
-          )}
-          {(view === "documents" || view === "requirements") && (
-            <FunderRubricPanel
-              read={parsedBOM !== null}
-              criteria={parsedBOM?.rubricCriteria}
-              extractionStatus={parsedBOM?.extractionStatus}
-              periodMonths={parsedBOM?.periodOfPerformance?.months}
-              outline={preflight?.outline?.sections}
-              sourceUrl={parsedBOM?.guidelinesUrl ?? (guidelinesUrl.trim() || undefined)}
-              summary={grant.summaryText}
-              fromSavedRead={savedRead && Boolean(parsedBOM)}
-              canRead={guidelinesUrl.trim().length > 0 || solicitationText.trim().length >= 100}
-              onRead={() => void parseSolicitation()}
-              readBusy={parseBusy}
-              readError={parseError}
-            />
-          )}
-          {(view === "documents" || view === "requirements") && noticeText && (
-            <section className="space-y-2 rounded-xl border border-border bg-background p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h4 className="text-sm font-bold">The notice AutoGrant read</h4>
-                <span className="text-[11px] text-muted-foreground">
-                  {noticeText.length.toLocaleString()} characters · saved in your Vault
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                This is the funder's own text, not a summary, after a short header AutoGrant added.
-                Every prompt, limit and criterion above was copied from it.
-              </p>
-              <details>
+          {view === "requirements" && (
+            <>
+              {eligibilityPanel}
+              {rubricPanel}
+              {noticePanel}
+              <details className="rounded-xl border border-border bg-background px-4 py-3">
                 <summary className="cursor-pointer text-xs font-semibold text-primary">
-                  Read the notice text
+                  Local Census data for your answer
                 </summary>
-                <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted/30 p-3 text-[11px] leading-relaxed">
-                  {noticeText}
-                </pre>
+                <div className="mt-2">
+                  <LocalNeedDataPanel
+                    state={applicant?.state ?? ""}
+                    county={applicant?.county ?? ""}
+                    onSaveFact={saveReadinessFact}
+                  />
+                </div>
               </details>
-            </section>
-          )}
-          {view === "documents" && preflight && (
-            <section className="rounded-xl border border-amber-600/40 bg-background p-4 space-y-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h4 className="text-sm font-bold">Before you draft</h4>
-                <span className="text-[11px] text-muted-foreground">
-                  Private to you · never included in the document
-                </span>
-              </div>
-              {preflight.outline && (
-                <p className="text-[11px] text-muted-foreground">
-                  {preflight.outline.source === "notice-headings"
-                    ? "Outline: the notice's required headings"
-                    : preflight.outline.source === "notice-prompts"
-                      ? "Outline: the notice's own questions"
-                      : preflight.outline.source === "notice-criteria"
-                        ? "Outline: one section per criterion the funder scores"
-                        : "Outline: standard six-part proposal (the notice lists no headings)"}
-                  {" — "}
-                  {preflight.outline.sections.join(" · ")}
-                </p>
-              )}
-              {preflight.warnings.length > 0 && (
-                <ul className="space-y-1.5">
-                  {preflight.warnings.map((warning) => (
-                    <li key={warning.id} className="text-xs">
-                      <span
-                        className={
-                          warning.severity === "blocker"
-                            ? "font-semibold text-destructive"
-                            : "font-semibold text-amber-800"
-                        }
-                      >
-                        {warning.title}:
-                      </span>{" "}
-                      <span className="text-muted-foreground">{warning.detail}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="text-[11px] text-muted-foreground">
-                Drafts are written in first person as your business, with bracketed placeholders
-                where a fact is still missing. Fill every bracket with your own number or date
-                before you paste a section into the funder&apos;s portal, and read the funder&apos;s
-                word or character limit first.
-              </p>
-            </section>
+            </>
           )}
           <div className={view === "budget" ? "" : "hidden"}>
             <BudgetBuilder
@@ -1729,146 +1842,22 @@ export function ProposalStudio({
               onSummarySaved={onSaved}
             />
           )}
-          {view === "documents" && (
-            <section className="rounded-xl border border-primary/30 bg-background p-4 space-y-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h4 className="font-bold text-sm">Required documents</h4>
-                  <p className="text-xs text-muted-foreground">
-                    {parsedBOM
-                      ? "Set by the notice AutoGrant read. You do not pick the document set."
-                      : "No notice read yet, so this is the usual document for this program type. Read the notice and AutoGrant replaces it with what the funder actually requires."}
-                  </p>
-                </div>
-                <span className="text-xs text-muted-foreground">
-                  {requiredDocuments.filter((document) => docs[document.type]).length} of{" "}
-                  {requiredDocuments.length} drafted
-                </span>
-              </div>
-              <ul className="space-y-2">
-                {requiredDocuments.map((document) => {
-                  const drafted = docs[document.type];
-                  const check = readiness.documents.find((item) => item.type === document.type);
-                  const blocking =
-                    check?.issues.filter((issue) => issue.severity === "blocking") ?? [];
-                  return (
-                    <li
-                      key={document.type}
-                      className="rounded-lg border border-border p-3 space-y-1"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm font-semibold">
-                          {document.noticeTitle ?? document.label}
-                        </p>
-                        <span
-                          className={`text-[11px] px-2 py-0.5 rounded-full border ${drafted ? (blocking.length ? "border-amber-600 text-amber-700" : "border-success/40 text-success") : "border-border text-muted-foreground"}`}
-                        >
-                          {drafted
-                            ? blocking.length
-                              ? `${blocking.length} fix${blocking.length === 1 ? "" : "es"} needed`
-                              : "Passes check"
-                            : "Not drafted"}
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {document.headings.slice(0, 6).join(" · ")}
-                        {document.headings.length > 6 ? ` · +${document.headings.length - 6}` : ""}
-                      </p>
-                      {document.fileFormats.length > 0 && (
-                        <p className="text-xs text-muted-foreground">
-                          Funder file format: {document.fileFormats.join(", ")}
-                        </p>
-                      )}
-                      {(check?.issues ?? []).slice(0, 3).map((issue) => (
-                        <p
-                          key={issue.code + issue.message}
-                          className={
-                            issue.severity === "blocking"
-                              ? "text-xs text-amber-700"
-                              : "text-xs text-muted-foreground"
-                          }
-                        >
-                          {issue.severity === "blocking" ? "Blocks export: " : "Note: "}
-                          {issue.message}
-                        </p>
-                      ))}
-                      <p className="text-[11px] text-muted-foreground">
-                        {document.assumed
-                          ? "Assumed from the program type until the notice is read."
-                          : "Required by the notice."}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
-              <div className="flex flex-wrap gap-2">
-                {!parsedBOM && (
-                  <button
-                    type="button"
-                    disabled={parseBusy}
-                    onClick={() => {
-                      setView("requirements");
-                      void parseSolicitation();
-                    }}
-                    className="px-3 py-2 rounded-lg border border-primary/50 text-primary text-xs font-semibold disabled:opacity-40"
-                  >
-                    {parseBusy ? "Reading the notice…" : "Read the official notice"}
-                  </button>
-                )}
-                <button
-                  disabled={busy || !draftGate.open || deadlinePassed}
-                  onClick={() => void draftRequired()}
-                  className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-40"
-                >
-                  {busy
-                    ? "Drafting…"
-                    : `Draft all required (${requiredDocuments.filter((document) => !docs[document.type]).length} left)`}
-                </button>
-                {requiredDocuments.map((document) => (
-                  <button
-                    key={document.type}
-                    type="button"
-                    onClick={() => {
-                      setType(document.type);
-                      setView("documents");
-                    }}
-                    className="px-3 py-2 rounded-lg border border-border text-xs font-semibold"
-                  >
-                    Open {document.label}
-                  </button>
-                ))}
-              </div>
-              {deadlinePassed && <p className="text-[11px] text-amber-700">{deadlineMessage}</p>}
-              {!draftGate.open && draftGate.question && (
-                <p className="text-[11px] text-amber-700">
-                  Before drafting, answer “{draftGate.question.label}” in Stark's questions. A Not
-                  sure does not unlock the draft.
-                </p>
-              )}
-              {bom.userRequiredEvidence.some((item) => item.isMandatory) && (
-                <p className="text-[11px] text-muted-foreground">
-                  {bom.userRequiredEvidence.filter((item) => item.isMandatory).length} file(s) from
-                  you are listed above and on the Requirements tab; upload each one to the Vault.
-                </p>
-              )}
-            </section>
-          )}
           {view === "requirements" ? (
             <div className="space-y-5">
               <section className="space-y-3">
-                <h4 className="font-bold text-sm">Extract prompts, rubric, and requirements</h4>
+                <h4 className="font-bold text-sm">Read the notice</h4>
                 <p className="text-xs text-muted-foreground">
-                  AutoGrant reads the whole notice: every page of the official page or PDF, plus up
-                  to 25 linked guideline documents. Every character is scanned for prompts, required
-                  headings, page and word limits, review criteria, fonts, file formats, required
-                  attachments, registrations, and cost-share rules. That full-text scan runs on its
-                  own, so it does not depend on the AI being available; the strongest sections are
-                  also sent to the AI for interpretation. You can also upload the notice or paste
-                  any amount of text. Items are kept only when an exact supporting quote is found.
-                  Verify everything in the current official instructions.
+                  AutoGrant reads the whole notice. That means every page of the official page or
+                  PDF, and up to 25 linked guideline documents. It reads every letter. It looks for
+                  prompts, headings, limits and criteria. It finds fonts and file types. It lists the
+                  files to attach, the IDs you need and the cost-share rules. This scan runs alone,
+                  so it does
+                  not need the AI. The best parts also go to the AI. You can upload the notice or
+                  paste any amount of text. AutoGrant keeps an item only when it finds an exact
+                  quote. Check each item in the official instructions.
                 </p>
                 <label className="block space-y-1 text-xs">
-                  <span>Upload the grant notice (PDF, DOCX, TXT, or photo)</span>
+                  <span>Upload the grant notice (PDF, DOCX, TXT or photo)</span>
                   <input
                     aria-label="Upload the grant notice"
                     type="file"
@@ -1883,7 +1872,7 @@ export function ProposalStudio({
                   />
                 </label>
                 <label className="block space-y-1 text-xs">
-                  <span>Official guidelines / NOFO URL</span>
+                  <span>Link to the official guidelines or notice</span>
                   <input
                     aria-label="Official guidelines URL"
                     type="url"
@@ -1900,12 +1889,12 @@ export function ProposalStudio({
                   onChange={(event) => setSolicitationText(event.target.value)}
                   rows={9}
                   maxLength={2_000_000}
-                  placeholder="Optional: paste the official solicitation text here — any length is accepted…"
+                  placeholder="Optional: paste the official notice text here. Any length is fine."
                   className="w-full rounded-xl border border-border bg-background p-3 text-sm"
                 />
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-xs text-muted-foreground">
-                    {solicitationText.length.toLocaleString()} characters pasted
+                    {solicitationText.length.toLocaleString()} characters
                   </span>
                   <button
                     type="button"
@@ -1915,11 +1904,7 @@ export function ProposalStudio({
                     onClick={() => void parseSolicitation()}
                     className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-40"
                   >
-                    {parseBusy
-                      ? "Analyzing…"
-                      : parsedBOM
-                        ? "Re-analyze guidelines"
-                        : "Fetch and extract"}
+                    {parseBusy ? "Reading…" : parsedBOM ? "Read the notice again" : "Fetch and extract"}
                   </button>
                 </div>
                 {parseError && (
@@ -2080,7 +2065,7 @@ export function ProposalStudio({
                       ))
                     ) : (
                       <p className="text-xs text-muted-foreground">
-                        No exact application prompt was verified.
+                        No exact prompt was found in the notice.
                       </p>
                     )}
                     {(parsedBOM.rubricCriteria?.length ?? 0) > 0 ? (
@@ -2115,9 +2100,8 @@ export function ProposalStudio({
                     )}
                     {parsedBOM.extractionStatus !== "full" && (
                       <p role="alert" className="text-xs text-amber-700">
-                        Verify exact prompt wording and rubric weights directly in the funder’s
-                        official guidelines before submitting. AutoGrant will not invent missing
-                        instructions.
+                        Check the exact prompts and rubric weights in the funder&apos;s own
+                        guidelines before you submit. AutoGrant will not make up missing rules.
                       </p>
                     )}
                   </div>
@@ -2264,16 +2248,15 @@ export function ProposalStudio({
                 </div>
                 {parsedBOM && (
                   <p className="text-[11px] text-amber-700">
-                    AI-extracted text is not an authoritative compliance determination. Confirm
-                    every requirement, eligibility rule, and deadline in the current official
-                    notice.
+                    AI can miss a rule. It is not a final compliance check. Check each rule in the
+                    current notice. Also check each deadline.
                   </p>
                 )}
                 {!parsedBOM && (
                   <p role="alert" className="text-[11px] text-amber-700">
-                    No funder-specific prompts or rubric have been verified. Any draft is a baseline
-                    only; verify exact prompt wording and rubric weights directly in the funder’s
-                    official guidelines before submitting.
+                    No funder prompts or rubric have been checked yet. A draft is only a starting
+                    point. Check the exact prompts and weights in the funder&apos;s own guidelines
+                    before you submit.
                   </p>
                 )}
               </section>
@@ -2283,9 +2266,8 @@ export function ProposalStudio({
               <div className="rounded-xl border border-primary/30 bg-background p-5 space-y-3">
                 <h4 className="font-bold text-sm">Submission handoff</h4>
                 <p className="text-xs text-muted-foreground">
-                  AutoGrant prepares the application, but you complete the funder portal and click
-                  Submit. This keeps your legal identity, account, signatures, fees, and final
-                  attestations under your control.
+                  AutoGrant gets your draft ready. You fill in the funder&apos;s portal and click
+                  Submit. You stay in control of your account, signatures, fees and final sign-off.
                 </p>
               </div>
               <div
@@ -2303,7 +2285,7 @@ export function ProposalStudio({
                 ))}
                 {readiness.ready && (
                   <p className="text-xs text-muted-foreground">
-                    Every required document is drafted and within the notice's limits. Confirm the
+                    All required documents are drafted and fit the notice limits. Check the
                     portal's own fields, signatures and fees.
                   </p>
                 )}
@@ -2372,7 +2354,7 @@ export function ProposalStudio({
                   rel="noreferrer"
                   className="block w-full rounded-lg bg-primary px-4 py-3 text-center text-sm font-bold text-primary-foreground"
                 >
-                  Submit Application on Official Portal
+                  Go to the official portal to submit
                 </a>
               ) : (
                 <p className="text-xs text-amber-700">
@@ -2381,8 +2363,8 @@ export function ProposalStudio({
                 </p>
               )}
               <p className="text-[11px] text-muted-foreground">
-                AutoGrant does not transmit applications, accept attestations, or confirm a portal
-                submission. “Submit” remains the applicant’s action.
+                AutoGrant does not send your application. It does not sign for you or confirm a
+                portal submission. You are the one who clicks Submit.
               </p>
             </section>
           ) : view === "history" ? (
@@ -2392,9 +2374,9 @@ export function ProposalStudio({
               <div>
                 <h4 className="font-bold text-sm">Public winner research</h4>
                 <p className="text-xs text-muted-foreground mt-1">
-                  These public stories show what the funder chose to publish, not why a winner was
-                  selected. AutoGrant uses documented examples only as structural inspiration; it
-                  does not treat them as a success formula.
+                  These public stories show what the funder chose to publish. They do not say why
+                  a winner was picked. AutoGrant uses them for layout ideas only. They are not a
+                  formula for success.
                 </p>
                 <a
                   className="mt-2 inline-block text-xs text-primary underline"
@@ -2466,7 +2448,9 @@ export function ProposalStudio({
               )}
             </section>
           ) : view === "audit" ? (
-            audit ? (
+            <div className="space-y-3">
+              {preflightPanel}
+              {audit ? (
               <div className="space-y-5">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="p-5 bg-background border border-border rounded-xl">
@@ -2508,11 +2492,11 @@ export function ProposalStudio({
                 </div>
                 <div className="p-4 bg-background border border-border rounded-xl">
                   <p className="text-xs text-muted-foreground">
-                    Method: the funder's published rubric is the primary score. The 5 Cs are a rapid
-                    reviewer checklist. The AutoGrant modules are a secondary readiness check. This
-                    is a near-final compliance and consistency review; it does not rewrite the
-                    draft, score win themes, or replace an independent human reviewer. For NIH/SBIR,
-                    use the funder's 1–9 criteria.
+                    How this works: the funder&apos;s own rubric is the main score. The 5 Cs are a
+                    quick review list. The AutoGrant modules are a second check. This is a final
+                    check of rules and consistency. It does not rewrite the draft. It does not
+                    score winning themes. It does not replace a human reviewer. For NIH/SBIR, use
+                    the funder&apos;s 1–9 criteria.
                   </p>
                 </div>
                 <div>
@@ -2616,17 +2600,17 @@ export function ProposalStudio({
                       ))}
                     </ul>
                     <p className="text-xs text-muted-foreground">
-                      Scored by the funder's published wording only. This check counts rubric terms,
-                      figures and the section that answers each criterion; it can miss an answer a
-                      reviewer would accept.
+                      This score uses only the funder&apos;s own words. The check counts rubric
+                      terms, numbers and the section that answers each point. It can miss an answer
+                      a reviewer would accept.
                     </p>
                   </div>
                 ) : (
                   <div className="p-5 bg-background border border-border rounded-xl">
                     <h4 className="text-sm font-bold mb-1">The funder's own rubric</h4>
                     <p className="text-xs text-muted-foreground">
-                      No published criteria were verified for this program, so each criterion cannot
-                      be scored. Confirm the rubric in the funder's official guidelines.
+                      AutoGrant found no published criteria for this program. It cannot score any
+                      point. Check the rubric in the funder&apos;s own guidelines.
                     </p>
                   </div>
                 )}
@@ -2640,8 +2624,9 @@ export function ProposalStudio({
                   </div>
                   {!audit.funderRubric && (
                     <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                      No published rubric was verified. The funder-specific check is unavailable;
-                      confirm the rubric in the official guidelines before submitting.
+                      No published rubric was found. The funder-specific check is unavailable, so
+                      this grant has no score yet. Check the rubric in the official guidelines
+                      before you submit.
                     </p>
                   )}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -2693,7 +2678,7 @@ export function ProposalStudio({
                     module.findings.some((finding) => redTeamFindingIsProblem(finding.code)),
                   ) && (
                     <p className="text-xs text-success">
-                      No critical fixes detected by the deterministic audit.
+                      The audit found no critical fixes.
                     </p>
                   )}
                 </div>
@@ -2702,7 +2687,7 @@ export function ProposalStudio({
               <EmptyState
                 icon={ClipboardCheck}
                 title="No draft to audit yet"
-                description="Generate or edit proposal documents to run the audit. The audit checks the funder's published rubric, the five Cs and your own facts."
+                description="Draft or edit a section to run the audit. The audit checks the funder's rubric, the five Cs and your own facts."
                 action={
                   <button
                     type="button"
@@ -2714,13 +2699,14 @@ export function ProposalStudio({
                 }
                 className="mx-auto max-w-xl"
               />
-            )
-          ) : view === "documents" && busy ? (
+            )}
+            </div>
+          ) : view === "documents" && openDoc && busy ? (
             <div className="h-60 flex items-center justify-center gap-2 text-sm text-primary">
               <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
               Writing your {documentSpecs[type].label} in your voice…
             </div>
-          ) : view === "documents" && current ? (
+          ) : view === "documents" && openDoc && current ? (
             <>
               <p className="text-xs text-muted-foreground">
                 Saved to Vault as{" "}
@@ -2773,7 +2759,7 @@ export function ProposalStudio({
                 onChange={updateBody}
               />
             </>
-          ) : view === "documents" ? (
+          ) : view === "documents" && openDoc ? (
             <EmptyState
               icon={FileText}
               title={`No ${documentSpecs[type].label.toLowerCase()} draft yet`}
@@ -2791,7 +2777,7 @@ export function ProposalStudio({
             />
           ) : null}
         </div>
-        {view === "documents" && progress?.type === type && (
+        {view === "documents" && openDoc && progress?.type === type && (
           <div className="border-t border-border px-5 py-3 space-y-1">
             <p className="text-xs font-semibold">
               {progress.done} of {progress.total} sections drafted. Click below to write the next
@@ -2802,47 +2788,8 @@ export function ProposalStudio({
             </p>
           </div>
         )}
-        {view === "documents" && (
-          <div className="border-t border-border px-5 py-4">
-            <details>
-              <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
-                Full readiness interview, documents and data sources
-              </summary>
-              <div className="mt-3">
-                <ReadinessInterview
-                  stage={applicant?.lifecycleStage}
-                  entityType={applicant?.entityType}
-                  factsText={proofFacts}
-                  onSaveFact={saveReadinessFact}
-                />
-              </div>
-            </details>
-          </div>
-        )}
-        {view === "documents" && (
-          <div className="flex gap-3 border-t border-border p-5 flex-wrap">
-            <label className="w-full space-y-1 text-xs">
-              <span className="font-semibold">
-                Facts and proof to use in this draft (one per line)
-              </span>
-              <span className="block text-muted-foreground">
-                Numbers, dates, quotes and partners go to the writer as your own facts, so the draft
-                states them instead of leaving a bracket. Saved on this device for this grant.
-              </span>
-              <textarea
-                aria-label="Facts and proof to use in this draft"
-                value={proofFacts}
-                onChange={(event) => {
-                  setProofFacts(event.target.value);
-                  saveDraftFacts(grant.id, event.target.value.split("\n"));
-                }}
-                rows={3}
-                placeholder={
-                  "e.g. 2 full-time staff; $18,400 equipment quote, valid to March 2027; partner letter dated 2/2027"
-                }
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs leading-relaxed"
-              />
-            </label>
+        {view === "documents" && openDoc && (
+          <div className="flex gap-2 border-t border-border p-3 flex-wrap">
             {openPlaceholders.length > 0 && (
               <div className="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                 <p className="font-semibold">
@@ -2883,7 +2830,7 @@ export function ProposalStudio({
                 run();
               }}
               title={documentSpecs[type].label}
-              className="w-full py-2.5 bg-primary text-primary-foreground font-bold rounded-lg text-sm disabled:opacity-40 sm:w-auto sm:flex-1"
+              className="w-full py-2 bg-primary text-primary-foreground font-bold rounded-lg text-xs disabled:opacity-40 sm:w-auto sm:flex-1"
             >
               {progress?.type === type && !current
                 ? `Continue — section ${Math.min(progress.done + 1, progress.total)} of ${progress.total}`
@@ -2892,61 +2839,48 @@ export function ProposalStudio({
             <button
               disabled={busy}
               onClick={insertStandardTemplates}
-              title="Fill every required section with prompts you answer yourself, so the package can be exported without the AI."
-              className="w-full px-4 py-2.5 border border-border rounded-lg text-sm font-semibold disabled:opacity-40 sm:w-auto"
+              title="Add prompt questions you answer yourself. Then you can export without the AI."
+              className="w-full px-3 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40 sm:w-auto"
             >
               Insert standard templates
             </button>
-            <details className="w-full">
-              <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
-                Save, copy or download
+            <details className="w-full text-xs">
+              <summary className="cursor-pointer font-semibold text-muted-foreground">
+                Save, copy or download this document
               </summary>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button
-                  disabled={!current || busy}
-                  onClick={saveEdits}
-                  className="px-4 py-2 border border-primary/50 text-primary rounded-lg text-xs font-semibold disabled:opacity-40"
-                >
-                  {dirty ? "Save Edits" : "Save"}
-                </button>
-                <button
-                  disabled={!current || busy}
-                  onClick={copy}
-                  className="px-4 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40"
-                >
-                  Copy Clean Text
-                </button>
-                <button
-                  disabled={!current || busy}
-                  onClick={download}
-                  className="px-4 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40"
-                >
-                  Download
-                </button>
-                <button
-                  disabled={!current || busy}
-                  onClick={downloadPdf}
-                  className="px-4 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40"
-                >
-                  Download PDF
-                </button>
+              <div className="mt-2 space-y-2">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    disabled={!current || busy}
+                    onClick={saveEdits}
+                    className="px-4 py-2 border border-primary/50 text-primary rounded-lg text-xs font-semibold disabled:opacity-40"
+                  >
+                    {dirty ? "Save Edits" : "Save"}
+                  </button>
+                  <button
+                    disabled={!current || busy}
+                    onClick={copy}
+                    className="px-4 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40"
+                  >
+                    Copy Clean Text
+                  </button>
+                  <button
+                    disabled={!current || busy}
+                    onClick={download}
+                    className="px-4 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40"
+                  >
+                    Download
+                  </button>
+                  <button
+                    disabled={!current || busy}
+                    onClick={downloadPdf}
+                    className="px-4 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40"
+                  >
+                    Download PDF
+                  </button>
+                </div>
               </div>
             </details>
-            <label className="w-full flex items-center gap-2 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={includeVaultEvidence}
-                onChange={(event) => setIncludeVaultEvidence(event.target.checked)}
-              />
-              Include all Vault files in the ZIP (may include sensitive tax/financial records)
-            </label>
-            <button
-              disabled={packageBusy || busy}
-              onClick={exportPackage}
-              className="w-full px-4 py-2.5 border border-primary/50 text-primary rounded-lg text-sm font-semibold disabled:opacity-40"
-            >
-              {packageBusy ? "Preparing package…" : "Export Application Package (.zip)"}
-            </button>
             {draftError && (
               <p
                 role="alert"
@@ -2978,6 +2912,27 @@ export function ProposalStudio({
             </button>
           </div>
         )}
+        <StarkStudioChat
+          key={grant.id}
+          open={starkOpen}
+          onOpen={() => setStarkOpen(true)}
+          onClose={() => setStarkOpen(false)}
+          needsAttention={notReady}
+          grant={grant}
+          track={starkTrack}
+          factsText={proofFacts}
+          onSaveFact={saveReadinessFact}
+          criteria={parsedBOM?.rubricCriteria}
+          ein={needs.ein}
+          info={needs.info}
+          uploads={uploadRows}
+          writes={requiredDocuments.map((document) => ({
+            name: document.noticeTitle ?? document.label,
+            drafted: Boolean(docs[document.type]),
+          }))}
+          vaultFiles={vaultAttachments.map((attachment) => attachment.fileName)}
+          onSaved={onSaved}
+        />
       </div>
     </div>
   );

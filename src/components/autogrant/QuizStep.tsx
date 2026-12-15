@@ -62,12 +62,12 @@ export function QuizStep({
           <h2 className="text-xl font-display font-bold">Intake complete</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             {progress.answered > 0
-              ? `${progress.answered} answer${progress.answered === 1 ? "" : "s"} saved. They set your matching tags and the facts your drafts can state about the business.`
-              : "No answers were given. You can continue and the app will use the profile you already entered."}
+              ? `${progress.answered} answer${progress.answered === 1 ? "" : "s"} saved. They set your match tags and the facts your drafts can use.`
+              : "You gave no answers. That is fine. We will use the profile you already entered."}
           </p>
           {!skipped && hasMore && (
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              That is the limit for now. You can stop here, or answer more if you want sharper
+              You reached the limit for now. You can stop here. Or answer more to get closer
               matches.
             </p>
           )}
@@ -119,8 +119,8 @@ export function QuizStep({
         </span>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Only what applies to you is asked. Skip nothing you can answer: these decide which programs
-        you are eligible for and what your draft may say about the business.
+        We ask only what applies to you. Try to answer every question. Your answers decide which
+        programs fit you. They also decide what your draft can say.
       </p>
       <div className="rounded-xl border border-border bg-background p-4 space-y-3">
         <div>

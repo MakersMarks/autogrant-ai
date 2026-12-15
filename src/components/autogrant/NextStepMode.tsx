@@ -17,9 +17,9 @@ export function NextStepMode({ autopilot, signedIn, onEnable, onDisable }: NextS
       <div>
         <h3 className="text-sm font-bold">Next-step mode</h3>
         <p className="text-xs text-teal-200/70">
-          Manual is the default and leaves every next step to you. Turning Autopilot on needs{" "}
-          {AUTOPILOT_REQUIREMENTS_SENTENCE}; it then highlights suggested next steps. It never
-          submits an application, signs anything, or contacts a funder.
+          Manual is the default. It leaves every next step to you. To turn on Autopilot, you need{" "}
+          {AUTOPILOT_REQUIREMENTS_SENTENCE}. Autopilot then highlights the next steps it suggests.
+          It never submits an application for you. It never signs anything or contacts a funder.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -45,8 +45,8 @@ export function NextStepMode({ autopilot, signedIn, onEnable, onDisable }: NextS
       </div>
       {signedIn ? null : (
         <p className="text-[11px] text-amber-300">
-          Sign in to turn Autopilot on. The preference is saved to your profile, so it follows you
-          to another device.
+          Sign in to turn Autopilot on. We save this choice to your profile, so it follows you to
+          another device.
         </p>
       )}
     </section>

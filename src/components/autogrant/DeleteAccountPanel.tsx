@@ -38,8 +38,8 @@ export function DeleteAccountPanel({ email }: { email?: string | undefined }) {
       <div>
         <h3 className="font-display text-sm font-bold text-slate-900">Delete account</h3>
         <p className="mt-1 text-xs leading-relaxed text-slate-600">
-          Permanently deletes your sign-in{email ? ` (${email})` : ""}, business profile,
-          application tracker, and every file in your Vault. This cannot be undone.
+          This deletes your sign-in{email ? ` (${email})` : ""} and your business profile. It also
+          deletes your tracker and every file in your Vault. You cannot undo this.
         </p>
       </div>
       <button
@@ -72,8 +72,8 @@ export function DeleteAccountPanel({ email }: { email?: string | undefined }) {
               id="delete-account-description"
               className="mt-2 text-sm leading-relaxed text-slate-600"
             >
-              This removes your profile, tracker, Vault files, and sign-in account. Any award
-              records and drafts are deleted too. This cannot be undone.
+              This removes your profile, tracker, Vault files and sign-in account. It also deletes
+              any award records and drafts. You cannot undo this.
             </p>
             <label className="mt-4 block space-y-1 text-xs font-semibold text-slate-700">
               <span>

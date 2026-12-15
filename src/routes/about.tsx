@@ -10,13 +10,13 @@ export const Route = createFileRoute("/about")({
       {
         name: "description",
         content:
-          "AutoGrant AI, built by Iowa-based Magonee, helps small businesses find non-dilutive grants and prepare submission-ready applications.",
+          "AutoGrant AI, built by Iowa-based Magonee, helps small businesses find grants they do not repay and prepare ready-to-file applications.",
       },
       { property: "og:title", content: "About AutoGrant AI | Grant Help for Small Businesses" },
       {
         property: "og:description",
         content:
-          "Grant discovery and proposal preparation for small businesses. Non-dilutive funding only.",
+          "Grant search and application help for small businesses. Grants and prizes only, with no loans.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${SITE_URL}/about` },
