@@ -792,7 +792,7 @@ describe("Proposal studio document selection", () => {
     expect(screen.getAllByText(/Certificate of insurance/).length).toBeGreaterThan(0);
   });
 
-  it("pops up a short hello bubble, then Stark introduces himself and asks one question at a time", () => {
+  it("pops up a short hello bubble, then Stark introduces himself and asks one question at a time", async () => {
     render(
       <ProposalStudio
         grant={{
@@ -813,7 +813,7 @@ describe("Proposal studio document selection", () => {
     const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
     expect(within(dialog).getByText(/Hey, I am Stark/)).toBeInTheDocument();
     expect(
-      within(dialog).getByText(/Some files this grant needs are not there yet/),
+      within(dialog).getByText(/This grant asks for some files that are not there yet/),
     ).toBeInTheDocument();
     expect(within(dialog).getByText(/This grant asks for a Business plan/)).toBeInTheDocument();
     expect(within(dialog).queryByText(/What is your legal status/)).toBeNull();
@@ -825,11 +825,18 @@ describe("Proposal studio document selection", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
     expect(
       within(dialog).getByText(
-        "Great. Add it to your Vault when you can. I will check for it there.",
+        "Great. Upload it to your Vault. I will mark it done only when I see it there.",
       ),
     ).toBeInTheDocument();
     expect(within(dialog).getByText(/What is your legal status/)).toBeInTheDocument();
     expect(within(dialog).queryByText(/This grant asks for a Business plan/)).toBeNull();
+    await waitFor(() => {
+      const saved = JSON.parse(
+        window.localStorage.getItem("autogrant:stark-chat:test-grant") ?? "{}",
+      ) as { handled?: string[]; parked?: string[] };
+      expect(saved.handled ?? []).not.toContain("file:Business plan");
+      expect(saved.parked ?? []).toContain("file:Business plan");
+    });
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Close Stark" }));
     fireEvent.click(screen.getByRole("button", { name: "Answer Stark's questions" }));
@@ -837,7 +844,92 @@ describe("Proposal studio document selection", () => {
     expect(within(reopened).getAllByText(/Hey, I am Stark/).length).toBe(1);
   });
 
-  it("says it is okay when the founder does not know, and sends the grant needs and Vault gaps to Stark", async () => {
+  it("answers a missing file with a real link, the files needed, and does not mark it complete", async () => {
+    render(
+      <ProposalStudio
+        grant={{
+          ...grant,
+          summaryText: "A grant for a shop with an EIN.",
+          prerequisites: ["Submit a W-9 form."],
+          requiredDocuments: ["w9"],
+        }}
+        availableEvidenceIds={["ein-letter"]}
+        vaultAttachments={[{ fileName: "ein-letter.pdf", storagePath: "u/ein-letter.pdf" }]}
+        voiceCalibrated
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
+    expect(within(dialog).getByText(/This grant asks for a W-9 form/)).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "I don't have it" }));
+    expect(
+      await within(dialog).findByText(/You do not have this file yet: W-9 form/),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/Fill in the IRS W-9 form yourself/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("link", { name: "https://www.irs.gov/forms-pubs/about-form-w-9" }),
+    ).toHaveAttribute("href", "https://www.irs.gov/forms-pubs/about-form-w-9");
+    expect(
+      within(dialog).getByText(/To apply for this grant, you need these files from you: W-9 form/),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/I will not mark it done until it is in your Vault/),
+    ).toBeInTheDocument();
+    expect(serverFns.copilotChat).not.toHaveBeenCalled();
+    expect(within(dialog).getByText(/What is your legal status/)).toBeInTheDocument();
+    await waitFor(() => {
+      const saved = JSON.parse(
+        window.localStorage.getItem("autogrant:stark-chat:test-grant") ?? "{}",
+      ) as { handled?: string[]; parked?: string[] };
+      expect(saved.handled ?? []).not.toContain("file:W-9 form");
+      expect(saved.parked ?? []).toContain("file:W-9 form");
+    });
+  });
+
+  it("gives options and the IRS link when the founder says they do not have an EIN", async () => {
+    render(
+      <ProposalStudio
+        grant={{
+          ...grant,
+          summaryText: "A grant for a shop with an EIN.",
+          prerequisites: ["Submit a W-9 form."],
+          requiredDocuments: ["w9"],
+        }}
+        voiceCalibrated
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "I don't have it" }));
+    await within(dialog).findByText(/You do not have this file yet: W-9 form/);
+    expect(within(dialog).getByText(/What is your legal status/)).toBeInTheDocument();
+
+    fireEvent.change(within(dialog).getByLabelText("Message Stark"), {
+      target: { value: "I do not have an EIN" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(await within(dialog).findByText(/You do not have an EIN yet/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("link", {
+        name: "https://www.irs.gov/businesses/small-businesses-self-employed/apply-for-an-employer-identification-number-ein-online",
+      }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/Do you have a state business registration or a business license/)).toBeInTheDocument();
+    expect(
+      within(dialog).getAllByText(/To apply for this grant, you need these files from you: W-9 form/).length,
+    ).toBeGreaterThan(0);
+    expect(within(dialog).queryByText(/What is your legal status/)).toBeNull();
+    expect(serverFns.copilotChat).not.toHaveBeenCalled();
+  });
+
+  it("asks a new question when the founder does not know a fact, and sends the grant needs to Stark", async () => {
     serverFns.copilotChat.mockResolvedValue({
       reply: "The IRS page explains how to get an EIN.",
       action: { type: "none" },
@@ -864,12 +956,15 @@ describe("Proposal studio document selection", () => {
 
     fireEvent.click(within(dialog).getByRole("button", { name: "I don't have it" }));
     expect(
-      await within(dialog).findByText("That is OK. Let me see what I can find."),
+      await within(dialog).findByText(/You do not have this file yet: W-9 form/),
     ).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "I don't know" }));
     expect(
-      await within(dialog).findByText("The IRS page explains how to get an EIN."),
+      await within(dialog).findByText("That is OK. Let me help you find it."),
     ).toBeInTheDocument();
-    const first = serverFns.copilotChat.mock.calls.at(-1)?.[0] as {
+    await waitFor(() => expect(serverFns.copilotChat).toHaveBeenCalledTimes(1));
+    const call = serverFns.copilotChat.mock.calls.at(-1)?.[0] as {
       data: {
         studio: {
           einStatus: string;
@@ -881,35 +976,18 @@ describe("Proposal studio document selection", () => {
         messages: { role: string; content: string }[];
       };
     };
-    expect(first.data.message).toBe("I do not have it");
-    expect(first.data.messages.at(-1)?.content).toBe("I do not have it");
-    expect(first.data.studio.einStatus).toBe("required");
-    expect(first.data.studio.filesToUpload).toEqual(
+    expect(call.data.message).toBe("I do not know");
+    expect(call.data.messages.at(-1)?.content).toBe("I do not know");
+    expect(call.data.studio.einStatus).toBe("required");
+    expect(call.data.studio.filesToUpload).toEqual(
       expect.arrayContaining([expect.objectContaining({ name: "W-9 form", inVault: false })]),
     );
-    expect(first.data.studio.vaultFiles).toContain("ein-letter.pdf");
-    expect(first.data.studio.focusQuestion).toContain("W-9 form");
-
-    fireEvent.change(within(dialog).getByLabelText("Message Stark"), {
-      target: { value: "Yes, I have one" },
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
-    expect(within(dialog).getByText(/What is your legal status/)).toBeInTheDocument();
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "I don't know" }));
+    expect(call.data.studio.vaultFiles).toContain("ein-letter.pdf");
+    expect(call.data.studio.focusQuestion).toContain("Legal status and EIN");
     expect(
-      await within(dialog).findByText("That is OK. Let me help you find it."),
+      await within(dialog).findByText("The IRS page explains how to get an EIN."),
     ).toBeInTheDocument();
-    await waitFor(() => expect(serverFns.copilotChat).toHaveBeenCalledTimes(2));
-    const second = serverFns.copilotChat.mock.calls.at(-1)?.[0] as {
-      data: {
-        studio: { focusQuestion?: string };
-        messages: { content: string }[];
-      };
-    };
-    expect(second.data.studio.focusQuestion).toContain("Legal status and EIN");
-    expect(second.data.messages.at(-1)?.content).toBe("I do not know");
-    expect(within(dialog).getByText(/What is your legal status/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/What is your legal status/)).toBeNull();
   });
 
   it("hides the hello bubble once the founder has all the answers and files", () => {

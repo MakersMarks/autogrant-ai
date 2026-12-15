@@ -10,6 +10,7 @@ import {
 } from "@/lib/ai/ai.functions";
 import { withTimeout } from "@/lib/async-timeout";
 import type { Grant } from "@/lib/grants";
+import { documentHelp } from "@/lib/grants/document-advice";
 import { einExplanation, einLabel, type EinNeed } from "@/lib/grants/grant-needs";
 import type { ReadinessQuestion, ReadinessTrack } from "@/lib/drafting/readiness-interview";
 import {
@@ -28,6 +29,8 @@ type ChatMessage = {
 type StoredChat = {
   messages: ChatMessage[];
   handled: string[];
+  /** Questions already answered in the chat but not done yet (missing files). */
+  parked: string[];
 };
 
 type ChatTask = {
@@ -36,6 +39,7 @@ type ChatTask = {
   label: string;
   prompt: string;
   focus: { label: string; question: string };
+  fileKey?: string;
   choices?: readonly string[];
 };
 
@@ -69,8 +73,67 @@ const HELP_PATTERN =
   /\b(?:i\s*)?(?:do(?:n't| not)\s+know|don'?t know|not sure|unsure|no idea|idk|no clue|dunno|can'?t find)\b/iu;
 const NO_FILE_PATTERN =
   /^(?:no|nope|not yet|i don'?t have|i do not have|none|no i don'?t)\b/iu;
-const YES_PATTERN =
-  /^(?:yes|yeah|yep|i do|got it)$|^(?:yes,?\s+)?(?:i\s+)?(?:have it|have one|already have|i have (?:one|it|a copy)|it(?:'s| is) in my vault|added it|i added it|uploaded it|i uploaded it)\b/iu;
+const LACK_PATTERN =
+  /\b(?:do(?:n't| not)\s+have|haven'?t\s+got|have\s+no|without\s+(?:a|an|the)|not\s+yet)\b/iu;
+const LINK_PATTERN =
+  /\b(?:link|url|website|web\s?page|where\s+(?:can|do|to)|how\s+(?:do|to|can)|show\s+me|send\s+(?:it|me)|find\s+it|get\s+it)\b/iu;
+const HAS_FILE_PATTERN =
+  /^(?:yes|yeah|yep|i do|got it)\b|\bi\s+(?:have|got|already have|can get|can provide)\b|\bit(?:'s| is) in my vault\b|\bi\s+(?:added|uploaded)\s+it\b/iu;
+
+/** Plain reply when a founder does not have a file: what to do, a real link, and what the grant needs. */
+function fileHelpReply(
+  task: ChatTask,
+  uploads: readonly { name: string; mandatory: boolean; inVault: boolean }[],
+  writes: readonly { name: string; drafted: boolean }[],
+): string {
+  const help = documentHelp(task.fileKey ?? task.label);
+  const lines = [`That is OK. You do not have this file yet: ${task.label}.`];
+  if (help) {
+    lines.push(help.advice, help.alternative);
+    for (const link of help.links) lines.push(`${link.label}: ${link.url}`);
+  } else {
+    lines.push("I do not know the best place to get this file from the listing.");
+  }
+  const neededFiles = [...new Set(uploads.filter((item) => item.mandatory).map((item) => item.name))];
+  if (neededFiles.length > 0) {
+    lines.push(`To apply for this grant, you need these files from you: ${neededFiles.join(", ")}.`);
+  }
+  if (writes.length > 0) {
+    lines.push(`AutoGrant writes these documents for you: ${writes.map((item) => item.name).join(", ")}.`);
+  }
+  lines.push(
+    "I can help you get this file. If you have a place to get it, tell me where and I can check that page.",
+  );
+  lines.push(
+    "Upload it to your Vault when you have it. I will not mark it done until it is in your Vault.",
+  );
+  return lines.join("\n\n");
+}
+
+/** Plain reply when the founder says they do not have an EIN. */
+function missingEinReply(
+  uploads: readonly { name: string; mandatory: boolean; inVault: boolean }[],
+  writes: readonly { name: string; drafted: boolean }[],
+): string {
+  const help = documentHelp("ein");
+  const lines = [
+    "That is OK. You do not have an EIN yet.",
+    "The IRS gives an EIN at no cost.",
+    "Do you have a state business registration or a business license? Tell me what papers you do have, and I will check what this grant needs.",
+  ];
+  for (const link of help?.links ?? []) lines.push(`${link.label}: ${link.url}`);
+  const neededFiles = [...new Set(uploads.filter((item) => item.mandatory).map((item) => item.name))];
+  if (neededFiles.length > 0) {
+    lines.push(`To apply for this grant, you need these files from you: ${neededFiles.join(", ")}.`);
+  }
+  if (writes.length > 0) {
+    lines.push(`AutoGrant writes these documents for you: ${writes.map((item) => item.name).join(", ")}.`);
+  }
+  lines.push(
+    "I can help you get an EIN. If you have a place to get it, tell me where and I can check that page.",
+  );
+  return lines.join("\n\n");
+}
 
 function chatStorageKey(grantId: string): string {
   return `${CHAT_STORAGE_PREFIX}${grantId}`;
@@ -79,8 +142,8 @@ function chatStorageKey(grantId: string): string {
 function loadStoredChat(key: string): StoredChat {
   try {
     const raw = window.localStorage.getItem(key);
-    if (!raw) return { messages: [], handled: [] };
-    const parsed = JSON.parse(raw) as { messages?: unknown; handled?: unknown };
+    if (!raw) return { messages: [], handled: [], parked: [] };
+    const parsed = JSON.parse(raw) as { messages?: unknown; handled?: unknown; parked?: unknown };
     const messages: ChatMessage[] = Array.isArray(parsed.messages)
       ? parsed.messages
           .filter(
@@ -104,9 +167,12 @@ function loadStoredChat(key: string): StoredChat {
     const handled = Array.isArray(parsed.handled)
       ? parsed.handled.filter((item): item is string => typeof item === "string").slice(-40)
       : [];
-    return { messages, handled };
+    const parked = Array.isArray(parsed.parked)
+      ? parsed.parked.filter((item): item is string => typeof item === "string").slice(-40)
+      : [];
+    return { messages, handled, parked };
   } catch {
-    return { messages: [], handled: [] };
+    return { messages: [], handled: [], parked: [] };
   }
 }
 
@@ -117,6 +183,7 @@ function saveStoredChat(key: string, chat: StoredChat): void {
       JSON.stringify({
         messages: chat.messages.slice(-MAX_STORED_MESSAGES),
         handled: chat.handled.slice(-40),
+        parked: chat.parked.slice(-40),
       }),
     );
   } catch {
@@ -177,7 +244,12 @@ export function StarkStudioChat({
   criteria?: readonly StarkCriterion[] | undefined;
   ein: EinNeed;
   info: readonly { label: string; detail: string }[];
-  uploads: readonly { name: string; mandatory: boolean; inVault: boolean }[];
+  uploads: readonly {
+    key: string;
+    name: string;
+    mandatory: boolean;
+    inVault: boolean;
+  }[];
   writes: readonly { name: string; drafted: boolean }[];
   vaultFiles: readonly string[];
   onSaved?: (() => void) | undefined;
@@ -187,11 +259,16 @@ export function StarkStudioChat({
   const storageKey = chatStorageKey(grant.id);
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadStoredChat(storageKey).messages);
   const [handled, setHandled] = useState<string[]>(() => loadStoredChat(storageKey).handled);
+  const [parked, setParked] = useState<string[]>(() => loadStoredChat(storageKey).parked);
+  const [hiddenPromptId, setHiddenPromptId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  const missingUploads = useMemo(() => uploads.filter((item) => !item.inVault), [uploads]);
+  const missingUploads = useMemo(
+    () => uploads.filter((item) => item.mandatory && !item.inVault),
+    [uploads],
+  );
   const gate = useMemo(
     () => starkEligibilityGate({ track, factsText }),
     [track, factsText],
@@ -229,28 +306,54 @@ export function StarkStudioChat({
         label: item.name,
         question: `The grant asks for ${item.name}. The founder may not have it yet.`,
       },
+      fileKey: item.key,
     }));
     return [...fileTasks, ...factTasks];
   }, [gate, plan.questions, missingUploads]);
 
-  const pendingTasks = orderedTasks.filter((task) => !handled.includes(task.id));
+  const pendingTasks = orderedTasks.filter(
+    (task) => !handled.includes(task.id) && !parked.includes(task.id),
+  );
   const activeTask = pendingTasks[0] ?? null;
+  const showTaskPrompt = Boolean(activeTask && hiddenPromptId !== activeTask.id);
   const tasksTotal = orderedTasks.length;
 
   useEffect(() => {
-    saveStoredChat(storageKey, { messages, handled });
-  }, [storageKey, messages, handled]);
+    saveStoredChat(storageKey, { messages, handled, parked });
+  }, [storageKey, messages, handled, parked]);
+
+  // A file task is done only when the file is actually in the Vault. Old
+  // browser history that marked a file done without an upload is cleared here.
+  useEffect(() => {
+    const inVaultIds = new Set(
+      uploads
+        .filter((item) => item.mandatory && item.inVault)
+        .map((item) => `file:${item.name}`),
+    );
+    setHandled((current) => {
+      const kept = current.filter((id) => !id.startsWith("file:") || inVaultIds.has(id));
+      const next = [...kept];
+      for (const id of inVaultIds) if (!next.includes(id)) next.push(id);
+      return next.length === current.length && next.every((id, index) => id === current[index])
+        ? current
+        : next;
+    });
+  }, [uploads]);
+
+  useEffect(() => {
+    setHiddenPromptId(null);
+  }, [activeTask?.id]);
 
   useEffect(() => {
     if (!open) return;
     setMessages((current) => {
       if (current.length > 0) return current;
       const lines = [
-        `Hey, I am Stark. I am your grant writer. You picked ${grant.title}, and it looks like a good fit for your business. I can help you apply.`,
+        `Hey, I am Stark. I am your grant helper. You picked ${grant.title}. I can help you apply.`,
       ];
       if (missingUploads.length > 0) {
         lines.push(
-          "I checked your Vault. Some files this grant needs are not there yet. We need them to give you the best chance.",
+          "I checked your Vault. This grant asks for some files that are not there yet.",
         );
       } else if (tasksTotal > 0) {
         lines.push(
@@ -359,6 +462,10 @@ export function StarkStudioChat({
     }
   };
 
+  const park = (id: string) => {
+    setParked((current) => (current.includes(id) ? current : [...current, id]));
+  };
+
   const send = (raw: string) => {
     const clean = raw.replace(/\s+/gu, " ").trim();
     if (!clean || busy) return;
@@ -371,35 +478,59 @@ export function StarkStudioChat({
       void askStark(clean, base, base);
       return;
     }
-    const dontKnow = HELP_PATTERN.test(clean) || (task.kind === "file" && NO_FILE_PATTERN.test(clean));
+    const dontKnow = HELP_PATTERN.test(clean);
+    const saysLack = LACK_PATTERN.test(clean);
     const asking = /\?/u.test(clean);
-    if (task.kind === "fact" && !dontKnow && !asking) {
-      onSaveFact(task.label, clean.slice(0, 280));
-      setMessages([...base, { role: "assistant", content: "Thanks. I saved that." }]);
+    if (task.kind === "file") {
+      if (dontKnow || saysLack || NO_FILE_PATTERN.test(clean) || LINK_PATTERN.test(clean)) {
+        park(task.id);
+        setMessages([
+          ...base,
+          { role: "assistant", content: fileHelpReply(task, uploads, writes) },
+        ]);
+        return;
+      }
+      if (HAS_FILE_PATTERN.test(clean)) {
+        park(task.id);
+        setMessages([
+          ...base,
+          {
+            role: "assistant",
+            content:
+              "Great. Upload it to your Vault. I will mark it done only when I see it there.",
+          },
+        ]);
+        return;
+      }
+      setHiddenPromptId(task.id);
+      void askStark(clean, base, base, task.focus);
       return;
     }
-    if (task.kind === "file" && !dontKnow && !asking && YES_PATTERN.test(clean)) {
-      setHandled((current) => (current.includes(task.id) ? current : [...current, task.id]));
+    if (saysLack && /\b(?:ein|employer identification number)\b/iu.test(clean)) {
+      setHiddenPromptId(task.id);
       setMessages([
         ...base,
-        {
-          role: "assistant",
-          content: "Great. Add it to your Vault when you can. I will check for it there.",
-        },
+        { role: "assistant", content: missingEinReply(uploads, writes) },
       ]);
       return;
     }
-    const display = [...base];
-    if (dontKnow) {
-      display.push({
-        role: "assistant",
-        content:
-          task.kind === "file"
-            ? "That is OK. Let me see what I can find."
-            : "That is OK. Let me help you find it.",
-      });
+    if (dontKnow || saysLack) {
+      setHiddenPromptId(task.id);
+      const display = [
+        ...base,
+        { role: "assistant" as const, content: "That is OK. Let me help you find it." },
+      ];
+      void askStark(clean, display, base, task.focus);
+      return;
     }
-    void askStark(clean, display, base, task.focus);
+    if (!asking) {
+      onSaveFact(task.label, clean.slice(0, 280));
+      setHiddenPromptId(null);
+      setMessages([...base, { role: "assistant", content: "Thanks. I saved that." }]);
+      return;
+    }
+    setHiddenPromptId(task.id);
+    void askStark(clean, base, base, task.focus);
   };
 
   const confirmAction = async (action: CopilotAction, index: number) => {
@@ -454,7 +585,7 @@ export function StarkStudioChat({
             </span>
             <div className="min-w-0 flex-1">
               <h4 className="font-display text-sm font-bold">Stark</h4>
-              <p className="text-[11px] text-muted-foreground">Your grant writer</p>
+              <p className="text-[11px] text-muted-foreground">Grant helper</p>
             </div>
             <button
               type="button"
@@ -512,14 +643,18 @@ export function StarkStudioChat({
                 Stark is typing…
               </p>
             )}
-            {activeTask && (
+            {activeTask && showTaskPrompt && (
               <div className="max-w-[92%] rounded-2xl rounded-bl-sm border border-primary/30 bg-primary/5 px-3 py-2 text-xs leading-relaxed">
                 <StarkMarkdown text={activeTask.prompt} />
               </div>
             )}
             {!activeTask && messages.length > 0 && !busy && (
               <div className="max-w-[92%] rounded-2xl rounded-bl-sm border border-border bg-secondary/40 px-3 py-2 text-xs leading-relaxed">
-                That is all I need for now. Thank you. You can keep going in your studio.
+                {missingUploads.length > 0
+                  ? `I still need these files in your Vault: ${missingUploads.map((item) => item.name).join(", ")}. I will not mark them done until I see them there.`
+                  : !gate.open
+                    ? "I still need a confirmed answer before I can help you draft. You can tell me when you know it."
+                    : "That is all I need for now. Thank you. You can keep going in your studio."}
               </div>
             )}
           </div>
@@ -530,7 +665,7 @@ export function StarkStudioChat({
               send(input);
             }}
           >
-            {activeTask?.choices?.length ? (
+            {activeTask && showTaskPrompt && activeTask.choices?.length ? (
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {activeTask.choices.map((choice) => (
                   <button
@@ -569,7 +704,7 @@ export function StarkStudioChat({
                 Send
               </button>
             </div>
-            {activeTask && (
+            {activeTask && showTaskPrompt && (
               <button
                 type="button"
                 disabled={busy}

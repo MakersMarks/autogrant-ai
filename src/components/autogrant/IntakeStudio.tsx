@@ -70,22 +70,31 @@ export function IntakeStudio({
     key: keyof Omit<Intake, "demographics" | "location">;
     label: string;
     help: string;
+    required?: boolean;
   }[] = [
     {
       key: "project_name",
       label: "Project / venture name",
       help: "The name the business or project goes by.",
+      required: true,
     },
     {
       key: "industry",
       label: "Industry",
       help: "A few words, e.g. food truck, SaaS, clean energy.",
+      required: true,
     },
-    { key: "funding_goal", label: "Funding goal", help: "A rough total in dollars is fine." },
+    {
+      key: "funding_goal",
+      label: "Funding goal",
+      help: "A rough total in dollars is fine.",
+      required: true,
+    },
     {
       key: "funding_purpose",
       label: "Funding purpose",
       help: "What the money would pay for, in one line.",
+      required: true,
     },
   ];
   // Fills an empty location automatically, never replaces a saved one, and
@@ -118,9 +127,9 @@ export function IntakeStudio({
         </span>
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {fields.map(({ key, label, help }) => (
+        {fields.map(({ key, label, help, required }) => (
           <label key={key} className="space-y-1 text-xs text-muted-foreground">
-            {label}
+            {label} {required ? <span className="text-destructive">*</span> : null}
             <input
               className={inputClass}
               aria-label={label}
@@ -178,7 +187,7 @@ export function IntakeStudio({
           </select>
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">
-          Lifecycle stage
+          Lifecycle stage <span className="text-destructive">*</span>
           <select
             aria-label="Lifecycle stage"
             className={inputClass}

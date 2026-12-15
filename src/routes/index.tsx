@@ -171,6 +171,21 @@ const DEFAULT_BANK_ACCOUNT: LinkedBusinessBankAccount = {
   lastSyncedAt: null,
 };
 
+/** Fields the founder still has to fill before matching and drafting can start. */
+function missingProfileFields(intake: Intake | null): string[] {
+  if (!intake) return ["Sign in and complete your profile"];
+  const place = parseLocation(intake.location ?? "");
+  return [
+    ...(!intake.project_name?.trim() ? ["Project name"] : []),
+    ...(!intake.industry?.trim() ? ["Industry"] : []),
+    ...(!intake.lifecycle_stage?.trim() ? ["Business stage"] : []),
+    ...(!place.city ? ["City"] : []),
+    ...(!place.stateCode ? ["State"] : []),
+    ...(!intake.funding_purpose?.trim() ? ["Funding purpose"] : []),
+    ...(!intake.funding_goal?.trim() ? ["Funding goal"] : []),
+  ];
+}
+
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
   // The server renders the signed-out marketing page, so search engines and
@@ -358,6 +373,8 @@ function IndexComponent() {
       : "established";
   });
   const [intake, setIntake] = useState<Intake | null>(null);
+  /** The saved profile has been read. Until then the intake form must not save. */
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [businessStory, setBusinessStory] = useState("");
   const [businessAnswers, setBusinessAnswers] = useState<BusinessAnswer[]>([]);
   const [drafting, setDrafting] = useState(false);
@@ -395,25 +412,58 @@ function IndexComponent() {
   }, [grantUserId]);
 
   // "Start Draft with AutoGrant" on a quiz card arrives as ?grant=<id>&draft=1.
-  // The program loads from the checked directory once the session is known, so
-  // a visitor who signs in lands in the studio with that program, not the feed.
+  // The program loads from the checked directory once the profile is known. The
+  // same profile and eligibility checks as the normal button apply here too.
   const deepDraftGrant = useRef<string | null>(null);
   useEffect(() => {
-    if (!grantUserId || typeof window === "undefined") return;
+    if (!grantUserId || !profileLoaded || typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const grantId = params.get("grant");
     if (!grantId || deepDraftGrant.current === grantId) return;
     const program = directoryPrograms.find((row) => row.id === grantId);
     if (!program) return;
     deepDraftGrant.current = grantId;
-    setSelectedGrant(grantFromPool(program, intake?.sector_code ?? ""));
-    if (params.get("draft") === "1") {
+    const grant = grantFromPool(program, intake?.sector_code ?? "");
+    const wantsDraft = params.get("draft") === "1";
+    if (wantsDraft) {
+      const missing = missingProfileFields(intake);
+      if (missing.length > 0) {
+        window.history.replaceState({}, "", window.location.pathname);
+        setCockpitView("Profile");
+        setStatusMessage(
+          `Complete these profile fields before you open the proposal studio: ${missing.join(", ")}.`,
+        );
+        return;
+      }
+      const verdict = draftVerdict(
+        grant,
+        intake as unknown as Record<string, unknown>,
+        userSession?.user.user_metadata?.["grant_eligibility"],
+        intake?.industry ?? "",
+      );
+      if (verdict.status === "blocked") {
+        window.history.replaceState({}, "", window.location.pathname);
+        setCockpitView("Grants");
+        setStatusMessage(`${grant.title}: ${verdict.reason}`);
+        trackEvent("draft_blocked", {
+          properties: {
+            grantName: grant.title,
+            grantId: grant.id,
+            reason: verdict.reason,
+            reason_code: verdict.code ?? "other",
+          },
+        });
+        return;
+      }
+    }
+    setSelectedGrant(grant);
+    if (wantsDraft) {
       setStudioInitialView("documents");
       setStudioOpen(true);
     }
     // A clean address, so a reload does not open the studio again.
     window.history.replaceState({}, "", window.location.pathname);
-  }, [grantUserId, intake?.sector_code]);
+  }, [grantUserId, profileLoaded, intake, userSession]);
 
   useEffect(() => {
     if (!grantUserId) return;
@@ -602,8 +652,6 @@ function IndexComponent() {
   // A first-run wizard must not be a trap. "Finish later" closes it, and this
   // flag stops a background profile reload from reopening it in the same visit.
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
-  /** The saved profile has been read. Until then the intake form must not save. */
-  const [profileLoaded, setProfileLoaded] = useState(false);
   const [settingsName, setSettingsName] = useState("");
   const [settingsEmail, setSettingsEmail] = useState("");
   const [settingsPhone, setSettingsPhone] = useState("");
@@ -651,15 +699,7 @@ function IndexComponent() {
   const [pendingVaultDelete, setPendingVaultDelete] = useState<VaultDocument | null>(null);
   const intakePlace = useMemo(() => parseLocation(intake?.location), [intake?.location]);
   const profileMissingFields = intake
-    ? [
-        ...(!intake.project_name?.trim() ? ["Project name"] : []),
-        ...(!intake.industry?.trim() ? ["Industry"] : []),
-        ...(!intake.lifecycle_stage?.trim() ? ["Business stage"] : []),
-        ...(!intakePlace.city ? ["City"] : []),
-        ...(!intakePlace.stateCode ? ["State"] : []),
-        ...(!intake.funding_purpose?.trim() ? ["Funding purpose"] : []),
-        ...(!intake.funding_goal?.trim() ? ["Funding goal"] : []),
-      ]
+    ? missingProfileFields(intake)
     : ["Sign in and complete your profile"];
   const coreVaultSlots = useMemo(
     () => coreDocSlots(intake?.entity_type ?? "", intake?.lifecycle_stage ?? ""),
@@ -2139,7 +2179,12 @@ function IndexComponent() {
                   setSettingsStateCode(savedPlace.stateCode);
                   setSettingsPostalCode(savedPlace.postalCode);
                   setFundingGoal(Number(value.funding_goal.replace(/[^0-9.]/g, "")) || 0);
-                  setStatusMessage("Intake saved.");
+                  const missing = missingProfileFields(value);
+                  setStatusMessage(
+                    missing.length > 0
+                      ? `Saved your answers. Still needed before drafting: ${missing.join(", ")}.`
+                      : "Profile saved.",
+                  );
                 }}
                 onError={setStatusMessage}
               />
@@ -2415,18 +2460,28 @@ function IndexComponent() {
               <EmptyState
                 icon={Compass}
                 title={
-                  latestProposal ? "Continue your saved application" : "Choose a qualifying grant first"
+                  latestProposal
+                    ? "Continue your saved application"
+                    : !intakeComplete
+                      ? "Complete your profile first"
+                      : "Choose a qualifying grant first"
                 }
                 description={
                   latestProposal
                     ? `You started ${latestProposal.grantTitle}. Open it in the Tracker to finish the draft. Or choose another grant to start a new proposal.`
-                    : "A new proposal opens with the documents, budget, and audit for that grant. Find what you started under the Tracker."
+                    : !intakeComplete
+                      ? "Complete the required profile fields first. Then pick a grant to start a proposal."
+                      : "A new proposal opens with the documents, budget, and audit for that grant. Find what you started under the Tracker."
                 }
                 action={
                   <>
                     {latestProposal ? (
                       <Button onClick={() => setCockpitView("Tracker")}>Open my application</Button>
-                    ) : topMatch && intakeComplete ? (
+                    ) : !intakeComplete ? (
+                      <Button onClick={() => setCockpitView("Profile")}>
+                        Open my profile
+                      </Button>
+                    ) : topMatch ? (
                       <Button
                         onClick={() =>
                           void handleDraftProposal(grantFromPool(topMatch, selectedSector))
@@ -2436,7 +2491,7 @@ function IndexComponent() {
                         {topMatch.title.length > 48 ? "…" : ""}
                       </Button>
                     ) : (
-                      <Button onClick={() => setCockpitView("Grants")}>Show my top match</Button>
+                      <Button onClick={() => setCockpitView("Grants")}>Find grants</Button>
                     )}
                     {topMatch && intakeComplete && (
                       <button

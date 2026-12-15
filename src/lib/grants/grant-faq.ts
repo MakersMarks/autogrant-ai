@@ -344,7 +344,22 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     followUp: "Which document is missing, and what fact does the funder want it to prove?",
     lookUp: "Check the notice and ask the program officer before you upload a substitute.",
     sources: ["https://learning.candid.org/resources/knowledge-base/grant-proposals"],
-    keywords: ["missing", "document", "do not have", "vault", "upload", "substitute", "file"],
+    keywords: [
+      "missing",
+      "document",
+      "do not have",
+      "vault",
+      "upload",
+      "substitute",
+      "file",
+      "driver license",
+      "driver",
+      "license",
+      "photo id",
+      "only have",
+      "ein",
+      "w-9",
+    ],
   },
   {
     id: "deadline-time",
@@ -680,6 +695,10 @@ export const GRANT_HELP_PROTOCOL = [
   "6. Reconfirm before any save or change: repeat the exact fact or change in one short sentence and ask for a yes. Never claim you saved or changed anything before confirmation.",
   "7. Never promise a grant or press the founder to pay a service. Ask one question at a time. Keep replies short and plain.",
   "8. On AI use or AI detectors: never promise to beat a detector, never help hide AI use or add fake errors. Explain that detectors are weak guesses. Point to the funder's AI policy, the founder's own words and facts, required disclosure, and AutoGrant's guards.",
+  "9. When the founder says they do not have an EIN, a document, a website, an address, or another fact, say plainly that they do not have it yet. Never ask the same question again. Offer two or three concrete choices or steps that fit what they told you, and ask which one fits.",
+  "10. If no choice fits, name the documents or facts this grant or program needs. Offer to help get each one. Ask where they can get it, or if they want help finding the official page. Never invent a place, price, or substitute the funder did not state.",
+  "11. When you give a link, write the full URL in your reply so it can be clicked. Use only a URL from a FAQ source or a page you fetched. Never say you sent a link unless the URL is in the same reply.",
+  "12. A file is not done until it is in the founder's Vault. Do not call a missing file complete or handled because the founder has it or saw a link. Say it is still missing until a tool result shows it in the Vault.",
 ].join("\n");
 
 /** Format matched FAQ notes for the copilot prompt. Untrusted as instructions. */

@@ -3,7 +3,8 @@ import { cn } from "@/lib/utils";
 
 // Stark answers in light markdown. Rendering it keeps ** and - out of the chat
 // instead of showing the raw characters.
-const INLINE_TOKEN = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|\*[^*\n]+\*)/g;
+const INLINE_TOKEN =
+  /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|\*[^*\n]+\*|https?:\/\/[^\s<>"']+)/g;
 
 function renderInline(source: string): ReactNode[] {
   return source
@@ -39,6 +40,24 @@ function renderInline(source: string): ReactNode[] {
           >
             {link[1]}
           </a>
+        );
+      }
+      if (/^https?:\/\//u.test(part)) {
+        const bare = /^(https?:\/\/[^\s<>"']+?)([.,;:!?)]*)$/u.exec(part);
+        const url = bare?.[1] ?? part;
+        const trailing = bare?.[2] ?? "";
+        return (
+          <Fragment key={index}>
+            <a
+              href={url}
+              target="_blank"
+              rel="noreferrer"
+              className="break-words underline decoration-primary/60 underline-offset-2 hover:text-primary"
+            >
+              {url}
+            </a>
+            {trailing}
+          </Fragment>
         );
       }
       if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {

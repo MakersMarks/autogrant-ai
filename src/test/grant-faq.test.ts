@@ -5,6 +5,7 @@ import {
   formatGrantFaqPrompt,
   grantFaqForQuery,
 } from "@/lib/grants/grant-faq";
+import { documentHelp } from "@/lib/grants/document-advice";
 import { hardSentences } from "@/lib/plain-language";
 
 describe("grant FAQ knowledge", () => {
@@ -54,5 +55,17 @@ describe("grant FAQ knowledge", () => {
     expect(note).toContain("https://");
     expect(GRANT_HELP_PROTOCOL).toMatch(/search_grant_faq/u);
     expect(GRANT_HELP_PROTOCOL).toMatch(/reconfirm/iu);
+    expect(GRANT_HELP_PROTOCOL).toMatch(/Never ask the same question again/iu);
+    expect(GRANT_HELP_PROTOCOL).toMatch(/full URL/iu);
+    expect(GRANT_HELP_PROTOCOL).toMatch(/Vault/iu);
+  });
+
+  it("gives official links and an alternative for missing W-9 and EIN files", () => {
+    const w9 = documentHelp("w9");
+    expect(w9?.links[0]?.url).toBe("https://www.irs.gov/forms-pubs/about-form-w-9");
+    expect(w9?.alternative).toMatch(/W-9/iu);
+    const ein = documentHelp("ein_letter");
+    expect(ein?.links[0]?.url).toContain("irs.gov");
+    expect(ein?.alternative).toMatch(/W-9/iu);
   });
 });

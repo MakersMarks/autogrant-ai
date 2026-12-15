@@ -8,6 +8,8 @@
  */
 const DOCUMENT_ADVICE: Record<string, string> = {
   ein: "Get the EIN confirmation letter from the IRS. The IRS issues an EIN at no cost.",
+  ein_letter:
+    "Get the EIN confirmation letter from the IRS. The IRS issues an EIN at no cost.",
   good_standing: "Ask your state business office for a certificate of good standing.",
   tax_returns: "Download the return you filed from your tax software or from the IRS.",
   w9: "Fill in the IRS W-9 form yourself. It is one page.",
@@ -41,9 +43,69 @@ const DOCUMENT_ADVICE: Record<string, string> = {
   client_testimonials: "Ask two or three customers for a short written quote.",
 };
 
+export type DocumentHelpLink = { label: string; url: string };
+
+export type DocumentHelp = {
+  advice: string;
+  alternative: string;
+  links: readonly DocumentHelpLink[];
+};
+
+/** Official pages already checked for the grant FAQ. Never add an unverified link. */
+const DOCUMENT_LINKS: Record<string, readonly DocumentHelpLink[]> = {
+  w9: [{ label: "Open the IRS W-9 page", url: "https://www.irs.gov/forms-pubs/about-form-w-9" }],
+  ein: [
+    {
+      label: "Open the IRS EIN page",
+      url: "https://www.irs.gov/businesses/small-businesses-self-employed/apply-for-an-employer-identification-number-ein-online",
+    },
+  ],
+  ein_letter: [
+    {
+      label: "Open the IRS EIN page",
+      url: "https://www.irs.gov/businesses/small-businesses-self-employed/apply-for-an-employer-identification-number-ein-online",
+    },
+  ],
+  sam_registration_record: [
+    { label: "Open the SAM.gov registration page", url: "https://sam.gov/content/entity-registration" },
+  ],
+};
+
+const DOCUMENT_ALTERNATIVE: Record<string, string> = {
+  w9: "Do you already have a filled W-9 or an EIN letter? If not, use the free IRS form.",
+  ein: "Do you have a W-9 or another IRS letter with your EIN? Ask the funder if it will take that instead.",
+  ein_letter:
+    "Do you have a W-9 or another IRS letter with your EIN? Ask the funder if it will take that instead.",
+  vendor_quote:
+    "Do you have a price quote, an estimate, or a store link with a price? Ask the supplier for a written quote.",
+  lease_agreement:
+    "Do you have a signed lease or a letter from your landlord? Ask your landlord for a signed copy.",
+  photo_id: "Do you have a driver's license, state ID card, or passport? Use one of those.",
+  business_license:
+    "Do you have a state registration record or a city permit? Ask the office that issued it for a copy.",
+  sam_registration_record:
+    "Do you have your UEI number or a SAM.gov email? Sign in to SAM.gov to print the record.",
+  determination_letter:
+    "Do you have another IRS letter that shows your tax status? Ask the IRS or the funder what they will take.",
+};
+
 /** How the owner gets one document, or null when the key is not known. */
 export function documentAdvice(key: string): string | null {
   return DOCUMENT_ADVICE[key.trim().toLowerCase()] ?? null;
+}
+
+/** Plain steps, possible alternatives, and verified official links for one file. */
+export function documentHelp(key: string): DocumentHelp | null {
+  const clean = key.trim().toLowerCase();
+  const advice = DOCUMENT_ADVICE[clean];
+  if (!advice) return null;
+  return {
+    advice,
+    alternative:
+      DOCUMENT_ALTERNATIVE[clean] ??
+      "If you have another file that proves the same fact, ask the funder if it will take it.",
+    links: DOCUMENT_LINKS[clean] ?? [],
+  };
 }
 
 /** The count in words a founder reads at a glance. */
