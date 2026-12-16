@@ -131,6 +131,13 @@ export function buildSiteGrantPlan(filter: SiteGrantFilter = {}): SiteGrantQuery
   const offset = Math.max(filter.offset ?? 0, 0);
   const predicates: SiteGrantQueryPlan["predicates"] = [];
 
+  // Old bulk imports marked every absent deadline as rolling. Exclude those
+  // rows BEFORE pagination so they cannot crowd out verified opportunities.
+  predicates.push({
+    op: "or",
+    value: "source_system.is.null,source_system.neq.grants.gov-bulk,close_date.not.is.null",
+  });
+
   const entityFilter = entityOrFilter(filter.entity);
   if (entityFilter) predicates.push({ op: "or", value: entityFilter });
 
