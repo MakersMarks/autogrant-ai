@@ -15,7 +15,9 @@ function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
       <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-0.5 break-words text-xs font-semibold text-slate-900">{value || "Not stated"}</p>
+      <p className="mt-0.5 break-words text-xs font-semibold text-slate-900">
+        {value || "Not stated"}
+      </p>
     </div>
   );
 }
@@ -107,8 +109,8 @@ export function GrantNoticeDialog({
               </p>
             ) : null}
             <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
-              This grant is already in your tracker. Open it there to continue the draft or
-              update its status.
+              This grant is already in your tracker. Open it there to continue the draft or update
+              its status.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button
@@ -144,8 +146,14 @@ export function GrantNoticeDialog({
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Fact label="Funder" value={grant?.funder ?? ""} />
               <Fact label="Award" value={grant?.amount ?? ""} />
-              <Fact label={dateLabel} value={notice.date ? formatDeadline(notice.date) : notice.detail} />
-              <Fact label="Listing" value={notice.kind === "opening" ? "Opening soon" : "Saved grant"} />
+              <Fact
+                label={dateLabel}
+                value={notice.date ? formatDeadline(notice.date) : notice.detail}
+              />
+              <Fact
+                label="Listing"
+                value={notice.kind === "opening" ? "Opening soon" : "Saved grant"}
+              />
               {needs && (
                 <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 sm:col-span-2">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
@@ -185,8 +193,8 @@ export function GrantNoticeDialog({
             )}
 
             <p className="mt-3 text-[10px] leading-snug text-slate-500">
-              Check the amount, deadline and rules on the funder&apos;s page. AutoGrant
-              shows only the facts in the saved row.
+              Check the amount, deadline and rules on the funder&apos;s page. AutoGrant shows only
+              the facts in the saved row.
             </p>
 
             <div className="mt-4 flex flex-wrap gap-2">

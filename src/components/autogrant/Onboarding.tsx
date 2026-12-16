@@ -566,9 +566,7 @@ export function Onboarding({
         {step === 5 && (
           <div className="space-y-5">
             <div>
-              <h2 className="text-xl font-display font-bold">
-                Details that shape your matches
-              </h2>
+              <h2 className="text-xl font-display font-bold">Details that shape your matches</h2>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                 Everything is on one page. We do not hide any question behind a Next button, so you
                 will not miss one.

@@ -401,10 +401,10 @@ describe("derived outcome", () => {
     expect(outcome.demographics).toContain("justice_impacted");
     // The record is a disclosure, not a note every draft may state.
     expect(outcome.documentNotes.join(" ")).not.toMatch(/returning citizen|incarcerat/iu);
-    expect(outcome.disclosureNotes).toContainEqual(
-      expect.objectContaining({ topic: "justice" }),
+    expect(outcome.disclosureNotes).toContainEqual(expect.objectContaining({ topic: "justice" }));
+    expect(outcome.disclosureNotes.map((note) => note.text).join(" ")).toMatch(
+      /returning citizen/u,
     );
-    expect(outcome.disclosureNotes.map((note) => note.text).join(" ")).toMatch(/returning citizen/u);
     expect(outcome.missingEvidence).toContain("State occupational license or a written waiver");
     expect(outcome.missingEvidence).toContain(
       "Proof that restitution is resolved or on a payment plan",

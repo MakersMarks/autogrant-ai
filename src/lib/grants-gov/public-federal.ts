@@ -4,11 +4,7 @@ import { federalOpportunityDetail } from "./grants.functions";
 import { parseGrantsGovSearchResponse } from "./search-response";
 import { isNonDilutiveListing } from "@/lib/grants/feed-policy";
 import type { PreviewProgram } from "@/lib/grants/preview-ranking";
-import {
-  localToday,
-  regionFromText,
-  setAsidesFromText,
-} from "@/lib/grants/preview-fit";
+import { localToday, regionFromText, setAsidesFromText } from "@/lib/grants/preview-fit";
 import type { PreviewRegion } from "@/lib/grants/preview-ranking";
 
 /**
@@ -57,7 +53,8 @@ function eligibilitySentence(types: string[], notes: string): string {
   if (!named.length) return "Eligibility unclear — read the funder page";
   if (business && other) return "Open to for-profit small businesses and nonprofits.";
   if (business) return "Open to for-profit small businesses.";
-  if (/others?\s*\(see text field/i.test(notes)) return "Eligibility unclear — read the funder page";
+  if (/others?\s*\(see text field/i.test(notes))
+    return "Eligibility unclear — read the funder page";
   return `Open to ${named.slice(0, 2).join(" and ").toLowerCase()}.`;
 }
 

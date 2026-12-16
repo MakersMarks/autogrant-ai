@@ -23,13 +23,7 @@ export type { FoundPrice } from "./price-lookup.server";
  */
 type Row = SavedPriceRow & { id: string; created_at?: string };
 
-type Db = {
-  from: (table: string) => {
-    select: (columns: string, options?: Record<string, unknown>) => any;
-    insert: (value: unknown) => any;
-    upsert: (value: unknown, options?: Record<string, unknown>) => any;
-  };
-};
+type Db = Pick<import("@supabase/supabase-js").SupabaseClient, "from">;
 
 const database = (supabase: unknown): Db => supabase as Db;
 

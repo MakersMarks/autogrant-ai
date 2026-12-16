@@ -4,7 +4,8 @@
 // Run: node scripts/scan-source-raw.mjs [--watchlist | --directory | URL ...]
 import { readFileSync } from "node:fs";
 
-const UA = "Mozilla/5.0 (compatible; AutoGrantSourceRaw/1.0; +https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/trust)";
+const UA =
+  "Mozilla/5.0 (compatible; AutoGrantSourceRaw/1.0; +https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/trust)";
 const plainText = (html) =>
   html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
@@ -16,7 +17,10 @@ const plainText = (html) =>
     .replace(/\s+/g, " ");
 
 const nearby = (text, at, span = 110) =>
-  `${text.slice(Math.max(0, at - span), at + span).trim().replace(/^(.{0,2})$/, "")}`;
+  `${text
+    .slice(Math.max(0, at - span), at + span)
+    .trim()
+    .replace(/^(.{0,2})$/, "")}`;
 
 async function scan(url) {
   const started = Date.now();
@@ -28,19 +32,28 @@ async function scan(url) {
       signal: AbortSignal.timeout(15_000),
     });
   } catch (error) {
-    console.log(`\n== ${url}\n   FAILED: ${error instanceof Error ? error.message : String(error)}`);
+    console.log(
+      `\n== ${url}\n   FAILED: ${error instanceof Error ? error.message : String(error)}`,
+    );
     return;
   }
   const html = await res.text().catch(() => "");
   const text = plainText(html);
-  console.log(`\n== ${url}\n   HTTP ${res.status} · ${html.length} bytes · ${Date.now() - started} ms`);
+  console.log(
+    `\n== ${url}\n   HTTP ${res.status} · ${html.length} bytes · ${Date.now() - started} ms`,
+  );
 
   const money = [...text.matchAll(/\$\s?\d[\d,]*(?:\.\d+)?/g)].slice(0, 6);
   for (const hit of money) console.log(`   $ ${nearby(text, hit.index ?? 0)}`);
 
-  const windows = [...text.matchAll(/[^.!?]{0,90}(?:applications?|apply|deadline|closing|closes|opens|rolling|accepting)[^.!?]{0,90}[.!?]/gi)].slice(0, 4);
+  const windows = [
+    ...text.matchAll(
+      /[^.!?]{0,90}(?:applications?|apply|deadline|closing|closes|opens|rolling|accepting)[^.!?]{0,90}[.!?]/gi,
+    ),
+  ].slice(0, 4);
   for (const hit of windows) console.log(`   win ${hit[0].trim()}`);
-  if (money.length === 0 && windows.length === 0) console.log("   (no money or window words in the raw page)");
+  if (money.length === 0 && windows.length === 0)
+    console.log("   (no money or window words in the raw page)");
 }
 
 const args = process.argv.slice(2);

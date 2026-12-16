@@ -21,10 +21,7 @@ test("reads a closing date stated as a drop-off deadline", () => {
 });
 
 test("never joins two sentences to find a date", () => {
-  const lines = [
-    "Applications close on December 1, 2026.",
-    "The office is open March 4, 2027.",
-  ];
+  const lines = ["Applications close on December 1, 2026.", "The office is open March 4, 2027."];
   assert.equal(deadlineFromLines(lines), "2026-12-01");
 });
 

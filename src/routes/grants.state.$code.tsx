@@ -1,11 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { GrantHubPage } from "@/components/marketing/GrantHubPage";
-import {
-  stateHubFor,
-  stateHubGroups,
-  stateHubs,
-  type HubGroup,
-} from "@/lib/grants/public-hubs";
+import { stateHubFor, stateHubGroups, stateHubs, type HubGroup } from "@/lib/grants/public-hubs";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 type StateLoaderData = {

@@ -17,7 +17,8 @@ const source = {
 };
 
 const NOW = new Date("2026-12-06T00:00:00Z");
-const page = (body) => `<html><head><title>Facade Improvement Grant Program | City of Madison</title></head><body>${body}</body></html>`;
+const page = (body) =>
+  `<html><head><title>Facade Improvement Grant Program | City of Madison</title></head><body>${body}</body></html>`;
 
 test("every registered source is a unique, https, state-fenced page", () => {
   assert.ok(LOCAL_FOUNDATION_SOURCES.length >= 10, "the registry carries real sources");

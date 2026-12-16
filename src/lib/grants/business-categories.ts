@@ -19,17 +19,15 @@ export type BusinessCategory = {
   situations: string[];
 };
 
-export const BUSINESS_CATEGORIES: readonly BusinessCategory[] = NAICS_SECTORS.map(
-  (sector) => ({
-    code: sector.code,
-    label: sector.label,
-    choice: sector.choice,
-    naics: [...sector.naics],
-    topics: [...sector.topics],
-    matchWords: [...sector.matchWords],
-    situations: [...sector.situations],
-  }),
-);
+export const BUSINESS_CATEGORIES: readonly BusinessCategory[] = NAICS_SECTORS.map((sector) => ({
+  code: sector.code,
+  label: sector.label,
+  choice: sector.choice,
+  naics: [...sector.naics],
+  topics: [...sector.topics],
+  matchWords: [...sector.matchWords],
+  situations: [...sector.situations],
+}));
 
 /** The quiz's sector answer, in the standard federal order. */
 export const BUSINESS_CATEGORY_CHOICES = BUSINESS_CATEGORIES.map((category) => ({

@@ -48,7 +48,11 @@ export async function updateVaultMetadataForUser(
     const cleaned = input.fileName.trim();
     if (!cleaned) throw new Error("Enter a file name before saving.");
     if (cleaned.length > 255) throw new Error("File names must be 255 characters or fewer.");
-    if (/[\\/\u0000-\u001f]/u.test(cleaned))
+    if (
+      cleaned.includes("/") ||
+      cleaned.includes("\\") ||
+      Array.from(cleaned).some((char) => char.charCodeAt(0) < 32)
+    )
       throw new Error("File names cannot include slashes or control characters.");
     nextName = cleaned;
   }
@@ -76,8 +80,7 @@ export async function updateVaultMetadataForUser(
     nextSlot = conflict ? `${base}--${row.id.slice(0, 8)}` : base;
   }
 
-  const requestedCategory =
-    input.categoryTag === undefined ? row.category_tag : input.categoryTag;
+  const requestedCategory = input.categoryTag === undefined ? row.category_tag : input.categoryTag;
   const effectiveCategory = resolveVaultCategory(nextSlot, requestedCategory);
 
   const { data: updated, error: updateError } = await supabase

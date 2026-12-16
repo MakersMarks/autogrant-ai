@@ -139,9 +139,7 @@ export function pricesFromHtml(html: string, limit = 8): string[] {
     }
   }
 
-  for (const match of html.matchAll(
-    /<[^>]+itemprop=["']price["'][^>]*>([^<]{0,24})/giu,
-  )) {
+  for (const match of html.matchAll(/<[^>]+itemprop=["']price["'][^>]*>([^<]{0,24})/giu)) {
     const value = priceNumber(match[1]);
     if (value !== null) values.push(value);
   }
@@ -184,7 +182,9 @@ export function productLinksFromHtml(
 ): string[] {
   const wanted = words.map((word) => word.toLowerCase()).filter(Boolean);
   const scored = new Map<string, number>();
-  for (const match of html.matchAll(/<a\b[^>]*href=["']([^"']{2,500})["'][^>]*>([\s\S]{0,200}?)<\/a>/giu)) {
+  for (const match of html.matchAll(
+    /<a\b[^>]*href=["']([^"']{2,500})["'][^>]*>([\s\S]{0,200}?)<\/a>/giu,
+  )) {
     let resolved: URL;
     try {
       resolved = new URL(decodeEntities(match[1] ?? ""), baseUrl);

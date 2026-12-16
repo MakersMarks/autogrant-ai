@@ -68,9 +68,9 @@ describe("studio todos", () => {
 
   it("points the founder at the facts box until a fact is typed", () => {
     expect(studioTodos(base).find((todo) => todo.kind === "facts")?.done).toBe(false);
-    expect(studioTodos({ ...base, factsCount: 3 }).find((todo) => todo.kind === "facts")?.done).toBe(
-      true,
-    );
+    expect(
+      studioTodos({ ...base, factsCount: 3 }).find((todo) => todo.kind === "facts")?.done,
+    ).toBe(true);
   });
 
   it("counts the placeholders still left and never marks them done", () => {

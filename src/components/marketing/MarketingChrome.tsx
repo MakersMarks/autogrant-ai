@@ -38,10 +38,7 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
           >
             About
           </Link>
-          <a
-            href="/grants"
-            className="hidden transition hover:text-slate-900 md:inline"
-          >
+          <a href="/grants" className="hidden transition hover:text-slate-900 md:inline">
             Grants
           </a>
           <a

@@ -18,7 +18,9 @@ const daysIndex = args.indexOf("--days");
 const DAYS = daysIndex >= 0 ? Number(args[daysIndex + 1]) : 60;
 const RECHECK_DAYS = 31;
 
-const file = JSON.parse(readFileSync(new URL("../src/data/grant-directory.json", import.meta.url), "utf8"));
+const file = JSON.parse(
+  readFileSync(new URL("../src/data/grant-directory.json", import.meta.url), "utf8"),
+);
 
 function isoToday() {
   return new Date().toISOString().slice(0, 10);
@@ -52,7 +54,9 @@ rows.sort((a, b) => a.ahead - b.ahead || a.program.title.localeCompare(b.program
 if (!rows.length) {
   console.log(`No checked programme opens in the next ${DAYS} days.`);
 } else {
-  console.log(`${rows.length} checked programme${rows.length === 1 ? "" : "s"} open in the next ${DAYS} days:`);
+  console.log(
+    `${rows.length} checked programme${rows.length === 1 ? "" : "s"} open in the next ${DAYS} days:`,
+  );
 }
 
 let due = 0;
@@ -70,8 +74,11 @@ for (const { program, ahead } of rows) {
 }
 
 if (due > 0) {
-  console.log(`\n${due} opening row${due === 1 ? " was" : "s were"} last read more than ${RECHECK_DAYS} days ago. Read the funder page again and update checkedOn.`);
+  console.log(
+    `\n${due} opening row${due === 1 ? " was" : "s were"} last read more than ${RECHECK_DAYS} days ago. Read the funder page again and update checkedOn.`,
+  );
 } else if (rows.length) {
   console.log(`\nEvery opening row was read within the last ${RECHECK_DAYS} days.`);
 }
-if (undated > 0) console.log(`${undated} opening row${undated === 1 ? " has" : "s have"} no checkedOn date.`);
+if (undated > 0)
+  console.log(`${undated} opening row${undated === 1 ? " has" : "s have"} no checkedOn date.`);

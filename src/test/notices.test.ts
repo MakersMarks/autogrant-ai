@@ -118,10 +118,7 @@ describe("needToKnow", () => {
 
   it("puts the soonest date first", () => {
     const notices = needToKnow({
-      proposals: [
-        proposal(),
-        proposal({ id: "app-2", grantTitle: "Later application" }),
-      ],
+      proposals: [proposal(), proposal({ id: "app-2", grantTitle: "Later application" })],
       items: [closeItem("2027-01-10", "application:app-2"), closeItem("2026-12-15")],
       saved: [],
       now: NOW,

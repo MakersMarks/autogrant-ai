@@ -72,7 +72,7 @@ export const getPublicStarterPack = createServerFn({ method: "POST" })
       priced: 0,
       reason: "",
     };
-    let client: { from: (table: string) => any };
+    let client: Pick<import("@supabase/supabase-js").SupabaseClient, "from">;
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       client = supabaseAdmin as unknown as typeof client;

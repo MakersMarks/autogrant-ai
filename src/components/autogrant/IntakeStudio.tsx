@@ -122,8 +122,8 @@ export function IntakeStudio({
           placeholder="What do you make or do? Who do you serve? What have you already done? What do you need the money to pay for?"
         />
         <span className="block text-[11px] leading-relaxed">
-          We use this to find grants, ask follow-ups and match your voice in drafts. You can
-          change it here at any time.
+          We use this to find grants, ask follow-ups and match your voice in drafts. You can change
+          it here at any time.
         </span>
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -142,9 +142,9 @@ export function IntakeStudio({
         <div className="sm:col-span-2 space-y-2 rounded-md border border-border p-3">
           <h3 className="text-sm font-semibold">Where the business is</h3>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            City and state decide which local programs you match. If your browser allows it, we
-            fill them in for you. Your coordinates go once to the U.S. Census Bureau geocoder and
-            are not stored. You can also type them yourself.
+            City and state decide which local programs you match. If your browser allows it, we fill
+            them in for you. Your coordinates go once to the U.S. Census Bureau geocoder and are not
+            stored. You can also type them yourself.
           </p>
           <button
             type="button"
@@ -241,8 +241,8 @@ export function IntakeStudio({
         <div className="space-y-2 border-t border-border pt-4">
           <h3 className="text-sm font-semibold">Business facts for eligibility</h3>
           <p className="text-xs text-muted-foreground">
-            These set limits on staff, time in business and low-income programs. Leave a field
-            blank if you do not know.
+            These set limits on staff, time in business and low-income programs. Leave a field blank
+            if you do not know.
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-xs text-muted-foreground">

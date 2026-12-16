@@ -8,13 +8,14 @@ const migrations = readdirSync(migrationDir)
   .sort()
   .map((file) => readFileSync(path.join(migrationDir, file), "utf8"));
 const schema = migrations.join("\n");
-const planMigration =
-  migrations.find((sql) => sql.includes("ADD COLUMN IF NOT EXISTS plan")) ?? "";
+const planMigration = migrations.find((sql) => sql.includes("ADD COLUMN IF NOT EXISTS plan")) ?? "";
 
 describe("applications plan column", () => {
   it("adds plan as required JSON defaulting to an empty object", () => {
     expect(planMigration).toContain("ALTER TABLE public.applications");
-    expect(planMigration).toContain("ADD COLUMN IF NOT EXISTS plan jsonb NOT NULL DEFAULT '{}'::jsonb");
+    expect(planMigration).toContain(
+      "ADD COLUMN IF NOT EXISTS plan jsonb NOT NULL DEFAULT '{}'::jsonb",
+    );
   });
 
   it("leaves the owner-only application access rules untouched", () => {

@@ -46,12 +46,13 @@ function visibleSentences(file: string): string[] {
   const visit = (node: ts.Node) => {
     if (ts.isJsxText(node)) {
       push(node.text);
-    } else if (ts.isJsxAttribute(node) && node.initializer && ts.isStringLiteral(node.initializer)) {
-      if (COPY_ATTRIBUTES.has(node.name.getText(sf))) push(node.initializer.text);
     } else if (
-      ts.isStringLiteral(node) ||
-      ts.isNoSubstitutionTemplateLiteral(node)
+      ts.isJsxAttribute(node) &&
+      node.initializer &&
+      ts.isStringLiteral(node.initializer)
     ) {
+      if (COPY_ATTRIBUTES.has(node.name.getText(sf))) push(node.initializer.text);
+    } else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       // Copy set in a toast, an error, or inline in a JSX child expression.
       const parent = node.parent;
       const isCallArgument =
@@ -72,7 +73,9 @@ function visibleSentences(file: string): string[] {
         parent &&
         ts.isJsxExpression(parent) &&
         parent.parent &&
-        (ts.isJsxElement(parent.parent) || ts.isJsxFragment(parent.parent) || ts.isJsxElement(parent.parent.parent ?? parent.parent));
+        (ts.isJsxElement(parent.parent) ||
+          ts.isJsxFragment(parent.parent) ||
+          ts.isJsxElement(parent.parent.parent ?? parent.parent));
       if (!insideCopyAttribute && (isCallArgument || isJsxChild)) push(node.text);
     } else if (ts.isTemplateExpression(node)) {
       const parent = node.parent;

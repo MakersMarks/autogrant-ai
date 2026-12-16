@@ -35,7 +35,9 @@ describe("topicalRelevance", () => {
   });
 
   it("uses funder synonyms so technology counts as software", () => {
-    expect(topicalRelevance({ title: "Small Business Technology Transfer" }, SAAS)).toBeGreaterThan(0);
+    expect(topicalRelevance({ title: "Small Business Technology Transfer" }, SAAS)).toBeGreaterThan(
+      0,
+    );
   });
 
   it("does not let a stray word in a long description carry a listing", () => {
@@ -57,7 +59,9 @@ describe("topicalRelevance", () => {
 
   it("counts an SBIR or commercialization listing as a full match for software", () => {
     expect(
-      relevanceBucket(topicalRelevance({ title: "SBIR Phase I Commercialization Assistance" }, SAAS)),
+      relevanceBucket(
+        topicalRelevance({ title: "SBIR Phase I Commercialization Assistance" }, SAAS),
+      ),
     ).toBe(2);
   });
 

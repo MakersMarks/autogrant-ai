@@ -41,8 +41,7 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     answer:
       "You need a legal group, an EIN, and a SAM.gov account. Your SAM.gov account must be active. It gives you a UEI. You also need a Grants.gov account linked to Login.gov. Start at least 10 business days early. Registration is free. Do not wait until the deadline to start.",
     followUp: "Is this for a federal grant, or a private or state grant?",
-    lookUp:
-      "Open the Grants.gov sign-up guide. Also open the SAM.gov entity page.",
+    lookUp: "Open the Grants.gov sign-up guide. Also open the SAM.gov entity page.",
     sources: [
       "https://www.grants.gov/applicants/applicant-registration",
       "https://sam.gov/content/entity-registration",
@@ -102,7 +101,16 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://www.grants.gov/applicants/workspace-overview/workspace-roles",
       "https://www.grants.gov/applicants/applicant-faqs",
     ],
-    keywords: ["grants.gov", "workspace", "submit", "aor", "role", "manager", "consultant", "password"],
+    keywords: [
+      "grants.gov",
+      "workspace",
+      "submit",
+      "aor",
+      "role",
+      "manager",
+      "consultant",
+      "password",
+    ],
   },
   {
     id: "eligible-federal",
@@ -116,7 +124,15 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://www.grants.gov/learn-grants/grant-eligibility",
       "https://www.grants.gov/applicants/applicant-eligibility",
     ],
-    keywords: ["eligible", "eligibility", "qualify", "nonprofit", "for-profit", "who can apply", "apply"],
+    keywords: [
+      "eligible",
+      "eligibility",
+      "qualify",
+      "nonprofit",
+      "for-profit",
+      "who can apply",
+      "apply",
+    ],
   },
   {
     id: "nonprofit-501c3",
@@ -125,7 +141,8 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     answer:
       "It depends on the funder. Some funders require 501(c)(3) status. Others allow a fiscal sponsor, a partner, or a for-profit. Federal notices list who can apply. Read the notice before you start writing.",
     followUp: "What type of applicant are you, and does the notice name 501(c)(3) status?",
-    lookUp: "Check the notice and the funder's FAQ. If it is still unclear, ask the program officer.",
+    lookUp:
+      "Check the notice and the funder's FAQ. If it is still unclear, ask the program officer.",
     sources: [
       "https://www.grants.gov/learn-grants/grant-eligibility",
       "https://learning.candid.org/grants-for-non-501c3",
@@ -141,7 +158,15 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     followUp: "Do you have your IRS tax-exempt letter, and when was it issued?",
     lookUp: "Search the IRS Tax Exempt Organization Search for your group.",
     sources: ["https://www.irs.gov/charities-non-profits/search-for-tax-exempt-organizations"],
-    keywords: ["501c3", "501 c 3", "determination letter", "tax exempt", "irs", "proof", "nonprofit"],
+    keywords: [
+      "501c3",
+      "501 c 3",
+      "determination letter",
+      "tax exempt",
+      "irs",
+      "proof",
+      "nonprofit",
+    ],
   },
   {
     id: "fiscal-sponsor",
@@ -149,14 +174,24 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     question: "Can I use a fiscal sponsor to apply for a grant?",
     answer:
       "Sometimes. A fiscal sponsor is a group with 501(c)(3) status. It carries the legal and money duties for your project. Check that the notice allows a fiscal sponsor. Get the agreement in writing. Candid says fees are often 5 to 10 percent. The sponsor must keep control over the funds.",
-    followUp: "Does the notice allow a fiscal sponsor, or must the applicant hold 501(c)(3) status itself?",
-    lookUp: "Read the notice. Check if it allows a fiscal sponsor. Then ask the funder in a letter or email.",
+    followUp:
+      "Does the notice allow a fiscal sponsor, or must the applicant hold 501(c)(3) status itself?",
+    lookUp:
+      "Read the notice. Check if it allows a fiscal sponsor. Then ask the funder in a letter or email.",
     sources: [
       "https://www.councilofnonprofits.org/running-nonprofit/administration-and-financial-management/fiscal-sponsorship-nonprofits",
       "https://learning.candid.org/resources/knowledge-base/fiscal-sponsorship",
       "https://cof.org/content/faq-fiscal-sponsors",
     ],
-    keywords: ["fiscal sponsor", "fiscal sponsorship", "sponsor", "501c3", "501 c 3", "nonprofit", "partner"],
+    keywords: [
+      "fiscal sponsor",
+      "fiscal sponsorship",
+      "sponsor",
+      "501c3",
+      "501 c 3",
+      "nonprofit",
+      "partner",
+    ],
   },
   {
     id: "not-eligible",
@@ -165,12 +200,20 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     answer:
       "Do not apply anyway. Look for another grant that fits your group. You can also apply with an eligible partner or a fiscal sponsor. Ask the funder if that is allowed. Put any partner promise in writing.",
     followUp: "What rule blocks you from applying?",
-    lookUp: "Read the notice again. Ask the agency if a partner or fiscal sponsor can apply. Get the answer in writing.",
+    lookUp:
+      "Read the notice again. Ask the agency if a partner or fiscal sponsor can apply. Get the answer in writing.",
     sources: [
       "https://www.grants.gov/learn-grants/grant-eligibility",
       "https://learning.candid.org/resources/knowledge-base/fiscal-sponsorship",
     ],
-    keywords: ["not eligible", "ineligible", "not qualify", "partner", "fiscal sponsor", "another grant"],
+    keywords: [
+      "not eligible",
+      "ineligible",
+      "not qualify",
+      "partner",
+      "fiscal sponsor",
+      "another grant",
+    ],
   },
   {
     id: "sba-grants",
@@ -184,7 +227,16 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://www.sba.gov/loans/additional-funding-opportunities/grants",
       "https://fiscal.treasury.gov/about-us/grants-loans",
     ],
-    keywords: ["sba", "small business", "startup", "start", "grow", "business grant", "for-profit", "general"],
+    keywords: [
+      "sba",
+      "small business",
+      "startup",
+      "start",
+      "grow",
+      "business grant",
+      "for-profit",
+      "general",
+    ],
   },
   {
     id: "grant-types",
@@ -223,7 +275,16 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://www.ecfr.gov/current/title-2/section-200.414",
       "https://www.epa.gov/grants/2024-revision-2-cfr-part-200",
     ],
-    keywords: ["indirect", "overhead", "admin", "administrative", "de minimis", "15 percent", "10 percent", "rate"],
+    keywords: [
+      "indirect",
+      "overhead",
+      "admin",
+      "administrative",
+      "de minimis",
+      "15 percent",
+      "10 percent",
+      "rate",
+    ],
   },
   {
     id: "mtdc",
@@ -262,7 +323,16 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://learning.candid.org/resources/knowledge-base/grant-proposals",
       "https://thenytrust.org/nonprofits/nonprofit-faqs",
     ],
-    keywords: ["budget", "costs", "expenses", "income", "revenue", "line item", "narrative", "math"],
+    keywords: [
+      "budget",
+      "costs",
+      "expenses",
+      "income",
+      "revenue",
+      "line item",
+      "narrative",
+      "math",
+    ],
   },
   {
     id: "federal-2024-rules",
@@ -271,13 +341,24 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     answer:
       "The 2024 revision of 2 CFR 200 still applies. Use the 15 percent de minimis indirect rate if you qualify. A single audit starts at $1 million in federal awards. Equipment means items over $10,000. Check the notice for tighter rules.",
     followUp: "Is your grant federal, and does the notice set its own limits?",
-    lookUp: "Check 2 CFR 200.414, 200.501, and 200.1. Confirm the notice does not set a stricter cap.",
+    lookUp:
+      "Check 2 CFR 200.414, 200.501, and 200.1. Confirm the notice does not set a stricter cap.",
     sources: [
       "https://www.ecfr.gov/current/title-2/section-200.414",
       "https://www.ecfr.gov/current/title-2/section-200.501",
       "https://www.congress.gov/crs-product/IN12697",
     ],
-    keywords: ["current", "2026", "2024", "federal", "rules", "de minimis", "single audit", "equipment", "uniform guidance"],
+    keywords: [
+      "current",
+      "2026",
+      "2024",
+      "federal",
+      "rules",
+      "de minimis",
+      "single audit",
+      "equipment",
+      "uniform guidance",
+    ],
   },
   {
     id: "letters-support",
@@ -286,7 +367,8 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     answer:
       "A letter of support says a partner backs your project. A letter of commitment names what the partner will give. That can be money, staff time, space, or data. Send the kind the notice asks for. Match promises must be proven in your records.",
     followUp: "Does the notice ask for support or a commitment, and who will sign it?",
-    lookUp: "Check the notice's required attachments and ask the partner to confirm the exact role.",
+    lookUp:
+      "Check the notice's required attachments and ask the partner to confirm the exact role.",
     sources: [
       "https://ura.uchicago.edu/resource-library/letters-commitment-collaboration-and-support",
       "https://www.ecfr.gov/current/title-2/section-200.306",
@@ -305,7 +387,16 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://learning.candid.org/resources/knowledge-base/grant-proposals",
       "https://candid.org/blogs/four-common-examples-grant-proposal-documents-free-samples-included/",
     ],
-    keywords: ["financial", "documents", "financials", "990", "tax return", "audit", "statements", "paperwork"],
+    keywords: [
+      "financial",
+      "documents",
+      "financials",
+      "990",
+      "tax return",
+      "audit",
+      "statements",
+      "paperwork",
+    ],
   },
   {
     id: "single-audit",
@@ -328,7 +419,8 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     answer:
       "It depends on the funder. Many funders ask for a W-9 before they pay. Some ask for an EIN and some do not. The IRS gives both the W-9 and the EIN for free. Never pay a fee for forms. Check the notice for the exact file.",
     followUp: "Which file does this funder ask for, and do you have it in your Vault?",
-    lookUp: "Read the notice or ask the funder. Use the IRS site for the official W-9 and EIN steps.",
+    lookUp:
+      "Read the notice or ask the funder. Use the IRS site for the official W-9 and EIN steps.",
     sources: [
       "https://www.irs.gov/forms-pubs/about-form-w-9",
       "https://www.irs.gov/businesses/small-businesses-self-employed/apply-for-an-employer-identification-number-ein-online",
@@ -388,7 +480,15 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://www.grants.gov/applicants/applicant-faqs",
       "https://www.grants.gov/help/applicants/check-application-status/submission-details",
     ],
-    keywords: ["submitted", "receipt", "validation", "status", "accepted", "tracking", "confirmation"],
+    keywords: [
+      "submitted",
+      "receipt",
+      "validation",
+      "status",
+      "accepted",
+      "tracking",
+      "confirmation",
+    ],
   },
   {
     id: "portal-trouble",
@@ -403,7 +503,17 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://submittable.help/en/articles/41307830808727-Trouble-Submitting-an-Application",
       "https://hogg.utexas.edu/grant-faqs",
     ],
-    keywords: ["portal", "login", "submit", "application", "submittable", "fluxx", "draft", "account", "cannot"],
+    keywords: [
+      "portal",
+      "login",
+      "submit",
+      "application",
+      "submittable",
+      "fluxx",
+      "draft",
+      "account",
+      "cannot",
+    ],
   },
   {
     id: "loi",
@@ -432,7 +542,14 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://www.ecfr.gov/current/title-2/subtitle-A/chapter-II/part-200/subpart-D/subject-group-ECFR36520e4111dce32/section-200.329",
       "https://www.acf.hhs.gov/grants/manage-grant/reporting",
     ],
-    keywords: ["report", "reporting", "after award", "sf-425", "progress report", "financial report"],
+    keywords: [
+      "report",
+      "reporting",
+      "after award",
+      "sf-425",
+      "progress report",
+      "financial report",
+    ],
   },
   {
     id: "where-find",
@@ -447,7 +564,16 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://learning.candid.org/finding-grants",
       "https://learning.candid.org/resources/knowledge-base/how-do-i-find-a-funders-application-instructions",
     ],
-    keywords: ["find grants", "where", "search", "discover", "list", "candid", "grants.gov", "looking for"],
+    keywords: [
+      "find grants",
+      "where",
+      "search",
+      "discover",
+      "list",
+      "candid",
+      "grants.gov",
+      "looking for",
+    ],
   },
   {
     id: "unsolicited",
@@ -461,7 +587,15 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://learning.candid.org/resources/knowledge-base/approaching-foundations",
       "https://learning.candid.org/resources/knowledge-base/how-do-i-find-a-funders-application-instructions",
     ],
-    keywords: ["unsolicited", "foundation", "apply", "contact", "no calls", "intro letter", "proposal"],
+    keywords: [
+      "unsolicited",
+      "foundation",
+      "apply",
+      "contact",
+      "no calls",
+      "intro letter",
+      "proposal",
+    ],
   },
   {
     id: "grant-scam",
@@ -470,13 +604,24 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     answer:
       "Real grants require an application. The government does not award money you did not apply for. It never charges a fee to apply. Red flags include fees, gift cards, wires, or crypto. Be wary if someone asks for your SSN or bank login. Check the funder on an official site before you send anything.",
     followUp: "Did you apply for this grant, and what website or email contacted you?",
-    lookUp: "Check Grants.gov fraud alerts and the official funder page. Do not send money or private IDs.",
+    lookUp:
+      "Check Grants.gov fraud alerts and the official funder page. Do not send money or private IDs.",
     sources: [
       "https://www.grants.gov/learn-grants/grant-fraud/grant-related-scams",
       "https://consumer.ftc.gov/articles/government-grant-scams",
       "https://www.sba.gov/about-sba/oversight-advocacy/office-inspector-general/protect-yourself-scams-fraud",
     ],
-    keywords: ["scam", "fraud", "fake", "fee", "phishing", "too good", "winner", "email", "free money"],
+    keywords: [
+      "scam",
+      "fraud",
+      "fake",
+      "fee",
+      "phishing",
+      "too good",
+      "winner",
+      "email",
+      "free money",
+    ],
   },
   {
     id: "paid-registration-help",
@@ -485,12 +630,22 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     answer:
       "Never pay a fee for SAM.gov or Grants.gov registration. Those sites are free. Do not share your login with anyone. You can hire a grant writer for help. But no one can promise you a grant. Get the fee and scope in writing first.",
     followUp: "What are they offering, and are they asking for your login or a fee?",
-    lookUp: "Use only SAM.gov and Grants.gov for registration. Check the offer against official warnings.",
+    lookUp:
+      "Use only SAM.gov and Grants.gov for registration. Check the offer against official warnings.",
     sources: [
       "https://content.govdelivery.com/accounts/USGSA/bulletins/358af1f",
       "https://www.grantwriterteam.com/blog/grantwriterteam-faqs-for-grant-seekers",
     ],
-    keywords: ["pay", "service", "consultant", "grant writer", "fee", "sam.gov", "registration", "guarantee"],
+    keywords: [
+      "pay",
+      "service",
+      "consultant",
+      "grant writer",
+      "fee",
+      "sam.gov",
+      "registration",
+      "guarantee",
+    ],
   },
   {
     id: "ai-allowed",
@@ -520,7 +675,16 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://link.springer.com/article/10.1007/s43681-026-01376-w",
       "https://grants.nih.gov/grants/guide/notice-files/NOT-OD-25-132.html",
     ],
-    keywords: ["detector", "humanizer", "flagged", "ai detection", "turnitin", "gptzero", "sound", "ai"],
+    keywords: [
+      "detector",
+      "humanizer",
+      "flagged",
+      "ai detection",
+      "turnitin",
+      "gptzero",
+      "sound",
+      "ai",
+    ],
   },
   {
     id: "sound-human",
@@ -529,13 +693,23 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     answer:
       "Use your own words. Name real dates, numbers, places, and partners. Start with the real problem, not a big intro. Cut hype words and repeated triads. Avoid lines like not just X but Y. Do not add fake typos. Read it aloud to a person who knows your work.",
     followUp: "Can you tell me how you really do this work, in your own words?",
-    lookUp: "Edit against the funder's questions. Our studio flags inflated words and unsupported claims.",
+    lookUp:
+      "Edit against the funder's questions. Our studio flags inflated words and unsupported claims.",
     sources: [
       "https://grantprofessionals.org/news/501391/Eight-Words-and-Phrases-to-Avoid-in-Grant-Proposals--One-Grant-Writers-List.htm",
       "https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing",
       "https://www.philanthropy.com/solutions/10-words-and-phrases-you-should-never-use",
     ],
-    keywords: ["human", "sound human", "ai-sounding", "robotic", "edit", "voice", "detector", "formula"],
+    keywords: [
+      "human",
+      "sound human",
+      "ai-sounding",
+      "robotic",
+      "edit",
+      "voice",
+      "detector",
+      "formula",
+    ],
   },
   {
     id: "ai-redflags",
@@ -550,7 +724,16 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
       "https://goodgrants.com/resources/articles/handling-ai-generated-applications-detection-policy-and-fair-review/",
       "https://nonprofitquarterly.org/ai-wont-save-nonprofits-but-it-might-free-them-up-to-save-themselves",
     ],
-    keywords: ["look", "sounds", "reviewer", "red flag", "ai-written", "generic", "vague", "formula"],
+    keywords: [
+      "look",
+      "sounds",
+      "reviewer",
+      "red flag",
+      "ai-written",
+      "generic",
+      "vague",
+      "formula",
+    ],
   },
   {
     id: "how-autogrant-human",

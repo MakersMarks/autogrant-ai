@@ -8,8 +8,6 @@
  * not sent.
  */
 
-
-
 type AdminUser = {
   id: string;
   email?: string | null;
@@ -98,14 +96,18 @@ export async function flagAccount(
   let metadata: Record<string, unknown> = {};
   try {
     const { data } = await client.auth.admin.getUserById(userId);
-    email = String(data?.user?.email ?? email).trim().toLowerCase();
+    email = String(data?.user?.email ?? email)
+      .trim()
+      .toLowerCase();
     metadata = data?.user?.user_metadata ?? {};
   } catch {
     // Keep the verified email from the token and the empty metadata.
   }
   const previous = metadata[SECURITY_METADATA_KEY];
   const priorIncidents =
-    previous && typeof previous === "object" && Array.isArray((previous as { incidents?: unknown }).incidents)
+    previous &&
+    typeof previous === "object" &&
+    Array.isArray((previous as { incidents?: unknown }).incidents)
       ? ((previous as { incidents?: unknown[] }).incidents ?? []).slice(-9)
       : [];
   const record = {
@@ -167,7 +169,10 @@ export async function emailOwnerOfAttempt(
       }),
     });
     if (!response.ok) {
-      return { sent: false, reason: `The email service refused the alert (status ${response.status}).` };
+      return {
+        sent: false,
+        reason: `The email service refused the alert (status ${response.status}).`,
+      };
     }
     return { sent: true, reason: "" };
   } catch {
@@ -206,7 +211,12 @@ async function findOwnerId(client: AdminClient, email: string): Promise<string |
     const { data, error } = await client.auth.admin.listUsers({ page, perPage: 1_000 });
     if (error) return null;
     const users = data?.users ?? [];
-    const match = users.find((user) => String(user.email ?? "").trim().toLowerCase() === email);
+    const match = users.find(
+      (user) =>
+        String(user.email ?? "")
+          .trim()
+          .toLowerCase() === email,
+    );
     if (match?.id) return match.id;
     if (users.length < 1_000) break;
   }

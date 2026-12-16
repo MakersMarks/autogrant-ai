@@ -69,7 +69,9 @@ function sourceDir() {
  * feed it a small synthetic return without a download.
  */
 export function readGrants(xml) {
-  const blocks = [...xml.matchAll(/<GrantOrContributionPdDurYrGrp>([\s\S]*?)<\/GrantOrContributionPdDurYrGrp>/g)];
+  const blocks = [
+    ...xml.matchAll(/<GrantOrContributionPdDurYrGrp>([\s\S]*?)<\/GrantOrContributionPdDurYrGrp>/g),
+  ];
   const rows = [];
   for (const [, block] of blocks) {
     const amount = Number(tag(block, "Amt")) || 0;
@@ -82,7 +84,9 @@ export function readGrants(xml) {
       status,
       purpose: tag(block, "GrantOrContributionPurposeTxt"),
       looksLikeBusiness:
-        Boolean(recipient) && BUSINESS_NAME.test(recipient) && (!status || !CHARITY_STATUS.test(status)),
+        Boolean(recipient) &&
+        BUSINESS_NAME.test(recipient) &&
+        (!status || !CHARITY_STATUS.test(status)),
     });
   }
   return rows;
@@ -126,7 +130,10 @@ function scan(dir) {
     if (!amounts.length) continue;
     if (preselected) preselectedOnly += 1;
 
-    const purposes = [...new Set(businessRows.map((row) => row.purpose).filter(Boolean))].slice(0, 4);
+    const purposes = [...new Set(businessRows.map((row) => row.purpose).filter(Boolean))].slice(
+      0,
+      4,
+    );
     foundations.push({
       ein,
       name: name.replace(/&amp;/g, "&"),
@@ -160,7 +167,9 @@ function scan(dir) {
     filings,
     grants,
     paid,
-    medianGrant: median(foundations.flatMap((row) => new Array(row.grantCount).fill(row.medianGrant))),
+    medianGrant: median(
+      foundations.flatMap((row) => new Array(row.grantCount).fill(row.medianGrant)),
+    ),
     preselectedOnly,
     openToApplications: foundations.length - preselectedOnly,
     foundationsWithBusinessGrants: foundations.filter((row) => row.businessGrantCount > 0).length,
@@ -177,10 +186,14 @@ function main() {
   console.log(`990-PF filings: ${report.filings}`);
   console.log(`grants listed: ${report.grants} worth $${report.paid.toLocaleString("en-US")}`);
   console.log(`foundations that give only to preselected groups: ${report.preselectedOnly}`);
-  console.log(`foundations with at least one business-looking recipient: ${report.foundationsWithBusinessGrants}`);
+  console.log(
+    `foundations with at least one business-looking recipient: ${report.foundationsWithBusinessGrants}`,
+  );
   console.log(`candidate funders in the $500 to $50,000 band: ${report.candidates.length}`);
   for (const row of report.candidates.slice(0, 10)) {
-    console.log(`- ${row.name} (${row.state}) ${row.businessGrantCount} to businesses, median $${row.businessMedian}`);
+    console.log(
+      `- ${row.name} (${row.state}) ${row.businessGrantCount} to businesses, median $${row.businessMedian}`,
+    );
   }
   console.log("report: reports/foundation-scan.json");
 }

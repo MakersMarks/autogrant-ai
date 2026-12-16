@@ -58,9 +58,7 @@ export function GrantNeedsPanel({
           <p className={`text-sm font-bold ${EIN_TEXT[needs.ein.status]}`}>
             {einLabel(needs.ein.status)}
           </p>
-          <p className="text-xs leading-snug text-muted-foreground">
-            {einExplanation(needs.ein)}
-          </p>
+          <p className="text-xs leading-snug text-muted-foreground">{einExplanation(needs.ein)}</p>
         </div>
         {needs.ein.evidence && (
           <p className="mt-1 pl-4 text-[11px] leading-snug text-muted-foreground">
@@ -88,9 +86,7 @@ export function GrantNeedsPanel({
         </div>
       )}
 
-      <div
-        className={`grid gap-y-4 px-4 py-3 ${written.length > 0 ? "sm:grid-cols-2" : ""}`}
-      >
+      <div className={`grid gap-y-4 px-4 py-3 ${written.length > 0 ? "sm:grid-cols-2" : ""}`}>
         {written.length > 0 && (
           <div>
             <p className="text-xs font-semibold">Documents AutoGrant writes</p>
@@ -110,11 +106,7 @@ export function GrantNeedsPanel({
           </div>
         )}
 
-        <div
-          className={
-            written.length > 0 ? "sm:border-l sm:border-border sm:pl-4" : ""
-          }
-        >
+        <div className={written.length > 0 ? "sm:border-l sm:border-border sm:pl-4" : ""}>
           <p className="text-xs font-semibold">Files you upload</p>
           {uploads.length > 0 ? (
             <ul className="mt-1.5 space-y-1.5">

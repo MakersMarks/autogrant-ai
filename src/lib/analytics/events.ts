@@ -52,9 +52,7 @@ function nullableText(value: unknown, limit = MAX_TEXT): string | null {
 }
 
 /** A shallow, JSON-safe property bag. Unknown shapes are dropped, never stored. */
-export function cleanProperties(
-  value: unknown,
-): Record<string, string | number | boolean | null> {
+export function cleanProperties(value: unknown): Record<string, string | number | boolean | null> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const out: Record<string, string | number | boolean | null> = {};
   let keys = 0;
@@ -152,7 +150,10 @@ export function isAnalyticsOwner(
 }
 
 /** Where a visit came from, using only the stored source and referrer. */
-export function channelFor(utmSource: string | null | undefined, referrer: string | null | undefined): string {
+export function channelFor(
+  utmSource: string | null | undefined,
+  referrer: string | null | undefined,
+): string {
   const source = (utmSource ?? "").trim().toLowerCase();
   if (source) return source;
   const ref = (referrer ?? "").trim().toLowerCase();
@@ -284,14 +285,14 @@ export function trafficReport(
   return {
     visits: visitSessions.size,
     pageviews: pageviews.length,
-    viewsPerVisit: sessionsWithPages ? Math.round((pageviews.length / sessionsWithPages) * 100) / 100 : 0,
+    viewsPerVisit: sessionsWithPages
+      ? Math.round((pageviews.length / sessionsWithPages) * 100) / 100
+      : 0,
     bounceRate: sessionsWithPages ? Math.round((bounced / sessionsWithPages) * 1000) / 10 : null,
     byDay: [...days.entries()]
       .map(([date, bucket]) => ({ date, visits: bucket.visits.size, pageviews: bucket.pageviews }))
       .sort((a, b) => a.date.localeCompare(b.date)),
-    devices: counted(
-      firsts.map((event) => String(event.properties?.["device"] ?? "Not recorded")),
-    ),
+    devices: counted(firsts.map((event) => String(event.properties?.["device"] ?? "Not recorded"))),
     channels: counted(firsts.map((event) => channelFor(event.utmSource, event.referrer))),
     countries: counted(
       firsts.map((event) => String(event.properties?.["country"] ?? "Not recorded")),
@@ -317,7 +318,11 @@ export type FunnelStep = {
   keptFromPrevious: number | null;
 };
 
-const FUNNEL: ReadonlyArray<{ key: FunnelStepKey; label: string; reached: (event: AnalyticsEvent) => boolean }> = [
+const FUNNEL: ReadonlyArray<{
+  key: FunnelStepKey;
+  label: string;
+  reached: (event: AnalyticsEvent) => boolean;
+}> = [
   { key: "visited", label: "Visited the site", reached: () => true },
   {
     key: "explore_grants",

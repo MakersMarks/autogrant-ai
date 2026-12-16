@@ -37,7 +37,11 @@ test("a page another crawler owns is skipped before discovery writes it", () => 
       source_system: "web_discovery",
       portal_url: "https://example.org/programs/only-on-web",
     }),
-    row({ id: "homepage", source_system: "local_program_crawler", portal_url: "https://example.org/" }),
+    row({
+      id: "homepage",
+      source_system: "local_program_crawler",
+      portal_url: "https://example.org/",
+    }),
   ]);
   assert.ok(owned.has("cityofmadison.com/programs/facade"));
   assert.ok(owned.has("example.org/programs/curated"));
@@ -51,12 +55,19 @@ test("a page another crawler owns is skipped before discovery writes it", () => 
     ],
     owned,
   );
-  assert.deepEqual(kept.map((entry) => entry.id), ["new"]);
-  assert.deepEqual(skipped.map((entry) => entry.id), ["dupe"]);
+  assert.deepEqual(
+    kept.map((entry) => entry.id),
+    ["new"],
+  );
+  assert.deepEqual(
+    skipped.map((entry) => entry.id),
+    ["dupe"],
+  );
 });
 
 test("the same page keys equal whatever the crawler wrote", () => {
-  const expected = "cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program";
+  const expected =
+    "cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program";
   assert.equal(
     funderPageKey(
       "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program",
@@ -94,9 +105,21 @@ test("a homepage is not a program page and never becomes a key", () => {
 test("one crawler's several rows on one page are not duplicates", () => {
   // USAspending files every situation an agency funded as its own program row.
   const rows = [
-    row({ id: "discovered-arts-nsf", source_system: "usaspending_discovery", portal_url: "https://www.usaspending.gov/agency/national-science-foundation" }),
-    row({ id: "discovered-manufacturing-nsf", source_system: "usaspending_discovery", portal_url: "https://www.usaspending.gov/agency/national-science-foundation" }),
-    row({ id: "discovered-hispanic-owned-nsf", source_system: "usaspending_discovery", portal_url: "https://www.usaspending.gov/agency/national-science-foundation" }),
+    row({
+      id: "discovered-arts-nsf",
+      source_system: "usaspending_discovery",
+      portal_url: "https://www.usaspending.gov/agency/national-science-foundation",
+    }),
+    row({
+      id: "discovered-manufacturing-nsf",
+      source_system: "usaspending_discovery",
+      portal_url: "https://www.usaspending.gov/agency/national-science-foundation",
+    }),
+    row({
+      id: "discovered-hispanic-owned-nsf",
+      source_system: "usaspending_discovery",
+      portal_url: "https://www.usaspending.gov/agency/national-science-foundation",
+    }),
   ];
   const { resolved, unresolved } = duplicateGroups(rows);
   assert.deepEqual(resolved, []);
@@ -107,13 +130,15 @@ test("the local crawler's row wins and the discovery copy is dropped", () => {
   const web = row({
     id: "web-main-street-cityofmadison-comhttps-www-cityofmadison",
     source_system: "web_discovery",
-    portal_url: "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program",
+    portal_url:
+      "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program",
     title: "Facade Improvement Grant Program",
   });
   const local = row({
     id: "local-wi-madison-facade-improvement-facade-improvement-grant-program",
     source_system: "local_program_crawler",
-    portal_url: "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program/",
+    portal_url:
+      "https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program/",
     title: "Facade Improvement Grant Program",
   });
   const { resolved, unresolved } = duplicateGroups([web, local]);

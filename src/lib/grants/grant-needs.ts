@@ -487,8 +487,7 @@ const DOC_TEXT_RULES: ReadonlyArray<{ key: string; pattern: RegExp }> = [
   { key: "financial_projections", pattern: /\b(?:financial projections?|pro forma)\b/iu },
   {
     key: "vendor_quote",
-    pattern:
-      /\b(?:vendor|supplier|contractor|equipment)\s+(?:quotes?|estimates?|bids?)\b/iu,
+    pattern: /\b(?:vendor|supplier|contractor|equipment)\s+(?:quotes?|estimates?|bids?)\b/iu,
   },
   { key: "lease_agreement", pattern: /\b(?:lease agreement|signed lease|rental agreement)\b/iu },
   {
@@ -512,13 +511,17 @@ const DOC_TEXT_RULES: ReadonlyArray<{ key: string; pattern: RegExp }> = [
   { key: "founder_resume", pattern: /\b(?:resume|resumé|biography|biosketch)\b/iu },
   {
     key: "support_letter",
-    pattern: /\bletters? of (?:support|commitment|recommendation)\b|\bmemorandum of understanding\b/iu,
+    pattern:
+      /\bletters? of (?:support|commitment|recommendation)\b|\bmemorandum of understanding\b/iu,
   },
   {
     key: "milestone_metric",
     pattern: /\b(?:letter of intent|pilot results?|proof of sales|traction)\b/iu,
   },
-  { key: "budget", pattern: /\b(?:budget (?:narrative|justification|worksheet)|line[- ]item budget)\b/iu },
+  {
+    key: "budget",
+    pattern: /\b(?:budget (?:narrative|justification|worksheet)|line[- ]item budget)\b/iu,
+  },
   {
     key: "menu_product_list",
     pattern: /\b(?:menu|product list|price list)\b/iu,
@@ -556,9 +559,7 @@ function docKeyForText(name: string): string {
 }
 
 function vaultTagsFor(key: string, ...extra: Array<string | null | undefined>): readonly string[] {
-  return [
-    ...new Set([key, ...extra.filter((value): value is string => Boolean(value))]),
-  ];
+  return [...new Set([key, ...extra.filter((value): value is string => Boolean(value))])];
 }
 
 /** The grant's own words and notice, split into write and upload documents. */
@@ -654,10 +655,7 @@ export function documentNeeds(
 }
 
 /** Everything a founder needs for one grant, from its own checked record. */
-export function grantNeeds(
-  record: GrantNeedsRecord,
-  notice?: GrantNeedsNotice | null,
-): GrantNeeds {
+export function grantNeeds(record: GrantNeedsRecord, notice?: GrantNeedsNotice | null): GrantNeeds {
   return {
     ein: einNeed(record),
     info: infoNeeds(record),

@@ -30,8 +30,8 @@ export function VaultDeleteDialog({
           Delete this Vault file?
         </h2>
         <p id="delete-vault-description" className="mt-2 break-words text-sm text-slate-600">
-          <span className="font-semibold text-slate-900">{fileName}</span> will be removed from
-          your Vault for good. You cannot undo this.
+          <span className="font-semibold text-slate-900">{fileName}</span> will be removed from your
+          Vault for good. You cannot undo this.
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <button

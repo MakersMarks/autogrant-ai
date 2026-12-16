@@ -68,7 +68,9 @@ describe("Smart Match question bank", () => {
 
   it("asks for facts, not whether help would be useful", () => {
     for (const question of FOLLOW_UP_QUESTION_BANK) {
-      expect(question.question).not.toMatch(/\bwould\b.*\b(help|useful|valuable|fit your plans)\b/iu);
+      expect(question.question).not.toMatch(
+        /\bwould\b.*\b(help|useful|valuable|fit your plans)\b/iu,
+      );
     }
   });
 

@@ -8,12 +8,7 @@ export function countReviewWords(text: string) {
 /** Clamp pasted text to the word limit instead of rejecting the whole review. */
 export function limitReviewWords(text: string) {
   if (countReviewWords(text) <= REVIEW_NOTE_MAX_WORDS) return text;
-  return text
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, REVIEW_NOTE_MAX_WORDS)
-    .join(" ");
+  return text.trim().split(/\s+/).filter(Boolean).slice(0, REVIEW_NOTE_MAX_WORDS).join(" ");
 }
 
 export function createReviewIssueUrl(input: {

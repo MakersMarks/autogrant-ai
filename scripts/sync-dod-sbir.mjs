@@ -154,7 +154,9 @@ export function topicToSiteGrant(topic, now = new Date(), context = {}) {
     pool_tier: "federal_innovation",
     grant_tier: "Federal",
     title,
-    funder_name: component ? `U.S. Department of Defense (${component})` : "U.S. Department of Defense",
+    funder_name: component
+      ? `U.S. Department of Defense (${component})`
+      : "U.S. Department of Defense",
     funder: component ? `U.S. Department of Defense (${component})` : "U.S. Department of Defense",
     funder_type: "government",
     award_floor: 0,
@@ -245,7 +247,10 @@ export async function readOpenTopics(now = new Date()) {
           const isUpcoming = !isOpen && isPreReleaseTopic(topic, today);
           if (!isOpen && !isUpcoming) continue;
           const row = topicToSiteGrant(topic, now, { cycleName, release: release.key });
-          if (row && !isRepayableGrant({ id: row.id, title: row.title, summaryText: row.summary_text })) {
+          if (
+            row &&
+            !isRepayableGrant({ id: row.id, title: row.title, summaryText: row.summary_text })
+          ) {
             rows.push(row);
             if (isOpen) open += 1;
             else upcoming += 1;
@@ -278,7 +283,9 @@ async function main() {
     return;
   }
   if (dryRun) {
-    console.log(JSON.stringify({ ok: true, dryRun: true, ...summary, rows: rows.slice(0, 3) }, null, 2));
+    console.log(
+      JSON.stringify({ ok: true, dryRun: true, ...summary, rows: rows.slice(0, 3) }, null, 2),
+    );
     return;
   }
 

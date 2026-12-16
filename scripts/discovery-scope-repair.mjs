@@ -19,7 +19,10 @@
  * login or sign-up page is now reported in the result so a person can look at it,
  * and the row stays until someone decides.
  */
-import { deriveGeographicScope, isNoiseSearchHost } from "../supabase/functions/_shared/funder-discovery.mjs";
+import {
+  deriveGeographicScope,
+  isNoiseSearchHost,
+} from "../supabase/functions/_shared/funder-discovery.mjs";
 
 export const DISCOVERY_SYSTEMS = Object.freeze([
   "web_discovery",

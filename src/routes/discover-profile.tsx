@@ -15,8 +15,7 @@ export const Route = createFileRoute("/discover-profile")({
       { property: "og:title", content: "Grant Match Quiz | AutoGrant AI" },
       {
         property: "og:description",
-        content:
-          "Answer a few questions about your business and see grants that fit.",
+        content: "Answer a few questions about your business and see grants that fit.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${SITE_URL}/discover-profile` },

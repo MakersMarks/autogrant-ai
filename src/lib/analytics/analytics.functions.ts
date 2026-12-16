@@ -85,7 +85,7 @@ function ownerEmail(): string {
 
 /** The generated Supabase types do not know this table until Lovable creates it. */
 type LooseClient = {
-  from: (table: string) => any;
+  from: import("@supabase/supabase-js").SupabaseClient["from"];
   auth: {
     getUser: (token: string) => Promise<{ data: { user: { id?: string } | null } }>;
     admin: {
@@ -107,7 +107,9 @@ async function adminClient(): Promise<LooseClient> {
 async function accountEmail(admin: LooseClient, userId: string): Promise<string> {
   try {
     const { data } = await admin.auth.admin.getUserById(userId);
-    return String(data?.user?.email ?? "").trim().toLowerCase();
+    return String(data?.user?.email ?? "")
+      .trim()
+      .toLowerCase();
   } catch {
     return "";
   }
@@ -265,7 +267,9 @@ export const loadAnalytics = createServerFn({ method: "POST" })
   .inputValidator((input) => loadInput.parse(input ?? {}))
   .handler(async ({ data, context }) => {
     const claims = context.claims as { email?: unknown } | undefined;
-    let email = String(claims?.email ?? "").trim().toLowerCase();
+    let email = String(claims?.email ?? "")
+      .trim()
+      .toLowerCase();
     let admin: LooseClient;
     try {
       admin = await adminClient();
@@ -285,7 +289,9 @@ export const loadAnalytics = createServerFn({ method: "POST" })
     if (!email) {
       try {
         const { data: found } = await admin.auth.admin.getUserById(context.userId);
-        email = String(found?.user?.email ?? "").trim().toLowerCase();
+        email = String(found?.user?.email ?? "")
+          .trim()
+          .toLowerCase();
       } catch {
         // Fall through to the refusal below.
       }
@@ -339,9 +345,10 @@ export const loadAnalytics = createServerFn({ method: "POST" })
             ok: false,
             configured: false,
             status: 503,
-            reason: error.code === "42P01"
-              ? "The analytics table is not created yet."
-              : "Analytics could not be read just now.",
+            reason:
+              error.code === "42P01"
+                ? "The analytics table is not created yet."
+                : "Analytics could not be read just now.",
             events: [],
             founders: null,
             applications: null,
@@ -534,7 +541,12 @@ async function readApplications(
   excludedUserIds: ReadonlySet<string>,
 ): Promise<ApplicationSummary | null> {
   try {
-    const rows: Array<{ userId: string | null; status: string | null; narrativeLength: number; createdAt: string | null }> = [];
+    const rows: Array<{
+      userId: string | null;
+      status: string | null;
+      narrativeLength: number;
+      createdAt: string | null;
+    }> = [];
     for (let offset = 0; offset <= 5_000; offset += 1_000) {
       const { data: page, error } = await admin
         .from("applications")
@@ -566,15 +578,24 @@ async function readApplications(
  */
 export const acknowledgeOwnerAlerts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({}).passthrough().parse(input ?? {}))
+  .inputValidator((input) =>
+    z
+      .object({})
+      .passthrough()
+      .parse(input ?? {}),
+  )
   .handler(async ({ context }) => {
     const claims = context.claims as { email?: unknown } | undefined;
-    let email = String(claims?.email ?? "").trim().toLowerCase();
+    let email = String(claims?.email ?? "")
+      .trim()
+      .toLowerCase();
     if (!email) {
       try {
         const admin = await adminClient();
         const { data: found } = await admin.auth.admin.getUserById(context.userId);
-        email = String(found?.user?.email ?? "").trim().toLowerCase();
+        email = String(found?.user?.email ?? "")
+          .trim()
+          .toLowerCase();
       } catch {
         return { cleared: 0 };
       }
@@ -589,15 +610,24 @@ export const acknowledgeOwnerAlerts = createServerFn({ method: "POST" })
  */
 export const ownerAccess = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({}).passthrough().parse(input ?? {}))
+  .inputValidator((input) =>
+    z
+      .object({})
+      .passthrough()
+      .parse(input ?? {}),
+  )
   .handler(async ({ context }) => {
     const claims = context.claims as { email?: unknown } | undefined;
-    let email = String(claims?.email ?? "").trim().toLowerCase();
+    let email = String(claims?.email ?? "")
+      .trim()
+      .toLowerCase();
     if (!email) {
       try {
         const admin = await adminClient();
         const { data: found } = await admin.auth.admin.getUserById(context.userId);
-        email = String(found?.user?.email ?? "").trim().toLowerCase();
+        email = String(found?.user?.email ?? "")
+          .trim()
+          .toLowerCase();
       } catch {
         return { owner: false };
       }

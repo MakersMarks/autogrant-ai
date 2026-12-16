@@ -73,9 +73,7 @@ describe("confirming past a warning", () => {
     const remaining = blockingSubmissionItems(twoWarnings, {
       [checklistNoteKey(first!)]: "The portal answers this in a separate field.",
     });
-    expect(remaining.map((item) => checklistNoteKey(item))).toEqual([
-      checklistNoteKey(second!),
-    ]);
+    expect(remaining.map((item) => checklistNoteKey(item))).toEqual([checklistNoteKey(second!)]);
 
     expect(
       blockingSubmissionItems(twoWarnings, {

@@ -58,9 +58,7 @@ export async function persistApplicationPlan(
     .eq("id", applicationId)
     .eq("user_id", userId);
   if (writeError) {
-    throw new Error(
-      `Deadline and tasks could not be saved to your account: ${writeError.message}`,
-    );
+    throw new Error(`Deadline and tasks could not be saved to your account: ${writeError.message}`);
   }
 }
 

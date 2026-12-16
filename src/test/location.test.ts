@@ -188,9 +188,7 @@ describe("location parsing", () => {
 
 describe("city and county grant matching", () => {
   it("matches a municipal program only when the applicant's city is in its area", () => {
-    const davenport = localRegistry.find(
-      (grant) => grant.id === "ia-ddp-entrepreneur-grant",
-    )!;
+    const davenport = localRegistry.find((grant) => grant.id === "ia-ddp-entrepreneur-grant")!;
     expect(grantMatchesLocation(davenport, "Davenport, IA")).toBe(true);
     expect(grantMatchesLocation(davenport, "Des Moines, IA")).toBe(false);
     expect(grantMatchesLocation(davenport, "Nashville, TN")).toBe(false);
@@ -208,9 +206,7 @@ describe("city and county grant matching", () => {
   });
 
   it("does not hide a grant when the applicant has not entered a city yet", () => {
-    const davenport = localRegistry.find(
-      (grant) => grant.id === "ia-ddp-entrepreneur-grant",
-    )!;
+    const davenport = localRegistry.find((grant) => grant.id === "ia-ddp-entrepreneur-grant")!;
     expect(grantMatchesLocation(davenport, "Iowa")).toBe(true);
   });
 

@@ -90,13 +90,7 @@ describe("funder discovery situations", () => {
   });
 
   it("searches the missing programs on the whole web, not only .org", () => {
-    for (const key of [
-      "agriculture",
-      "childcare",
-      "arts",
-      "local-government",
-      "company-grants",
-    ]) {
+    for (const key of ["agriculture", "childcare", "arts", "local-government", "company-grants"]) {
       expect(situation(key).searchScope, key).toBe("any");
     }
     expect(situation("company-grants").search).toContain("chase.com");
@@ -249,7 +243,9 @@ describe("live program page discovery", () => {
   it("searches city and CDFI hostnames for storefront microgrants", () => {
     const streets = SITUATIONS.find((entry) => entry.key === "main-street");
     expect(streets).toBeTruthy();
-    expect(streets!.keywords.join(" ")).toMatch(/facade|equipment|storefront|financial institution/u);
+    expect(streets!.keywords.join(" ")).toMatch(
+      /facade|equipment|storefront|financial institution/u,
+    );
     expect(streets!.searchScope).toBe("any");
     const url = webSearchUrl(streets!);
     expect(url).not.toContain("site%3A.org");
@@ -377,11 +373,12 @@ describe("live program page discovery", () => {
 
   it("accepts a funder that applies through a submission platform", () => {
     const page = funderPage({
-      links: '<a href="https://cedarfoundation.submittable.com/submit">Apply through Submittable</a>',
+      links:
+        '<a href="https://cedarfoundation.submittable.com/submit">Apply through Submittable</a>',
     });
-    expect(
-      verifyProgramPage(page, "https://cedarfoundation.org/community-impact-grant").ok,
-    ).toBe(true);
+    expect(verifyProgramPage(page, "https://cedarfoundation.org/community-impact-grant").ok).toBe(
+      true,
+    );
   });
 
   it("rejects a closed cycle, a loan program and a stub page", () => {
@@ -402,8 +399,7 @@ describe("live program page discovery", () => {
 
   it("never reads a script body as the application route or as the summary", () => {
     const scriptOnly = funderPage({
-      links:
-        '<script>var fbq=function(){n.callMethod.apply(n,arguments)};apply("now");</script>',
+      links: '<script>var fbq=function(){n.callMethod.apply(n,arguments)};apply("now");</script>',
     });
     const rejected = verifyProgramPage(scriptOnly, "https://cedarfoundation.org/grant");
     expect(rejected.ok).toBe(false);
@@ -462,9 +458,7 @@ describe("Newburgh and Amber page checks", () => {
       "for_profit",
     ]);
     expect(programTitleFromPage(NEWBURGH_HTML)).toBe("Small Business Grant Program");
-    expect(funderNameFromPage(NEWBURGH_HTML, "cityofnewburgh-ny.gov")).toMatch(
-      /City of Newburgh/u,
-    );
+    expect(funderNameFromPage(NEWBURGH_HTML, "cityofnewburgh-ny.gov")).toMatch(/City of Newburgh/u);
   });
 
   it("reads Amber's year-end award, title and funder", () => {
@@ -577,11 +571,14 @@ describe("admission gate", () => {
         requires_strict_demographic: false,
       }),
     ).toMatch(/strict/);
-    expect(admissionProblem({ ...baseRow!, title: "Forgivable Loan Program for Founders" })).toMatch(
-      /repayable/,
-    );
     expect(
-      admissionProblem({ ...baseRow!, summary_text: "The fund provides loans to small businesses." }),
+      admissionProblem({ ...baseRow!, title: "Forgivable Loan Program for Founders" }),
+    ).toMatch(/repayable/);
+    expect(
+      admissionProblem({
+        ...baseRow!,
+        summary_text: "The fund provides loans to small businesses.",
+      }),
     ).toMatch(/repayable/);
   });
 });
@@ -604,7 +601,8 @@ describe("discovered-page geography", () => {
     const scope = deriveGeographicScope({
       url: "https://dhcd.maryland.gov/neighborhood-revitalization/community-development-funding/state-revitalization-programs/maryland-facade-improvement-program",
       host: "dhcd.maryland.gov",
-      title: "Maryland Facade Improvement Program | Maryland Department of Housing and Community Development",
+      title:
+        "Maryland Facade Improvement Program | Maryland Department of Housing and Community Development",
       funder: "Maryland Department of Housing and Community Development",
       text: "The program serves businesses in the State of Maryland.",
     });

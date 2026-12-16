@@ -43,7 +43,9 @@ export const REMOVABLE_SYSTEMS = Object.freeze(
   new Set(["web_discovery", "usaspending_discovery", "propublica_foundations"]),
 );
 
-const COLUMNS = ["id", "title", "portal_url", "source_system", "grant_tier", "close_date"].join(",");
+const COLUMNS = ["id", "title", "portal_url", "source_system", "grant_tier", "close_date"].join(
+  ",",
+);
 const PAGE_SIZE = 500;
 const MAX_ROWS = 20_000;
 
@@ -66,10 +68,7 @@ export function funderPageKey(url) {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
   const host = parsed.hostname.toLowerCase().replace(/^www\./u, "");
   if (!host) return "";
-  const path = parsed.pathname
-    .replace(INDEX_FILE, "/")
-    .replace(/\/+$/u, "")
-    .toLowerCase();
+  const path = parsed.pathname.replace(INDEX_FILE, "/").replace(/\/+$/u, "").toLowerCase();
   if (!path) return "";
   const params = [...parsed.searchParams.entries()]
     .filter(([name]) => !TRACKING_PARAM.test(name))
@@ -154,7 +153,8 @@ export function duplicateGroups(rows) {
       .slice(1)
       .filter(
         (row) =>
-          isRemovableRow(row) && String(row?.source_system ?? "") !== String(keep?.source_system ?? ""),
+          isRemovableRow(row) &&
+          String(row?.source_system ?? "") !== String(keep?.source_system ?? ""),
       );
     if (drop.length === 0) {
       unresolved.push({ key, ids: group.map((row) => row?.id) });

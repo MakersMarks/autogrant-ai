@@ -23,9 +23,9 @@ describe("the checked grant directory", () => {
   });
 
   it("holds no closed, repaid, equity or lead-generation listing", () => {
-    expect(directoryPrograms.filter((p) => p.status === "closed" || p.status === "archived")).toEqual(
-      [],
-    );
+    expect(
+      directoryPrograms.filter((p) => p.status === "closed" || p.status === "archived"),
+    ).toEqual([]);
     expect(directoryPrograms.filter((p) => p.requiresRepayment === true)).toEqual([]);
     expect(directoryPrograms.filter((p) => p.isDilutive === true)).toEqual([]);
     for (const program of directoryPrograms.filter((p) => !p.directoryOnly)) {

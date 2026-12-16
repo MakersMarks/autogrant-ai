@@ -110,7 +110,8 @@ describe("Smart Match quiz for a signed-out visitor", () => {
         fireEvent.click(screen.getByRole("button", { name: "Prefer not to say" }));
         continue;
       }
-      const fixed = /^(Back|Continue|Finish & View My Matches Now|Prefer not to say|Skip these questions|Change my state or business type)$/u;
+      const fixed =
+        /^(Back|Continue|Finish & View My Matches Now|Prefer not to say|Skip these questions|Change my state or business type)$/u;
       const option = screen
         .getAllByRole("button")
         .find((button) => !fixed.test(button.textContent?.trim() ?? ""));

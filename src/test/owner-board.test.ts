@@ -62,9 +62,7 @@ describe("quiz setup mix", () => {
     const mix = quizSetupMix(events);
 
     expect(mix.sessions).toBe(2);
-    expect(mix.businesses).toEqual([
-      { key: "Bakery or cafe", count: 2 },
-    ]);
+    expect(mix.businesses).toEqual([{ key: "Bakery or cafe", count: 2 }]);
     expect(mix.states).toEqual([
       { key: "IA", count: 1 },
       { key: "TX", count: 1 },

@@ -257,8 +257,8 @@ export function StarkInterview({
           <p className="text-xs leading-relaxed text-muted-foreground">
             Stark is your grant strategist. He asks what a reviewer will care about most. He uses
             this funder's published rubric. If the rubric has weights, he keeps asking about each
-            scored area worth 20% or more. You can answer or pick Not sure. Give the real number.
-            If you do not have it, pick Not sure. He will not make one up.
+            scored area worth 20% or more. You can answer or pick Not sure. Give the real number. If
+            you do not have it, pick Not sure. He will not make one up.
           </p>
 
           <div className="space-y-1">

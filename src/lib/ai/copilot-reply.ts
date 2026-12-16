@@ -7,9 +7,7 @@ export function salvageCopilotReply(raw: string): string | null {
   const marker = /"reply"\s*:\s*"/u.exec(raw);
   if (!marker) return null;
   const rest = raw.slice(marker.index + marker[0].length);
-  const end =
-    /"\s*\}?\s*,\s*"action"\s*:/u.exec(rest) ??
-    /"\s*\}?\s*$/u.exec(rest);
+  const end = /"\s*\}?\s*,\s*"action"\s*:/u.exec(rest) ?? /"\s*\}?\s*$/u.exec(rest);
   const body = end ? rest.slice(0, end.index) : rest;
   if (!body.trim()) return null;
   let value: string;

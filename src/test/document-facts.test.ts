@@ -45,9 +45,7 @@ describe("extractDocumentFacts", () => {
   });
 
   it("reads labelled revenue and employee counts", () => {
-    const facts = extractDocumentFacts(
-      ["Total revenue: $480,000", "Employees: 12"].join("\n"),
-    );
+    const facts = extractDocumentFacts(["Total revenue: $480,000", "Employees: 12"].join("\n"));
     const byKey = Object.fromEntries(facts.map((fact) => [fact.key, fact.value]));
     expect(byKey["annual_revenue"]).toBe("$480,000");
     expect(byKey["employee_count"]).toBe("12");

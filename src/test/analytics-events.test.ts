@@ -49,7 +49,9 @@ describe("analytics event cleaning", () => {
   });
 
   it("rejects a short session id, an unknown event type and an empty name", () => {
-    expect(sanitizeEvent({ sessionId: "abc", eventType: "pageview", eventName: "page_view" })).toBeNull();
+    expect(
+      sanitizeEvent({ sessionId: "abc", eventType: "pageview", eventName: "page_view" }),
+    ).toBeNull();
     expect(
       sanitizeEvent({ sessionId: "session-0001", eventType: "click", eventName: "page_view" }),
     ).toBeNull();
@@ -68,7 +70,9 @@ describe("analytics event cleaning", () => {
     expect(isAnalyticsOwner("Owner@Example.com ", "owner@example.com")).toBe(true);
     expect(isAnalyticsOwner("other@example.com", "owner@example.com")).toBe(false);
     expect(isAnalyticsOwner("", "owner@example.com")).toBe(false);
-    expect(isAnalyticsOwner("owner@example.com", ["other@example.com", "owner@example.com"])).toBe(true);
+    expect(isAnalyticsOwner("owner@example.com", ["other@example.com", "owner@example.com"])).toBe(
+      true,
+    );
     expect(isAnalyticsOwner("other@example.com", [])).toBe(false);
   });
 });
@@ -77,7 +81,12 @@ describe("traffic report", () => {
   it("counts visits, pageviews, bounce and first-visit channels", () => {
     const events = [
       event({ id: "1", sessionId: "session-0001", createdAt: "2026-12-09T09:00:00.000Z" }),
-      event({ id: "2", sessionId: "session-0002", createdAt: "2026-12-09T10:00:00.000Z", referrer: "https://www.google.com/" }),
+      event({
+        id: "2",
+        sessionId: "session-0002",
+        createdAt: "2026-12-09T10:00:00.000Z",
+        referrer: "https://www.google.com/",
+      }),
       event({ id: "3", sessionId: "session-0002", createdAt: "2026-12-09T10:01:00.000Z" }),
     ];
     const report = trafficReport(events, 7);
@@ -103,7 +112,11 @@ describe("traffic report", () => {
         sessionId: "session-0001",
         properties: { site: "makersmarks-autogrant-ai.example.workers.dev" },
       }),
-      event({ id: "3", sessionId: "session-0002", properties: { site: "autogrant-ai.lovable.app" } }),
+      event({
+        id: "3",
+        sessionId: "session-0002",
+        properties: { site: "autogrant-ai.lovable.app" },
+      }),
       event({ id: "4", sessionId: "session-0003", properties: {} }),
     ];
 

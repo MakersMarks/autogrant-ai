@@ -63,7 +63,11 @@ const FALLBACK_MODELS = [
 
 export function modelChain(env: (name: string) => string | undefined): string[] {
   const configured = [env("AI_DRAFT_MODEL")?.trim(), env("AI_FREE_MODEL")?.trim()];
-  return [...new Set([...configured, ...FALLBACK_MODELS].filter((model): model is string => Boolean(model)))];
+  return [
+    ...new Set(
+      [...configured, ...FALLBACK_MODELS].filter((model): model is string => Boolean(model)),
+    ),
+  ];
 }
 
 /** The provider's own words beat "answered 429" when something goes wrong. */

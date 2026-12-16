@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  lookupEquipmentPrices,
-  type PriceLookupDb,
-} from "@/lib/prices/price-lookup.server";
+import { lookupEquipmentPrices, type PriceLookupDb } from "@/lib/prices/price-lookup.server";
 
 function jsonResponse(url: string, body: unknown): Response {
   return {
@@ -72,7 +69,10 @@ describe("equipment price options", () => {
         '<a href="/ip/HP-15-6-Laptop/123456789">HP 15.6 Laptop</a><a href="/ip/Dell-Inspiron-15-Laptop/987654321">Dell Inspiron 15 Laptop</a>',
       "https://www.bestbuy.com/site/computers-pcs/laptop-computers/abcat0502000.c?id=abcat0502000":
         '<a href="/site/dell-inspiron-15-laptop/6446604.p?skuId=6446604">Dell Inspiron 15 Laptop</a>',
-      "https://www.walmart.com/ip/HP-15-6-Laptop/123456789": productHtml("HP 15.6 Laptop", "549.00"),
+      "https://www.walmart.com/ip/HP-15-6-Laptop/123456789": productHtml(
+        "HP 15.6 Laptop",
+        "549.00",
+      ),
       "https://www.walmart.com/ip/Dell-Inspiron-15-Laptop/987654321": productHtml(
         "Dell Inspiron 15 Laptop",
         "699.99",
@@ -105,7 +105,8 @@ describe("equipment price options", () => {
           });
         }
         const html = pages[url];
-        if (!html) return { ok: false, status: 404, url, headers: new Headers() } as unknown as Response;
+        if (!html)
+          return { ok: false, status: 404, url, headers: new Headers() } as unknown as Response;
         return htmlResponse(url, html);
       }),
     );

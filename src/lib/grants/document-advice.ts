@@ -8,8 +8,7 @@
  */
 const DOCUMENT_ADVICE: Record<string, string> = {
   ein: "Get the EIN confirmation letter from the IRS. The IRS issues an EIN at no cost.",
-  ein_letter:
-    "Get the EIN confirmation letter from the IRS. The IRS issues an EIN at no cost.",
+  ein_letter: "Get the EIN confirmation letter from the IRS. The IRS issues an EIN at no cost.",
   good_standing: "Ask your state business office for a certificate of good standing.",
   tax_returns: "Download the return you filed from your tax software or from the IRS.",
   w9: "Fill in the IRS W-9 form yourself. It is one page.",
@@ -67,7 +66,10 @@ const DOCUMENT_LINKS: Record<string, readonly DocumentHelpLink[]> = {
     },
   ],
   sam_registration_record: [
-    { label: "Open the SAM.gov registration page", url: "https://sam.gov/content/entity-registration" },
+    {
+      label: "Open the SAM.gov registration page",
+      url: "https://sam.gov/content/entity-registration",
+    },
   ],
 };
 

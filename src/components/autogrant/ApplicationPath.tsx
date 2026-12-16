@@ -17,7 +17,9 @@ export function ApplicationPath({
 }) {
   const current = steps.find((step) => step.status === "current");
   const namesGrant =
-    Boolean(activeGrantTitle) && current !== undefined && !["profile", "grant"].includes(current.key);
+    Boolean(activeGrantTitle) &&
+    current !== undefined &&
+    !["profile", "grant"].includes(current.key);
 
   return (
     <section
@@ -36,9 +38,7 @@ export function ApplicationPath({
             {current ? `Next: ${current.label}` : "Application complete"}
           </h2>
           {namesGrant ? (
-            <p className="mt-1 text-xs font-semibold text-teal-900">
-              Grant: {activeGrantTitle}
-            </p>
+            <p className="mt-1 text-xs font-semibold text-teal-900">Grant: {activeGrantTitle}</p>
           ) : null}
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">
             {current

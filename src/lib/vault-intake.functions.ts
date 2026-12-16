@@ -215,9 +215,7 @@ export const analyzeVaultIntake = createServerFn({ method: "POST" })
     }
 
     return {
-      analysis: analysis.relevant
-        ? { ...analysis, facts: extractDocumentFacts(text) }
-        : analysis,
+      analysis: analysis.relevant ? { ...analysis, facts: extractDocumentFacts(text) } : analysis,
     };
   });
 

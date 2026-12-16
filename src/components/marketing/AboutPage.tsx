@@ -55,13 +55,13 @@ export function AboutPage() {
           </h1>
           <div className="mt-6 max-w-2xl space-y-4 text-base leading-relaxed text-teal-50/75">
             <p>
-              Grant writing is slow, costly and easy to get wrong. A grant writer can cost
-              thousands of dollars. Doing it yourself takes hours of research, formatting and
-              paperwork. One missing file or small mistake can sink a strong application.
+              Grant writing is slow, costly and easy to get wrong. A grant writer can cost thousands
+              of dollars. Doing it yourself takes hours of research, formatting and paperwork. One
+              missing file or small mistake can sink a strong application.
             </p>
             <p>
-              We built AutoGrant AI to make that work faster and better organized. We do not
-              claim it will win you an award.
+              We built AutoGrant AI to make that work faster and better organized. We do not claim
+              it will win you an award.
             </p>
           </div>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -124,16 +124,16 @@ export function AboutPage() {
           </div>
           <div className="space-y-4 text-base leading-relaxed text-slate-600">
             <p>
-              I&apos;m Jeremiah Daniels. I started Magonee. I was the first in my family to go
-              to college. I went to the University of Iowa. I was in the Tippie program. I grew up
-              in New York. I worked my way through school, hotel work and early business ventures.
-              I kept my dream of owning a business, even when life was hard.
+              I&apos;m Jeremiah Daniels. I started Magonee. I was the first in my family to go to
+              college. I went to the University of Iowa. I was in the Tippie program. I grew up in
+              New York. I worked my way through school, hotel work and early business ventures. I
+              kept my dream of owning a business, even when life was hard.
             </p>
             <p>
               In college, I entered pitch and innovation contests to get money for my ideas. When
               you work a full-time job just to pay bills, it takes your money and your time. You
-              come home tired. You do not want to spend three or four more hours a day on one
-              grant. Then you get turned down and never learn why.
+              come home tired. You do not want to spend three or four more hours a day on one grant.
+              Then you get turned down and never learn why.
             </p>
             <p>
               That money is meant to help you start a business. Yet it is far too hard to find and

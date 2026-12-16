@@ -166,9 +166,7 @@ function matchesSmartMatchProfile(
       ...(grant.requiresStrictDemographic === undefined
         ? {}
         : { requires_strict_demographic: grant.requiresStrictDemographic }),
-      ...(grant.demographic_match === undefined
-        ? {}
-        : { requires_all_demographics: allRequired }),
+      ...(grant.demographic_match === undefined ? {} : { requires_all_demographics: allRequired }),
     },
     {
       state: profile.state,
@@ -903,7 +901,8 @@ export function useSmartYesNoQuiz() {
   // budget counts the answers already given, so a deeper question that comes
   // free when an earlier one is answered cannot extend the sitting.
   const questions = useMemo(() => {
-    const budget = (guest ? MAX_GUEST_QUESTIONS : MAX_SITTING_QUESTIONS) - Object.keys(answers).length;
+    const budget =
+      (guest ? MAX_GUEST_QUESTIONS : MAX_SITTING_QUESTIONS) - Object.keys(answers).length;
     return buildQuestionSequence(
       new Set(tags),
       new Set(documentKeys),

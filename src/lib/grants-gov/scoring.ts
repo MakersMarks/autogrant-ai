@@ -309,13 +309,7 @@ const INDUSTRY_TAG_ALIASES: Record<string, readonly string[]> = {
     "tech",
     "cybersecurity",
   ],
-  "artificial intelligence": [
-    "ai",
-    "machine learning",
-    "software",
-    "technology",
-    "data",
-  ],
+  "artificial intelligence": ["ai", "machine learning", "software", "technology", "data"],
   cybersecurity: ["security", "software", "technology", "information technology", "data"],
   "advanced manufacturing": [
     "manufacturing",
@@ -337,15 +331,7 @@ const INDUSTRY_TAG_ALIASES: Record<string, readonly string[]> = {
   ],
   biotech: ["bioscience", "biotechnology", "life sciences", "pharmaceutical"],
   "life sciences": ["bioscience", "biotech", "biotechnology", "medical device"],
-  agriculture: [
-    "farm",
-    "farming",
-    "agribusiness",
-    "agricultural",
-    "ranch",
-    "crop",
-    "livestock",
-  ],
+  agriculture: ["farm", "farming", "agribusiness", "agricultural", "ranch", "crop", "livestock"],
   farm: ["farming", "agriculture", "agribusiness", "ranch", "crop", "livestock"],
   farming: ["farm", "agriculture", "agribusiness", "ranch", "crop", "livestock"],
   agribusiness: ["agriculture", "farm", "farming", "ranch", "crop", "livestock"],
@@ -381,7 +367,14 @@ const INDUSTRY_TAG_ALIASES: Record<string, readonly string[]> = {
     "early childhood",
     "nursery school",
   ],
-  daycare: ["childcare", "child care", "child day care", "day care", "preschool", "early childhood"],
+  daycare: [
+    "childcare",
+    "child care",
+    "child day care",
+    "day care",
+    "preschool",
+    "early childhood",
+  ],
   "early childhood": ["childcare", "child care", "child day care", "daycare", "preschool"],
   facilities: ["cleaning", "janitorial", "facility", "maintenance", "property management"],
   "etsy sellers": [
@@ -936,11 +929,7 @@ export function scoreGrantOpportunity(input: {
       : opportunity.requiresAllDemographics === true
         ? grantTags.every((tag) => demographicRequirementMatches([tag], profileTags))
         : demographicRequirementMatches(grantTags, profileTags);
-  if (
-    opportunity.requiresStrictDemographic === true &&
-    grantTags.length > 0 &&
-    !demographicMatch
-  ) {
+  if (opportunity.requiresStrictDemographic === true && grantTags.length > 0 && !demographicMatch) {
     hardDisqualifiers.push(`Restricted to founders matching: ${grantTags.join(", ")}.`);
   }
   if (matchingSetAside) {

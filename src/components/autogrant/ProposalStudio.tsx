@@ -1487,8 +1487,7 @@ export function ProposalStudio({
           {requiredDocuments.map((document) => {
             const drafted = Boolean(docs[document.type]);
             const check = readiness.documents.find((item) => item.type === document.type);
-            const blocking =
-              check?.issues.filter((issue) => issue.severity === "blocking") ?? [];
+            const blocking = check?.issues.filter((issue) => issue.severity === "blocking") ?? [];
             return (
               <li
                 key={document.type}
@@ -1582,9 +1581,7 @@ export function ProposalStudio({
           >
             {einLabel(needs.ein.status)}
           </p>
-          <p className="text-xs leading-snug text-muted-foreground">
-            {einExplanation(needs.ein)}
-          </p>
+          <p className="text-xs leading-snug text-muted-foreground">{einExplanation(needs.ein)}</p>
         </div>
       </div>
     </section>
@@ -1710,9 +1707,7 @@ export function ProposalStudio({
                 ["audit", "Audit & readiness"],
                 ["submit", "Prepare to Submit"],
                 ["history", "Funder History"],
-                ...(grant.publicWinnerHistoryUrl
-                  ? [["winners", "Winner Research"] as const]
-                  : []),
+                ...(grant.publicWinnerHistoryUrl ? [["winners", "Winner Research"] as const] : []),
               ] as const
             ).map(([key, label]) => (
               <button
@@ -1728,7 +1723,8 @@ export function ProposalStudio({
           </div>
         </div>
         {/* min-h-0 lets this pane shrink inside the max-height modal, so the
-            Generate / Continue footer below it stays on screen and clickable. */}        {/* min-h-0 lets this pane shrink inside the max-height modal, so the
+            Generate / Continue footer below it stays on screen and clickable. */}{" "}
+        {/* min-h-0 lets this pane shrink inside the max-height modal, so the
             Generate / Continue footer below it stays on screen and clickable. */}
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
           {view === "overview" && <GrantSummaryPanel grant={grant} />}
@@ -1849,12 +1845,11 @@ export function ProposalStudio({
                 <p className="text-xs text-muted-foreground">
                   AutoGrant reads the whole notice. That means every page of the official page or
                   PDF, and up to 25 linked guideline documents. It reads every letter. It looks for
-                  prompts, headings, limits and criteria. It finds fonts and file types. It lists the
-                  files to attach, the IDs you need and the cost-share rules. This scan runs alone,
-                  so it does
-                  not need the AI. The best parts also go to the AI. You can upload the notice or
-                  paste any amount of text. AutoGrant keeps an item only when it finds an exact
-                  quote. Check each item in the official instructions.
+                  prompts, headings, limits and criteria. It finds fonts and file types. It lists
+                  the files to attach, the IDs you need and the cost-share rules. This scan runs
+                  alone, so it does not need the AI. The best parts also go to the AI. You can
+                  upload the notice or paste any amount of text. AutoGrant keeps an item only when
+                  it finds an exact quote. Check each item in the official instructions.
                 </p>
                 <label className="block space-y-1 text-xs">
                   <span>Upload the grant notice (PDF, DOCX, TXT or photo)</span>
@@ -1904,7 +1899,11 @@ export function ProposalStudio({
                     onClick={() => void parseSolicitation()}
                     className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-40"
                   >
-                    {parseBusy ? "Reading…" : parsedBOM ? "Read the notice again" : "Fetch and extract"}
+                    {parseBusy
+                      ? "Reading…"
+                      : parsedBOM
+                        ? "Read the notice again"
+                        : "Fetch and extract"}
                   </button>
                 </div>
                 {parseError && (
@@ -2285,8 +2284,8 @@ export function ProposalStudio({
                 ))}
                 {readiness.ready && (
                   <p className="text-xs text-muted-foreground">
-                    All required documents are drafted and fit the notice limits. Check the
-                    portal's own fields, signatures and fees.
+                    All required documents are drafted and fit the notice limits. Check the portal's
+                    own fields, signatures and fees.
                   </p>
                 )}
               </div>
@@ -2374,8 +2373,8 @@ export function ProposalStudio({
               <div>
                 <h4 className="font-bold text-sm">Public winner research</h4>
                 <p className="text-xs text-muted-foreground mt-1">
-                  These public stories show what the funder chose to publish. They do not say why
-                  a winner was picked. AutoGrant uses them for layout ideas only. They are not a
+                  These public stories show what the funder chose to publish. They do not say why a
+                  winner was picked. AutoGrant uses them for layout ideas only. They are not a
                   formula for success.
                 </p>
                 <a
@@ -2451,255 +2450,258 @@ export function ProposalStudio({
             <div className="space-y-3">
               {preflightPanel}
               {audit ? (
-              <div className="space-y-5">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="p-5 bg-background border border-border rounded-xl">
-                    <p className="text-xs font-bold uppercase text-muted-foreground">
-                      Funder rubric score
-                    </p>
-                    {typeof audit.funderRubric?.weightedScore === "number" ? (
-                      <>
-                        <p className="text-4xl font-display font-bold text-primary">
-                          {audit.funderRubric.weightedScore}
-                          <span className="text-lg text-muted-foreground">/{audit.maxScore}</span>
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Across the {audit.funderRubric.publishedWeight}% of the score the funder
-                          published. The full criterion table is below.
-                        </p>
-                      </>
-                    ) : audit.funderRubric ? (
-                      <p className="mt-2 text-sm text-muted-foreground">
-                        The notice published criteria but no weights. The full criterion table is
-                        below.
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="p-5 bg-background border border-border rounded-xl">
+                      <p className="text-xs font-bold uppercase text-muted-foreground">
+                        Funder rubric score
                       </p>
-                    ) : (
-                      <p className="mt-2 text-sm text-muted-foreground">
-                        No published rubric was verified. Confirm it in the official guidelines.
-                      </p>
-                    )}
-                  </div>
-                  <div className="p-5 bg-background border border-border rounded-xl">
-                    <p className="text-xs font-bold uppercase text-muted-foreground">
-                      AutoGrant readiness check
-                    </p>
-                    <p className="text-4xl font-display font-bold text-primary">
-                      {audit.score}
-                      <span className="text-lg text-muted-foreground">/{audit.maxScore}</span>
-                    </p>
-                    <p className="text-xs text-muted-foreground">{audit.assessment}</p>
-                  </div>
-                </div>
-                <div className="p-4 bg-background border border-border rounded-xl">
-                  <p className="text-xs text-muted-foreground">
-                    How this works: the funder&apos;s own rubric is the main score. The 5 Cs are a
-                    quick review list. The AutoGrant modules are a second check. This is a final
-                    check of rules and consistency. It does not rewrite the draft. It does not
-                    score winning themes. It does not replace a human reviewer. For NIH/SBIR, use
-                    the funder&apos;s 1–9 criteria.
-                  </p>
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold">AutoGrant readiness modules</h4>
-                  <p className="text-xs text-muted-foreground">
-                    Secondary check. These modules do not replace the funder's rubric.
-                  </p>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {audit.modules.map((module) => (
-                    <div
-                      key={module.id}
-                      className="p-4 bg-background border border-border rounded-xl space-y-2"
-                    >
-                      <div className="flex justify-between text-xs">
-                        <span className="font-semibold">
-                          {moduleLabels[module.id] ?? module.id}
-                        </span>
-                        <span className="text-muted-foreground">
-                          {module.score}/{module.weight}
-                        </span>
-                      </div>
-                      <div className="h-2 bg-muted rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-primary rounded-full"
-                          style={{
-                            width: `${module.weight ? (module.score / module.weight) * 100 : 0}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {audit.funderRubric ? (
-                  <div className="p-5 bg-background border border-border rounded-xl space-y-3">
-                    <div className="flex flex-wrap justify-between gap-2 items-baseline">
-                      <h4 className="text-sm font-bold">The funder's own rubric</h4>
-                      {audit.funderRubric.weightedScore !== null ? (
-                        <span className="text-xs text-muted-foreground">
-                          Weighted score: {audit.funderRubric.weightedScore}/100 across the{" "}
-                          {audit.funderRubric.publishedWeight}% the funder published
-                        </span>
+                      {typeof audit.funderRubric?.weightedScore === "number" ? (
+                        <>
+                          <p className="text-4xl font-display font-bold text-primary">
+                            {audit.funderRubric.weightedScore}
+                            <span className="text-lg text-muted-foreground">/{audit.maxScore}</span>
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Across the {audit.funderRubric.publishedWeight}% of the score the funder
+                            published. The full criterion table is below.
+                          </p>
+                        </>
+                      ) : audit.funderRubric ? (
+                        <p className="mt-2 text-sm text-muted-foreground">
+                          The notice published criteria but no weights. The full criterion table is
+                          below.
+                        </p>
                       ) : (
-                        <span className="text-xs text-muted-foreground">
-                          The notice published criteria but no weights
-                        </span>
+                        <p className="mt-2 text-sm text-muted-foreground">
+                          No published rubric was verified. Confirm it in the official guidelines.
+                        </p>
                       )}
                     </div>
-                    {(() => {
-                      const weak = [...audit.funderRubric.criteria]
-                        .filter((criterion) => criterion.score < 60)
-                        .sort((a, b) => a.score - b.score)
-                        .slice(0, 3);
-                      if (!weak.length) return null;
-                      return (
-                        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                          <span className="font-semibold">Weak criteria: </span>
-                          {weak
-                            .map((criterion) => `${criterion.criterion} (${criterion.score}/100)`)
-                            .join(", ")}
-                          . These lose the most points.
-                        </p>
-                      );
-                    })()}
-                    {(() => {
-                      const buried = audit.funderRubric.criteria
-                        .filter(
-                          (criterion) => criterion.sectionTitle && !criterion.opensWithEvidence,
-                        )
-                        .map((criterion) => criterion.sectionTitle as string);
-                      const titles = [...new Set(buried)];
-                      if (!titles.length) return null;
-                      return (
-                        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                          <span className="font-semibold">The answer comes late: </span>
-                          {titles.map((title) => `“${title}”`).join(", ")}. Start each one with the
-                          criterion and a number, so a reviewer finds it in the first minute.
-                        </p>
-                      );
-                    })()}
-                    <ul className="space-y-2">
-                      {audit.funderRubric.criteria.map((criterion) => (
-                        <li key={criterion.criterion} className="space-y-1">
-                          <div className="flex justify-between gap-3 text-xs">
-                            <span className="font-semibold">
-                              {criterion.criterion}
-                              {criterion.weightPercent === undefined
-                                ? ""
-                                : ` · ${criterion.weightPercent}%`}
-                            </span>
-                            <span className="text-muted-foreground">{criterion.score}/100</span>
-                          </div>
-                          <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-primary rounded-full"
-                              style={{ width: `${criterion.score}%` }}
-                            />
-                          </div>
-                          <p className="text-xs text-muted-foreground">{criterion.note}</p>
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="p-5 bg-background border border-border rounded-xl">
+                      <p className="text-xs font-bold uppercase text-muted-foreground">
+                        AutoGrant readiness check
+                      </p>
+                      <p className="text-4xl font-display font-bold text-primary">
+                        {audit.score}
+                        <span className="text-lg text-muted-foreground">/{audit.maxScore}</span>
+                      </p>
+                      <p className="text-xs text-muted-foreground">{audit.assessment}</p>
+                    </div>
+                  </div>
+                  <div className="p-4 bg-background border border-border rounded-xl">
                     <p className="text-xs text-muted-foreground">
-                      This score uses only the funder&apos;s own words. The check counts rubric
-                      terms, numbers and the section that answers each point. It can miss an answer
-                      a reviewer would accept.
+                      How this works: the funder&apos;s own rubric is the main score. The 5 Cs are a
+                      quick review list. The AutoGrant modules are a second check. This is a final
+                      check of rules and consistency. It does not rewrite the draft. It does not
+                      score winning themes. It does not replace a human reviewer. For NIH/SBIR, use
+                      the funder&apos;s 1–9 criteria.
                     </p>
                   </div>
-                ) : (
-                  <div className="p-5 bg-background border border-border rounded-xl">
-                    <h4 className="text-sm font-bold mb-1">The funder's own rubric</h4>
-                    <p className="text-xs text-muted-foreground">
-                      AutoGrant found no published criteria for this program. It cannot score any
-                      point. Check the rubric in the funder&apos;s own guidelines.
-                    </p>
-                  </div>
-                )}
-                <div className="p-5 bg-background border border-border rounded-xl space-y-3">
                   <div>
-                    <h4 className="text-sm font-bold">5 Cs rapid review</h4>
+                    <h4 className="text-sm font-bold">AutoGrant readiness modules</h4>
                     <p className="text-xs text-muted-foreground">
-                      Compliance, completeness, coherence, consistency, and correctness. This is a
-                      reviewer checklist, not a funder score.
+                      Secondary check. These modules do not replace the funder's rubric.
                     </p>
                   </div>
-                  {!audit.funderRubric && (
-                    <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                      No published rubric was found. The funder-specific check is unavailable, so
-                      this grant has no score yet. Check the rubric in the official guidelines
-                      before you submit.
-                    </p>
-                  )}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {audit.fiveCs.map((item) => (
-                      <div key={item.id} className="rounded-lg border border-border p-3 space-y-1">
-                        <div className="flex justify-between gap-2 text-xs">
-                          <span className="font-semibold">{item.label}</span>
-                          <span className={fiveCStatus[item.status]?.className ?? ""}>
-                            {fiveCStatus[item.status]?.label ?? item.status}
+                    {audit.modules.map((module) => (
+                      <div
+                        key={module.id}
+                        className="p-4 bg-background border border-border rounded-xl space-y-2"
+                      >
+                        <div className="flex justify-between text-xs">
+                          <span className="font-semibold">
+                            {moduleLabels[module.id] ?? module.id}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {module.score}/{module.weight}
                           </span>
                         </div>
-                        {item.findings.length ? (
-                          <ul className="space-y-1">
-                            {item.findings.slice(0, 4).map((finding, index) => (
-                              <li
-                                key={`${finding.code}-${index}`}
-                                className="text-[11px] text-muted-foreground"
-                              >
-                                • {finding.message}
-                              </li>
-                            ))}
-                            {item.findings.length > 4 ? (
-                              <li className="text-[11px] text-muted-foreground">
-                                • +{item.findings.length - 4} more
-                              </li>
-                            ) : null}
-                          </ul>
-                        ) : (
-                          <p className="text-[11px] text-success">No issue found by this check.</p>
-                        )}
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-primary rounded-full"
+                            style={{
+                              width: `${module.weight ? (module.score / module.weight) * 100 : 0}%`,
+                            }}
+                          />
+                        </div>
                       </div>
                     ))}
                   </div>
-                </div>
-                <div className="p-5 bg-background border border-border rounded-xl">
-                  <h4 className="text-sm font-bold mb-3">Fixes Needed Before Submitting</h4>
-                  <ul className="space-y-2">
-                    {audit.modules
-                      .flatMap((module) =>
-                        module.findings.filter((finding) => redTeamFindingIsProblem(finding.code)),
-                      )
-                      .map((finding) => (
-                        <li key={finding.code} className="text-xs text-destructive">
-                          • {finding.message}
-                        </li>
-                      ))}
-                  </ul>
-                  {!audit.modules.some((module) =>
-                    module.findings.some((finding) => redTeamFindingIsProblem(finding.code)),
-                  ) && (
-                    <p className="text-xs text-success">
-                      The audit found no critical fixes.
-                    </p>
+                  {audit.funderRubric ? (
+                    <div className="p-5 bg-background border border-border rounded-xl space-y-3">
+                      <div className="flex flex-wrap justify-between gap-2 items-baseline">
+                        <h4 className="text-sm font-bold">The funder's own rubric</h4>
+                        {audit.funderRubric.weightedScore !== null ? (
+                          <span className="text-xs text-muted-foreground">
+                            Weighted score: {audit.funderRubric.weightedScore}/100 across the{" "}
+                            {audit.funderRubric.publishedWeight}% the funder published
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            The notice published criteria but no weights
+                          </span>
+                        )}
+                      </div>
+                      {(() => {
+                        const weak = [...audit.funderRubric.criteria]
+                          .filter((criterion) => criterion.score < 60)
+                          .sort((a, b) => a.score - b.score)
+                          .slice(0, 3);
+                        if (!weak.length) return null;
+                        return (
+                          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                            <span className="font-semibold">Weak criteria: </span>
+                            {weak
+                              .map((criterion) => `${criterion.criterion} (${criterion.score}/100)`)
+                              .join(", ")}
+                            . These lose the most points.
+                          </p>
+                        );
+                      })()}
+                      {(() => {
+                        const buried = audit.funderRubric.criteria
+                          .filter(
+                            (criterion) => criterion.sectionTitle && !criterion.opensWithEvidence,
+                          )
+                          .map((criterion) => criterion.sectionTitle as string);
+                        const titles = [...new Set(buried)];
+                        if (!titles.length) return null;
+                        return (
+                          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                            <span className="font-semibold">The answer comes late: </span>
+                            {titles.map((title) => `“${title}”`).join(", ")}. Start each one with
+                            the criterion and a number, so a reviewer finds it in the first minute.
+                          </p>
+                        );
+                      })()}
+                      <ul className="space-y-2">
+                        {audit.funderRubric.criteria.map((criterion) => (
+                          <li key={criterion.criterion} className="space-y-1">
+                            <div className="flex justify-between gap-3 text-xs">
+                              <span className="font-semibold">
+                                {criterion.criterion}
+                                {criterion.weightPercent === undefined
+                                  ? ""
+                                  : ` · ${criterion.weightPercent}%`}
+                              </span>
+                              <span className="text-muted-foreground">{criterion.score}/100</span>
+                            </div>
+                            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-primary rounded-full"
+                                style={{ width: `${criterion.score}%` }}
+                              />
+                            </div>
+                            <p className="text-xs text-muted-foreground">{criterion.note}</p>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-xs text-muted-foreground">
+                        This score uses only the funder&apos;s own words. The check counts rubric
+                        terms, numbers and the section that answers each point. It can miss an
+                        answer a reviewer would accept.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-5 bg-background border border-border rounded-xl">
+                      <h4 className="text-sm font-bold mb-1">The funder's own rubric</h4>
+                      <p className="text-xs text-muted-foreground">
+                        AutoGrant found no published criteria for this program. It cannot score any
+                        point. Check the rubric in the funder&apos;s own guidelines.
+                      </p>
+                    </div>
                   )}
+                  <div className="p-5 bg-background border border-border rounded-xl space-y-3">
+                    <div>
+                      <h4 className="text-sm font-bold">5 Cs rapid review</h4>
+                      <p className="text-xs text-muted-foreground">
+                        Compliance, completeness, coherence, consistency, and correctness. This is a
+                        reviewer checklist, not a funder score.
+                      </p>
+                    </div>
+                    {!audit.funderRubric && (
+                      <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                        No published rubric was found. The funder-specific check is unavailable, so
+                        this grant has no score yet. Check the rubric in the official guidelines
+                        before you submit.
+                      </p>
+                    )}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {audit.fiveCs.map((item) => (
+                        <div
+                          key={item.id}
+                          className="rounded-lg border border-border p-3 space-y-1"
+                        >
+                          <div className="flex justify-between gap-2 text-xs">
+                            <span className="font-semibold">{item.label}</span>
+                            <span className={fiveCStatus[item.status]?.className ?? ""}>
+                              {fiveCStatus[item.status]?.label ?? item.status}
+                            </span>
+                          </div>
+                          {item.findings.length ? (
+                            <ul className="space-y-1">
+                              {item.findings.slice(0, 4).map((finding, index) => (
+                                <li
+                                  key={`${finding.code}-${index}`}
+                                  className="text-[11px] text-muted-foreground"
+                                >
+                                  • {finding.message}
+                                </li>
+                              ))}
+                              {item.findings.length > 4 ? (
+                                <li className="text-[11px] text-muted-foreground">
+                                  • +{item.findings.length - 4} more
+                                </li>
+                              ) : null}
+                            </ul>
+                          ) : (
+                            <p className="text-[11px] text-success">
+                              No issue found by this check.
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="p-5 bg-background border border-border rounded-xl">
+                    <h4 className="text-sm font-bold mb-3">Fixes Needed Before Submitting</h4>
+                    <ul className="space-y-2">
+                      {audit.modules
+                        .flatMap((module) =>
+                          module.findings.filter((finding) =>
+                            redTeamFindingIsProblem(finding.code),
+                          ),
+                        )
+                        .map((finding) => (
+                          <li key={finding.code} className="text-xs text-destructive">
+                            • {finding.message}
+                          </li>
+                        ))}
+                    </ul>
+                    {!audit.modules.some((module) =>
+                      module.findings.some((finding) => redTeamFindingIsProblem(finding.code)),
+                    ) && <p className="text-xs text-success">The audit found no critical fixes.</p>}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <EmptyState
-                icon={ClipboardCheck}
-                title="No draft to audit yet"
-                description="Draft or edit a section to run the audit. The audit checks the funder's rubric, the five Cs and your own facts."
-                action={
-                  <button
-                    type="button"
-                    onClick={() => setView("documents")}
-                    className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-                  >
-                    Open proposal documents
-                  </button>
-                }
-                className="mx-auto max-w-xl"
-              />
-            )}
+              ) : (
+                <EmptyState
+                  icon={ClipboardCheck}
+                  title="No draft to audit yet"
+                  description="Draft or edit a section to run the audit. The audit checks the funder's rubric, the five Cs and your own facts."
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setView("documents")}
+                      className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                    >
+                      Open proposal documents
+                    </button>
+                  }
+                  className="mx-auto max-w-xl"
+                />
+              )}
             </div>
           ) : view === "documents" && openDoc && busy ? (
             <div className="h-60 flex items-center justify-center gap-2 text-sm text-primary">

@@ -1021,12 +1021,12 @@ export function LiveGrantsFeed({
         </a>
         <p className="text-[11px] text-teal-200/70">
           Federal grants come from Grants.gov. Small business research grants come from SBIR.gov
-          when your profile matches. State, local, corporate and foundation programs are checked
-          by hand. Check their facts on the funder&apos;s page.
+          when your profile matches. State, local, corporate and foundation programs are checked by
+          hand. Check their facts on the funder&apos;s page.
         </p>
         <p className="text-[11px] text-teal-200/90">
-          Grants and prizes only. No loans, equity or royalty deals. Those must be repaid or give
-          up ownership.
+          Grants and prizes only. No loans, equity or royalty deals. Those must be repaid or give up
+          ownership.
         </p>
       </div>
 
@@ -1271,8 +1271,7 @@ export function LiveGrantsFeed({
       )}
       {statePortal && (
         <p className="text-xs text-teal-100/80">
-          Official {statePortal.stateName} business agency link. This is not a list of open
-          grants:{" "}
+          Official {statePortal.stateName} business agency link. This is not a list of open grants:{" "}
           <a
             className="text-blue-300 underline"
             href={statePortal.url}
@@ -1393,9 +1392,9 @@ export function LiveGrantsFeed({
                   Program directories ({fittingDirectories.length})
                 </h3>
                 <p className="text-xs text-teal-200/70">
-                  Programs and funder directories. Each one lists its needs on this site.
-                  Every program here opens in the proposal studio, even closed ones, so you can
-                  start now. Use the funder&apos;s page to check the next cycle and submit.
+                  Programs and funder directories. Each one lists its needs on this site. Every
+                  program here opens in the proposal studio, even closed ones, so you can start now.
+                  Use the funder&apos;s page to check the next cycle and submit.
                 </p>
               </div>
               <div className="max-h-72 space-y-2 overflow-y-auto">
@@ -1716,9 +1715,7 @@ export function LiveGrantsFeed({
                   directoryOnly: grant.directoryOnly,
                   geographicScope: grant.geographicScope,
                   screen:
-                    grant.poolTier === "federal"
-                      ? { federal: true, requiresUei: true }
-                      : null,
+                    grant.poolTier === "federal" ? { federal: true, requiresUei: true } : null,
                 });
             const uploadNeeds = needs?.documents.filter((item) => item.kind === "upload") ?? [];
             const recordSource = provenance.get(grant.id) ?? null;
@@ -2088,9 +2085,7 @@ export function LiveGrantsFeed({
                   </p>
                 )}
                 <div className="rounded-lg border border-blue-900 bg-blue-950/30 p-3 space-y-1">
-                  <p className="text-xs font-semibold">
-                    Read the official notice before applying
-                  </p>
+                  <p className="text-xs font-semibold">Read the official notice before applying</p>
                   <a
                     className="text-xs underline break-all"
                     href={detail?.moreInfoUrl || open.url}
@@ -2128,8 +2123,8 @@ export function LiveGrantsFeed({
                       : "…"}
                   </div>
                   <div className="col-span-2">
-                    <b>Required attachments:</b> Not listed here. Check forms and file formats in the
-                    official notice.
+                    <b>Required attachments:</b> Not listed here. Check forms and file formats in
+                    the official notice.
                   </div>
                 </div>
                 {openScore && (
@@ -2321,8 +2316,8 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
           ))}
         </div>
         <p>
-          Who can apply is checked on its own. This score needs both applicant and award counts
-          from the funder. The facts below are context only. They are not your odds of winning.
+          Who can apply is checked on its own. This score needs both applicant and award counts from
+          the funder. The facts below are context only. They are not your odds of winning.
         </p>
         {score.competitionDataStatus === "partial" && (
           <p>
@@ -2356,15 +2351,11 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
             <ul className="space-y-1">{measured.map(componentRow)}</ul>
           </div>
         ) : (
-          <p>
-            The funder reports no award or applicant counts. We cannot score competition here.
-          </p>
+          <p>The funder reports no award or applicant counts. We cannot score competition here.</p>
         )}
         {context.length > 0 && (
           <div className="space-y-1">
-            <p className="font-semibold">
-              Who can apply, deadline and program facts (not odds)
-            </p>
+            <p className="font-semibold">Who can apply, deadline and program facts (not odds)</p>
             <ul className="space-y-1">{context.map(componentRow)}</ul>
           </div>
         )}

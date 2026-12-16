@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isOpenTopic,
-  isPreReleaseTopic,
-  topicToSiteGrant,
-} from "../../scripts/sync-dod-sbir.mjs";
+import { isOpenTopic, isPreReleaseTopic, topicToSiteGrant } from "../../scripts/sync-dod-sbir.mjs";
 
 const TODAY = "2026-12-14";
 

@@ -222,9 +222,7 @@ const FOLLOW_UPS: Record<string, readonly string[]> = {
     "Do you hold or plan to pursue MBE certification?",
     "Are you seeking capital for business growth within the next year?",
   ],
-  asian_owned: [
-    "Are you pursuing a new product or market launch?",
-  ],
+  asian_owned: ["Are you pursuing a new product or market launch?"],
   pacific_islander_owned: [
     "Does your business serve Native Hawaiian or Pacific Islander communities?",
     "Are you seeking funds for equipment or expansion?",
@@ -237,23 +235,17 @@ const FOLLOW_UPS: Record<string, readonly string[]> = {
     "Does your business serve a multilingual customer base?",
     "Are you seeking funds to expand into a new market?",
   ],
-  immigrant_owned: [
-    "Is the business creating jobs in your local community?",
-  ],
+  immigrant_owned: ["Is the business creating jobs in your local community?"],
   women_owned: [
     "Do you hold or plan to pursue WBE or WOSB certification?",
     "Are you seeking working capital or equipment funding?",
   ],
-  lgbtq_owned: [
-    "Are you interested in supplier-diversity certification?",
-  ],
+  lgbtq_owned: ["Are you interested in supplier-diversity certification?"],
   veteran_owned: [
     "Are you service-disabled-veteran-owned or pursuing SDVOSB certification?",
     "Does your business provide services to military communities?",
   ],
-  disability_owned: [
-    "Do you hold or plan to pursue a disability-owned business certification?",
-  ],
+  disability_owned: ["Do you hold or plan to pursue a disability-owned business certification?"],
 };
 
 /** A question that belongs to an established business plan only. */
@@ -330,7 +322,9 @@ export const FOLLOW_UP_QUESTION_BANK: readonly YesNoQuestion[] = Object.entries(
         question: prompt,
         helper: `Helps prioritize ${(FOLLOW_UP_CATEGORY[tag] ?? "program").toLowerCase()} opportunities.`,
         parentTag: tag,
-        ...(FOLLOW_UP_DOCUMENTS[prompt] ? { satisfiedByDocument: FOLLOW_UP_DOCUMENTS[prompt] } : {}),
+        ...(FOLLOW_UP_DOCUMENTS[prompt]
+          ? { satisfiedByDocument: FOLLOW_UP_DOCUMENTS[prompt] }
+          : {}),
         ...(skipForTags ? { skipForTags } : {}),
       };
     }),

@@ -4,19 +4,29 @@ const OWNER_ID = "owner-account";
 const SECOND_OWNER_ID = "owner-account-two";
 const state = vi.hoisted(() => ({
   request: new Request("https://example.com"),
-  insert: vi.fn(), update: vi.fn(), getUser: vi.fn(), from: vi.fn(),
-  page: vi.fn(), callerFrom: vi.fn(), getUserById: vi.fn(),
+  insert: vi.fn(),
+  update: vi.fn(),
+  getUser: vi.fn(),
+  from: vi.fn(),
+  page: vi.fn(),
+  callerFrom: vi.fn(),
+  getUserById: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     let protectedCall = false;
     const builder = {
-      middleware: () => { protectedCall = true; return builder; },
-      inputValidator: () => builder,
-      handler: (handler: (arg: any) => Promise<unknown>) => async (arg: any) => {
-        if (protectedCall && !arg.context?.userId) throw new Error("Unauthorized");
-        return handler(arg);
+      middleware: () => {
+        protectedCall = true;
+        return builder;
       },
+      inputValidator: () => builder,
+      handler:
+        (handler: (arg: { context?: { userId?: string }; data: unknown }) => Promise<unknown>) =>
+        async (arg: { context?: { userId?: string }; data: unknown }) => {
+          if (protectedCall && !arg.context?.userId) throw new Error("Unauthorized");
+          return handler(arg);
+        },
     };
     return builder;
   },
@@ -34,12 +44,20 @@ import { findEquipmentPrice, getSearchBudget } from "@/lib/prices/price.function
 
 // Handler tests supply already-verified middleware context; real role grants
 // and unsigned/other-account access are checked against the running app.
-const call = (fn: unknown, data: unknown, context?: unknown): Promise<any> =>
-  (fn as (arg: unknown) => Promise<any>)({ data, context });
+type TestResponse = { events: { id: string }[]; [key: string]: unknown };
+const call = (fn: unknown, data: unknown, context?: unknown): Promise<TestResponse> =>
+  (fn as (arg: unknown) => Promise<TestResponse>)({ data, context });
 const context = (email: string) => ({
-  userId: "verified-user", claims: { email }, supabase: { from: state.callerFrom },
+  userId: "verified-user",
+  claims: { email },
+  supabase: { from: state.callerFrom },
 });
-const input = { sessionId: "session-0001", eventType: "pageview", eventName: "page_view", path: "/" };
+const input = {
+  sessionId: "session-0001",
+  eventType: "pageview",
+  eventName: "page_view",
+  path: "/",
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -47,9 +65,12 @@ beforeEach(() => {
   state.insert.mockResolvedValue({ error: null });
   state.getUser.mockResolvedValue({ data: { user: { id: "verified-user" } } });
   state.getUserById.mockResolvedValue({ data: { user: { email: "other@example.com" } } });
-  const chain: any = {
-    insert: state.insert, update: state.update,
-    select: () => chain, gte: () => chain, order: () => chain,
+  const chain = {
+    insert: state.insert,
+    update: state.update,
+    select: () => chain,
+    gte: () => chain,
+    order: () => chain,
     in: () => chain,
     limit: async () => ({
       data: [
@@ -75,21 +96,32 @@ describe("private analytics", () => {
     expect(state.from).not.toHaveBeenCalled();
   });
   it("tells the rail the owner flag only from a verified owner email", async () => {
-    expect(await call(ownerAccess, {}, context("magoneesupport@gmail.com"))).toEqual({ owner: true });
-    expect(await call(ownerAccess, {}, context("jeremiahdaniels95@gmail.com"))).toEqual({ owner: true });
+    expect(await call(ownerAccess, {}, context("magoneesupport@gmail.com"))).toEqual({
+      owner: true,
+    });
+    expect(await call(ownerAccess, {}, context("jeremiahdaniels95@gmail.com"))).toEqual({
+      owner: true,
+    });
     expect(await call(ownerAccess, {}, context("other@example.com"))).toEqual({ owner: false });
   });
   it("refuses an unsigned report request", async () => {
     await expect(call(loadAnalytics, { days: 30 })).rejects.toThrow("Unauthorized");
   });
   it("does not accept client identity or reassign historical visits", async () => {
-    state.request = new Request("https://example.com", { headers: { authorization: "Bearer test" } });
-    await call(recordAnalytics, { events: [{ ...input, userId: "someone-else" }], sessionId: input.sessionId });
+    state.request = new Request("https://example.com", {
+      headers: { authorization: "Bearer test" },
+    });
+    await call(recordAnalytics, {
+      events: [{ ...input, userId: "someone-else" }],
+      sessionId: input.sessionId,
+    });
     expect(state.insert.mock.calls[0]?.[0]?.[0]?.user_id).toBe("verified-user");
     expect(state.update).not.toHaveBeenCalled();
   });
   it("drops the owner's own events instead of storing them", async () => {
-    state.request = new Request("https://example.com", { headers: { authorization: "Bearer test" } });
+    state.request = new Request("https://example.com", {
+      headers: { authorization: "Bearer test" },
+    });
     for (const email of ["magoneesupport@gmail.com", "jeremiahdaniels95@gmail.com"]) {
       state.getUserById.mockResolvedValue({ data: { user: { email } } });
       const result = await call(recordAnalytics, { events: [input] });
@@ -99,8 +131,13 @@ describe("private analytics", () => {
   });
   it("leaves the owner's stored rows out of the report", async () => {
     const row = (id: string, userId: string) => ({
-      id, user_id: userId, session_id: `session-${id}`, event_type: "pageview",
-      event_name: "page_view", path: "/", created_at: new Date().toISOString(),
+      id,
+      user_id: userId,
+      session_id: `session-${id}`,
+      event_type: "pageview",
+      event_name: "page_view",
+      path: "/",
+      created_at: new Date().toISOString(),
     });
     state.page.mockResolvedValue({
       data: [row("a", OWNER_ID), row("a2", SECOND_OWNER_ID), row("b", "someone-else")],
@@ -112,12 +149,18 @@ describe("private analytics", () => {
   });
   it("drops a stored owner row whose account has no profile row", async () => {
     const row = {
-      id: "a3", user_id: "owner-without-profile", session_id: "session-a3",
-      event_type: "pageview", event_name: "page_view", path: "/",
+      id: "a3",
+      user_id: "owner-without-profile",
+      session_id: "session-a3",
+      event_type: "pageview",
+      event_name: "page_view",
+      path: "/",
       created_at: new Date().toISOString(),
     };
     state.page.mockResolvedValue({ data: [row], error: null });
-    state.getUserById.mockResolvedValue({ data: { user: { email: "jeremiahdaniels95@gmail.com" } } });
+    state.getUserById.mockResolvedValue({
+      data: { user: { email: "jeremiahdaniels95@gmail.com" } },
+    });
     const result = await call(loadAnalytics, { days: 30 }, context("magoneesupport@gmail.com"));
     expect(result.events).toEqual([]);
   });
@@ -126,8 +169,18 @@ describe("private analytics", () => {
     expect(state.insert.mock.calls[0]?.[0]?.[0]?.user_id).toBeNull();
   });
   it("reads beyond the first 1000 rows", async () => {
-    const row = { id: "event", session_id: input.sessionId, event_type: "pageview", event_name: "page_view", path: "/", created_at: new Date().toISOString() };
-    state.page.mockResolvedValueOnce({ data: Array.from({ length: 1000 }, () => row), error: null });
+    const row = {
+      id: "event",
+      session_id: input.sessionId,
+      event_type: "pageview",
+      event_name: "page_view",
+      path: "/",
+      created_at: new Date().toISOString(),
+    };
+    state.page.mockResolvedValueOnce({
+      data: Array.from({ length: 1000 }, () => row),
+      error: null,
+    });
     state.page.mockResolvedValueOnce({ data: [row], error: null });
     const result = await call(loadAnalytics, { days: 30 }, context("magoneesupport@gmail.com"));
     expect(result.events).toHaveLength(1001);
@@ -149,14 +202,33 @@ describe("protected price operations", () => {
     expect(state.callerFrom).not.toHaveBeenCalled();
   });
   it("keeps shared price lookup working through the server", async () => {
-    const row = { id: "price", product_key: "styling-chair", product_name: "Styling chair", industry: "salon", store_name: "Shop", product_url: "https://example.com/chair", price_cents: 10000, currency: "USD", variant: "", checked_on: "2026-12-10" };
-    state.from.mockReturnValue({ select: () => ({ limit: async () => ({ data: [row], error: null }) }) });
-    const result = await call(findEquipmentPrice, { query: "styling chair", industry: "salon" }, context("other@example.com"));
+    const row = {
+      id: "price",
+      product_key: "styling-chair",
+      product_name: "Styling chair",
+      industry: "salon",
+      store_name: "Shop",
+      product_url: "https://example.com/chair",
+      price_cents: 10000,
+      currency: "USD",
+      variant: "",
+      checked_on: "2026-12-10",
+    };
+    state.from.mockReturnValue({
+      select: () => ({ limit: async () => ({ data: [row], error: null }) }),
+    });
+    const result = await call(
+      findEquipmentPrice,
+      { query: "styling chair", industry: "salon" },
+      context("other@example.com"),
+    );
     expect(result).toMatchObject({ status: "saved", price: { priceCents: 10000 } });
     expect(state.callerFrom).not.toHaveBeenCalled();
   });
   it("requires authentication for search and usage", async () => {
-    await expect(call(findEquipmentPrice, { query: "chair", industry: "salon" })).rejects.toThrow("Unauthorized");
+    await expect(call(findEquipmentPrice, { query: "chair", industry: "salon" })).rejects.toThrow(
+      "Unauthorized",
+    );
     await expect(call(getSearchBudget, {})).rejects.toThrow("Unauthorized");
   });
 });

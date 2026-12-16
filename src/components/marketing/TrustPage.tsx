@@ -190,7 +190,9 @@ export function TrustPage() {
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-teal-700">
                   Best fit
                 </p>
-                <h4 className="mt-1 text-sm font-bold text-slate-900">SBIR / STTR research grant</h4>
+                <h4 className="mt-1 text-sm font-bold text-slate-900">
+                  SBIR / STTR research grant
+                </h4>
                 <p className="text-[11px] text-slate-500">Federal agencies through SBIR.gov</p>
                 <p className="mt-2 text-xs text-slate-600">
                   Each agency sets its own Phase I and Phase II awards. The money pays for research
@@ -204,9 +206,7 @@ export function TrustPage() {
                   Not repaid · No ownership given up
                 </p>
                 <details className="mt-2 text-[11px] text-slate-500">
-                  <summary className="cursor-pointer text-slate-700">
-                    Rules and conditions
-                  </summary>
+                  <summary className="cursor-pointer text-slate-700">Rules and conditions</summary>
                   <ul className="mt-1 list-disc space-y-0.5 pl-4">
                     <li>U.S. small business</li>
                     <li>A new technology and a research plan</li>
@@ -241,9 +241,7 @@ export function TrustPage() {
                   Not repaid · No ownership given up
                 </p>
                 <details className="mt-2 text-[11px] text-slate-500">
-                  <summary className="cursor-pointer text-slate-700">
-                    Rules and conditions
-                  </summary>
+                  <summary className="cursor-pointer text-slate-700">Rules and conditions</summary>
                   <ul className="mt-1 list-disc space-y-0.5 pl-4">
                     <li>A for-profit business registered in the U.S., for most programs</li>
                     <li>Rules set by each program for location, stage, revenue and owner type</li>
@@ -296,9 +294,7 @@ export function TrustPage() {
                     the window closes.
                   </li>
                   <li>Register in SAM.gov to get a UEI. Most federal agencies ask for one.</li>
-                  <li>
-                    Apply for the matched grants and prizes for daily costs and growth.
-                  </li>
+                  <li>Apply for the matched grants and prizes for daily costs and growth.</li>
                   <li>
                     Do not sell part of your business or take a loan if you want to keep full
                     ownership.
@@ -313,15 +309,13 @@ export function TrustPage() {
                     reports and matching money. You must also meet the rules for who can apply.
                   </li>
                   <li>
-                    Cost share is your own cash, not a loan. Make sure you have it before you
-                    apply.
+                    Cost share is your own cash, not a loan. Make sure you have it before you apply.
                   </li>
                   <li>
                     Application fees are cash out, not repayment. Check the fee before you apply.
                   </li>
                   <li>
-                    A grant to a for-profit may be taxable. Ask a tax adviser how it applies to
-                    you.
+                    A grant to a for-profit may be taxable. Ask a tax adviser how it applies to you.
                   </li>
                   <li>
                     Listed amounts are the top award a program offers, not a promise. No grant is

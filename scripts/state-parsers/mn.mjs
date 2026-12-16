@@ -256,7 +256,9 @@ async function fetchPage(url, fetchImpl) {
         throw new Error(`bot challenge instead of the page for ${url}`);
       return text;
     }
-    throw new Error(`relay answered ${relay.status} and the page answered ${direct.status} for ${url}`);
+    throw new Error(
+      `relay answered ${relay.status} and the page answered ${direct.status} for ${url}`,
+    );
   }
   throw new Error(`relay answered ${relay.status} for ${url}`);
 }

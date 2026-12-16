@@ -28,8 +28,14 @@ await build({
         // directory index here rather than relying on esbuild's resolver.
         pluginBuild.onResolve({ filter: /^@\// }, (args) => {
           const base = path.join(root, "src", args.path.slice(2));
-          for (const candidate of [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")]) {
-            if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return { path: candidate };
+          for (const candidate of [
+            base,
+            `${base}.ts`,
+            `${base}.tsx`,
+            path.join(base, "index.ts"),
+          ]) {
+            if (fs.existsSync(candidate) && fs.statSync(candidate).isFile())
+              return { path: candidate };
           }
           return { errors: [{ text: `Cannot resolve ${args.path}` }] };
         });

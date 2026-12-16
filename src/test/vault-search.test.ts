@@ -48,11 +48,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 
 vi.mock("@/lib/ai/ai.server", () => ({
   generateCopilotWithTools: vi.fn(
-    async (
-      _system: string,
-      _messages: unknown,
-      tools: Record<string, SearchTool>,
-    ) => {
+    async (_system: string, _messages: unknown, tools: Record<string, SearchTool>) => {
       state.tools = tools;
       return JSON.stringify({ reply: "I checked your Vault.", action: { type: "none" } });
     },

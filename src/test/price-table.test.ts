@@ -53,7 +53,11 @@ describe("product key", () => {
         product_url: "https://www.othershop.com/product/deluxe-styling-chair",
       }),
       row({ product_url: "https://www.minervabeauty.com/product/lunet-salon-styling-chair" }),
-      row({ product_key: "hair-clipper", product_name: "Clipper", product_url: "https://shop.example/clipper" }),
+      row({
+        product_key: "hair-clipper",
+        product_name: "Clipper",
+        product_url: "https://shop.example/clipper",
+      }),
     ];
     const matches = matchingSavedPrices(rows, "styling chair", 3);
     expect(matches).toHaveLength(2);
@@ -97,7 +101,9 @@ describe("price freshness", () => {
   });
 
   it("accepts only a single product page, never a list of products", () => {
-    expect(isProductPageUrl("https://www.minervabeauty.com/product/lunet-salon-styling-chair")).toBe(true);
+    expect(
+      isProductPageUrl("https://www.minervabeauty.com/product/lunet-salon-styling-chair"),
+    ).toBe(true);
     expect(isProductPageUrl("https://shop.example.com/products/barber-chair")).toBe(true);
     expect(
       isProductPageUrl(
@@ -106,7 +112,9 @@ describe("price freshness", () => {
     ).toBe(false);
     expect(isProductPageUrl("https://shop.example.com/collections/all")).toBe(false);
     expect(isProductPageUrl("https://www.walmart.com/ip/HP-15-Laptop/123456789")).toBe(true);
-    expect(isProductPageUrl("https://www.bestbuy.com/site/laptop/6446604.p?skuId=6446604")).toBe(true);
+    expect(isProductPageUrl("https://www.bestbuy.com/site/laptop/6446604.p?skuId=6446604")).toBe(
+      true,
+    );
     expect(isProductPageUrl("https://shop.example.com/?s=chair")).toBe(false);
     expect(isProductPageUrl("not a url")).toBe(false);
   });

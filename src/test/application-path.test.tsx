@@ -58,11 +58,11 @@ describe("ApplicationPath", () => {
       hasOutcome: false,
     });
 
-    render(
-      <ApplicationPath steps={steps} onOpen={() => {}} activeGrantTitle="Community Grant" />,
-    );
+    render(<ApplicationPath steps={steps} onOpen={() => {}} activeGrantTitle="Community Grant" />);
 
-    expect(screen.getByRole("heading", { name: "Next: Build the application" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Next: Build the application" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Grant: Community Grant")).toBeInTheDocument();
   });
 
@@ -76,9 +76,7 @@ describe("ApplicationPath", () => {
       hasOutcome: false,
     });
 
-    render(
-      <ApplicationPath steps={steps} onOpen={() => {}} activeGrantTitle="Community Grant" />,
-    );
+    render(<ApplicationPath steps={steps} onOpen={() => {}} activeGrantTitle="Community Grant" />);
 
     expect(screen.queryByText("Grant: Community Grant")).not.toBeInTheDocument();
   });

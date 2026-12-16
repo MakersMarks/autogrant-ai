@@ -216,9 +216,7 @@ export function DocumentViewer({
         categoryTag: update.categoryTag ?? null,
       });
     } catch (cause) {
-      setMetaError(
-        cause instanceof Error ? cause.message : "The file labels could not be saved.",
-      );
+      setMetaError(cause instanceof Error ? cause.message : "The file labels could not be saved.");
     } finally {
       setSavingMeta(false);
     }
@@ -321,7 +319,7 @@ export function DocumentViewer({
                     </label>
                   )}
                   {metaCategoryLocked && (
-                    <p className="text-muted-foreground">                    The type sets the group.</p>
+                    <p className="text-muted-foreground"> The type sets the group.</p>
                   )}
                   {metaError && (
                     <p role="alert" className="text-destructive">

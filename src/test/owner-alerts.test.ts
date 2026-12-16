@@ -48,7 +48,9 @@ beforeEach(() => {
 function inboxOfCall(index: number) {
   const call = state.update.mock.calls[index];
   const metadata = call?.[1]?.user_metadata as Record<string, unknown> | undefined;
-  return metadata?.[OWNER_INBOX_METADATA_KEY] as { alerts: Array<Record<string, unknown>> } | undefined;
+  return metadata?.[OWNER_INBOX_METADATA_KEY] as
+    | { alerts: Array<Record<string, unknown>> }
+    | undefined;
 }
 
 describe("owner in-app alerts", () => {

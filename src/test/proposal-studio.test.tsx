@@ -291,9 +291,7 @@ describe("Proposal studio document selection", () => {
     expect(screen.getByText("Files you upload")).toBeInTheDocument();
     expect(screen.getByText("EIN not stated")).toBeInTheDocument();
     expect(screen.getByText(/in Stark's questions before drafting/)).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Answer Stark's questions" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Answer Stark's questions" })).toBeInTheDocument();
     expect(screen.queryByText(/Grant rules, EIN and preparation/)).toBeNull();
     expect(screen.queryByText("More steps and tools")).toBeNull();
 
@@ -305,7 +303,9 @@ describe("Proposal studio document selection", () => {
     const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
     expect(within(dialog).getByText(/Hey, I am Stark/)).toBeInTheDocument();
     expect(
-      within(dialog).getByText("What is your legal status? When did you register? Do you have an EIN?"),
+      within(dialog).getByText(
+        "What is your legal status? When did you register? Do you have an EIN?",
+      ),
     ).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText("Message Stark"), {
       target: { value: "Iowa LLC, registered May 2026, EIN yes" },
@@ -921,9 +921,13 @@ describe("Proposal studio document selection", () => {
         name: "https://www.irs.gov/businesses/small-businesses-self-employed/apply-for-an-employer-identification-number-ein-online",
       }),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText(/Do you have a state business registration or a business license/)).toBeInTheDocument();
     expect(
-      within(dialog).getAllByText(/To apply for this grant, you need these files from you: W-9 form/).length,
+      within(dialog).getByText(/Do you have a state business registration or a business license/),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getAllByText(
+        /To apply for this grant, you need these files from you: W-9 form/,
+      ).length,
     ).toBeGreaterThan(0);
     expect(within(dialog).queryByText(/What is your legal status/)).toBeNull();
     expect(serverFns.copilotChat).not.toHaveBeenCalled();

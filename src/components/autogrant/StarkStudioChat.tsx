@@ -3,11 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { StarkMarkdown } from "@/components/autogrant/StarkMarkdown";
-import {
-  copilotChat,
-  executeCopilotAction,
-  type CopilotAction,
-} from "@/lib/ai/ai.functions";
+import { copilotChat, executeCopilotAction, type CopilotAction } from "@/lib/ai/ai.functions";
 import { withTimeout } from "@/lib/async-timeout";
 import type { Grant } from "@/lib/grants";
 import { documentHelp } from "@/lib/grants/document-advice";
@@ -48,16 +44,17 @@ const MAX_STORED_MESSAGES = 60;
 
 /** Short, simple wording for each interview question, one at a time. */
 const SIMPLE_QUESTION: Record<string, string> = {
-  "need-evidence": "What numbers show your area needs this? Add the place and year if you know them.",
+  "need-evidence":
+    "What numbers show your area needs this? Add the place and year if you know them.",
   "people-delivery": "How many people will you serve? Who will run the work each day?",
   "budget-capacity": "What is your yearly budget or revenue? What share would this grant cover?",
   "plan-risk": "What is the biggest risk? What will you do if it happens?",
   "confirmed-partners": "Which partners agreed in writing? What will each one do?",
-  "legal-route": "How will you apply? Are you using your own group, a fiscal sponsor, or a partner?",
+  "legal-route":
+    "How will you apply? Are you using your own group, a fiscal sponsor, or a partner?",
   "founder-proof": "What have you done that shows you can do this? Add dates and results.",
   "test-evidence": "What have you tested or sold so far? Add dates and numbers.",
-  "first-year-plan":
-    "What are your first-year costs and income? What are your main guesses?",
+  "first-year-plan": "What are your first-year costs and income? What are your main guesses?",
   "legal-status": "What is your legal status? When did you register? Do you have an EIN?",
   "trading-history": "When did you start selling? What has changed since then?",
   "customer-evidence": "What sales or customers can you show? Add the period and numbers.",
@@ -71,8 +68,7 @@ const SIMPLE_QUESTION: Record<string, string> = {
 
 const HELP_PATTERN =
   /\b(?:i\s*)?(?:do(?:n't| not)\s+know|don'?t know|not sure|unsure|no idea|idk|no clue|dunno|can'?t find)\b/iu;
-const NO_FILE_PATTERN =
-  /^(?:no|nope|not yet|i don'?t have|i do not have|none|no i don'?t)\b/iu;
+const NO_FILE_PATTERN = /^(?:no|nope|not yet|i don'?t have|i do not have|none|no i don'?t)\b/iu;
 const LACK_PATTERN =
   /\b(?:do(?:n't| not)\s+have|haven'?t\s+got|have\s+no|without\s+(?:a|an|the)|not\s+yet)\b/iu;
 const LINK_PATTERN =
@@ -94,12 +90,18 @@ function fileHelpReply(
   } else {
     lines.push("I do not know the best place to get this file from the listing.");
   }
-  const neededFiles = [...new Set(uploads.filter((item) => item.mandatory).map((item) => item.name))];
+  const neededFiles = [
+    ...new Set(uploads.filter((item) => item.mandatory).map((item) => item.name)),
+  ];
   if (neededFiles.length > 0) {
-    lines.push(`To apply for this grant, you need these files from you: ${neededFiles.join(", ")}.`);
+    lines.push(
+      `To apply for this grant, you need these files from you: ${neededFiles.join(", ")}.`,
+    );
   }
   if (writes.length > 0) {
-    lines.push(`AutoGrant writes these documents for you: ${writes.map((item) => item.name).join(", ")}.`);
+    lines.push(
+      `AutoGrant writes these documents for you: ${writes.map((item) => item.name).join(", ")}.`,
+    );
   }
   lines.push(
     "I can help you get this file. If you have a place to get it, tell me where and I can check that page.",
@@ -122,12 +124,18 @@ function missingEinReply(
     "Do you have a state business registration or a business license? Tell me what papers you do have, and I will check what this grant needs.",
   ];
   for (const link of help?.links ?? []) lines.push(`${link.label}: ${link.url}`);
-  const neededFiles = [...new Set(uploads.filter((item) => item.mandatory).map((item) => item.name))];
+  const neededFiles = [
+    ...new Set(uploads.filter((item) => item.mandatory).map((item) => item.name)),
+  ];
   if (neededFiles.length > 0) {
-    lines.push(`To apply for this grant, you need these files from you: ${neededFiles.join(", ")}.`);
+    lines.push(
+      `To apply for this grant, you need these files from you: ${neededFiles.join(", ")}.`,
+    );
   }
   if (writes.length > 0) {
-    lines.push(`AutoGrant writes these documents for you: ${writes.map((item) => item.name).join(", ")}.`);
+    lines.push(
+      `AutoGrant writes these documents for you: ${writes.map((item) => item.name).join(", ")}.`,
+    );
   }
   lines.push(
     "I can help you get an EIN. If you have a place to get it, tell me where and I can check that page.",
@@ -258,7 +266,9 @@ export function StarkStudioChat({
   const askCopilot = useServerFn(copilotChat);
   const runAction = useServerFn(executeCopilotAction);
   const storageKey = chatStorageKey(grant.id);
-  const [messages, setMessages] = useState<ChatMessage[]>(() => loadStoredChat(storageKey).messages);
+  const [messages, setMessages] = useState<ChatMessage[]>(
+    () => loadStoredChat(storageKey).messages,
+  );
   const [handled, setHandled] = useState<string[]>(() => loadStoredChat(storageKey).handled);
   const [parked, setParked] = useState<string[]>(() => loadStoredChat(storageKey).parked);
   const [hiddenPromptId, setHiddenPromptId] = useState<string | null>(null);
@@ -270,10 +280,7 @@ export function StarkStudioChat({
     () => uploads.filter((item) => item.mandatory && !item.inVault),
     [uploads],
   );
-  const gate = useMemo(
-    () => starkEligibilityGate({ track, factsText }),
-    [track, factsText],
-  );
+  const gate = useMemo(() => starkEligibilityGate({ track, factsText }), [track, factsText]);
   const plan = useMemo(
     () => starkInterviewPlan({ track, factsText, ...(criteria ? { criteria } : {}) }),
     [track, factsText, criteria],
@@ -327,9 +334,7 @@ export function StarkStudioChat({
   // browser history that marked a file done without an upload is cleared here.
   useEffect(() => {
     const inVaultIds = new Set(
-      uploads
-        .filter((item) => item.mandatory && item.inVault)
-        .map((item) => `file:${item.name}`),
+      uploads.filter((item) => item.mandatory && item.inVault).map((item) => `file:${item.name}`),
     );
     setHandled((current) => {
       const kept = current.filter((id) => !id.startsWith("file:") || inVaultIds.has(id));
@@ -353,9 +358,7 @@ export function StarkStudioChat({
         `Hey, I am Stark. I am your grant helper. You picked ${grant.title}. I can help you apply.`,
       ];
       if (missingUploads.length > 0) {
-        lines.push(
-          "I checked your Vault. This grant asks for some files that are not there yet.",
-        );
+        lines.push("I checked your Vault. This grant asks for some files that are not there yet.");
       } else if (tasksTotal > 0) {
         lines.push(
           "I checked your Vault. I need a few facts from you before I write. They help us give you the best chance.",
@@ -509,10 +512,7 @@ export function StarkStudioChat({
     }
     if (saysLack && /\b(?:ein|employer identification number)\b/iu.test(clean)) {
       setHiddenPromptId(task.id);
-      setMessages([
-        ...base,
-        { role: "assistant", content: missingEinReply(uploads, writes) },
-      ]);
+      setMessages([...base, { role: "assistant", content: missingEinReply(uploads, writes) }]);
       return;
     }
     if (dontKnow || saysLack) {
@@ -709,7 +709,9 @@ export function StarkStudioChat({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => send(activeTask.kind === "file" ? "I do not have it" : "I do not know")}
+                onClick={() =>
+                  send(activeTask.kind === "file" ? "I do not have it" : "I do not know")
+                }
                 className="mt-2 rounded-full border border-primary/40 bg-primary/5 px-3 py-1 text-[11px] font-semibold text-primary disabled:opacity-40"
               >
                 {activeTask.kind === "file" ? "I don't have it" : "I don't know"}
