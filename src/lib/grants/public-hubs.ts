@@ -383,8 +383,18 @@ function rowText(row: PreviewProgram): string {
 }
 
 /** The base rule every hub row passes: award size and the trade rule. */
+// All hubs use the same public data. Build the preview once for a given
+// day, then filter into fresh arrays before sorting. No user data is cached.
+let cachedDirectory: { day: string; rows: PreviewProgram[] } | undefined;
+function hubDirectory(day: string): readonly PreviewProgram[] {
+  if (cachedDirectory?.day !== day) {
+    cachedDirectory = { day, rows: directoryPreviewPrograms(day) };
+  }
+  return cachedDirectory.rows;
+}
+
 function hubBaseRows(hub: PublicHub, today: string): PreviewProgram[] {
-  return directoryPreviewPrograms(today).filter((row) => {
+  return hubDirectory(today).filter((row) => {
     if (hub.maxAward !== undefined) {
       if (!isMicrograntAmount(row.amount_max)) return false;
       if ((row.amount_max ?? 0) > hub.maxAward) return false;
@@ -559,7 +569,7 @@ function stateFits(region: PreviewRegion, code: string): boolean {
  * names, which helps no founder and no search engine.
  */
 export function stateHubs(today = new Date().toISOString().slice(0, 10)): StateHub[] {
-  const rows = directoryPreviewPrograms(today);
+  const rows = hubDirectory(today);
   const scoped = new Map<string, number>();
   let national = 0;
   for (const row of rows) {
@@ -585,7 +595,7 @@ export function stateHubGroups(
   code: string,
   today = new Date().toISOString().slice(0, 10),
 ): HubGroup[] {
-  const rows = directoryPreviewPrograms(today);
+  const rows = hubDirectory(today);
   const stateRows = rows.filter((row) => stateFits(regionFor(row), code)).sort(byClosing);
   const nationalRows = rows
     .filter((row) => regionFor(row).scope === "nationwide")

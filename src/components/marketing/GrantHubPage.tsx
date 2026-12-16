@@ -50,7 +50,9 @@ function GrantRow({ row, today }: { row: PreviewProgram; today: string }) {
         <div className="shrink-0 sm:w-52 sm:text-right">
           <p className="text-sm font-semibold text-teal-800">{moneyText(row)}</p>
           <p className="mt-1 text-xs text-slate-600">
-            {closeLabel(row.close_date, today, row.is_rolling === true)}
+            {row.openDate && row.openDate.slice(0, 10) > today
+              ? `Opens ${row.openDate.slice(0, 10)}`
+              : closeLabel(row.close_date, today, row.is_rolling === true)}
           </p>
           <p className="mt-1 text-[11px] text-slate-400">{checkedLabel(row.checked_on)}</p>
         </div>
