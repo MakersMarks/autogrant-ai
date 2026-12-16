@@ -108,10 +108,13 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
     ...(row.application_time_minutes !== null
       ? { applicationTimeMinutes: row.application_time_minutes }
       : {}),
-    deadline: row.deadline ?? "Rolling",
+    deadline:
+      row.deadline ??
+      row.close_date?.slice(0, 10) ??
+      (row.is_rolling ? "Rolling" : "Check with funder"),
     ...(row.open_date ? { openDate: row.open_date } : {}),
     ...(row.close_date ? { closeDate: row.close_date } : {}),
-    isRolling: row.is_rolling ?? true,
+    isRolling: row.is_rolling === true,
     costSharingRequired: row.cost_sharing_required ?? false,
     ...(row.cost_sharing_percentage !== null
       ? { costSharingPercentage: row.cost_sharing_percentage }
@@ -137,7 +140,7 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
     },
     applicationMethod: (row.application_method ??
       "online_portal") as UnifiedGrant["applicationMethod"],
-    directApplyUrl: portalUrl,
+    directApplyUrl: row.direct_apply_url || row.official_application_url || portalUrl,
     officialApplicationUrl: row.official_application_url ?? portalUrl,
     ...(portalUrl ? { portalUrl } : {}),
     ...(row.source_solicitation_url ? { sourceSolicitationUrl: row.source_solicitation_url } : {}),

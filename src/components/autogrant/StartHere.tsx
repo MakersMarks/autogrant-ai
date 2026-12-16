@@ -59,8 +59,8 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
             4.
           </span>
           <span>
-            <strong className="text-slate-100">Build the budget.</strong> Add your costs first.
-            Then the summary can state the amount you ask for.
+            <strong className="text-slate-100">Build the budget.</strong> Add your costs first. Then
+            the summary can state the amount you ask for.
           </span>
         </li>
         <li className="flex gap-2">
@@ -93,8 +93,8 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
       </div>
 
       <p className="text-[11px] text-slate-500">
-        You press Submit. AutoGrant never sends it for you. It does not sign anything or connect
-        to your bank. You review every draft before you send it.
+        You press Submit. The app never submits an application on its own. It does not sign anything
+        or connect to your bank. You review every draft before you send it.
       </p>
     </section>
   );

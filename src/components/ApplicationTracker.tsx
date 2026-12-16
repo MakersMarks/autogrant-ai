@@ -93,6 +93,7 @@ type GrantDetails = {
 };
 
 interface ApplicationTrackerProps {
+  openingPrograms?: typeof directoryPrograms;
   proposals: ProposalDraft[];
   /** Reads the saved rubric and notice text for one grant, when available. */
   readGrantDetails?: ((grantId: string) => Promise<GrantDetails>) | undefined;
@@ -113,6 +114,7 @@ interface ApplicationTrackerProps {
 }
 
 export const ApplicationTracker = ({
+  openingPrograms = directoryPrograms,
   proposals,
   onStatusChange,
   onDeleteProposal,
@@ -269,9 +271,7 @@ export const ApplicationTracker = ({
         setSubmissionSaved(false);
       }
     } catch (error) {
-      setStatusError(
-        error instanceof Error ? error.message : "We could not save the status.",
-      );
+      setStatusError(error instanceof Error ? error.message : "We could not save the status.");
     } finally {
       setSavingStatus(false);
     }
@@ -364,9 +364,7 @@ export const ApplicationTracker = ({
       setDraftSections(null);
       trackLovableEvent("application_draft_edited");
     } catch (error) {
-      setStatusError(
-        error instanceof Error ? error.message : "We could not save your edit.",
-      );
+      setStatusError(error instanceof Error ? error.message : "We could not save your edit.");
     } finally {
       setSavingDraft(false);
     }
@@ -385,9 +383,7 @@ export const ApplicationTracker = ({
       setGrantDetails({ proposalId: proposal.id, ...details });
       rememberCriteria(proposal.id, details);
     } catch (error) {
-      setStatusError(
-        error instanceof Error ? error.message : "We could not load the saved grant.",
-      );
+      setStatusError(error instanceof Error ? error.message : "We could not load the saved grant.");
     } finally {
       setDetailsBusyId(null);
     }
@@ -409,7 +405,9 @@ export const ApplicationTracker = ({
         setSelectedProposal(null);
       }
     } catch (error) {
-      setStatusError(error instanceof Error ? error.message : "We could not delete the application.");
+      setStatusError(
+        error instanceof Error ? error.message : "We could not delete the application.",
+      );
     } finally {
       setDeletingId(null);
     }
@@ -465,7 +463,7 @@ export const ApplicationTracker = ({
         <DeadlineCalendar
           proposals={proposals}
           savedScope={savedScope}
-          programs={directoryPrograms}
+          programs={openingPrograms}
           state={state}
         />
       </div>
@@ -667,8 +665,8 @@ export const ApplicationTracker = ({
               <span className="text-[10px] text-teal-200/60">Your account</span>
             </div>
             <p className="text-[11px] text-teal-200/70">
-              Record the result, one note on what you learned, and the date to apply again. It
-              stays with this application for the next cycle.
+              Record the result, one note on what you learned, and the date to apply again. It stays
+              with this application for the next cycle.
             </p>
             <label className="flex flex-wrap items-center gap-2 text-xs">
               Result
@@ -918,9 +916,7 @@ export const ApplicationTracker = ({
           )}
           {selectedProposal.status === "draft" && (
             <section className="space-y-1 rounded border border-teal-800 bg-[#0b3d3a] p-3">
-              <h4 className="text-xs font-semibold">
-                Before you mark it ready to submit
-              </h4>
+              <h4 className="text-xs font-semibold">Before you mark it ready to submit</h4>
               {checklist.length === 0 ? (
                 <p className="text-xs text-teal-200">
                   {criteriaKnown

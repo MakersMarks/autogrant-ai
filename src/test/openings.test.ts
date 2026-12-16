@@ -68,10 +68,10 @@ describe("programOpenings", () => {
   });
 
   it("shows last year's day again when the funder opens on that day each year", () => {
-    const items = programOpenings(
-      [program({ openDate: "2026-01-05", openRecursAnnually: true })],
-      { now: NOW, state: "MN" },
-    );
+    const items = programOpenings([program({ openDate: "2026-01-05", openRecursAnnually: true })], {
+      now: NOW,
+      state: "MN",
+    });
 
     expect(items).toHaveLength(1);
     expect(items[0]!.date).toBe("2027-01-05");
@@ -89,10 +89,11 @@ describe("programOpenings", () => {
   });
 
   it("keeps an expected day out of the calendar when it is not asked for", () => {
-    const items = programOpenings(
-      [program({ openDate: "2026-01-05", openRecursAnnually: true })],
-      { now: NOW, state: "MN", includeExpected: false },
-    );
+    const items = programOpenings([program({ openDate: "2026-01-05", openRecursAnnually: true })], {
+      now: NOW,
+      state: "MN",
+      includeExpected: false,
+    });
 
     expect(items).toHaveLength(0);
   });
@@ -140,4 +141,12 @@ describe("programOpenings", () => {
 
     expect(items).toHaveLength(0);
   });
+});
+
+it("labels one-time federal estimates and respects the opt-out and 60-day boundary", () => {
+  const forecast = program({ forecastOpening: true, openDate: "2027-02-11" });
+  const options = { now: NOW, state: forecast.geographicScope?.allowedStates?.[0] ?? "" };
+  expect(programOpenings([forecast], options)[0]?.expected).toBe(true);
+  expect(programOpenings([forecast], { ...options, includeExpected: false })).toHaveLength(0);
+  expect(programOpenings([{ ...forecast, openDate: "2027-02-12" }], options)).toHaveLength(0);
 });

@@ -34,7 +34,16 @@ const CLOSED_WORDS = [
   "funding exhausted",
   "fully subscribed",
 ];
-const STOP_WORDS = new Set(["grant", "program", "programme", "fund", "funding", "the", "and", "for"]);
+const STOP_WORDS = new Set([
+  "grant",
+  "program",
+  "programme",
+  "fund",
+  "funding",
+  "the",
+  "and",
+  "for",
+]);
 
 const words = (value) =>
   String(value ?? "")
@@ -52,13 +61,19 @@ const visibleText = (html) =>
     .replace(/\s+/g, " ")
     .toLowerCase();
 
-export function judgeRow(row, html) {
+export function judgeRow(row, html, status = 200) {
+  // A branded error page can contain the funder's entire name.
+  // Rate limits and access refusals call for review, not automatic removal.
+  if (status === 404 || status === 410) return { verdict: "moved" };
+  if (status < 200 || status >= 300) return { verdict: "unreachable" };
   const text = visibleText(html);
   const wanted = [...new Set(words(row.title))];
   const found = wanted.filter((word) => text.includes(word));
   const titleRatio = wanted.length ? found.length / wanted.length : 1;
   const closed = CLOSED_WORDS.filter((phrase) => text.includes(phrase));
-  const amount = row.awardCeiling ? String(row.awardCeiling).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
+  const amount = row.awardCeiling
+    ? String(row.awardCeiling).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+    : "";
   const amountShown = amount ? text.includes(amount) : false;
   return {
     titleRatio: Number(titleRatio.toFixed(2)),
@@ -83,7 +98,8 @@ export async function fetchSource(url) {
       signal: controller.signal,
       redirect: "follow",
       headers: {
-        "user-agent": "AutoGrant-SourceCheck/1.0 (+https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/trust)",
+        "user-agent":
+          "AutoGrant-SourceCheck/1.0 (+https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/trust)",
         accept: "text/html,application/xhtml+xml",
       },
     });
@@ -107,7 +123,7 @@ async function main() {
     const started = Date.now();
     try {
       const page = await fetchSource(row.sourceUrl);
-      const judged = judgeRow(row, page.body);
+      const judged = judgeRow(row, page.body, page.status);
       results.push({
         id: row.id,
         title: row.title,

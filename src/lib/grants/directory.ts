@@ -36,6 +36,7 @@ export type DirectoryProgram = UnifiedGrant & {
   directApplyUrl?: string;
   /** True when the funder's own page says it opens on this day each year. */
   openRecursAnnually?: boolean;
+  forecastOpening?: boolean;
 };
 
 type DirectoryFile = {
@@ -71,19 +72,22 @@ export function directoryPreviewPrograms(
       checked_on: program?.checkedOn ?? null,
       eligibility_line: program?.eligibilityLine ?? null,
       audience_note: program?.audienceNote ?? null,
-      region: regionFromScope(program?.geographicScope?.level, program?.geographicScope?.allowedStates),
+      region: regionFromScope(
+        program?.geographicScope?.level,
+        program?.geographicScope?.allowedStates,
+      ),
       eligible_entity_types: program?.eligibleEntityTypes ?? [],
       set_asides: program?.demographicSetAsides ?? [],
       demographic_match: program?.demographicMatch ?? row.demographic_match ?? "any",
       match_required: program?.costSharingRequired ?? null,
       // Name only the files this record actually asks the founder to upload.
       documents: needs
-        ? needs.documents.filter((document) => document.kind === "upload").map((document) => document.name)
+        ? needs.documents
+            .filter((document) => document.kind === "upload")
+            .map((document) => document.name)
         : [],
       ...(needs ? { ein_status: needs.ein.status } : {}),
-      ...(needs && needs.info.length
-        ? { info_needs: needs.info.map((item) => item.label) }
-        : {}),
+      ...(needs && needs.info.length ? { info_needs: needs.info.map((item) => item.label) } : {}),
       apply_url: program?.directApplyUrl ?? null,
     };
   });

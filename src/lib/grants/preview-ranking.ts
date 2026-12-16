@@ -192,7 +192,7 @@ export function curatedPreviewRows(
     if (grant.status === "closed" || grant.status === "archived") return [];
     const amount = grant.awardCeiling ?? 0;
     const close = grant.closeDate ? grant.closeDate.slice(0, 10) : null;
-    if (!grant.isRolling && close && close < today) return [];
+    if (close && close < today) return [];
     // A city or county program is fenced to its state too: labelling the
     // Downtown Davenport grant "National" showed it to every visitor.
     const states =
@@ -214,7 +214,7 @@ export function curatedPreviewRows(
         // Its stored date is the next program year, so the row keeps the date
         // in its text and does not present it as an open deadline.
         close_date: grant.directoryOnly === true ? null : close,
-        is_rolling: grant.isRolling ?? false,
+        is_rolling: grant.directoryOnly === true ? false : (grant.isRolling ?? false),
         states,
         summary_text: grant.summaryText ?? "",
         deadline_text: grant.deadline ?? null,

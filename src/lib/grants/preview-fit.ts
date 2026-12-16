@@ -73,7 +73,8 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
     key: "construction",
     label: "Construction or trades",
     words: ["construction", "contractor", "trades", "plumbing", "electrical", "hvac"],
-    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bchild ?care\b|\bdaycare\b|\bexport\b/iu,
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bchild ?care\b|\bdaycare\b|\bexport\b/iu,
   },
   {
     key: "cleaning",
@@ -362,11 +363,7 @@ export function restrictionLine(row: PreviewProgram): string | null {
   if (!labels.length) return null;
   if (labels.length === 1) return `${labels[0]}.`;
   const tags = new Set((row.set_asides ?? []).map((tag) => tag.toLowerCase()));
-  if (
-    row.demographic_match === "all" &&
-    tags.has("african_diaspora") &&
-    tags.has("women_owned")
-  ) {
+  if (row.demographic_match === "all" && tags.has("african_diaspora") && tags.has("women_owned")) {
     return "Black women only.";
   }
   const joiner = row.demographic_match === "all" ? " and " : " or ";
@@ -788,6 +785,9 @@ function ageFits(row: PreviewProgram, monthsInBusiness: number | null | undefine
 
 /** Why a program is a match, hard to win, or not for this visitor at all. */
 export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSection {
+  const day = filters.today ?? localToday();
+  if (row.close_date && row.close_date.slice(0, 10) < day) return "no";
+  if (row.openDate && row.openDate.slice(0, 10) > day) return "no";
   if (!applicantAllowsForProfit(row)) return "no";
   if (!tradeFits(row, filters.business)) return "no";
   // A card with no amount and no close date is not money an owner can plan on.
@@ -811,9 +811,6 @@ export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSec
   if (!regionFits(row, filters.state)) return "no";
   if (!placeFits(row, filters.location)) return "no";
   if (!ageFits(row, filters.monthsInBusiness)) return "no";
-  // A window that opens later is not money a founder can apply for today. It
-  // returns by itself once the date passes.
-  if (row.openDate && row.openDate.slice(0, 10) > (filters.today ?? localToday())) return "no";
   if (!ownerFits(row, filters.owner)) return "hard";
   const form = fundingFormFor(row);
   if (filters.fundingForm === "reimbursement" && form !== "reimbursement") return "no";

@@ -108,6 +108,7 @@ import { DeadlineStrip } from "@/components/autogrant/DeadlineStrip";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
 import { grantFromPool, grantFromSaved } from "@/lib/grants/draft-grant";
 import { directoryPrograms } from "@/lib/grants/directory";
+import { useOpeningPrograms } from "@/hooks/useOpeningPrograms";
 import { programOpenings } from "@/lib/grants/openings";
 import { needToKnow, type NeedNotice } from "@/lib/grants/notices";
 import { NotificationBell } from "@/components/autogrant/NotificationBell";
@@ -541,9 +542,15 @@ function IndexComponent() {
     () => parseLocation(intake?.location).stateCode,
     [intake?.location],
   );
+  const openingPrograms = useOpeningPrograms(
+    Boolean(userSession),
+    intake?.industry ?? "",
+    intake?.location ?? "",
+    deadlineState ?? "",
+  );
   const openingItems = useMemo(
-    () => programOpenings(directoryPrograms, { state: deadlineState }),
-    [deadlineState],
+    () => programOpenings(openingPrograms, { state: deadlineState }),
+    [deadlineState, openingPrograms],
   );
   const deadlineOverview = useDeadlineOverview(proposals, userSession?.user?.id, openingItems);
   const notices = useMemo(
@@ -600,7 +607,7 @@ function IndexComponent() {
         categoryCode: intake?.sector_code ?? "BC",
         eligibilityReason:
           "Confirm who can apply and the current funding round on the funder's official page.",
-        deadline: isOpening ? `Opens ${notice.date ?? "soon"}` : (notice.date ?? "Check current cycle"),
+        deadline: isOpening ? notice.detail : (notice.date ?? "Check current cycle"),
         ...(!isOpening && notice.date ? { closeDate: notice.date } : {}),
         ...(notice.url ? { officialUrl: notice.url } : {}),
       },
@@ -770,14 +777,7 @@ function IndexComponent() {
         .toLowerCase();
       return words.every((word) => text.includes(word));
     });
-  }, [
-    vaultDocs,
-    vaultSearch,
-    vaultCategoryFilter,
-    vaultTypeFilter,
-    vaultOriginFilter,
-    proposals,
-  ]);
+  }, [vaultDocs, vaultSearch, vaultCategoryFilter, vaultTypeFilter, vaultOriginFilter, proposals]);
   const vaultReuse = vaultReuseSummary(
     vaultDocs.map((doc) => ({ slot_key: doc.slotKey ?? "" })),
     coreVaultSlots,
@@ -1183,9 +1183,7 @@ function IndexComponent() {
     const requestedSlot = requestedSlotKey
       ? vaultSlotOptions.find((slot) => slot.key === requestedSlotKey)
       : undefined;
-    const derivedCategory = requestedSlotKey
-      ? vaultCategoryForSlotKey(requestedSlotKey)
-      : null;
+    const derivedCategory = requestedSlotKey ? vaultCategoryForSlotKey(requestedSlotKey) : null;
     const categoryTag =
       options.categoryTag ?? derivedCategory ?? (vaultSource ? uploadCategory : undefined);
 
@@ -1312,9 +1310,7 @@ function IndexComponent() {
       return;
     }
     if (!settingsCity.trim() || !settingsStateCode.trim()) {
-      setStatusMessage(
-        "Add your city and state. Grant matching and drafts use your location.",
-      );
+      setStatusMessage("Add your city and state. Grant matching and drafts use your location.");
       return;
     }
     if (settingsPostalCode.trim() && !/^\d{5}(?:-\d{4})?$/u.test(settingsPostalCode.trim())) {
@@ -1547,9 +1543,7 @@ function IndexComponent() {
     }
     if (!intakeComplete) {
       trackEvent("draft_blocked", { properties: { reason_code: "profile_incomplete" } });
-      setStatusMessage(
-        "Fill in these key profile fields before you open the proposal studio.",
-      );
+      setStatusMessage("Fill in these key profile fields before you open the proposal studio.");
       return;
     }
     // Every published rule is checked before the studio opens: the trade the
@@ -2298,8 +2292,8 @@ function IndexComponent() {
               </div>
               <p className="text-[11px] text-slate-500">
                 AI drafting sends your saved profile and any Vault files you attach to our AI
-                provider. Never upload government ID numbers, bank numbers, or passwords. Also
-                keep out private lab test (assay) data you cannot share.
+                provider. Never upload government ID numbers, bank numbers, or passwords. Also keep
+                out private lab test (assay) data you cannot share.
               </p>
             </div>
             <LiveGrantsFeed
@@ -2533,9 +2527,7 @@ function IndexComponent() {
                 <select
                   value={uploadDerivedCategory ?? uploadCategory}
                   disabled={!!uploadDerivedCategory}
-                  onChange={(event) =>
-                    setUploadCategory(event.target.value as VaultCategoryTag)
-                  }
+                  onChange={(event) => setUploadCategory(event.target.value as VaultCategoryTag)}
                   className="mt-1 block w-full bg-[#062e2f] border border-teal-800 rounded px-2 py-2 text-xs text-white disabled:opacity-60"
                 >
                   {VAULT_USER_CATEGORIES.map((category) => (
@@ -2669,9 +2661,7 @@ function IndexComponent() {
                     {latestProposal ? (
                       <Button onClick={() => setCockpitView("Tracker")}>Open my application</Button>
                     ) : !intakeComplete ? (
-                      <Button onClick={() => setCockpitView("Profile")}>
-                        Open my profile
-                      </Button>
+                      <Button onClick={() => setCockpitView("Profile")}>Open my profile</Button>
                     ) : topMatch ? (
                       <Button
                         onClick={() =>
@@ -2708,6 +2698,7 @@ function IndexComponent() {
               </p>
             </div>
             <ApplicationTracker
+              openingPrograms={openingPrograms}
               proposals={proposals}
               savedScope={userSession?.user.id}
               state={settingsStateCode}
@@ -2842,8 +2833,8 @@ function IndexComponent() {
                   Your business location
                 </legend>
                 <p className="text-xs text-teal-200/70">
-                  Your city and state set your state, county, and city grant options. They also
-                  fill local need in your drafts and your cover page. Street, county, and ZIP are
+                  Your city and state set your state, county, and city grant options. They also fill
+                  local need in your drafts and your cover page. Street, county, and ZIP are
                   optional. County and ZIP improve local grant matching.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">

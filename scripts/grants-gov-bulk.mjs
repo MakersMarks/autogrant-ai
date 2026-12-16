@@ -89,10 +89,19 @@ function money(value) {
 
 function isoDate(value) {
   const text = (value ?? "").trim();
-  const match = text.match(/^(\d{4}-\d{2}-\d{2})/u);
-  if (match) return match[1];
-  const parsed = Date.parse(text);
-  return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : "";
+  // Extract dates are MMDDYYYY. Keep legacy ISO and delimited US dates.
+  const us = /^(\d{2})([/-]?)(\d{2})\2(\d{4})$/u.exec(text);
+  const iso =
+    /^(\d{4})(-?)(\d{2})\2(\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)?$/u.exec(
+      text,
+    );
+  const date =
+    us && Number(us[1]) <= 12
+      ? [us[4], us[1], us[3]].join("-")
+      : iso && [iso[1], iso[3], iso[4]].join("-");
+  if (!date || Number(date.slice(0, 4)) < 1900) return "";
+  const ms = Date.parse(date + "T00:00:00Z");
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date ? date : "";
 }
 
 /** One <Opportunity…> block into a plain record. */
@@ -100,16 +109,28 @@ export function parseRecord(block) {
   const id = tag(block, "OpportunityID");
   const title = tag(block, "OpportunityTitle");
   if (!id || !title) return null;
+  const posted = tag(block, "PostDate") || tag(block, "PostingDate");
+  const archived = tag(block, "ArchiveDate");
   return {
+    estimatedOpen: isoDate(tag(block, "EstimatedSynopsisPostDate")),
+    estimatedClose: isoDate(tag(block, "EstimatedSynopsisCloseDate")),
+    closingNote: tag(block, "CloseDateExplanation"),
+    hasCloseField: Boolean(
+      tag(block, "CloseDate") || tag(block, "ClosingDate") || tag(block, "ResponseDate"),
+    ),
+    forecast: block.includes("<OpportunityForecastDetail_1_0>"),
+    invalidDate: Boolean((posted && !isoDate(posted)) || (archived && !isoDate(archived))),
     id,
     title,
     number: tag(block, "OpportunityNumber"),
     agency: tag(block, "AgencyName") || tag(block, "AgencyCode"),
     agencyCode: tag(block, "AgencyCode"),
     summary: tag(block, "Description") || tag(block, "Synopsis"),
-    postingDate: isoDate(tag(block, "PostingDate")),
-    closingDate: isoDate(tag(block, "ClosingDate")) || isoDate(tag(block, "ResponseDate")),
-    archiveDate: isoDate(tag(block, "ArchiveDate")),
+    postingDate: isoDate(posted),
+    closingDate: isoDate(
+      tag(block, "CloseDate") || tag(block, "ClosingDate") || tag(block, "ResponseDate"),
+    ),
+    archiveDate: isoDate(archived),
     awardFloor: money(tag(block, "AwardFloor")),
     awardCeiling: money(tag(block, "AwardCeiling")),
     instrument: tag(block, "FundingInstrumentType"),
@@ -124,16 +145,14 @@ export function parseBulkXml(xml) {
   for (const match of xml.matchAll(
     /<(OpportunitySynopsisDetail_1_0|OpportunityForecastDetail_1_0)>([\s\S]*?)<\/\1>/gu,
   )) {
-    const record = parseRecord(match[2] ?? "");
+    const record = parseRecord(match[0]);
     if (record) records.push(record);
   }
   return records;
 }
 
-export function isSmallBusinessOpportunity(record, today = new Date().toISOString().slice(0, 10)) {
+function fitsCatalogue(record) {
   if (!ALLOWED_INSTRUMENTS.has((record.instrument || "G").toUpperCase())) return false;
-  if (record.closingDate && record.closingDate < today) return false;
-  if (record.archiveDate && record.archiveDate < today) return false;
   const codes = record.eligibleCodes;
   const text = `${record.title} ${record.summary}`;
   const namedBusiness = codes.some((code) => ELIGIBLE_CODES.has(code));
@@ -152,7 +171,44 @@ export function isSmallBusinessOpportunity(record, today = new Date().toISOStrin
   return true;
 }
 
+// Preserve leads for a later check without treating an estimated date as a live call.
+// A blank deadline alone never proves rolling intake. A superseded award can
+// retain ongoing language, so require a reviewed notice and a current source cue.
+function rollingConfirmed(record) {
+  return (
+    !record.hasCloseField &&
+    !record.closingDate &&
+    ((record.id === "362062" && /proposals accepted anytime/i.test(record.closingNote)) ||
+      (record.id === "346815" && /accepted on an ongoing basis/i.test(record.closingNote)))
+  );
+}
+
+export function windowFor(record, today) {
+  if (!fitsCatalogue(record)) return "excluded";
+  if (record.invalidDate) return "review";
+  if (record.archiveDate && record.archiveDate < today) return "closed";
+  if (record.forecast) {
+    if (record.estimatedClose && record.estimatedClose < today) return "closed";
+    return record.estimatedOpen &&
+      record.estimatedOpen >= today &&
+      (!record.estimatedClose || record.estimatedOpen <= record.estimatedClose)
+      ? "forecast"
+      : "review";
+  }
+  if (record.closingDate && record.closingDate < today) return "closed";
+  if (record.postingDate > today) return "review";
+  if (record.closingDate) return "open";
+  return rollingConfirmed(record) ? "rolling" : "review";
+}
+
+export function isSmallBusinessOpportunity(record, today = new Date().toISOString().slice(0, 10)) {
+  return ["open", "rolling"].includes(windowFor(record, today));
+}
+
 export function toSiteGrant(record, now = new Date().toISOString()) {
+  const phase = windowFor(record, now.slice(0, 10));
+  const forecast = phase === "forecast";
+  const rolling = phase === "rolling";
   const entityTypes = [
     ...new Set(record.eligibleCodes.flatMap((code) => ELIGIBLE_CODES.get(code) ?? [])),
   ];
@@ -169,10 +225,15 @@ export function toSiteGrant(record, now = new Date().toISOString()) {
     min_months_in_business: null,
     eligible_states: [],
     application_time_minutes: 240,
-    deadline: record.closingDate || "Check Grants.gov",
-    open_date: record.postingDate || null,
-    close_date: record.closingDate || null,
-    is_rolling: !record.closingDate,
+    status: forecast ? "upcoming" : rolling || phase === "open" ? "open" : "unknown",
+    deadline: forecast
+      ? "Estimated opening " + record.estimatedOpen
+      : rolling
+        ? "Rolling – confirm availability with funder"
+        : record.closingDate || "Check Grants.gov",
+    open_date: (forecast ? record.estimatedOpen : record.postingDate) || null,
+    close_date: (forecast ? record.estimatedClose : record.closingDate) || null,
+    is_rolling: rolling,
     cost_sharing_required: false,
     cost_sharing_percentage: null,
     eligible_entity_types: entityTypes.length ? entityTypes : ["for_profit"],
@@ -185,7 +246,7 @@ export function toSiteGrant(record, now = new Date().toISOString()) {
     portal_url: "https://www.grants.gov",
     source_solicitation_url: detail,
     is_free_to_apply: true,
-    directory_only: false,
+    directory_only: !rolling && phase !== "open",
     summary_text: record.summary.slice(0, 4000),
     prerequisites: [],
     source_system: "grants.gov-bulk",
@@ -275,12 +336,16 @@ export async function run({ env = process.env, now = new Date() } = {}) {
     let parsed = 0;
     // The extract carries an opportunity twice when it has both a synopsis and a
     // forecast block. PostgREST refuses an upsert batch that touches the same id
-    // twice, so keep one row per opportunity (the later block wins).
+    // twice, so keep one row per opportunity (a synopsis always takes precedence).
     const byId = new Map();
+    const posted = new Set();
     await streamRecords(path.join(directory, xmlName), (record) => {
       parsed += 1;
-      if (isSmallBusinessOpportunity(record, today))
-        byId.set(record.id, toSiteGrant(record, now.toISOString()));
+      if (record.forecast && posted.has(record.id)) return;
+      if (!record.forecast) posted.add(record.id);
+      const phase = windowFor(record, today);
+      if (phase === "excluded" || phase === "closed") byId.delete(record.id);
+      else byId.set(record.id, toSiteGrant(record, now.toISOString()));
     });
     const rows = [...byId.values()];
     console.log(
@@ -293,7 +358,7 @@ export async function run({ env = process.env, now = new Date() } = {}) {
       throw new Error(
         "Parsed zero opportunities from the extract; the upstream format may have changed.",
       );
-    if (rows.length === 0)
+    if (!rows.some((row) => row.status === "open" && row.close_date))
       throw new Error("Kept zero opportunities; refusing to write an empty federal directory.");
 
     if (env["DRY_RUN"] === "1") {

@@ -78,7 +78,10 @@ describe("weekly source check", () => {
 
   it("flags a page that says the grant is closed", () => {
     const row = { title: "JobsOhio Small Business Grant", awardCeiling: 50000 };
-    const verdict = judgeRow(row, "JobsOhio Small Business Grant. Applications are closed for 2026.");
+    const verdict = judgeRow(
+      row,
+      "JobsOhio Small Business Grant. Applications are closed for 2026.",
+    );
     expect(verdict.verdict).toBe("says-closed");
     expect(verdict.closedWords).toContain("applications are closed");
   });
@@ -87,4 +90,11 @@ describe("weekly source check", () => {
     const row = { title: "PROMISE Act Grant", awardCeiling: 50000 };
     expect(judgeRow(row, "Page not found").verdict).toBe("moved");
   });
+});
+
+it("does not pass a branded error page or assume an access refusal means closed", () => {
+  const row = { title: "JobsOhio Small Business Grant", awardCeiling: 50000 };
+  expect(judgeRow(row, row.title, 404).verdict).toBe("moved");
+  expect(judgeRow(row, row.title, 403).verdict).toBe("unreachable");
+  expect(judgeRow(row, row.title, 503).verdict).toBe("unreachable");
 });

@@ -152,3 +152,26 @@ describe("site_grants ingestion", () => {
     expect(mapped.map((grant) => grant.id)).toEqual(["custom-grant"]);
   });
 });
+
+it("never infers rolling intake from missing timing data", () => {
+  const [grant] = mapSiteGrantsForFeed([
+    row({ is_rolling: null, deadline: null, close_date: null }),
+  ]);
+  expect(grant?.isRolling).toBe(false);
+  expect(grant?.deadline).toBe("Check with funder");
+});
+
+it("links a forecast to its exact funder notice instead of the generic portal", () => {
+  const url = "https://www.grants.gov/search-results-detail/123";
+  const [grant] = mapSiteGrantsForFeed([
+    row({
+      direct_apply_url: url,
+      official_application_url: url,
+      portal_url: "https://www.grants.gov",
+      directory_only: true,
+      is_rolling: false,
+    }),
+  ]);
+  expect(grant?.directApplyUrl).toBe(url);
+  expect(grant?.directoryOnly).toBe(true);
+});
