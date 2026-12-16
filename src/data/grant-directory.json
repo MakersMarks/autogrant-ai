@@ -264,7 +264,7 @@
     {
       "id": "dream-forward-fund",
       "openDate": "2026-11-16",
-      "closeDate": "2026-12-15",
+      "closeDate": "2026-12-16",
       "grantTier": "Foundation",
       "directoryOnly": false,
       "poolTier": "corporate_diversity",
@@ -301,7 +301,7 @@
       ],
       "countryScope": "US",
       "sourceUrl": "https://www.dreamchasergroup.com/dcfund",
-      "checkedOn": "2026-12-14",
+      "checkedOn": "2026-12-16",
       "eligibilityLine": "Black women 25 and older in the U.S.; the business must be 36 months old.",
       "audienceNote": "Black women founders only.",
       "demographicMatch": "all"
