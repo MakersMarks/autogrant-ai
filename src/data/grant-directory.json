@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14",
+  "updatedAt": "2026-12-16",
   "note": "One checked directory. Every row has a source link and the date it was read. Grants and prizes only.",
   "programs": [
     {
@@ -403,7 +403,7 @@
       "funderType": "government",
       "awardFloor": 500,
       "awardCeiling": 12000,
-      "deadline": "Annual window (Oct 1–7)",
+      "deadline": "October 1–7, 2026. Confirm the next annual window with Tennessee.",
       "isRolling": false,
       "costSharingRequired": true,
       "eligibleEntityTypes": [
@@ -429,7 +429,8 @@
       "checkedOn": "2026-12-16",
       "eligibilityLine": "Tennessee farm producers only; a shop or salon cannot apply.",
       "audienceNote": "Farm producers only.",
-      "requiresStrictDemographic": false
+      "requiresStrictDemographic": false,
+      "closeDate": "2026-10-07"
     },
     {
       "id": "tn-launchtn-innovation",
@@ -507,7 +508,7 @@
       "grantTier": "State",
       "directoryOnly": true,
       "poolTier": "state_territory",
-      "title": "Empire State Development Grants",
+      "title": "New York State Consolidated Funding Application",
       "funderName": "Empire State Development",
       "funderType": "government",
       "awardFloor": 0,
@@ -1373,16 +1374,16 @@
     {
       "id": "chicago-sbif",
       "grantTier": "Local",
-      "directoryOnly": false,
+      "directoryOnly": true,
       "poolTier": "state_territory",
       "title": "Chicago Small Business Improvement Fund (SBIF)",
       "funderName": "City of Chicago Department of Planning and Development",
       "funderType": "government",
       "awardFloor": 0,
       "awardCeiling": 150000,
-      "deadline": "Each TIF district has its own application month — check the rollout schedule",
-      "isRolling": true,
-      "status": "open",
+      "deadline": "Check your address and TIF district on the SomerCor rollout schedule before applying.",
+      "isRolling": false,
+      "status": "unknown",
       "costSharingRequired": true,
       "eligibleEntityTypes": [
         "for_profit"
@@ -1398,7 +1399,7 @@
         ]
       },
       "applicationMethod": "online_portal",
-      "directApplyUrl": "https://www.chicago.gov/city/en/sites/small-business-improvement-fund/home.html",
+      "directApplyUrl": "https://somercor.com/sbif/",
       "isFreeToApply": true,
       "summaryText": "Reimbursement grants of 30–90% of permanent build-out and repair costs, up to $150,000 for commercial and $250,000 for industrial property, for businesses and owners in a TIF district where SBIF is open. Commercial applicants average up to $9 million in annual sales; industrial applicants may have up to 200 full-time employees.",
       "prerequisites": [
@@ -1414,8 +1415,8 @@
         "vendor_quote",
         "lease_agreement"
       ],
-      "sourceUrl": "https://www.chicago.gov/city/en/sites/small-business-improvement-fund/home.html",
-      "checkedOn": "2026-12-09",
+      "sourceUrl": "https://somercor.com/sbif/",
+      "checkedOn": "2026-12-16",
       "eligibilityLine": "For-profit businesses in Chicago."
     },
     {
@@ -1476,7 +1477,7 @@
       "funderType": "government",
       "awardFloor": 0,
       "awardCeiling": 10000,
-      "deadline": "Applications are open through December 2027 or until funds run out — apply before starting the security work",
+      "deadline": "Through December 2027 while funds last. Confirm availability before starting work.",
       "isRolling": true,
       "status": "open",
       "costSharingRequired": false,
@@ -1503,8 +1504,9 @@
         "Security expense documented after approval"
       ],
       "sourceUrl": "https://www.seattle.gov/economic-development/grants-and-funding/back-to-business/storefront-security-fund",
-      "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses in Seattle."
+      "checkedOn": "2026-12-16",
+      "eligibilityLine": "For-profit businesses in Seattle.",
+      "closeDate": "2027-12-31"
     },
     {
       "id": "denver-bio-fund",
@@ -1790,7 +1792,7 @@
       ],
       "countryScope": "US",
       "sourceUrl": "https://www.pinkpewter.com/pages/pathway-to-independence-grant",
-      "checkedOn": "2026-12-09",
+      "checkedOn": "2026-12-16",
       "eligibilityLine": "For-profit businesses nationwide."
     },
     {
@@ -2767,7 +2769,7 @@
       "directoryOnly": false,
       "grantTier": "Foundation",
       "poolTier": "foundation",
-      "title": "The Awesome Foundation Monthly Microgrant",
+      "title": "The Awesome Foundation Grant",
       "funderName": "The Awesome Foundation",
       "funderType": "private_foundation",
       "awardFloor": 1000,
@@ -2789,11 +2791,11 @@
         "level": "national"
       },
       "applicationMethod": "online_portal",
-      "directApplyUrl": "https://www.awesomefoundation.org/en",
+      "directApplyUrl": "https://www.awesomefoundation.org/en/submissions/new",
       "isFreeToApply": true,
       "summaryText": "Monthly $1,000 no-strings-attached micro-grants awarded across local chapters to creative, tech, and community projects.",
       "sourceUrl": "https://www.awesomefoundation.org/en",
-      "checkedOn": "2026-12-09",
+      "checkedOn": "2026-12-16",
       "eligibilityLine": "For-profit businesses nationwide."
     },
     {
@@ -4063,7 +4065,7 @@
       "summaryText": "$1,000 micro-grants to 20 mom-owned U.S. businesses, plus free access to one Founders First program for each finalist. The business needs 2 to 100 employees, at least a year of trading and no more than $5 million in revenue. Pre-registration opens January 1, 2027; the application runs March 9 to April 13, 2027.",
       "sourceSolicitationUrl": "https://foundersfirstcdc.org/kitty-fund",
       "sourceUrl": "https://foundersfirstcdc.org/kitty-fund",
-      "checkedOn": "2026-12-12",
+      "checkedOn": "2026-12-16",
       "eligibilityLine": "Mom-owned U.S. businesses with 2 to 100 employees."
     },
     {
@@ -4220,7 +4222,7 @@
       "applicationMethod": "online_portal",
       "isFreeToApply": true,
       "countryScope": "US",
-      "checkedOn": "2026-12-12",
+      "checkedOn": "2026-12-16",
       "id": "mi-mistep",
       "title": "MI-STEP Export Grant",
       "funderName": "Michigan Economic Development Corporation",
