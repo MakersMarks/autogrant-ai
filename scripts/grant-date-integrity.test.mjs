@@ -1,0 +1,50 @@
+// Run with Node 22.18+ or Node 24: node --test scripts/grant-date-integrity.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parseBulkXml, isSmallBusinessOpportunity, toSiteGrant } from "./grants-gov-bulk.mjs";
+import { buildSiteGrantPlan } from "../src/lib/grants/site-grants-query.ts";
+
+function notice(fields, kind = "Synopsis") {
+  const element = "Opportunity" + kind + "Detail_1_0";
+  return parseBulkXml("<" + element + ">" +
+    "<OpportunityID>42</OpportunityID><OpportunityTitle>Small business award</OpportunityTitle>" +
+    "<EligibleApplicants>23</EligibleApplicants>" + fields + "</" + element + ">")[0];
+}
+const eligible = (record) => isSmallBusinessOpportunity(record, "2026-12-16");
+
+for (const value of ["12162026", "12/16/2026", "2026-12-16", "20261216", "2026-12-16T00:00:00Z"]) {
+  test("keeps closing day inclusive: " + value, () => {
+    const record = notice("<PostDate>12012026</PostDate><CloseDate>" + value + "</CloseDate>");
+    assert.equal(eligible(record), true);
+    const row = toSiteGrant(record);
+    assert.equal(row.open_date, "2026-12-01");
+    assert.equal(row.close_date, "2026-12-16");
+    assert.equal(row.is_rolling, false);
+  });
+}
+for (const [name, fields] of [
+  ["expired", "<CloseDate>12152026</CloseDate>"],
+  ["undated", ""],
+  ["invalid leap day", "<CloseDate>02292027</CloseDate>"],
+  ["impossible date", "<CloseDate>2027-04-31</CloseDate>"],
+  ["malformed", "<CloseDate>TBD</CloseDate>"],
+  ["future posting", "<PostDate>12172026</PostDate><CloseDate>01012027</CloseDate>"],
+  ["archived", "<ArchiveDate>12152026</ArchiveDate><CloseDate>01012027</CloseDate>"],
+  ["bad posting", "<PostDate>invalid</PostDate><CloseDate>01012027</CloseDate>"],
+  ["conflicting tags", "<CloseDate>12152026</CloseDate><ClosingDate>01012027</ClosingDate>"],
+]) {
+  test("excludes " + name, () => assert.equal(eligible(notice(fields)), false));
+}
+test("forecast cannot replace a synopsis", () => {
+  assert.equal(eligible(notice("<CloseDate>01012027</CloseDate>", "Forecast")), false);
+});
+test("legacy date fields and leap years", () => {
+  assert.equal(eligible(notice("<ClosingDate>2028-02-29</ClosingDate>")), true);
+  assert.equal(eligible(notice("<ResponseDate>2027-02-01</ResponseDate>")), true);
+});
+test("exclude undated bulk rows before pagination, without hiding other sources", () => {
+  const { predicates } = buildSiteGrantPlan({ today: "2026-12-16" });
+  const index = predicates.findIndex(p => p.op === "or" &&
+    p.value === "source_system.is.null,source_system.neq.grants.gov-bulk,close_date.not.is.null");
+  assert.ok(index >= 0 && index < predicates.findIndex(p => p.op === "range"));
+});
