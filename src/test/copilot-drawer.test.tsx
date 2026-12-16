@@ -461,5 +461,20 @@ describe("Copilot drawer access", () => {
     expect(screen.getByLabelText("Message Stark")).toHaveValue(
       "Find grants I actually qualify for",
     );
+    // The failed bubble was taken out of the thread, so no user bubble remains.
+    const userBubbles = () =>
+      screen
+        .queryAllByRole("article")
+        .filter((item) => item.textContent?.includes("Find grants I actually qualify for"));
+    expect(userBubbles()).toHaveLength(0);
+
+    vi.mocked(copilotChat).mockResolvedValue({
+      reply: "Here is your shortlist.",
+      action: { type: "none" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await vi.waitFor(() => expect(screen.getByText("Here is your shortlist.")).toBeInTheDocument());
+    expect(userBubbles()).toHaveLength(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

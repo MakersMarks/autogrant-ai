@@ -235,11 +235,7 @@ describe("mission: Greenville bakery founder seeking $50k", () => {
       ]),
     );
     // The paid women's prizes are no longer matches; free pre-launch programs remain.
-    const prizes = [
-      "galaxy-grant-women-minority",
-      "skip-10k-growth-grant",
-      "verizon-digital-ready-grant",
-    ];
+    const prizes = ["galaxy-grant-women-minority", "skip-10k-growth-grant"];
     expect(ids.filter((id) => prizes.includes(id)).length).toBeGreaterThanOrEqual(2);
     for (const id of PRE_LAUNCH_PROGRAMS) {
       if (!byId.has(id)) continue;

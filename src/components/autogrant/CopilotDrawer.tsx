@@ -13,6 +13,12 @@ import { VAULT_FILE_ACCEPT, type Grant } from "@/lib/grants";
 import type { VaultUploadResult } from "@/lib/vault-intake";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { withTimeout } from "@/lib/async-timeout";
+import {
+  COPILOT_MISSING_REPLY_MESSAGE,
+  COPILOT_TIMEOUT_MS,
+  COPILOT_TIMEOUT_MESSAGE,
+  friendlyClientError,
+} from "@/lib/ai/client-errors";
 import { DEFAULT_WORKSPACE_VIEW, viewLabel } from "@/lib/workspace-views";
 import {
   createDictationRecognition,
@@ -30,9 +36,6 @@ type Message = {
 };
 
 const COPILOT_STORAGE_KEY = "autogrant.copilot.messages.v1";
-// A tool-assisted answer can take a while, but a request that never settles
-// leaves the drawer spinning forever; this turns that into a readable error.
-const COPILOT_TIMEOUT_MS = 120_000;
 type CopilotReply = Awaited<ReturnType<typeof copilotChat>>;
 
 /**
@@ -252,7 +255,8 @@ export function CopilotDrawer({
     setBusy(true);
     // Read from the ref so a batch of Spark attachments sends each review with
     // the earlier replies in context instead of a stale render snapshot.
-    const nextMessages: Message[] = [...messagesRef.current, { role: "user", content: text }];
+    const previousMessages = messagesRef.current;
+    const nextMessages: Message[] = [...previousMessages, { role: "user", content: text }];
     messagesRef.current = nextMessages;
     setMessages(nextMessages);
     setDraft("");
@@ -296,7 +300,7 @@ export function CopilotDrawer({
             },
           }),
           COPILOT_TIMEOUT_MS,
-          "Stark took too long to answer. Send that again in a moment.",
+          COPILOT_TIMEOUT_MESSAGE,
         );
         return { value, controller };
       } catch (cause) {
@@ -339,10 +343,7 @@ export function CopilotDrawer({
         reply = readCopilotReply(retry.value);
         if (!reply) logEmptyReply("retry", retry.value);
       }
-      if (!reply)
-        throw new Error(
-          "Stark's reply didn't come through. Send that again — your message is still in the box.",
-        );
+      if (!reply) throw new Error(COPILOT_MISSING_REPLY_MESSAGE);
       const withReply: Message[] = [
         ...nextMessages,
         { role: "assistant", content: reply.reply, action: reply.action },
@@ -352,14 +353,11 @@ export function CopilotDrawer({
       trackLovableEvent("copilot_reply_generated");
       onReplyComplete?.();
     } catch (cause) {
-      setError(
-        cause instanceof Error && cause.message.trim()
-          ? cause.message
-          : "Stark could not answer that. Try again in a moment.",
-      );
-      setMessages(nextMessages);
-      // Give the text back so a failed send is one click to retry, but never
-      // overwrite something the applicant started typing while waiting.
+      setError(friendlyClientError(cause));
+      // Take the failed bubble back out of the thread and put the words in the
+      // box. Sending again then adds one message, not a duplicate.
+      messagesRef.current = previousMessages;
+      setMessages(previousMessages);
       if (!fromUpload) setDraft((current) => (current.trim() ? current : text));
     } finally {
       setBusy(false);

@@ -8,6 +8,10 @@ const state = vi.hoisted(() => ({
   freeFailure: null as unknown,
   // Failures for named free models, so the chain can be tested model by model.
   freeFailures: {} as Record<string, unknown>,
+  // Failure for Google AI Studio routes.
+  googleFailure: null as unknown,
+  // Every model id the code asked for, in order.
+  models: [] as string[],
   pauseRow: null as Record<string, unknown> | null,
   // Per-model pause rows, so a paused paid model can be tested while the free
   // fallback stays available.
@@ -21,9 +25,11 @@ vi.mock("ai", async (importOriginal) => {
     ...actual,
     streamText: (options: { model?: unknown }) => {
       const model = JSON.stringify(options?.model ?? "");
+      state.models.push(model);
       const isFree = model.includes(":free");
+      const isGoogle = !isFree && /gemini|gemma/iu.test(model);
       const keyed = Object.entries(state.freeFailures).find(([slug]) => model.includes(slug))?.[1];
-      const failure = isFree ? (keyed ?? state.freeFailure) : state.failure;
+      const failure = isGoogle ? state.googleFailure : isFree ? (keyed ?? state.freeFailure) : state.failure;
       return { text: failure ? Promise.reject(failure) : Promise.resolve("ok") };
     },
   };
@@ -85,7 +91,7 @@ describe("describeAiFailure", () => {
       }),
     );
     expect(result.message).toContain("no credit");
-    expect(result.message).toContain("free fallback");
+    expect(result.message).toContain("backup models");
     expect(result.message).not.toContain("Add credits");
     expect(result.pause).toBe(true);
   });
@@ -203,21 +209,26 @@ describe("generateWithGemini failure wiring", () => {
     state.failure = null;
     state.freeFailure = null;
     state.freeFailures = {};
+    state.googleFailure = null;
+    state.models = [];
     state.pauseRow = null;
     state.pauseRows = {};
     state.upserts = [];
     vi.stubEnv("OPENROUTER_API_KEY", `sk-or-v1-${"a".repeat(40)}`);
+    vi.stubEnv("GOOGLE_AI_API_KEY", "");
+    vi.stubEnv("GEMINI_API_KEY", "");
+    vi.stubEnv("GOOGLE_API_KEY", "");
+    vi.stubEnv("GEMINI_MODEL", "");
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("throws the human message instead of the provider placeholder", async () => {
-    state.failure = apiError(429, openRouterBody);
-    await expect(generateWithGemini("system", "prompt")).rejects.toThrow(
-      "AI is busy right now. Wait a minute and try again.",
-    );
+  it("uses a free text model first and does not touch the paid model", async () => {
+    await expect(generateWithGemini("system", "prompt")).resolves.toBe("ok");
+    expect(state.models[0]).toContain(":free");
+    expect(state.models).toHaveLength(1);
     expect(state.upserts).toHaveLength(0);
   });
 
@@ -229,27 +240,57 @@ describe("generateWithGemini failure wiring", () => {
 
   it("steps past a rate-limited free model to the next one", async () => {
     vi.stubEnv("AI_FREE_MODEL", "particle-ai/particle-1:free");
-    state.failure = apiError(402, { error: { message: "Insufficient credits" } });
     state.freeFailures = {
       "particle-ai/particle-1:free": apiError(429, {
         error: { message: "particle-ai/particle-1:free is temporarily rate-limited upstream" },
       }),
     };
     await expect(generateWithGemini("system", "prompt")).resolves.toBe("ok");
+    expect(state.models[0]).toContain("particle-ai/particle-1:free");
+    expect(state.models.length).toBeGreaterThan(1);
     expect(state.upserts).toHaveLength(0);
   });
 
-  it("stores the free-model limit when the fallback is exhausted too", async () => {
+  it("throws the human message instead of the provider placeholder when every route is busy", async () => {
+    state.freeFailure = apiError(429, openRouterBody);
+    state.failure = apiError(429, openRouterBody);
+    await expect(generateWithGemini("system", "prompt")).rejects.toThrow(
+      "AI is busy right now. Wait a minute and try again.",
+    );
+    expect(state.upserts).toHaveLength(0);
+  });
+
+  it("stores the free-model limit when the free and paid routes are exhausted", async () => {
     state.failure = apiError(402, { error: { message: "Insufficient credits" } });
     state.freeFailure = apiError(429, {
       error: { message: "Rate limit exceeded: free-models-per-day" },
     });
     await expect(generateWithGemini("system", "prompt")).rejects.toThrow("free-model limit");
-    expect(state.upserts).toHaveLength(1);
-    const stored = state.upserts[0];
-    expect(stored?.["model_id"]).toContain(":free");
+    // The account-wide free limit stops the chain after the first refusal.
+    expect(state.models[0]).toContain(":free");
+    expect(state.models.length).toBeLessThanOrEqual(2);
+    const stored = state.upserts.find((row) => String(row["model_id"]).includes(":free"));
+    expect(stored?.["model_id"]).toBe("openrouter:free-models-per-day");
     expect(stored?.["reason"]).toContain("free-model limit");
     expect(typeof stored?.["created_at"]).toBe("string");
+  });
+
+  it("drafts on Google when the OpenRouter free limit is spent and the paid model has no credit", async () => {
+    vi.stubEnv("GOOGLE_AI_API_KEY", "google-test-key");
+    state.failure = apiError(402, { error: { message: "Insufficient credits" } });
+    state.freeFailure = apiError(429, {
+      error: { message: "Rate limit exceeded: free-models-per-day" },
+    });
+    await expect(generateWithGemini("system", "prompt")).resolves.toBe("ok");
+    expect(state.models[0]).toMatch(/gemini|gemma/iu);
+  });
+
+  it("falls back to Google free text models when OpenRouter is busy", async () => {
+    vi.stubEnv("GOOGLE_AI_API_KEY", "google-test-key");
+    state.freeFailure = apiError(429, openRouterBody);
+    state.failure = apiError(429, openRouterBody);
+    await expect(generateWithGemini("system", "prompt")).resolves.toBe("ok");
+    expect(state.models.some((model) => /gemini|gemma/iu.test(model))).toBe(true);
   });
 
   it("lets a request through once a billing pause has expired", async () => {
@@ -280,13 +321,19 @@ describe("generateWithGemini failure wiring", () => {
   });
 
   it("does not pause calls for a busy or unauthorized provider", async () => {
-    state.failure = apiError(401, { message: "No auth credentials found" });
+    const auth = apiError(401, { message: "No auth credentials found" });
+    state.freeFailure = auth;
+    state.failure = auth;
     await expect(generateWithGemini("system", "prompt")).rejects.toThrow(
       "rejected the app's API key",
     );
-    state.failure = apiError(429, openRouterBody);
+    const busy = apiError(429, openRouterBody);
+    state.freeFailure = busy;
+    state.failure = busy;
     await expect(generateWithGemini("system", "prompt")).rejects.toThrow("AI is busy");
-    state.failure = apiError(403, { error: { message: "Input was flagged by moderation." } });
+    const flagged = apiError(403, { error: { message: "Input was flagged by moderation." } });
+    state.freeFailure = flagged;
+    state.failure = flagged;
     await expect(generateWithGemini("system", "prompt")).rejects.toThrow(
       "blocked this request under its content policy",
     );
@@ -309,6 +356,23 @@ describe("aiPauseIsActive", () => {
     expect(aiPauseIsActive({ reason: "  ", created_at: new Date().toISOString() })).toBe(false);
     expect(aiPauseIsActive({ reason: "manual pause", created_at: "not a date" })).toBe(true);
   });
+
+  it("keeps a daily free-model pause until the next UTC midnight", () => {
+    const now = new Date();
+    expect(
+      aiPauseIsActive({
+        reason: "AI drafting has reached today's free-model limit.",
+        created_at: now.toISOString(),
+      }),
+    ).toBe(true);
+    const yesterday = new Date(now.getTime() - 36 * 60 * 60_000);
+    expect(
+      aiPauseIsActive({
+        reason: "AI drafting has reached today's free-model limit.",
+        created_at: yesterday.toISOString(),
+      }),
+    ).toBe(false);
+  });
 });
 
 describe("generateCopilotWithTools failure wiring", () => {
@@ -316,10 +380,16 @@ describe("generateCopilotWithTools failure wiring", () => {
     state.failure = null;
     state.freeFailure = null;
     state.freeFailures = {};
+    state.googleFailure = null;
+    state.models = [];
     state.pauseRow = null;
     state.pauseRows = {};
     state.upserts = [];
     vi.stubEnv("OPENROUTER_API_KEY", `sk-or-v1-${"a".repeat(40)}`);
+    vi.stubEnv("GOOGLE_AI_API_KEY", "");
+    vi.stubEnv("GEMINI_API_KEY", "");
+    vi.stubEnv("GOOGLE_API_KEY", "");
+    vi.stubEnv("GEMINI_MODEL", "");
   });
 
   afterEach(() => {
@@ -334,20 +404,27 @@ describe("generateCopilotWithTools failure wiring", () => {
     expect(state.upserts).toHaveLength(0);
   });
 
-  it("falls back to the free model instead of failing on an empty balance", async () => {
+  it("never sends tool work to the text-only OpenRouter free models", async () => {
     state.failure = apiError(402, { error: { message: "Insufficient credits" } });
-    await expect(generateCopilotWithTools("system", [], {})).resolves.toBe("ok");
-    expect(state.upserts).toHaveLength(0);
+    await expect(generateCopilotWithTools("system", [], {})).rejects.toThrow("no credit");
+    expect(state.models.some((model) => model.includes(":free"))).toBe(false);
+    expect(state.upserts).toHaveLength(1);
+    expect(state.upserts[0]?.["model_id"]).not.toContain(":free");
   });
 
-  it("pauses only the free model when its daily limit is reached", async () => {
+  it("uses the paid copilot model first while it has credit", async () => {
+    vi.stubEnv("GOOGLE_AI_API_KEY", "google-test-key");
+    await expect(generateCopilotWithTools("system", [], {})).resolves.toBe("ok");
+    expect(state.models).toHaveLength(1);
+    expect(state.models[0]).not.toMatch(/gemini|gemma/iu);
+  });
+
+  it("falls back to a tool-capable Google model when the paid model has no credit", async () => {
+    vi.stubEnv("GOOGLE_AI_API_KEY", "google-test-key");
     state.failure = apiError(402, { error: { message: "Insufficient credits" } });
-    state.freeFailure = apiError(429, {
-      error: { message: "Rate limit exceeded: free-models-per-day" },
-    });
-    await expect(generateCopilotWithTools("system", [], {})).rejects.toThrow("free-model limit");
+    await expect(generateCopilotWithTools("system", [], {})).resolves.toBe("ok");
+    expect(state.models.at(-1)).toMatch(/gemini/iu);
+    expect(state.models.some((model) => model.includes("gemma"))).toBe(false);
     expect(state.upserts).toHaveLength(1);
-    expect(state.upserts[0]?.["model_id"]).toContain(":free");
-    expect(state.upserts[0]?.["reason"]).not.toContain("Insufficient credits");
   });
 });

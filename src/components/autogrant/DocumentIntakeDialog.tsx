@@ -10,6 +10,7 @@ import {
 import type { IntakeAnalysis, VaultCategoryTag } from "@/lib/ai/intake-classification";
 import { resolveVaultCategory, vaultCategoryLabel } from "@/lib/grants";
 import { withTimeout } from "@/lib/async-timeout";
+import { friendlyClientError } from "@/lib/ai/client-errors";
 import { vaultCategoryMetadata } from "@/lib/vault";
 
 export type DocumentIntakeRequest = {
@@ -107,9 +108,18 @@ export function DocumentIntakeDialog({
         90_000,
         "Reading the document took too long. Try again or use a smaller file.",
       );
-      setAnalysis(result.analysis);
+      // A gateway error can leave the response empty. Never read `.analysis`
+      // from nothing: that raw TypeError is what founders saw during the
+      // Cloudflare 1102 outage.
+      const checked = (result as { analysis?: IntakeAnalysis } | null | undefined)?.analysis;
+      if (!checked || typeof checked !== "object") {
+        throw new Error(
+          "Stark could not read that document right now. Nothing was saved. Try again in a moment.",
+        );
+      }
+      setAnalysis(checked);
       setPhase("review");
-      if (!result.analysis.relevant) {
+      if (!checked.relevant) {
         // The server removes a rejected staging object; do not try to delete it
         // again on close.
         setStaged(null);
@@ -125,7 +135,7 @@ export function DocumentIntakeDialog({
         );
       }
       setStaged(null);
-      setError(cause instanceof Error ? cause.message : "The document could not be read.");
+      setError(friendlyClientError(cause, "The document could not be read. Try again in a moment."));
       setPhase("describe");
     }
   };
@@ -156,14 +166,14 @@ export function DocumentIntakeDialog({
         ...(appliedFacts?.length ? { appliedFacts } : {}),
       });
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "The document could not be saved.";
-      if (cause instanceof Error && cause.message === VAULT_INTAKE_SAVE_TIMEOUT_MESSAGE) {
+      const rawMessage = cause instanceof Error ? cause.message : "";
+      if (cause instanceof Error && rawMessage === VAULT_INTAKE_SAVE_TIMEOUT_MESSAGE) {
         // Do not delete the staging copy or report a definitive failure: the
         // server may still be finishing the insert. Blocking a retry avoids a
         // duplicate Vault row if it already succeeded. Clean up once the
         // underlying request actually settles.
         setSaveTimedOut(true);
-        setError(message);
+        setError(rawMessage);
         setPhase("review");
         void saveRequest.then(
           () => cleanupStaged(staged.storagePath),
@@ -175,6 +185,10 @@ export function DocumentIntakeDialog({
       // cannot be retried in place. Show a terminal result instead of a Save
       // button that would always fail, and clean up any staging copy left by a
       // network/storage failure.
+      const message = friendlyClientError(
+        cause,
+        "The document could not be saved. Try again in a moment.",
+      );
       cleanupStaged(staged.storagePath);
       setStaged(null);
       setAnalysis((current) =>

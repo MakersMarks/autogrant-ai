@@ -20,6 +20,16 @@ export function createOpenRouterProvider(openRouterApiKey: string) {
   });
 }
 
+export function createGoogleAiProvider(googleApiKey: string) {
+  // Google AI Studio's OpenAI-compatible endpoint speaks the same chat API as
+  // OpenRouter, including tool calls and image input.
+  return createOpenAICompatible({
+    name: "google-ai",
+    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
+    apiKey: googleApiKey,
+  });
+}
+
 export function createLovableAiGatewayProvider(
   lovableApiKey: string,
   initialRunId: string | undefined,
