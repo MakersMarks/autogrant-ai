@@ -93,9 +93,7 @@ type BudgetBuilderProps = {
   savedBudgetDocs?: VaultDocument[];
   onOpenVaultDoc?: (doc: VaultDocument) => void;
   onChange?: (input: BudgetInput, calculation: BudgetCalculation | null) => void;
-  onAskMissingDetails?:
-    | ((context?: string, details?: BudgetLineDetails) => void)
-    | undefined;
+  onAskMissingDetails?: ((context?: string, details?: BudgetLineDetails) => void) | undefined;
   /** A priced equipment line chosen in chat, added once to the worksheet. */
   incomingEquipment?: IncomingBudgetEquipment | null | undefined;
 };
@@ -660,8 +658,8 @@ export function BudgetBuilder({
             </span>
           </div>
           <p className="text-xs text-teal-100/80">
-            Budget lines from chat and saved budget justifications stay in your Vault. That way
-            they are still here next time.
+            Budget lines from chat and saved budget justifications stay in your Vault. That way they
+            are still here next time.
           </p>
           <div className="space-y-1.5">
             {savedBudgetDocs.map((doc) => (
@@ -786,8 +784,8 @@ export function BudgetBuilder({
               <div>
                 <h5 className="font-semibold text-sm">Equipment</h5>
                 <p className="text-sm text-teal-100/80">
-                  Use a vendor quote for quantity, unit price, freight and tax. Say why you need
-                  the item and which goal it supports.
+                  Use a vendor quote for quantity, unit price, freight and tax. Say why you need the
+                  item and which goal it supports.
                 </p>
               </div>
               <button
@@ -916,8 +914,8 @@ export function BudgetBuilder({
               <p className="text-sm font-semibold">Read prices from store links</p>
               <p className="text-xs text-teal-100/80">
                 Paste one product link per line. AutoGrant reads the price on the page. It adds a
-                line with the store, the price and the source. You still enter freight, tax,
-                purpose and milestone.
+                line with the store, the price and the source. You still enter freight, tax, purpose
+                and milestone.
               </p>
               <div className="flex flex-wrap items-end gap-2">
                 <label className="min-w-[14rem] flex-1 space-y-1 text-xs">
@@ -1254,8 +1252,8 @@ export function BudgetBuilder({
 
       {termsComplete && !costsComplete && (
         <p className="text-sm font-medium text-amber-200">
-          Enter each amount, or 0 if there is no cost, before you calculate. Use a quote or
-          estimate as your source.
+          Enter each amount, or 0 if there is no cost, before you calculate. Use a quote or estimate
+          as your source.
         </p>
       )}
       {(() => {

@@ -88,14 +88,7 @@ export function isOldPrice(checkedOn: string, today = new Date()): boolean {
 export function readLabel(checkedOn: string, today = new Date()): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(checkedOn);
   if (!match) return "Read date not stated";
-  const date = new Date(
-    Number(match[1]),
-    Number(match[2]) - 1,
-    Number(match[3]),
-    12,
-    0,
-    0,
-  );
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0);
   const text = `Read ${date.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -170,10 +163,7 @@ export function monthKey(today = new Date()): string {
 export function packTotalText(
   items: ReadonlyArray<{ quantity: number; priceCents: number | null }>,
 ): string {
-  const cents = items.reduce(
-    (sum, item) => sum + (item.priceCents ?? 0) * (item.quantity || 1),
-    0,
-  );
+  const cents = items.reduce((sum, item) => sum + (item.priceCents ?? 0) * (item.quantity || 1), 0);
   return `$${(cents / 100).toLocaleString("en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,

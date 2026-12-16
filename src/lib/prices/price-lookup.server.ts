@@ -19,13 +19,7 @@ import {
 
 export type PriceLookupRow = SavedPriceRow & { id?: string; created_at?: string };
 
-export type PriceLookupDb = {
-  from: (table: string) => {
-    select: (columns: string, options?: Record<string, unknown>) => any;
-    insert: (value: unknown) => any;
-    upsert: (value: unknown, options?: Record<string, unknown>) => any;
-  };
-};
+export type PriceLookupDb = Pick<import("@supabase/supabase-js").SupabaseClient, "from">;
 
 export type FoundPrice = {
   productName: string;
@@ -41,13 +35,7 @@ export type FoundPrice = {
 };
 
 export type PriceLookupStatus =
-  | "saved"
-  | "found"
-  | "not_found"
-  | "no_key"
-  | "key_refused"
-  | "budget"
-  | "search_failed";
+  "saved" | "found" | "not_found" | "no_key" | "key_refused" | "budget" | "search_failed";
 
 export type PriceLookupResult = {
   status: PriceLookupStatus;
@@ -197,7 +185,8 @@ export async function lookupEquipmentPrices(
   }
 
   const key = process.env["BRAVE_SEARCH_API_KEY"]?.trim();
-  if (!key) return options.length ? { status: "saved", options } : { status: "no_key", options: [] };
+  if (!key)
+    return options.length ? { status: "saved", options } : { status: "no_key", options: [] };
 
   const words = productKey(query).split("-").filter(Boolean);
   const attempted = new Set<string>();
@@ -249,9 +238,7 @@ export async function lookupEquipmentPrices(
       fresh.push(link);
       if (fresh.length >= 6) break;
     }
-    return Promise.all(
-      fresh.map(async (link) => ({ link, fetched: await safePageFor(link.url) })),
-    );
+    return Promise.all(fresh.map(async (link) => ({ link, fetched: await safePageFor(link.url) })));
   };
 
   const readFound = async (
@@ -275,9 +262,7 @@ export async function lookupEquipmentPrices(
 
     // When the search returns a store category page, follow its own product
     // links once. This reaches real product pages without guessing a price.
-    const listings = candidates
-      .filter((candidate) => !isProductPageUrl(candidate.url))
-      .slice(0, 4);
+    const listings = candidates.filter((candidate) => !isProductPageUrl(candidate.url)).slice(0, 4);
     const fetchedListings = await Promise.all(
       listings.map(async (listing) => ({ listing, fetched: await safePageFor(listing.url) })),
     );

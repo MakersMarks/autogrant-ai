@@ -124,7 +124,9 @@ describe("draft eligibility gate", () => {
   });
 
   it("re-reads the answers passed at the moment the draft starts", () => {
-    const womenOnly = { demographicSetAsides: ["women_owned"] as UnifiedGrant["demographicSetAsides"] };
+    const womenOnly = {
+      demographicSetAsides: ["women_owned"] as UnifiedGrant["demographicSetAsides"],
+    };
     const grant = grantFromPool(pool(womenOnly), "BC");
     expect(draftVerdict(grant, owner, { ...saved, ownerType: "woman" }, "hair salon").status).toBe(
       "eligible",

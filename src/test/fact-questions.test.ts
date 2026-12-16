@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  factLine,
-  factQuestionFor,
-  factQuestionsFromText,
-} from "@/lib/drafting/fact-questions";
+import { factLine, factQuestionFor, factQuestionsFromText } from "@/lib/drafting/fact-questions";
 
 describe("questions for bracketed facts", () => {
   it("asks for a city and state", () => {

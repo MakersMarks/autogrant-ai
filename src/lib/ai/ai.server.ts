@@ -75,9 +75,9 @@ function geminiTextModels(): string[] {
 
 function geminiToolModels(): string[] {
   const configured = process.env["GEMINI_MODEL"]?.trim();
-  return [
-    ...new Set([...(configured ? [configured] : []), ...GEMINI_TOOL_MODELS]),
-  ].filter((model) => !model.startsWith("gemma"));
+  return [...new Set([...(configured ? [configured] : []), ...GEMINI_TOOL_MODELS])].filter(
+    (model) => !model.startsWith("gemma"),
+  );
 }
 
 function googleApiKey(): string {

@@ -56,7 +56,15 @@ export const NAICS_SECTORS = Object.freeze(
       choice: "Construction or specialty trades",
       naics: ["236", "237", "238"],
       topics: ["construction", "contracting", "trades", "renovation"],
-      matchWords: ["construction", "contractor", "trades", "renovat", "plumb", "carpent", "roofing"],
+      matchWords: [
+        "construction",
+        "contractor",
+        "trades",
+        "renovat",
+        "plumb",
+        "carpent",
+        "roofing",
+      ],
       situations: ["construction", "housing", "main-street"],
     },
     {
@@ -92,7 +100,15 @@ export const NAICS_SECTORS = Object.freeze(
       choice: "Trucking, delivery, warehousing or logistics",
       naics: ["484", "485", "488", "492", "493"],
       topics: ["transportation", "trucking", "logistics", "warehousing", "freight"],
-      matchWords: ["transport", "truck", "logistic", "freight", "delivery", "warehous", "rideshare"],
+      matchWords: [
+        "transport",
+        "truck",
+        "logistic",
+        "freight",
+        "delivery",
+        "warehous",
+        "rideshare",
+      ],
       situations: ["transportation"],
     },
     {
@@ -223,7 +239,17 @@ export const NAICS_SECTORS = Object.freeze(
       choice: "Arts, entertainment or recreation",
       naics: ["711", "712", "713"],
       topics: ["arts", "entertainment", "recreation", "creative"],
-      matchWords: ["art", "creative", "music", "theater", "theatre", "film", "museum", "recreation", "fitness"],
+      matchWords: [
+        "art",
+        "creative",
+        "music",
+        "theater",
+        "theatre",
+        "film",
+        "museum",
+        "recreation",
+        "fitness",
+      ],
       situations: ["arts"],
     },
     {
@@ -304,7 +330,9 @@ export function sectorForCode(code) {
  * has to be grouped before it can find its sector.
  */
 export function sectorForIndustryCode(code) {
-  const prefix = String(code ?? "").trim().slice(0, 2);
+  const prefix = String(code ?? "")
+    .trim()
+    .slice(0, 2);
   if (!/^\d{2}$/u.test(prefix)) return null;
   const group = ["31", "32", "33"].includes(prefix)
     ? "31-33"

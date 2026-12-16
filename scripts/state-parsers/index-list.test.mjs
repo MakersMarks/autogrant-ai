@@ -65,8 +65,12 @@ test("gives each program its own id when every page ends in /Pages/default.aspx"
     [INDEX]: page(`
       <a href="/programs/amfccf/Pages/default.aspx">Advanced Manufacturing Funding Program</a>
       <a href="/programs/bead/Pages/default.aspx">Broadband Deployment Grant Program</a>`),
-    "https://example.gov/programs/amfccf/Pages/default.aspx": page(`<p>For-profit businesses may apply.</p>`),
-    "https://example.gov/programs/bead/Pages/default.aspx": page(`<p>For-profit businesses may apply.</p>`),
+    "https://example.gov/programs/amfccf/Pages/default.aspx": page(
+      `<p>For-profit businesses may apply.</p>`,
+    ),
+    "https://example.gov/programs/bead/Pages/default.aspx": page(
+      `<p>For-profit businesses may apply.</p>`,
+    ),
   };
   const fetchImpl = async (url) => ({
     ok: true,

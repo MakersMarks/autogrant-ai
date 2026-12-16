@@ -29,7 +29,11 @@ vi.mock("ai", async (importOriginal) => {
       const isFree = model.includes(":free");
       const isGoogle = !isFree && /gemini|gemma/iu.test(model);
       const keyed = Object.entries(state.freeFailures).find(([slug]) => model.includes(slug))?.[1];
-      const failure = isGoogle ? state.googleFailure : isFree ? (keyed ?? state.freeFailure) : state.failure;
+      const failure = isGoogle
+        ? state.googleFailure
+        : isFree
+          ? (keyed ?? state.freeFailure)
+          : state.failure;
       return { text: failure ? Promise.reject(failure) : Promise.resolve("ok") };
     },
   };

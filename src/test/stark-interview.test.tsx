@@ -133,7 +133,9 @@ describe("StarkInterview", () => {
     });
 
     expect(screen.getByText(/Stark asks:/)).toBeInTheDocument();
-    expect(screen.getByText(/Name the study or the place that publishes the number/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Name the study or the place that publishes the number/),
+    ).toBeInTheDocument();
   });
 
   it("remembers a Not sure for the grant after the panel closes", () => {

@@ -43,7 +43,5 @@ export const Route = createFileRoute("/grants/")({
 
 function GrantsIndexRoute() {
   const { today, hubs, states } = Route.useLoaderData();
-  return (
-    <GrantsIndexPage today={today} hubs={hubs} states={states} />
-  );
+  return <GrantsIndexPage today={today} hubs={hubs} states={states} />;
 }

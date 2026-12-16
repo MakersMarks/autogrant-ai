@@ -21,10 +21,9 @@ export function screenProgramForPool(pool: UnifiedGrant): ScreenProgram {
       ? (scope.allowedStates ?? []).filter((code) => code && code.toUpperCase() !== "ALL")
       : [];
   const cities = (scope?.allowedCities ?? []).filter(Boolean);
-  const setAsides = [
-    ...(pool.setAsides ?? []),
-    ...(pool.demographicSetAsides ?? []),
-  ].filter(Boolean);
+  const setAsides = [...(pool.setAsides ?? []), ...(pool.demographicSetAsides ?? [])].filter(
+    Boolean,
+  );
   const grantsGov = pool.poolTier === "federal";
 
   return {

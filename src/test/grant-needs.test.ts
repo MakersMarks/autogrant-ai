@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  documentNeeds,
-  einLabel,
-  einNeed,
-  grantNeeds,
-  infoNeeds,
-} from "@/lib/grants/grant-needs";
+import { documentNeeds, einLabel, einNeed, grantNeeds, infoNeeds } from "@/lib/grants/grant-needs";
 import { directoryPreviewPrograms } from "@/lib/grants/directory";
 import { grantFromPool } from "@/lib/grants/draft-grant";
 import { draftVerdict } from "@/lib/grants/draft-fit";
@@ -36,12 +30,12 @@ describe("EIN rule for one grant", () => {
       status: "not_required",
       evidence: "No EIN needed to apply.",
     });
-    expect(
-      einNeed({ prerequisites: ["Sole proprietors may apply without an EIN."] }).status,
-    ).toBe("not_required");
-    expect(
-      einNeed({ summaryText: "An EIN is not required for this program." }).status,
-    ).toBe("not_required");
+    expect(einNeed({ prerequisites: ["Sole proprietors may apply without an EIN."] }).status).toBe(
+      "not_required",
+    );
+    expect(einNeed({ summaryText: "An EIN is not required for this program." }).status).toBe(
+      "not_required",
+    );
   });
 });
 
@@ -53,7 +47,11 @@ describe("base facts and documents a grant names", () => {
         "A for-profit business with five or fewer employees, counting the owners",
         "A full SAM.gov registration with a Unique Entity ID; the process can start before the deadline",
       ],
-      geographicScope: { level: "local_county", allowedStates: ["NY"], allowedCounties: ["Ulster County"] },
+      geographicScope: {
+        level: "local_county",
+        allowedStates: ["NY"],
+        allowedCounties: ["Ulster County"],
+      },
     });
     expect(info.map((item) => item.key)).toEqual(
       expect.arrayContaining(["uei", "employees", "location"]),
@@ -73,7 +71,11 @@ describe("base facts and documents a grant names", () => {
       },
       {
         requiredDocuments: [
-          { type: "project_narrative", label: "Project Narrative", noticeTitle: "Project Narrative" },
+          {
+            type: "project_narrative",
+            label: "Project Narrative",
+            noticeTitle: "Project Narrative",
+          },
           { type: "budget_justification", label: "Budget Justification" },
         ],
         bom: {
@@ -133,7 +135,11 @@ describe("base facts and documents a grant names", () => {
     const rows = directoryPreviewPrograms("2026-12-15");
     const philly = rows.find((row) => row.id === "philly-catalyst-fund");
     expect(philly?.documents).toEqual(
-      expect.arrayContaining(["Business plan", "Financial statement (profit and loss or balance sheet)", "Business tax return"]),
+      expect.arrayContaining([
+        "Business plan",
+        "Financial statement (profit and loss or balance sheet)",
+        "Business tax return",
+      ]),
     );
     // Prerequisites like "Be a for-profit business" are not documents.
     expect(philly?.documents?.join(" ")).not.toMatch(/for-profit/i);

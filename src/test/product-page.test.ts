@@ -14,10 +14,7 @@ describe("product page reading", () => {
       parseProductLinks(
         "https://www.minervabeauty.com/chair https://www.minervabeauty.com/chair,\nnot a link https://www.sallybeauty.com/dryer",
       ),
-    ).toEqual([
-      "https://www.minervabeauty.com/chair",
-      "https://www.sallybeauty.com/dryer",
-    ]);
+    ).toEqual(["https://www.minervabeauty.com/chair", "https://www.sallybeauty.com/dryer"]);
     expect(
       parseProductLinks(
         Array.from({ length: 9 }, (_, index) => `https://store.example/item-${index}`).join(" "),
@@ -101,7 +98,7 @@ describe("product page reading", () => {
     expect(
       pricesFromHtml(
         '<meta property="product:price:amount" content="469" />' +
-          '<p>$9.99 shipping</p><span>$20 off</span><script>var fee = 50;</script>',
+          "<p>$9.99 shipping</p><span>$20 off</span><script>var fee = 50;</script>",
       ),
     ).toEqual(["$469"]);
   });

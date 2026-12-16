@@ -183,9 +183,7 @@ export function toLocalSiteGrant({ source, html, now = new Date() }) {
     labelled?.date ?? deadlineFromLines(lines) ?? deadlineFromPage(text, now.toISOString());
   // A page that says it is closed, or prints a date that has passed, is a closed
   // row: it keeps no deadline, because a past date is not an opportunity.
-  const isClosed = printed
-    ? deadlineHasPassed(printed, now)
-    : statusOf(lines, null) === "closed";
+  const isClosed = printed ? deadlineHasPassed(printed, now) : statusOf(lines, null) === "closed";
   const closeDate = isClosed ? null : printed;
 
   const award = parseAward(lines);
@@ -305,7 +303,8 @@ const BLOCKED_STATUSES = new Set([403, 429, 503]);
 
 async function crawlSource(source, { fetchImpl = fetch, now = new Date() } = {}) {
   const response = await fetchWithRetry(source.url, { attempts: 2, timeout: 25_000, fetchImpl });
-  if (BLOCKED_STATUSES.has(response.status)) return { rows: [], skipped: 0, blocked: response.status };
+  if (BLOCKED_STATUSES.has(response.status))
+    return { rows: [], skipped: 0, blocked: response.status };
   if (!response.ok) throw new Error(`${source.url} returned HTTP ${response.status}`);
   const result = toLocalSiteGrant({ source, html: await response.text(), now });
   if (result.skip) return { rows: [], skipped: 1, warning: `${source.id}: ${result.skip}` };
@@ -333,8 +332,7 @@ async function main() {
 
   const now = new Date();
   const snapshot = readSnapshot();
-  const previous =
-    snapshot.sources && typeof snapshot.sources === "object" ? snapshot.sources : {};
+  const previous = snapshot.sources && typeof snapshot.sources === "object" ? snapshot.sources : {};
   const sources = onlySource
     ? LOCAL_FOUNDATION_SOURCES.filter((source) => source.id === onlySource)
     : LOCAL_FOUNDATION_SOURCES;
@@ -394,7 +392,9 @@ async function main() {
   };
 
   if (dryRun) {
-    console.log(JSON.stringify({ ok: true, dryRun: true, ...summary, rows: rows.slice(0, 5) }, null, 2));
+    console.log(
+      JSON.stringify({ ok: true, dryRun: true, ...summary, rows: rows.slice(0, 5) }, null, 2),
+    );
     return;
   }
 

@@ -209,11 +209,17 @@ export async function saveIcsFile(
 ): Promise<"shared" | "downloaded" | "cancelled"> {
   const type = "text/calendar;charset=utf-8";
   const file = typeof File === "function" ? new File([content], fileName, { type }) : null;
-  const shareNavigator = typeof navigator === "undefined" ? null : (navigator as FileShareNavigator);
-  const canShare = Boolean(file && shareNavigator?.share && shareNavigator.canShare?.({ files: [file!] }));
+  const shareNavigator =
+    typeof navigator === "undefined" ? null : (navigator as FileShareNavigator);
+  const canShare = Boolean(
+    file && shareNavigator?.share && shareNavigator.canShare?.({ files: [file!] }),
+  );
   if (file && canShare) {
     try {
-      await shareNavigator!.share!({ files: [file], title: options.title ?? "AutoGrant deadlines" });
+      await shareNavigator!.share!({
+        files: [file],
+        title: options.title ?? "AutoGrant deadlines",
+      });
       return "shared";
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return "cancelled";

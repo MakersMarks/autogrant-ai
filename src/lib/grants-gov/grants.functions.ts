@@ -467,8 +467,7 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
   const scopedFirst = [...matched].sort(
     (a, b) =>
       Number(b.geographicScope.level !== "national") -
-        Number(a.geographicScope.level !== "national") ||
-      demographicFit(b) - demographicFit(a),
+        Number(a.geographicScope.level !== "national") || demographicFit(b) - demographicFit(a),
   );
 
   const regional = scopedFirst.map((grant) => ({
@@ -808,7 +807,8 @@ export function selectRegistryPools(data: RegistryPoolInput): Record<string, Uni
 
   const nonDilutive = (grants: UnifiedGrant[]) => grants.filter(isNonDilutiveGrant);
   // A held program must be one AutoGrant can draft and package end to end.
-  const usable = (grants: UnifiedGrant[]) => nonDilutive(grants).filter(isDraftableGrant).filter(isFreeToEnter);
+  const usable = (grants: UnifiedGrant[]) =>
+    nonDilutive(grants).filter(isDraftableGrant).filter(isFreeToEnter);
 
   return {
     Federal: [],

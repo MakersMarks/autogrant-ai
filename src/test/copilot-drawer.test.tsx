@@ -73,7 +73,8 @@ describe("Copilot drawer access", () => {
       quantity: 1,
       unitCost: 549.99,
       priceLink: "https://www.bestbuy.com/site/laptop/6446604.p",
-      priceSource: "bestbuy.com, \"HP 15.6 Laptop\", https://www.bestbuy.com/site/laptop/6446604.p, Read Dec 15, 2026",
+      priceSource:
+        'bestbuy.com, "HP 15.6 Laptop", https://www.bestbuy.com/site/laptop/6446604.p, Read Dec 15, 2026',
     };
     vi.mocked(copilotChat).mockResolvedValue({ reply: "Option 1 is $549.99 at Best Buy.", action });
     const onActionComplete = vi.fn();

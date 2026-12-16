@@ -141,7 +141,7 @@ export function LandingPage({
                       {type.label}
                     </option>
                   ))}
-                  <option value={OTHER_BUSINESS_KEY}>                  Other - type your business</option>
+                  <option value={OTHER_BUSINESS_KEY}> Other - type your business</option>
                 </select>
               </label>
             </div>
@@ -214,8 +214,8 @@ export function LandingPage({
               See which grants you qualify for.
             </h2>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-teal-50/75">
-              Answer a few questions about your business. You get a real count of checked
-              programs that fit you. The same picks open in the directory. No account needed.
+              Answer a few questions about your business. You get a real count of checked programs
+              that fit you. The same picks open in the directory. No account needed.
             </p>
           </div>
           <a
@@ -246,8 +246,8 @@ export function LandingPage({
               <AccordionContent className="text-slate-600">
                 No. We list grants and prizes only. You do not repay them, and you keep full
                 ownership. We leave out loans and any deal that takes part of your business or a
-                share of your sales. We also leave out deals that claim part of what you make.
-                Check each funder&apos;s terms before you apply.
+                share of your sales. We also leave out deals that claim part of what you make. Check
+                each funder&apos;s terms before you apply.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="submit">
@@ -261,8 +261,8 @@ export function LandingPage({
               <AccordionTrigger>Where do the grant facts come from?</AccordionTrigger>
               <AccordionContent className="text-slate-600">
                 Federal listings come from Grants.gov. State, local, corporate and foundation
-                programs come from the funder&apos;s own page. We show an amount, who may apply
-                and a time window only when the funder states it. Confirm every detail on the
+                programs come from the funder&apos;s own page. We show an amount, who may apply and
+                a time window only when the funder states it. Confirm every detail on the
                 funder&apos;s page.
               </AccordionContent>
             </AccordionItem>

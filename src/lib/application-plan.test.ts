@@ -107,11 +107,14 @@ describe("application plan", () => {
 
 describe("post-submission record", () => {
   it("keeps a result, a debrief note and the next cycle date with the application", () => {
-    const plan = withOutcome({ tasks: [] }, {
-      result: "lost",
-      note: "Funder wanted two years of books; add them next time.",
-      resubmitOn: "2027-03-01",
-    });
+    const plan = withOutcome(
+      { tasks: [] },
+      {
+        result: "lost",
+        note: "Funder wanted two years of books; add them next time.",
+        resubmitOn: "2027-03-01",
+      },
+    );
     saveApplicationPlan("app-outcome", plan);
     expect(readApplicationPlan("app-outcome").outcome).toEqual({
       result: "lost",

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { pickGrantsForBusiness, TRY_BUSINESSES, businessTypeFor } from "@/lib/marketing/try-business";
+import {
+  pickGrantsForBusiness,
+  TRY_BUSINESSES,
+  businessTypeFor,
+} from "@/lib/marketing/try-business";
 
 const grant = (title: string, summary = "", keywords: string[] = []) => ({
   title,

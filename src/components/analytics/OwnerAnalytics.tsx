@@ -974,15 +974,11 @@ export function OwnerAnalytics() {
                 fired the quiz finish event.
               </p>
               <div className="mt-3" data-testid="traffic-by-site">
-                <MixList
-                  title="Visits by site"
-                  items={traffic.sites}
-                  total={traffic.visits}
-                />
+                <MixList title="Visits by site" items={traffic.sites} total={traffic.visits} />
                 <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
-                  Each session counts once, under the address that served it. A visit stored
-                  before the site was recorded says “Not recorded”. Lovable&apos;s own dashboard
-                  counts page loads its own way, so its total can differ from this table.
+                  Each session counts once, under the address that served it. A visit stored before
+                  the site was recorded says “Not recorded”. Lovable&apos;s own dashboard counts
+                  page loads its own way, so its total can differ from this table.
                 </p>
               </div>
               {channels.length ? (

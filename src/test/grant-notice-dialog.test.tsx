@@ -1,10 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  GrantNoticeDialog,
-  type NoticeTarget,
-} from "@/components/autogrant/GrantNoticeDialog";
+import { GrantNoticeDialog, type NoticeTarget } from "@/components/autogrant/GrantNoticeDialog";
 import type { Grant } from "@/lib/grants";
 import type { NeedNotice } from "@/lib/grants/notices";
 

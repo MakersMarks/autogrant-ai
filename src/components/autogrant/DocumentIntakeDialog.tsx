@@ -135,7 +135,9 @@ export function DocumentIntakeDialog({
         );
       }
       setStaged(null);
-      setError(friendlyClientError(cause, "The document could not be read. Try again in a moment."));
+      setError(
+        friendlyClientError(cause, "The document could not be read. Try again in a moment."),
+      );
       setPhase("describe");
     }
   };
@@ -385,9 +387,7 @@ export function DocumentIntakeDialog({
 
             {analysis.facts && analysis.facts.length > 0 && (
               <div className="rounded-lg border border-teal-200 bg-teal-50 p-3">
-                <p className="text-xs font-bold text-teal-900">
-                  Details found in this document
-                </p>
+                <p className="text-xs font-bold text-teal-900">Details found in this document</p>
                 <ul className="mt-2 space-y-2">
                   {analysis.facts.map((fact) => (
                     <li key={fact.key} className="text-xs text-slate-900">

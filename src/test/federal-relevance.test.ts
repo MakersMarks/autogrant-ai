@@ -51,9 +51,9 @@ describe("federal relevance before eligibility", () => {
     expect(isNonCompetitiveFederalNotice("Notice of Intent to Award", "A partner is named.")).toBe(
       true,
     );
-    expect(isNonCompetitiveFederalNotice("Downtown Small Business Grant", "Open competition.")).toBe(
-      false,
-    );
+    expect(
+      isNonCompetitiveFederalNotice("Downtown Small Business Grant", "Open competition."),
+    ).toBe(false);
   });
 
   it("keeps a business grant and drops a federal study for a software founder", () => {

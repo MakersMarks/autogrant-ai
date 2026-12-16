@@ -105,7 +105,10 @@ const ALIASES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bcookies?\b|\bcrackers?\b/gu, "cookie cracker manufacturing"],
   [/\bgold ?mines?\b/gu, "gold ore mining"],
   [/\b(silver|copper|iron|coal|metal) ?mines?\b|\bmining\b/gu, "metal ore mining"],
-  [/\bcandy ?stores?\b|\bchocolate ?(shop|store)s?\b|\bconfection(ery|aries)\b/gu, "confectionery nut retailers"],
+  [
+    /\bcandy ?stores?\b|\bchocolate ?(shop|store)s?\b|\bconfection(ery|aries)\b/gu,
+    "confectionery nut retailers",
+  ],
   [/\bimport export\b|\bexporter\b|\bimporter\b/gu, "freight transportation arrangement"],
   [/\bcafes?\b|\bcoffee ?(shop|house)s?\b/gu, "snack nonalcoholic beverage bars"],
   [/\brestaurants?\b|\bdiner\b|\bbistro\b/gu, "restaurants"],
@@ -115,7 +118,10 @@ const ALIASES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bbutcher (shop)?s?\b|\bmeat ?markets?\b/gu, "specialty food retailers"],
   [/\bgrocer(y|ies)\b|\bsupermarkets?\b/gu, "supermarkets grocery retailers"],
   [/\bconvenience ?stores?\b/gu, "convenience retailers vending machine operators"],
-  [/\bliquor ?stores?\b|\bwine (shop|store)s?\b|\bpackage ?stores?\b/gu, "beer wine liquor retailers"],
+  [
+    /\bliquor ?stores?\b|\bwine (shop|store)s?\b|\bpackage ?stores?\b/gu,
+    "beer wine liquor retailers",
+  ],
   [/\bbrewer(y|ies)\b/gu, "breweries"],
   [/\bwinery\b|\bwineries\b|\bvineyards?\b/gu, "wineries"],
   [/\bdistiller(y|ies)\b/gu, "distilleries"],
@@ -131,22 +137,34 @@ const ALIASES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bgift ?(shop|store)s?\b/gu, "gift novelty souvenir retailers"],
   [/\bbook ?(shop|store)s?\b/gu, "book retailers"],
   [/\btoy ?(shop|store)s?\b/gu, "hobby toy game retailers"],
-  [/\bsporting ?goods\b|\bbike ?(shop|store)s?\b|\bbicycle ?(shop|store)s?\b/gu, "sporting goods retailers"],
+  [
+    /\bsporting ?goods\b|\bbike ?(shop|store)s?\b|\bbicycle ?(shop|store)s?\b/gu,
+    "sporting goods retailers",
+  ],
   [/\bpharmac(y|ies)\b|\bdrug ?stores?\b/gu, "pharmacies drug retailers"],
   [/\blumber ?yards?\b/gu, "lumber other building material dealers"],
   [/\bgarden ?centers?\b|\bnurser(y|ies)\b/gu, "lawn garden equipment supplies retailers"],
   [/\bused ?car (dealer|lot)s?\b/gu, "used car dealers"],
   [/\bcar (dealer|dealership)s?\b|\bauto ?dealers?\b/gu, "new car dealers"],
   [/\btire ?(shop|store)s?\b|\btire dealers?\b/gu, "tire dealers"],
-  [/\bauto ?body\b|\bbody ?shop\b|\bcollision (repair|shop)s?\b/gu, "automotive body paint interior repair"],
+  [
+    /\bauto ?body\b|\bbody ?shop\b|\bcollision (repair|shop)s?\b/gu,
+    "automotive body paint interior repair",
+  ],
   [/\bauto ?shops?\b|\bcar ?shops?\b/gu, "automotive mechanical electrical repair"],
-  [/\bmechanic\b|\bmechanics\b|\bauto ?repair\b|\bgarage\b|\btune ?up\b/gu, "automotive mechanical electrical repair"],
+  [
+    /\bmechanic\b|\bmechanics\b|\bauto ?repair\b|\bgarage\b|\btune ?up\b/gu,
+    "automotive mechanical electrical repair",
+  ],
   [/\boil ?change\b|\blube (shop|center)s?\b/gu, "automotive oil change lubrication"],
   [/\bappliance repair\b/gu, "appliance repair maintenance"],
   [/\bcomputer repair\b|\bphone repair\b/gu, "computer office machine repair"],
   [/\bshoe repair\b|\bcobbler\b/gu, "footwear leather goods repair"],
   // Trades and construction.
-  [/\bgeneral contractor(s)?\b|\bconstruction (company|firm)s?\b|\bbuilders?\b/gu, "commercial institutional building construction"],
+  [
+    /\bgeneral contractor(s)?\b|\bconstruction (company|firm)s?\b|\bbuilders?\b/gu,
+    "commercial institutional building construction",
+  ],
   [/\broofing\b|\broofers?\b/gu, "roofing contractors"],
   [/\bplumbing\b|\bplumbers?\b/gu, "plumbing heating air-conditioning contractors"],
   [/\bhvac\b|\ba\/c\b|\bair ?conditioning\b/gu, "plumbing heating air-conditioning contractors"],
@@ -157,33 +175,60 @@ const ALIASES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bconcrete\b/gu, "poured concrete foundation structure contractors"],
   [/\bwelding\b|\bwelders?\b|\bfabrication (shop|business)s?\b/gu, "welding soldering"],
   [/\bmachine ?shop\b|\bmachinists?\b/gu, "machine shops"],
-  [/\blandscap(ers?|ing)\b|\blawn ?care\b|\btree (service|trimming|removal)s?\b/gu, "landscaping services"],
-  [/\bclean(ing)? (service|company|business)s?\b|\bjanitorial\b|\bhouse ?clean(ers?|ing)?\b/gu, "janitorial services"],
+  [
+    /\blandscap(ers?|ing)\b|\blawn ?care\b|\btree (service|trimming|removal)s?\b/gu,
+    "landscaping services",
+  ],
+  [
+    /\bclean(ing)? (service|company|business)s?\b|\bjanitorial\b|\bhouse ?clean(ers?|ing)?\b/gu,
+    "janitorial services",
+  ],
   [/\bpest control\b|\bexterminators?\b/gu, "exterminating pest control services"],
   [/\bmovers?\b|\bmoving (company|business|service)s?\b/gu, "used household office goods moving"],
   [/\btowing\b|\btow ?trucks?\b/gu, "motor vehicle towing"],
   // Transport and logistics.
-  [/\btrucking\b|\btruck ?(drivers?|companies)\b|\bfreight (company|broker)s?\b/gu, "general freight trucking"],
-  [/\bcouriers?\b|\bdelivery (service|company)s?\b|\bdrones? delivery\b/gu, "couriers express delivery services"],
+  [
+    /\btrucking\b|\btruck ?(drivers?|companies)\b|\bfreight (company|broker)s?\b/gu,
+    "general freight trucking",
+  ],
+  [
+    /\bcouriers?\b|\bdelivery (service|company)s?\b|\bdrones? delivery\b/gu,
+    "couriers express delivery services",
+  ],
   [/\btaxi\b|\brideshare\b|\buber\b|\blyft\b/gu, "taxi ridesharing services"],
   [/\bwarehouse(s)?\b|\bfulfillment\b/gu, "general warehousing storage"],
   // Business and professional services.
-  [/\baccounting\b|\bbookkeep(er|ing)s?\b|\bcpa\b/gu, "accounting tax preparation bookkeeping payroll"],
+  [
+    /\baccounting\b|\bbookkeep(er|ing)s?\b|\bcpa\b/gu,
+    "accounting tax preparation bookkeeping payroll",
+  ],
   [/\bconsultants?\b|\bconsulting\b/gu, "administrative management consulting"],
   [/\bsoftware\b|\bapp (developer|company)s?\b|\bsaas\b/gu, "software publishers"],
-  [/\bweb (design|developer|development)s?\b|\bit (company|services?)\b/gu, "computer systems design related services"],
+  [
+    /\bweb (design|developer|development)s?\b|\bit (company|services?)\b/gu,
+    "computer systems design related services",
+  ],
   [/\bgraphic design(er)?s?\b|\bdesign studio\b/gu, "graphic design services"],
-  [/\bmarketing (agency|company|firm)s?\b|\badvertising (agency|firm)s?\b/gu, "advertising agencies"],
+  [
+    /\bmarketing (agency|company|firm)s?\b|\badvertising (agency|firm)s?\b/gu,
+    "advertising agencies",
+  ],
   [/\bpublic relations\b|\bpr (agency|firm)s?\b/gu, "public relations agencies"],
   [/\bprinting\b|\bprint shop\b/gu, "printing"],
   [/\bstaffing (agency|firm)s?\b|\brecruit(er|ing|ment)s?\b/gu, "employment placement agencies"],
-  [/\bsecurity guards?\b|\bsecurity (company|firm|agency)s?\b/gu, "security guards patrol services"],
+  [
+    /\bsecurity guards?\b|\bsecurity (company|firm|agency)s?\b/gu,
+    "security guards patrol services",
+  ],
   [/\binsurance (agency|agent|broker)s?\b/gu, "insurance agencies brokerages"],
   [/\breal ?estate (agent|broker|agency)s?\b/gu, "real estate agents brokers"],
   [/\btravel (agency|agent)s?\b/gu, "travel agencies"],
   [/\bhome ?inspect(ors?|ion)s?\b/gu, "building inspection services"],
   // Health, education and care.
-  [/\bhome (health|care) (agency|company|service)s?\b|\bcaregivers?\b/gu, "home health care services"],
+  [
+    /\bhome (health|care) (agency|company|service)s?\b|\bcaregivers?\b/gu,
+    "home health care services",
+  ],
   [/\bnursing (home|facility)s?\b|\bassisted living\b/gu, "nursing care facilities"],
   [/\bphysical therap(y|ists?)\b/gu, "offices of physical occupational speech therapists"],
   [/\bdental\b|\bdentists?\b/gu, "offices of dentists"],
@@ -192,7 +237,10 @@ const ALIASES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bdriving schools?\b/gu, "automobile driving schools"],
   [/\bdance studio\b|\bdance (school|academy)s?\b/gu, "fine arts schools"],
   [/\bmartial arts\b|\bdojo\b/gu, "sports recreation instruction"],
-  [/\byoga\b|\bpilates\b|\bgym\b|\bfitness\b|\bcrossfit\b/gu, "fitness recreational sports centers"],
+  [
+    /\byoga\b|\bpilates\b|\bgym\b|\bfitness\b|\bcrossfit\b/gu,
+    "fitness recreational sports centers",
+  ],
   // Everything else common in small-business programs.
   [/\bphotocopy\b|\bcopy (shop|center)s?\b/gu, "printing"],
   [/\bday ?spa\b|\bspa\b/gu, "personal care services"],
@@ -297,7 +345,8 @@ const INDEX: Indexed[] = (() => {
 /** A word's rarity across titles: "pest" says more than "service". */
 const DOC_FREQUENCY = (() => {
   const counts = new Map<string, number>();
-  for (const entry of INDEX) for (const token of entry.tokens) counts.set(token, (counts.get(token) ?? 0) + 1);
+  for (const entry of INDEX)
+    for (const token of entry.tokens) counts.set(token, (counts.get(token) ?? 0) + 1);
   return counts;
 })();
 
@@ -335,13 +384,14 @@ function information(word: string): number {
 export function resolveBusinessType(text: string | null | undefined): BusinessTypeMatch | null {
   const raw = String(text ?? "").toLowerCase();
   if (!raw.trim()) return null;
-  const rewritten = ALIASES.reduce((value, [pattern, replacement]) => value.replace(pattern, replacement), raw);
+  const rewritten = ALIASES.reduce(
+    (value, [pattern, replacement]) => value.replace(pattern, replacement),
+    raw,
+  );
   // Only words some industry title actually uses can point at an industry; a
   // town, a country or "own" is ignored instead of diluting the match.
   const inputWords = [
-    ...new Set(
-      words(rewritten).flatMap((word) => (knows(word) ? [word] : splitCompound(word))),
-    ),
+    ...new Set(words(rewritten).flatMap((word) => (knows(word) ? [word] : splitCompound(word)))),
   ];
   if (inputWords.length === 0) return null;
   const total = inputWords.reduce((sum, word) => sum + Math.max(information(word), 0.5), 0);
@@ -349,7 +399,9 @@ export function resolveBusinessType(text: string | null | undefined): BusinessTy
   let best: BusinessTypeMatch | null = null;
   let bestTokens = 0;
   for (const entry of INDEX) {
-    const matched = inputWords.filter((word) => entry.tokens.some((token) => sameWord(word, token)));
+    const matched = inputWords.filter((word) =>
+      entry.tokens.some((token) => sameWord(word, token)),
+    );
     if (matched.length === 0) continue;
     const weight = matched.reduce((sum, word) => sum + Math.max(information(word), 0.5), 0);
     // Half for how much of what they typed landed, half for how much of what
@@ -363,7 +415,12 @@ export function resolveBusinessType(text: string | null | undefined): BusinessTy
           ? entry.tokens.length < bestTokens
           : entry.code.length > best.code.length));
     if (better) {
-      best = { code: entry.code, title: entry.title, phrases: phrasesFromTitle(entry.title), score };
+      best = {
+        code: entry.code,
+        title: entry.title,
+        phrases: phrasesFromTitle(entry.title),
+        score,
+      };
       bestTokens = entry.tokens.length;
     }
   }

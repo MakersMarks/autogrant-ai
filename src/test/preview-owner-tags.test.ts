@@ -55,7 +55,9 @@ describe("owner tag matching", () => {
   });
 
   it("names a restriction for every set-aside the directory uses", () => {
-    const used = new Set(directoryPrograms.flatMap((program) => program.demographicSetAsides ?? []));
+    const used = new Set(
+      directoryPrograms.flatMap((program) => program.demographicSetAsides ?? []),
+    );
     expect(used.size).toBeGreaterThan(0);
     for (const tag of used) {
       expect(restrictionLine(row([tag])), tag).toBeTruthy();
@@ -153,17 +155,8 @@ describe("owner tag matching", () => {
     expect(program?.status).toBe("open");
     expect(program?.demographicSetAsides ?? []).toEqual([]);
     for (const tags of [["black_owned"], ["hispanic_owned"], []]) {
-      const matches = guestMatchList(
-        "IA",
-        "bakery",
-        tags,
-        "",
-        Number.POSITIVE_INFINITY,
-        "",
-      );
-      expect(matches.map((match) => match.id)).toContain(
-        "shophand-small-business-boost-grant",
-      );
+      const matches = guestMatchList("IA", "bakery", tags, "", Number.POSITIVE_INFINITY, "");
+      expect(matches.map((match) => match.id)).toContain("shophand-small-business-boost-grant");
     }
   });
 

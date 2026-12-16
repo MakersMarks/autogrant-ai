@@ -10,7 +10,9 @@ describe("public Supabase build configuration", () => {
     expect(JSON.parse(values["import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY"])).toMatch(
       /^sb_publishable_/,
     );
-    expect(JSON.parse(values["import.meta.env.VITE_SUPABASE_PROJECT_ID"])).toBe("amcuaoihfwtffvyjrbuu");
+    expect(JSON.parse(values["import.meta.env.VITE_SUPABASE_PROJECT_ID"])).toBe(
+      "amcuaoihfwtffvyjrbuu",
+    );
     expect(Object.keys(values)).toHaveLength(3);
   });
 

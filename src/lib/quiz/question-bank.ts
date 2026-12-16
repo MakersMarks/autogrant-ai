@@ -209,12 +209,9 @@ const drafts: Draft[] = [
     ],
     branch(["i_veteran"], (answers) => answers["i_veteran"] === true),
   ),
-  boolean(
-    "i_spouse",
-    "identity",
-    "Is the owner the spouse of a service member or veteran?",
-    { help: "Military-spouse funds are separate from veteran funds and often go unused." },
-  ),
+  boolean("i_spouse", "identity", "Is the owner the spouse of a service member or veteran?", {
+    help: "Military-spouse funds are separate from veteran funds and often go unused.",
+  }),
   boolean(
     "i_immigrant",
     "identity",
@@ -368,12 +365,9 @@ const drafts: Draft[] = [
     "Does the owner identify as neurodivergent or as a person with a disability?",
   ),
   boolean("i_lgbtq", "identity", "Does the owner identify as LGBTQ+?"),
-  boolean(
-    "i_student",
-    "identity",
-    "Is the owner a student or a recent graduate?",
-    { help: "Campus and youth entrepreneurship funds are limited to students and recent graduates." },
-  ),
+  boolean("i_student", "identity", "Is the owner a student or a recent graduate?", {
+    help: "Campus and youth entrepreneurship funds are limited to students and recent graduates.",
+  }),
   single(
     "i_household_income",
     "identity",
@@ -435,17 +429,12 @@ const drafts: Draft[] = [
     ],
     { help: "Some funders ask. Knowing early keeps a draft from stating the opposite." },
   ),
-  single(
-    "j_tax_debt",
-    "justice",
-    "Does the business owe back taxes or an unpaid tax balance?",
-    [
-      option("none", "No"),
-      option("installment", "Yes, on an IRS or state payment plan"),
-      option("delinquent", "Yes, and no payment plan is in place"),
-      option("prefer_not", "Prefer not to say"),
-    ],
-  ),
+  single("j_tax_debt", "justice", "Does the business owe back taxes or an unpaid tax balance?", [
+    option("none", "No"),
+    option("installment", "Yes, on an IRS or state payment plan"),
+    option("delinquent", "Yes, and no payment plan is in place"),
+    option("prefer_not", "Prefer not to say"),
+  ]),
 
   // ── Remaining identity detail ────────────────────────────────────────────
   multi(
@@ -628,7 +617,9 @@ const drafts: Draft[] = [
       option("owner_salary", "Yes, owner salary"),
       option("debt_or_tax", "Yes, debt or back taxes"),
     ],
-    { help: "Most grants exclude these uses; knowing now avoids drafting a budget a funder rejects." },
+    {
+      help: "Most grants exclude these uses; knowing now avoids drafting a budget a funder rejects.",
+    },
   ),
   boolean("c_prior_grant", "capital", "Has the business received a grant before?"),
   boolean("c_prior_federal", "capital", "Has the business received a federal award before?"),

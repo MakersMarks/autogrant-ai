@@ -702,7 +702,13 @@ function csvFields(line, limit) {
 async function exemptIndex(names, eins) {
   const wantedKeys = new Set(names.map(nameKey).filter(Boolean));
   const wantedEins = new Set(
-    eins.map((ein) => String(ein ?? "").replace(/\D/gu, "").padStart(9, "0")).filter(Boolean),
+    eins
+      .map((ein) =>
+        String(ein ?? "")
+          .replace(/\D/gu, "")
+          .padStart(9, "0"),
+      )
+      .filter(Boolean),
   );
   const foundEins = new Set();
   const foundKeys = new Set();
@@ -731,11 +737,10 @@ async function exemptIndex(names, eins) {
 
 /** Read several members of one zip in a single call. Keyed by filer EIN. */
 function unzipMany(zipPath, objectIds) {
-  const result = spawnSync(
-    "unzip",
-    ["-p", zipPath, ...objectIds.map((id) => `${id}_public.xml`)],
-    { maxBuffer: 512 * 1024 * 1024, encoding: "utf8" },
-  );
+  const result = spawnSync("unzip", ["-p", zipPath, ...objectIds.map((id) => `${id}_public.xml`)], {
+    maxBuffer: 512 * 1024 * 1024,
+    encoding: "utf8",
+  });
   const out = new Map();
   if (result.status !== 0 || !result.stdout) return out;
   // The declaration spelling differs between filings, so split on any of it.
@@ -854,7 +859,9 @@ async function runHistory() {
       continue;
     }
     const present = zipEntries(zipPath);
-    const ids = [...new Set(list.filter((item) => present.has(item.objectId)).map((item) => item.objectId))];
+    const ids = [
+      ...new Set(list.filter((item) => present.has(item.objectId)).map((item) => item.objectId)),
+    ];
     unreadFilings += list.length - ids.length;
     for (let index = 0; index < ids.length; index += 16) {
       const found = unzipMany(zipPath, ids.slice(index, index + 16));
@@ -985,7 +992,9 @@ async function runHistory() {
   // The committed summary holds only the funders that paid a business, and
   // only the facts the filing states. The owner still decides what goes live.
   const summaryPath = join(ROOT, "src/data/foundation-business-history.json");
-  const existing = existsSync(summaryPath) ? JSON.parse(readFileSync(summaryPath, "utf8")) : { rows: [] };
+  const existing = existsSync(summaryPath)
+    ? JSON.parse(readFileSync(summaryPath, "utf8"))
+    : { rows: [] };
   const kept = (existing.rows ?? []).filter((row) => row.state !== STATE);
   const fresh = funderRows
     .filter((row) => row.businessGrantCount > 0)
@@ -1062,7 +1071,10 @@ async function runHistory() {
   writeFileSync(
     candidatePath,
     `${JSON.stringify(
-      { updatedAt: new Date().toISOString().slice(0, 10), rows: [...remaining, ...ready.map(candidateRow)] },
+      {
+        updatedAt: new Date().toISOString().slice(0, 10),
+        rows: [...remaining, ...ready.map(candidateRow)],
+      },
       null,
       2,
     )}\n`,
@@ -1171,9 +1183,7 @@ async function main() {
   // The index can name a batch that does not hold the XML, and a filing can sit
   // in a bundle this run did not choose. Read the newest filing that is on disk
   // for a target still unread, so a wrong batch name never hides a grantmaker.
-  const done = new Set(
-    rows.filter((row) => row.status !== "no_filing_read").map((row) => row.ein),
-  );
+  const done = new Set(rows.filter((row) => row.status !== "no_filing_read").map((row) => row.ein));
   const inventory = new Map();
   for (const name of readdirSync(CACHE)) {
     if (!name.startsWith(`${year}_TEOS_XML_`) || !name.endsWith(".zip")) continue;

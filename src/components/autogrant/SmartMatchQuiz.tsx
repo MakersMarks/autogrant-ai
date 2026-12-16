@@ -327,7 +327,8 @@ export function SmartMatchQuiz() {
                         className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
                       />
                       <span className="mt-1 block text-[11px] font-normal text-slate-500">
-                        We match your words to the closest trade. Then we use that trade&apos;s rules.
+                        We match your words to the closest trade. Then we use that trade&apos;s
+                        rules.
                       </span>
                     </label>
                   )}

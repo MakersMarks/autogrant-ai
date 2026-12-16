@@ -275,9 +275,7 @@ describe("the real directory", () => {
       region: { scope: "state", states: ["IA"] },
     });
     expect(classify(cityOnly, filters({ state: "IA" }))).toBe("no");
-    expect(classify(cityOnly, filters({ state: "IA", location: "Davenport, IA" }))).toBe(
-      "match",
-    );
+    expect(classify(cityOnly, filters({ state: "IA", location: "Davenport, IA" }))).toBe("match");
   });
 
   it("keeps a program with no date and no rolling window out of the matches", () => {

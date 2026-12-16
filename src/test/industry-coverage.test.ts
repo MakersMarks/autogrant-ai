@@ -65,9 +65,7 @@ describe("business categories", () => {
     const served = new Set(NAICS_SECTORS.flatMap((sector) => sector.situations));
     const orphans = situationKeys.filter(
       (key) =>
-        !served.has(key) &&
-        !gatedKeys.includes(key) &&
-        !CROSS_CUTTING_SITUATIONS.includes(key),
+        !served.has(key) && !gatedKeys.includes(key) && !CROSS_CUTTING_SITUATIONS.includes(key),
     );
     expect(orphans).toEqual([]);
   });
@@ -131,7 +129,9 @@ describe("quiz questions behind the funder feeds", () => {
 
   it("stores the sector answer in the profile industry text", () => {
     const outcome = deriveQuizOutcome({ b_industry: "Bike repair", b_sector: "81" });
-    expect(outcome.profilePatch.industry).toBe("Bike repair · 81 - Other Services (except Public Administration)");
+    expect(outcome.profilePatch.industry).toBe(
+      "Bike repair · 81 - Other Services (except Public Administration)",
+    );
     expect(outcome.documentNotes.join(" ")).toContain("81 - Other Services");
   });
 

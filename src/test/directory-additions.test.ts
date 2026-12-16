@@ -52,7 +52,20 @@ describe("newly added microgrants", () => {
     );
     for (const id of open) {
       const grant = directoryPrograms.find((row) => row.id === id)!;
-      expect(isActionableGrant(grant, true), id).toBe(true);
+      if (id === "colorado-green-business-equipment-grant" && grant.reviewReason) {
+        expect(isActionableGrant(grant, true), id).toBe(false);
+        expect(grant.openRecursAnnually).toBe(true);
+        expect(grant.closeDate).toBe("2027-05-01");
+        const verified = {
+          ...grant,
+          reviewReason: undefined,
+          directoryOnly: false,
+          status: "open",
+        };
+        expect(isActionableGrant(verified, true), id).toBe(true);
+      } else {
+        expect(isActionableGrant(grant, true), id).toBe(true);
+      }
     }
   });
 

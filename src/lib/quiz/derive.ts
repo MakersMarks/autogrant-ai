@@ -268,7 +268,9 @@ export function deriveQuizOutcome(answers: QuizAnswers): QuizOutcome {
     justiceNotes.push("A state occupational license is currently blocked by the founder's record.");
     missingEvidence.push("State occupational license or a written waiver");
   } else if (licensing === "obtained") {
-    justiceNotes.push("The founder holds the state occupational license or waiver the industry requires.");
+    justiceNotes.push(
+      "The founder holds the state occupational license or waiver the industry requires.",
+    );
   }
 
   const restitution = str(answers, "j_restitution");
@@ -343,7 +345,9 @@ export function deriveQuizOutcome(answers: QuizAnswers): QuizOutcome {
   } else if (cofounder === "minority") {
     notes.push("A co-founder who is a U.S. citizen or permanent resident owns less than 50%.");
   } else if (cofounder === "no") {
-    notes.push("Every owner is foreign-born; federal programs limited to citizen-majority entities do not fit.");
+    notes.push(
+      "Every owner is foreign-born; federal programs limited to citizen-majority entities do not fit.",
+    );
   }
 
   if (bool(answers, "b_rural")) {
@@ -396,7 +400,9 @@ export function deriveQuizOutcome(answers: QuizAnswers): QuizOutcome {
   if (reimbursement === "float") {
     notes.push("The applicant can float costs for 30 to 90 days while awaiting reimbursement.");
   } else if (reimbursement === "advance") {
-    notes.push("The applicant needs advance or upfront disbursement, not reimbursement-only awards.");
+    notes.push(
+      "The applicant needs advance or upfront disbursement, not reimbursement-only awards.",
+    );
   }
 
   const prohibited = str(answers, "c_prohibited_use");

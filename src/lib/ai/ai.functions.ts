@@ -441,7 +441,6 @@ const copilotReplySchema = z.object({
   action: copilotActionSchema,
 });
 
-
 const copilotActionInputSchema = z.discriminatedUnion("type", copilotActionOptions);
 
 const copilotMessagesSchema = z.array(
@@ -720,8 +719,7 @@ export const copilotChat = createServerFn({ method: "POST" })
       )
       .eq("user_id", context.userId)
       .order("created_at");
-    if (documentsError)
-      throw new Error("Could not load your Vault inventory for Copilot context.");
+    if (documentsError) throw new Error("Could not load your Vault inventory for Copilot context.");
     const vaultDocuments = vaultDocumentRows ?? [];
     const vaultInventory = vaultDocuments.map(vaultMetadataForModel);
     let evidenceRequest: Promise<{
@@ -849,10 +847,7 @@ export const copilotChat = createServerFn({ method: "POST" })
               const origin = vaultDocumentOrigin(doc.slot_key);
               if (!includeReference && origin === "grant_reference") return false;
               if (wantedIds && !wantedIds.has(doc.id)) return false;
-              if (
-                args.slotKey &&
-                resolveVaultSlotKey(doc.slot_key, doc.file_name) !== args.slotKey
-              )
+              if (args.slotKey && resolveVaultSlotKey(doc.slot_key, doc.file_name) !== args.slotKey)
                 return false;
               if (
                 args.categoryTag &&
@@ -893,7 +888,9 @@ export const copilotChat = createServerFn({ method: "POST" })
             .sort((left, right) => right.score - left.score);
           if (!includeContents) {
             return {
-              documents: metadataHits.slice(0, limit).map((item) => vaultMetadataForModel(item.doc)),
+              documents: metadataHits
+                .slice(0, limit)
+                .map((item) => vaultMetadataForModel(item.doc)),
               matchedBy: tokens.length ? "filename and labels" : "filters",
               ...(metadataHits.length > limit
                 ? { note: `Showing the first ${limit} of ${metadataHits.length} matches.` }
@@ -937,8 +934,7 @@ export const copilotChat = createServerFn({ method: "POST" })
               continue;
             }
             const lower = text.toLowerCase();
-            const contentMatch =
-              !tokens.length || tokens.every((token) => lower.includes(token));
+            const contentMatch = !tokens.length || tokens.every((token) => lower.includes(token));
             const inMetadata = metadataIds.has(doc.id);
             if (tokens.length && !contentMatch && !inMetadata) continue;
             const snippet = contentMatch && tokens[0] ? buildSnippet(text, tokens[0]) : null;
@@ -971,10 +967,11 @@ export const copilotChat = createServerFn({ method: "POST" })
         execute: async ({ query, limit }) => {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const industry = profile?.industry?.trim().slice(0, 40) || "general";
-          const result = await lookupEquipmentPrices(
-            supabaseAdmin as unknown as PriceLookupDb,
-            { query, industry, limit: limit ?? 3 },
-          );
+          const result = await lookupEquipmentPrices(supabaseAdmin as unknown as PriceLookupDb, {
+            query,
+            industry,
+            limit: limit ?? 3,
+          });
           if (result.options.length) {
             return {
               status: result.status,
@@ -1439,9 +1436,14 @@ If you write a plain text response instead of JSON, that is also fine—just mak
         /(?:^|[—–,·]\s*|\bprice\s+)read\s+([A-Z][a-z]{2} \d{1,2}, \d{4})([^.]*)/iu.exec(
           action.priceSource,
         );
-      const rawLabel = action.readLabel?.trim() || (fromSource ? `Read ${fromSource[1]}${fromSource[2] ?? ""}` : "");
+      const rawLabel =
+        action.readLabel?.trim() ||
+        (fromSource ? `Read ${fromSource[1]}${fromSource[2] ?? ""}` : "");
       const readText = rawLabel
-        ? `Read ${rawLabel.replace(/^.*?\bread\s+/iu, "").replace(/\s+/gu, " ").trim()}`
+        ? `Read ${rawLabel
+            .replace(/^.*?\bread\s+/iu, "")
+            .replace(/\s+/gu, " ")
+            .trim()}`
         : "";
       return {
         reply: parsed.data.reply,
@@ -1790,7 +1792,9 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
     }
 
     if (data.type === "add_budget_equipment_item") {
-      throw new Error("Equipment worksheet lines are added from the Budget page confirmation card.");
+      throw new Error(
+        "Equipment worksheet lines are added from the Budget page confirmation card.",
+      );
     }
 
     if (data.type === "add_budget_line_item") {

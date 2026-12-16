@@ -14,9 +14,7 @@ export function countSyllables(word: string): number {
   // An acronym or a short word is one beat: EIN, UEI, IRS, PDF, LLC.
   if (word.length <= 5 && word === word.toUpperCase() && /^[A-Z]+$/u.test(word)) return 1;
   if (clean.length <= 3) return 1;
-  const trimmed = clean
-    .replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/u, "")
-    .replace(/^y/u, "");
+  const trimmed = clean.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/u, "").replace(/^y/u, "");
   const groups = trimmed.match(/[aeiouy]{1,2}/gu);
   return Math.max(1, groups?.length ?? 1);
 }

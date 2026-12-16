@@ -37,9 +37,12 @@ export async function draftJobOnEdge(input: {
       },
       body: JSON.stringify({ jobId: input.jobId }),
     });
-    const payload = (await response.json().catch(() => null)) as
-      | { status?: unknown; drafted?: unknown; remaining?: unknown; error?: unknown }
-      | null;
+    const payload = (await response.json().catch(() => null)) as {
+      status?: unknown;
+      drafted?: unknown;
+      remaining?: unknown;
+      error?: unknown;
+    } | null;
     if (!response.ok) {
       const message =
         typeof payload?.error === "string" && payload.error

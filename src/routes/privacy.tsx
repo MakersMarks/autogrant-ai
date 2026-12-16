@@ -53,9 +53,9 @@ function PrivacyPage() {
           <p className={body}>
             You can ask for a draft, a grant read, a document review or a Copilot answer. For each
             one, AutoGrant sends only what that request needs. That can be your profile and budget
-            figures. It can be the Vault files you attached and the notice text. The request goes
-            to the AI provider set up for this site. AutoGrant does not keep it except for the
-            result you save.
+            figures. It can be the Vault files you attached and the notice text. The request goes to
+            the AI provider set up for this site. AutoGrant does not keep it except for the result
+            you save.
           </p>
         </section>
 
@@ -72,8 +72,8 @@ function PrivacyPage() {
           <h2 className={heading}>Your documents and your data</h2>
           <p className={body}>
             Vault files are private to your account and stored in private storage. You can delete a
-            file at any time. We count site traffic ourselves. These counts do not include the
-            text of your messages or your quiz answers.
+            file at any time. We count site traffic ourselves. These counts do not include the text
+            of your messages or your quiz answers.
           </p>
         </section>
 

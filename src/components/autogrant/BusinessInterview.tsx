@@ -27,9 +27,9 @@ export function BusinessStoryField({
         className="w-full rounded-xl border border-border bg-background p-3 text-sm leading-relaxed text-foreground"
       />
       <span className="block text-[11px] leading-relaxed">
-        Write two or three sentences as if you were telling a neighbor. AutoGrant uses this to
-        find grants and ask follow-ups. It also copies the sound of your writing in drafts. You can
-        edit this later.
+        Write two or three sentences as if you were telling a neighbor. AutoGrant uses this to find
+        grants and ask follow-ups. It also copies the sound of your writing in drafts. You can edit
+        this later.
       </span>
       <span className="block text-[11px] text-muted-foreground">
         {value.length} / 4000 characters

@@ -21,15 +21,24 @@ export type GrantApplicantRequirements = {
   ageMax: number | null;
 };
 
-const NO_REQUIREMENTS: GrantApplicantRequirements = { citizenship: null, ageMin: null, ageMax: null };
+const NO_REQUIREMENTS: GrantApplicantRequirements = {
+  citizenship: null,
+  ageMin: null,
+  ageMax: null,
+};
 
-const CITIZENSHIP_SIGNAL = /\b(u\.?\s?s\.?\s?citizens?|u\.?\s?s\.?\s?citizenship|permanent residents?|green cards?|lawful permanent residents?)\b/i;
-const CITIZEN_OR_PR = /\b(citizens?[^.]{0,80}(or|and)[^.]{0,60}(permanent residents?|green cards?)|(permanent residents?|green cards?)[^.]{0,60}(or|and)[^.]{0,40}citizens?)\b/i;
-const CITIZEN_ONLY = /\b(u\.?\s?s\.?\s?citizens?\s+only|only\s+(u\.?\s?s\.?\s?)?citizens?|must\s+be\s+(a\s+)?(u\.?\s?s\.?\s?)?citizens?)\b/i;
+const CITIZENSHIP_SIGNAL =
+  /\b(u\.?\s?s\.?\s?citizens?|u\.?\s?s\.?\s?citizenship|permanent residents?|green cards?|lawful permanent residents?)\b/i;
+const CITIZEN_OR_PR =
+  /\b(citizens?[^.]{0,80}(or|and)[^.]{0,60}(permanent residents?|green cards?)|(permanent residents?|green cards?)[^.]{0,60}(or|and)[^.]{0,40}citizens?)\b/i;
+const CITIZEN_ONLY =
+  /\b(u\.?\s?s\.?\s?citizens?\s+only|only\s+(u\.?\s?s\.?\s?)?citizens?|must\s+be\s+(a\s+)?(u\.?\s?s\.?\s?)?citizens?)\b/i;
 
 const AGE_RANGE = /\b(?:ages?|aged)\s*(\d{1,2})\s*(?:-|to|through|–)\s*(\d{1,2})\b/i;
-const AGE_MIN = /\b(?:at least|minimum(?: age)?(?: of)?|must be|aged?|older than)\s*(\d{1,2})\b(?:\s*(?:years|yrs))?/i;
-const AGE_MAX = /\b(?:under|younger than|no older than|up to)\s*(?:the\s+age\s+of\s*)?(\d{1,2})\b(?:\s*(?:years|yrs))?(?:\s*(?:of age|old))?/i;
+const AGE_MIN =
+  /\b(?:at least|minimum(?: age)?(?: of)?|must be|aged?|older than)\s*(\d{1,2})\b(?:\s*(?:years|yrs))?/i;
+const AGE_MAX =
+  /\b(?:under|younger than|no older than|up to)\s*(?:the\s+age\s+of\s*)?(\d{1,2})\b(?:\s*(?:years|yrs))?(?:\s*(?:of age|old))?/i;
 
 /**
  * "Serves youth ages 14-24" is a rule about who the program helps, not about
@@ -81,7 +90,9 @@ function scanAge(value: string): { ageMin: number | null; ageMax: number | null 
   return { ageMin: null, ageMax: null };
 }
 
-export function detectApplicantRequirements(text: string | null | undefined): GrantApplicantRequirements {
+export function detectApplicantRequirements(
+  text: string | null | undefined,
+): GrantApplicantRequirements {
   const value = text ?? "";
   if (!value.trim()) return NO_REQUIREMENTS;
 
@@ -111,7 +122,9 @@ export function applicantRequirementWarnings(
 
   if (requirements.citizenship === "us_citizen") {
     if (!facts.citizenship) {
-      warnings.push("This listing states a U.S. citizenship requirement; the profile does not say. Confirm on the official notice.");
+      warnings.push(
+        "This listing states a U.S. citizenship requirement; the profile does not say. Confirm on the official notice.",
+      );
     } else if (facts.citizenship !== "us_citizen") {
       warnings.push(
         `Requires U.S. citizenship; the profile says ${CITIZENSHIP_LABEL[facts.citizenship]}. Confirm on the official notice.`,
@@ -119,7 +132,9 @@ export function applicantRequirementWarnings(
     }
   } else if (requirements.citizenship === "us_citizen_or_pr") {
     if (!facts.citizenship) {
-      warnings.push("This listing requires U.S. citizenship or permanent residency; the profile does not say.");
+      warnings.push(
+        "This listing requires U.S. citizenship or permanent residency; the profile does not say.",
+      );
     } else if (facts.citizenship === "other") {
       warnings.push(
         "Requires U.S. citizenship or permanent residency; the profile matches neither. Confirm on the official notice.",

@@ -24,9 +24,15 @@ describe("federal research grants", () => {
   });
 
   it("dates the two windows that close first", () => {
-    expect(isUnifiedGrantOpen(byId("doe-sbir-phase-1")!, new Date("2026-12-16T12:00:00Z"))).toBe(true);
-    expect(isUnifiedGrantOpen(byId("doe-sbir-phase-1")!, new Date("2026-12-17T12:00:00Z"))).toBe(false);
-    expect(isUnifiedGrantOpen(byId("nasa-sbir-phase-1")!, new Date("2027-01-20T12:00:00Z"))).toBe(true);
+    expect(isUnifiedGrantOpen(byId("doe-sbir-phase-1")!, new Date("2026-12-16T12:00:00Z"))).toBe(
+      true,
+    );
+    expect(isUnifiedGrantOpen(byId("doe-sbir-phase-1")!, new Date("2026-12-17T12:00:00Z"))).toBe(
+      false,
+    );
+    expect(isUnifiedGrantOpen(byId("nasa-sbir-phase-1")!, new Date("2027-01-20T12:00:00Z"))).toBe(
+      true,
+    );
   });
 
   it("holds the Iowa competition until March 2027", () => {

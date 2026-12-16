@@ -55,13 +55,12 @@ export function GrantsIndexPage({
             Small business grants, sorted the way you search.
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-teal-50/80 sm:text-base">
-            Pick your owner group, your trade or your state. Each page lists checked programs
-            with the funder&apos;s amount, deadline and application link. No account and no
-            paywall.
+            Pick your owner group, your trade or your state. Each page lists checked programs with
+            the funder&apos;s amount, deadline and application link. No account and no paywall.
           </p>
           <p className="mt-4 text-xs text-teal-100/60">
-            Directory checked {checkedLabel(today).replace("Checked ", "")}. A program
-            appears only when its page states an amount and a current window.
+            Directory checked {checkedLabel(today).replace("Checked ", "")}. A program appears only
+            when its page states an amount and a current window.
           </p>
           <a
             href="/discover-profile"
@@ -107,8 +106,8 @@ export function GrantsIndexPage({
           </h2>
           <p className="mt-2 text-sm text-slate-600">
             A state page lists checked programs that name that state. It also lists national
-            programs a business there can use. We publish a state page only after we check a
-            program that names that state.
+            programs a business there can use. We publish a state page only after we check a program
+            that names that state.
           </p>
           <ul className="mt-5 flex flex-wrap gap-2">
             {states.map((state) => (
@@ -130,11 +129,10 @@ export function GrantsIndexPage({
             How this list is checked
           </h2>
           <p className="mt-2 text-sm text-slate-600">
-            Federal listings come from Grants.gov. State, local, corporate and foundation
-            programs come from the funder&apos;s own page. We list a program only when its page
-            states an amount and a current window, or says it is rolling. We leave out any
-            program that charges an entry fee. A founder should not pay to be considered. Read
-            more on the{" "}
+            Federal listings come from Grants.gov. State, local, corporate and foundation programs
+            come from the funder&apos;s own page. We list a program only when its page states an
+            amount and a current window, or says it is rolling. We leave out any program that
+            charges an entry fee. A founder should not pay to be considered. Read more on the{" "}
             <a href="/trust" className="font-semibold text-teal-700 underline">
               trust page
             </a>

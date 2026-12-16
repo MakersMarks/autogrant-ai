@@ -339,9 +339,9 @@ export function PublicGrantsPreview({
               Live grant directory
             </h2>
             <p className="mt-1 hidden text-sm text-slate-600 sm:block">
-              Checked programs and live federal grants. Pick your business type and state. A
-              program is a match only when a business like yours may apply. An account is needed
-              only to save, match or draft.
+              Checked programs and live federal grants. Pick your business type and state. A program
+              is a match only when a business like yours may apply. An account is needed only to
+              save, match or draft.
             </p>
           </div>
           <button

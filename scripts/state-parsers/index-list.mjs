@@ -17,15 +17,14 @@ import { fetchWithRetry, htmlToLines, sleep } from "../state-portal-crawlers.mjs
 import { isRepayableGrant } from "../../supabase/functions/_shared/repayable-policy.mjs";
 import { parseProgramPage } from "./tn.mjs";
 
-const GRANT_WORD =
-  /\b(grants?|fund|funding|awards?|incentives?|assistance|rebates?|programs?)\b/i;
+const GRANT_WORD = /\b(grants?|fund|funding|awards?|incentives?|assistance|rebates?|programs?)\b/i;
 /** Things that sit in a program index without being a grant a business can win. */
 const EXCLUDE_TITLE =
   /\b(reports?|lookup|news|events?|webinars?|calendar|training|credits?|loans?|tax(?:es)?|boards?|commissions?|staff|contact)\b/i;
-const EXCLUDE_PATH =
-  /\/(reports?|news|events?|calendar|lookup|login|contact|about|staff|board)\b/i;
+const EXCLUDE_PATH = /\/(reports?|news|events?|calendar|lookup|login|contact|about|staff|board)\b/i;
 const PROGRAM_PATH = /\/(grants?|programs?|fund|funding|incentives?|assistance|awards?)\b/i;
-const SECTION_LABEL = /^(?:programs?|grants?|funding(?:\s+opportunities)?|incentives?|assistance|awards?)$/i;
+const SECTION_LABEL =
+  /^(?:programs?|grants?|funding(?:\s+opportunities)?|incentives?|assistance|awards?)$/i;
 /** A page that only names governments is not an opportunity for a business. */
 const GOVERNMENT_ONLY =
   /\b(local governments?|municipalities|counties|county boards?|cities|townships?|public entities|units? of government|public water systems|state agencies|school districts?)\b/i;
@@ -128,9 +127,7 @@ export async function crawlState(
     throw new Error(`${state.portalName} index contained no program links.`);
   }
   if (links.length > maxPrograms) {
-    warnings.push(
-      `${links.length} program links on the index; reading the first ${maxPrograms}.`,
-    );
+    warnings.push(`${links.length} program links on the index; reading the first ${maxPrograms}.`);
   }
 
   for (const link of links.slice(0, maxPrograms)) {
@@ -183,9 +180,7 @@ export async function crawlState(
       awardFloor: page.awardCeiling === undefined ? undefined : 0,
       awardCeiling: page.awardCeiling,
       ...(summary ? { summary } : {}),
-      eligibleEntityTypes: Array.isArray(page.eligibleEntityTypes)
-        ? page.eligibleEntityTypes
-        : [],
+      eligibleEntityTypes: Array.isArray(page.eligibleEntityTypes) ? page.eligibleEntityTypes : [],
     });
     if (pauseMs > 0) await sleep(pauseMs);
   }

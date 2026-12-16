@@ -76,7 +76,8 @@ describe("BudgetBuilder", () => {
           quantity: 1,
           unitCost: 549.99,
           priceLink: "https://www.bestbuy.com/site/laptop/6446604.p",
-          priceSource: "bestbuy.com, \"Laptop\", https://www.bestbuy.com/site/laptop/6446604.p, Read Dec 15, 2026",
+          priceSource:
+            'bestbuy.com, "Laptop", https://www.bestbuy.com/site/laptop/6446604.p, Read Dec 15, 2026',
         }}
       />,
     );
@@ -257,9 +258,7 @@ describe("BudgetBuilder", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Search stores" }));
 
-    expect(
-      await screen.findByText(/Price search is not available just now/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Price search is not available just now/)).toBeInTheDocument();
     expect(screen.queryByText(/BRAVE_SEARCH_API_KEY/)).not.toBeInTheDocument();
   });
 

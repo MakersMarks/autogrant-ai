@@ -10,12 +10,7 @@
  */
 
 export type StudioTodoKind =
-  | "notice"
-  | "evidence"
-  | "document"
-  | "budget"
-  | "facts"
-  | "placeholders";
+  "notice" | "evidence" | "document" | "budget" | "facts" | "placeholders";
 
 export type StudioTodo = {
   kind: StudioTodoKind;
@@ -91,7 +86,7 @@ export function studioTodos(input: {
     kind: "facts",
     id: "facts",
     label: "Type the facts this draft must state",
-          detail: input.factsCount
+    detail: input.factsCount
       ? `${input.factsCount} fact${input.factsCount === 1 ? "" : "s"} saved for this grant. Add any number the draft still lacks.`
       : "Numbers, dates, partners and quotes go in “Facts and proof to use in this draft”. The writer uses them instead of brackets.",
     done: input.factsCount > 0,

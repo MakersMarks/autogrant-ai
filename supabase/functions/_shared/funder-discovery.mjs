@@ -768,7 +768,9 @@ export function parseFoundationLead(payload) {
     location,
     latestYear: Number.isFinite(year) && year > 1900 ? year : null,
     filingType:
-      Number(organization?.foundation_code) === 2 ? "Private foundation (990-PF)" : "IRS-filing grantmaker",
+      Number(organization?.foundation_code) === 2
+        ? "Private foundation (990-PF)"
+        : "IRS-filing grantmaker",
     url: `${PROPUBLICA_ORG}${ein.replace(/-/gu, "")}`,
     totalAssets: finiteAmount(organization?.asset_amount),
   };
@@ -906,7 +908,9 @@ const NAVIGATION_SIGNAL =
 
 /** Decode DuckDuckGo Lite result links, keep distinct pages, drop noise. */
 function registrableDomain(host) {
-  const parts = String(host ?? "").toLowerCase().split(".");
+  const parts = String(host ?? "")
+    .toLowerCase()
+    .split(".");
   return parts.slice(-2).join(".");
 }
 
@@ -931,12 +935,17 @@ export function applicationRouteSummary(html, url) {
   let own = false;
   const anchor = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]{0,160}?)<\/a>/giu;
   let match;
-  while ((match = anchor.exec(raw)) !== null) routes.push({ href: match[1], text: decodeEntities(match[2]) });
+  while ((match = anchor.exec(raw)) !== null)
+    routes.push({ href: match[1], text: decodeEntities(match[2]) });
   const form = /<form\b[^>]*action=["']([^"']+)["']/giu;
   while ((match = form.exec(raw)) !== null) routes.push({ href: match[1], text: "form" });
   for (const route of routes) {
     const target = `${route.href} ${route.text}`;
-    if (!/\b(?:apply|application|apply-now|start[- ]?(?:your|an)[- ]?application|submit)\b/iu.test(target)) {
+    if (
+      !/\b(?:apply|application|apply-now|start[- ]?(?:your|an)[- ]?application|submit)\b/iu.test(
+        target,
+      )
+    ) {
       continue;
     }
     let resolved;
@@ -951,8 +960,7 @@ export function applicationRouteSummary(html, url) {
     domains.add(targetDomain);
     if (targetDomain === domain) own = true;
   }
-  const portal =
-    domains.size === 1 && isSubmissionPortal([...domains][0] ?? "");
+  const portal = domains.size === 1 && isSubmissionPortal([...domains][0] ?? "");
   return { own, portal, distinctDomains: domains.size };
 }
 
@@ -966,7 +974,10 @@ export function hasOwnApplicationRoute(html, url) {
  * that never take an application.
  */
 export function webSearchUrl(situation) {
-  const phrase = String(situation?.keywords?.[0] ?? situation?.key ?? "grant").replace(/\s+/gu, " ");
+  const phrase = String(situation?.keywords?.[0] ?? situation?.key ?? "grant").replace(
+    /\s+/gu,
+    " ",
+  );
   // City facade and equipment microgrants live on .gov and .us hostnames, not on
   // the .org foundation sites, so a situation can widen or drop the scope.
   const scope = situation?.searchScope === "any" ? "" : ` site:${situation?.searchScope ?? ".org"}`;
@@ -975,7 +986,9 @@ export function webSearchUrl(situation) {
 
 /** True for hosts that host articles, marketplaces or indexes rather than funders. */
 export function isNoiseSearchHost(host) {
-  const value = String(host ?? "").toLowerCase().replace(/^www\./u, "");
+  const value = String(host ?? "")
+    .toLowerCase()
+    .replace(/^www\./u, "");
   if (!value) return true;
   return NOISE_DOMAINS.some((noise) => value === noise || value.endsWith(`.${noise}`));
 }
@@ -1019,7 +1032,9 @@ export function parseSearchLinks(html, limit = 10) {
 export function funderNameFromPage(html, host) {
   const raw = String(html ?? "");
   const text = decodeEntities(raw);
-  const cleanHost = String(host ?? "").toLowerCase().replace(/^www\./u, "");
+  const cleanHost = String(host ?? "")
+    .toLowerCase()
+    .replace(/^www\./u, "");
   // A city page names itself in the body ("The City of Newburgh supports...").
   const city = /\bCity of ([A-Z][A-Za-z.'-]*(?:\s+[A-Z][A-Za-z.'-]*){0,3})\b/u.exec(text);
   if (city) {
@@ -1096,12 +1111,17 @@ export function verifyProgramPage(html, url = "", nowIso = new Date().toISOStrin
   }
   // A fund page that lists several sub-programs is not one program. The
   // amounts and eligibility on the page belong to different programs.
-  if (/\bthe fund includes\b|\bbusiness support programs\b|\bcoming soon\b|\bmultiple programs\b/iu.test(text)) {
+  if (
+    /\bthe fund includes\b|\bbusiness support programs\b|\bcoming soon\b|\bmultiple programs\b/iu.test(
+      text,
+    )
+  ) {
     return { ok: false, reason: "program hub, not one program" };
   }
   const title = programTitleFromPage(raw);
   if (title.length < 4) return { ok: false, reason: "no usable title" };
-  if (LISTICLE_TITLE.test(title)) return { ok: false, reason: "article about grants, not a program" };
+  if (LISTICLE_TITLE.test(title))
+    return { ok: false, reason: "article about grants, not a program" };
   const routes = applicationRouteSummary(raw, url);
   if (!routes.own && !routes.portal) {
     return { ok: false, reason: "no application route on the funder's own domain" };
@@ -1111,10 +1131,7 @@ export function verifyProgramPage(html, url = "", nowIso = new Date().toISOStrin
   if (routes.distinctDomains > 2) {
     return { ok: false, reason: "directory of other funders' programs, not a program page" };
   }
-  if (
-    !isNonDilutiveTitle(title) ||
-    !isNonDilutiveText(text.slice(0, 4000))
-  ) {
+  if (!isNonDilutiveTitle(title) || !isNonDilutiveText(text.slice(0, 4000))) {
     return { ok: false, reason: "reads as a loan, equity or royalty program" };
   }
   const snippet = bestQuoteSnippet(text);
@@ -1496,7 +1513,9 @@ function isFederalHost(host) {
 export function statesInText(text) {
   const body = String(text ?? "");
   const found = new Set();
-  for (const match of body.matchAll(/\b[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,3},\s*([A-Z]{2})\b/gu)) {
+  for (const match of body.matchAll(
+    /\b[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,3},\s*([A-Z]{2})\b/gu,
+  )) {
     if (STATE_CODE_SET.has(match[1])) found.add(match[1]);
   }
   for (const [name, code] of Object.entries(STATE_NAMES)) {
@@ -1525,7 +1544,9 @@ function plainText(value) {
  * program, and only explicit national wording makes a row national.
  */
 export function deriveGeographicScope({ url = "", host = "", title = "", funder = "", text = "" }) {
-  let cleanHost = String(host ?? "").toLowerCase().replace(/^www\./u, "");
+  let cleanHost = String(host ?? "")
+    .toLowerCase()
+    .replace(/^www\./u, "");
   if (!cleanHost) {
     try {
       cleanHost = new URL(url).hostname.toLowerCase().replace(/^www\./u, "");
@@ -1752,7 +1773,8 @@ export function admissionProblem(row) {
   }
   if (!Array.isArray(row.prerequisites) || row.prerequisites.length === 0) return "no caveats";
   if (!isNonDilutiveTitle(row.title)) return "title reads as a repayable or dilutive instrument";
-  if (!isNonDilutiveText(row.summary_text ?? "")) return "summary reads as a repayable or dilutive instrument";
+  if (!isNonDilutiveText(row.summary_text ?? ""))
+    return "summary reads as a repayable or dilutive instrument";
   const hasTag = Array.isArray(row.demographic_set_asides) && row.demographic_set_asides.length > 0;
   if (hasTag !== row.requires_strict_demographic) {
     return "a tagged row must be strict-demographic and an untagged row must not be";

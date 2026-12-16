@@ -23,9 +23,9 @@ describe("the checked grant directory", () => {
   });
 
   it("holds no closed, repaid, equity or lead-generation listing", () => {
-    expect(directoryPrograms.filter((p) => p.status === "closed" || p.status === "archived")).toEqual(
-      [],
-    );
+    expect(
+      directoryPrograms.filter((p) => p.status === "closed" || p.status === "archived"),
+    ).toEqual([]);
     expect(directoryPrograms.filter((p) => p.requiresRepayment === true)).toEqual([]);
     expect(directoryPrograms.filter((p) => p.isDilutive === true)).toEqual([]);
     for (const program of directoryPrograms.filter((p) => !p.directoryOnly)) {
@@ -100,4 +100,18 @@ describe("the checked grant directory", () => {
       rows.filter((row) => (row.states ?? []).filter((code) => code !== "ALL").length === 0).length,
     ).toBeGreaterThan(3);
   });
+});
+
+it("keeps source reviews visible as references without offering an application", () => {
+  for (const program of directoryPrograms.filter((row) => row.reviewReason)) {
+    expect(program.directoryOnly).toBe(true);
+    expect(program.status).toBe("unknown");
+    expect(program.isRolling).toBe(false);
+    expect(program.deadline).toContain("Under review");
+    const preview = directoryPreviewPrograms(TODAY).find((row) => row.id === program.id);
+    if (preview) {
+      expect(preview.is_rolling).toBe(false);
+      expect(preview.close_date).toBeNull();
+    }
+  }
 });

@@ -36,9 +36,9 @@ describe("detectApplicantRequirements", () => {
       ageMin: 16,
       ageMax: 24,
     });
-    expect(detectApplicantRequirements("Applicants must be at least 21 years of age.")).toMatchObject(
-      { ageMin: 21, ageMax: null },
-    );
+    expect(
+      detectApplicantRequirements("Applicants must be at least 21 years of age."),
+    ).toMatchObject({ ageMin: 21, ageMax: null });
   });
 
   it("ignores numbers that cannot be an applicant age", () => {
@@ -123,9 +123,10 @@ describe("applicantRequirementWarnings", () => {
 
 describe("applicantFactsFromQuiz", () => {
   it("maps the quiz answers it can trust", () => {
-    expect(
-      applicantFactsFromQuiz({ i_work_auth: "citizen", i_age_band: "25_39" }),
-    ).toEqual({ citizenship: "us_citizen", age: { minYears: 25, maxYears: 39 } });
+    expect(applicantFactsFromQuiz({ i_work_auth: "citizen", i_age_band: "25_39" })).toEqual({
+      citizenship: "us_citizen",
+      age: { minYears: 25, maxYears: 39 },
+    });
   });
 
   it("leaves unanswered facts unknown instead of guessing", () => {

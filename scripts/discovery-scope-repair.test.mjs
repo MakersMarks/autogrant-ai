@@ -39,7 +39,8 @@ test("a federal award record stays national even when a recipient is a city", ()
     eligible_states: [],
     source_system: "usaspending_discovery",
     portal_url: "https://www.usaspending.gov/agency/department-of-housing-and-urban-development",
-    title: "Public agencies and civic organizations: Department of Housing and Urban Development award record",
+    title:
+      "Public agencies and civic organizations: Department of Housing and Urban Development award record",
     funder_name: "Department of Housing and Urban Development",
     summary_text: "Recipients include CITY OF HOUSTON and CITY OF BALTIMORE.",
   };

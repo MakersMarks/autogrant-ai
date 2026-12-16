@@ -12,6 +12,7 @@
  *   node scripts/check-grant-sources.mjs --limit 6  # a quick run
  *   node scripts/check-grant-sources.mjs --state OH # one state
  */
+import { inspect } from "./grant-review.mjs";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
@@ -118,43 +119,53 @@ export async function fetchSource(url) {
 }
 
 async function main() {
-  let rows = directory.programs.filter((row) => typeof row.sourceUrl === "string");
+  let rows = [...directory.programs];
   if (state) {
     rows = rows.filter((row) => (row.geographicScope?.allowedStates ?? []).includes(state));
   }
   rows = rows.sort((a, b) => String(a.sourceUrl).localeCompare(String(b.sourceUrl)));
   if (limit > 0) rows = rows.slice(0, limit);
 
+  const checkedAt = new Date().toISOString();
+  const today = checkedAt.slice(0, 10);
   const results = [];
+  // Limit concurrent requests. Each worker takes one entire host at a time.
+  const groups = new Map();
   for (const row of rows) {
-    const started = Date.now();
+    let host = "missing";
     try {
-      const page = await fetchSource(row.sourceUrl);
-      const judged = judgeRow(row, page.body, page.status);
-      results.push({
-        id: row.id,
-        title: row.title,
-        sourceUrl: row.sourceUrl,
-        status: page.status,
-        finalUrl: page.finalUrl,
-        ms: Date.now() - started,
-        ...judged,
-      });
-    } catch (error) {
-      results.push({
-        id: row.id,
-        title: row.title,
-        sourceUrl: row.sourceUrl,
-        status: 0,
-        error: error instanceof Error ? error.message : String(error),
-        verdict: "unreachable",
-      });
-      await new Promise((done) => setTimeout(done, 400));
+      host = new URL(row.sourceUrl).hostname;
+    } catch {
+      /* Report invalid sources below. */
+    }
+    if (!groups.has(host)) groups.set(host, []);
+    groups.get(host).push(row);
+  }
+  const queue = [...groups.values()];
+  async function worker() {
+    while (queue.length) {
+      const group = queue.shift();
+      for (const row of group) {
+        const started = Date.now();
+        const result = await inspect(row, today, fetchSource, judgeRow);
+        results.push({ ...result, ms: Date.now() - started });
+        if (group.length > 1) await new Promise((done) => setTimeout(done, 400));
+      }
     }
   }
-
+  await Promise.all(Array.from({ length: 4 }, worker));
+  results.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const watchlist = JSON.parse(
+    readFileSync(resolve(root, "src/data/grant-watchlist.json"), "utf8"),
+  );
+  const dueWatchlist = watchlist.programs.filter(
+    (item) => item.recheckOn && item.recheckOn <= today,
+  );
+  const reviewQueue = results.filter((item) => item.reasons.length);
   const report = {
-    checkedAt: new Date().toISOString(),
+    checkedAt,
+    reviewQueue,
+    dueWatchlist,
     directoryUpdatedAt: directory.updatedAt,
     rowsChecked: results.length,
     directoryRows: directory.programs.length,
@@ -176,9 +187,38 @@ async function main() {
         .join(", "),
   );
   console.log(`report: reports/grant-source-check.json`);
-  for (const item of report.problems.slice(0, 25)) {
-    console.log(`- ${item.verdict}: ${item.title} (${item.status}) ${item.sourceUrl}`);
+  for (const item of report.reviewQueue) {
+    console.log(`- ${item.reasons.join(", ")}: ${item.title} (${item.status}) ${item.sourceUrl}`);
   }
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const safe = (value) => String(value).replace(/[<>|\r\n]/g, " ");
+    const lines = [
+      "## Grant review queue",
+      reviewQueue.length + " directory reviews and " + dueWatchlist.length + " watchlist reviews",
+    ];
+    for (const row of reviewQueue)
+      lines.push(
+        "- " +
+          safe(row.title) +
+          " — " +
+          safe(row.state) +
+          " — " +
+          safe(row.reasons.join(", ")) +
+          " — " +
+          safe(
+            row.attempts
+              .map((a) => (a.status || "no response") + " " + (a.url || "missing URL"))
+              .join(", "),
+          ),
+      );
+    for (const row of dueWatchlist)
+      lines.push(
+        "- " + safe(row.title) + " — due " + safe(row.recheckOn) + " — " + safe(row.sourceUrl),
+      );
+    writeFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n", { flag: "a" });
+  }
+  if (results.length !== rows.length || new Set(results.map((row) => row.id)).size !== rows.length)
+    throw Error("Incomplete or duplicate directory coverage");
   // A broken link is a task for a person, not a failed build.
   process.exit(0);
 }

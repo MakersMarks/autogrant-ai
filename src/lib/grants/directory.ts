@@ -16,6 +16,7 @@ import { grantNeeds } from "@/lib/grants/grant-needs";
 export type DirectoryProgram = UnifiedGrant & {
   /** The funder's own page, opened by the founder. */
   sourceUrl: string;
+  reviewReason?: string;
   /** ISO date this row was last read against the funder's page. */
   checkedOn: string;
   /** One plain sentence: who this money is for. */
@@ -47,7 +48,19 @@ type DirectoryFile = {
 const file = raw as DirectoryFile;
 
 export const directoryUpdatedAt: string = file.updatedAt;
-export const directoryPrograms: DirectoryProgram[] = file.programs;
+// Preserve the original window for calendar and subsequent review. An owner
+// can clear a hold after verifying the current intake with the funder.
+export const directoryPrograms: DirectoryProgram[] = file.programs.map((program) =>
+  program.reviewReason
+    ? {
+        ...program,
+        directoryOnly: true,
+        status: "unknown",
+        isRolling: false,
+        deadline: "Under review. " + program.reviewReason,
+      }
+    : program,
+);
 /** How many checked programs the file holds, so the preview can say "21 of 113". */
 export const directoryProgramCount: number = file.programs.length;
 

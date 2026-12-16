@@ -69,7 +69,9 @@ const dryRun = process.argv.includes("--dry-run");
 const repairOnly = process.argv.includes("--repair-scope");
 // Drop discovery rows that duplicate a page another crawler already stored.
 const dedupeOnly = process.argv.includes("--dedupe-pages");
-const onlySituation = (process.argv.find((arg) => arg.startsWith("--situation=")) ?? "").split("=")[1];
+const onlySituation = (process.argv.find((arg) => arg.startsWith("--situation=")) ?? "").split(
+  "=",
+)[1];
 const onlySource = (process.argv.find((arg) => arg.startsWith("--source=")) ?? "").split("=")[1];
 const nowIso = new Date().toISOString();
 
@@ -84,7 +86,9 @@ if (repairOnly || dedupeOnly) {
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceRoleKey) {
-    console.error("::error::--repair-scope/--dedupe-pages need SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+    console.error(
+      "::error::--repair-scope/--dedupe-pages need SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
+    );
     process.exit(1);
   }
   const { createClient } = createRequire(import.meta.url)("@supabase/supabase-js");
@@ -331,7 +335,12 @@ if (situations.length === 0) {
 
 const sources = [
   { name: "awards", system: SOURCE_SYSTEMS.awards, prefix: "discovered-", run: discoverAwards },
-  { name: "foundations", system: SOURCE_SYSTEMS.foundations, prefix: "foundation-", run: discoverFoundations },
+  {
+    name: "foundations",
+    system: SOURCE_SYSTEMS.foundations,
+    prefix: "foundation-",
+    run: discoverFoundations,
+  },
   { name: "web", system: SOURCE_SYSTEMS.web, prefix: "web-", run: discoverWeb },
 ].filter((source) => !onlySource || source.name === onlySource);
 

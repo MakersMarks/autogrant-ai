@@ -56,7 +56,8 @@ describe("intake quiz limit", () => {
       if (question.kind === "boolean") answers[question.id] = false;
       else if (question.kind === "number") answers[question.id] = 12;
       else if (question.kind === "text") answers[question.id] = "Cedar Rapids";
-      else if (question.kind === "multi") answers[question.id] = [question.options?.[0]?.value ?? ""];
+      else if (question.kind === "multi")
+        answers[question.id] = [question.options?.[0]?.value ?? ""];
       else answers[question.id] = question.options?.[0]?.value ?? "";
     }
 
