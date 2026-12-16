@@ -317,7 +317,7 @@
       "funderType": "government",
       "awardFloor": 1000,
       "awardCeiling": 25000,
-      "deadline": "Opened December 1, 2026 — confirm the close date with Choose Iowa",
+      "deadline": "Opened December 1, 2026. Apply by noon Central on January 15, 2027.",
       "status": "open",
       "isRolling": false,
       "costSharingRequired": true,
@@ -347,9 +347,10 @@
         "grocery"
       ],
       "sourceUrl": "https://www.chooseiowa.com/grants/valueadded",
-      "checkedOn": "2026-12-09",
+      "checkedOn": "2026-12-16",
       "eligibilityLine": "Iowa food, beverage or farm producers; a salon cannot apply.",
-      "audienceNote": "Food and farm products only."
+      "audienceNote": "Food and farm products only.",
+      "closeDate": "2027-01-15"
     },
     {
       "id": "ia-manufacturing-4-0",
@@ -424,8 +425,8 @@
         "agriculture",
         "farming"
       ],
-      "sourceUrl": "https://www.tn.gov/agriculture/farms/taep.html",
-      "checkedOn": "2026-12-09",
+      "sourceUrl": "https://www.tn.gov/agriculture/farms/taep/taep-timeline.html",
+      "checkedOn": "2026-12-16",
       "eligibilityLine": "Tennessee farm producers only; a shop or salon cannot apply.",
       "audienceNote": "Farm producers only.",
       "requiresStrictDemographic": false
@@ -1995,8 +1996,9 @@
       ],
       "countryScope": "US",
       "sourceUrl": "https://www.ifundwomen.com/grants/startup-accelerator-grant",
-      "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses nationwide."
+      "checkedOn": "2026-12-16",
+      "eligibilityLine": "For-profit businesses nationwide.",
+      "closeDate": "2027-01-31"
     },
     {
       "id": "honeycomb-celebration-grant",
@@ -2034,8 +2036,9 @@
       ],
       "countryScope": "US",
       "sourceUrl": "https://www.ifundwomen.com/grants/ifw-honeycomb-celebration-grant",
-      "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses nationwide."
+      "checkedOn": "2026-12-16",
+      "eligibilityLine": "For-profit businesses nationwide.",
+      "closeDate": "2027-01-15"
     },
     {
       "id": "doordash-local-business-disaster-relief-fund",
@@ -2206,7 +2209,7 @@
       "funderType": "corporate",
       "awardFloor": 2500,
       "awardCeiling": 5000,
-      "deadline": "Round 2 opened December 1, 2026 and closes May 31, 2027",
+      "deadline": "Round 1 opened December 1, 2026 and closes May 31, 2027",
       "closeDate": "2027-05-31",
       "isRolling": false,
       "costSharingRequired": false,
@@ -2231,7 +2234,7 @@
       ],
       "countryScope": "US",
       "sourceUrl": "https://www.shophand.com/small-business-boost-grant",
-      "checkedOn": "2026-12-14",
+      "checkedOn": "2026-12-16",
       "eligibilityLine": "U.S.-registered for-profit businesses with under 50 employees and under $5 million in revenue."
     },
     {
@@ -3345,12 +3348,13 @@
         ]
       },
       "applicationMethod": "online_portal",
-      "directApplyUrl": "https://www.tn.gov/artscommission.html",
+      "directApplyUrl": "https://tnartscommission.org/news/important-dates-for-fy28-annual-grant-application-cycle/",
       "isFreeToApply": true,
       "audienceNote": "Arts organizations only. A salon cannot apply.",
-      "sourceUrl": "https://www.tn.gov/artscommission.html",
-      "checkedOn": "2026-12-09",
-      "eligibilityLine": "Nonprofits and other organizations in TN."
+      "sourceUrl": "https://tnartscommission.org/news/important-dates-for-fy28-annual-grant-application-cycle/",
+      "checkedOn": "2026-12-16",
+      "eligibilityLine": "Nonprofits and other organizations in TN.",
+      "sourceSolicitationUrl": "https://tnartscommission.org/news/important-dates-for-fy28-annual-grant-application-cycle/"
     },
     {
       "poolTier": "state_territory",
@@ -3417,12 +3421,13 @@
         ]
       },
       "applicationMethod": "online_portal",
-      "directApplyUrl": "https://www.tn.gov/artscommission.html",
+      "directApplyUrl": "https://tnartscommission.org/news/important-dates-for-fy28-annual-grant-application-cycle/",
       "isFreeToApply": true,
       "audienceNote": "Rural arts facilities only. A shop or salon cannot apply.",
-      "sourceUrl": "https://www.tn.gov/artscommission.html",
-      "checkedOn": "2026-12-09",
-      "eligibilityLine": "Nonprofits and other organizations in TN."
+      "sourceUrl": "https://tnartscommission.org/news/important-dates-for-fy28-annual-grant-application-cycle/",
+      "checkedOn": "2026-12-16",
+      "eligibilityLine": "Nonprofits and other organizations in TN.",
+      "sourceSolicitationUrl": "https://tnartscommission.org/news/important-dates-for-fy28-annual-grant-application-cycle/"
     },
     {
       "poolTier": "state_territory",
@@ -4857,7 +4862,7 @@
       "applicationMethod": "online_portal",
       "isFreeToApply": true,
       "countryScope": "US",
-      "checkedOn": "2026-12-12",
+      "checkedOn": "2026-12-16",
       "id": "ny-grown-certified-rd-grant",
       "title": "NYS Grown & Certified Research and Development Grant",
       "funderName": "New York State Department of Agriculture and Markets",
@@ -4872,7 +4877,7 @@
           "NY"
         ]
       },
-      "directApplyUrl": "https://agriculture.ny.gov/news/state-agriculture-department-and-new-york-farm-viability-institute-announce-13-million",
+      "directApplyUrl": "https://nyfvi.org/grant-programs/producer-grants/nys-grown-certified-research-and-development-grant/gcrd-2026/",
       "summaryText": "$10,000 to $50,000 for a New York farm, food processor or distributor already enrolled in NYS Grown & Certified, to research or develop an edible product. The business puts in 10% of the cost.",
       "prerequisites": [
         "New York farmer, food processor or distributor",
@@ -4887,9 +4892,10 @@
         "food",
         "beverage"
       ],
-      "sourceUrl": "https://agriculture.ny.gov/news/state-agriculture-department-and-new-york-farm-viability-institute-announce-13-million",
+      "sourceUrl": "https://nyfvi.org/grant-programs/producer-grants/nys-grown-certified-research-and-development-grant/gcrd-2026/",
       "eligibilityLine": "New York farms and food makers in Grown & Certified.",
-      "audienceNote": "NYS Grown & Certified members only."
+      "audienceNote": "NYS Grown & Certified members only.",
+      "sourceSolicitationUrl": "https://nyfvi.org/grant-programs/producer-grants/nys-grown-certified-research-and-development-grant/gcrd-2026/"
     },
     {
       "grantTier": "State",
