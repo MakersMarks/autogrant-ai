@@ -101,7 +101,8 @@ export function directoryPreviewPrograms(
         : [],
       ...(needs ? { ein_status: needs.ein.status } : {}),
       ...(needs && needs.info.length ? { info_needs: needs.info.map((item) => item.label) } : {}),
-      apply_url: program?.directApplyUrl ?? null,
+      ...(program?.reviewReason ? { review_reason: program.reviewReason } : {}),
+      apply_url: program?.reviewReason ? null : (program?.directApplyUrl ?? null),
     };
   });
 }
