@@ -63,6 +63,43 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     ],
   },
   {
+    id: "awesome-foundation-iowa",
+    topic: "Eligibility",
+    question: "Does the Awesome Foundation grant fit an Iowa founder?",
+    answer:
+      "The Awesome Foundation gives $1,000 grants through local chapters. Each chapter sets its own rules. No Iowa chapter was listed on the official page when checked on December 16, 2026. Check the chapter list before you apply.",
+    followUp: "Would you apply through a chapter outside Iowa if its rules allow it?",
+    lookUp: "Open the official chapter list and find the closest chapter.",
+    sources: ["https://www.awesomefoundation.org/en"],
+    keywords: [
+      "awesome foundation",
+      "awesome",
+      "chapter",
+      "iowa",
+      "microgrant",
+      "micro-grant",
+      "1000",
+    ],
+  },
+  {
+    id: "verizon-digital-ready",
+    topic: "Eligibility",
+    question: "Is the Verizon Digital Ready grant open at this time?",
+    answer:
+      "We checked on December 16, 2026. No open Verizon Small Business Digital Ready grant is on our list right now. The last round offered $10,000. It required two free courses or events by December 7, 2026. Check the official page for any new round.",
+    followUp: "Do you want help finding other grants that fit your business now?",
+    lookUp: "Open the official Verizon Digital Ready page and check for a new round.",
+    sources: ["https://digitalready.verizonwireless.com/funding/details"],
+    keywords: [
+      "verizon",
+      "digital ready",
+      "small business digital ready",
+      "verizon grant",
+      "verizon digital ready",
+      "10,000",
+    ],
+  },
+  {
     id: "sam-uei-registration",
     topic: "Registration and IDs",
     question: "What do I need before I can apply for a federal grant?",

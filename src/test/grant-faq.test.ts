@@ -25,6 +25,8 @@ describe("grant FAQ knowledge", () => {
       ["Do I have to pay back a grant?", "grant-repay"],
       ["Can I use AI to write my grant?", "ai-allowed"],
       ["Do I need a license to braid hair or open a salon in Iowa?", "iowa-hair-license"],
+      ["Does the Awesome Foundation grant fit an Iowa founder?", "awesome-foundation-iowa"],
+      ["Is the Verizon Small Business Digital Ready grant open?", "verizon-digital-ready"],
     ];
     for (const [query, expectedId] of cases) {
       const matches = grantFaqForQuery(query, 6);
@@ -68,6 +70,15 @@ describe("grant FAQ knowledge", () => {
     expect(entry?.answer).toMatch(/does not have a 300-hour braiding license/iu);
     expect(entry?.answer).toMatch(/free sign-up with the state/iu);
     expect(entry?.sources.join(" ")).toContain("dial.iowa.gov/licenses/barbering-cosmetology");
+  });
+
+  it("says Awesome has no listed Iowa chapter and Verizon has no open round", () => {
+    const awesome = GRANT_FAQ_ENTRIES.find((item) => item.id === "awesome-foundation-iowa");
+    expect(awesome?.answer).toMatch(/No Iowa chapter was listed/iu);
+    expect(awesome?.answer).toContain("December 16, 2026");
+    const verizon = GRANT_FAQ_ENTRIES.find((item) => item.id === "verizon-digital-ready");
+    expect(verizon?.answer).toMatch(/No open Verizon Small Business Digital Ready grant/iu);
+    expect(verizon?.answer).toMatch(/December 7, 2026/iu);
   });
 
   it("gives official links and an alternative for missing W-9 and EIN files", () => {
