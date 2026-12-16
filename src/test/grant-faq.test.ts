@@ -24,6 +24,7 @@ describe("grant FAQ knowledge", () => {
       ["How does AutoGrant keep my grant writing human?", "how-autogrant-human"],
       ["Do I have to pay back a grant?", "grant-repay"],
       ["Can I use AI to write my grant?", "ai-allowed"],
+      ["Do I need a license to braid hair or open a salon in Iowa?", "iowa-hair-license"],
     ];
     for (const [query, expectedId] of cases) {
       const matches = grantFaqForQuery(query, 6);
@@ -58,6 +59,15 @@ describe("grant FAQ knowledge", () => {
     expect(GRANT_HELP_PROTOCOL).toMatch(/Never ask the same question again/iu);
     expect(GRANT_HELP_PROTOCOL).toMatch(/full URL/iu);
     expect(GRANT_HELP_PROTOCOL).toMatch(/Vault/iu);
+  });
+
+  it("gives verified Iowa hair license facts and denies the 300-hour myth", () => {
+    const entry = GRANT_FAQ_ENTRIES.find((item) => item.id === "iowa-hair-license");
+    expect(entry?.answer).toContain("1,550 hours");
+    expect(entry?.answer).toContain("$60");
+    expect(entry?.answer).toMatch(/does not have a 300-hour braiding license/iu);
+    expect(entry?.answer).toMatch(/free sign-up with the state/iu);
+    expect(entry?.sources.join(" ")).toContain("dial.iowa.gov/licenses/barbering-cosmetology");
   });
 
   it("gives official links and an alternative for missing W-9 and EIN files", () => {

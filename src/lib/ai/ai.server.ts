@@ -1,5 +1,9 @@
 import { streamText, APICallError, stepCountIs, type ToolSet } from "ai";
-import { createLovableAiGatewayProvider, createOpenRouterProvider } from "./gateway.server";
+import {
+  createGoogleAiProvider,
+  createLovableAiGatewayProvider,
+  createOpenRouterProvider,
+} from "./gateway.server";
 
 // Proposal drafting and scanned-document transcription reward prose quality and
 // image understanding; the copilot rewards reliable tool calling. They are
@@ -11,23 +15,51 @@ const DEFAULT_COPILOT_MODEL = "openai/gpt-5.6-terra";
 // credential check fails when it is missing.
 const LOVABLE_MODEL = "google/gemini-3.8-flash";
 
-// This deployment runs on an OpenRouter account without purchased credits, so
-// the paid models answer 402 on every request. OpenRouter's `:free` catalogue
-// speaks the same API at no cost with a daily cap, so drafting falls back to
-// those before it gives up. The free catalogue churns — slugs get delisted and
-// providers rate-limit one model at a time — so one busy upstream must not fail
-// the request. AI_FREE_MODEL names the first choice; "" disables the fallback.
+// OpenRouter's `:free` catalogue speaks the standard chat API at no cost with a
+// shared daily cap. Free slugs churn, so only live models measured to write
+// prose sit here. AI_FREE_MODEL names the first choice; "" disables this chain.
 const DEFAULT_FREE_MODELS = [
-  "particle-ai/particle-1:free",
-  "nvidia/nemotron-3.5-super-vl:free",
-  "baidu/ernie-5.5-flash-preview:free",
-  "google/gemma-4-26b-a4b-it:free",
   "google/gemma-4-31b-it:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "nvidia/nemotron-3.5-super-vl:free",
+  "nvidia/nemotron-3.5-lightning:free",
+  "z-ai/glm-5.3:free",
   // Reasoning models spend a small token budget thinking and return nothing, so
   // they sit last, after the models measured to write prose.
-  "nvidia/nemotron-3.5-lightning:free",
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
 ];
+
+// Google AI Studio's free tier is separate from OpenRouter's, so one vendor's
+// daily cap does not stop a draft or a tool call. Model names move; an unknown
+// one answers 404 and the next candidate is tried. Each model carries its own
+// daily allowance.
+const GEMINI_TEXT_MODELS = [
+  "gemini-flash-lite-latest",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemma-4-31b-it",
+  "gemma-4-26b-a4b-it",
+  "gemini-flash-latest",
+  "gemini-2.5-flash",
+];
+
+// Only Gemini models call tools here. Gemma models reject a separate system
+// instruction and are not the reliable tool-calling choice.
+const GEMINI_TOOL_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-lite-latest",
+  "gemini-flash-latest",
+  "gemini-2.5-flash",
+];
+
+/**
+ * A single OpenRouter account-wide key: when the daily free allowance is spent
+ * every free model answers the same 429, so one row stops the whole chain until
+ * the next UTC midnight. The id contains ":free" so existing pause records stay
+ * in the same family.
+ */
+const OPENROUTER_FREE_DAILY_KEY = "openrouter:free-models-per-day";
 
 function freeModelChain(): string[] {
   const configured = process.env["AI_FREE_MODEL"];
@@ -36,12 +68,49 @@ function freeModelChain(): string[] {
   return [...new Set([...(first ? [first] : []), ...DEFAULT_FREE_MODELS])];
 }
 
+function geminiTextModels(): string[] {
+  const configured = process.env["GEMINI_MODEL"]?.trim();
+  return [...new Set([...(configured ? [configured] : []), ...GEMINI_TEXT_MODELS])];
+}
+
+function geminiToolModels(): string[] {
+  const configured = process.env["GEMINI_MODEL"]?.trim();
+  return [...new Set([...(configured ? [configured] : []), ...GEMINI_TOOL_MODELS])].filter(
+    (model) => !model.startsWith("gemma"),
+  );
+}
+
+function googleApiKey(): string {
+  return (
+    process.env["GOOGLE_AI_API_KEY"]?.trim() ||
+    process.env["GEMINI_API_KEY"]?.trim() ||
+    process.env["GOOGLE_API_KEY"]?.trim() ||
+    ""
+  );
+}
+
 type AiTask = "draft" | "copilot";
+type AiProvider = ReturnType<typeof createOpenRouterProvider>;
+type RouteFamily = "google" | "openrouter-free" | "primary";
+type AiRoute = {
+  provider: AiProvider;
+  model: string;
+  /** Row id in ai_gateway_state for a paused route. */
+  pauseKey: string;
+  family: RouteFamily;
+  providerName: "openrouter" | "google" | "lovable";
+  /** Gemma rejects a separate system instruction, so fold it into the user turn. */
+  foldSystem?: boolean;
+};
 
 // OpenRouter is preferred because one key reaches the strongest models for each
 // task. Lovable's gateway stays as the fallback for deployments that only have
 // a Lovable key, where the Gemini Flash model is the supported default.
-function resolveAiProvider(task: AiTask) {
+function resolvePrimaryProvider(task: AiTask): {
+  provider: AiProvider;
+  model: string;
+  providerName: "openrouter" | "lovable";
+} | null {
   const modelOverride =
     process.env[task === "draft" ? "AI_DRAFT_MODEL" : "AI_COPILOT_MODEL"]?.trim();
   const openRouterKey = process.env["OPENROUTER_API_KEY"]?.trim();
@@ -49,9 +118,7 @@ function resolveAiProvider(task: AiTask) {
     return {
       provider: createOpenRouterProvider(openRouterKey),
       model: modelOverride || (task === "draft" ? DEFAULT_DRAFT_MODEL : DEFAULT_COPILOT_MODEL),
-      // Lovable's gateway catalogue has no free tier, so only OpenRouter gets
-      // fallback models.
-      freeModels: freeModelChain(),
+      providerName: "openrouter",
     };
   }
   const lovableKey = process.env["LOVABLE_API_KEY"]?.trim();
@@ -61,18 +128,107 @@ function resolveAiProvider(task: AiTask) {
         baseURL: "https://ai.gateway.lovable.dev",
       }),
       model: modelOverride || LOVABLE_MODEL,
-      freeModels: [] as string[],
+      providerName: "lovable",
     };
   }
-  throw new Error("AI is not configured yet.");
+  return null;
+}
+
+function resolveGoogleProvider(): AiProvider | null {
+  const key = googleApiKey();
+  return key ? createGoogleAiProvider(key) : null;
+}
+
+function googleRoutes(
+  provider: AiProvider,
+  models: string[],
+  foldSystemFor: (model: string) => boolean,
+): AiRoute[] {
+  return models.map((model) => ({
+    provider,
+    model,
+    pauseKey: `google:${model}`,
+    family: "google",
+    providerName: "google",
+    ...(foldSystemFor(model) ? { foldSystem: true } : {}),
+  }));
+}
+
+/**
+ * Text-only work runs on free models first: Google's free tier, then the
+ * OpenRouter free chain, and only then the paid model. Tool work skips the
+ * text-only free chain because those models do not call tools reliably; it
+ * tries the paid copilot model first and falls back to a tool-capable Gemini.
+ */
+function buildRoutes(task: AiTask): AiRoute[] {
+  const routes: AiRoute[] = [];
+  const google = resolveGoogleProvider();
+  const primary = resolvePrimaryProvider(task);
+
+  if (task === "draft") {
+    if (google) {
+      routes.push(
+        ...googleRoutes(google, geminiTextModels(), (model) => model.startsWith("gemma")),
+      );
+    }
+    if (primary?.providerName === "openrouter") {
+      for (const model of freeModelChain()) {
+        routes.push({
+          provider: primary.provider,
+          model,
+          pauseKey: model,
+          family: "openrouter-free",
+          providerName: "openrouter",
+        });
+      }
+    }
+    if (primary) {
+      routes.push({
+        provider: primary.provider,
+        model: primary.model,
+        pauseKey: primary.model,
+        family: "primary",
+        providerName: primary.providerName,
+      });
+    }
+  } else {
+    if (primary) {
+      routes.push({
+        provider: primary.provider,
+        model: primary.model,
+        pauseKey: primary.model,
+        family: "primary",
+        providerName: primary.providerName,
+      });
+    }
+    if (google) {
+      routes.push(...googleRoutes(google, geminiToolModels(), () => false));
+    }
+  }
+  if (!routes.length) throw new Error("AI is not configured yet.");
+  return routes;
 }
 
 const AI_FAILURE_FALLBACK = "The AI request failed. Please try again.";
+const EMPTY_RESPONSE_MESSAGE = "The AI returned an empty response.";
+
+class EmptyResponseError extends Error {
+  constructor() {
+    super(EMPTY_RESPONSE_MESSAGE);
+    this.name = "EmptyResponseError";
+  }
+}
 
 // A provider pause is a circuit breaker, not a permanent lock. A billing pause
 // clears itself as soon as credits are added, so a row left over from a failed
 // attempt must not keep answering requests after the account is healthy again.
 const AI_PAUSE_TTL_MS = 60 * 1000;
+
+/** UTC midnight after the given moment; a spent daily free limit resets then. */
+function nextUtcMidnight(moment: number): number {
+  const date = new Date(moment);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1);
+}
 
 export function aiPauseIsActive(
   row: { reason?: unknown; created_at?: unknown } | null | undefined,
@@ -81,6 +237,10 @@ export function aiPauseIsActive(
   const created = typeof row.created_at === "string" ? Date.parse(row.created_at) : Number.NaN;
   // A row with no readable timestamp was written by hand; keep honoring it.
   if (!Number.isFinite(created)) return true;
+  // A spent daily free limit resets at midnight UTC, not after one minute.
+  if (/free-model limit|free-models-per-day|free model requests for today/iu.test(row.reason)) {
+    return Date.now() < nextUtcMidnight(created);
+  }
   return Date.now() - created < AI_PAUSE_TTL_MS;
 }
 
@@ -115,13 +275,14 @@ function providerFacts(error: APICallError): { detail: string | null; limitSourc
   }
 }
 
-/** True when the paid model refused for billing or quota reasons, so the free model is worth trying. */
-function shouldFallBackToFree(error: unknown): boolean {
-  if (!APICallError.isInstance(error)) return false;
-  if (error.statusCode === 402) return true;
-  if (error.statusCode !== 429) return false;
+/**
+ * True when OpenRouter's account-wide daily free allowance is spent. An
+ * individual upstream rate limit names one model and is not this error.
+ */
+function isFreeDailyLimit(error: unknown): boolean {
+  if (!APICallError.isInstance(error) || error.statusCode !== 429) return false;
   const detail = providerFacts(error).detail ?? "";
-  return /free-models-per-day|insufficient credits|free model/iu.test(detail);
+  return /free-models-per-day|free model requests per day/iu.test(detail);
 }
 
 /**
@@ -140,10 +301,10 @@ export function describeAiFailure(error: unknown): { message: string; pause: boo
   }
   if (status === 402) {
     return {
-      // Reached when there is no free fallback, or when the free model also
-      // refused. The applicant cannot add credit, so do not instruct them to.
+      // Reached when no free or backup model answered. The applicant cannot add
+      // credit, so do not instruct them to.
       message:
-        "AI drafting is paused: the AI account has no credit and the free fallback could not answer. Nothing was charged, and saved data is unaffected.",
+        "AI drafting is paused: the AI account has no credit and the backup models could not answer. Nothing was charged, and saved data is unaffected.",
       pause: true,
     };
   }
@@ -229,30 +390,19 @@ export function describeAiFailure(error: unknown): { message: string; pause: boo
   return { message: AI_FAILURE_FALLBACK, pause: false };
 }
 
-/**
- * One failure path for both AI calls: translate, persist an access pause when
- * the provider says the account itself cannot answer, then throw the human
- * message. Keeping this in one place means the pause policy cannot drift
- * between drafting and the copilot.
- */
-async function failAiRequest(failure: unknown, model: string): Promise<never> {
-  const { message, pause } = describeAiFailure(failure);
-  if (pause) {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Refresh created_at so repeated failures extend the breaker window and a
-    // later success starts from a clean slate once the window passes.
-    const { error } = await supabaseAdmin
-      .from("ai_gateway_state")
-      .upsert({ model_id: model, reason: message, created_at: new Date().toISOString() });
-    if (error) console.error("Could not persist AI access pause");
-  }
-  throw new Error(message);
+async function storeAiPause(modelId: string, reason: string): Promise<void> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // Refresh created_at so repeated failures extend the breaker window and a
+  // later success starts from a clean slate once the window passes.
+  const { error } = await supabaseAdmin
+    .from("ai_gateway_state")
+    .upsert({ model_id: modelId, reason, created_at: new Date().toISOString() });
+  if (error) console.error("Could not persist AI access pause");
 }
 
 /**
  * The circuit-breaker read, kept in one place for both AI calls. Returns the
- * stored reason while a pause is active, so a caller can fall back instead of
- * failing outright.
+ * stored reason while a pause is active, so a caller can skip a paused route.
  */
 async function pausedReason(model: string): Promise<string | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -265,66 +415,101 @@ async function pausedReason(model: string): Promise<string | null> {
   return blocked && aiPauseIsActive(blocked) ? String(blocked.reason) : null;
 }
 
-type AiProvider = ReturnType<typeof resolveAiProvider>["provider"];
-
 /**
- * A rate limit, a delisted slug or a provider outage on one free model says
- * nothing about the next one, so the chain steps past it. A rejected key or a
- * policy block stops the chain, because every model would answer the same.
+ * Run one request along the task's route list. A busy, delisted or failing
+ * model is stepped past so one upstream outage does not fail the request.
+ * Billing and daily-limit refusals persist a pause, an auth refusal skips that
+ * provider, and a content-policy block stops at once. An empty reply counts as
+ * a failure so the next model gets a chance.
  */
-function shouldTryNextFreeModel(error: unknown): boolean {
-  if (!APICallError.isInstance(error)) return false;
-  const status = error.statusCode;
-  if (status === 429 || status === 404 || status === 408 || status === 504) return true;
-  return typeof status === "number" && status >= 500;
-}
-
-/**
- * Run one request against the configured model, then against the free models
- * when the configured model refuses for billing or quota reasons. A 402 from the
- * paid model is not something an applicant can fix, so it must not end the
- * request while a zero-cost model can still answer.
- */
-async function runWithFreeFallback(
+async function runAiRoutes(
   task: AiTask,
-  run: (provider: AiProvider, model: string) => Promise<string>,
+  run: (provider: AiProvider, route: AiRoute) => Promise<string>,
 ): Promise<string> {
-  const { provider, model, freeModels } = resolveAiProvider(task);
-  const primaryPaused = await pausedReason(model);
-  if (!primaryPaused) {
-    try {
-      return await run(provider, model);
-    } catch (error) {
-      if (!freeModels.length || !shouldFallBackToFree(error)) await failAiRequest(error, model);
-    }
-  }
-  if (!freeModels.length) throw new Error(primaryPaused ?? "AI is unavailable right now.");
+  const routes = buildRoutes(task);
+  const skippedProviders = new Set<string>();
+  const skippedFamilies = new Set<RouteFamily>();
+  const checkedPause = new Map<string, string | null>();
+  const persistedPauses = new Set<string>();
   let lastError: unknown = null;
-  let everyFreeModelPaused = true;
-  for (const freeModel of freeModels) {
-    const freePaused = await pausedReason(freeModel);
-    if (freePaused) {
-      lastError ??= new Error(freePaused);
-      continue;
+  let pausedMessage: string | null = null;
+  let dailyLimitMessage: string | null = null;
+
+  const readPause = async (key: string): Promise<string | null> => {
+    if (!checkedPause.has(key)) checkedPause.set(key, await pausedReason(key));
+    return checkedPause.get(key) ?? null;
+  };
+  const persistPause = async (key: string, message: string): Promise<void> => {
+    if (persistedPauses.has(key)) return;
+    persistedPauses.add(key);
+    await storeAiPause(key, message);
+  };
+
+  for (const route of routes) {
+    if (skippedProviders.has(route.providerName) || skippedFamilies.has(route.family)) continue;
+
+    if (route.family === "openrouter-free") {
+      const paused = await readPause(OPENROUTER_FREE_DAILY_KEY);
+      if (paused) {
+        pausedMessage ??= paused;
+        skippedFamilies.add("openrouter-free");
+        continue;
+      }
     }
-    everyFreeModelPaused = false;
+    if (route.family === "primary") {
+      const paused = await readPause(route.pauseKey);
+      if (paused) {
+        pausedMessage ??= paused;
+        continue;
+      }
+    }
+
+    let output: string;
     try {
-      return await run(provider, freeModel);
+      output = await run(route.provider, route);
     } catch (error) {
       lastError = error;
-      if (shouldTryNextFreeModel(error)) continue;
-      await failAiRequest(error, freeModel);
+      if (route.family === "openrouter-free" && isFreeDailyLimit(error)) {
+        const description = describeAiFailure(error);
+        await persistPause(OPENROUTER_FREE_DAILY_KEY, description.message);
+        pausedMessage = description.message;
+        dailyLimitMessage = description.message;
+        skippedFamilies.add("openrouter-free");
+        continue;
+      }
+      const description = describeAiFailure(error);
+      const status = APICallError.isInstance(error) ? error.statusCode : undefined;
+      // A content-policy block is a decision about this request, not a model
+      // outage. Do not route the same request around it.
+      if (
+        status === 403 &&
+        /blocked this request under its content policy/iu.test(description.message)
+      ) {
+        throw new Error(description.message);
+      }
+      if (description.pause) {
+        await persistPause(route.pauseKey, description.message);
+        continue;
+      }
+      if (status === 401 || status === 403) {
+        skippedProviders.add(route.providerName);
+        continue;
+      }
+      continue;
     }
+    if (output.trim()) return output.trim();
+    lastError = new EmptyResponseError();
   }
-  // A stored pause is already the human sentence, so it is thrown as it stands.
-  if (everyFreeModelPaused && lastError instanceof Error) throw lastError;
-  // Every free model refused. The last failure carries the honest reason, and
-  // its pause row is what stops the next request from repeating the same walk.
-  await failAiRequest(
-    lastError ?? new Error("AI is unavailable right now."),
-    freeModels[freeModels.length - 1]!,
-  );
-  throw new Error("AI is unavailable right now.");
+
+  // A spent daily free limit has a clear reset time, so it is more useful than
+  // a later "no credit" refusal from the paid backup.
+  if (dailyLimitMessage) throw new Error(dailyLimitMessage);
+  if (lastError !== null) {
+    if (lastError instanceof EmptyResponseError) throw lastError;
+    throw new Error(describeAiFailure(lastError).message);
+  }
+  if (pausedMessage) throw new Error(pausedMessage);
+  throw new Error(AI_FAILURE_FALLBACK);
 }
 
 export async function generateWithGemini(
@@ -332,24 +517,25 @@ export async function generateWithGemini(
   prompt: string,
   image?: { data: Uint8Array; mediaType: string },
 ): Promise<string> {
-  const text = await runWithFreeFallback("draft", async (provider, model) => {
+  return runAiRoutes("draft", async (provider, route) => {
     let failure: unknown;
+    const foldedPrompt = route.foldSystem ? `${system}\n\n${prompt}` : prompt;
     const result = streamText({
-      model: provider.chatModel(model),
-      system,
+      model: provider.chatModel(route.model),
+      ...(route.foldSystem ? {} : { system }),
       ...(image
         ? {
             messages: [
               {
                 role: "user" as const,
                 content: [
-                  { type: "text" as const, text: prompt },
+                  { type: "text" as const, text: foldedPrompt },
                   { type: "image" as const, image: image.data, mediaType: image.mediaType },
                 ],
               },
             ],
           }
-        : { prompt }),
+        : { prompt: foldedPrompt }),
       maxRetries: 0,
       onError: ({ error }) => {
         failure = error;
@@ -364,8 +550,6 @@ export async function generateWithGemini(
     if (failure) throw failure;
     return output;
   });
-  if (!text.trim()) throw new Error("The AI returned an empty response.");
-  return text.trim();
 }
 
 export async function generateCopilotWithTools(
@@ -373,10 +557,10 @@ export async function generateCopilotWithTools(
   messages: Array<{ role: "user" | "assistant"; content: string }>,
   tools: ToolSet,
 ): Promise<string> {
-  const text = await runWithFreeFallback("copilot", async (provider, model) => {
+  return runAiRoutes("copilot", async (provider, route) => {
     let failure: unknown;
     const result = streamText({
-      model: provider.chatModel(model),
+      model: provider.chatModel(route.model),
       system,
       messages,
       tools,
@@ -395,6 +579,4 @@ export async function generateCopilotWithTools(
     if (failure) throw failure;
     return output;
   });
-  if (!text.trim()) throw new Error("The AI returned an empty response.");
-  return text.trim();
 }

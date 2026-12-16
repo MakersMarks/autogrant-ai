@@ -5,6 +5,12 @@ import { toast } from "sonner";
 import { StarkMarkdown } from "@/components/autogrant/StarkMarkdown";
 import { copilotChat, executeCopilotAction, type CopilotAction } from "@/lib/ai/ai.functions";
 import { withTimeout } from "@/lib/async-timeout";
+import {
+  COPILOT_FALLBACK_MESSAGE,
+  COPILOT_TIMEOUT_MESSAGE,
+  COPILOT_TIMEOUT_MS,
+  friendlyClientError,
+} from "@/lib/ai/client-errors";
 import type { Grant } from "@/lib/grants";
 import { documentHelp } from "@/lib/grants/document-advice";
 import { einExplanation, einLabel, type EinNeed } from "@/lib/grants/grant-needs";
@@ -444,8 +450,8 @@ export function StarkStudioChat({
             studio: studioContext(focus),
           },
         }),
-        120_000,
-        "Stark took too long to answer. Try again in a moment.",
+        COPILOT_TIMEOUT_MS,
+        COPILOT_TIMEOUT_MESSAGE,
       );
       setMessages((current) => [
         ...current,
@@ -456,10 +462,7 @@ export function StarkStudioChat({
         },
       ]);
     } catch (error) {
-      const note =
-        error instanceof Error && error.message.trim()
-          ? error.message
-          : "Stark could not answer that. Try again in a moment.";
+      const note = friendlyClientError(error, COPILOT_FALLBACK_MESSAGE);
       setMessages((current) => [...current, { role: "assistant", content: note }]);
     } finally {
       setBusy(false);

@@ -96,6 +96,53 @@ describe("DocumentIntakeDialog", () => {
     expect(discardVaultIntakeFile).toHaveBeenCalledWith(staged.storagePath);
   });
 
+  it("shows a plain message when analysis comes back with no body", async () => {
+    vi.mocked(stageVaultIntakeFile).mockResolvedValue(staged);
+    vi.mocked(analyzeVaultIntake).mockResolvedValue(undefined as never);
+
+    render(
+      <DocumentIntakeDialog
+        request={{ file: new File(["EIN confirmation"], "EIN letter.txt", { type: "text/plain" }) }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(
+      screen.getByLabelText("What is this document, and what should it be used for?"),
+      { target: { value: "This is our EIN confirmation letter." } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Read & check document" }));
+
+    await vi.waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(screen.getByRole("alert").textContent).toMatch(/could not read that document/iu);
+    expect(screen.getByRole("alert").textContent).not.toMatch(/Cannot read properties/iu);
+    expect(discardVaultIntakeFile).toHaveBeenCalledWith(staged.storagePath);
+  });
+
+  it("turns a Worker 1102 error into a plain server message", async () => {
+    vi.mocked(stageVaultIntakeFile).mockResolvedValue(staged);
+    vi.mocked(analyzeVaultIntake).mockRejectedValue(
+      new Error("Error 1102: Worker exceeded resource limits"),
+    );
+
+    render(
+      <DocumentIntakeDialog
+        request={{ file: new File(["EIN confirmation"], "EIN letter.txt", { type: "text/plain" }) }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(
+      screen.getByLabelText("What is this document, and what should it be used for?"),
+      { target: { value: "This is our EIN confirmation letter." } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Read & check document" }));
+
+    await vi.waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(screen.getByRole("alert").textContent).toMatch(/server is busy right now/iu);
+    expect(screen.getByRole("alert").textContent).not.toMatch(/1102|Worker exceeded/iu);
+  });
+
   it("stops a stalled save from hanging and blocks a duplicate retry", async () => {
     vi.useFakeTimers();
     vi.mocked(stageVaultIntakeFile).mockResolvedValue(staged);

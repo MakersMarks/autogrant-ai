@@ -1,5 +1,15 @@
-import { extractText, getDocumentProxy } from "unpdf";
-import { unzipSync, strFromU8 } from "fflate";
+// These libraries are large (the PDF engine is over 2 MB) and load on demand.
+// A server request that only reads plain text or calls AI should not pay to
+// parse them into the Worker, which pushed Cloudflare into error 1102.
+type ZipTools = {
+  unzipSync: typeof import("fflate").unzipSync;
+  strFromU8: typeof import("fflate").strFromU8;
+};
+
+async function zipTools(): Promise<ZipTools> {
+  const fflate = await import("fflate");
+  return { unzipSync: fflate.unzipSync, strFromU8: fflate.strFromU8 };
+}
 
 function decodeXmlEntities(value: string): string {
   return value
@@ -26,7 +36,8 @@ function stripWordXml(xml: string): string {
   );
 }
 
-function extractDocxText(bytes: Uint8Array): string {
+async function extractDocxText(bytes: Uint8Array): Promise<string> {
+  const { unzipSync, strFromU8 } = await zipTools();
   const entries = unzipSync(bytes, {
     filter: (entry) => {
       if (entry.originalSize > 30 * 1024 * 1024)
@@ -39,7 +50,11 @@ function extractDocxText(bytes: Uint8Array): string {
     .join("\n");
 }
 
-function sharedStringsForSpreadsheet(bytes: Uint8Array): string[] {
+async function sharedStringsForSpreadsheet(
+  bytes: Uint8Array,
+  strFromU8: ZipTools["strFromU8"],
+): Promise<string[]> {
+  const { unzipSync } = await zipTools();
   const entries = unzipSync(bytes, {
     filter: (entry) => entry.name === "xl/sharedStrings.xml",
   });
@@ -53,7 +68,8 @@ function sharedStringsForSpreadsheet(bytes: Uint8Array): string[] {
   });
 }
 
-function extractXlsxText(bytes: Uint8Array): string {
+async function extractXlsxText(bytes: Uint8Array): Promise<string> {
+  const { unzipSync, strFromU8 } = await zipTools();
   const entries = unzipSync(bytes, {
     filter: (entry) => {
       if (entry.originalSize > 30 * 1024 * 1024)
@@ -61,7 +77,7 @@ function extractXlsxText(bytes: Uint8Array): string {
       return /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/.test(entry.name);
     },
   });
-  const shared = sharedStringsForSpreadsheet(bytes);
+  const shared = await sharedStringsForSpreadsheet(bytes, strFromU8);
   const sheets = Object.entries(entries)
     .filter(([name]) => name.startsWith("xl/worksheets/"))
     .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
@@ -100,7 +116,8 @@ function stripHtmlText(html: string): string {
     .trim();
 }
 
-function extractOpenDocumentText(bytes: Uint8Array): string {
+async function extractOpenDocumentText(bytes: Uint8Array): Promise<string> {
+  const { unzipSync, strFromU8 } = await zipTools();
   const entries = unzipSync(bytes, {
     filter: (entry) => {
       if (entry.originalSize > 30 * 1024 * 1024)
@@ -118,7 +135,8 @@ function extractOpenDocumentText(bytes: Uint8Array): string {
   );
 }
 
-function extractPptxText(bytes: Uint8Array): string {
+async function extractPptxText(bytes: Uint8Array): Promise<string> {
+  const { unzipSync, strFromU8 } = await zipTools();
   const entries = unzipSync(bytes, {
     filter: (entry) => {
       if (entry.originalSize > 30 * 1024 * 1024)
@@ -181,6 +199,7 @@ export async function extractDocumentText(bytes: Uint8Array, mime: string): Prom
   )
     return extractOpenDocumentText(bytes);
   if (mime === "application/pdf") {
+    const { extractText, getDocumentProxy } = await import("unpdf");
     const pdf = await getDocumentProxy(bytes, { maxImageSize: 16_777_216 });
     const result = await extractText(pdf, { mergePages: true });
     return result.text;

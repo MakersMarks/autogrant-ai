@@ -35,6 +35,34 @@ export type GrantFaqEntry = {
 
 export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
   {
+    id: "iowa-hair-license",
+    topic: "Eligibility",
+    question: "Do I need a license to braid hair or open a salon in Iowa?",
+    answer:
+      "Iowa has one hair license. It covers barbers and hair stylists. The school route needs at least 1,550 hours. The application fee is $60. You must pass the NIC or national theory exam with a score of 75% or higher. Iowa does not have a 300-hour braiding license. Braiding hair without chemicals needs a free sign-up with the state. This is not legal advice. Check the official DIAL page before you apply.",
+    followUp: "Do you plan to braid natural hair, do chemical services, or both?",
+    lookUp: "Open the DIAL page and the braiding registry before you apply.",
+    sources: [
+      "https://dial.iowa.gov/licenses/barbering-cosmetology/licensure/how-do-i-cosmetology-license",
+      "https://dial.iowa.gov/licenses/barbering-cosmetology/natural-hair-braiding-registry",
+      "https://legis.iowa.gov/docs/code/2026/10A.532.pdf",
+    ],
+    keywords: [
+      "iowa",
+      "license",
+      "cosmetology",
+      "braid",
+      "braiding",
+      "salon",
+      "hair",
+      "barber",
+      "hours",
+      "1550",
+      "300-hour",
+      "registration",
+    ],
+  },
+  {
     id: "sam-uei-registration",
     topic: "Registration and IDs",
     question: "What do I need before I can apply for a federal grant?",
