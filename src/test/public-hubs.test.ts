@@ -60,7 +60,9 @@ describe("public grant hubs", () => {
           !(row.set_asides ?? []).some((tag) => /women|woman/i.test(tag)),
       );
       if (day === "2026-12-15") {
-        expect(veteranOnly.map((row) => row.id)).toContain("hiring-our-heroes-small-business-grant");
+        expect(veteranOnly.map((row) => row.id)).toContain(
+          "hiring-our-heroes-small-business-grant",
+        );
       }
       for (const row of veteranOnly) expect(womenIds.has(row.id)).toBe(false);
     }
