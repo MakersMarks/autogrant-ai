@@ -89,10 +89,15 @@ function money(value) {
 
 function isoDate(value) {
   const text = (value ?? "").trim();
-  const match = text.match(/^(\d{4}-\d{2}-\d{2})/u);
-  if (match) return match[1];
-  const parsed = Date.parse(text);
-  return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : "";
+  // Extract dates are MMDDYYYY. Keep legacy ISO and delimited US dates.
+  const us = /^(\d{2})([/-]?)(\d{2})\2(\d{4})$/u.exec(text);
+  const iso = /^(\d{4})(-?)(\d{2})\2(\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)?$/u.exec(text);
+  const date = us && Number(us[1]) <= 12
+    ? [us[4], us[1], us[3]].join("-")
+    : iso && [iso[1], iso[3], iso[4]].join("-");
+  if (!date || Number(date.slice(0, 4)) < 1900) return "";
+  const ms = Date.parse(date + "T00:00:00Z");
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date ? date : "";
 }
 
 /** One <Opportunity…> block into a plain record. */
@@ -100,16 +105,20 @@ export function parseRecord(block) {
   const id = tag(block, "OpportunityID");
   const title = tag(block, "OpportunityTitle");
   if (!id || !title) return null;
+  const posted = tag(block, "PostDate") || tag(block, "PostingDate");
+  const archived = tag(block, "ArchiveDate");
   return {
+    forecast: block.includes("<OpportunityForecastDetail_1_0>"),
+    invalidDate: Boolean((posted && !isoDate(posted)) || (archived && !isoDate(archived))),
     id,
     title,
     number: tag(block, "OpportunityNumber"),
     agency: tag(block, "AgencyName") || tag(block, "AgencyCode"),
     agencyCode: tag(block, "AgencyCode"),
     summary: tag(block, "Description") || tag(block, "Synopsis"),
-    postingDate: isoDate(tag(block, "PostingDate")),
-    closingDate: isoDate(tag(block, "ClosingDate")) || isoDate(tag(block, "ResponseDate")),
-    archiveDate: isoDate(tag(block, "ArchiveDate")),
+    postingDate: isoDate(posted),
+    closingDate: isoDate(tag(block, "CloseDate") || tag(block, "ClosingDate") || tag(block, "ResponseDate")),
+    archiveDate: isoDate(archived),
     awardFloor: money(tag(block, "AwardFloor")),
     awardCeiling: money(tag(block, "AwardCeiling")),
     instrument: tag(block, "FundingInstrumentType"),
@@ -124,7 +133,7 @@ export function parseBulkXml(xml) {
   for (const match of xml.matchAll(
     /<(OpportunitySynopsisDetail_1_0|OpportunityForecastDetail_1_0)>([\s\S]*?)<\/\1>/gu,
   )) {
-    const record = parseRecord(match[2] ?? "");
+    const record = parseRecord(match[0]);
     if (record) records.push(record);
   }
   return records;
@@ -132,7 +141,9 @@ export function parseBulkXml(xml) {
 
 export function isSmallBusinessOpportunity(record, today = new Date().toISOString().slice(0, 10)) {
   if (!ALLOWED_INSTRUMENTS.has((record.instrument || "G").toUpperCase())) return false;
-  if (record.closingDate && record.closingDate < today) return false;
+  // A forecast or a missing date is not evidence that applications are open.
+  if (record.forecast || record.invalidDate || !record.closingDate) return false;
+  if (record.postingDate > today || record.closingDate < today) return false;
   if (record.archiveDate && record.archiveDate < today) return false;
   const codes = record.eligibleCodes;
   const text = `${record.title} ${record.summary}`;
@@ -172,7 +183,7 @@ export function toSiteGrant(record, now = new Date().toISOString()) {
     deadline: record.closingDate || "Check Grants.gov",
     open_date: record.postingDate || null,
     close_date: record.closingDate || null,
-    is_rolling: !record.closingDate,
+    is_rolling: false,
     cost_sharing_required: false,
     cost_sharing_percentage: null,
     eligible_entity_types: entityTypes.length ? entityTypes : ["for_profit"],
@@ -275,7 +286,7 @@ export async function run({ env = process.env, now = new Date() } = {}) {
     let parsed = 0;
     // The extract carries an opportunity twice when it has both a synopsis and a
     // forecast block. PostgREST refuses an upsert batch that touches the same id
-    // twice, so keep one row per opportunity (the later block wins).
+    // twice, so keep one row per opportunity (only dated, posted synopses qualify).
     const byId = new Map();
     await streamRecords(path.join(directory, xmlName), (record) => {
       parsed += 1;
