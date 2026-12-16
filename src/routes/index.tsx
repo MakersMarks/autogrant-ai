@@ -108,6 +108,7 @@ import { DeadlineStrip } from "@/components/autogrant/DeadlineStrip";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
 import { grantFromPool, grantFromSaved } from "@/lib/grants/draft-grant";
 import { directoryPrograms } from "@/lib/grants/directory";
+import { useOpeningPrograms } from "@/hooks/useOpeningPrograms";
 import { programOpenings } from "@/lib/grants/openings";
 import { needToKnow, type NeedNotice } from "@/lib/grants/notices";
 import { NotificationBell } from "@/components/autogrant/NotificationBell";
@@ -541,9 +542,12 @@ function IndexComponent() {
     () => parseLocation(intake?.location).stateCode,
     [intake?.location],
   );
+  const openingPrograms = useOpeningPrograms(
+    Boolean(userSession), intake?.industry ?? "", intake?.location ?? "", deadlineState ?? "",
+  );
   const openingItems = useMemo(
-    () => programOpenings(directoryPrograms, { state: deadlineState }),
-    [deadlineState],
+    () => programOpenings(openingPrograms, { state: deadlineState }),
+    [deadlineState, openingPrograms],
   );
   const deadlineOverview = useDeadlineOverview(proposals, userSession?.user?.id, openingItems);
   const notices = useMemo(
@@ -600,7 +604,7 @@ function IndexComponent() {
         categoryCode: intake?.sector_code ?? "BC",
         eligibilityReason:
           "Confirm who can apply and the current funding round on the funder's official page.",
-        deadline: isOpening ? `Opens ${notice.date ?? "soon"}` : (notice.date ?? "Check current cycle"),
+        deadline: isOpening ? notice.detail : (notice.date ?? "Check current cycle"),
         ...(!isOpening && notice.date ? { closeDate: notice.date } : {}),
         ...(notice.url ? { officialUrl: notice.url } : {}),
       },
@@ -2708,6 +2712,7 @@ function IndexComponent() {
               </p>
             </div>
             <ApplicationTracker
+              openingPrograms={openingPrograms}
               proposals={proposals}
               savedScope={userSession?.user.id}
               state={settingsStateCode}

@@ -36,6 +36,7 @@ export type DirectoryProgram = UnifiedGrant & {
   directApplyUrl?: string;
   /** True when the funder's own page says it opens on this day each year. */
   openRecursAnnually?: boolean;
+  forecastOpening?: boolean;
 };
 
 type DirectoryFile = {

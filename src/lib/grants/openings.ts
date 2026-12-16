@@ -124,7 +124,8 @@ export function programOpenings(
     if (program.status === "closed") continue;
     const stated = daysUntil(program.openDate, now);
     let date = program.openDate;
-    let expected = false;
+    let expected = program.forecastOpening === true;
+    if (expected && !includeExpected) continue;
     if (stated === null) continue;
     if (stated < 0) {
       if (!includeExpected || program.openRecursAnnually !== true) continue;
@@ -145,7 +146,8 @@ export function programOpenings(
     const detail = [
       program.funderName,
       money(program.awardCeiling),
-      expected ? "expected: the funder opens on this day each year" : "",
+      program.forecastOpening ? "Grants.gov forecast. Confirm the opening before applying." :
+        expected ? "expected: the funder opens on this day each year" : "",
     ]
       .filter(Boolean)
       .join(" · ");

@@ -141,3 +141,11 @@ describe("programOpenings", () => {
     expect(items).toHaveLength(0);
   });
 });
+
+it("labels one-time federal estimates and respects the opt-out and 60-day boundary", () => {
+  const forecast = program({ forecastOpening: true, openDate: "2027-02-11" });
+  const options = { now: NOW, state: forecast.geographicScope?.allowedStates?.[0] ?? "" };
+  expect(programOpenings([forecast], options)[0]?.expected).toBe(true);
+  expect(programOpenings([forecast], { ...options, includeExpected: false })).toHaveLength(0);
+  expect(programOpenings([{ ...forecast, openDate: "2027-02-12" }], options)).toHaveLength(0);
+});

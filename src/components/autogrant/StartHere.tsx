@@ -93,7 +93,7 @@ export function StartHere({ signedIn, onStart, onBrowse }: StartHereProps) {
       </div>
 
       <p className="text-[11px] text-slate-500">
-        You press Submit. AutoGrant never sends it for you. It does not sign anything or connect
+        You press Submit. AutoGrant never submits an application for you. It does not sign anything or connect
         to your bank. You review every draft before you send it.
       </p>
     </section>

@@ -93,6 +93,7 @@ type GrantDetails = {
 };
 
 interface ApplicationTrackerProps {
+  openingPrograms?: typeof directoryPrograms;
   proposals: ProposalDraft[];
   /** Reads the saved rubric and notice text for one grant, when available. */
   readGrantDetails?: ((grantId: string) => Promise<GrantDetails>) | undefined;
@@ -113,6 +114,7 @@ interface ApplicationTrackerProps {
 }
 
 export const ApplicationTracker = ({
+  openingPrograms = directoryPrograms,
   proposals,
   onStatusChange,
   onDeleteProposal,
@@ -465,7 +467,7 @@ export const ApplicationTracker = ({
         <DeadlineCalendar
           proposals={proposals}
           savedScope={savedScope}
-          programs={directoryPrograms}
+          programs={openingPrograms}
           state={state}
         />
       </div>

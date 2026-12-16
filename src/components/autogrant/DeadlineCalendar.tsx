@@ -83,7 +83,7 @@ function downloadCalendar(items: readonly DeadlineItem[]) {
       item.detail,
       item.kind === "opens"
         ? item.expected
-          ? "Expected first day to apply. The funder opens on this day each year; confirm it on the page."
+          ? "Expected first day to apply. Check the funder’s page before you apply."
           : "First day to apply"
         : item.source === "application"
           ? "Application deadline"
@@ -273,7 +273,7 @@ export function DeadlineCalendar({
         </span>
         <span className="flex items-center gap-1 text-emerald-200">
                     <span aria-hidden="true" className="h-2 w-2 rounded-full border border-emerald-400 bg-emerald-400/30" />{" "}
-          Expected open (the funder opens on this day each year)
+          Expected open (annual date or funder estimate)
         </span>
         <span className="flex items-center gap-1 text-red-300">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-400" /> A close date is

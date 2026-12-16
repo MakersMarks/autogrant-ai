@@ -1,7 +1,7 @@
 // Run with Node 22.18+ or Node 24: node --test scripts/grant-date-integrity.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseBulkXml, isSmallBusinessOpportunity, toSiteGrant } from "./grants-gov-bulk.mjs";
+import { windowFor, parseBulkXml, isSmallBusinessOpportunity, toSiteGrant } from "./grants-gov-bulk.mjs";
 import { buildSiteGrantPlan } from "../src/lib/grants/site-grants-query.ts";
 
 function notice(fields, kind = "Synopsis") {
@@ -45,6 +45,32 @@ test("legacy date fields and leap years", () => {
 test("exclude undated bulk rows before pagination, without hiding other sources", () => {
   const { predicates } = buildSiteGrantPlan({ today: "2026-12-16" });
   const index = predicates.findIndex(p => p.op === "or" &&
-    p.value === "source_system.is.null,source_system.neq.grants.gov-bulk,close_date.not.is.null");
+    p.value === "source_system.is.null,source_system.neq.grants.gov-bulk,and(status.eq.open,directory_only.eq.false,or(close_date.not.is.null,is_rolling.eq.true))");
   assert.ok(index >= 0 && index < predicates.findIndex(p => p.op === "range"));
+});
+
+test("forecasts have estimated dates but cannot be drafted", () => {
+  const r = notice("<EstimatedSynopsisPostDate>01012027</EstimatedSynopsisPostDate>" +
+    "<EstimatedSynopsisCloseDate>02012027</EstimatedSynopsisCloseDate>", "Forecast");
+  const row = toSiteGrant(r, "2026-12-16T00:00:00Z");
+  assert.equal(row.status, "upcoming");
+  assert.equal(row.open_date, "2027-01-01");
+  assert.equal(row.directory_only, true);
+  assert.equal(eligible(r), false);
+  assert.equal(windowFor(r, "2027-01-02"), "review");
+});
+test("only reviewed rolling evidence is actionable", () => {
+  const r = notice("<CloseDateExplanation>Proposals accepted anytime</CloseDateExplanation>");
+  assert.equal(windowFor(r, "2026-12-16"), "review");
+  r.id = "362062";
+  assert.equal(eligible(r), true);
+  assert.equal(toSiteGrant(r).is_rolling, true);
+  r.closingNote = "";
+  assert.equal(eligible(r), false);
+});
+test("ambiguous dates stay available for review without becoming rolling", () => {
+  const row = toSiteGrant(notice(""));
+  assert.equal(row.status, "unknown");
+  assert.equal(row.directory_only, true);
+  assert.equal(row.is_rolling, false);
 });
