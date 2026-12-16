@@ -364,10 +364,7 @@ export const VAULT_USER_CATEGORIES = [
   "financial",
 ] as const;
 export const VAULT_GENERATED_CATEGORIES = ["generated", "grant_reference"] as const;
-export const VAULT_CATEGORIES = [
-  ...VAULT_USER_CATEGORIES,
-  ...VAULT_GENERATED_CATEGORIES,
-] as const;
+export const VAULT_CATEGORIES = [...VAULT_USER_CATEGORIES, ...VAULT_GENERATED_CATEGORIES] as const;
 export type VaultCategoryTag = (typeof VAULT_CATEGORIES)[number];
 export type VaultDocumentOrigin = "upload" | "generated" | "grant_reference";
 
@@ -432,8 +429,7 @@ export function vaultCategoryForSlotKey(slotKey: string): VaultCategoryTag | nul
   return SLOT_CATEGORIES[base] ?? null;
 }
 
-const VAULT_UUID_SUFFIX =
-  /-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const VAULT_UUID_SUFFIX = /-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const GRANT_REFERENCE_SLOT = /^grant-(?:requirements|notice-text|source)-/u;
 
 /** True for files AutoGrant created or saved from a grant notice. */
@@ -460,9 +456,7 @@ export function duplicateVaultDocument<T extends { name: string; size: number }>
   file: { name: string; size: number },
 ): T | undefined {
   const name = file.name.trim().toLowerCase();
-  return documents.find(
-    (doc) => doc.name.trim().toLowerCase() === name && doc.size === file.size,
-  );
+  return documents.find((doc) => doc.name.trim().toLowerCase() === name && doc.size === file.size);
 }
 
 export function duplicateVaultMessage(fileName: string): string {
@@ -483,8 +477,7 @@ export function resolveVaultCategory(
   const fromType = vaultCategoryForSlotKey(slotKey);
   if (fromType) return fromType;
   if (vaultDocumentOrigin(slotKey) !== "upload") return vaultGeneratedDefaultCategory(slotKey);
-  return isVaultCategory(stored) &&
-    (VAULT_USER_CATEGORIES as readonly string[]).includes(stored)
+  return isVaultCategory(stored) && (VAULT_USER_CATEGORIES as readonly string[]).includes(stored)
     ? stored
     : null;
 }

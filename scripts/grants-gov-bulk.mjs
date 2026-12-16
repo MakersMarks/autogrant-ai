@@ -91,10 +91,14 @@ function isoDate(value) {
   const text = (value ?? "").trim();
   // Extract dates are MMDDYYYY. Keep legacy ISO and delimited US dates.
   const us = /^(\d{2})([/-]?)(\d{2})\2(\d{4})$/u.exec(text);
-  const iso = /^(\d{4})(-?)(\d{2})\2(\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)?$/u.exec(text);
-  const date = us && Number(us[1]) <= 12
-    ? [us[4], us[1], us[3]].join("-")
-    : iso && [iso[1], iso[3], iso[4]].join("-");
+  const iso =
+    /^(\d{4})(-?)(\d{2})\2(\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)?$/u.exec(
+      text,
+    );
+  const date =
+    us && Number(us[1]) <= 12
+      ? [us[4], us[1], us[3]].join("-")
+      : iso && [iso[1], iso[3], iso[4]].join("-");
   if (!date || Number(date.slice(0, 4)) < 1900) return "";
   const ms = Date.parse(date + "T00:00:00Z");
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date ? date : "";
@@ -111,7 +115,9 @@ export function parseRecord(block) {
     estimatedOpen: isoDate(tag(block, "EstimatedSynopsisPostDate")),
     estimatedClose: isoDate(tag(block, "EstimatedSynopsisCloseDate")),
     closingNote: tag(block, "CloseDateExplanation"),
-    hasCloseField: Boolean(tag(block, "CloseDate") || tag(block, "ClosingDate") || tag(block, "ResponseDate")),
+    hasCloseField: Boolean(
+      tag(block, "CloseDate") || tag(block, "ClosingDate") || tag(block, "ResponseDate"),
+    ),
     forecast: block.includes("<OpportunityForecastDetail_1_0>"),
     invalidDate: Boolean((posted && !isoDate(posted)) || (archived && !isoDate(archived))),
     id,
@@ -121,7 +127,9 @@ export function parseRecord(block) {
     agencyCode: tag(block, "AgencyCode"),
     summary: tag(block, "Description") || tag(block, "Synopsis"),
     postingDate: isoDate(posted),
-    closingDate: isoDate(tag(block, "CloseDate") || tag(block, "ClosingDate") || tag(block, "ResponseDate")),
+    closingDate: isoDate(
+      tag(block, "CloseDate") || tag(block, "ClosingDate") || tag(block, "ResponseDate"),
+    ),
     archiveDate: isoDate(archived),
     awardFloor: money(tag(block, "AwardFloor")),
     awardCeiling: money(tag(block, "AwardCeiling")),
@@ -167,9 +175,12 @@ function fitsCatalogue(record) {
 // A blank deadline alone never proves rolling intake. A superseded award can
 // retain ongoing language, so require a reviewed notice and a current source cue.
 function rollingConfirmed(record) {
-  return !record.hasCloseField && !record.closingDate &&
+  return (
+    !record.hasCloseField &&
+    !record.closingDate &&
     ((record.id === "362062" && /proposals accepted anytime/i.test(record.closingNote)) ||
-     (record.id === "346815" && /accepted on an ongoing basis/i.test(record.closingNote)));
+      (record.id === "346815" && /accepted on an ongoing basis/i.test(record.closingNote)))
+  );
 }
 
 export function windowFor(record, today) {
@@ -178,9 +189,11 @@ export function windowFor(record, today) {
   if (record.archiveDate && record.archiveDate < today) return "closed";
   if (record.forecast) {
     if (record.estimatedClose && record.estimatedClose < today) return "closed";
-    return record.estimatedOpen && record.estimatedOpen >= today &&
+    return record.estimatedOpen &&
+      record.estimatedOpen >= today &&
       (!record.estimatedClose || record.estimatedOpen <= record.estimatedClose)
-      ? "forecast" : "review";
+      ? "forecast"
+      : "review";
   }
   if (record.closingDate && record.closingDate < today) return "closed";
   if (record.postingDate > today) return "review";
@@ -213,8 +226,11 @@ export function toSiteGrant(record, now = new Date().toISOString()) {
     eligible_states: [],
     application_time_minutes: 240,
     status: forecast ? "upcoming" : rolling || phase === "open" ? "open" : "unknown",
-    deadline: forecast ? "Estimated opening " + record.estimatedOpen :
-      rolling ? "Rolling – confirm availability with funder" : record.closingDate || "Check Grants.gov",
+    deadline: forecast
+      ? "Estimated opening " + record.estimatedOpen
+      : rolling
+        ? "Rolling – confirm availability with funder"
+        : record.closingDate || "Check Grants.gov",
     open_date: (forecast ? record.estimatedOpen : record.postingDate) || null,
     close_date: (forecast ? record.estimatedClose : record.closingDate) || null,
     is_rolling: rolling,
@@ -342,7 +358,7 @@ export async function run({ env = process.env, now = new Date() } = {}) {
       throw new Error(
         "Parsed zero opportunities from the extract; the upstream format may have changed.",
       );
-    if (!rows.some(row => row.status === "open" && row.close_date))
+    if (!rows.some((row) => row.status === "open" && row.close_date))
       throw new Error("Kept zero opportunities; refusing to write an empty federal directory.");
 
     if (env["DRY_RUN"] === "1") {

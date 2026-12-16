@@ -135,7 +135,8 @@ export function buildSiteGrantPlan(filter: SiteGrantFilter = {}): SiteGrantQuery
   // rows BEFORE pagination so they cannot crowd out verified opportunities.
   predicates.push({
     op: "or",
-    value: "source_system.is.null,source_system.neq.grants.gov-bulk,and(status.eq.open,directory_only.eq.false,or(close_date.not.is.null,is_rolling.eq.true))",
+    value:
+      "source_system.is.null,source_system.neq.grants.gov-bulk,and(status.eq.open,directory_only.eq.false,or(close_date.not.is.null,is_rolling.eq.true))",
   });
 
   const entityFilter = entityOrFilter(filter.entity);

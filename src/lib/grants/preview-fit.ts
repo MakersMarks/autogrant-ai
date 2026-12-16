@@ -73,7 +73,8 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
     key: "construction",
     label: "Construction or trades",
     words: ["construction", "contractor", "trades", "plumbing", "electrical", "hvac"],
-    excluded: /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bchild ?care\b|\bdaycare\b|\bexport\b/iu,
+    excluded:
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bchild ?care\b|\bdaycare\b|\bexport\b/iu,
   },
   {
     key: "cleaning",
@@ -362,11 +363,7 @@ export function restrictionLine(row: PreviewProgram): string | null {
   if (!labels.length) return null;
   if (labels.length === 1) return `${labels[0]}.`;
   const tags = new Set((row.set_asides ?? []).map((tag) => tag.toLowerCase()));
-  if (
-    row.demographic_match === "all" &&
-    tags.has("african_diaspora") &&
-    tags.has("women_owned")
-  ) {
+  if (row.demographic_match === "all" && tags.has("african_diaspora") && tags.has("women_owned")) {
     return "Black women only.";
   }
   const joiner = row.demographic_match === "all" ? " and " : " or ";

@@ -1,14 +1,27 @@
 // Run with Node 22.18+ or Node 24: node --test scripts/grant-date-integrity.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { windowFor, parseBulkXml, isSmallBusinessOpportunity, toSiteGrant } from "./grants-gov-bulk.mjs";
+import {
+  windowFor,
+  parseBulkXml,
+  isSmallBusinessOpportunity,
+  toSiteGrant,
+} from "./grants-gov-bulk.mjs";
 import { buildSiteGrantPlan } from "../src/lib/grants/site-grants-query.ts";
 
 function notice(fields, kind = "Synopsis") {
   const element = "Opportunity" + kind + "Detail_1_0";
-  return parseBulkXml("<" + element + ">" +
-    "<OpportunityID>42</OpportunityID><OpportunityTitle>Small business award</OpportunityTitle>" +
-    "<EligibleApplicants>23</EligibleApplicants>" + fields + "</" + element + ">")[0];
+  return parseBulkXml(
+    "<" +
+      element +
+      ">" +
+      "<OpportunityID>42</OpportunityID><OpportunityTitle>Small business award</OpportunityTitle>" +
+      "<EligibleApplicants>23</EligibleApplicants>" +
+      fields +
+      "</" +
+      element +
+      ">",
+  )[0];
 }
 const eligible = (record) => isSmallBusinessOpportunity(record, "2026-12-16");
 
@@ -44,14 +57,21 @@ test("legacy date fields and leap years", () => {
 });
 test("exclude undated bulk rows before pagination, without hiding other sources", () => {
   const { predicates } = buildSiteGrantPlan({ today: "2026-12-16" });
-  const index = predicates.findIndex(p => p.op === "or" &&
-    p.value === "source_system.is.null,source_system.neq.grants.gov-bulk,and(status.eq.open,directory_only.eq.false,or(close_date.not.is.null,is_rolling.eq.true))");
-  assert.ok(index >= 0 && index < predicates.findIndex(p => p.op === "range"));
+  const index = predicates.findIndex(
+    (p) =>
+      p.op === "or" &&
+      p.value ===
+        "source_system.is.null,source_system.neq.grants.gov-bulk,and(status.eq.open,directory_only.eq.false,or(close_date.not.is.null,is_rolling.eq.true))",
+  );
+  assert.ok(index >= 0 && index < predicates.findIndex((p) => p.op === "range"));
 });
 
 test("forecasts have estimated dates but cannot be drafted", () => {
-  const r = notice("<EstimatedSynopsisPostDate>01012027</EstimatedSynopsisPostDate>" +
-    "<EstimatedSynopsisCloseDate>02012027</EstimatedSynopsisCloseDate>", "Forecast");
+  const r = notice(
+    "<EstimatedSynopsisPostDate>01012027</EstimatedSynopsisPostDate>" +
+      "<EstimatedSynopsisCloseDate>02012027</EstimatedSynopsisCloseDate>",
+    "Forecast",
+  );
   const row = toSiteGrant(r, "2026-12-16T00:00:00Z");
   assert.equal(row.status, "upcoming");
   assert.equal(row.open_date, "2027-01-01");

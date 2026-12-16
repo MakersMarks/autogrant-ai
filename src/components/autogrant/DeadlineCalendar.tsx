@@ -5,7 +5,12 @@ import type { ProposalDraft } from "@/lib/autopilot";
 import { daysUntil, type DeadlineItem } from "@/lib/grants/deadlines";
 import { directoryPrograms, type DirectoryProgram } from "@/lib/grants/directory";
 import { openingCheck, programOpenings } from "@/lib/grants/openings";
-import { buildDeadlineCalendar, googleCalendarUrl, icsFileName, saveIcsFile } from "@/lib/grants/ics";
+import {
+  buildDeadlineCalendar,
+  googleCalendarUrl,
+  icsFileName,
+  saveIcsFile,
+} from "@/lib/grants/ics";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 
@@ -272,7 +277,10 @@ export function DeadlineCalendar({
           programme opens that day
         </span>
         <span className="flex items-center gap-1 text-emerald-200">
-                    <span aria-hidden="true" className="h-2 w-2 rounded-full border border-emerald-400 bg-emerald-400/30" />{" "}
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-full border border-emerald-400 bg-emerald-400/30"
+          />{" "}
           Expected open (the date may change)
         </span>
         <span className="flex items-center gap-1 text-red-300">

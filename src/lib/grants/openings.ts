@@ -146,8 +146,11 @@ export function programOpenings(
     const detail = [
       program.funderName,
       money(program.awardCeiling),
-      program.forecastOpening ? "Grants.gov forecast. Confirm the opening before applying." :
-        expected ? "expected: the funder opens on this day each year" : "",
+      program.forecastOpening
+        ? "Grants.gov forecast. Confirm the opening before applying."
+        : expected
+          ? "expected: the funder opens on this day each year"
+          : "",
     ]
       .filter(Boolean)
       .join(" · ");

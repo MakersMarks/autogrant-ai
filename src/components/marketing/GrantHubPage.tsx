@@ -1,7 +1,13 @@
 import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { JsonLd } from "@/components/marketing/JsonLd";
-import { checkedLabel, closeLabel, eligibilityLine, regionLabel, restrictionLine } from "@/lib/grants/preview-fit";
+import {
+  checkedLabel,
+  closeLabel,
+  eligibilityLine,
+  regionLabel,
+  restrictionLine,
+} from "@/lib/grants/preview-fit";
 import { hubCheckedDate, type HubGroup } from "@/lib/grants/public-hubs";
 import type { PreviewProgram } from "@/lib/grants/preview-ranking";
 import { pageGraph } from "@/lib/seo";
@@ -153,8 +159,8 @@ export function GrantHubPage({
             </div>
             {group.truncated && (
               <p className="border-t border-slate-200 pt-4 text-sm text-slate-600">
-                This list shows the closest deadlines. The full checked directory has more, and
-                the match quiz reads all of it.
+                This list shows the closest deadlines. The full checked directory has more, and the
+                match quiz reads all of it.
               </p>
             )}
           </section>
@@ -205,13 +211,13 @@ export function GrantHubPage({
           <p className="flex items-start gap-2">
             <CalendarDays className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             We list a program only when the funder&apos;s page states an amount and a current
-            window. Or it must say it takes applications on a rolling basis. Confirm every detail
-            on the funder&apos;s page before you apply.
+            window. Or it must say it takes applications on a rolling basis. Confirm every detail on
+            the funder&apos;s page before you apply.
           </p>
           <p className="mt-2 flex items-start gap-2">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            A card that names a state, county or city is limited to that place. A card marked
-            National accepts a small business anywhere in the United States.
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />A card that names a state,
+            county or city is limited to that place. A card marked National accepts a small business
+            anywhere in the United States.
           </p>
         </section>
       </div>

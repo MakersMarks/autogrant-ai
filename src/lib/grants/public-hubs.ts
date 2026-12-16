@@ -178,15 +178,13 @@ const EDITORIAL_HUBS: readonly PublicHub[] = [
  * same key the match quiz uses, so the page and the quiz read one list. A hub
  * built here is published only when its own text match finds MIN_LEAD_ROWS.
  */
-const TRADE_HUB_COPY: Record<
-  string,
-  { heading: string; description: string; pattern: RegExp }
-> = {
+const TRADE_HUB_COPY: Record<string, { heading: string; description: string; pattern: RegExp }> = {
   salon: {
     heading: "Grants for Salons, Barbers and Spas",
     description:
       "Checked grants and prizes for salons, barbers and spas. Each one shows the funder's amount and deadline.",
-    pattern: /\b(?:salons?|beauty|barbers?(?:shop)?|cosmetolog\w*|stylists?|spas?|personal care)\b/iu,
+    pattern:
+      /\b(?:salons?|beauty|barbers?(?:shop)?|cosmetolog\w*|stylists?|spas?|personal care)\b/iu,
   },
   professional: {
     heading: "Grants for Consultants and Professional Services",
@@ -245,8 +243,7 @@ const TRADE_HUB_COPY: Record<
     heading: "Grants for Pet Care and Grooming",
     description:
       "Checked grants and prizes for pet care, grooming, kennels and veterinary businesses. Each one shows the funder's amount and deadline.",
-    pattern:
-      /\b(?:pets?|pet care|grooming|kennels?|veterinary|veterinarians?|animal care)\b/iu,
+    pattern: /\b(?:pets?|pet care|grooming|kennels?|veterinary|veterinarians?|animal care)\b/iu,
   },
 };
 
@@ -442,7 +439,10 @@ const OWNER_TYPES_FOR_TAG: Record<string, readonly Exclude<OwnerType, "any">[]> 
 };
 
 /** True when the funder's set-aside list includes a group this page covers. */
-function taggedForOwner(owners: readonly Exclude<OwnerType, "any">[], row: PreviewProgram): boolean {
+function taggedForOwner(
+  owners: readonly Exclude<OwnerType, "any">[],
+  row: PreviewProgram,
+): boolean {
   const tags = (row.set_asides ?? []).map((tag) => tag.toLowerCase());
   if (!tags.length) return false;
   const matched = (tag: string) =>
@@ -597,9 +597,7 @@ export function stateHubGroups(
 ): HubGroup[] {
   const rows = hubDirectory(today);
   const stateRows = rows.filter((row) => stateFits(regionFor(row), code)).sort(byClosing);
-  const nationalRows = rows
-    .filter((row) => regionFor(row).scope === "nationwide")
-    .sort(byClosing);
+  const nationalRows = rows.filter((row) => regionFor(row).scope === "nationwide").sort(byClosing);
   return [
     {
       key: "in-state" as const,
