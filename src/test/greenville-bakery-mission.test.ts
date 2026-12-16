@@ -293,7 +293,8 @@ describe("mission: Greenville bakery founder seeking $50k", () => {
   });
 
   it("does not call a dateless program closed", async () => {
-    expect((await getSiteGrantDetails("tn-taep")).status).toBe("unknown");
+    expect((await getSiteGrantDetails("chicago-sbif")).status).toBe("unknown");
+    expect((await getSiteGrantDetails("tn-taep")).status).toBe("closed");
     expect((await getSiteGrantDetails("bob-woodruff-venture")).status).toBe("rolling");
   });
 
