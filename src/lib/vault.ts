@@ -1,5 +1,9 @@
 import { supabase } from "../integrations/supabase/client";
-import { validateVaultFile as validateVaultFileRule } from "./grants";
+import {
+  isVaultCategory,
+  validateVaultFile as validateVaultFileRule,
+  type VaultCategoryTag,
+} from "./grants";
 
 export interface VaultDocument {
   id: string;
@@ -9,19 +13,14 @@ export interface VaultDocument {
   uploadedAt: string;
   storagePath?: string;
   publicUrl?: string;
-  categoryTag?: "legal_tax" | "license_permit" | "vendor_quote" | "financial";
+  categoryTag?: VaultCategoryTag;
   grantId?: string;
   metadataWarning?: string;
   slotKey?: string;
 }
 
 export function vaultCategoryMetadata(value: unknown): Pick<VaultDocument, "categoryTag"> {
-  return value === "legal_tax" ||
-    value === "license_permit" ||
-    value === "vendor_quote" ||
-    value === "financial"
-    ? { categoryTag: value }
-    : {};
+  return isVaultCategory(value) ? { categoryTag: value } : {};
 }
 
 export function validateVaultFile(file: File): { valid: boolean; error?: string } {

@@ -1,8 +1,14 @@
-import { CUSTOM_DOC_SLOTS, coreDocSlots, inferVaultSlotKey } from "@/lib/grants";
+import {
+  CUSTOM_DOC_SLOTS,
+  coreDocSlots,
+  inferVaultSlotKey,
+  vaultCategoryForSlotKey,
+  type VaultCategoryTag,
+} from "@/lib/grants";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
 import type { DocumentFact } from "@/lib/document-facts";
 
-export type VaultCategoryTag = "legal_tax" | "license_permit" | "vendor_quote" | "financial";
+export type { VaultCategoryTag } from "@/lib/grants";
 
 export type IntakeSlot = {
   key: string;
@@ -99,49 +105,11 @@ const SLOT_PURPOSES: Record<string, string> = {
   other: "Supporting business or grant evidence that does not fit a preset category.",
 };
 
-const SLOT_CATEGORIES: Record<string, VaultCategoryTag> = {
-  ein: "legal_tax",
-  tax_returns: "legal_tax",
-  tax_document: "legal_tax",
-  good_standing: "legal_tax",
-  photo_id: "legal_tax",
-  entity_proof: "legal_tax",
-  sam_registration_record: "legal_tax",
-  w9: "legal_tax",
-  determination_letter: "legal_tax",
-  board_roster: "legal_tax",
-  financial_statement: "financial",
-  budget: "financial",
-  financial_projections: "financial",
-  personal_financial_statement: "financial",
-  business_license: "license_permit",
-  lease_agreement: "legal_tax",
-  insurance_certificate: "legal_tax",
-  ownership_certification: "legal_tax",
-  menu_product_list: "vendor_quote",
-  vendor_quote: "vendor_quote",
-  license_permit: "license_permit",
-  health_permit: "license_permit",
-  servsafe: "license_permit",
-  mineral_license: "license_permit",
-  msha_plan: "license_permit",
-  mine_safety_plan: "license_permit",
-  environmental_clearance: "legal_tax",
-  social_license: "legal_tax",
-  technical_report: "financial",
-  offtake_agreement: "financial",
-  export_license: "license_permit",
-  federal_award_letter: "legal_tax",
-  commissary_agreement: "vendor_quote",
-  portfolio: "vendor_quote",
-  client_testimonials: "vendor_quote",
-};
-
 export function intakeSlotCatalog(profile: IntakeProfile): IntakeSlot[] {
   const byKey = new Map<string, IntakeSlot>();
   const add = (key: string, name: string) => {
     if (!key || byKey.has(key)) return;
-    const categoryTag = SLOT_CATEGORIES[key] ?? null;
+    const categoryTag = vaultCategoryForSlotKey(key);
     byKey.set(key, {
       key,
       name,
@@ -553,6 +521,7 @@ export function parseAiIntakeClassification(
     record["categoryTag"] === "financial"
       ? record["categoryTag"]
       : null;
+  const categoryTag = vaultCategoryForSlotKey(slotKey) ?? validCategory;
   const rawConfidence =
     typeof record["confidence"] === "number" && Number.isFinite(record["confidence"])
       ? record["confidence"]
@@ -582,7 +551,7 @@ export function parseAiIntakeClassification(
       documentType,
       slotKey,
       destinationLabel: slot.name,
-      categoryTag: validCategory ?? slot.categoryTag,
+      categoryTag: categoryTag ?? slot.categoryTag,
       purpose,
       summary,
       rejectionReason,
@@ -598,7 +567,7 @@ export function parseAiIntakeClassification(
     documentType,
     slotKey,
     destinationLabel: slot.name,
-    categoryTag: validCategory ?? slot.categoryTag,
+    categoryTag: categoryTag ?? slot.categoryTag,
     purpose,
     summary,
     charactersRead,

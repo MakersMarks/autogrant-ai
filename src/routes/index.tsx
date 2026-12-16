@@ -21,11 +21,22 @@ import {
   coreDocSlots,
   CUSTOM_DOC_SLOTS,
   Grant,
+  resolveVaultCategory,
   resolveVaultSlotKey,
   sectorName,
   validateVaultFile,
+  VAULT_CATEGORIES,
   VAULT_FILE_ACCEPT,
+  VAULT_USER_CATEGORIES,
+  vaultCategoryForSlotKey,
+  vaultCategoryLabel,
+  vaultDocumentOrigin,
+  vaultFileTypeLabel,
+  vaultOriginLabel,
   type UnifiedGrant,
+  duplicateVaultDocument,
+  duplicateVaultMessage,
+  type VaultCategoryTag,
 } from "../lib/grants";
 import {
   DocumentIntakeDialog,
@@ -86,7 +97,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { supabase } from "../integrations/supabase/client";
 import { VaultDocument, ProposalDraft, EntityType } from "../lib/types";
-import { vaultCategoryMetadata } from "@/lib/vault";
 import {
   businessStageFromLifecycle,
   isStageOptionValue,
@@ -473,9 +483,7 @@ function IndexComponent() {
     if (!grantUserId) return;
     saveSelectedGrant(grantUserId, selectedGrant);
   }, [grantUserId, selectedGrant]);
-  const [uploadCategory, setUploadCategory] = useState<
-    "legal_tax" | "license_permit" | "vendor_quote" | "financial"
-  >("legal_tax");
+  const [uploadCategory, setUploadCategory] = useState<VaultCategoryTag>("legal_tax");
   const [uploadSlotKey, setUploadSlotKey] = useState("");
   const persistIntake = useServerFn(saveIntake);
   const loadSavedGrantRead = useServerFn(loadGrantRequirements);
@@ -521,6 +529,10 @@ function IndexComponent() {
     setStatusMessage("Funding goal saved.");
   };
   const [vaultDocs, setVaultDocs] = useState<VaultDocument[]>([]);
+  const [vaultSearch, setVaultSearch] = useState("");
+  const [vaultCategoryFilter, setVaultCategoryFilter] = useState("all");
+  const [vaultTypeFilter, setVaultTypeFilter] = useState("all");
+  const [vaultOriginFilter, setVaultOriginFilter] = useState("all");
   const [pendingIntake, setPendingIntake] = useState<PendingVaultIntake | null>(null);
   const [proposals, setProposals] = useState<ProposalDraft[]>([]);
   // Opening days for the founder's state, so the header notices and the
@@ -723,6 +735,49 @@ function IndexComponent() {
       ).values(),
     ];
   }, [coreVaultSlots, intake?.entity_type, intake?.industry]);
+  const uploadDerivedCategory = uploadSlotKey ? vaultCategoryForSlotKey(uploadSlotKey) : null;
+  const vaultTypeFilterOptions = useMemo(() => {
+    const byKey = new Map<string, string>();
+    for (const doc of vaultDocs) {
+      const key = doc.slotKey ?? "";
+      if (key && !byKey.has(key)) byKey.set(key, vaultFileTypeLabel(key));
+    }
+    return [...byKey.entries()]
+      .map(([key, label]) => ({ key, label }))
+      .sort((left, right) => left.label.localeCompare(right.label));
+  }, [vaultDocs]);
+  const vaultFilteredDocs = useMemo(() => {
+    const search = vaultSearch.trim().toLowerCase();
+    const words = search ? search.split(/\s+/u) : [];
+    return vaultDocs.filter((doc) => {
+      const slotKey = doc.slotKey ?? "";
+      const origin = vaultDocumentOrigin(slotKey);
+      const category = resolveVaultCategory(slotKey, doc.categoryTag);
+      if (vaultOriginFilter !== "all" && origin !== vaultOriginFilter) return false;
+      if (vaultCategoryFilter !== "all" && (category ?? "none") !== vaultCategoryFilter)
+        return false;
+      if (vaultTypeFilter !== "all" && slotKey !== vaultTypeFilter) return false;
+      if (!words.length) return true;
+      const linked = linkedApplicationTitles(doc.grantId, proposals).join(" ");
+      const text = [
+        doc.name,
+        vaultFileTypeLabel(slotKey),
+        vaultCategoryLabel(category),
+        vaultOriginLabel(origin),
+        linked,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
+  }, [
+    vaultDocs,
+    vaultSearch,
+    vaultCategoryFilter,
+    vaultTypeFilter,
+    vaultOriginFilter,
+    proposals,
+  ]);
   const vaultReuse = vaultReuseSummary(
     vaultDocs.map((doc) => ({ slot_key: doc.slotKey ?? "" })),
     coreVaultSlots,
@@ -1025,17 +1080,20 @@ function IndexComponent() {
     const lastAccessBy = authData.user?.user_metadata?.["support_last_access_by"];
     setSupportLastAccessBy(typeof lastAccessBy === "string" ? lastAccessBy : "");
     setVaultDocs(
-      (documents ?? []).map((d) => ({
-        id: d.id,
-        name: d.file_name,
-        size: d.size_bytes,
-        type: d.mime_type,
-        uploadedAt: d.created_at,
-        storagePath: d.storage_path,
-        slotKey: resolveVaultSlotKey(d.slot_key, d.file_name),
-        ...vaultCategoryMetadata(d.category_tag),
-        ...(d.grant_id ? { grantId: d.grant_id } : {}),
-      })),
+      (documents ?? []).map((d) => {
+        const categoryTag = resolveVaultCategory(d.slot_key, d.category_tag);
+        return {
+          id: d.id,
+          name: d.file_name,
+          size: d.size_bytes,
+          type: d.mime_type,
+          uploadedAt: d.created_at,
+          storagePath: d.storage_path,
+          slotKey: resolveVaultSlotKey(d.slot_key, d.file_name),
+          ...(categoryTag ? { categoryTag } : {}),
+          ...(d.grant_id ? { grantId: d.grant_id } : {}),
+        };
+      }),
     );
     // Deadlines and task lists follow the account: copy the saved plan into the
     // browser cache before the tracker reads it, and upload any older plan that
@@ -1101,6 +1159,7 @@ function IndexComponent() {
     options: {
       categoryTag?: VaultDocument["categoryTag"];
       slotKey?: string;
+      grantId?: string;
       source?: DocumentIntakeRequest["source"];
     } = {},
   ): Promise<VaultUploadResult> => {
@@ -1108,6 +1167,12 @@ function IndexComponent() {
     if (validationError) {
       setStatusMessage(validationError);
       return Promise.resolve({ ok: false, error: validationError });
+    }
+    const duplicate = duplicateVaultDocument(vaultDocs, file);
+    if (duplicate) {
+      const message = duplicateVaultMessage(file.name);
+      setStatusMessage(message);
+      return Promise.resolve({ ok: false, error: message });
     }
 
     // The Vault's selected type belongs to the Vault form only. Spark,
@@ -1118,8 +1183,11 @@ function IndexComponent() {
     const requestedSlot = requestedSlotKey
       ? vaultSlotOptions.find((slot) => slot.key === requestedSlotKey)
       : undefined;
+    const derivedCategory = requestedSlotKey
+      ? vaultCategoryForSlotKey(requestedSlotKey)
+      : null;
     const categoryTag =
-      options.categoryTag ?? (vaultSource && requestedSlotKey ? uploadCategory : undefined);
+      options.categoryTag ?? derivedCategory ?? (vaultSource ? uploadCategory : undefined);
 
     return new Promise<VaultUploadResult>((resolve) => {
       setPendingIntake({
@@ -1134,7 +1202,7 @@ function IndexComponent() {
             }
           : {}),
         ...(categoryTag ? { preferredCategoryTag: categoryTag } : {}),
-        ...(selectedGrant?.id ? { grantId: selectedGrant.id } : {}),
+        ...(options.grantId ? { grantId: options.grantId } : {}),
         resolve,
       });
     });
@@ -2369,37 +2437,118 @@ function IndexComponent() {
                     : "All required core files are in place. Drafts reuse these files, so you do not upload them again for each grant."}
                 </p>
               </div>
-              <label className="block text-xs text-teal-200/70">
-                File category
-                <select
-                  value={uploadCategory}
-                  onChange={(e) => setUploadCategory(e.target.value as typeof uploadCategory)}
-                  className="mt-1 block w-full bg-[#062e2f] border border-teal-800 rounded px-2 py-2 text-xs text-white"
-                >
-                  <option value="legal_tax">Legal / Tax</option>
-                  <option value="license_permit">License / Permit</option>
-                  <option value="vendor_quote">Vendor Quote</option>
-                  <option value="financial">Financial</option>
-                </select>
-              </label>
+              <div className="grid gap-2 rounded-lg border border-teal-800 bg-[#062e2f] p-3 sm:grid-cols-2">
+                <label className="block text-xs text-teal-200/70">
+                  Search Vault
+                  <input
+                    type="search"
+                    aria-label="Search Vault"
+                    value={vaultSearch}
+                    onChange={(event) => setVaultSearch(event.target.value)}
+                    placeholder="Search file names and labels"
+                    className="mt-1 block w-full rounded border border-teal-800 bg-[#0b3d3a] px-2 py-2 text-xs text-white placeholder:text-teal-200/40"
+                  />
+                </label>
+                <label className="block text-xs text-teal-200/70">
+                  Category
+                  <select
+                    aria-label="Filter by category"
+                    value={vaultCategoryFilter}
+                    onChange={(event) => setVaultCategoryFilter(event.target.value)}
+                    className="mt-1 block w-full rounded border border-teal-800 bg-[#0b3d3a] px-2 py-2 text-xs text-white"
+                  >
+                    <option value="all">All categories</option>
+                    <option value="none">No category</option>
+                    {VAULT_CATEGORIES.map((category) => (
+                      <option key={category} value={category}>
+                        {vaultCategoryLabel(category)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-xs text-teal-200/70">
+                  File type
+                  <select
+                    aria-label="Filter by file type"
+                    value={vaultTypeFilter}
+                    onChange={(event) => setVaultTypeFilter(event.target.value)}
+                    className="mt-1 block w-full rounded border border-teal-800 bg-[#0b3d3a] px-2 py-2 text-xs text-white"
+                  >
+                    <option value="all">All file types</option>
+                    {vaultTypeFilterOptions.map((option) => (
+                      <option key={option.key} value={option.key}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-xs text-teal-200/70">
+                  Source
+                  <select
+                    aria-label="Filter by source"
+                    value={vaultOriginFilter}
+                    onChange={(event) => setVaultOriginFilter(event.target.value)}
+                    className="mt-1 block w-full rounded border border-teal-800 bg-[#0b3d3a] px-2 py-2 text-xs text-white"
+                  >
+                    <option value="all">All files</option>
+                    <option value="upload">My uploads</option>
+                    <option value="generated">AutoGrant files</option>
+                    <option value="grant_reference">Grant references</option>
+                  </select>
+                </label>
+                <p className="text-[10px] text-teal-200/60 sm:col-span-2">
+                  {vaultFilteredDocs.length} of {vaultDocs.length} files shown.
+                </p>
+              </div>
               <label className="block text-xs text-teal-200/70">
                 File type
                 <select
                   aria-label="Vault file type"
                   value={uploadSlotKey}
-                  onChange={(event) => setUploadSlotKey(event.target.value)}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setUploadSlotKey(next);
+                    const derived = next ? vaultCategoryForSlotKey(next) : null;
+                    if (derived) setUploadCategory(derived);
+                  }}
                   className="mt-1 block w-full bg-[#062e2f] border border-teal-800 rounded px-2 py-2 text-xs text-white"
                 >
                   <option value="">Auto-detect from file name</option>
-                  {vaultSlotOptions.map((slot) => (
-                    <option key={slot.key} value={slot.key}>
-                      {slot.name}
-                    </option>
-                  ))}
+                  {vaultSlotOptions.map((slot) => {
+                    const derived = vaultCategoryForSlotKey(slot.key);
+                    return (
+                      <option key={slot.key} value={slot.key}>
+                        {slot.name}
+                        {derived ? ` · ${vaultCategoryLabel(derived)}` : ""}
+                      </option>
+                    );
+                  })}
                 </select>
                 <span className="mt-1 block text-[10px] text-slate-500">
                   Pick a type so this file can help grant matching and Vault readiness.
                 </span>
+              </label>
+              <label className="block text-xs text-teal-200/70">
+                File category
+                <select
+                  value={uploadDerivedCategory ?? uploadCategory}
+                  disabled={!!uploadDerivedCategory}
+                  onChange={(event) =>
+                    setUploadCategory(event.target.value as VaultCategoryTag)
+                  }
+                  className="mt-1 block w-full bg-[#062e2f] border border-teal-800 rounded px-2 py-2 text-xs text-white disabled:opacity-60"
+                >
+                  {VAULT_USER_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {vaultCategoryLabel(category)}
+                    </option>
+                  ))}
+                </select>
+                {uploadDerivedCategory && (
+                  <span className="mt-1 block text-[10px] text-slate-500">
+                    The type sets the group.
+                  </span>
+                )}
               </label>
               <label className="block text-xs text-teal-200/70">
                 Upload file
@@ -2421,8 +2570,16 @@ function IndexComponent() {
                   className="border-teal-700 bg-[#062e2f] p-4"
                 />
               )}
+              {vaultDocs.length > 0 && vaultFilteredDocs.length === 0 && (
+                <p className="rounded border border-teal-800 bg-[#062e2f] p-3 text-xs text-teal-200/70">
+                  No files match these filters.
+                </p>
+              )}
               <div className="grid gap-2 sm:grid-cols-2">
-                {vaultDocs.map((doc) => {
+                {vaultFilteredDocs.map((doc) => {
+                  const slotKey = doc.slotKey ?? "";
+                  const category = resolveVaultCategory(slotKey, doc.categoryTag);
+                  const origin = vaultDocumentOrigin(slotKey);
                   const linkedTitles = linkedApplicationTitles(doc.grantId, proposals);
                   return (
                     <div
@@ -2435,6 +2592,17 @@ function IndexComponent() {
                         onClick={() => setViewing(doc)}
                       >
                         <span className="block truncate">{doc.name}</span>
+                        <span className="mt-0.5 flex flex-wrap gap-x-1 text-[10px] text-teal-200/60">
+                          <span>{vaultFileTypeLabel(slotKey)}</span>
+                          <span>·</span>
+                          <span>{vaultCategoryLabel(category)}</span>
+                          {origin !== "upload" && (
+                            <>
+                              <span>·</span>
+                              <span className="text-amber-300">{vaultOriginLabel(origin)}</span>
+                            </>
+                          )}
+                        </span>
                         {linkedTitles.length > 0 && (
                           <span
                             className="block truncate text-[10px] text-slate-500"
@@ -3107,20 +3275,19 @@ function IndexComponent() {
           )}
           <DocumentViewer
             doc={viewing}
+            slotOptions={vaultSlotOptions}
             onClose={() => setViewing(null)}
             onSaved={(id, update) => {
-              setVaultDocs((current) =>
-                current.map((doc) =>
-                  doc.id === id
-                    ? { ...doc, size: update.size, storagePath: update.storagePath }
-                    : doc,
-                ),
-              );
-              setViewing((current) =>
-                current?.id === id
-                  ? { ...current, size: update.size, storagePath: update.storagePath }
-                  : current,
-              );
+              const apply = (doc: VaultDocument) => {
+                if (doc.id !== id) return doc;
+                const { categoryTag, ...rest } = update;
+                const next = { ...doc, ...rest };
+                if (categoryTag === null) delete next.categoryTag;
+                else if (categoryTag !== undefined) next.categoryTag = categoryTag;
+                return next;
+              };
+              setVaultDocs((current) => current.map(apply));
+              setViewing((current) => (current ? apply(current) : current));
             }}
           />
         </div>
@@ -3217,8 +3384,12 @@ function IndexComponent() {
             action.type === "remove_application"
           )
             setCockpitView("Tracker");
-          if (action.type === "add_budget_line_item") setCockpitView("Vault");
-          if (action.type === "delete_vault_file" && viewing?.id === action.documentId)
+          if (action.type === "add_budget_line_item" || action.type === "update_vault_document")
+            setCockpitView("Vault");
+          if (
+            (action.type === "delete_vault_file" || action.type === "update_vault_document") &&
+            viewing?.id === action.documentId
+          )
             setViewing(null);
           setStatusMessage("Stark finished the action and saved it.");
           void reloadWorkspace();

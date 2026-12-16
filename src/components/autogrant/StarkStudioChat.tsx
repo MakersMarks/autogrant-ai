@@ -201,6 +201,7 @@ function actionNote(action: CopilotAction): string {
   if (action.type === "analyze_guidelines")
     return `Read the official guidelines for ${action.grantTitle}.`;
   if (action.type === "edit_vault_file") return "Revise a Vault file.";
+  if (action.type === "update_vault_document") return "Change a Vault file name or label.";
   if (action.type === "delete_vault_file") return "Delete a Vault file.";
   if (action.type === "save_application") return `Save ${action.title} to your tracker.`;
   if (action.type === "add_budget_line_item") return "Add a budget line item.";

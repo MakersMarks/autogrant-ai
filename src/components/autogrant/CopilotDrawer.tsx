@@ -473,6 +473,7 @@ export function CopilotDrawer({
     if (action.type === "add_budget_line_item") label = "Add budget line item";
     if (action.type === "add_budget_equipment_item") label = "Add equipment line";
     if (action.type === "edit_vault_file") label = "Revise Vault document";
+    if (action.type === "update_vault_document") label = "Change Vault file name or labels";
     if (action.type === "update_settings") label = `Update ${action.field.replaceAll("_", " ")}`;
     if (action.type === "delete_vault_file") label = "Delete Vault file";
     if (action.type === "search_grants") label = "Open grant discovery";
@@ -546,6 +547,14 @@ export function CopilotDrawer({
           </p>
         )}
         {action.type === "edit_vault_file" && <p>Instruction: {action.instruction}</p>}
+        {action.type === "update_vault_document" && (
+          <div className="break-words">
+            <p>{action.documentName ?? "Selected Vault file"}</p>
+            {action.fileName && <p>New name: {action.fileName}</p>}
+            {action.slotKey && <p>New file type: {action.slotKey}</p>}
+            {action.categoryTag && <p>New category: {action.categoryTag}</p>}
+          </div>
+        )}
         {action.type === "delete_vault_file" && (
           <p className="break-words">
             {action.documentName ?? "Selected Vault file"}{" "}

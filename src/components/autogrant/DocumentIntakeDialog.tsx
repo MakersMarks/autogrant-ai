@@ -8,6 +8,7 @@ import {
   type VaultUploadResult,
 } from "@/lib/vault-intake";
 import type { IntakeAnalysis, VaultCategoryTag } from "@/lib/ai/intake-classification";
+import { resolveVaultCategory, vaultCategoryLabel } from "@/lib/grants";
 import { withTimeout } from "@/lib/async-timeout";
 import { vaultCategoryMetadata } from "@/lib/vault";
 
@@ -53,6 +54,12 @@ export function DocumentIntakeDialog({
     request.lockSlot && request.preferredSlotName
       ? request.preferredSlotName
       : analysis?.destinationLabel;
+  const effectiveCategory = destinationKey
+    ? resolveVaultCategory(
+        destinationKey,
+        request.preferredCategoryTag ?? analysis?.categoryTag ?? null,
+      )
+    : null;
 
   const cleanupStaged = (storagePath: string) => {
     // Cleanup must never keep the dialog in a busy phase. A stalled storage
@@ -134,11 +141,7 @@ export function DocumentIntakeDialog({
         fileName: staged.fileName,
         description: description.trim(),
         slotKey: destinationKey,
-        ...(request.lockSlot && request.preferredCategoryTag
-          ? { categoryTag: request.preferredCategoryTag }
-          : analysis.categoryTag
-            ? { categoryTag: analysis.categoryTag }
-            : {}),
+        ...(effectiveCategory ? { categoryTag: effectiveCategory } : {}),
         ...(request.grantId ? { grantId: request.grantId } : {}),
       },
     });
@@ -148,7 +151,7 @@ export function DocumentIntakeDialog({
       const { categoryTag, appliedFacts, ...savedDoc } = doc;
       onClose({
         ok: true,
-        doc: { ...savedDoc, ...vaultCategoryMetadata(categoryTag) },
+        doc: { ...savedDoc, ...vaultCategoryMetadata(categoryTag ?? effectiveCategory) },
         analysis,
         ...(appliedFacts?.length ? { appliedFacts } : {}),
       });
@@ -325,6 +328,12 @@ export function DocumentIntakeDialog({
                       {destinationLabel ?? "Other business/grant document"}
                     </dd>
                   </div>
+                  {effectiveCategory && (
+                    <div className="grid grid-cols-[7rem_1fr] gap-2">
+                      <dt className="text-slate-500">Category</dt>
+                      <dd className="text-slate-900">{vaultCategoryLabel(effectiveCategory)}</dd>
+                    </div>
+                  )}
                   <div className="grid grid-cols-[7rem_1fr] gap-2">
                     <dt className="text-slate-500">Use it for</dt>
                     <dd className="text-slate-900">{analysis.purpose}</dd>

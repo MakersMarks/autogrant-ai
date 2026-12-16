@@ -356,6 +356,138 @@ export const CUSTOM_DOC_SLOTS: DocSlot[] = [
   },
 ];
 
+export const VAULT_USER_CATEGORIES = [
+  "legal_tax",
+  "license_permit",
+  "vendor_quote",
+  "financial",
+] as const;
+export const VAULT_GENERATED_CATEGORIES = ["generated", "grant_reference"] as const;
+export const VAULT_CATEGORIES = [
+  ...VAULT_USER_CATEGORIES,
+  ...VAULT_GENERATED_CATEGORIES,
+] as const;
+export type VaultCategoryTag = (typeof VAULT_CATEGORIES)[number];
+export type VaultDocumentOrigin = "upload" | "generated" | "grant_reference";
+
+export const VAULT_CATEGORY_LABELS: Record<VaultCategoryTag, string> = {
+  legal_tax: "Legal / Tax",
+  license_permit: "License / Permit",
+  vendor_quote: "Vendor Quote",
+  financial: "Financial",
+  generated: "AutoGrant draft",
+  grant_reference: "Grant reference",
+};
+
+const SLOT_CATEGORIES: Record<string, VaultCategoryTag> = {
+  ein: "legal_tax",
+  tax_returns: "legal_tax",
+  tax_document: "legal_tax",
+  good_standing: "legal_tax",
+  photo_id: "legal_tax",
+  entity_proof: "legal_tax",
+  sam_registration_record: "legal_tax",
+  w9: "legal_tax",
+  determination_letter: "legal_tax",
+  board_roster: "legal_tax",
+  financial_statement: "financial",
+  budget: "financial",
+  financial_projections: "financial",
+  personal_financial_statement: "financial",
+  business_license: "license_permit",
+  lease_agreement: "legal_tax",
+  insurance_certificate: "legal_tax",
+  ownership_certification: "legal_tax",
+  menu_product_list: "vendor_quote",
+  vendor_quote: "vendor_quote",
+  license_permit: "license_permit",
+  health_permit: "license_permit",
+  servsafe: "license_permit",
+  mineral_license: "license_permit",
+  msha_plan: "license_permit",
+  mine_safety_plan: "license_permit",
+  environmental_clearance: "legal_tax",
+  social_license: "legal_tax",
+  technical_report: "financial",
+  offtake_agreement: "financial",
+  export_license: "license_permit",
+  federal_award_letter: "legal_tax",
+  commissary_agreement: "vendor_quote",
+  portfolio: "vendor_quote",
+  client_testimonials: "vendor_quote",
+};
+
+export function isVaultCategory(value: unknown): value is VaultCategoryTag {
+  return typeof value === "string" && (VAULT_CATEGORIES as readonly string[]).includes(value);
+}
+
+export function vaultCategoryLabel(value: unknown): string {
+  return isVaultCategory(value) ? VAULT_CATEGORY_LABELS[value] : "No category";
+}
+
+/** The category follows the file type whenever the type has its own category. */
+export function vaultCategoryForSlotKey(slotKey: string): VaultCategoryTag | null {
+  const base = slotKey.split("--")[0] ?? "";
+  return SLOT_CATEGORIES[base] ?? null;
+}
+
+const VAULT_UUID_SUFFIX =
+  /-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const GRANT_REFERENCE_SLOT = /^grant-(?:requirements|notice-text|source)-/u;
+
+/** True for files AutoGrant created or saved from a grant notice. */
+export function isGeneratedVaultSlotKey(slotKey: string): boolean {
+  if (slotKey.startsWith("custom-") || slotKey.startsWith("chat-upload-")) return false;
+  if (GRANT_REFERENCE_SLOT.test(slotKey)) return true;
+  return VAULT_UUID_SUFFIX.test(slotKey);
+}
+
+export function vaultDocumentOrigin(slotKey: string): VaultDocumentOrigin {
+  if (GRANT_REFERENCE_SLOT.test(slotKey)) return "grant_reference";
+  return isGeneratedVaultSlotKey(slotKey) ? "generated" : "upload";
+}
+
+export function vaultOriginLabel(origin: VaultDocumentOrigin): string {
+  if (origin === "generated") return "AutoGrant file";
+  if (origin === "grant_reference") return "Grant reference";
+  return "My upload";
+}
+
+/** Find an already saved copy by name (ignoring case) and exact byte size. */
+export function duplicateVaultDocument<T extends { name: string; size: number }>(
+  documents: readonly T[],
+  file: { name: string; size: number },
+): T | undefined {
+  const name = file.name.trim().toLowerCase();
+  return documents.find(
+    (doc) => doc.name.trim().toLowerCase() === name && doc.size === file.size,
+  );
+}
+
+export function duplicateVaultMessage(fileName: string): string {
+  return `"${fileName}" is already in your Vault. Delete the old copy first or rename this file.`;
+}
+
+function vaultGeneratedDefaultCategory(slotKey: string): VaultCategoryTag {
+  if (GRANT_REFERENCE_SLOT.test(slotKey)) return "grant_reference";
+  if (slotKey.startsWith("budget-item-") || slotKey.startsWith("budget-")) return "financial";
+  return "generated";
+}
+
+/** Store and display one category per file that never conflicts with its type. */
+export function resolveVaultCategory(
+  slotKey: string,
+  stored?: string | null,
+): VaultCategoryTag | null {
+  const fromType = vaultCategoryForSlotKey(slotKey);
+  if (fromType) return fromType;
+  if (vaultDocumentOrigin(slotKey) !== "upload") return vaultGeneratedDefaultCategory(slotKey);
+  return isVaultCategory(stored) &&
+    (VAULT_USER_CATEGORIES as readonly string[]).includes(stored)
+    ? stored
+    : null;
+}
+
 const CORE_VAULT_SLOT_LABELS: Record<string, string> = {
   ein: "EIN Confirmation Letter (CP 575)",
   business_plan: "Business Plan & Executive Summary",
@@ -374,6 +506,29 @@ export function vaultSlotLabel(key: string): string {
     CORE_VAULT_SLOT_LABELS[key] ??
     key.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())
   );
+}
+
+/** Human-readable file type for a Vault card, including AutoGrant files. */
+export function vaultFileTypeLabel(slotKey: string): string {
+  if (
+    !slotKey ||
+    slotKey === "other" ||
+    slotKey.startsWith("chat-upload-") ||
+    slotKey.startsWith("custom-")
+  )
+    return "Other document";
+  if (slotKey.startsWith("grant-requirements-")) return "Grant Guidelines Checklist";
+  if (slotKey.startsWith("grant-notice-text-")) return "Grant Notice Text";
+  if (slotKey.startsWith("grant-source-")) return "Grant Source";
+  if (isGeneratedVaultSlotKey(slotKey)) {
+    const base = slotKey.replace(VAULT_UUID_SUFFIX, "");
+    if (base === "summary") return "Executive Summary";
+    if (base === "draft") return "Draft Document";
+    if (base === "budget-item") return "Budget Line Item";
+    if (base === "budget") return "Budget Justification";
+    return base.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+  return vaultSlotLabel(slotKey);
 }
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;

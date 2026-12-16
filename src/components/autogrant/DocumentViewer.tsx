@@ -1,21 +1,43 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { updateVaultFileMetadata } from "@/lib/vault-update.functions";
 import { updateVaultTextDocument } from "@/lib/vault";
 import type { VaultDocument } from "@/lib/vault";
+import {
+  VAULT_USER_CATEGORIES,
+  resolveVaultCategory,
+  vaultCategoryForSlotKey,
+  vaultCategoryLabel,
+  vaultDocumentOrigin,
+  vaultFileTypeLabel,
+  vaultOriginLabel,
+} from "@/lib/grants";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 export type ViewerDoc = VaultDocument;
 
+export type VaultDocumentSavedUpdate = {
+  size?: number;
+  storagePath?: string;
+  name?: string;
+  slotKey?: string;
+  categoryTag?: VaultDocument["categoryTag"] | null;
+};
+
 /** Opens any Vault file inside the app: text, PDF, or photo. */
 export function DocumentViewer({
   doc,
+  slotOptions = [],
   onClose,
   onSaved,
 }: {
   doc: ViewerDoc | null;
+  slotOptions?: readonly { key: string; name: string }[];
   onClose: () => void;
-  onSaved?: (id: string, update: { size: number; storagePath: string }) => void;
+  onSaved?: (id: string, update: VaultDocumentSavedUpdate) => void;
 }) {
+  const updateMetadata = useServerFn(updateVaultFileMetadata);
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
   const [draft, setDraft] = useState("");
@@ -24,9 +46,46 @@ export function DocumentViewer({
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [metaEditing, setMetaEditing] = useState(false);
+  const [metaName, setMetaName] = useState("");
+  const [metaSlot, setMetaSlot] = useState("");
+  const [metaCategory, setMetaCategory] = useState("");
+  const [savingMeta, setSavingMeta] = useState(false);
+  const [metaError, setMetaError] = useState("");
+  const [metaNotice, setMetaNotice] = useState("");
+
+  const isGeneratedDocument = doc ? vaultDocumentOrigin(doc.slotKey ?? "") !== "upload" : false;
+  const metaDerivedCategory = vaultCategoryForSlotKey(metaSlot);
+  const metaCategoryLocked = isGeneratedDocument || !!metaDerivedCategory;
+  const metaSlotOptions = useMemo(() => {
+    const options = [...slotOptions];
+    if (metaSlot && !options.some((slot) => slot.key === metaSlot)) {
+      options.unshift({ key: metaSlot, name: vaultFileTypeLabel(metaSlot) });
+    }
+    if (!options.some((slot) => slot.key === "other")) {
+      options.push({ key: "other", name: "Other business or grant document" });
+    }
+    return options;
+  }, [slotOptions, metaSlot]);
 
   useEffect(() => {
     setWarning("");
+  }, [doc?.id]);
+
+  useEffect(() => {
+    if (!doc) return;
+    const generated = vaultDocumentOrigin(doc.slotKey ?? "") !== "upload";
+    const slotKey = doc.slotKey ?? "";
+    setMetaName(doc.name);
+    setMetaSlot(
+      generated || (!slotKey.startsWith("chat-upload-") && !slotKey.startsWith("custom-"))
+        ? slotKey || "other"
+        : "other",
+    );
+    setMetaCategory(resolveVaultCategory(slotKey, doc.categoryTag) ?? "");
+    setMetaEditing(false);
+    setMetaError("");
+    setMetaNotice("");
   }, [doc?.id]);
 
   useEffect(() => {
@@ -111,6 +170,60 @@ export function DocumentViewer({
     }
   };
 
+  const cancelMeta = () => {
+    if (doc) {
+      const generated = vaultDocumentOrigin(doc.slotKey ?? "") !== "upload";
+      const slotKey = doc.slotKey ?? "";
+      setMetaName(doc.name);
+      setMetaSlot(
+        generated || (!slotKey.startsWith("chat-upload-") && !slotKey.startsWith("custom-"))
+          ? slotKey || "other"
+          : "other",
+      );
+      setMetaCategory(resolveVaultCategory(slotKey, doc.categoryTag) ?? "");
+    }
+    setMetaEditing(false);
+    setMetaError("");
+  };
+
+  const saveMetadata = async () => {
+    if (!doc || savingMeta) return;
+    const name = metaName.trim();
+    if (!name) {
+      setMetaError("Enter a file name before saving.");
+      return;
+    }
+    setSavingMeta(true);
+    setMetaError("");
+    setMetaNotice("");
+    try {
+      const update = await updateMetadata({
+        data: {
+          documentId: doc.id,
+          fileName: name,
+          ...(isGeneratedDocument ? {} : { slotKey: metaSlot }),
+          categoryTag: metaCategory || null,
+        },
+      });
+      setMetaName(update.name);
+      setMetaSlot(update.slotKey);
+      setMetaCategory(update.categoryTag ?? "");
+      setMetaEditing(false);
+      setMetaNotice("Saved the file name and labels.");
+      onSaved?.(doc.id, {
+        name: update.name,
+        slotKey: update.slotKey,
+        categoryTag: update.categoryTag ?? null,
+      });
+    } catch (cause) {
+      setMetaError(
+        cause instanceof Error ? cause.message : "The file labels could not be saved.",
+      );
+    } finally {
+      setSavingMeta(false);
+    }
+  };
+
   return (
     <Sheet
       open={!!doc}
@@ -123,6 +236,125 @@ export function DocumentViewer({
           <SheetTitle className="break-words pr-6">{doc?.name}</SheetTitle>
         </SheetHeader>
         <div className="mt-4">
+          {doc && (
+            <div className="mb-4 rounded-lg border border-border p-3 text-xs">
+              {!metaEditing ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{vaultFileTypeLabel(doc.slotKey ?? "")}</span>
+                  <span>·</span>
+                  <span>
+                    {vaultCategoryLabel(resolveVaultCategory(doc.slotKey ?? "", doc.categoryTag))}
+                  </span>
+                  <span className="rounded border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    {vaultOriginLabel(vaultDocumentOrigin(doc.slotKey ?? ""))}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMetaEditing(true)}
+                    className="ml-auto rounded border border-border px-2 py-1 text-[11px]"
+                  >
+                    Rename or re-tag
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <label className="block">
+                    File name
+                    <input
+                      aria-label="Vault file name"
+                      value={metaName}
+                      onChange={(event) => setMetaName(event.target.value)}
+                      maxLength={255}
+                      className="mt-1 w-full rounded border border-border bg-background px-2 py-1.5 text-sm"
+                    />
+                  </label>
+                  {!isGeneratedDocument ? (
+                    <label className="block">
+                      File type
+                      <select
+                        aria-label="Vault file type"
+                        value={metaSlot}
+                        onChange={(event) => {
+                          const next = event.target.value;
+                          setMetaSlot(next);
+                          const derived = vaultCategoryForSlotKey(next);
+                          if (derived) setMetaCategory(derived);
+                        }}
+                        className="mt-1 w-full rounded border border-border bg-background px-2 py-1.5 text-sm"
+                      >
+                        {metaSlotOptions.map((slot) => (
+                          <option key={slot.key} value={slot.key}>
+                            {slot.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <p>
+                      File type:{" "}
+                      <span className="font-medium">{vaultFileTypeLabel(doc.slotKey ?? "")}</span>
+                    </p>
+                  )}
+                  {metaCategoryLocked ? (
+                    <p>
+                      Category:{" "}
+                      <span className="font-medium">
+                        {vaultCategoryLabel(metaDerivedCategory ?? metaCategory)}
+                      </span>
+                    </p>
+                  ) : (
+                    <label className="block">
+                      Category
+                      <select
+                        aria-label="Vault category"
+                        value={metaCategory}
+                        onChange={(event) => setMetaCategory(event.target.value)}
+                        className="mt-1 w-full rounded border border-border bg-background px-2 py-1.5 text-sm"
+                      >
+                        <option value="">No category</option>
+                        {VAULT_USER_CATEGORIES.map((category) => (
+                          <option key={category} value={category}>
+                            {vaultCategoryLabel(category)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {metaCategoryLocked && (
+                    <p className="text-muted-foreground">                    The type sets the group.</p>
+                  )}
+                  {metaError && (
+                    <p role="alert" className="text-destructive">
+                      {metaError}
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={cancelMeta}
+                      disabled={savingMeta}
+                      className="rounded border border-border px-3 py-1.5 text-xs"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void saveMetadata()}
+                      disabled={savingMeta || !metaName.trim()}
+                      className="rounded bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                      {savingMeta ? "Saving…" : "Save labels"}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {metaNotice && (
+                <p role="status" className="mt-2 text-teal-700">
+                  {metaNotice}
+                </p>
+              )}
+            </div>
+          )}
           {loading && <p className="text-sm text-muted-foreground">Opening document…</p>}
           {error && <p className="text-sm text-destructive">{error}</p>}
           {warning && (

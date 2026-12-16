@@ -1,7 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { MAX_UPLOAD_BYTES, vaultMimeTypeForFileName } from "@/lib/grants";
+import {
+  MAX_UPLOAD_BYTES,
+  duplicateVaultMessage,
+  resolveVaultCategory,
+  resolveVaultSlotKey,
+  vaultMimeTypeForFileName,
+} from "@/lib/grants";
 import { extractDocumentText } from "./ai/documents.server";
 import { classifyIntakeDocument } from "./ai/intake-classification.server";
 import { withTimeout } from "./async-timeout";
@@ -262,6 +268,24 @@ export const saveVaultIntake = createServerFn({ method: "POST" })
     const id = crypto.randomUUID();
     const baseSlot = normalized === "other" ? `chat-upload-${id}` : normalized;
 
+    // A repeated upload must not create a second copy. Match the saved name and
+    // byte size so the founder can see the old file first and decide.
+    const { data: duplicates, error: duplicateError } = await context.supabase
+      .from("vault_documents")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("file_name", fileName)
+      .eq("size_bytes", size)
+      .limit(1);
+    if (duplicateError) {
+      await context.supabase.storage.from("vault").remove([data.storagePath]);
+      throw new Error("Could not check the Vault for a duplicate file.");
+    }
+    if (duplicates?.length) {
+      await context.supabase.storage.from("vault").remove([data.storagePath]);
+      throw new Error(duplicateVaultMessage(fileName));
+    }
+
     // The Vault still has one row per slot because the connected schema has a
     // unique constraint. Preserve every document by giving extras a stable
     // suffix instead of silently replacing the earlier upload.
@@ -273,6 +297,7 @@ export const saveVaultIntake = createServerFn({ method: "POST" })
       .maybeSingle();
     if (existingError) throw new Error("Could not check the Vault destination.");
     const slotKey = existing ? `${baseSlot}--${id.slice(0, 8)}` : baseSlot;
+    const categoryTag = resolveVaultCategory(slotKey, data.categoryTag ?? null);
 
     const finalPath = `${context.userId}/${Date.now()}_${id.slice(0, 8)}${extension(fileName)}`;
     // The connected bucket's policy permits upload/download/remove but rejects
@@ -294,7 +319,7 @@ export const saveVaultIntake = createServerFn({ method: "POST" })
         mime_type: mimeType,
         storage_path: finalPath,
         slot_key: slotKey,
-        category_tag: data.categoryTag ?? null,
+        category_tag: categoryTag,
         grant_id: data.grantId ?? null,
       })
       .select()
@@ -340,9 +365,9 @@ export const saveVaultIntake = createServerFn({ method: "POST" })
       type: row.mime_type,
       uploadedAt: row.created_at,
       storagePath: row.storage_path,
-      ...(row.category_tag ? { categoryTag: row.category_tag } : {}),
+      ...(categoryTag ? { categoryTag } : {}),
       ...(row.grant_id ? { grantId: row.grant_id } : {}),
-      slotKey: row.slot_key,
+      slotKey: resolveVaultSlotKey(row.slot_key, row.file_name),
       ...(appliedFacts.length ? { appliedFacts } : {}),
     };
   });
