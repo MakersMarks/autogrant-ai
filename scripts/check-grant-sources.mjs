@@ -29,6 +29,8 @@ const directory = JSON.parse(readFileSync(resolve(root, "src/data/grant-director
 const CLOSED_WORDS = [
   "no longer accepting",
   "applications are closed",
+  "applications are now closed",
+  "applications have closed",
   "grant closed",
   "program closed",
   "funding exhausted",
@@ -67,9 +69,14 @@ export function judgeRow(row, html, status = 200) {
   if (status === 404 || status === 410) return { verdict: "moved" };
   if (status < 200 || status >= 300) return { verdict: "unreachable" };
   const text = visibleText(html);
+  // A JavaScript shell provides no evidence that a program moved or closed.
+  if (!text.trim() || text.includes("you need to enable javascript to run this app")) {
+    return { verdict: "check", reason: "No readable program content" };
+  }
   const wanted = [...new Set(words(row.title))];
+  if (!wanted.length) return { verdict: "check", reason: "No distinctive title words" };
   const found = wanted.filter((word) => text.includes(word));
-  const titleRatio = wanted.length ? found.length / wanted.length : 1;
+  const titleRatio = found.length / wanted.length;
   const closed = CLOSED_WORDS.filter((phrase) => text.includes(phrase));
   const amount = row.awardCeiling
     ? String(row.awardCeiling).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
