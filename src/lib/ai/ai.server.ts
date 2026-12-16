@@ -212,6 +212,16 @@ function buildRoutes(task: AiTask): AiRoute[] {
 const AI_FAILURE_FALLBACK = "The AI request failed. Please try again.";
 const EMPTY_RESPONSE_MESSAGE = "The AI returned an empty response.";
 
+class IncompleteGenerationError extends Error {
+  constructor(reason: string) {
+    super(
+      reason === "content-filter"
+        ? "The provider declined this request. Review the supplied text."
+        : "The AI stopped before finishing. Try a shorter section or try again.",
+    );
+  }
+}
+
 class EmptyResponseError extends Error {
   constructor() {
     super(EMPTY_RESPONSE_MESSAGE);
@@ -468,6 +478,7 @@ async function runAiRoutes(
     try {
       output = await run(route.provider, route);
     } catch (error) {
+      if (error instanceof IncompleteGenerationError) throw error;
       lastError = error;
       if (route.family === "openrouter-free" && isFreeDailyLimit(error)) {
         const description = describeAiFailure(error);
@@ -548,6 +559,10 @@ export async function generateWithGemini(
       failure ??= e;
     }
     if (failure) throw failure;
+    const reason = await result.finishReason;
+    if (reason === "length" || reason === "error" || reason === "content-filter") {
+      throw new IncompleteGenerationError(reason);
+    }
     return output;
   });
 }

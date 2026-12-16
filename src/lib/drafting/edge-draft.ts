@@ -26,10 +26,11 @@ export async function draftJobOnEdge(input: {
     throw new Error("Drafting is not configured for this deployment.");
 
   let last: EdgeDraftOutcome = { status: "waiting", drafted: 0, remaining: 0 };
-  const maxCalls = input.maxCalls ?? 16;
+  const maxCalls = input.maxCalls ?? 40;
   for (let call = 0; call < maxCalls; call += 1) {
     const response = await doFetch(`${input.supabaseUrl}/functions/v1/draft-section`, {
       method: "POST",
+      signal: AbortSignal.timeout(155_000),
       headers: {
         authorization: input.authorization,
         apikey: input.publishableKey,
@@ -38,6 +39,7 @@ export async function draftJobOnEdge(input: {
       body: JSON.stringify({ jobId: input.jobId }),
     });
     const payload = (await response.json().catch(() => null)) as {
+      jobId?: unknown;
       status?: unknown;
       drafted?: unknown;
       remaining?: unknown;
@@ -50,12 +52,24 @@ export async function draftJobOnEdge(input: {
           : `The drafting service answered ${response.status}.`;
       throw new Error(message);
     }
-    last = {
-      status: payload?.status === "complete" ? "complete" : "waiting",
-      drafted: typeof payload?.drafted === "number" ? payload.drafted : last.drafted,
-      remaining: typeof payload?.remaining === "number" ? payload.remaining : last.remaining,
-    };
-    if (last.status === "complete") return last;
+    if (
+      !payload ||
+      (payload.jobId !== undefined && payload.jobId !== input.jobId) ||
+      (payload.status !== "complete" && payload.status !== "waiting") ||
+      typeof payload.drafted !== "number" ||
+      !Number.isSafeInteger(payload.drafted) ||
+      payload.drafted < 0 ||
+      typeof payload.remaining !== "number" ||
+      !Number.isSafeInteger(payload.remaining) ||
+      payload.remaining < 0 ||
+      (payload.status === "complete") !== (payload.remaining === 0)
+    ) {
+      throw new Error(
+        "Drafting returned invalid progress. Reopen the application to check saved sections.",
+      );
+    }
+    last = { status: payload.status, drafted: payload.drafted, remaining: payload.remaining };
+    if (last.status === "complete" || last.drafted === 0) return last;
   }
   return last;
 }

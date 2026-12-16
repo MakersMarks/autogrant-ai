@@ -55,3 +55,28 @@ describe("draftJobOnEdge", () => {
     ).rejects.toThrow("OPENROUTER_API_KEY is not set");
   });
 });
+
+describe("draft service integrity", () => {
+  it.each([
+    {},
+    { status: "complete", drafted: 1, remaining: 1 },
+    { status: "waiting", drafted: -1, remaining: 2 },
+    { status: "complete", drafted: 1, remaining: 0, jobId: "other" },
+  ])("rejects invalid progress %o", async (payload) => {
+    await expect(
+      draftJobOnEdge({ ...base, fetchImpl: async () => Response.json(payload) }),
+    ).rejects.toThrow("invalid progress");
+  });
+  it("stops polling when a different writer holds the section", async () => {
+    let calls = 0;
+    const result = await draftJobOnEdge({
+      ...base,
+      fetchImpl: async () => {
+        calls++;
+        return Response.json({ status: "waiting", drafted: 0, remaining: 2 });
+      },
+    });
+    expect(result.status).toBe("waiting");
+    expect(calls).toBe(1);
+  });
+});
