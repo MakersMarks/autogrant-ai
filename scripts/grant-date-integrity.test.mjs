@@ -94,3 +94,31 @@ test("ambiguous dates stay available for review without becoming rolling", () =>
   assert.equal(row.directory_only, true);
   assert.equal(row.is_rolling, false);
 });
+
+import { judgeRow } from "./check-grant-sources.mjs";
+import directory from "../src/data/grant-directory.json" with { type: "json" };
+import { isUnifiedGrantOpen } from "../src/lib/grants.ts";
+
+test("source review separates access errors and closures from readable pages", () => {
+  const row = { title: "Example Foundation Grant" };
+  const html = "<h1>Example Foundation</h1>";
+  assert.equal(judgeRow(row, html, 404).verdict, "moved");
+  assert.equal(judgeRow(row, html, 403).verdict, "unreachable");
+  assert.equal(judgeRow(row, html + " Applications are now closed").verdict, "says-closed");
+  assert.equal(judgeRow(row, html).verdict, "ok");
+  assert.equal(judgeRow(row, "<script>Example Foundation</script>").verdict, "check");
+  assert.equal(judgeRow({ title: "ABC Grant" }, html).verdict, "check");
+});
+
+test("a district schedule is not year-round intake and dated cycles expire", () => {
+  const get = (id) => directory.programs.find((row) => row.id === id);
+  const chicago = get("chicago-sbif");
+  assert.equal(chicago.directoryOnly, true);
+  assert.equal(isUnifiedGrantOpen(chicago, new Date("2026-12-16")), false);
+  const tn = get("tn-taep");
+  assert.equal(tn.openRecursAnnually, true);
+  assert.equal(isUnifiedGrantOpen(tn, new Date("2026-10-08")), false);
+  const seattle = get("seattle-storefront-security-fund");
+  assert.equal(isUnifiedGrantOpen(seattle, new Date("2027-12-31")), true);
+  assert.equal(isUnifiedGrantOpen(seattle, new Date("2028-01-01")), false);
+});
