@@ -49,16 +49,23 @@ describe("public grant hubs", () => {
   });
 
   it("never puts a program set aside for another owner group on an owner page", () => {
-    const rows = directoryPreviewPrograms(TODAY);
+    // Hiring Our Heroes was accepting applications through December 15.
+    // Exercise that known veteran-only case even when the current cycle is over.
     const women = PUBLIC_HUBS.find((hub) => hub.slug === "women-owned")!;
-    const womenIds = new Set(hubLeadRows(women, TODAY).map((row) => row.id));
-    const veteranOnly = rows.filter(
-      (row) =>
-        (row.set_asides ?? []).includes("veteran_owned") &&
-        !(row.set_asides ?? []).some((tag) => /women|woman/i.test(tag)),
-    );
-    expect(veteranOnly.length).toBeGreaterThan(0);
-    for (const row of veteranOnly) expect(womenIds.has(row.id)).toBe(false);
+    for (const day of ["2026-12-15", TODAY]) {
+      const womenIds = new Set(hubLeadRows(women, day).map((row) => row.id));
+      const veteranOnly = directoryPreviewPrograms(day).filter(
+        (row) =>
+          (row.set_asides ?? []).includes("veteran_owned") &&
+          !(row.set_asides ?? []).some((tag) => /women|woman/i.test(tag)),
+      );
+      if (day === "2026-12-15") {
+        expect(veteranOnly.map((row) => row.id)).toContain(
+          "hiring-our-heroes-small-business-grant",
+        );
+      }
+      for (const row of veteranOnly) expect(womenIds.has(row.id)).toBe(false);
+    }
   });
 
   it("keeps only programs whose own text names the trade", () => {
