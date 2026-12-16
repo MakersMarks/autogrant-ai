@@ -173,7 +173,8 @@ store listings and submissions on your own development machines.
 ## PWA notes
 
 - After a Cloudflare Worker deploy, check that `/manifest.webmanifest`, `/sw.js`,
-  `/offline.html`, `/icons/icon-192.png` and `/icons/icon-512.png` return 200.
+  `/offline`, `/icons/icon-192.png` and `/icons/icon-512.png` return 200. Cloudflare serves
+  `public/offline.html` at the clean URL `/offline` and redirects `/offline.html` there.
 - The service worker registers on the production website only. It does not register
   inside the native app or local development.
 - If you change the service worker cache files, increase the cache version in

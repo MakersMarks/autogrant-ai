@@ -1,7 +1,9 @@
 /* AutoGrant AI service worker: keeps the shell and static assets available offline. */
-const CACHE = "autogrant-shell-v1";
+const CACHE = "autogrant-shell-v2";
+// Cloudflare serves public/offline.html at /offline; cache the clean URL so
+// addAll() does not fail on its redirect.
 const PRECACHE = [
-  "/offline.html",
+  "/offline",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -40,7 +42,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match("/offline.html")));
+    event.respondWith(fetch(request).catch(() => caches.match("/offline")));
     return;
   }
 
