@@ -2,6 +2,7 @@ import { APICallError } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
+  finishReason: "stop",
   failure: null as unknown,
   // Failure used only when the request runs on a `:free` model, so the paid-model
   // fallback can be tested without a live provider.
@@ -34,7 +35,10 @@ vi.mock("ai", async (importOriginal) => {
         : isFree
           ? (keyed ?? state.freeFailure)
           : state.failure;
-      return { text: failure ? Promise.reject(failure) : Promise.resolve("ok") };
+      return {
+        finishReason: Promise.resolve(state.finishReason),
+        text: failure ? Promise.reject(failure) : Promise.resolve("ok"),
+      };
     },
   };
 });
@@ -210,6 +214,7 @@ describe("describeAiFailure", () => {
 
 describe("generateWithGemini failure wiring", () => {
   beforeEach(() => {
+    state.finishReason = "stop";
     state.failure = null;
     state.freeFailure = null;
     state.freeFailures = {};
@@ -228,6 +233,15 @@ describe("generateWithGemini failure wiring", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
+
+  it.each(["length", "error", "content-filter"])(
+    "does not accept partial text after %s",
+    async (reason) => {
+      state.finishReason = reason;
+      await expect(generateWithGemini("system", "prompt")).rejects.toThrow(/declined|stopped/);
+      expect(state.models).toHaveLength(1);
+    },
+  );
 
   it("uses a free text model first and does not touch the paid model", async () => {
     await expect(generateWithGemini("system", "prompt")).resolves.toBe("ok");
@@ -381,6 +395,7 @@ describe("aiPauseIsActive", () => {
 
 describe("generateCopilotWithTools failure wiring", () => {
   beforeEach(() => {
+    state.finishReason = "stop";
     state.failure = null;
     state.freeFailure = null;
     state.freeFailures = {};

@@ -1,3 +1,4 @@
+import { resumeKey, validatePlan } from "@/lib/drafting/draft-integrity";
 import { createServerFn } from "@tanstack/react-start";
 import { tool } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -294,6 +295,9 @@ async function loadEvidence(
     // Grant-side reference material is not applicant evidence. Excluding it
     // keeps a full NOFO out of every drafting prompt.
     if (vaultDocumentOrigin(doc.slot_key) === "grant_reference") continue;
+    // A drafting request requires the founder profile. The assistant can still
+    // read prior drafts for editing, but they cannot substantiate a new draft.
+    if (!allowMissingProfile && vaultDocumentOrigin(doc.slot_key) === "generated") continue;
     if (!doc.storage_path.startsWith(`${userId}/`))
       throw new Error("Vault document ownership could not be verified.");
     try {
@@ -2134,6 +2138,7 @@ export const draftProposal = createServerFn({ method: "POST" })
       authorization,
     };
     await draftJobOnEdge({
+      maxCalls: setup.plan.length,
       jobId: setup.jobId,
       authorization,
       supabaseUrl: process.env["SUPABASE_URL"] ?? "",
@@ -3040,12 +3045,17 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
   const job = await ensureDraftJob(ledgerDb, {
     userId: context.userId,
     manifest: {
-      key: draftJobKey({
-        userId: context.userId,
-        type,
-        grantId: grant.grantId,
-        title: grant.title,
-      }),
+      key: await resumeKey(
+        draftJobKey({
+          userId: context.userId,
+          type,
+          grantId: grant.grantId,
+          title: grant.title,
+        }),
+        applicationId,
+        plan,
+        request,
+      ),
       documentType: type,
       plan,
       system: request.system,
@@ -3055,6 +3065,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     plan,
     program: grantContext as Record<string, unknown>,
   });
+  validatePlan(plan, job.sections);
   return {
     jobId: job.jobId,
     plan,
@@ -3113,6 +3124,7 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
     voiceProfile,
   } = setup;
   const rows = await readJobSections(context.supabase as unknown as LedgerDatabase, jobId);
+  validatePlan(plan, rows);
   const figureReplacements: UngroundedFigure[] = [];
   const inflatedRemovals: string[] = [];
   const inflatedFlags: string[] = [];
@@ -3135,6 +3147,10 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
   if (sections.length !== plan.length)
     throw new Error(
       `The draft stopped after ${sections.length} of ${plan.length} sections. The finished ones are saved, so try again to continue from them.`,
+    );
+  if (sections.some((section) => !section.body.trim()))
+    throw new Error(
+      "A section was empty after the evidence check. Review the source facts before continuing.",
     );
   const narrative = assembleNarrative(sections);
   const path = `${context.userId}/${type}-${crypto.randomUUID()}.txt`;
@@ -3221,6 +3237,7 @@ export const generateGrantDocument = createServerFn({ method: "POST" })
       authorization,
     };
     await draftJobOnEdge({
+      maxCalls: setup.plan.length,
       jobId: setup.jobId,
       authorization,
       supabaseUrl: process.env["SUPABASE_URL"] ?? "",
@@ -3254,6 +3271,7 @@ export const draftDocumentStep = createServerFn({ method: "POST" })
       maxCalls: 1,
     });
     const rows = await readJobSections(context.supabase as unknown as LedgerDatabase, setup.jobId);
+    validatePlan(setup.plan, rows);
     const drafted = rows
       .filter((section) => section.status === "complete" && (section.content ?? "").trim())
       .sort((left, right) => left.idx - right.idx)

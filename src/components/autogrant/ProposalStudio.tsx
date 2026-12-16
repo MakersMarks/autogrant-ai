@@ -1,3 +1,4 @@
+import { completePackageDocument } from "@/lib/drafting/draft-integrity";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -914,21 +915,20 @@ export function ProposalStudio({
       try {
         // Same one-section-per-call path as a manual click, so a package draft
         // can never sit behind a single request that outlives the function.
-        for (let step = 0; step < 12; step += 1) {
-          const r = await withTimeout(
-            genStep(generateInput(document.type, applicationId)),
+        const input = generateInput(document.type, applicationId);
+        const r = await completePackageDocument(() =>
+          withTimeout(
+            genStep(input),
             180_000,
-            "That section took too long to write. Nothing was lost — run it again to continue.",
-          );
-          if (!r.done) continue;
-          drafts[document.type] = {
-            sections: r.drafted,
-            fileName: r.fileName ?? documentSpecs[document.type].fileLabel,
-          };
-          applicationId = r.applicationId ?? applicationId;
-          break;
-        }
-        if (!drafts[document.type]) throw new Error("it stopped before the last section");
+            "That section took too long to write. Run it again to continue.",
+          ),
+        );
+        if (!r.done) throw new Error("Drafting paused. Continue from the saved sections.");
+        drafts[document.type] = {
+          sections: r.drafted,
+          fileName: r.fileName ?? documentSpecs[document.type].fileLabel,
+        };
+        applicationId = r.applicationId ?? applicationId;
       } catch (e) {
         failures.push(`${document.label}: ${e instanceof Error ? e.message : "generation failed"}`);
       }

@@ -609,7 +609,9 @@ export function cleanEvidenceForDraft(
   documents: ProposalEvidence[],
   applicantCity?: string | null,
 ): ProposalEvidence[] {
-  return documents
+  // A previous AI draft cannot corroborate an applicant fact.
+  const originals = documents.filter((document) => document.categoryTag !== "generated");
+  return originals
     .map((document) => {
       const isIdentityDocument = identityDocument.test(document.text);
       const text = document.text
