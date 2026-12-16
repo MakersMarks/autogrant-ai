@@ -152,7 +152,8 @@ export function isUnifiedGrantOpen(
     const open = new Date(grant.openDate);
     if (!Number.isNaN(open.getTime()) && open.getTime() > now.getTime()) return false;
   }
-  if (grant.isRolling) return true;
+  // Rolling intake can still have a final program-year cutoff.
+  if (grant.isRolling && !grant.closeDate) return true;
   // Curated records often have a descriptive deadline instead of a machine date.
   if (!grant.closeDate) return grant.status === "open";
 

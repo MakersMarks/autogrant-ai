@@ -273,7 +273,7 @@ export function DeadlineCalendar({
         </span>
         <span className="flex items-center gap-1 text-emerald-200">
                     <span aria-hidden="true" className="h-2 w-2 rounded-full border border-emerald-400 bg-emerald-400/30" />{" "}
-          Expected open (annual date or funder estimate)
+          Expected open (the date may change)
         </span>
         <span className="flex items-center gap-1 text-red-300">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-400" /> A close date is

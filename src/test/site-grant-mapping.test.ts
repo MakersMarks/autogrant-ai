@@ -152,3 +152,9 @@ describe("site_grants ingestion", () => {
     expect(mapped.map((grant) => grant.id)).toEqual(["custom-grant"]);
   });
 });
+
+it("never infers rolling intake from missing timing data", () => {
+  const [grant] = mapSiteGrantsForFeed([row({ is_rolling: null, deadline: null, close_date: null })]);
+  expect(grant?.isRolling).toBe(false);
+  expect(grant?.deadline).toBe("Check with funder");
+});

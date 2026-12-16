@@ -788,6 +788,9 @@ function ageFits(row: PreviewProgram, monthsInBusiness: number | null | undefine
 
 /** Why a program is a match, hard to win, or not for this visitor at all. */
 export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSection {
+  const day = filters.today ?? localToday();
+  if (row.close_date && row.close_date.slice(0, 10) < day) return "no";
+  if (row.openDate && row.openDate.slice(0, 10) > day) return "no";
   if (!applicantAllowsForProfit(row)) return "no";
   if (!tradeFits(row, filters.business)) return "no";
   // A card with no amount and no close date is not money an owner can plan on.
@@ -811,9 +814,6 @@ export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSec
   if (!regionFits(row, filters.state)) return "no";
   if (!placeFits(row, filters.location)) return "no";
   if (!ageFits(row, filters.monthsInBusiness)) return "no";
-  // A window that opens later is not money a founder can apply for today. It
-  // returns by itself once the date passes.
-  if (row.openDate && row.openDate.slice(0, 10) > (filters.today ?? localToday())) return "no";
   if (!ownerFits(row, filters.owner)) return "hard";
   const form = fundingFormFor(row);
   if (filters.fundingForm === "reimbursement" && form !== "reimbursement") return "no";

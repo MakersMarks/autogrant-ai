@@ -25,6 +25,8 @@ describe("live grant rules", () => {
       expect(isUnifiedGrantOpen({ isRolling: false, closeDate: "2026-11-22" }, now)).toBe(true);
       expect(isUnifiedGrantOpen({ isRolling: false, closeDate: "2026-11-21" }, now)).toBe(false);
       expect(isUnifiedGrantOpen({ isRolling: true }, now)).toBe(true);
+      expect(isUnifiedGrantOpen({ isRolling: true, closeDate: "2026-11-21" }, now)).toBe(false);
+      expect(isUnifiedGrantOpen({ isRolling: true, closeDate: "2026-11-22" }, now)).toBe(true);
     });
 
     it("does not treat a fixed grant with no verifiable closing date as open", () => {
