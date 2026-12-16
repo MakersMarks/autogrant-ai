@@ -1,10 +1,14 @@
-// @vitest-environment node
-import { it, expect } from "vitest";
+import { it, expect, vi, afterEach } from "vitest";
+import { webcrypto } from "node:crypto";
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 import { completePackageDocument, resumeKey, validatePlan } from "@/lib/drafting/draft-integrity";
 import { cleanEvidenceForDraft } from "@/lib/ai/proposal-policy";
 const plan = [{ idx: 0, title: "Need", maxWords: 100 }];
 const request = { system: "rules", prompt: "founder evidence" };
 it("resumes identical inputs only and keeps facts out of the key", async () => {
+  vi.stubGlobal("crypto", webcrypto);
   const key = await resumeKey("user|grant", undefined, plan, request);
   expect(key).toMatch(/^v2-[0-9a-f]{64}$/);
   expect(await resumeKey("user|grant", undefined, plan, request)).toBe(key);
