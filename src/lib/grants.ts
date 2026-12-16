@@ -141,10 +141,12 @@ export interface UnifiedGrant {
 export function isUnifiedGrantOpen(
   grant: Pick<UnifiedGrant, "isRolling" | "closeDate"> & {
     status?: string | null;
+    reviewReason?: string;
     openDate?: string | null;
   },
   now = new Date(),
 ): boolean {
+  if (grant.reviewReason) return false;
   if (grant.status === "closed" || grant.status === "archived") return false;
   // A programme with a future open date is not money a founder can apply for
   // today. It returns by itself on the day the window opens.

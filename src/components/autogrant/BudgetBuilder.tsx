@@ -119,28 +119,24 @@ const newInstitutional = (): InstitutionalDraft => ({
 const draftNumber = (value: number) => (Number.isFinite(value) ? String(value) : "");
 /** Turn a saved budget back into the rows the form shows. */
 const draftsFromBudget = (input: BudgetInput) => ({
-  equipment: input.equipment.map(
-    (item): EquipmentDraft => ({
-      vendor: item.vendor,
-      quantity: draftNumber(item.quantity),
-      unitCost: draftNumber(item.unitCost),
-      freight: draftNumber(item.freight),
-      tax: draftNumber(item.tax),
-      purpose: item.purpose ?? "",
-      milestone: item.milestone ?? "",
-      priceLink: "",
-      priceSource: item.priceSource ?? "",
-    }),
-  ),
-  institutional: input.institutional.map(
-    (item): InstitutionalDraft => ({
-      category: item.category,
-      basis: item.basis,
-      amount: draftNumber(item.amount),
-      purpose: item.purpose ?? "",
-      milestone: item.milestone ?? "",
-    }),
-  ),
+  equipment: input.equipment.map((item): EquipmentDraft => ({
+    vendor: item.vendor,
+    quantity: draftNumber(item.quantity),
+    unitCost: draftNumber(item.unitCost),
+    freight: draftNumber(item.freight),
+    tax: draftNumber(item.tax),
+    purpose: item.purpose ?? "",
+    milestone: item.milestone ?? "",
+    priceLink: "",
+    priceSource: item.priceSource ?? "",
+  })),
+  institutional: input.institutional.map((item): InstitutionalDraft => ({
+    category: item.category,
+    basis: item.basis,
+    amount: draftNumber(item.amount),
+    purpose: item.purpose ?? "",
+    milestone: item.milestone ?? "",
+  })),
 });
 const numberValue = (value: string) => (value.trim() === "" ? Number.NaN : Number(value));
 const validNumber = (value: string) =>
@@ -196,27 +192,23 @@ export function BudgetBuilder({
     () => ({
       track,
       federalCosts,
-      equipment: equipment.map(
-        (item): EquipmentBudgetItem => ({
-          vendor: item.vendor,
-          quantity: numberValue(item.quantity),
-          unitCost: numberValue(item.unitCost),
-          freight: numberValue(item.freight),
-          tax: numberValue(item.tax),
-          purpose: item.purpose,
-          milestone: item.milestone,
-          ...(item.priceSource.trim() ? { priceSource: item.priceSource.trim() } : {}),
-        }),
-      ),
-      institutional: institutional.map(
-        (item): InstitutionalBudgetItem => ({
-          category: item.category,
-          basis: item.basis,
-          amount: numberValue(item.amount),
-          purpose: item.purpose,
-          milestone: item.milestone,
-        }),
-      ),
+      equipment: equipment.map((item): EquipmentBudgetItem => ({
+        vendor: item.vendor,
+        quantity: numberValue(item.quantity),
+        unitCost: numberValue(item.unitCost),
+        freight: numberValue(item.freight),
+        tax: numberValue(item.tax),
+        purpose: item.purpose,
+        milestone: item.milestone,
+        ...(item.priceSource.trim() ? { priceSource: item.priceSource.trim() } : {}),
+      })),
+      institutional: institutional.map((item): InstitutionalBudgetItem => ({
+        category: item.category,
+        basis: item.basis,
+        amount: numberValue(item.amount),
+        purpose: item.purpose,
+        milestone: item.milestone,
+      })),
       awardCeiling: noCeiling ? null : numberValue(ceiling),
       costSharingPercentage: noMatch ? null : numberValue(matchPercentage),
       ...(exactAward === null ? {} : { exactAward }),

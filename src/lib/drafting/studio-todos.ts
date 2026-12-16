@@ -10,12 +10,7 @@
  */
 
 export type StudioTodoKind =
-  | "notice"
-  | "evidence"
-  | "document"
-  | "budget"
-  | "facts"
-  | "placeholders";
+  "notice" | "evidence" | "document" | "budget" | "facts" | "placeholders";
 
 export type StudioTodo = {
   kind: StudioTodoKind;

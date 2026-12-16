@@ -44,7 +44,13 @@ import { findEquipmentPrice, getSearchBudget } from "@/lib/prices/price.function
 
 // Handler tests supply already-verified middleware context; real role grants
 // and unsigned/other-account access are checked against the running app.
-type TestResponse = { events: { id: string }[]; [key: string]: unknown };
+type TestResponse = {
+  events: { id: string }[];
+  reason?: string;
+  security?: unknown;
+  ok?: boolean;
+  used?: number;
+};
 const call = (fn: unknown, data: unknown, context?: unknown): Promise<TestResponse> =>
   (fn as (arg: unknown) => Promise<TestResponse>)({ data, context });
 const context = (email: string) => ({

@@ -8,8 +8,7 @@ import type { NeedNotice } from "@/lib/grants/notices";
 import { einExplanation, einLabel, grantNeeds } from "@/lib/grants/grant-needs";
 
 export type NoticeTarget =
-  | { kind: "grant"; notice: NeedNotice; grant: Grant }
-  | { kind: "application"; notice: NeedNotice };
+  { kind: "grant"; notice: NeedNotice; grant: Grant } | { kind: "application"; notice: NeedNotice };
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (

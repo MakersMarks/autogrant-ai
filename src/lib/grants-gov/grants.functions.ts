@@ -850,11 +850,9 @@ export const getMultiPoolRegistry = createServerFn({ method: "POST" })
       })
       .parse(i),
   )
-  .handler(
-    async ({ data }): Promise<{ pools: Record<string, UnifiedGrant[]> }> => ({
-      pools: selectRegistryPools(data),
-    }),
-  );
+  .handler(async ({ data }): Promise<{ pools: Record<string, UnifiedGrant[]> }> => ({
+    pools: selectRegistryPools(data),
+  }));
 
 export const getGrantDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

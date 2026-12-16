@@ -121,10 +121,10 @@ export function programOpenings(
   const items: DeadlineItem[] = [];
   for (const program of programs) {
     if (!program.openDate || !isIsoDate(program.openDate)) continue;
-    if (program.status === "closed") continue;
+    if (program.status === "closed" || program.status === "archived") continue;
     const stated = daysUntil(program.openDate, now);
     let date = program.openDate;
-    let expected = program.forecastOpening === true;
+    let expected = program.forecastOpening === true || Boolean(program.reviewReason);
     if (expected && !includeExpected) continue;
     if (stated === null) continue;
     if (stated < 0) {
@@ -146,11 +146,13 @@ export function programOpenings(
     const detail = [
       program.funderName,
       money(program.awardCeiling),
-      program.forecastOpening
-        ? "Grants.gov forecast. Confirm the opening before applying."
-        : expected
-          ? "expected: the funder opens on this day each year"
-          : "",
+      program.reviewReason
+        ? "Under review. Confirm the opening before applying."
+        : program.forecastOpening
+          ? "Grants.gov forecast. Confirm the opening before applying."
+          : expected
+            ? "expected: the funder opens on this day each year"
+            : "",
     ]
       .filter(Boolean)
       .join(" · ");

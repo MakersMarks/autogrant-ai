@@ -721,7 +721,8 @@
       ],
       "sourceUrl": "https://oedit.colorado.gov/state-trade-expansion-program-grant",
       "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses in CO; export, international trade only."
+      "eligibilityLine": "For-profit businesses in CO; export, international trade only.",
+      "reviewReason": "Confirm the current export funding round and eligible activities with Colorado OEDIT."
     },
     {
       "id": "in-employer-training-grant",
@@ -3846,7 +3847,8 @@
       "sourceSolicitationUrl": "https://cdphe.colorado.gov/dehs/sustainability/cgbn/grant-opportunities",
       "sourceUrl": "https://cdphe.colorado.gov/dehs/sustainability/cgbn/grant-opportunities",
       "checkedOn": "2026-12-12",
-      "eligibilityLine": "Colorado businesses registered with the Green Business Network."
+      "eligibilityLine": "Colorado businesses registered with the Green Business Network.",
+      "reviewReason": "Confirm equipment funding and the current application window with Colorado CDPHE."
     },
     {
       "directoryOnly": false,
@@ -4158,7 +4160,8 @@
       ],
       "sourceUrl": "https://info.bwc.ohio.gov/for-employers/safety-services/safety-grants/safety-intervention-grant",
       "eligibilityLine": "Ohio employers buying safety equipment.",
-      "audienceNote": "Safety equipment only, with a 3:1 match."
+      "audienceNote": "Safety equipment only, with a 3:1 match.",
+      "reviewReason": "Confirm the application link with Ohio BWC. The listed page returned 404."
     },
     {
       "grantTier": "State",

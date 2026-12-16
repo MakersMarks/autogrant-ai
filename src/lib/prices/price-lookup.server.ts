@@ -35,13 +35,7 @@ export type FoundPrice = {
 };
 
 export type PriceLookupStatus =
-  | "saved"
-  | "found"
-  | "not_found"
-  | "no_key"
-  | "key_refused"
-  | "budget"
-  | "search_failed";
+  "saved" | "found" | "not_found" | "no_key" | "key_refused" | "budget" | "search_failed";
 
 export type PriceLookupResult = {
   status: PriceLookupStatus;
