@@ -659,7 +659,9 @@ export function PublicGrantsPreview({
                         : "Amount not listed"}
                     </p>
                     <p className="text-xs text-slate-600">
-                      {closeLabel(grant.close_date, today, grant.is_rolling === true)}
+                      {grant.review_reason
+                        ? "Under review. " + grant.review_reason
+                        : closeLabel(grant.close_date, today, grant.is_rolling === true)}
                     </p>
                   </div>
                 </div>
@@ -739,8 +741,10 @@ export function PublicGrantsPreview({
                       </p>
                       <p className="text-[11px] text-slate-600">
                         {regionLabel(grant)} ·{" "}
-                        {closeLabel(grant.close_date, today, grant.is_rolling === true)} ·{" "}
-                        {restrictionLine(grant) ?? eligibilityLine(grant)}
+                        {grant.review_reason
+                          ? "Under review. " + grant.review_reason
+                          : closeLabel(grant.close_date, today, grant.is_rolling === true)}{" "}
+                        · {restrictionLine(grant) ?? eligibilityLine(grant)}
                       </p>
                       {grant.source_url && (
                         <a

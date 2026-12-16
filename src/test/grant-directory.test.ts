@@ -112,6 +112,8 @@ it("keeps source reviews visible as references without offering an application",
     if (preview) {
       expect(preview.is_rolling).toBe(false);
       expect(preview.close_date).toBeNull();
+      expect(preview.apply_url).toBeNull();
+      expect(preview.review_reason).toBe(program.reviewReason);
     }
   }
 });

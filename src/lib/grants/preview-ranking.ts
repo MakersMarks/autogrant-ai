@@ -67,6 +67,7 @@ export type PreviewProgram = PreviewScopeFields & {
   /** Base facts the record names, in short plain labels. */
   info_needs?: readonly string[];
   /** The page where the application is filed, when the record has one. */
+  review_reason?: string;
   apply_url?: string | null;
   /** Towns the program is limited to, when the record names them. */
   cities?: readonly string[];
