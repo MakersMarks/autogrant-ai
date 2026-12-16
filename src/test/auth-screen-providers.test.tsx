@@ -92,4 +92,26 @@ describe("AuthScreen provider availability", () => {
     expect(googleButton()).toBeInTheDocument();
     expect(appleButton()).toBeInTheDocument();
   });
+
+  it("hides social buttons inside the native app", async () => {
+    const testWindow = window as unknown as {
+      Capacitor?: { getPlatform?: () => string; isNativePlatform?: () => boolean };
+    };
+    testWindow.Capacitor = { getPlatform: () => "ios", isNativePlatform: () => true };
+    try {
+      answerWith("enabled", "enabled");
+      render(<AuthScreen />);
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(googleButton()).not.toBeInTheDocument();
+      expect(appleButton()).not.toBeInTheDocument();
+      expect(divider()).not.toBeInTheDocument();
+      expect(getProviderAvailability).not.toHaveBeenCalled();
+      expect(screen.getByPlaceholderText("founder@company.com")).toBeInTheDocument();
+    } finally {
+      delete testWindow.Capacitor;
+    }
+  });
 });

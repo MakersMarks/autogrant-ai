@@ -22,6 +22,7 @@ import {
 } from "../lib/autopilot";
 import { persistApplicationPlan } from "../lib/application-plan-store";
 import { trackLovableEvent } from "../lib/lovable-error-reporting";
+import { saveBlobToDevice } from "@/lib/native/files";
 import { pipelineCsv, pipelineCsvFileName } from "@/lib/grants/pipeline-csv";
 import {
   blockingSubmissionItems,
@@ -222,23 +223,18 @@ export const ApplicationTracker = ({
       };
     });
     const blob = new Blob([pipelineCsv(rows)], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = pipelineCsvFileName();
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    void saveBlobToDevice(pipelineCsvFileName(), blob, { title: "AutoGrant pipeline" }).catch(
+      () => setStatusError("Could not save the file. Try again."),
+    );
     trackLovableEvent("pipeline_csv_exported", { count: rows.length });
   };
 
   const handleExportMarkdown = (proposal: ProposalDraft) => {
     const blob = new Blob([proposal.generatedContent], { type: "text/markdown;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${proposal.grantTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_proposal.md`;
-    link.click();
-    URL.revokeObjectURL(url);
+    const fileName = `${proposal.grantTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_proposal.md`;
+    void saveBlobToDevice(fileName, blob, { title: `${proposal.grantTitle} proposal` }).catch(
+      () => setStatusError("Could not save the file. Try again."),
+    );
   };
 
   const changeStatus = async (
@@ -417,12 +413,10 @@ export const ApplicationTracker = ({
     const blob = new Blob([createPostAwardChecklist(proposal)], {
       type: "text/markdown;charset=utf-8",
     });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${proposal.grantTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_post_award_checklist.md`;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const fileName = `${proposal.grantTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_post_award_checklist.md`;
+    void saveBlobToDevice(fileName, blob, { title: `${proposal.grantTitle} checklist` }).catch(
+      () => setStatusError("Could not save the file. Try again."),
+    );
   };
 
   return (

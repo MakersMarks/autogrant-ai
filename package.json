@@ -21,13 +21,27 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "mobile:icons": "node scripts/generate-mobile-icons.mjs",
+    "mobile:assets": "capacitor-assets generate --ios --android --iconBackgroundColor '#062e2f' --iconBackgroundColorDark '#062e2f' --splashBackgroundColor '#062e2f' --splashBackgroundColorDark '#062e2f' --logoSplashScale 0.24 && node scripts/generate-mobile-icons.mjs",
+    "mobile:sync": "cap sync",
+    "mobile:ios": "cap open ios",
+    "mobile:android": "cap open android"
   },
   "overrides": {
     "rolldown": "1.2.1"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.85",
+    "@capacitor/browser": "9.0.2",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/geolocation": "9.0.0",
+    "@capacitor/local-notifications": "9.0.0",
+    "@capacitor/network": "9.0.2",
+    "@capacitor/share": "9.0.2",
+    "@capacitor/splash-screen": "9.0.2",
+    "@capacitor/status-bar": "9.0.2",
     "@hookform/resolvers": "^5.2.2",
     "@lovable.dev/cloud-auth-js": "^1.1.2",
     "@radix-ui/react-accordion": "^1.2.12",
@@ -87,6 +101,10 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/ios": "9.2.0",
     "@eslint/js": "^9.32.0",
     "@lovable.dev/vite-tanstack-config": "2.28.0",
     "@testing-library/jest-dom": "^6.6.0",
@@ -107,6 +125,7 @@
     "nitro": "3.0.260603-beta",
     "postgres": "^4.0.0",
     "prettier": "^3.7.3",
+    "sharp": "0.35.5",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",
     "vite": "8.1.5",

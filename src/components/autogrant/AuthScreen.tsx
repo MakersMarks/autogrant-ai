@@ -8,6 +8,7 @@ import {
   type ProviderAvailability,
 } from "@/lib/auth/provider-availability";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
+import { isNativeApp } from "@/lib/native/platform";
 
 const GOOGLE_G = (
   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
@@ -58,6 +59,9 @@ export function AuthScreen({
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingProvider, setPendingProvider] = useState<"google" | "apple" | null>(null);
+  // Google and Apple OAuth return to a browser callback URL, which is not wired
+  // in the native shell yet. Email and password work in the app today.
+  const nativeApp = isNativeApp();
 
   // Only offer providers this Supabase project actually has enabled: a disabled
   // provider is a dead-end button, and starting its OAuth flow lands the window
@@ -69,6 +73,7 @@ export function AuthScreen({
   } | null>(null);
 
   useEffect(() => {
+    if (nativeApp) return;
     let active = true;
     void Promise.all([getProviderAvailability("google"), getProviderAvailability("apple")]).then(
       ([google, apple]) => {
@@ -78,12 +83,13 @@ export function AuthScreen({
     return () => {
       active = false;
     };
-  }, []);
+  }, [nativeApp]);
 
   // Hidden while the answer is in flight, so the buttons never land and then
   // vanish: a provider that resolves as enabled appears once, in place.
-  const showGoogle = availability !== null && availability.google !== "disabled";
-  const showApple = availability !== null && availability.apple !== "disabled";
+  // The native shell keeps them hidden until OAuth deep links are configured.
+  const showGoogle = !nativeApp && availability !== null && availability.google !== "disabled";
+  const showApple = !nativeApp && availability !== null && availability.apple !== "disabled";
   const showSocial = showGoogle || showApple;
 
   const social = async (provider: "google" | "apple") => {

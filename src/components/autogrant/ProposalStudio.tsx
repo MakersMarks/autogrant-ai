@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { withTimeout } from "@/lib/async-timeout";
+import { saveBlobToDevice } from "@/lib/native/files";
 import {
   buildApplicationPackage,
   createPdf,
@@ -988,12 +989,12 @@ export function ProposalStudio({
   };
   const download = () => {
     if (!current || placeholdersLeft() || scaffoldLeft(current.sections)) return;
-    const url = URL.createObjectURL(new Blob([plain(current.sections)], { type: "text/plain" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = current.fileName;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveBlobToDevice(current.fileName, plain(current.sections), {
+      mimeType: "text/plain;charset=utf-8",
+      title: current.fileName,
+    }).catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : "Could not save the document.");
+    });
   };
   const downloadPdf = () => {
     if (!current || placeholdersLeft() || scaffoldLeft(current.sections)) return;
@@ -1024,12 +1025,12 @@ export function ProposalStudio({
             }
           : {},
       );
-      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = current.fileName.replace(/\.[^.]+$/u, "") + ".pdf";
-      a.click();
-      URL.revokeObjectURL(url);
+      const fileName = current.fileName.replace(/\.[^.]+$/u, "") + ".pdf";
+      void saveBlobToDevice(fileName, new Blob([bytes], { type: "application/pdf" }), {
+        title: fileName,
+      }).catch((error: unknown) => {
+        toast.error(error instanceof Error ? error.message : "Could not save the PDF.");
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create the PDF.");
     }
@@ -1127,23 +1128,31 @@ export function ProposalStudio({
           : {}),
         attachments,
       });
-      const url = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${
+      const fileName = `${
         grant.title
           .replace(/[^a-z0-9-]+/gi, "-")
           .replace(/^-|-$/gu, "")
           .slice(0, 60) || "grant"
       }-application-package.zip`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const outcome = await saveBlobToDevice(
+        fileName,
+        new Blob([bytes], { type: "application/zip" }),
+        { title: "AutoGrant application package" },
+      );
+      if (outcome === "cancelled") {
+        toast.info("Export cancelled.");
+        return;
+      }
       trackLovableEvent("application_package_exported");
       // Counts only: how much work the package still needed, never its text.
       // The click runs after render, so the ref holds the counts from the latest
       // render. No draft text is in it.
       trackEvent("application_package_exported", { properties: exportedSignal.current });
-      toast.success("Application package downloaded. Review all drafts before submission.");
+      toast.success(
+        outcome === "shared"
+          ? "Application package shared. Review all drafts before submission."
+          : "Application package downloaded. Review all drafts before submission.",
+      );
     } catch (e) {
       trackEvent("package_export_refused", { properties: { reason: "build_failed" } });
       toast.error(e instanceof Error ? e.message : "Could not export the application package.");

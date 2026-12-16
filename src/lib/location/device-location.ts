@@ -1,4 +1,5 @@
 import { stateCodeFromLocation } from "@/lib/grants-gov/rules";
+import { nativePlatform } from "@/lib/native/platform";
 
 /**
  * City, county and state read from the device's coordinates. City can be empty:
@@ -152,7 +153,40 @@ export function deviceLocationMessage(error: unknown): string {
   return "We could not get your location. Type your city and state below.";
 }
 
-function currentPosition(timeoutMs = 12_000): Promise<Coordinates> {
+async function currentPosition(timeoutMs = 12_000): Promise<Coordinates> {
+  if (nativePlatform() !== "web") {
+    const { Geolocation } = await import("@capacitor/geolocation");
+    try {
+      let permission = await Geolocation.checkPermissions();
+      if (permission.location !== "granted" && permission.coarseLocation !== "granted") {
+        permission = await Geolocation.requestPermissions();
+      }
+      if (permission.location !== "granted" && permission.coarseLocation !== "granted") {
+        throw new DeviceLocationError(
+          "Location permission is blocked. Allow it in your phone settings, or type your city and state below.",
+        );
+      }
+      const position = await Geolocation.getCurrentPosition({
+        enableHighAccuracy: false,
+        maximumAge: 5 * 60_000,
+        timeout: timeoutMs,
+      });
+      return { latitude: position.coords.latitude, longitude: position.coords.longitude };
+    } catch (error) {
+      if (error instanceof DeviceLocationError) throw error;
+      if (error instanceof Error && /denied|permission/iu.test(error.message)) {
+        throw new DeviceLocationError(
+          "Location permission is blocked. Allow it in your phone settings, or type your city and state below.",
+        );
+      }
+      if (error instanceof Error && /timeout|timed out/iu.test(error.message)) {
+        throw new DeviceLocationError(
+          "Finding your location took too long. Try again, or type your city and state below.",
+        );
+      }
+      throw error;
+    }
+  }
   return new Promise((resolve, reject) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       reject(

@@ -7,6 +7,8 @@
  * replaces the event instead of duplicating it.
  */
 
+import { saveBlobToDevice } from "@/lib/native/files";
+import { nativePlatform } from "@/lib/native/platform";
 import { isIsoDate } from "./deadlines";
 
 export type CalendarEvent = {
@@ -208,6 +210,12 @@ export async function saveIcsFile(
   options: { title?: string } = {},
 ): Promise<"shared" | "downloaded" | "cancelled"> {
   const type = "text/calendar;charset=utf-8";
+  if (nativePlatform() !== "web") {
+    return saveBlobToDevice(fileName, content, {
+      mimeType: type,
+      title: options.title ?? "AutoGrant deadlines",
+    });
+  }
   const file = typeof File === "function" ? new File([content], fileName, { type }) : null;
   const shareNavigator =
     typeof navigator === "undefined" ? null : (navigator as FileShareNavigator);

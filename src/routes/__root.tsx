@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
+import { NativeBridge } from "@/components/autogrant/NativeBridge";
 import { usePageviewTracking } from "@/hooks/usePageviewTracking";
 
 import appCss from "../styles.css?url";
@@ -83,6 +84,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "google-site-verification", content: "6fV2fzMArU78qPmMwtIxkxLWNG7-UtMVsbhXdNVSA8I" },
       { name: "theme-color", content: "#062e2f" },
+      { name: "application-name", content: "AutoGrant AI" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "AutoGrant" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { title: "AutoGrant.ai" },
       {
         name: "description",
@@ -99,6 +105,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -135,6 +143,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <NativeBridge />
       <Toaster />
     </QueryClientProvider>
   );

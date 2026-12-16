@@ -16,6 +16,7 @@ import {
 import { withTimeout } from "@/lib/async-timeout";
 import { VaultDeleteDialog } from "@/components/autogrant/VaultDeleteDialog";
 import { DeleteAccountPanel } from "@/components/autogrant/DeleteAccountPanel";
+import { PhoneRemindersPanel } from "@/components/autogrant/PhoneRemindersPanel";
 import { vaultDeleteNotes } from "@/lib/vault-delete-message";
 import {
   coreDocSlots,
@@ -3252,6 +3253,8 @@ function IndexComponent() {
                 )}
               </form>
             </details>
+
+            <PhoneRemindersPanel items={deadlineOverview.items} />
 
             <DeleteAccountPanel email={userSession?.user.email ?? undefined} />
           </section>

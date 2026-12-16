@@ -92,6 +92,7 @@ export const CAPABILITY_SHEET = [
   "Evidence: a private Vault holds the founder's documents. PDF, DOCX and TXT are read on the server. ID numbers are stripped from drafts.",
   "Export: a ZIP package of the drafted documents and the budget, plus the funder's portal link. The founder submits on the funder's portal.",
   "Track: an application tracker records each application, its status, deadlines, notes and recorded awards.",
+  "Phone: AutoGrant is an installable PWA with an offline page and native iOS/Android projects in the repo. The phone shell adds local deadline reminders, save/share files, system-browser links and native location. The native apps are not yet in the app stores, and native OAuth is not enabled yet.",
   "Assist: Stark, a copilot, can explain a notice, answer questions and make confirmed edits inside the product.",
   "Learn: the owner page reads counts from the product's own exports and proposes one writing rule at a time. A rule reaches the writer only after the owner says yes.",
   "Not offered: no submission through a funder portal, no award guarantee, no professional grant-writer credential, no percentage or contingency fee, and no charge for the product.",
