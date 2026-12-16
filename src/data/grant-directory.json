@@ -505,15 +505,15 @@
     {
       "id": "ny-esd-grants",
       "grantTier": "State",
-      "directoryOnly": false,
+      "directoryOnly": true,
       "poolTier": "state_territory",
       "title": "Empire State Development Grants",
       "funderName": "Empire State Development",
       "funderType": "government",
-      "awardFloor": 50000,
-      "awardCeiling": 1000000,
-      "deadline": "Rolling",
-      "isRolling": true,
+      "awardFloor": 0,
+      "awardCeiling": 0,
+      "deadline": "Choose a program to see its deadline.",
+      "isRolling": false,
       "costSharingRequired": false,
       "eligibleEntityTypes": [
         "for_profit",
@@ -527,12 +527,13 @@
         ]
       },
       "applicationMethod": "online_portal",
-      "directApplyUrl": "https://esd.ny.gov/funding-opportunities",
+      "directApplyUrl": "https://apps.cio.ny.gov/apps/cfa/",
       "isFreeToApply": true,
-      "summaryText": "New York state economic-development, expansion, and revitalization funding.",
-      "sourceUrl": "https://esd.ny.gov/funding-opportunities",
-      "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses in NY."
+      "summaryText": "New York lists several funding programs here. Check the award, eligibility and dates for each program.",
+      "sourceUrl": "https://apps.cio.ny.gov/apps/cfa/",
+      "checkedOn": "2026-12-16",
+      "eligibilityLine": "New York businesses can check the state portal for open funding rounds.",
+      "status": "unknown"
     },
     {
       "id": "ia-main-street-open-4-business",
@@ -3279,11 +3280,11 @@
         ]
       },
       "applicationMethod": "online_portal",
-      "directApplyUrl": "https://mn.gov/deed/programs-services/business/jobcreation/",
+      "directApplyUrl": "https://mn.gov/deed/business/financing-business/deed-programs/mn-jcf/",
       "isFreeToApply": true,
       "industryTags": [],
-      "sourceUrl": "https://mn.gov/deed/programs-services/business/jobcreation/",
-      "checkedOn": "2026-12-09",
+      "sourceUrl": "https://mn.gov/deed/business/financing-business/deed-programs/mn-jcf/",
+      "checkedOn": "2026-12-16",
       "eligibilityLine": "For-profit businesses in MN."
     },
     {

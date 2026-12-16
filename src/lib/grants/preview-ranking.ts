@@ -214,7 +214,7 @@ export function curatedPreviewRows(
         // Its stored date is the next program year, so the row keeps the date
         // in its text and does not present it as an open deadline.
         close_date: grant.directoryOnly === true ? null : close,
-        is_rolling: grant.isRolling ?? false,
+        is_rolling: grant.directoryOnly === true ? false : (grant.isRolling ?? false),
         states,
         summary_text: grant.summaryText ?? "",
         deadline_text: grant.deadline ?? null,

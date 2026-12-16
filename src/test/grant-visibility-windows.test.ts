@@ -36,6 +36,7 @@ it("shows public matches only inside the application window used by the signed-i
           const grant = byId.get(row.id);
           if (
             !grant ||
+            grant.directoryOnly ||
             !isUnifiedGrantOpen(grant, noon) ||
             (row.openDate && row.openDate > today) ||
             (row.close_date && row.close_date < today)
