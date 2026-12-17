@@ -292,6 +292,13 @@ export const ApplicationTracker = ({
         readTaskProgress(selectedProposal.grantId),
       )
     : [];
+  const readyBlocked =
+    !selectedProposal?.generatedContent.trim() ||
+    savingDraft ||
+    draftEdit !== null ||
+    draftSections !== null ||
+    blocking.length > 0 ||
+    noticeOpen.length > 0;
   const criteriaKnown = selectedProposal ? Boolean(criteriaByProposal[selectedProposal.id]) : false;
   const atTaskLimit = selectedPlan.tasks.length >= MAX_APPLICATION_TASKS;
   const updateSelectedPlan = (next: ApplicationPlan) => {
@@ -356,6 +363,7 @@ export const ApplicationTracker = ({
     try {
       await onEditProposal(selectedProposal.id, text);
       setSelectedProposal({ ...selectedProposal, generatedContent: text });
+      setConfirmReady(false);
       setDraftEdit(null);
       setDraftSections(null);
       trackLovableEvent("application_draft_edited");
@@ -1061,12 +1069,7 @@ export const ApplicationTracker = ({
             </button>
             {selectedProposal.status === "draft" ? (
               <button
-                disabled={
-                  savingStatus ||
-                  !selectedProposal.generatedContent.trim() ||
-                  blocking.length > 0 ||
-                  noticeOpen.length > 0
-                }
+                disabled={savingStatus || readyBlocked}
                 onClick={() => {
                   setStatusError("");
                   setConfirmReady(true);
@@ -1212,6 +1215,7 @@ export const ApplicationTracker = ({
                 <button
                   disabled={
                     savingStatus ||
+                    readyBlocked ||
                     !accuracyConfirmed ||
                     !funderRulesConfirmed ||
                     !requirementsConfirmed ||
