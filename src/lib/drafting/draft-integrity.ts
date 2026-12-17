@@ -1,5 +1,28 @@
 type Heading = { idx: number; title: string; maxWords?: number; maxPages?: number };
 
+export async function hashDraftBytes(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (v) => v.toString(16).padStart(2, "0")).join("");
+}
+
+/** OCR can vary between reads of identical files. Identify the source bytes instead. */
+export function evidenceResumePrompt(prompt: string, fingerprints: ReadonlyMap<string, string>) {
+  if (!fingerprints.size) return prompt;
+  const input = JSON.parse(prompt) as {
+    vaultEvidence?: Array<{ documentId?: string; text?: string }>;
+  };
+  if (!Array.isArray(input.vaultEvidence) || !input.vaultEvidence.length) return prompt;
+  return JSON.stringify({
+    ...input,
+    vaultEvidence: input.vaultEvidence.map((document) => {
+      const fingerprint = document.documentId ? fingerprints.get(document.documentId) : undefined;
+      return fingerprint
+        ? { ...document, text: undefined, sourceFingerprint: fingerprint }
+        : document;
+    }),
+  });
+}
+
 // Hash the exact writer inputs. Do not put founder text or evidence into a query filter.
 export async function resumeKey(
   identity: string,
@@ -14,10 +37,7 @@ export async function resumeKey(
     request.system,
     request.prompt,
   ]);
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
-  return (
-    "v2-" + Array.from(new Uint8Array(digest), (v) => v.toString(16).padStart(2, "0")).join("")
-  );
+  return "v2-" + (await hashDraftBytes(new TextEncoder().encode(source)));
 }
 
 export function validatePlan(plan: Heading[], rows: { idx: number; heading: string }[]) {

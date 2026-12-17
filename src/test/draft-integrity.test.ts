@@ -3,7 +3,12 @@ import { webcrypto } from "node:crypto";
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-import { completePackageDocument, resumeKey, validatePlan } from "@/lib/drafting/draft-integrity";
+import {
+  completePackageDocument,
+  evidenceResumePrompt,
+  resumeKey,
+  validatePlan,
+} from "@/lib/drafting/draft-integrity";
 import { cleanEvidenceForDraft } from "@/lib/ai/proposal-policy";
 const plan = [{ idx: 0, title: "Need", maxWords: 100 }];
 const request = { system: "rules", prompt: "founder evidence" };
@@ -50,4 +55,17 @@ it("does not treat AI prose as supporting evidence", () => {
     { name: "records", text: "We hired three people." },
   ]);
   expect(docs.map((d) => d.name)).toEqual(["records"]);
+});
+
+it("keeps the resume identity stable for variable OCR and changes it when the file changes", () => {
+  const prompt = (text: string) =>
+    JSON.stringify({ vaultEvidence: [{ documentId: "proof", text }], activeIntake: "Founder" });
+  const original = new Map([["proof", "fingerprint-a"]]);
+  const replacement = new Map([["proof", "fingerprint-b"]]);
+  expect(evidenceResumePrompt(prompt("OCR A"), original)).toBe(
+    evidenceResumePrompt(prompt("OCR B"), original),
+  );
+  expect(evidenceResumePrompt(prompt("OCR A"), original)).not.toBe(
+    evidenceResumePrompt(prompt("OCR A"), replacement),
+  );
 });
