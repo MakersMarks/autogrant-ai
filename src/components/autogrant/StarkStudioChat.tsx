@@ -127,7 +127,6 @@ function missingEinReply(
   const lines = [
     "That is OK. You do not have an EIN yet.",
     "The IRS gives an EIN at no cost.",
-    "Do you have a state business registration or a business license? Tell me what papers you do have, and I will check what this grant needs.",
   ];
   for (const link of help?.links ?? []) lines.push(`${link.label}: ${link.url}`);
   const neededFiles = [

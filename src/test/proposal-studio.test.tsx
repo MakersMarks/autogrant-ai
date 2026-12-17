@@ -480,7 +480,7 @@ describe("Proposal studio document selection", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Close Stark" }));
-    fireEvent.click(screen.getByRole("button", { name: /^Open / }));
+    fireEvent.click(screen.getByRole("button", { name: /^Open .*Portal/i }));
     fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
 
     await waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalled());
