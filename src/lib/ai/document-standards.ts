@@ -147,9 +147,9 @@ const FORM_FIELD_LABEL =
   /^(?:project title|company name|contact|full name|email|phone|address|start date|end date|amount|budget total|date|name|title|signature)\b/iu;
 
 /** A prompt the applicant writes an answer to, not a form field or an attestation. */
-const isNarrativePrompt = (question: string) => {
+const isNarrativePrompt = (question: string, minimumLength = 40) => {
   const text = question.trim();
-  if (text.length < 40) return false;
+  if (text.length < minimumLength) return false;
   if (FORM_FIELD_LABEL.test(text)) return false;
   if (
     /^(?:i\s+(?:certify|attest|agree|confirm|understand|acknowledge)\b|are you\b|is your\b|do you\b|does your\b|have you\b)/iu.test(
@@ -273,7 +273,7 @@ export function requiredDocumentsFromNotice(
   // prompts count — portal field labels, yes/no eligibility questions and
   // attestations are form fields the applicant fills, not narrative sections.
   const prompts = (bom?.extractedPrompts ?? []).filter((prompt) =>
-    isNarrativePrompt(prompt.question),
+    isNarrativePrompt(prompt.question, options.verifiedOnly ? 12 : 40),
   );
   const limit = options.verifiedOnly ? 40 : 8;
   if (
@@ -299,6 +299,7 @@ export function requiredDocumentsFromNotice(
         characterLimits[headings[index]!] = prompt.maxCharacters;
     });
     return [
+      ...(options.verifiedOnly ? [...byType.values()].filter((item) => item.type !== type) : []),
       {
         type,
         label: documentSpecs[type].label,
