@@ -7,6 +7,8 @@
  * need data instead of pretending AutoGrant can infer either one.
  */
 
+import { businessStageFromLifecycle } from "@/lib/business-stage";
+
 export type ReadinessTrack = "pre_launch" | "new" | "established";
 
 export type ReadinessQuestion = {
@@ -37,6 +39,8 @@ export function readinessTrackFor(
   stage: string | undefined,
   entityType?: string | undefined,
 ): ReadinessTrack {
+  const lifecycle = businessStageFromLifecycle(stage);
+  if (lifecycle === "early_business") return "new";
   const value = `${stage ?? ""} ${entityType ?? ""}`.toLowerCase();
   if (/pre[- ]?launch|idea|not (?:yet )?(?:registered|formed)|concept/u.test(value))
     return "pre_launch";
@@ -47,8 +51,8 @@ export function readinessTrackFor(
 
 export function readinessTrackLabel(track: ReadinessTrack): string {
   if (track === "pre_launch") return "Pre-launch";
-  if (track === "established") return "Established business (1+ years)";
-  return "New business (under 1 year)";
+  if (track === "established") return "Established Business (more than 1 year)";
+  return "Early Business (1 year or less)";
 }
 
 export function readinessIntro(track: ReadinessTrack): string {

@@ -65,7 +65,6 @@ import { EmptyState } from "./EmptyState";
 import { ClipboardCheck, FileText } from "lucide-react";
 import { factLine, factQuestionsFromText } from "@/lib/drafting/fact-questions";
 import { readinessTrackFor } from "@/lib/drafting/readiness-interview";
-import { starkEligibilityGate, starkInterviewPlan } from "@/lib/drafting/stark-interview";
 import { seedApplicationDeadlineOnCreate } from "@/lib/application-plan-store";
 
 type Section = { title: string; body: string };
@@ -364,7 +363,8 @@ export function ProposalStudio({
   }, [grant.id]);
   const current = docs[type];
   const requiredDocuments = useMemo(
-    () => requiredDocumentsFromNotice(parsedBOM, defaultDocumentType(grant)),
+    () =>
+      requiredDocumentsFromNotice(parsedBOM, defaultDocumentType(grant), { verifiedOnly: true }),
     [parsedBOM, grant],
   );
   const noticeTaskDocuments = useMemo(
@@ -583,7 +583,9 @@ export function ProposalStudio({
       void loadNoticeText({ data: { grantId: grant.id } })
         .then((reading) => setNoticeText(reading?.text ?? null))
         .catch(() => setNoticeText(null));
-      const identified = requiredDocumentsFromNotice(result, defaultDocumentType(grant));
+      const identified = requiredDocumentsFromNotice(result, defaultDocumentType(grant), {
+        verifiedOnly: true,
+      });
       if (identified[0]) {
         setType(identified[0].type);
         setView("documents");
@@ -620,9 +622,7 @@ export function ProposalStudio({
    * locked until the founder replaces it, so a prompt is never filed as an answer.
    */
   const insertStandardTemplates = () => {
-    const targets = requiredDocuments.length
-      ? requiredDocuments
-      : [{ type, label: documentSpecs[type].label, headings: [] as string[] }];
+    const targets = requiredDocuments;
     const missing = targets.filter((target) => !docs[target.type]);
     if (!missing.length) {
       toast.success("All required documents have a draft.");
@@ -727,6 +727,7 @@ export function ProposalStudio({
       grant,
       {
         entity_type: applicant?.entityType ?? "",
+        lifecycle_stage: applicant?.lifecycleStage ?? "",
         location: applicant?.location ?? "",
         demographics: applicant?.demographics ?? [],
       },
@@ -736,35 +737,32 @@ export function ProposalStudio({
     return verdict.status === "blocked" ? verdict.reason : null;
   };
 
-  /** The pass/fail interview answer Stark needs before any document is written. */
-  const draftGate = useMemo(
-    () =>
-      starkEligibilityGate({
-        track: readinessTrackFor(applicant?.lifecycleStage, applicant?.entityType),
-        factsText: proofFacts,
-      }),
-    [applicant?.lifecycleStage, applicant?.entityType, proofFacts],
-  );
-  const draftGateMessage = draftGate.question
-    ? `Answer “${draftGate.question.label}” in Stark's questions before drafting. Stark cannot write an eligibility claim you have not confirmed.`
-    : "Confirm the legal route before drafting.";
   const deadlinePassed = grantDeadlinePassed(grant);
   const deadlineMessage = `The stated deadline (${grant.deadline}) has passed. Check the funder page for a new cycle before you draft.`;
-
   const starkTrack = readinessTrackFor(applicant?.lifecycleStage, applicant?.entityType);
-  const starkQuestions = useMemo(
+  const sourceQuestions = useMemo(
     () =>
-      starkInterviewPlan({
-        track: starkTrack,
-        factsText: proofFacts,
-        criteria: parsedBOM?.rubricCriteria,
-      }).questions,
-    [starkTrack, proofFacts, parsedBOM],
+      (parsedBOM?.extractedPrompts ?? [])
+        .filter((prompt) =>
+          requiredDocuments.some(
+            (document) =>
+              document.headings.includes(prompt.question.trim()) ||
+              Object.values(document.prompts ?? {}).includes(prompt.question),
+          ),
+        )
+        .map((prompt) => prompt.question.trim()),
+    [requiredDocuments, parsedBOM],
   );
+  const currentDocumentVerified = requiredDocuments.some((document) => document.type === type);
+  const missingNoticeMessage =
+    "Read or add the funder's application instructions before writing this document.";
   const uploadRows = useMemo(
     () =>
       needs.documents
-        .filter((document) => document.kind === "upload")
+        .filter(
+          (document) =>
+            document.kind === "upload" && document.source === "notice" && document.evidence,
+        )
         .map((document) => ({
           key: document.key,
           name: document.name,
@@ -776,7 +774,7 @@ export function ProposalStudio({
     [needs, availableEvidenceIds],
   );
   const uploadGaps = uploadRows.filter((row) => row.mandatory && !row.inVault);
-  const notReady = !draftGate.open || starkQuestions.length > 0 || uploadGaps.length > 0;
+  const notReady = uploadGaps.length > 0;
   const openDocument = (documentType: DocumentType) => {
     setType(documentType);
     setOpenDoc(documentType);
@@ -784,14 +782,12 @@ export function ProposalStudio({
   };
 
   const run = async () => {
-    if (deadlinePassed) {
-      const message = `${grant.title}: ${deadlineMessage}`;
-      setDraftError(message);
-      toast.error(message);
+    if (!currentDocumentVerified) {
+      setDraftError(missingNoticeMessage);
       return;
     }
-    if (!draftGate.open) {
-      const message = `${grant.title}: ${draftGateMessage}`;
+    if (deadlinePassed) {
+      const message = `${grant.title}: ${deadlineMessage}`;
       setDraftError(message);
       toast.error(message);
       return;
@@ -889,12 +885,6 @@ export function ProposalStudio({
     }
     if (deadlinePassed) {
       const message = `${grant.title}: ${deadlineMessage}`;
-      setDraftError(message);
-      toast.error(message);
-      return;
-    }
-    if (!draftGate.open) {
-      const message = `${grant.title}: ${draftGateMessage}`;
       setDraftError(message);
       toast.error(message);
       return;
@@ -1323,9 +1313,7 @@ export function ProposalStudio({
     view === "overview" || view === "history" || view === "requirements"
       ? 0
       : view === "documents"
-        ? draftGate.open
-          ? 2
-          : 1
+        ? 2
         : 3;
   const studioOfficialUrl =
     [grant.portalUrl, grant.officialUrl, grant.guidelinesUrl].find((url) =>
@@ -1386,22 +1374,6 @@ export function ProposalStudio({
     >
       {deadlineMessage}
     </div>
-  ) : !draftGate.open ? (
-    <div
-      role="status"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
-    >
-      <p className="min-w-0 flex-1">
-        <span className="font-semibold">Before you draft:</span> {draftGateMessage}
-      </p>
-      <button
-        type="button"
-        onClick={() => setStarkOpen(true)}
-        className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
-      >
-        Answer Stark's questions
-      </button>
-    </div>
   ) : !parsedBOM ? (
     <section
       role="status"
@@ -1438,7 +1410,7 @@ export function ProposalStudio({
       </div>
       <button
         type="button"
-        disabled={busy || !draftGate.open || deadlinePassed}
+        disabled={busy || !requiredDocuments.length || deadlinePassed}
         onClick={() => void draftRequired()}
         className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
       >
@@ -1483,7 +1455,7 @@ export function ProposalStudio({
           <p className="mt-0.5 text-xs text-muted-foreground">
             {parsedBOM
               ? "The notice sets this list. You do not pick the documents."
-              : "AutoGrant has not read the notice yet. This is the usual document for this grant type."}
+              : "Read or upload the funder’s application instructions to see what it asks you to write."}
           </p>
         </div>
         <span className="text-xs text-muted-foreground">
@@ -1841,7 +1813,11 @@ export function ProposalStudio({
               }
               draft={toCleanText(draftText)}
               limit={summaryLimitFromNotice(parsedBOM)}
-              legalBlockedReason={draftGate.open ? "" : draftGateMessage}
+              legalBlockedReason={
+                requiredDocuments.some((document) => document.type === "executive_summary")
+                  ? ""
+                  : missingNoticeMessage
+              }
               onOpenBudget={() => setView("budget")}
               onOpenDocuments={() => setView("documents")}
               onSummarySaved={onSaved}
@@ -2774,7 +2750,7 @@ export function ProposalStudio({
             <EmptyState
               icon={FileText}
               title={`No ${documentSpecs[type].label.toLowerCase()} draft yet`}
-              description={`This document has ${documentSpecs[type].sections.length} sections: ${documentSpecs[type].sections.map((s) => s.title).join(" · ")}. Generate it from your intake and Vault documents, or insert the standard template and write your own answers.`}
+              description={`Use the verified funder headings or questions. Add the funder’s instructions if the requirements are missing.`}
               action={
                 <button
                   type="button"
@@ -2828,7 +2804,7 @@ export function ProposalStudio({
               </div>
             )}
             <button
-              disabled={busy || !draftGate.open || deadlinePassed}
+              disabled={busy || !currentDocumentVerified || deadlinePassed}
               onClick={() => {
                 if (current) {
                   trackEvent("proposal_section_regenerated", {
@@ -2933,6 +2909,7 @@ export function ProposalStudio({
           track={starkTrack}
           factsText={proofFacts}
           onSaveFact={saveReadinessFact}
+          sourceQuestions={sourceQuestions}
           criteria={parsedBOM?.rubricCriteria}
           ein={needs.ein}
           info={needs.info}

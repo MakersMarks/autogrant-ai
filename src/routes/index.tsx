@@ -97,11 +97,13 @@ import {
 } from "@/lib/grants/eligibility-facts";
 import { Button } from "@/components/ui/button";
 import { supabase } from "../integrations/supabase/client";
-import { VaultDocument, ProposalDraft, EntityType } from "../lib/types";
+import { VaultDocument, ProposalDraft } from "../lib/types";
 import {
   businessStageFromLifecycle,
   isStageOptionValue,
   stageOptionForStage,
+  type BusinessStage,
+  type StageOption,
 } from "../lib/business-stage";
 import { normalizeLegalEntityType } from "../lib/legal-entity";
 import { ProposalStudio, type ProposalStudioView } from "@/components/autogrant/ProposalStudio";
@@ -381,12 +383,11 @@ function IndexComponent() {
   const [showAuth, setShowAuth] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
   const [selectedSector, setSelectedSector] = useState<string>("BC");
-  const [entityType, setEntityType] = useState<EntityType>("Established Operating Business");
-  const [businessStage, setBusinessStage] = useState<"pre_launch" | "established">(() => {
+  const [entityType, setEntityType] = useState<StageOption>("Established Operating Business");
+  const [businessStage, setBusinessStage] = useState<BusinessStage>(() => {
     if (typeof window === "undefined") return "established";
-    return window.localStorage.getItem("autogrant.businessStage") === "pre_launch"
-      ? "pre_launch"
-      : "established";
+    const stored = window.localStorage.getItem("autogrant.businessStage");
+    return stored === "pre_launch" || stored === "early_business" ? stored : "established";
   });
   const [intake, setIntake] = useState<Intake | null>(null);
   /** The saved profile has been read. Until then the intake form must not save. */
@@ -940,9 +941,11 @@ function IndexComponent() {
     const applications = applicationsResult.data;
 
     const metaBank = authData.user?.user_metadata?.["business_bank_account"] as
-      LinkedBusinessBankAccount | undefined;
+      | LinkedBusinessBankAccount
+      | undefined;
     const metaDeposits = authData.user?.user_metadata?.["business_bank_deposits"] as
-      BankDepositRecord[] | undefined;
+      | BankDepositRecord[]
+      | undefined;
     if (metaBank) {
       setBankAccount({ ...DEFAULT_BANK_ACCOUNT, ...metaBank });
     } else if (typeof window !== "undefined") {
@@ -1005,7 +1008,11 @@ function IndexComponent() {
         authData.user?.user_metadata?.["business_stage"] ??
         window.localStorage.getItem("autogrant.businessStage");
       const persistedBusinessStage =
-        persistedStage === "pre_launch" || persistedStage === "established" ? persistedStage : null;
+        persistedStage === "pre_launch" ||
+        persistedStage === "early_business" ||
+        persistedStage === "established"
+          ? persistedStage
+          : null;
       // A legal entity is not a lifecycle. Only a legacy exact stage label in
       // entity_type is used as a last-resort stage signal, never a legal
       // entity such as "Sole Proprietor / Creator".
@@ -1879,7 +1886,9 @@ function IndexComponent() {
             <p className="mt-0.5 truncate text-xs text-slate-500">
               {businessStage === "pre_launch"
                 ? "Pre-Launch · early idea, prototype, seed, local innovation, and setup"
-                : "Established · growth, equipment, matching funds, compliance, and spending plans"}
+                : businessStage === "early_business"
+                  ? "Early Business · operating for 1 year or less"
+                  : "Established Business · operating for more than 1 year"}
             </p>
           </div>
         </div>
@@ -1893,9 +1902,8 @@ function IndexComponent() {
           <select
             value={entityType}
             onChange={(e) => {
-              const next = e.target.value as EntityType;
-              const stage: "pre_launch" | "established" =
-                next === "Idea / Pre-Launch Founder" ? "pre_launch" : "established";
+              const next = e.target.value as StageOption;
+              const stage = businessStageFromLifecycle(next) ?? "established";
               setEntityType(next);
               setBusinessStage(stage);
               window.localStorage.setItem("autogrant.businessStage", stage);
@@ -1907,8 +1915,11 @@ function IndexComponent() {
             }}
             className="rounded-full border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
           >
-            <option value="Idea / Pre-Launch Founder">Pre-Launch Founder</option>
-            <option value="Established Operating Business">Established Operating Business</option>
+            <option value="Idea / Pre-Launch Founder">Pre-Launch</option>
+            <option value="Early Business">Early Business (1 year or less)</option>
+            <option value="Established Operating Business">
+              Established Business (more than 1 year)
+            </option>
           </select>
 
           <button
@@ -1940,7 +1951,11 @@ function IndexComponent() {
               Stage
             </p>
             <p className="mt-1 text-sm font-bold text-slate-900">
-              {businessStage === "pre_launch" ? "Pre-Launch" : "Established"}
+              {businessStage === "pre_launch"
+                ? "Pre-Launch"
+                : businessStage === "early_business"
+                  ? "Early Business"
+                  : "Established Business"}
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
