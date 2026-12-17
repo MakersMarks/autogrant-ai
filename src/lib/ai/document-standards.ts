@@ -1,4 +1,4 @@
-import { documentSpecs, wordCount, type DocumentType } from "./proposal-policy";
+import { documentSpecs, wordCount, type DocumentType, type SectionSpec } from "./proposal-policy";
 import type { GrantRequirementBOM } from "./rfp-parser";
 
 type NoticeDocument = GrantRequirementBOM["aiDraftableDocuments"][number];
@@ -91,6 +91,20 @@ export type RequiredDocument = {
   /** True when the notice named nothing and this is the usual document for the program type. */
   assumed: boolean;
 };
+
+export function noticeDraftSections(document: RequiredDocument): SectionSpec[] {
+  return document.headings.map((title) => {
+    const maxWords = document.wordLimits[title];
+    const maxCharacters = document.characterLimits[title];
+    const maxPages = document.pageLimits[title];
+    return {
+      title,
+      ...(maxWords === undefined ? {} : { maxWords }),
+      ...(maxCharacters === undefined ? {} : { maxCharacters }),
+      ...(maxPages === undefined ? {} : { maxPages }),
+    };
+  });
+}
 
 export type StandardsIssue = {
   code: string;
@@ -295,10 +309,12 @@ export function requiredDocumentsFromNotice(
       );
     const wordLimits: Record<string, number> = {};
     const characterLimits: Record<string, number> = {};
+    const pageLimits: Record<string, number> = {};
     prompts.slice(0, limit).forEach((prompt, index) => {
       if (prompt.maxWords !== undefined) wordLimits[headings[index]!] = prompt.maxWords;
       if (prompt.maxCharacters !== undefined)
         characterLimits[headings[index]!] = prompt.maxCharacters;
+      if (prompt.maxPages !== undefined) pageLimits[headings[index]!] = prompt.maxPages;
     });
     return [
       ...(options.verifiedOnly ? [...byType.values()].filter((item) => item.type !== type) : []),
@@ -311,7 +327,7 @@ export function requiredDocumentsFromNotice(
         characterLimits,
         // The heading is the funder's own question here, so no second copy is needed.
         prompts: {},
-        pageLimits: {},
+        pageLimits,
         fileFormats: [],
         assumed: false,
       },

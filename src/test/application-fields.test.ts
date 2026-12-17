@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readApplicationFields } from "@/lib/grants/application-fields";
-import { checkDocument, requiredDocumentsFromNotice } from "@/lib/ai/document-standards";
+import {
+  checkDocument,
+  noticeDraftSections,
+  requiredDocumentsFromNotice,
+} from "@/lib/ai/document-standards";
 
 const form = `
 <form method="post" action="/en/projects">
@@ -60,6 +64,10 @@ describe("public application form fields", () => {
     expect(draft?.type).toBe("portal_answers");
     expect(draft?.headings).toEqual(prompts.slice(0, 3).map((prompt) => prompt.question));
     expect(draft?.characterLimits["How will you use the money?"]).toBe(500);
+    expect(noticeDraftSections(draft!)[1]).toEqual({
+      title: "How will you use the money?",
+      maxCharacters: 500,
+    });
     const sections = draft!.headings.map((title) => ({
       title,
       body: title === "How will you use the money?" ? "a".repeat(501) : "A complete answer.",

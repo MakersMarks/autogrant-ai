@@ -507,6 +507,8 @@ describe("Proposal studio document selection", () => {
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 
     await screen.findByText("Application questions from the notice");
+    expect(screen.getByText("(500 characters)")).toBeInTheDocument();
+    expect(serverFns.draftDocumentStep).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
     const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
     fireEvent.change(within(dialog).getByLabelText("Message Stark"), {
@@ -521,13 +523,15 @@ describe("Proposal studio document selection", () => {
     const input = serverFns.draftDocumentStep.mock.calls.at(-1)?.[0] as {
       data: {
         selfReportedFacts?: string[];
-        requiredSections?: Array<{ title: string; maxCharacters?: number }>;
+        requirements?: { extractedPrompts?: Array<{ question: string; maxCharacters?: number }> };
       };
     };
     expect(input.data.selfReportedFacts).toContain(
       `${funderQuestion}: $18,400 equipment quote from Iowa Machinery, valid to March 2027`,
     );
-    expect(input.data.requiredSections).toEqual([{ title: funderQuestion, maxCharacters: 500 }]);
+    expect(input.data.requirements?.extractedPrompts).toEqual([
+      { question: funderQuestion, evidenceQuote: funderQuestion, maxCharacters: 500 },
+    ]);
   });
 
   it("turns the notice into the required document set without asking the applicant to choose", async () => {

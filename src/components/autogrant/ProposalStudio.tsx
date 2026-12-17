@@ -43,6 +43,7 @@ import {
   checkDocument,
   checkPackage,
   requiredDocumentsFromNotice,
+  noticeDraftSections,
 } from "@/lib/ai/document-standards";
 import {
   programGuidanceForProgram,
@@ -607,19 +608,6 @@ export function ProposalStudio({
     }
   };
 
-  const sectionsFor = (docType: DocumentType) => {
-    const required = requiredDocuments.find((document) => document.type === docType);
-    if (!required?.headings.length) return undefined;
-    return required.headings.map((title) => ({
-      title,
-      ...(required.wordLimits[title] === undefined ? {} : { maxWords: required.wordLimits[title] }),
-      ...(required.pageLimits[title] === undefined ? {} : { maxPages: required.pageLimits[title] }),
-      ...(required.characterLimits[title] === undefined
-        ? {}
-        : { maxCharacters: required.characterLimits[title] }),
-    }));
-  };
-
   /**
    * The package has to stay finishable when the model is unavailable: a free
    * daily limit or a provider outage used to leave the ZIP export disabled. This
@@ -680,7 +668,6 @@ export function ProposalStudio({
     return {
       data: {
         type: docType,
-        ...(sectionsFor(docType) ? { requiredSections: sectionsFor(docType) } : {}),
         title: grant.title,
         funder: grant.funder,
         amount: grant.amount,
@@ -762,6 +749,11 @@ export function ProposalStudio({
   const currentDocumentVerified = requiredDocuments.some((document) => document.type === type);
   const missingNoticeMessage =
     "Read or add the funder's application instructions before writing this document.";
+  const auditOutline =
+    preflight?.outline?.source === "notice-headings" ||
+    preflight?.outline?.source === "notice-prompts"
+      ? preflight.outline
+      : undefined;
   const uploadRows = useMemo(
     () =>
       needs.documents
@@ -1338,7 +1330,7 @@ export function ProposalStudio({
       criteria={parsedBOM?.rubricCriteria}
       extractionStatus={parsedBOM?.extractionStatus}
       periodMonths={parsedBOM?.periodOfPerformance?.months}
-      outline={preflight?.outline?.sections}
+      outline={auditOutline?.sections}
       sourceUrl={parsedBOM?.guidelinesUrl ?? (guidelinesUrl.trim() || undefined)}
       summary={grant.summaryText}
       fromSavedRead={savedRead && Boolean(parsedBOM)}
@@ -1461,8 +1453,8 @@ export function ProposalStudio({
         <div>
           <h4 className="text-sm font-bold">Required documents</h4>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {parsedBOM
-              ? "The notice sets this list. You do not pick the documents."
+            {requiredDocuments.length > 0
+              ? "Review what the funder asks for, then choose which document to work on."
               : "Read or upload the funder’s application instructions to see what it asks you to write."}
           </p>
         </div>
@@ -1484,6 +1476,27 @@ export function ProposalStudio({
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{document.noticeTitle ?? document.label}</p>
+                  <details className="my-1 text-xs text-muted-foreground">
+                    <summary className="cursor-pointer">Questions, sections, and limits</summary>
+                    <ol className="list-decimal space-y-1 pl-5 pt-1">
+                      {noticeDraftSections(document).map((section) => {
+                        const limits = [
+                          section.maxWords && `${section.maxWords} words`,
+                          section.maxCharacters && `${section.maxCharacters} characters`,
+                          section.maxPages && `${section.maxPages} pages`,
+                        ].filter(Boolean);
+                        return (
+                          <li key={section.title}>
+                            {section.title}
+                            {limits.length > 0 && <span> ({limits.join(" · ")})</span>}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                    {document.fileFormats.length > 0 && (
+                      <p className="pt-1">File formats {document.fileFormats.join(", ")}</p>
+                    )}
+                  </details>
                   <p
                     className={
                       drafted
@@ -1584,17 +1597,13 @@ export function ProposalStudio({
           Private to you · never included in the document
         </span>
       </div>
-      {preflight.outline && (
+      {auditOutline && (
         <p className="text-[11px] text-muted-foreground">
-          {preflight.outline.source === "notice-headings"
+          {auditOutline.source === "notice-headings"
             ? "Outline: the notice's required headings"
-            : preflight.outline.source === "notice-prompts"
-              ? "Outline: the notice's own questions"
-              : preflight.outline.source === "notice-criteria"
-                ? "Outline: one section per criterion the funder scores"
-                : "Outline: standard six-part proposal (the notice lists no headings)"}
+            : "Outline: the notice's own questions"}
           {" — "}
-          {preflight.outline.sections.join(" · ")}
+          {auditOutline.sections.join(" · ")}
         </p>
       )}
       {preflight.warnings.length > 0 && (

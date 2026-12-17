@@ -11,7 +11,7 @@ import {
   draftJobKey,
   planSections,
 } from "@/lib/drafting/section-plan";
-import { requiredDocumentsFromNotice } from "@/lib/ai/document-standards";
+import { noticeDraftSections, requiredDocumentsFromNotice } from "@/lib/ai/document-standards";
 import { assessDraftReadiness } from "@/lib/drafting/readiness";
 import { replaceUngroundedFigures, type UngroundedFigure } from "@/lib/drafting/figure-grounding";
 import { unsupportedClaims, type ClaimFinding } from "@/lib/drafting/claim-check";
@@ -72,7 +72,6 @@ import {
   buildProposalPrompt,
   buildExecutiveSummaryPrompt,
   validateSummaryOutput,
-  planProposalSections,
   documentTypes,
   buildDocumentPrompt,
   stripInflatedWording,
@@ -2140,19 +2139,21 @@ export const draftProposal = createServerFn({ method: "POST" })
     grantSchema.extend({ requirements: grantRequirementBOMSchema.optional() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    // A full proposal now uses the same section-by-section job as every other
-    // document: the funder's own headings, limits and rubric set the outline,
-    // and one fixed template is only the fallback when the notice has none.
+    // Use the same verified outline as Proposal Studio.
     const authorization = getRequest()?.headers?.get("authorization") ?? "";
     if (!authorization) throw new Error("Sign in again to draft.");
-    const portal = requiredDocumentsFromNotice(data.requirements ?? null, "institutional", {
+    const documents = requiredDocumentsFromNotice(data.requirements ?? null, "institutional", {
       verifiedOnly: true,
-    }).find((document) => document.type === "portal_answers");
+    });
+    const document =
+      documents.find((item) => item.type === "portal_answers") ??
+      documents.find((item) => item.type === "institutional") ??
+      documents[0];
+    if (!document) throw new Error("Read or upload the funder's application instructions first.");
     const setup = {
       ...(await openDraftJob(context as unknown as DraftContext, {
         ...data,
-        type: portal ? "portal_answers" : "institutional",
-        ...(portal ? {} : { requiredSections: planProposalSections(data.requirements).sections }),
+        type: document.type,
       })),
       authorization,
     };
@@ -2973,23 +2974,6 @@ const documentRequestSchema = grantSchema.extend({
   type: z.enum(documentTypes),
   applicationId: z.string().uuid().optional(),
   requirements: grantRequirementBOMSchema.optional(),
-  /**
-   * The headings the notice requires, chosen by the studio. They are sent
-   * explicitly because a document can come from the notice's questions rather
-   * than from an aiDraftableDocuments entry (a prompt-only notice), and the
-   * draft must use those exact headings.
-   */
-  requiredSections: z
-    .array(
-      z.object({
-        title: z.string().min(1).max(300),
-        maxWords: z.number().int().positive().optional(),
-        maxPages: z.number().int().positive().optional(),
-        maxCharacters: z.number().int().positive().optional(),
-      }),
-    )
-    .max(40)
-    .optional(),
   /** Deterministic budget worksheet narrative, so the AI can defend every line. */
   budgetJustificationText: z.string().max(30_000).optional(),
   /** Sections the founder edited in this session. Cleaned again on the server. */
@@ -3022,16 +3006,28 @@ type DraftContext = { supabase: SupabaseClient; userId: string };
  * closed tab.
  */
 async function openDraftJob(context: DraftContext, data: z.infer<typeof documentRequestSchema>) {
-  const { profile, evidence } = await loadEvidence(context.supabase, context.userId);
   const {
     type,
     applicationId,
     budgetJustificationText,
     selfReportedFacts,
     disclosureNotes,
-    requiredSections: requestedSections,
     ...grant
   } = data;
+  const noticeDocument = requiredDocumentsFromNotice(grant.requirements ?? null, type, {
+    verifiedOnly: true,
+  }).find((document) => document.type === type);
+  if (
+    !noticeDocument?.headings.length ||
+    noticeDocument.headings.length > 40 ||
+    (grant.grantId && grant.requirements?.grantId !== grant.grantId)
+  ) {
+    throw new Error(
+      "Read or upload this funder's application instructions before drafting this document.",
+    );
+  }
+  const requiredSections = noticeDraftSections(noticeDocument);
+  const { profile, evidence } = await loadEvidence(context.supabase, context.userId);
   // A founder's record, lien or tax balance is not volunteered to a funder.
   // It is released only when the notice itself asks about that topic, which is
   // the one case where omitting it would be the bigger risk.
@@ -3065,7 +3061,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
       [
         grant.title,
         ...(requirementDocument?.requiredHeadings ?? []),
-        ...(requestedSections?.map((section) => section.title) ?? []),
+        ...noticeDocument.headings,
       ].join("\n"),
     )
   ) {
@@ -3073,36 +3069,6 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
       "That request is for a binding, certification, or signature document. AutoGrant drafts narrative and narrative-adjacent documents only; complete the official form or agreement yourself.",
     );
   }
-  const noticeDocument = requiredDocumentsFromNotice(grant.requirements ?? null, type, {
-    verifiedOnly: true,
-  }).find((document) => document.type === type);
-  const statedSections = requestedSections?.length
-    ? requestedSections
-    : (noticeDocument?.headings ?? requirementDocument?.requiredHeadings)?.map((title) => ({
-        title,
-        maxWords:
-          noticeDocument?.wordLimits[title] ?? requirementDocument?.wordLimitsPerSection?.[title],
-        maxPages:
-          noticeDocument?.pageLimits[title] ?? requirementDocument?.pageLimitsPerSection?.[title],
-        maxCharacters: noticeDocument?.characterLimits[title],
-      }));
-  const requiredSections = statedSections?.map((section) => {
-    const maxCharacters = Math.min(
-      section.maxCharacters ?? Infinity,
-      noticeDocument?.characterLimits[section.title] ?? Infinity,
-      ...(grant.requirements?.extractedPrompts ?? []).flatMap((prompt) =>
-        prompt.maxCharacters !== undefined && prompt.question.trim() === section.title
-          ? [prompt.maxCharacters]
-          : [],
-      ),
-    );
-    return {
-      title: section.title,
-      ...(section.maxWords === undefined ? {} : { maxWords: section.maxWords }),
-      ...(section.maxPages === undefined ? {} : { maxPages: section.maxPages }),
-      ...(Number.isFinite(maxCharacters) ? { maxCharacters } : {}),
-    };
-  });
   const intakeText = [profile.project_name, profile.funding_purpose, profile.voice_sample]
     .filter(Boolean)
     .join(" \n ");
