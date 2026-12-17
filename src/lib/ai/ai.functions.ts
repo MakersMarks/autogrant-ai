@@ -2429,15 +2429,29 @@ export async function extractGrantRequirements(input: {
       ? { guidelinesUrl: input.sources.find((source) => source.url.startsWith("https://"))!.url }
       : {}),
   });
-  const formSources = input.sources.filter((source) => source.applicationFields?.length);
+  const formSources = [
+    ...new Map(
+      input.sources
+        .filter((source) => source.applicationFields?.length)
+        .map((source) => [source.url, source]),
+    ).values(),
+  ];
   if (formSources.length !== 1) return merged;
   const form = formSources[0]!;
   return {
     ...merged,
     extractionStatus:
       merged.extractionStatus === "portal_only" ? ("partial" as const) : merged.extractionStatus,
-    formatting: { submissionMedium: "portal_text_fields" as const },
-    aiDraftableDocuments: [],
+    formatting: { ...merged.formatting, submissionMedium: "portal_text_fields" as const },
+    // Keep separately evidenced written documents. The form owns portal answers.
+    aiDraftableDocuments: merged.aiDraftableDocuments.filter(
+      (document) =>
+        document.documentType !== "portal_answers" &&
+        document.documentType !== "short_answers" &&
+        Boolean(
+          document.fileFormats?.length || (document.sourceUrl && document.sourceUrl !== form.url),
+        ),
+    ),
     extractedPrompts: form.applicationFields!.map((field) => ({
       question: field.label,
       evidenceQuote: field.label,

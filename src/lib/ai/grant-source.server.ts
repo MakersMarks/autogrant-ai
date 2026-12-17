@@ -109,7 +109,7 @@ export function discoverGrantDocumentLinks(
     const label = labelFromHtml(match[2] ?? "");
     const signal = `${href} ${label}`;
     if (
-      !/\.pdf(?:$|[?#])|guideline|nofo|notice|instructions|application|solicitation|rfp|funding opportunity|program guide/iu.test(
+      !/\.pdf(?:$|[?#])|guideline|nofo|notice|instructions|application|\/submissions\/new(?:[/?#\s]|$)|solicitation|rfp|funding opportunity|program guide/iu.test(
         signal,
       )
     ) {
