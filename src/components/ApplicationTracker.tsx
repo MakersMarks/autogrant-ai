@@ -223,8 +223,8 @@ export const ApplicationTracker = ({
       };
     });
     const blob = new Blob([pipelineCsv(rows)], { type: "text/csv;charset=utf-8" });
-    void saveBlobToDevice(pipelineCsvFileName(), blob, { title: "AutoGrant pipeline" }).catch(
-      () => setStatusError("Could not save the file. Try again."),
+    void saveBlobToDevice(pipelineCsvFileName(), blob, { title: "AutoGrant pipeline" }).catch(() =>
+      setStatusError("Could not save the file. Try again."),
     );
     trackLovableEvent("pipeline_csv_exported", { count: rows.length });
   };
@@ -232,8 +232,8 @@ export const ApplicationTracker = ({
   const handleExportMarkdown = (proposal: ProposalDraft) => {
     const blob = new Blob([proposal.generatedContent], { type: "text/markdown;charset=utf-8;" });
     const fileName = `${proposal.grantTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_proposal.md`;
-    void saveBlobToDevice(fileName, blob, { title: `${proposal.grantTitle} proposal` }).catch(
-      () => setStatusError("Could not save the file. Try again."),
+    void saveBlobToDevice(fileName, blob, { title: `${proposal.grantTitle} proposal` }).catch(() =>
+      setStatusError("Could not save the file. Try again."),
     );
   };
 
@@ -422,8 +422,8 @@ export const ApplicationTracker = ({
       type: "text/markdown;charset=utf-8",
     });
     const fileName = `${proposal.grantTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_post_award_checklist.md`;
-    void saveBlobToDevice(fileName, blob, { title: `${proposal.grantTitle} checklist` }).catch(
-      () => setStatusError("Could not save the file. Try again."),
+    void saveBlobToDevice(fileName, blob, { title: `${proposal.grantTitle} checklist` }).catch(() =>
+      setStatusError("Could not save the file. Try again."),
     );
   };
 

@@ -13,4 +13,3 @@ export function findBracketPlaceholders(text: string): string[] {
   }
   return [...found];
 }
-
