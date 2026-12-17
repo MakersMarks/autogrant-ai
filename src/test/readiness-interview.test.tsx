@@ -43,7 +43,7 @@ describe("ReadinessInterview", () => {
       />,
     );
 
-    expect(screen.getByText(/Established business \(1\+ years\) track/)).toBeInTheDocument();
+    expect(screen.getByText(/Established Business \(more than 1 year\) track/)).toBeInTheDocument();
     expect(screen.getByLabelText(/How many years have you operated/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/How will you apply/)).toBeNull();
   });

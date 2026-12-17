@@ -124,11 +124,7 @@ function missingEinReply(
   writes: readonly { name: string; drafted: boolean }[],
 ): string {
   const help = documentHelp("ein");
-  const lines = [
-    "That is OK. You do not have an EIN yet.",
-    "The IRS gives an EIN at no cost.",
-    "Do you have a state business registration or a business license? Tell me what papers you do have, and I will check what this grant needs.",
-  ];
+  const lines = ["That is OK. You do not have an EIN yet.", "The IRS gives an EIN at no cost."];
   for (const link of help?.links ?? []) lines.push(`${link.label}: ${link.url}`);
   const neededFiles = [
     ...new Set(uploads.filter((item) => item.mandatory).map((item) => item.name)),
@@ -241,6 +237,7 @@ export function StarkStudioChat({
   factsText,
   onSaveFact,
   criteria,
+  sourceQuestions,
   ein,
   info,
   uploads,
@@ -257,6 +254,7 @@ export function StarkStudioChat({
   factsText: string;
   onSaveFact: (label: string, answer: string) => void;
   criteria?: readonly StarkCriterion[] | undefined;
+  sourceQuestions?: readonly string[] | undefined;
   ein: EinNeed;
   info: readonly { label: string; detail: string }[];
   uploads: readonly {
@@ -309,8 +307,21 @@ export function StarkStudioChat({
           : {}),
       });
     };
-    if (!gate.open && gate.question) addQuestion(gate.question);
-    for (const question of plan.questions) addQuestion(question);
+    if (sourceQuestions) {
+      for (const question of sourceQuestions) {
+        addQuestion({
+          id: `notice:${question}`,
+          label: question,
+          question,
+          help: "The funder asks for this response.",
+          placeholder: "Your answer",
+          kind: "text",
+        });
+      }
+    } else {
+      if (!gate.open && gate.question) addQuestion(gate.question);
+      for (const question of plan.questions) addQuestion(question);
+    }
     const fileTasks: ChatTask[] = missingUploads.map((item) => ({
       id: `file:${item.name}`,
       kind: "file",
@@ -323,7 +334,7 @@ export function StarkStudioChat({
       fileKey: item.key,
     }));
     return [...fileTasks, ...factTasks];
-  }, [gate, plan.questions, missingUploads]);
+  }, [gate, plan.questions, missingUploads, sourceQuestions]);
 
   const pendingTasks = orderedTasks.filter(
     (task) => !handled.includes(task.id) && !parked.includes(task.id),
@@ -427,7 +438,8 @@ export function StarkStudioChat({
       inVault: item.inVault,
     })),
     ...(vaultFiles.length ? { vaultFiles: vaultFiles.slice(0, 200) } : {}),
-    ...(focus ? { focusQuestion: `${focus.label}: ${focus.question}` } : {}),
+    ...(sourceQuestions ? { funderQuestions: sourceQuestions.slice(0, 40) } : {}),
+    ...(focus ? { focusQuestion: focus.question.slice(0, 1000) } : {}),
   });
 
   const askStark = async (
@@ -656,7 +668,7 @@ export function StarkStudioChat({
               <div className="max-w-[92%] rounded-2xl rounded-bl-sm border border-border bg-secondary/40 px-3 py-2 text-xs leading-relaxed">
                 {missingUploads.length > 0
                   ? `I still need these files in your Vault: ${missingUploads.map((item) => item.name).join(", ")}. I will not mark them done until I see them there.`
-                  : !gate.open
+                  : !sourceQuestions && !gate.open
                     ? "I still need a confirmed answer before I can help you draft. You can tell me when you know it."
                     : "That is all I need for now. Thank you. You can keep going in your studio."}
               </div>

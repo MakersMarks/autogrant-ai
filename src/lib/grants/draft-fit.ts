@@ -1,3 +1,4 @@
+import { businessStageFromLifecycle } from "@/lib/business-stage";
 import type { Grant, UnifiedGrant } from "@/lib/grants";
 import {
   factsFromSaved,
@@ -89,5 +90,19 @@ export function draftVerdict(
   saved: unknown,
   industry: string,
 ): EligibilityVerdict {
+  const lifecycle = profile?.["lifecycle_stage"];
+  if (
+    (grant.id === "shophand-small-business-boost-grant" ||
+      grant.id === "shophand-small-business-boost") &&
+    typeof lifecycle === "string" &&
+    businessStageFromLifecycle(lifecycle) === "pre_launch"
+  ) {
+    return {
+      status: "blocked",
+      reason:
+        "Shophand requires an actively operating business. Apply in a future round once you have launched.",
+      missing: [],
+    };
+  }
   return draftVerdictForFacts(factsFromSaved(profile, saved), grant, industry);
 }

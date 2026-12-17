@@ -109,6 +109,25 @@ const noticeBom = {
   },
 };
 
+const funderQuestion = "Describe the biggest operational challenge your business faces.";
+const sourcedNotice = (name?: string) => ({
+  ...noticeBom,
+  formatting: { submissionMedium: "portal_text_fields" as const },
+  extractedPrompts: [{ question: funderQuestion, evidenceQuote: funderQuestion }],
+  userRequiredEvidence: name
+    ? [
+        {
+          evidenceId: "proof",
+          name,
+          category: "business_document",
+          isMandatory: true,
+          reason: "Required by the notice.",
+          evidenceQuote: `Upload a ${name}.`,
+        },
+      ]
+    : [],
+});
+
 const body = (label: string) =>
   Array.from({ length: 40 }, (_, index) => `${label}${index}`).join(" ");
 
@@ -283,40 +302,13 @@ describe("Proposal studio document selection", () => {
     });
   });
 
-  it("shows a simple documents screen with next step, writes, uploads and EIN", async () => {
+  it("asks for the funder's notice before drafting and avoids a generic legal interview", async () => {
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
-
-    expect(screen.getByText("Required documents")).toBeInTheDocument();
-    expect(screen.getByText("AutoGrant writes these documents")).toBeInTheDocument();
-    expect(screen.getByText("Files you upload")).toBeInTheDocument();
-    expect(screen.getByText("EIN not stated")).toBeInTheDocument();
-    expect(screen.getByText(/in Stark's questions before drafting/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Answer Stark's questions" })).toBeInTheDocument();
-    expect(screen.queryByText(/Grant rules, EIN and preparation/)).toBeNull();
-    expect(screen.queryByText("More steps and tools")).toBeNull();
-
-    expect(screen.getByText("Hey, let's talk. I need some information.")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Chat with Stark" })).toBeNull();
-    expect(screen.queryByLabelText("Facts and proof to use in this draft")).toBeNull();
-
+    expect(screen.queryByRole("button", { name: /^Open Full Project Summary/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Answer Stark's questions" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
     const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
-    expect(within(dialog).getByText(/Hey, I am Stark/)).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(
-        "What is your legal status? When did you register? Do you have an EIN?",
-      ),
-    ).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByLabelText("Message Stark"), {
-      target: { value: "Iowa LLC, registered May 2026, EIN yes" },
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
-    const saved = JSON.parse(
-      window.localStorage.getItem("autogrant:draft-proof-notes") ?? "{}",
-    ) as Record<string, string[]>;
-    expect(saved["test-grant"]).toContain(
-      "Legal status and EIN: Iowa LLC, registered May 2026, EIN yes",
-    );
+    expect(within(dialog).queryByText(/What is your legal status/)).toBeNull();
   });
 
   it("asks for the exact facts a draft left as brackets and saves the answers", async () => {
@@ -477,9 +469,10 @@ describe("Proposal studio document selection", () => {
   });
 
   it("sends the facts typed in the studio to the writer", async () => {
-    seedLegalFact();
+    serverFns.loadGrantRequirements.mockResolvedValue(sourcedNotice());
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 
+    await screen.findByText("Application questions from the notice");
     fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
     const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
     fireEvent.change(within(dialog).getByLabelText("Message Stark"), {
@@ -487,7 +480,7 @@ describe("Proposal studio document selection", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Close Stark" }));
-    fireEvent.click(screen.getByRole("button", { name: /^Open / }));
+    fireEvent.click(screen.getByRole("button", { name: /^Open .*Portal/i }));
     fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
 
     await waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalled());
@@ -495,7 +488,7 @@ describe("Proposal studio document selection", () => {
       data: { selfReportedFacts?: string[] };
     };
     expect(input.data.selfReportedFacts).toContain(
-      "Early customer evidence: $18,400 equipment quote from Iowa Machinery, valid to March 2027",
+      `${funderQuestion}: $18,400 equipment quote from Iowa Machinery, valid to March 2027`,
     );
   });
 
@@ -755,7 +748,7 @@ describe("Proposal studio document selection", () => {
     clicked.mockRestore();
   });
 
-  it("keeps all listing upload files after the notice is read", async () => {
+  it("asks only for uploads supported by the notice", async () => {
     serverFns.analyzeGrantRequirements.mockResolvedValue({
       ...noticeBom,
       userRequiredEvidence: [
@@ -765,6 +758,7 @@ describe("Proposal studio document selection", () => {
           category: "license_permit",
           isMandatory: true,
           reason: "Required for site work.",
+          evidenceQuote: "Submit a certificate of insurance.",
           autoMatchVaultTag: "insurance_certificate",
         },
       ],
@@ -787,12 +781,13 @@ describe("Proposal studio document selection", () => {
     await screen.findByText("Required documents");
 
     expect(screen.getByText("Files you upload")).toBeInTheDocument();
-    expect(screen.getAllByText(/Business plan/).length).toBeGreaterThan(0);
-    expect(screen.getByText("Business tax return")).toBeInTheDocument();
+    expect(screen.queryByText("Business plan")).toBeNull();
+    expect(screen.queryByText("Business tax return")).toBeNull();
     expect(screen.getAllByText(/Certificate of insurance/).length).toBeGreaterThan(0);
   });
 
   it("pops up a short hello bubble, then Stark introduces himself and asks one question at a time", async () => {
+    serverFns.loadGrantRequirements.mockResolvedValue(sourcedNotice("Business plan"));
     render(
       <ProposalStudio
         grant={{
@@ -806,9 +801,12 @@ describe("Proposal studio document selection", () => {
       />,
     );
 
-    expect(screen.getByText("Hey, let's talk. I need some information.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Hey, let's talk. I need some information."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Chat with Stark" })).toBeNull();
 
+    await screen.findByText("Application questions from the notice");
     fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
     const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
     expect(within(dialog).getByText(/Hey, I am Stark/)).toBeInTheDocument();
@@ -828,7 +826,7 @@ describe("Proposal studio document selection", () => {
         "Great. Upload it to your Vault. I will mark it done only when I see it there.",
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText(/What is your legal status/)).toBeInTheDocument();
+    expect(within(dialog).getByText(funderQuestion)).toBeInTheDocument();
     expect(within(dialog).queryByText(/This grant asks for a Business plan/)).toBeNull();
     await waitFor(() => {
       const saved = JSON.parse(
@@ -839,12 +837,13 @@ describe("Proposal studio document selection", () => {
     });
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Close Stark" }));
-    fireEvent.click(screen.getByRole("button", { name: "Answer Stark's questions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
     const reopened = screen.getByRole("dialog", { name: "Chat with Stark" });
     expect(within(reopened).getAllByText(/Hey, I am Stark/).length).toBe(1);
   });
 
   it("answers a missing file with a real link, the files needed, and does not mark it complete", async () => {
+    serverFns.loadGrantRequirements.mockResolvedValue(sourcedNotice("W-9 form"));
     render(
       <ProposalStudio
         grant={{
@@ -861,6 +860,7 @@ describe("Proposal studio document selection", () => {
       />,
     );
 
+    await screen.findByText("Application questions from the notice");
     fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
     const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
     expect(within(dialog).getByText(/This grant asks for a W-9 form/)).toBeInTheDocument();
@@ -880,7 +880,7 @@ describe("Proposal studio document selection", () => {
       within(dialog).getByText(/I will not mark it done until it is in your Vault/),
     ).toBeInTheDocument();
     expect(serverFns.copilotChat).not.toHaveBeenCalled();
-    expect(within(dialog).getByText(/What is your legal status/)).toBeInTheDocument();
+    expect(within(dialog).getByText(funderQuestion)).toBeInTheDocument();
     await waitFor(() => {
       const saved = JSON.parse(
         window.localStorage.getItem("autogrant:stark-chat:test-grant") ?? "{}",
@@ -891,6 +891,7 @@ describe("Proposal studio document selection", () => {
   });
 
   it("gives options and the IRS link when the founder says they do not have an EIN", async () => {
+    serverFns.loadGrantRequirements.mockResolvedValue(sourcedNotice("W-9 form"));
     render(
       <ProposalStudio
         grant={{
@@ -905,11 +906,12 @@ describe("Proposal studio document selection", () => {
       />,
     );
 
+    await screen.findByText("Application questions from the notice");
     fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
     const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
     fireEvent.click(within(dialog).getByRole("button", { name: "I don't have it" }));
     await within(dialog).findByText(/You do not have this file yet: W-9 form/);
-    expect(within(dialog).getByText(/What is your legal status/)).toBeInTheDocument();
+    expect(within(dialog).getByText(funderQuestion)).toBeInTheDocument();
 
     fireEvent.change(within(dialog).getByLabelText("Message Stark"), {
       target: { value: "I do not have an EIN" },
@@ -921,9 +923,7 @@ describe("Proposal studio document selection", () => {
         name: "https://www.irs.gov/businesses/small-businesses-self-employed/apply-for-an-employer-identification-number-ein-online",
       }),
     ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(/Do you have a state business registration or a business license/),
-    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Do you have a state business registration/)).toBeNull();
     expect(
       within(dialog).getAllByText(
         /To apply for this grant, you need these files from you: W-9 form/,
@@ -938,6 +938,7 @@ describe("Proposal studio document selection", () => {
       reply: "The IRS page explains how to get an EIN.",
       action: { type: "none" },
     });
+    serverFns.loadGrantRequirements.mockResolvedValue(sourcedNotice("W-9 form"));
     render(
       <ProposalStudio
         grant={{
@@ -954,6 +955,7 @@ describe("Proposal studio document selection", () => {
       />,
     );
 
+    await screen.findByText("Application questions from the notice");
     fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
     const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
     expect(within(dialog).getByText(/This grant asks for a W-9 form/)).toBeInTheDocument();
@@ -987,7 +989,7 @@ describe("Proposal studio document selection", () => {
       expect.arrayContaining([expect.objectContaining({ name: "W-9 form", inVault: false })]),
     );
     expect(call.data.studio.vaultFiles).toContain("ein-letter.pdf");
-    expect(call.data.studio.focusQuestion).toContain("Legal status and EIN");
+    expect(call.data.studio.focusQuestion).toContain(funderQuestion);
     expect(
       await within(dialog).findByText("The IRS page explains how to get an EIN."),
     ).toBeInTheDocument();

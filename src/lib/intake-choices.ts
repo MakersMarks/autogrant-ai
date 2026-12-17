@@ -145,15 +145,18 @@ export const ENTITY_CHOICES: readonly Choice[] = LEGAL_ENTITY_OPTIONS.map((value
 export const STAGE_CHOICES: readonly Choice[] = [
   {
     value: "Idea / Pre-Launch",
-    help: "Nothing is built or sold yet; you are still testing the idea.",
+    label: "Pre-Launch",
+    help: "The business has not started operating. You may still be building or testing.",
   },
   {
     value: "New Startup / Creator (Under 1 Year)",
+    label: "Early Business (1 year or less)",
     help: "You have started selling or operating within the last 12 months.",
   },
   {
     value: "Established Business (1+ Years)",
-    help: "The business has been operating for a year or more.",
+    label: "Established Business (more than 1 year)",
+    help: "The business has been operating for more than a year.",
   },
 ];
 

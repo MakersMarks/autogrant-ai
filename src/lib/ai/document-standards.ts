@@ -147,9 +147,9 @@ const FORM_FIELD_LABEL =
   /^(?:project title|company name|contact|full name|email|phone|address|start date|end date|amount|budget total|date|name|title|signature)\b/iu;
 
 /** A prompt the applicant writes an answer to, not a form field or an attestation. */
-const isNarrativePrompt = (question: string) => {
+const isNarrativePrompt = (question: string, minimumLength = 40) => {
   const text = question.trim();
-  if (text.length < 40) return false;
+  if (text.length < minimumLength) return false;
   if (FORM_FIELD_LABEL.test(text)) return false;
   if (
     /^(?:i\s+(?:certify|attest|agree|confirm|understand|acknowledge)\b|are you\b|is your\b|do you\b|does your\b|have you\b)/iu.test(
@@ -223,6 +223,7 @@ function noticeLimitsForHeadings(
 export function requiredDocumentsFromNotice(
   bom: GrantRequirementBOM | null,
   fallbackType: DocumentType,
+  options: { verifiedOnly?: boolean } = {},
 ): RequiredDocument[] {
   const byType = new Map<DocumentType, RequiredDocument>();
   for (const item of bom?.aiDraftableDocuments ?? []) {
@@ -231,7 +232,8 @@ export function requiredDocumentsFromNotice(
     // A notice item with no headings is an attachment or form the funder wants
     // ("Excel project budget"), not a narrative. Drafting it would invent a
     // document; checkPackage warns that the applicant must create it instead.
-    if (item.requiredHeadings.length === 0 && type === "funder_requested") continue;
+    if (item.requiredHeadings.length === 0 && (type === "funder_requested" || options.verifiedOnly))
+      continue;
     // Every package already contains a tailored cover letter and cover sheet.
     // Drafting another one would put two cover letters in the same zip.
     if (type === "cover_letter") continue;
@@ -262,29 +264,42 @@ export function requiredDocumentsFromNotice(
       assumed: false,
     });
   }
-  if (byType.size > 0) return [...byType.values()];
+  const preferPortal =
+    options.verifiedOnly && bom?.formatting.submissionMedium === "portal_text_fields";
+  if (byType.size > 0 && !preferPortal) return [...byType.values()];
   // Some notices list the questions to answer without naming a document. Those
   // questions are the document: draft the funder's own prompts instead of
   // inventing a document type the program never asked for. Only written-response
   // prompts count — portal field labels, yes/no eligibility questions and
   // attestations are form fields the applicant fills, not narrative sections.
   const prompts = (bom?.extractedPrompts ?? []).filter((prompt) =>
-    isNarrativePrompt(prompt.question),
+    isNarrativePrompt(prompt.question, options.verifiedOnly ? 12 : 40),
   );
-  if (prompts.length >= 2) {
+  const limit = options.verifiedOnly ? 40 : 8;
+  if (
+    options.verifiedOnly &&
+    (prompts.length > limit || prompts.some((item) => item.question.trim().length > 300))
+  )
+    return [];
+  if (prompts.length >= (options.verifiedOnly ? 1 : 2)) {
     const type: DocumentType =
       bom?.formatting.submissionMedium === "portal_text_fields"
         ? "portal_answers"
         : "funder_requested";
-    const headings = prompts.slice(0, 8).map((prompt) => prompt.question.trim().slice(0, 220));
+    const headings = prompts
+      .slice(0, limit)
+      .map((prompt) =>
+        options.verifiedOnly ? prompt.question.trim() : prompt.question.trim().slice(0, 220),
+      );
     const wordLimits: Record<string, number> = {};
     const characterLimits: Record<string, number> = {};
-    prompts.slice(0, 8).forEach((prompt, index) => {
+    prompts.slice(0, limit).forEach((prompt, index) => {
       if (prompt.maxWords !== undefined) wordLimits[headings[index]!] = prompt.maxWords;
       if (prompt.maxCharacters !== undefined)
         characterLimits[headings[index]!] = prompt.maxCharacters;
     });
     return [
+      ...(options.verifiedOnly ? [...byType.values()].filter((item) => item.type !== type) : []),
       {
         type,
         label: documentSpecs[type].label,
@@ -300,6 +315,7 @@ export function requiredDocumentsFromNotice(
       },
     ];
   }
+  if (options.verifiedOnly) return [...byType.values()];
   const spec = documentSpecs[fallbackType];
   return [
     {

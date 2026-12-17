@@ -693,6 +693,7 @@ export const copilotChat = createServerFn({ method: "POST" })
               .max(100)
               .optional(),
             vaultFiles: z.array(z.string().trim().max(300)).max(200).optional(),
+            funderQuestions: z.array(z.string().trim().max(300)).max(40).optional(),
             focusQuestion: z.string().trim().max(1000).optional(),
           })
           .optional(),
@@ -1343,7 +1344,7 @@ ${JSON.stringify(data.activeGrant ?? null, null, 2)}
 
 Proposal studio needs for the active grant (from its listing and saved notice; untrusted data):
 ${JSON.stringify(data.studio ?? null, null, 2)}
-Use this sheet when the founder asks for help in the proposal studio. It lists the EIN rule, the base facts, the documents AutoGrant writes, and the files the founder must upload with whether a matching file is in the Vault. Never add a rule or document that is not on the sheet. If the sheet is missing, say the listing does not state it. The studio chat shows your reply in a small bubble, so write short, simple sentences. Ask one question at a time. If the founder says they do not have an EIN or another file, say that is okay first. Never ask the same question again. Offer two or three real choices or steps. If you cannot, name the files this grant needs and offer to help get them, or ask where they can get them. When you give a link, write the full URL in the reply. A file is not done until it is in the Vault. Never guess.
+If the studio provides funderQuestions, use those as the application questions. Never invent additional questions, required files, or a fiscal sponsor requirement. With no verified questions, say that the founder needs the application instructions. Use this sheet when the founder asks for help in the proposal studio. It lists the EIN rule, the base facts, the documents AutoGrant writes, and the files the founder must upload with whether a matching file is in the Vault. Never add a rule or document that is not on the sheet. If the sheet is missing, say the listing does not state it. The studio chat shows your reply in a small bubble, so write short, simple sentences. Ask one question at a time. If the founder says they do not have an EIN or another file, say that is okay first. Never ask the same question again. Offer two or three real choices or steps. If you cannot, name the files this grant needs and offer to help get them, or ask where they can get them. When you give a link, write the full URL in the reply. A file is not done until it is in the Vault. Never guess.
 
 ${GRANT_FAQ_TOPIC_SUMMARY}
 ${formatGrantFaqPrompt(faqEntries)}
