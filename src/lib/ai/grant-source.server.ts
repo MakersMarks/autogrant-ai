@@ -548,14 +548,18 @@ export function parseGrantsGovOpportunity(payload: unknown): GrantsGovOpportunit
   const uniqueAttachments = folderAttachments.filter(
     (attachment, index, all) => all.findIndex((item) => item.id === attachment.id) === index,
   );
-  const attachments: GrantsGovAttachment[] = uniqueAttachments.length
-    ? uniqueAttachments
-    : documentUrls.map((url, index) => ({
+  const knownUrls = new Set(uniqueAttachments.map(({ id }) => grantsGovAttachmentUrl(id)));
+  const attachments: GrantsGovAttachment[] = [
+    ...uniqueAttachments,
+    ...[...new Set(documentUrls)]
+      .filter((url) => !knownUrls.has(url))
+      .map((url, index) => ({
         id: `url-${index + 1}`,
         name: url.split("/").pop() || `Document ${index + 1}`,
         mimeType: "",
         url,
-      }));
+      })),
+  ];
 
   return {
     id: asText(data["id"]),
