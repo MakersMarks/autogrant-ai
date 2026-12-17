@@ -10,7 +10,13 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { runDraftJob } from "@/lib/drafting/job-ledger";
-import { buildSectionRequest, parseSectionBody } from "@/lib/drafting/section-plan";
+import {
+  assertSectionCharacterLimit,
+  buildSectionRequest,
+  parseSectionBody,
+} from "@/lib/drafting/section-plan";
+import { replaceUngroundedFigures } from "@/lib/drafting/figure-grounding";
+import { stripInflatedWording } from "@/lib/ai/proposal-policy";
 import {
   createSupabaseLedger,
   markJobComplete,
@@ -388,7 +394,14 @@ Deno.serve(async (request) => {
         };
         const prompt = buildSectionRequest(manifest, planned, alreadyWritten);
         const output = await generateSection(prompt.system, prompt.prompt);
-        return { content: parseSectionBody(output.text, planned), model: output.model };
+        const content = parseSectionBody(output.text, planned);
+        if (planned.maxCharacters !== undefined) {
+          // Grounding can replace a short unsupported number with a longer
+          // placeholder. Leave the section open if the final wording won't fit.
+          const grounded = replaceUngroundedFigures(content, [manifest.prompt]);
+          assertSectionCharacterLimit(planned, stripInflatedWording(grounded.text).text);
+        }
+        return { content, model: output.model };
       },
     });
     if (result.status === "complete")

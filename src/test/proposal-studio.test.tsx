@@ -113,7 +113,9 @@ const funderQuestion = "Describe the biggest operational challenge your business
 const sourcedNotice = (name?: string) => ({
   ...noticeBom,
   formatting: { submissionMedium: "portal_text_fields" as const },
-  extractedPrompts: [{ question: funderQuestion, evidenceQuote: funderQuestion }],
+  extractedPrompts: [
+    { question: funderQuestion, evidenceQuote: funderQuestion, maxCharacters: 500 },
+  ],
   userRequiredEvidence: name
     ? [
         {
@@ -517,11 +519,15 @@ describe("Proposal studio document selection", () => {
 
     await waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalled());
     const input = serverFns.draftDocumentStep.mock.calls.at(-1)?.[0] as {
-      data: { selfReportedFacts?: string[] };
+      data: {
+        selfReportedFacts?: string[];
+        requiredSections?: Array<{ title: string; maxCharacters?: number }>;
+      };
     };
     expect(input.data.selfReportedFacts).toContain(
       `${funderQuestion}: $18,400 equipment quote from Iowa Machinery, valid to March 2027`,
     );
+    expect(input.data.requiredSections).toEqual([{ title: funderQuestion, maxCharacters: 500 }]);
   });
 
   it("turns the notice into the required document set without asking the applicant to choose", async () => {

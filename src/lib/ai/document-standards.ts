@@ -395,6 +395,14 @@ export function checkDocument(input: {
         severity: "blocking",
       });
     }
+    const characterLimit = required?.characterLimits[section.title];
+    if (characterLimit !== undefined && section.body.length > characterLimit) {
+      issues.push({
+        code: "section-character-limit",
+        message: `"${section.title}" is ${section.body.length} characters; the limit is ${characterLimit}.`,
+        severity: "blocking",
+      });
+    }
   }
 
   for (const heading of required?.headings ?? []) {

@@ -3882,7 +3882,7 @@ ZodNaN.create = (params) => {
     ...processCreateParams(params)
   });
 };
-var BRAND = Symbol("zod_brand");
+var BRAND = /* @__PURE__ */ Symbol("zod_brand");
 var ZodBranded = class extends ZodType {
   _parse(input) {
     const { ctx } = this._processInputParams(input);
@@ -4098,6 +4098,7 @@ var NEVER = INVALID;
 // src/lib/business-stage.ts
 var STAGE_OPTION_VALUES = [
   "Idea / Pre-Launch Founder",
+  "Early Business",
   "Established Operating Business"
 ];
 function isStageOptionValue(value) {
@@ -4129,13 +4130,148 @@ var intakeSchema = external_exports.object({
   funding_goal: external_exports.string().max(100),
   demographics: external_exports.array(external_exports.string().max(100)).max(100),
   location: external_exports.string().max(200),
-  funding_purpose: external_exports.string().max(500)
+  funding_purpose: external_exports.string().max(500),
+  /** The business story. Optional so an older caller never erases it. */
+  voice_sample: external_exports.string().max(8e3).optional()
 });
-var wordCount = (text2) => text2.trim() ? text2.trim().split(/\s+/u).length : 0;
 var summarySchema = external_exports.object({
-  problem: external_exports.string().trim().min(1).refine((s) => wordCount(s) <= 300, "Core problem must be 300 words or fewer."),
-  solution: external_exports.string().trim().min(1).refine((s) => wordCount(s) <= 300, "Proposed solution must be 300 words or fewer.")
+  /** The grant this summary belongs to. */
+  grantId: external_exports.string().trim().max(200).optional(),
+  grantTitle: external_exports.string().trim().max(300).optional(),
+  funder: external_exports.string().trim().max(200).optional(),
+  requestedAmount: external_exports.string().trim().max(100).optional(),
+  /** The funder's own stated limit and wording, when the notice gives them. */
+  maxWords: external_exports.number().int().positive().max(1e4).optional(),
+  maxCharacters: external_exports.number().int().positive().max(3e4).optional(),
+  summaryPrompt: external_exports.string().trim().max(2e3).optional(),
+  /** The drafted narrative this summary compresses. */
+  narrative: external_exports.string().trim().max(3e4).optional(),
+  budget: external_exports.object({
+    total: external_exports.number().finite().nonnegative(),
+    grantRequest: external_exports.number().finite().nonnegative(),
+    match: external_exports.number().finite().nonnegative(),
+    lines: external_exports.array(
+      external_exports.object({
+        label: external_exports.string().trim().max(200),
+        amount: external_exports.number().finite().nonnegative(),
+        purpose: external_exports.string().trim().max(300).optional(),
+        milestone: external_exports.string().trim().max(300).optional()
+      })
+    ).max(40).default([])
+  }).optional()
 });
+var bannedPhrases = [
+  "delve",
+  "delve into",
+  "testament",
+  "landscape",
+  "tapestry",
+  "in today's fast-paced",
+  "ever-evolving landscape",
+  "beacon of hope",
+  "synergy",
+  "synergistic",
+  "game-changer",
+  "unlock the potential",
+  "navigate the complexities",
+  "it is important to note",
+  "it is worth noting",
+  "in conclusion",
+  "in summary",
+  "to summarize",
+  "furthermore",
+  "moreover",
+  "ultimately",
+  "first and foremost",
+  "cutting-edge",
+  "groundbreaking",
+  "transformative",
+  "revolutionary",
+  "world-class",
+  "unprecedented",
+  "holistic",
+  "seamless",
+  "utilize",
+  "pivotal",
+  "crucial",
+  "paramount",
+  "vibrant",
+  "at the forefront",
+  "in the realm of",
+  "not only ... but also"
+];
+var safeInflatedRewrites = [
+  [/\bdelve into\b/giu, "examine"],
+  [/\bdelve\b/giu, "examine"],
+  [/\bin today's fast-paced\b\s*/giu, "in "],
+  [/\bit is important to note(?: that)?\s*,?\s*/giu, ""],
+  [/\bit is worth noting(?: that)?\s*,?\s*/giu, ""],
+  [/\bin conclusion\s*,?\s*/giu, ""],
+  [/\bin summary\s*,?\s*/giu, ""],
+  [/\bto summarize\s*,?\s*/giu, ""],
+  [/\bfurthermore\s*,?\s*/giu, ""],
+  [/\bmoreover\s*,?\s*/giu, ""],
+  [/\bultimately\s*,?\s*/giu, ""],
+  [/\bfirst and foremost\s*,?\s*/giu, ""],
+  [/\bcutting-edge\b/giu, "modern"],
+  [/\bgroundbreaking\b/giu, "new"],
+  [/\btransformative\b/giu, "major"],
+  [/\brevolutionary\b/giu, "new"],
+  [/\bworld-class\b/giu, "strong"],
+  [/\bholistic\b/giu, "complete"],
+  [/\bseamless\b/giu, "smooth"],
+  [/\butilize\b/giu, "use"],
+  [/\bpivotal\b/giu, "key"],
+  [/\bcrucial\b/giu, "key"],
+  [/\bvibrant\b/giu, "active"],
+  [/\bnot only\b/giu, ""],
+  [/\bbut also\b/giu, "and"]
+];
+var riskyInflatedWording = [
+  { term: "landscape", pattern: /\blandscape\b/iu },
+  { term: "tapestry", pattern: /\btapestry\b/iu },
+  { term: "testament", pattern: /\btestament\b/iu },
+  { term: "beacon of hope", pattern: /\bbeacon of hope\b/iu },
+  { term: "ever-evolving landscape", pattern: /\bever-evolving landscape\b/iu },
+  { term: "synergy", pattern: /\bsynergy\b/iu },
+  { term: "synergistic", pattern: /\bsynergistic\b/iu },
+  { term: "game-changer", pattern: /\bgame-changer\b/iu },
+  { term: "unlock the potential", pattern: /\bunlock the potential\b/iu },
+  { term: "navigate the complexities", pattern: /\bnavigate the complexities\b/iu },
+  { term: "at the forefront", pattern: /\bat the forefront\b/iu },
+  { term: "in the realm of", pattern: /\bin the realm of\b/iu },
+  { term: "paramount", pattern: /\bparamount\b/iu },
+  { term: "unprecedented", pattern: /\bunprecedented\b/iu }
+];
+var notOnlyPair = /\bnot only\b[\s\S]{0,120}?\bbut also\b/iu;
+function inflatedTermPattern(term) {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&").replace(/\s+/gu, "\\s+");
+  return new RegExp(`\\b${escaped}\\b`, "iu");
+}
+function inflatedWordingIn(text2) {
+  const found = bannedPhrases.filter(
+    (term) => !term.includes("...") && inflatedTermPattern(term).test(text2)
+  );
+  if (notOnlyPair.test(text2)) found.push("not only ... but also");
+  return found;
+}
+function stripInflatedWording(text2) {
+  const flagged = riskyInflatedWording.filter((item) => item.pattern.test(text2)).map((item) => item.term);
+  const risky = new Set(riskyInflatedWording.map((item) => item.term));
+  const found = inflatedWordingIn(text2);
+  const removed = found.filter(
+    (term) => !risky.has(term) && !found.some((other) => other !== term && other.length > term.length && other.includes(term))
+  );
+  if (!removed.length) return { text: text2, removed: [], flagged };
+  let out = text2;
+  for (const [pattern, replacement] of safeInflatedRewrites)
+    out = out.replace(pattern, replacement);
+  out = out.replace(/[ \t]{2,}/gu, " ").replace(/([,;:])\s*[,;:]/gu, "$1").replace(/[ \t]+([,.;:!?])/gu, "$1").replace(/\n{3,}/gu, "\n\n").replace(
+    /(^|[.!?]\s+)([a-z])/gu,
+    (_match, lead, letter) => lead + letter.toUpperCase()
+  ).trim();
+  return { text: out, removed, flagged };
+}
 function clampWords(text2, max) {
   const words = text2.trim().split(/\s+/u);
   return words.length <= max ? text2.trim() : words.slice(0, max).join(" ").replace(/[,;:]$/u, "") + "\u2026";
@@ -4152,6 +4288,8 @@ function limitsFor(section) {
   const parts = [];
   if (section.maxWords !== void 0) parts.push(`at most ${section.maxWords} words`);
   if (section.maxPages !== void 0) parts.push(`at most ${section.maxPages} pages`);
+  if (section.maxCharacters !== void 0)
+    parts.push(`at most ${section.maxCharacters} characters, including spaces, in the body`);
   return parts.length ? ` Keep this section to ${parts.join(" and ")}.` : "";
 }
 function buildSectionRequest(manifest, section, alreadyWritten = []) {
@@ -4200,7 +4338,82 @@ function parseSectionBody(text2, section) {
   const body = parts.length >= 3 ? (parts[2] ?? "").trim() : trimmed;
   if (!body) throw new Error("The AI returned an empty section. Nothing was saved.");
   const clean = toCleanText(body);
+  assertSectionCharacterLimit(section, clean);
   return section.maxWords ? clampWords(clean, section.maxWords) : clean;
+}
+function assertSectionCharacterLimit(section, body) {
+  if (section.maxCharacters !== void 0 && body.length > section.maxCharacters)
+    throw new Error(
+      `The answer to "${section.title}" is ${body.length} characters. The funder allows ${section.maxCharacters}. Continue drafting to retry this section.`
+    );
+}
+
+// src/lib/drafting/figure-grounding.ts
+var DOLLAR = /\$\s?\d[\d,]*(?:\.\d+)?/gu;
+var PERCENT = /\b\d[\d,]*(?:\.\d+)?\s?%/gu;
+var COUNT = /\b\d[\d,]{2,}(?:\.\d+)?\b/gu;
+var YEAR = /\b(?:19|20)\d{2}\b/gu;
+function figuresIn(text2) {
+  return [
+    ...text2.match(DOLLAR) ?? [],
+    ...text2.match(PERCENT) ?? [],
+    ...text2.match(COUNT) ?? [],
+    ...text2.match(YEAR) ?? []
+  ];
+}
+function valueOf(figure) {
+  const digits = figure.replace(/[$\s,%]/gu, "");
+  const value = Number(digits);
+  return Number.isFinite(value) ? value : Number.NaN;
+}
+function factValues(sources) {
+  const supported = /* @__PURE__ */ new Set();
+  for (const figure of figuresIn(sources.filter(Boolean).join("\n"))) {
+    const value = valueOf(figure);
+    if (Number.isFinite(value)) supported.add(value);
+  }
+  const supplied = [...supported].slice(0, 60);
+  for (let left = 0; left < supplied.length; left += 1) {
+    for (let right = left; right < supplied.length; right += 1) {
+      supported.add(supplied[left] + supplied[right]);
+    }
+  }
+  supported.add(0);
+  return supported;
+}
+function findUngrounded(draft, sources, limit) {
+  const supported = factValues(sources);
+  const seen = /* @__PURE__ */ new Set();
+  const found = [];
+  for (const raw of figuresIn(draft)) {
+    const value = valueOf(raw);
+    if (!Number.isFinite(value) || supported.has(value)) continue;
+    const key = String(value);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const index = draft.indexOf(raw);
+    const context = draft.slice(Math.max(0, index - 70), Math.min(draft.length, index + raw.length + 70)).replace(/\s+/gu, " ").trim();
+    found.push({ figure: raw.replace(/\s+/gu, ""), raw, index, context });
+    if (found.length >= limit) break;
+  }
+  return found;
+}
+function placeholderFor(raw) {
+  if (raw.includes("$")) return "[$X,XXX]";
+  if (raw.includes("%")) return "[N]%";
+  if (/^(?:19|20)\d{2}$/u.test(raw)) return "[Year]";
+  return "[N]";
+}
+function replaceUngroundedFigures(draft, sources) {
+  if (!sources.length) return { text: draft, replaced: [] };
+  const found = findUngrounded(draft, sources, 200);
+  if (!found.length) return { text: draft, replaced: [] };
+  let text2 = draft;
+  for (const item of found) {
+    const pattern = new RegExp(item.raw.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), "gu");
+    text2 = text2.replace(pattern, placeholderFor(item.raw));
+  }
+  return { text: text2, replaced: found.map(({ figure, context }) => ({ figure, context })) };
 }
 
 // src/lib/drafting/supabase-ledger.ts
@@ -4301,7 +4514,11 @@ var FALLBACK_MODELS = [
 ];
 function modelChain(env) {
   const configured = [env("AI_DRAFT_MODEL")?.trim(), env("AI_FREE_MODEL")?.trim()];
-  return [...new Set([...configured, ...FALLBACK_MODELS].filter((model) => Boolean(model)))];
+  return [
+    ...new Set(
+      [...configured, ...FALLBACK_MODELS].filter((model) => Boolean(model))
+    )
+  ];
 }
 function providerMessage(payload) {
   if (!payload || typeof payload !== "object") return "";
@@ -4525,7 +4742,12 @@ Deno.serve(async (request) => {
         };
         const prompt = buildSectionRequest(manifest, planned, alreadyWritten);
         const output = await generateSection(prompt.system, prompt.prompt);
-        return { content: parseSectionBody(output.text, planned), model: output.model };
+        const content = parseSectionBody(output.text, planned);
+        if (planned.maxCharacters !== void 0) {
+          const grounded = replaceUngroundedFigures(content, [manifest.prompt]);
+          assertSectionCharacterLimit(planned, stripInflatedWording(grounded.text).text);
+        }
+        return { content, model: output.model };
       }
     });
     if (result.status === "complete")

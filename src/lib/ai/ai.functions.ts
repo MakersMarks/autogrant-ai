@@ -5,7 +5,13 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateCopilotWithTools, generateWithGemini } from "./ai.server";
 import { getRequest } from "@tanstack/react-start/server";
 import { draftJobOnEdge } from "@/lib/drafting/edge-draft";
-import { assembleNarrative, draftJobKey, planSections } from "@/lib/drafting/section-plan";
+import {
+  assembleNarrative,
+  assertSectionCharacterLimit,
+  draftJobKey,
+  planSections,
+} from "@/lib/drafting/section-plan";
+import { requiredDocumentsFromNotice } from "@/lib/ai/document-standards";
 import { assessDraftReadiness } from "@/lib/drafting/readiness";
 import { replaceUngroundedFigures, type UngroundedFigure } from "@/lib/drafting/figure-grounding";
 import { unsupportedClaims, type ClaimFinding } from "@/lib/drafting/claim-check";
@@ -2139,12 +2145,14 @@ export const draftProposal = createServerFn({ method: "POST" })
     // and one fixed template is only the fallback when the notice has none.
     const authorization = getRequest()?.headers?.get("authorization") ?? "";
     if (!authorization) throw new Error("Sign in again to draft.");
-    const plan = planProposalSections(data.requirements);
+    const portal = requiredDocumentsFromNotice(data.requirements ?? null, "institutional", {
+      verifiedOnly: true,
+    }).find((document) => document.type === "portal_answers");
     const setup = {
       ...(await openDraftJob(context as unknown as DraftContext, {
         ...data,
-        type: "institutional",
-        requiredSections: plan.sections,
+        type: portal ? "portal_answers" : "institutional",
+        ...(portal ? {} : { requiredSections: planProposalSections(data.requirements).sections }),
       })),
       authorization,
     };
@@ -2977,6 +2985,7 @@ const documentRequestSchema = grantSchema.extend({
         title: z.string().min(1).max(300),
         maxWords: z.number().int().positive().optional(),
         maxPages: z.number().int().positive().optional(),
+        maxCharacters: z.number().int().positive().optional(),
       }),
     )
     .max(40)
@@ -3064,21 +3073,36 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
       "That request is for a binding, certification, or signature document. AutoGrant drafts narrative and narrative-adjacent documents only; complete the official form or agreement yourself.",
     );
   }
-  const requiredSections = requestedSections?.length
-    ? requestedSections.map((section) => ({
-        title: section.title,
-        ...(section.maxWords === undefined ? {} : { maxWords: section.maxWords }),
-        ...(section.maxPages === undefined ? {} : { maxPages: section.maxPages }),
-      }))
-    : requirementDocument?.requiredHeadings.map((title) => {
-        const maxWords = requirementDocument.wordLimitsPerSection?.[title];
-        const maxPages = requirementDocument.pageLimitsPerSection?.[title];
-        return {
-          title,
-          ...(maxWords === undefined ? {} : { maxWords }),
-          ...(maxPages === undefined ? {} : { maxPages }),
-        };
-      });
+  const noticeDocument = requiredDocumentsFromNotice(grant.requirements ?? null, type, {
+    verifiedOnly: true,
+  }).find((document) => document.type === type);
+  const statedSections = requestedSections?.length
+    ? requestedSections
+    : (noticeDocument?.headings ?? requirementDocument?.requiredHeadings)?.map((title) => ({
+        title,
+        maxWords:
+          noticeDocument?.wordLimits[title] ?? requirementDocument?.wordLimitsPerSection?.[title],
+        maxPages:
+          noticeDocument?.pageLimits[title] ?? requirementDocument?.pageLimitsPerSection?.[title],
+        maxCharacters: noticeDocument?.characterLimits[title],
+      }));
+  const requiredSections = statedSections?.map((section) => {
+    const maxCharacters = Math.min(
+      section.maxCharacters ?? Infinity,
+      noticeDocument?.characterLimits[section.title] ?? Infinity,
+      ...(grant.requirements?.extractedPrompts ?? []).flatMap((prompt) =>
+        prompt.maxCharacters !== undefined && prompt.question.trim() === section.title
+          ? [prompt.maxCharacters]
+          : [],
+      ),
+    );
+    return {
+      title: section.title,
+      ...(section.maxWords === undefined ? {} : { maxWords: section.maxWords }),
+      ...(section.maxPages === undefined ? {} : { maxPages: section.maxPages }),
+      ...(Number.isFinite(maxCharacters) ? { maxCharacters } : {}),
+    };
+  });
   const intakeText = [profile.project_name, profile.funding_purpose, profile.voice_sample]
     .filter(Boolean)
     .join(" \n ");
@@ -3215,6 +3239,7 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
       inflatedRemovals.push(...wording.removed);
       inflatedFlags.push(...wording.flagged);
       claimChecks.push(...unsupportedClaims(wording.text, setup.groundingFacts));
+      assertSectionCharacterLimit(plan[section.idx]!, wording.text);
       return { title: section.heading, body: wording.text };
     });
   if (sections.length !== plan.length)
@@ -3348,7 +3373,11 @@ export const draftDocumentStep = createServerFn({ method: "POST" })
     const drafted = rows
       .filter((section) => section.status === "complete" && (section.content ?? "").trim())
       .sort((left, right) => left.idx - right.idx)
-      .map((section) => ({ title: section.heading, body: (section.content ?? "").trim() }));
+      .map((section) => {
+        const body = (section.content ?? "").trim();
+        assertSectionCharacterLimit(setup.plan[section.idx]!, body);
+        return { title: section.heading, body };
+      });
     const total = setup.plan.length;
     if (outcome.status === "complete" && drafted.length === total) {
       const finished = await finishDraftJob(context as unknown as DraftContext, setup);

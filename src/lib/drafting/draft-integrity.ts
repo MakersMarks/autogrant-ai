@@ -1,16 +1,22 @@
-type Heading = { idx: number; title: string; maxWords?: number; maxPages?: number };
+import type { PlannedSection } from "./section-plan";
 
 // Hash the exact writer inputs. Do not put founder text or evidence into a query filter.
 export async function resumeKey(
   identity: string,
   applicationId: string | undefined,
-  plan: Heading[],
+  plan: PlannedSection[],
   request: { system: string; prompt: string },
 ) {
   const source = JSON.stringify([
     identity,
     applicationId ?? null,
-    plan.map((s) => [s.idx, s.title, s.maxWords, s.maxPages]),
+    plan.map((s) => [
+      s.idx,
+      s.title,
+      s.maxWords,
+      s.maxPages,
+      ...(s.maxCharacters === undefined ? [] : [s.maxCharacters]),
+    ]),
     request.system,
     request.prompt,
   ]);
@@ -20,7 +26,7 @@ export async function resumeKey(
   );
 }
 
-export function validatePlan(plan: Heading[], rows: { idx: number; heading: string }[]) {
+export function validatePlan(plan: PlannedSection[], rows: { idx: number; heading: string }[]) {
   if (
     !plan.length ||
     plan.length !== rows.length ||

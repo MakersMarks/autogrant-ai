@@ -3,6 +3,7 @@ import {
   documentSpecs,
   toCleanText,
   type DocumentType,
+  type SectionSpec,
 } from "@/lib/ai/proposal-policy";
 
 /**
@@ -12,14 +13,8 @@ import {
  * it instead of re-deriving headings, which is what keeps two writers from
  * producing different structures.
  */
-export type PlannedSection = {
-  idx: number;
-  title: string;
-  maxWords?: number;
-  maxPages?: number;
-};
-
-export type SectionLimit = { title: string; maxWords?: number; maxPages?: number };
+export type PlannedSection = SectionSpec & { idx: number };
+export type SectionLimit = SectionSpec;
 
 /** The manifest is the bank's memory: inputs frozen at start so a handoff inherits them. */
 export type DraftManifest = {
@@ -39,6 +34,7 @@ export function planSections(type: DocumentType, requested?: SectionLimit[]): Pl
     title: section.title,
     ...(section.maxWords === undefined ? {} : { maxWords: section.maxWords }),
     ...(section.maxPages === undefined ? {} : { maxPages: section.maxPages }),
+    ...(section.maxCharacters === undefined ? {} : { maxCharacters: section.maxCharacters }),
   }));
 }
 
@@ -64,6 +60,8 @@ function limitsFor(section: PlannedSection) {
   const parts: string[] = [];
   if (section.maxWords !== undefined) parts.push(`at most ${section.maxWords} words`);
   if (section.maxPages !== undefined) parts.push(`at most ${section.maxPages} pages`);
+  if (section.maxCharacters !== undefined)
+    parts.push(`at most ${section.maxCharacters} characters, including spaces, in the body`);
   return parts.length ? ` Keep this section to ${parts.join(" and ")}.` : "";
 }
 
@@ -135,7 +133,19 @@ export function parseSectionBody(text: string, section: PlannedSection): string 
   const body = parts.length >= 3 ? (parts[2] ?? "").trim() : trimmed;
   if (!body) throw new Error("The AI returned an empty section. Nothing was saved.");
   const clean = toCleanText(body);
+  assertSectionCharacterLimit(section, clean);
   return section.maxWords ? clampWords(clean, section.maxWords) : clean;
+}
+
+/** Match the HTML maxlength count, including spaces and UTF-16 surrogate pairs. */
+export function assertSectionCharacterLimit(
+  section: Pick<SectionSpec, "title" | "maxCharacters">,
+  body: string,
+) {
+  if (section.maxCharacters !== undefined && body.length > section.maxCharacters)
+    throw new Error(
+      `The answer to "${section.title}" is ${body.length} characters. The funder allows ${section.maxCharacters}. Continue drafting to retry this section.`,
+    );
 }
 
 /** Deterministic assembly: headings and order come from the plan, never from a model. */

@@ -3,7 +3,12 @@ import { normalizeLegalEntityType } from "@/lib/legal-entity";
 import { intakeForDraft } from "@/lib/grants-gov/sensitive-questions";
 import { wordCount } from "@/lib/text/word-count";
 
-export type SectionSpec = { title: string; maxWords?: number; maxPages?: number };
+export type SectionSpec = {
+  title: string;
+  maxWords?: number;
+  maxPages?: number;
+  maxCharacters?: number;
+};
 
 /**
  * The default outline used only when the notice names no headings and no
@@ -345,6 +350,7 @@ export function planProposalSections(requirements?: FunderRequirements | null): 
       title: prompt.question.trim().slice(0, 220),
       ...(prompt.maxWords === undefined ? {} : { maxWords: prompt.maxWords }),
       ...(prompt.maxPages === undefined ? {} : { maxPages: prompt.maxPages }),
+      ...(prompt.maxCharacters === undefined ? {} : { maxCharacters: prompt.maxCharacters }),
     }));
     const totalWords = totalWordsFor(statedTotal, promptSections);
     return {
@@ -1650,11 +1656,17 @@ export function buildDocumentPrompt(
         (criterion) => typeof criterion?.criterion === "string" && criterion.criterion.trim(),
       ),
       requiredSectionLimits: sections
-        .filter((section) => section.maxWords !== undefined || section.maxPages !== undefined)
+        .filter(
+          (section) =>
+            section.maxWords !== undefined ||
+            section.maxPages !== undefined ||
+            section.maxCharacters !== undefined,
+        )
         .map((section) => ({
           heading: section.title,
           ...(section.maxWords === undefined ? {} : { maxWords: section.maxWords }),
           ...(section.maxPages === undefined ? {} : { maxPages: section.maxPages }),
+          ...(section.maxCharacters === undefined ? {} : { maxCharacters: section.maxCharacters }),
         })),
       ...(toneSample?.trim() ? { founderToneSample: inertPromptText(toneSample, 900) } : {}),
       ...(ownerRules.length ? { ownerRules } : {}),

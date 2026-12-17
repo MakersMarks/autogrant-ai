@@ -614,6 +614,9 @@ export function ProposalStudio({
       title,
       ...(required.wordLimits[title] === undefined ? {} : { maxWords: required.wordLimits[title] }),
       ...(required.pageLimits[title] === undefined ? {} : { maxPages: required.pageLimits[title] }),
+      ...(required.characterLimits[title] === undefined
+        ? {}
+        : { maxCharacters: required.characterLimits[title] }),
     }));
   };
 

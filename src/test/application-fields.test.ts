@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readApplicationFields } from "@/lib/grants/application-fields";
-import { requiredDocumentsFromNotice } from "@/lib/ai/document-standards";
+import { checkDocument, requiredDocumentsFromNotice } from "@/lib/ai/document-standards";
 
 const form = `
 <form method="post" action="/en/projects">
@@ -60,6 +60,19 @@ describe("public application form fields", () => {
     expect(draft?.type).toBe("portal_answers");
     expect(draft?.headings).toEqual(prompts.slice(0, 3).map((prompt) => prompt.question));
     expect(draft?.characterLimits["How will you use the money?"]).toBe(500);
+    const sections = draft!.headings.map((title) => ({
+      title,
+      body: title === "How will you use the money?" ? "a".repeat(501) : "A complete answer.",
+    }));
+    expect(
+      checkDocument({ type: "portal_answers", sections, required: draft }).issues,
+    ).toContainEqual(
+      expect.objectContaining({
+        code: "section-character-limit",
+        severity: "blocking",
+        message: expect.stringContaining("501 characters; the limit is 500"),
+      }),
+    );
   });
 
   it("does not promote an unrelated, incomplete or ambiguous form", () => {
