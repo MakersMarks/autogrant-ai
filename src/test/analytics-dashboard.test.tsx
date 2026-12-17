@@ -30,6 +30,24 @@ vi.mock("@/lib/research/weekly-brief.functions", () => ({
   })),
 }));
 
+vi.mock("@/lib/site-audit/site-audit.functions", () => ({
+  loadSiteAudit: vi.fn(async () => ({
+    ok: true,
+    reason: "",
+    report: null,
+    previousAt: null,
+    firstRun: false,
+    newIssues: [],
+    fixedIssues: [],
+    runs: [],
+    ran: false,
+    inProgress: false,
+    pagesChecked: 0,
+    pagesTotal: 0,
+    nextRunAt: null,
+  })),
+}));
+
 import { acknowledgeOwnerAlerts, loadAnalytics } from "@/lib/analytics/analytics.functions";
 import { OwnerAnalytics } from "@/components/analytics/OwnerAnalytics";
 
@@ -472,6 +490,75 @@ describe("OwnerAnalytics", () => {
     await waitFor(() => expect(acknowledge).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByTestId("owner-alert-count")).not.toBeInTheDocument());
     expect(screen.getByTestId("owner-alert-none")).toHaveTextContent("No blocked access attempts");
+  });
+
+  it("shows the automatic SEO site audit with new and fixed issues in the owner tab", async () => {
+    const { loadSiteAudit } = await import("@/lib/site-audit/site-audit.functions");
+    vi.mocked(loadSiteAudit).mockResolvedValue({
+      ok: true,
+      reason: "",
+      report: {
+        auditedAt: "2026-12-17T12:00:00.000Z",
+        siteUrl: "https://www.autogrant.ai",
+        pagesCrawled: 55,
+        sitemapUrls: 52,
+        internalLinks: 2085,
+        complete: true,
+        counts: { critical: 0, warning: 1, info: 1 },
+        issues: [
+          {
+            key: "duplicate-meta-description|/platform",
+            type: "duplicate-meta-description",
+            page: "/platform",
+            detail: "Shares this meta description with /.",
+          },
+          {
+            key: "title-too-long|/resources",
+            type: "title-too-long",
+            page: "/resources",
+            detail: "Title is 61 characters (keep it at 60 or fewer).",
+          },
+        ],
+      },
+      previousAt: "2026-12-10T12:00:00.000Z",
+      firstRun: false,
+      newIssues: [
+        {
+          key: "duplicate-meta-description|/platform",
+          type: "duplicate-meta-description",
+          page: "/platform",
+          detail: "Shares this meta description with /.",
+        },
+      ],
+      fixedIssues: [{ key: "missing-title|/old", type: "missing-title", page: "/old", detail: "" }],
+      runs: [
+        {
+          at: "2026-12-17T12:00:00.000Z",
+          pages: 55,
+          critical: 0,
+          warning: 1,
+          info: 1,
+          complete: true,
+        },
+      ],
+      ran: false,
+      inProgress: false,
+      pagesChecked: 55,
+      pagesTotal: 55,
+      nextRunAt: "2026-12-24T12:00:00.000Z",
+    });
+    load.mockResolvedValue({ ok: true, configured: true, reason: "", events: [] });
+    render(<OwnerAnalytics />);
+
+    const panel = await screen.findByRole("region", { name: "SEO site audit" });
+    await waitFor(() =>
+      expect(within(panel).getByTestId("site-audit-warning")).toHaveTextContent("Warnings: 1"),
+    );
+    expect(within(panel).getByText("New since the last audit")).toBeInTheDocument();
+    expect(within(panel).getAllByText("Duplicate meta description").length).toBeGreaterThan(0);
+    expect(within(panel).getByText("Fixed since the last audit")).toBeInTheDocument();
+    expect(within(panel).getByText("Missing title tag")).toBeInTheDocument();
+    expect(within(panel).getByText(/55 pages checked/)).toBeInTheDocument();
   });
 
   it("asks a signed-out visitor to sign in first", async () => {
