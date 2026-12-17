@@ -124,10 +124,7 @@ function missingEinReply(
   writes: readonly { name: string; drafted: boolean }[],
 ): string {
   const help = documentHelp("ein");
-  const lines = [
-    "That is OK. You do not have an EIN yet.",
-    "The IRS gives an EIN at no cost.",
-  ];
+  const lines = ["That is OK. You do not have an EIN yet.", "The IRS gives an EIN at no cost."];
   for (const link of help?.links ?? []) lines.push(`${link.label}: ${link.url}`);
   const neededFiles = [
     ...new Set(uploads.filter((item) => item.mandatory).map((item) => item.name)),

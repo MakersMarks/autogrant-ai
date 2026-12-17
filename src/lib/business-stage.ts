@@ -1,9 +1,7 @@
 export type BusinessStage = "pre_launch" | "early_business" | "established";
 
 export type StageOption =
-  | "Idea / Pre-Launch Founder"
-  | "Early Business"
-  | "Established Operating Business";
+  "Idea / Pre-Launch Founder" | "Early Business" | "Established Operating Business";
 
 export const STAGE_OPTION_VALUES = [
   "Idea / Pre-Launch Founder",

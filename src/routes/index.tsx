@@ -941,11 +941,9 @@ function IndexComponent() {
     const applications = applicationsResult.data;
 
     const metaBank = authData.user?.user_metadata?.["business_bank_account"] as
-      | LinkedBusinessBankAccount
-      | undefined;
+      LinkedBusinessBankAccount | undefined;
     const metaDeposits = authData.user?.user_metadata?.["business_bank_deposits"] as
-      | BankDepositRecord[]
-      | undefined;
+      BankDepositRecord[] | undefined;
     if (metaBank) {
       setBankAccount({ ...DEFAULT_BANK_ACCOUNT, ...metaBank });
     } else if (typeof window !== "undefined") {
