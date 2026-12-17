@@ -801,7 +801,7 @@ describe("Proposal studio document selection", () => {
       />,
     );
 
-    expect(screen.getByText("Hey, let's talk. I need some information.")).toBeInTheDocument();
+    expect(await screen.findByText("Hey, let's talk. I need some information.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Chat with Stark" })).toBeNull();
 
     await screen.findByText("Application questions from the notice");
