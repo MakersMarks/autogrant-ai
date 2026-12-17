@@ -40,7 +40,9 @@ export function canTransitionProposalStatus(current: string, next: ProposalDraft
 }
 
 export function proposalPreflightBlockers(narrative: string): string[] {
-  return findBracketPlaceholders(narrative);
+  const evidenceMarkers =
+    narrative.match(/\[(?:needs evidence|missing_user_evidence)\s*:?[^\]]*\]/giu) ?? [];
+  return [...new Set([...findBracketPlaceholders(narrative), ...evidenceMarkers])];
 }
 
 export interface ProposalStatusAttestations {
