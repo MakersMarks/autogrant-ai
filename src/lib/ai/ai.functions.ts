@@ -1,4 +1,9 @@
-import { resumeKey, validatePlan } from "@/lib/drafting/draft-integrity";
+import {
+  evidenceResumePrompt,
+  hashDraftBytes,
+  resumeKey,
+  validatePlan,
+} from "@/lib/drafting/draft-integrity";
 import { createServerFn } from "@tanstack/react-start";
 import { tool } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -13,6 +18,7 @@ import { toneSampleFromFounder } from "@/lib/drafting/tone-sample";
 import { stripUnsavedProfileDefaults } from "@/lib/onboarding-save";
 import {
   ensureDraftJob,
+  readJobManifest,
   readJobSections,
   type LedgerDatabase,
 } from "@/lib/drafting/supabase-ledger";
@@ -209,6 +215,7 @@ async function readVaultDocumentText(
   >,
   userId: string,
   doc: { storage_path: string; mime_type: string },
+  recordFingerprint?: (fingerprint: string) => void,
 ): Promise<string> {
   if (!doc.storage_path.startsWith(`${userId}/`))
     throw new Error("Vault document ownership could not be verified.");
@@ -216,6 +223,7 @@ async function readVaultDocumentText(
   if (error || !file) throw new Error("it could not be downloaded from the Vault");
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.length === 0) throw new Error("the stored file is empty (0 bytes)");
+  if (recordFingerprint) recordFingerprint(await hashDraftBytes(bytes));
   const text = (await extractDocumentText(bytes, doc.mime_type)).trim();
   if (!text) throw new Error("no readable text was found in it");
   return text;
@@ -256,6 +264,7 @@ async function loadEvidence(
 ): Promise<{
   profile: ApplicantProfileContext;
   evidence: VaultEvidence;
+  fingerprints: ReadonlyMap<string, string>;
   unreadable: UnreadableEvidence;
 }>;
 async function loadEvidence(
@@ -268,6 +277,7 @@ async function loadEvidence(
 ): Promise<{
   profile: ApplicantProfileContext | null;
   evidence: VaultEvidence;
+  fingerprints: ReadonlyMap<string, string>;
   unreadable: UnreadableEvidence;
 }>;
 async function loadEvidence(
@@ -280,6 +290,7 @@ async function loadEvidence(
 ): Promise<{
   profile: ApplicantProfileContext | null;
   evidence: VaultEvidence;
+  fingerprints: ReadonlyMap<string, string>;
   unreadable: UnreadableEvidence;
 }> {
   const profile = await loadApplicantProfile(supabase, userId, allowMissingProfile);
@@ -291,6 +302,7 @@ async function loadEvidence(
   if (docsError) throw new Error("Could not read your Vault inventory.");
   const evidence: VaultEvidence = [];
   const unreadable: UnreadableEvidence = [];
+  const fingerprints = new Map<string, string>();
   for (const doc of docs ?? []) {
     // Grant-side reference material is not applicant evidence. Excluding it
     // keeps a full NOFO out of every drafting prompt.
@@ -301,7 +313,9 @@ async function loadEvidence(
     if (!doc.storage_path.startsWith(`${userId}/`))
       throw new Error("Vault document ownership could not be verified.");
     try {
-      const text = await readVaultDocumentText(supabase, userId, doc);
+      const text = await readVaultDocumentText(supabase, userId, doc, (fingerprint) => {
+        fingerprints.set(doc.id, fingerprint);
+      });
       evidence.push({
         documentId: doc.id,
         name: doc.file_name,
@@ -328,7 +342,7 @@ async function loadEvidence(
     throw new Error(
       "Your Vault exceeds the drafting context capacity. Reduce document size before drafting; no evidence was silently omitted.",
     );
-  return { unreadable, profile, evidence };
+  return { unreadable, profile, evidence, fingerprints };
 }
 
 const copilotActionOptions = [
@@ -2940,7 +2954,7 @@ type DraftContext = { supabase: SupabaseClient; userId: string };
  * closed tab.
  */
 async function openDraftJob(context: DraftContext, data: z.infer<typeof documentRequestSchema>) {
-  const { profile, evidence } = await loadEvidence(context.supabase, context.userId);
+  const { profile, evidence, fingerprints } = await loadEvidence(context.supabase, context.userId);
   const {
     type,
     applicationId,
@@ -3054,7 +3068,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
         }),
         applicationId,
         plan,
-        request,
+        { ...request, prompt: evidenceResumePrompt(request.prompt, fingerprints) },
       ),
       documentType: type,
       plan,
@@ -3066,6 +3080,8 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     program: grantContext as Record<string, unknown>,
   });
   validatePlan(plan, job.sections);
+  const frozen = job.resumed ? await readJobManifest(ledgerDb, job.jobId) : request;
+  if (!frozen) throw new Error("The saved draft evidence could not be read.");
   return {
     jobId: job.jobId,
     plan,
@@ -3077,7 +3093,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     voiceProfile: profile.voice_profile,
     // Exactly what the writer was allowed to know. Used to keep an invented
     // number out of the saved file.
-    groundingFacts: [request.prompt],
+    groundingFacts: [frozen.prompt],
   };
 }
 
