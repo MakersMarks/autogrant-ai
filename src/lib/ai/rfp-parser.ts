@@ -157,6 +157,21 @@ export const grantRequirementBOMSchema = z.object({
 
 export type GrantRequirementBOM = z.infer<typeof grantRequirementBOMSchema>;
 
+/**
+ * One checklist belongs to one grant. Refuse it anywhere it arrives for
+ * another grant, before it can be saved, loaded or sent to the writer.
+ */
+export function assertRequirementsForGrant(
+  requirements: Pick<GrantRequirementBOM, "grantId">,
+  grantId: string | null | undefined,
+): void {
+  if (!grantId || requirements.grantId !== grantId) {
+    throw new Error(
+      "The requirements checklist belongs to a different grant. Nothing was saved or drafted.",
+    );
+  }
+}
+
 type RequirementDocumentType = GrantRequirementBOM["aiDraftableDocuments"][number]["documentType"];
 type EvidenceCategory = GrantRequirementBOM["userRequiredEvidence"][number]["category"];
 type SubmissionMedium = GrantRequirementBOM["formatting"]["submissionMedium"];
@@ -743,6 +758,74 @@ function uniqueBy<T>(items: readonly T[], key: (item: T) => string): T[] {
   return unique;
 }
 
+type ExtractedPrompt = NonNullable<GrantRequirementBOM["extractedPrompts"]>[number];
+
+function promptWords(value: string) {
+  return normalizeMergeKey(value)
+    .replace(/[^a-z0-9]+/gu, " ")
+    .trim();
+}
+
+/** One prompt repeats another when its wording starts with all of the other wording. */
+function promptPrefixPair(first: string, second: string) {
+  const a = promptWords(first);
+  const b = promptWords(second);
+  const shorter = a.length <= b.length ? a : b;
+  const longer = a.length <= b.length ? b : a;
+  if (shorter.length < 30 || !longer.startsWith(shorter)) return false;
+  return longer.length === shorter.length || longer[shorter.length] === " ";
+}
+
+function limitConflict(first: ExtractedPrompt, second: ExtractedPrompt) {
+  return (["maxWords", "maxCharacters", "maxPages"] as const).some(
+    (key) => first[key] !== undefined && second[key] !== undefined && first[key] !== second[key],
+  );
+}
+
+/**
+ * The same question can come from a portal page and a narrative template, one
+ * short and one with its bullet list. Keep one box, keep the fuller wording,
+ * and keep the limit stated by either copy. Conflicting limits stay separate.
+ */
+function mergePromptDuplicates(prompts: readonly ExtractedPrompt[]): ExtractedPrompt[] {
+  const kept: ExtractedPrompt[] = [];
+  for (const prompt of prompts) {
+    const index = kept.findIndex((existing) =>
+      promptPrefixPair(existing.question, prompt.question),
+    );
+    if (index < 0) {
+      kept.push(prompt);
+      continue;
+    }
+    const existing = kept[index]!;
+    if (limitConflict(existing, prompt)) {
+      kept.push(prompt);
+      continue;
+    }
+    const longer =
+      promptWords(prompt.question).length > promptWords(existing.question).length
+        ? prompt
+        : existing;
+    const shorter = longer === existing ? prompt : existing;
+    kept[index] = {
+      ...longer,
+      ...((longer.maxWords ?? shorter.maxWords) !== undefined
+        ? { maxWords: longer.maxWords ?? shorter.maxWords }
+        : {}),
+      ...((longer.maxCharacters ?? shorter.maxCharacters) !== undefined
+        ? { maxCharacters: longer.maxCharacters ?? shorter.maxCharacters }
+        : {}),
+      ...((longer.maxPages ?? shorter.maxPages) !== undefined
+        ? { maxPages: longer.maxPages ?? shorter.maxPages }
+        : {}),
+      ...((longer.sourceUrl ?? shorter.sourceUrl)
+        ? { sourceUrl: longer.sourceUrl ?? shorter.sourceUrl }
+        : {}),
+    };
+  }
+  return kept;
+}
+
 /**
  * Combine per-chunk extractions into one checklist.
  *
@@ -761,10 +844,13 @@ export function mergeRequirementBOMs(input: {
   notes?: readonly string[];
   guidelinesUrl?: string;
 }): GrantRequirementBOM {
-  const parts = input.parts;
-  const extractedPrompts = uniqueBy(
-    parts.flatMap((part) => part.extractedPrompts ?? []),
-    (item) => normalizeMergeKey(item.question),
+  // Never merge a section extracted for another grant into this checklist.
+  const parts = input.parts.filter((part) => part.grantId === input.grantId);
+  const extractedPrompts = mergePromptDuplicates(
+    uniqueBy(
+      parts.flatMap((part) => part.extractedPrompts ?? []),
+      (item) => normalizeMergeKey(item.question),
+    ),
   );
   const rubricCriteria = uniqueBy(
     parts.flatMap((part) => part.rubricCriteria ?? []),
@@ -969,6 +1055,6 @@ export function carrySavedSummary(
   next: GrantRequirementBOM,
   saved: GrantRequirementBOM | null | undefined,
 ): GrantRequirementBOM {
-  if (next.summaryText || !saved?.summaryText) return next;
+  if (next.summaryText || !saved?.summaryText || saved.grantId !== next.grantId) return next;
   return { ...next, summaryText: saved.summaryText };
 }

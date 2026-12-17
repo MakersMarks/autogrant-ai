@@ -216,6 +216,7 @@ describe("Proposal studio document selection", () => {
     ["Corporate", "https://company.example.org/giving/current-rules"],
   ])("sends the official notice and application for a %s grant", async (tier, guidelinesUrl) => {
     const applicationUrl = "https://portal.example.org/application";
+    serverFns.analyzeGrantRequirements.mockResolvedValue({ ...noticeBom, grantId: "123456" });
     render(
       <ProposalStudio
         grant={{
@@ -507,7 +508,7 @@ describe("Proposal studio document selection", () => {
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 
     await screen.findByText("Application questions from the notice");
-    expect(screen.getByText("(500 characters)")).toBeInTheDocument();
+    expect(screen.getByText("Limit: 500 characters")).toBeInTheDocument();
     expect(serverFns.draftDocumentStep).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
     const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
@@ -534,6 +535,38 @@ describe("Proposal studio document selection", () => {
     ]);
   });
 
+  it("reads the notice on open and shows the funder's questions and rubric before drafting", async () => {
+    serverFns.analyzeGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      extractionStatus: "full",
+      aiDraftableDocuments: [],
+      extractedPrompts: [
+        {
+          question: "Describe the customers you serve and where they live.",
+          evidenceQuote: "Describe the customers you serve and where they live.",
+          maxWords: 250,
+        },
+      ],
+      rubricCriteria: [
+        {
+          criterion: "Community need",
+          weightPercent: 40,
+          evidenceQuote: "Community need (40 points)",
+        },
+      ],
+    });
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    expect(await screen.findByText("What this funder asks")).toBeInTheDocument();
+    expect(
+      screen.getByText("Describe the customers you serve and where they live."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Limit: 250 words")).toBeInTheDocument();
+    expect(screen.getByText("Community need")).toBeInTheDocument();
+    expect(screen.getByText("40%")).toBeInTheDocument();
+    expect(serverFns.analyzeGrantRequirements).toHaveBeenCalled();
+  });
+
   it("turns the notice into the required document set without asking the applicant to choose", async () => {
     seedLegalFact();
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
@@ -549,6 +582,127 @@ describe("Proposal studio document selection", () => {
     // The studio picked the set; the applicant only starts the drafting.
     expect(screen.getByText(/0 of 2 drafted/)).toBeInTheDocument();
     expect(screen.getByText(/Draft all required \(2 left\)/)).toBeInTheDocument();
+  });
+
+  it("uses the notice's exact questions as editor boxes, limits and Stark questions", async () => {
+    seedLegalFact();
+    const questionOne = "Describe your target market and how this $10,000 will increase capacity.";
+    const questionTwo = "What will you spend the award on?";
+    serverFns.analyzeGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      formatting: { submissionMedium: "portal_text_fields" },
+      aiDraftableDocuments: [],
+      extractedPrompts: [
+        { question: questionOne, evidenceQuote: questionOne, maxWords: 200 },
+        { question: questionTwo, evidenceQuote: questionTwo, maxCharacters: 60 },
+      ],
+    });
+    serverFns.draftDocumentStep.mockImplementation(
+      async ({ data }: { data: { requiredSections?: { title: string }[] } }) => {
+        const sections = (data.requiredSections ?? []).map((section) => ({
+          title: section.title,
+          body: section.title === questionOne ? questionOne : body(section.title),
+        }));
+        return {
+          done: true,
+          total: sections.length,
+          drafted: sections,
+          applicationId: "app-1",
+          fileName: "Portal Responses",
+        };
+      },
+    );
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: "Open Portal Short Answers" }));
+    expect(await screen.findByText(new RegExp(questionOne.slice(0, 30)))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+
+    await vi.waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalled());
+    const input = serverFns.draftDocumentStep.mock.calls.at(-1)?.[0] as {
+      data: { requiredSections?: Record<string, unknown>[] };
+    };
+    expect(input.data.requiredSections).toEqual([
+      { title: questionOne, maxWords: 200 },
+      { title: questionTwo, maxCharacters: 60 },
+    ]);
+    expect(await screen.findByText(/Over the funder's limit/)).toBeInTheDocument();
+    expect(screen.getByText(/\/ 60 chars/)).toBeInTheDocument();
+    expect(
+      (screen.getByRole("button", { name: "Copy Clean Text" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
+    expect(
+      await within(dialog).findByText(new RegExp(questionOne.slice(0, 30))),
+    ).toBeInTheDocument();
+    expect(within(dialog).getAllByText(/200 words/).length).toBeGreaterThan(0);
+    fireEvent.change(within(dialog).getByLabelText("Message Stark"), {
+      target: { value: "word ".repeat(201) },
+    });
+    expect(within(dialog).getByRole("button", { name: "Send" })).toBeDisabled();
+  });
+
+  it("uses mismatched notice questions as answer boxes with each question's own limit", async () => {
+    seedLegalFact();
+    const questionOne = "What will you buy with the award?";
+    const questionTwo = "Who will do the work?";
+    const questionThree = "How will you measure success?";
+    serverFns.analyzeGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      formatting: { submissionMedium: "portal_text_fields" },
+      aiDraftableDocuments: [
+        {
+          documentType: "project_narrative" as const,
+          requiredHeadings: ["Use of Funds", "Team Overview", "Evaluation"],
+          evidenceQuote: "Submit a project narrative with these headings.",
+        },
+      ],
+      extractedPrompts: [
+        { question: questionOne, evidenceQuote: questionOne, maxWords: 250 },
+        { question: questionTwo, evidenceQuote: questionTwo, maxCharacters: 1200 },
+        { question: questionThree, evidenceQuote: questionThree, maxPages: 2 },
+      ],
+    });
+    serverFns.draftDocumentStep.mockImplementation(
+      async ({ data }: { data: { requiredSections?: { title: string }[] } }) => {
+        const sections = (data.requiredSections ?? []).map((section) => ({
+          title: section.title,
+          body: body(section.title),
+        }));
+        return {
+          done: true,
+          total: sections.length,
+          drafted: sections,
+          applicationId: "app-1",
+          fileName: "Portal Responses",
+        };
+      },
+    );
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: "Open Portal Short Answers" }));
+    expect(await screen.findByText(new RegExp(questionOne))).toBeInTheDocument();
+    expect(screen.queryByText(/Use of Funds/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+
+    await vi.waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalled());
+    const input = serverFns.draftDocumentStep.mock.calls.at(-1)?.[0] as {
+      data: { requiredSections?: Record<string, unknown>[] };
+    };
+    expect(input.data.requiredSections).toEqual([
+      { title: questionOne, maxWords: 250 },
+      { title: questionTwo, maxCharacters: 1200 },
+      { title: questionThree, maxPages: 2 },
+    ]);
+    expect((await screen.findAllByText(/limit: 2 pages/)).length).toBeGreaterThan(0);
   });
 
   it("puts the funder rubric first and shows the 5 Cs review", async () => {
@@ -718,6 +872,326 @@ describe("Proposal studio document selection", () => {
     expect(screen.getByText("40%")).toBeInTheDocument();
     expect(screen.getByText(/From your saved read of this grant/)).toBeInTheDocument();
     expect(screen.queryByText(/No rubric has been read for this grant yet/)).toBeNull();
+  });
+
+  it("ignores a saved read that belongs to a different grant and reads this grant fresh", async () => {
+    serverFns.loadGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      grantId: "other-grant",
+      grantTitle: "Other Grant",
+      extractionStatus: "full",
+      rubricCriteria: [
+        {
+          criterion: "Other grant need",
+          weightPercent: 40,
+          evidenceQuote: "Other grant need (40 points)",
+        },
+      ],
+    });
+    serverFns.analyzeGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      extractionStatus: "full",
+      rubricCriteria: [
+        {
+          criterion: "Current grant need",
+          weightPercent: 40,
+          evidenceQuote: "Current grant need (40 points)",
+        },
+      ],
+    });
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    await waitFor(() =>
+      expect(serverFns.loadGrantRequirements).toHaveBeenCalledWith({
+        data: { grantId: "test-grant" },
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+
+    expect(await screen.findByText("Current grant need")).toBeInTheDocument();
+    expect(screen.queryByText("Other grant need")).toBeNull();
+  });
+
+  it("starts fresh requirements when the studio switches to another grant", async () => {
+    const otherGrant: Grant = {
+      ...grant,
+      id: "other-grant",
+      title: "Other Community Grant",
+      officialUrl: "https://example.org/other",
+    };
+    serverFns.loadGrantRequirements.mockImplementation(
+      async ({ data }: { data: { grantId: string } }) =>
+        data.grantId === "test-grant"
+          ? {
+              ...noticeBom,
+              extractionStatus: "full",
+              rubricCriteria: [
+                {
+                  criterion: "Community need",
+                  weightPercent: 40,
+                  evidenceQuote: "Community need (40 points)",
+                },
+              ],
+            }
+          : {
+              ...noticeBom,
+              grantId: "other-grant",
+              grantTitle: "Other Community Grant",
+              extractionStatus: "full",
+              rubricCriteria: [
+                {
+                  criterion: "Rural food need",
+                  weightPercent: 60,
+                  evidenceQuote: "Rural food need (60 points)",
+                },
+              ],
+            },
+    );
+    const view = render(
+      <ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    expect(await screen.findByText("Community need")).toBeInTheDocument();
+
+    view.rerender(
+      <ProposalStudio grant={otherGrant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />,
+    );
+    await waitFor(() =>
+      expect(serverFns.loadGrantRequirements).toHaveBeenCalledWith({
+        data: { grantId: "other-grant" },
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+
+    expect(await screen.findByText("Rural food need")).toBeInTheDocument();
+    expect(screen.queryByText("Community need")).toBeNull();
+  });
+
+  it("keeps two grants with different formats, criteria and saved answers apart", async () => {
+    const grantA: Grant = {
+      ...grant,
+      id: "grant-a",
+      title: "Community Kitchen Grant",
+      officialUrl: "https://example.org/kitchen",
+    };
+    const grantB: Grant = {
+      ...grant,
+      id: "grant-b",
+      title: "Rural Growth Grant",
+      tier: "[State]",
+      officialUrl: "https://example.org/rural",
+    };
+    const promptOne = "Describe the rural market you will serve.";
+    const promptTwo = "How will you spend the award in the first year?";
+    const bomA = {
+      ...noticeBom,
+      grantId: grantA.id,
+      grantTitle: grantA.title,
+      extractionStatus: "full" as const,
+      formatting: { submissionMedium: "pdf_upload" as const, pageLimit: 10 },
+      aiDraftableDocuments: [
+        {
+          documentType: "statement_of_need" as const,
+          requiredHeadings: ["Community & Market Need"],
+          evidenceQuote: "Submit a Statement of Need with a Community & Market Need section.",
+        },
+      ],
+      rubricCriteria: [
+        {
+          criterion: "Community need",
+          weightPercent: 40,
+          evidenceQuote: "Community need (40 points)",
+        },
+        { criterion: "Feasibility", weightPercent: 60, evidenceQuote: "Feasibility (60 points)" },
+      ],
+    };
+    const bomB = {
+      ...noticeBom,
+      grantId: grantB.id,
+      grantTitle: grantB.title,
+      extractionStatus: "full" as const,
+      formatting: { submissionMedium: "portal_text_fields" as const },
+      aiDraftableDocuments: [],
+      extractedPrompts: [
+        { question: promptOne, evidenceQuote: promptOne, maxWords: 250 },
+        { question: promptTwo, evidenceQuote: promptTwo, maxWords: 300 },
+      ],
+      rubricCriteria: [
+        {
+          criterion: "Rural market need",
+          weightPercent: 60,
+          evidenceQuote: "Rural market need (60 points)",
+        },
+        { criterion: "Use of funds", weightPercent: 40, evidenceQuote: "Use of funds (40 points)" },
+      ],
+    };
+    serverFns.loadGrantRequirements.mockImplementation(
+      async ({ data }: { data: { grantId: string } }) => {
+        if (data.grantId === grantA.id) return bomA;
+        if (data.grantId === grantB.id) return bomB;
+        return null;
+      },
+    );
+    serverFns.draftDocumentStep.mockImplementation(
+      async ({ data }: { data: { grantId?: string; requiredSections?: { title: string }[] } }) => {
+        if (data.grantId === grantA.id) {
+          return {
+            done: true,
+            total: 1,
+            drafted: [
+              {
+                title: "Community & Market Need",
+                body: "Grant A draft answers the community need with local data.",
+              },
+            ],
+            applicationId: "app-a",
+            fileName: "Statement of Need",
+            figureReplacements: [],
+            inflatedRemovals: [],
+            inflatedFlags: [],
+            claimChecks: [],
+          };
+        }
+        const sections = (data.requiredSections ?? []).map((section) => ({
+          title: section.title,
+          body: `Grant B draft answer for ${section.title}`,
+        }));
+        return {
+          done: true,
+          total: sections.length,
+          drafted: sections,
+          applicationId: "app-b",
+          fileName: "Portal Responses",
+          figureReplacements: [],
+          inflatedRemovals: [],
+          inflatedFlags: [],
+          claimChecks: [],
+        };
+      },
+    );
+    window.localStorage.setItem(
+      "autogrant:draft-proof-notes",
+      JSON.stringify({
+        [grantA.id]: [
+          "Legal status and EIN: Iowa LLC, registered May 2026",
+          "Grant A answer: 120 families need this kitchen.",
+        ],
+        [grantB.id]: [
+          "Legal status and EIN: Iowa LLC, registered May 2026",
+          "Grant B answer: 80 farms need this cold storage.",
+        ],
+      }),
+    );
+
+    const view = render(
+      <ProposalStudio grant={grantA} voiceCalibrated onClose={() => {}} onSaved={() => {}} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    expect(await screen.findByText("Community need")).toBeInTheDocument();
+    expect(screen.getByText("Feasibility")).toBeInTheDocument();
+    expect(screen.queryByText("Rural market need")).toBeNull();
+    expect(screen.queryByText("Use of funds")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Proposal documents" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Statement of Need" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+    await waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalledTimes(1));
+    const draftA = serverFns.draftDocumentStep.mock.calls[0]?.[0] as {
+      data: {
+        grantId: string;
+        applicationId?: string;
+        requirements?: { grantId: string };
+        selfReportedFacts?: string[];
+      };
+    };
+    expect(draftA.data.grantId).toBe(grantA.id);
+    expect(draftA.data.applicationId).toBeUndefined();
+    expect(draftA.data.requirements?.grantId).toBe(grantA.id);
+    expect(draftA.data.selfReportedFacts).toContain(
+      "Grant A answer: 120 families need this kitchen.",
+    );
+    expect(draftA.data.selfReportedFacts).not.toContain(
+      "Grant B answer: 80 farms need this cold storage.",
+    );
+    const saveA = (await screen.findAllByRole("button")).find((button) =>
+      /^Save( Edits)?$/u.test(button.textContent ?? ""),
+    );
+    fireEvent.click(saveA!);
+    await waitFor(() => expect(serverFns.saveProposalDraft).toHaveBeenCalledTimes(1));
+    const savedA = serverFns.saveProposalDraft.mock.calls[0]?.[0] as {
+      data: { applicationId?: string; grantId: string; narrative: string };
+    };
+    expect(savedA.data.grantId).toBe(grantA.id);
+    expect(savedA.data.applicationId).toBe("app-a");
+    expect(savedA.data.narrative).toContain("Community & Market Need");
+    expect(savedA.data.narrative).not.toContain("Grant B draft answer");
+
+    view.rerender(
+      <ProposalStudio grant={grantB} voiceCalibrated onClose={() => {}} onSaved={() => {}} />,
+    );
+    await waitFor(() =>
+      expect(serverFns.loadGrantRequirements).toHaveBeenCalledWith({
+        data: { grantId: grantB.id },
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    expect(await screen.findByText("Rural market need")).toBeInTheDocument();
+    expect(screen.getByText("Use of funds")).toBeInTheDocument();
+    expect(screen.queryByText("Community need")).toBeNull();
+    expect(screen.queryByText("Feasibility")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Proposal documents" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Portal Short Answers" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+    await waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalledTimes(2));
+    const draftB = serverFns.draftDocumentStep.mock.calls[1]?.[0] as {
+      data: {
+        grantId: string;
+        applicationId?: string;
+        requirements?: { grantId: string };
+        selfReportedFacts?: string[];
+      };
+    };
+    expect(draftB.data.grantId).toBe(grantB.id);
+    expect(draftB.data.applicationId).toBeUndefined();
+    expect(draftB.data.requirements?.grantId).toBe(grantB.id);
+    expect(draftB.data.selfReportedFacts).toContain(
+      "Grant B answer: 80 farms need this cold storage.",
+    );
+    expect(draftB.data.selfReportedFacts).not.toContain(
+      "Grant A answer: 120 families need this kitchen.",
+    );
+    const saveB = (await screen.findAllByRole("button")).find((button) =>
+      /^Save( Edits)?$/u.test(button.textContent ?? ""),
+    );
+    fireEvent.click(saveB!);
+    await waitFor(() => expect(serverFns.saveProposalDraft).toHaveBeenCalledTimes(2));
+    const savedB = serverFns.saveProposalDraft.mock.calls[1]?.[0] as {
+      data: { applicationId?: string; grantId: string; narrative: string };
+    };
+    expect(savedB.data.grantId).toBe(grantB.id);
+    expect(savedB.data.applicationId).toBe("app-b");
+    expect(savedB.data.narrative).toContain(promptOne);
+    expect(savedB.data.narrative).not.toContain("Grant A draft");
+  });
+
+  it("rejects a read result that belongs to another grant", async () => {
+    serverFns.analyzeGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      grantId: "other-grant",
+      grantTitle: "Other Grant",
+    });
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+
+    await waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+        "The read came back for a different grant. Nothing was saved to this grant.",
+      ),
+    );
+    expect(screen.queryByText("Community & Market Need")).toBeNull();
   });
 
   it("drafts every required document and reports the standards result", async () => {

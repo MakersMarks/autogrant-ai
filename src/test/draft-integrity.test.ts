@@ -39,7 +39,7 @@ it.each([500, 2000])("requires and enforces a %i-character answer body", (maxCha
   expect(requestWithCap.prompt).toContain(`at most ${maxCharacters} characters, including spaces`);
   const exact = "a".repeat(maxCharacters - 2) + "🌱";
   expect(parseSectionBody(`## ${section!.title}\n\n${exact}`, section!)).toBe(exact);
-  expect(() => parseSectionBody(exact + "a", section!)).toThrow(
+  expect(() => parseSectionBody(exact + "a", section!, { rejectOverCharacterLimit: true })).toThrow(
     `The funder allows ${maxCharacters}.`,
   );
 });

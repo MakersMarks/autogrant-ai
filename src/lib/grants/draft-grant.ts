@@ -69,7 +69,7 @@ export function grantFromPool(pool: UnifiedGrant, sectorCode: string): Grant {
     ...(pool.requiredDocuments?.length ? { requiredDocuments: pool.requiredDocuments } : {}),
     officialUrl: pool.officialApplicationUrl || pool.directApplyUrl,
     ...(pool.portalUrl ? { portalUrl: pool.portalUrl } : {}),
-    ...(pool.sourceSolicitationUrl ? { guidelinesUrl: pool.sourceSolicitationUrl } : {}),
+    guidelinesUrl: pool.sourceSolicitationUrl || pool.sourceUrl || pool.directApplyUrl,
     ...(pool.publicWinnerHistoryUrl ? { publicWinnerHistoryUrl: pool.publicWinnerHistoryUrl } : {}),
     screen: screenProgramForPool(pool),
   };

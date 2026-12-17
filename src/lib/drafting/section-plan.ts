@@ -1,4 +1,5 @@
 import {
+  clampCharacters,
   clampWords,
   documentSpecs,
   toCleanText,
@@ -33,8 +34,8 @@ export function planSections(type: DocumentType, requested?: SectionLimit[]): Pl
     idx,
     title: section.title,
     ...(section.maxWords === undefined ? {} : { maxWords: section.maxWords }),
-    ...(section.maxPages === undefined ? {} : { maxPages: section.maxPages }),
     ...(section.maxCharacters === undefined ? {} : { maxCharacters: section.maxCharacters }),
+    ...(section.maxPages === undefined ? {} : { maxPages: section.maxPages }),
   }));
 }
 
@@ -114,7 +115,11 @@ function normalizeHeading(value: string): string {
  * storing another section's prose under this heading would silently corrupt the
  * document, and the section is cheap to regenerate.
  */
-export function parseSectionBody(text: string, section: PlannedSection): string {
+export function parseSectionBody(
+  text: string,
+  section: PlannedSection,
+  options: { rejectOverCharacterLimit?: boolean } = {},
+): string {
   const trimmed = text.trim();
   const parts = trimmed.split(/^##\s+(.+)$/gm);
   const heading = parts.length >= 3 ? normalizeHeading(parts[1] ?? "") : "";
@@ -133,8 +138,10 @@ export function parseSectionBody(text: string, section: PlannedSection): string 
   const body = parts.length >= 3 ? (parts[2] ?? "").trim() : trimmed;
   if (!body) throw new Error("The AI returned an empty section. Nothing was saved.");
   const clean = toCleanText(body);
-  assertSectionCharacterLimit(section, clean);
-  return section.maxWords ? clampWords(clean, section.maxWords) : clean;
+  if (options.rejectOverCharacterLimit) assertSectionCharacterLimit(section, clean);
+  let limited = section.maxWords ? clampWords(clean, section.maxWords) : clean;
+  if (section.maxCharacters) limited = clampCharacters(limited, section.maxCharacters);
+  return limited;
 }
 
 /** Match the HTML maxlength count, including spaces and UTF-16 surrogate pairs. */

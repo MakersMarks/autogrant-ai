@@ -8,6 +8,70 @@ import {
 } from "@/lib/drafting/stark-interview";
 
 describe("Stark's pre-draft interview", () => {
+  it("asks the funder's exact extracted questions in order instead of the generic bank", () => {
+    const plan = starkInterviewPlan({
+      track: "new",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
+      criteria: [{ criterion: "Community impact", weightPercent: 30 }],
+      prompts: [
+        { question: "Primary Client Contact (Full Name)" },
+        {
+          question: "Describe your target market and how this $10,000 will increase capacity.",
+          maxWords: 200,
+          maxCharacters: 1200,
+        },
+        { question: "I certify that I have read the information packet" },
+        { question: "What will you spend the award on?", maxWords: 150 },
+      ],
+    });
+
+    expect(plan.questions.map((question) => question.label)).toEqual([
+      "Funder question 2",
+      "Funder question 4",
+    ]);
+    expect(plan.questions.map((question) => question.question)).toEqual([
+      "Describe your target market and how this $10,000 will increase capacity.",
+      "What will you spend the award on?",
+    ]);
+    expect(plan.questions[0]?.maxWords).toBe(200);
+    expect(plan.questions[0]?.maxCharacters).toBe(1200);
+    expect(plan.questions[1]?.maxWords).toBe(150);
+    expect(plan.unaskable).toEqual([]);
+  });
+
+  it("asks the legal gate before funder questions when it is not confirmed", () => {
+    const plan = starkInterviewPlan({
+      track: "new",
+      factsText: "",
+      prompts: [
+        {
+          question: "Describe your target market and how this $10,000 will increase capacity.",
+        },
+      ],
+    });
+    expect(plan.questions.map((question) => question.label)).toEqual([
+      "Legal status and EIN",
+      "Funder question 1",
+    ]);
+  });
+
+  it("drops a funder question once its fact is saved", () => {
+    const questions = starkQuestionsFor({
+      track: "new",
+      factsText: [
+        "Legal status and EIN: Iowa LLC, registered May 2026",
+        "Funder question 2: We serve 40 shops in Ames and will buy one oven.",
+      ].join("\n"),
+      prompts: [
+        {
+          question: "Describe your target market and how this $10,000 will increase capacity.",
+        },
+        { question: "What will you spend the award on?" },
+      ],
+    });
+    expect(questions.map((question) => question.label)).toEqual(["Funder question 1"]);
+  });
+
   it("asks the top three unanswered questions when no weighted rubric is published", () => {
     const questions = starkQuestionsFor({ track: "new", factsText: "" });
     expect(questions).toHaveLength(3);
@@ -17,7 +81,7 @@ describe("Stark's pre-draft interview", () => {
   it("keeps asking until every high-weight criterion has a question", () => {
     const plan = starkInterviewPlan({
       track: "new",
-      factsText: "",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
       criteria: [
         { criterion: "Personnel and management capacity", weightPercent: 40 },
         { criterion: "Community need and data", weightPercent: 30 },
@@ -46,7 +110,10 @@ describe("Stark's pre-draft interview", () => {
   it("drops a question and covers its criterion once the fact is saved", () => {
     const plan = starkInterviewPlan({
       track: "new",
-      factsText: "Local need evidence: 18% of children in Linn County live in poverty (ACS 2023)",
+      factsText: [
+        "Legal status and EIN: Iowa LLC, registered May 2026",
+        "Local need evidence: 18% of children in Linn County live in poverty (ACS 2023)",
+      ].join("\n"),
       criteria: [
         { criterion: "Community need and data", weightPercent: 30 },
         { criterion: "Personnel and management capacity", weightPercent: 20 },
@@ -84,7 +151,7 @@ describe("Stark's pre-draft interview", () => {
   it("moves a question up when the funder weights its criterion", () => {
     const questions = starkQuestionsFor({
       track: "new",
-      factsText: "",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
       criteria: [{ criterion: "Personnel and management capacity", weightPercent: 40 }],
     });
     expect(questions[0]?.label).toBe("People served and delivery");
@@ -107,6 +174,19 @@ describe("Stark's pre-draft interview", () => {
     expect(starkEligibilityGate({ track: "pre_launch", factsText: "" }).question?.label).toBe(
       "Legal route and fiscal sponsor",
     );
+  });
+
+  it("keeps the same 40-prompt ceiling as the studio and the writer", () => {
+    const prompts = Array.from({ length: 45 }, (_, index) => ({
+      question: `Describe the outcome for question number ${index + 1}.`,
+    }));
+    const plan = starkInterviewPlan({
+      track: "established",
+      factsText: "",
+      prompts,
+    });
+    expect(plan.questions).toHaveLength(40);
+    expect(plan.questions.at(-1)?.label).toBe("Funder question 40");
   });
 
   it("pushes back on a vague number but accepts a real count or a clear none", () => {

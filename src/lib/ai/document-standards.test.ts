@@ -59,8 +59,9 @@ const completeSections = (type: DocumentType, wordsPerSection = 60): Section[] =
     body: prose(wordsPerSection),
   }));
 
-const blockingIssues = (issues: { severity: "blocking" | "warning"; message: string }[]) =>
-  issues.filter((issue) => issue.severity === "blocking");
+const blockingIssues = (
+  issues: { code?: string; severity: "blocking" | "warning"; message: string }[],
+) => issues.filter((issue) => issue.severity === "blocking");
 
 describe("requiredDocumentsFromNotice", () => {
   it("falls back to the program's usual document when no notice has been read", () => {
@@ -114,6 +115,60 @@ describe("requiredDocumentsFromNotice", () => {
     });
   });
 
+  it("builds the document from a single extracted question when the notice has no headings", () => {
+    const required = requiredDocumentsFromNotice(
+      bom([noticeDocument("portal_answers", [])], {
+        formatting: { submissionMedium: "portal_text_fields" },
+        extractedPrompts: [
+          {
+            question: "Describe your target market and how this $10,000 will increase capacity.",
+            evidenceQuote:
+              "Describe your target market and how this $10,000 will increase capacity.",
+            maxWords: 200,
+            maxCharacters: 1200,
+          },
+          {
+            question: "Primary Client Contact (Full Name)",
+            evidenceQuote: "Primary Client Contact (Full Name)",
+          },
+        ],
+      }),
+      "executive_summary",
+    );
+
+    expect(required).toHaveLength(1);
+    expect(required[0]?.type).toBe("portal_answers");
+    expect(required[0]?.assumed).toBe(false);
+    expect(required[0]?.headings).toEqual([
+      "Describe your target market and how this $10,000 will increase capacity.",
+    ]);
+    expect(required[0]?.wordLimits).toEqual({
+      "Describe your target market and how this $10,000 will increase capacity.": 200,
+    });
+    expect(required[0]?.characterLimits).toEqual({
+      "Describe your target market and how this $10,000 will increase capacity.": 1200,
+    });
+  });
+
+  it("prefers the notice's questions over default headings when the notice lists empty headings", () => {
+    const required = requiredDocumentsFromNotice(
+      bom([noticeDocument("project_narrative", [])], {
+        extractedPrompts: [
+          {
+            question: "What problem does your business solve for local customers?",
+            evidenceQuote: "What problem does your business solve for local customers?",
+          },
+        ],
+      }),
+      "executive_summary",
+    );
+
+    expect(required).toHaveLength(1);
+    expect(required[0]?.headings).toEqual([
+      "What problem does your business solve for local customers?",
+    ]);
+  });
+
   it("quotes the notice's question and limit on the one heading it answers", () => {
     const required = requiredDocumentsFromNotice(
       bom([noticeDocument("statement_of_need", ["Community Need", "Project Plan"])], {
@@ -139,6 +194,54 @@ describe("requiredDocumentsFromNotice", () => {
     });
     expect(required[0]?.characterLimits).toEqual({ "Community Need": 1200 });
     expect(required[0]?.wordLimits).toEqual({ "Project Plan": 400 });
+  });
+
+  it("uses separate questions as answer boxes when their wording does not match the headings", () => {
+    const questions = [
+      "What will you buy with the award?",
+      "Who will do the work?",
+      "How will you measure success?",
+    ];
+    const required = requiredDocumentsFromNotice(
+      bom(
+        [
+          noticeDocument("project_narrative", ["Use of Funds", "Team Overview", "Evaluation"]),
+          noticeDocument("letter_of_support_template", ["Partner Letter", "Signature"]),
+        ],
+        {
+          formatting: { submissionMedium: "portal_text_fields" },
+          extractedPrompts: [
+            {
+              question: questions[0]!,
+              evidenceQuote: questions[0]!,
+              maxWords: 250,
+            },
+            {
+              question: questions[1]!,
+              evidenceQuote: questions[1]!,
+              maxCharacters: 1200,
+            },
+            {
+              question: questions[2]!,
+              evidenceQuote: questions[2]!,
+              maxPages: 2,
+            },
+          ],
+        },
+      ),
+      "executive_summary",
+    );
+
+    expect(required.map((document) => document.type)).toEqual([
+      "portal_answers",
+      "letter_of_support_template",
+    ]);
+    const answers = required[0]!;
+    expect(answers.headings).toEqual(questions);
+    expect(answers.prompts).toEqual({});
+    expect(answers.wordLimits).toEqual({ [questions[0]!]: 250 });
+    expect(answers.characterLimits).toEqual({ [questions[1]!]: 1200 });
+    expect(answers.pageLimits).toEqual({ [questions[2]!]: 2 });
   });
 
   it("ignores form fields and attestations when deciding what to draft", () => {
@@ -237,6 +340,23 @@ describe("checkDocument", () => {
     expect(blockingIssues(result.issues)).toEqual([]);
     expect(result.words).toBeGreaterThan(0);
     expect(result.label).toBe(documentSpecs.statement_of_need.label);
+  });
+
+  it("blocks a section over the funder's character limit", () => {
+    const result = checkDocument({
+      type: "portal_answers",
+      sections: [{ title: "Community need", body: "One two three four five" }],
+      required: requiredFor("portal_answers", {
+        headings: ["Community need"],
+        characterLimits: { "Community need": 20 },
+      }),
+      bom: null,
+    });
+
+    const issues = blockingIssues(result.issues);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.code).toBe("section-character-limit");
+    expect(issues[0]?.message).toContain("23 characters; the limit is 20");
   });
 
   it("blocks a document that is missing a required section", () => {

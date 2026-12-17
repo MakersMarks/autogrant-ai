@@ -21,9 +21,46 @@ import {
   calibrateFounderVoiceSample,
   isRestrictedDocumentRequest,
   intakeSchema,
+  narrativeFunderPrompts,
 } from "@/lib/ai/proposal-policy";
 import { extractDocumentText } from "@/lib/ai/documents.server";
 import { zipSync, strToU8 } from "fflate";
+
+describe("Narrative funder prompts", () => {
+  it("keeps numbered question paragraphs and drops profile-only questions", () => {
+    const prompts = narrativeFunderPrompts([
+      {
+        question: "What is your preferred language for WBDC emails, programs, and classes?",
+        maxWords: 400,
+      },
+      { question: "Which digital accounting system does your business use?", maxWords: 400 },
+      {
+        question:
+          "What are the items you will purchase with the grant. Below in Section D, you will upload evidence.",
+        maxWords: 400,
+      },
+      {
+        question: "In the first sentence, please describe your business and the problem you solve.",
+        maxWords: 400,
+      },
+      {
+        question: "Demonstrate how the state-funded work advances commercialization.",
+        maxPages: 2,
+      },
+      {
+        question: "Has your firm submitted other SBIR/STTR Application(s) in the past two years?",
+      },
+      { question: "US Citizen? Permanent resident alien?" },
+    ]);
+    expect(prompts.map((prompt) => prompt.question)).toEqual([
+      "What are the items you will purchase with the grant. Below in Section D, you will upload evidence.",
+      "In the first sentence, please describe your business and the problem you solve.",
+      "Demonstrate how the state-funded work advances commercialization.",
+    ]);
+    expect(prompts.map((prompt) => prompt.maxWords)).toEqual([400, 400, undefined]);
+    expect(prompts.at(-1)?.maxPages).toBe(2);
+  });
+});
 
 describe("Institutional synthesis rules", () => {
   it("accepts existing intake profiles with more than 20 demographic tags", () => {
@@ -121,6 +158,24 @@ describe("Institutional synthesis rules", () => {
       "Explain how you will measure results.",
     ]);
     expect(plan.sections[1]?.maxWords).toBe(250);
+  });
+  it("uses one extracted question as the heading and keeps its character cap", () => {
+    const plan = planProposalSections({
+      extractedPrompts: [
+        {
+          question: "Describe your target market and how this $10,000 will increase capacity.",
+          maxCharacters: 1200,
+        },
+        { question: "Primary Client Contact (Full Name)" },
+      ],
+    });
+    expect(plan.source).toBe("notice-prompts");
+    expect(plan.sections).toHaveLength(1);
+    expect(plan.sections[0]?.title).toBe(
+      "Describe your target market and how this $10,000 will increase capacity.",
+    );
+    expect(plan.sections[0]?.maxCharacters).toBe(1200);
+    expect(plan.totalWords).toBe(200);
   });
   it("falls back to the six professional sections when the notice names none", () => {
     expect(planProposalSections().source).toBe("default");
@@ -529,6 +584,37 @@ describe("Day 2 document engine", () => {
     ]);
     expect(request.prompt).toContain('"maxPages":4');
     expect(request.system).toContain("page limits");
+  });
+  it("passes character limits into the prompt, parser and validator", () => {
+    const requiredSections = [
+      { title: "Use of Funds", maxWords: 200, maxCharacters: 40 },
+      { title: "Market", maxCharacters: 12 },
+    ];
+    const request = buildDocumentPrompt("portal_answers", {}, [], {}, "VOICE", requiredSections);
+    expect(request.prompt).toContain('"maxCharacters":40');
+    expect(request.prompt).toContain('"maxCharacters":12');
+    expect(request.system).toContain("40 characters");
+    expect(request.system).toContain("Funder question N:");
+    const parsed = parseDocument(
+      "portal_answers",
+      "## 1. Use of Funds\n" + "word ".repeat(30) + "\n## 2. Market\nThis sentence is far too long",
+      requiredSections,
+    );
+    expect(parsed[0]!.body.length).toBeLessThanOrEqual(40);
+    expect(parsed[1]!.body.length).toBeLessThanOrEqual(12);
+    expect(() =>
+      validateProposalOutput(
+        "## 1. Use of Funds\nshort enough\n## 2. Market\nThis sentence is far too long",
+        requiredSections,
+      ),
+    ).toThrow(/character limit/);
+  });
+  it("keeps a body under both a word and a character cap when parsed", () => {
+    const out = parseDocument("portal_answers", "## 1. Status\n" + "word ".repeat(20), [
+      { title: "Status", maxWords: 5, maxCharacters: 10 },
+    ]);
+    expect(out[0]!.body.length).toBeLessThanOrEqual(10);
+    expect(out[0]!.body.split(/\s+/u).length).toBeLessThanOrEqual(5);
   });
   it("grounds grant-specific drafting in the supplied summary, prerequisites, and parsed requirements", () => {
     const request = buildDocumentPrompt(

@@ -113,6 +113,7 @@ import { readProductPage } from "@/lib/grants/product-page";
 import { productResultsFromBrave } from "@/lib/grants/product-search";
 import { lookupEquipmentPrices, type PriceLookupDb } from "@/lib/prices/price-lookup.server";
 import {
+  assertRequirementsForGrant,
   carrySavedSummary,
   grantRequirementBOMSchema,
   mergeRequirementBOMs,
@@ -1594,7 +1595,7 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
         fullyRead: !fetched.truncated,
         truncatedCharacters: fetched.truncatedCharacters,
       });
-      await saveGrantRequirementsToVault(context.supabase, context.userId, bom);
+      await saveGrantRequirementsToVault(context.supabase, context.userId, data.grantId, bom);
       const characters = bom.coverage?.characters ?? fetched.characters;
       return {
         message:
@@ -2579,8 +2580,12 @@ async function saveGrantRequirementsToVault(
     import("@/integrations/supabase/types").Database
   >,
   userId: string,
+  expectedGrantId: string,
   requirements: GrantRequirementBOM,
 ) {
+  // The file slot is keyed by the requested grant. Refuse a checklist that was
+  // built for another grant before it can replace or create this grant's read.
+  assertRequirementsForGrant(requirements, expectedGrantId);
   const slotKey = await grantRequirementsSlotKey(requirements.grantId);
   const { data: existing, error: readError } = await supabase
     .from("vault_documents")
@@ -2685,7 +2690,7 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
   .inputValidator((input) =>
     z
       .object({
-        grantId: z.string().max(200),
+        grantId: z.string().trim().min(1).max(200),
         grantTitle: z.string().min(1).max(500),
         solicitationText: z.string().trim().min(100).max(2_000_000).optional(),
         summaryText: z.string().trim().max(8000).optional(),
@@ -2804,7 +2809,12 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
         note: extractionNotes[0] ?? "No readable public guidelines text was found.",
       });
       if (data.summaryText) requirements.summaryText = data.summaryText;
-      await saveGrantRequirementsToVault(context.supabase, context.userId, requirements);
+      await saveGrantRequirementsToVault(
+        context.supabase,
+        context.userId,
+        data.grantId,
+        requirements,
+      );
       return requirements;
     }
     await saveGrantNoticeTextToVault(context.supabase, context.userId, {
@@ -2826,7 +2836,12 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
       ...(preferredFormUrl ? { preferredFormUrl } : {}),
     });
     if (data.summaryText) requirements.summaryText = data.summaryText;
-    await saveGrantRequirementsToVault(context.supabase, context.userId, requirements);
+    await saveGrantRequirementsToVault(
+      context.supabase,
+      context.userId,
+      data.grantId,
+      requirements,
+    );
     return requirements;
   });
 
@@ -2852,12 +2867,16 @@ export const loadGrantRequirements = createServerFn({ method: "POST" })
       .from("vault")
       .download(saved.storage_path);
     if (downloadError || !file) return null;
+    let parsedBom: GrantRequirementBOM;
     try {
       const parsed = grantRequirementBOMSchema.safeParse(JSON.parse(await file.text()));
-      return parsed.success ? parsed.data : null;
+      if (!parsed.success) return null;
+      parsedBom = parsed.data;
     } catch {
       return null;
     }
+    assertRequirementsForGrant(parsedBom, data.grantId);
+    return parsedBom;
   });
 
 /**
@@ -2983,7 +3002,7 @@ const documentRequestSchema = grantSchema.extend({
    * status, work authorization, evidence on hand). They describe the applicant,
    * never the funder, and the prompt treats them as self-reported facts.
    */
-  selfReportedFacts: z.array(z.string().max(300)).max(40).optional(),
+  selfReportedFacts: z.array(z.string().max(2000)).max(40).optional(),
   /**
    * Sensitive facts from the intake (a criminal record, a lien, a tax balance).
    * The server releases one only when this notice's own text asks about that
@@ -3006,6 +3025,7 @@ type DraftContext = { supabase: SupabaseClient; userId: string };
  * closed tab.
  */
 async function openDraftJob(context: DraftContext, data: z.infer<typeof documentRequestSchema>) {
+  if (data.requirements) assertRequirementsForGrant(data.requirements, data.grantId);
   const {
     type,
     applicationId,
@@ -3158,6 +3178,7 @@ export const checkDraftReadiness = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => draftReadinessSchema.parse(input))
   .handler(async ({ data, context }) => {
+    if (data.requirements) assertRequirementsForGrant(data.requirements, data.grantId);
     const { profile, evidence, unreadable } = await loadEvidence(
       context.supabase,
       context.userId,
@@ -3250,6 +3271,19 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
   }
   let appId = applicationId;
   if (appId) {
+    const { data: existingApplication, error: appReadError } = await context.supabase
+      .from("applications")
+      .select("id, grant_id")
+      .eq("id", appId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (appReadError || !existingApplication)
+      throw new Error("Saved to Vault, but the tracker application could not be found.");
+    const expectedGrantId = grant.grantId || grant.title;
+    if (existingApplication.grant_id && existingApplication.grant_id !== expectedGrantId)
+      throw new Error(
+        "That saved application belongs to another grant. The tracker was not changed.",
+      );
     const { data: updatedApplication, error: upErr } = await context.supabase
       .from("applications")
       .update({ narrative, status: "draft" })
@@ -3396,7 +3430,7 @@ export const saveApplicationNarrative = createServerFn({ method: "POST" })
 
 const saveProposalDraftSchema = z.object({
   applicationId: z.string().uuid().optional(),
-  grantId: z.string().max(200),
+  grantId: z.string().trim().min(1).max(200),
   title: z.string().min(1).max(500),
   funder: z.string().max(500),
   amount: z.string().max(500),
@@ -3409,6 +3443,19 @@ export const saveProposalDraft = createServerFn({ method: "POST" })
   .inputValidator((input) => saveProposalDraftSchema.parse(input))
   .handler(async ({ data, context }) => {
     let applicationId = data.applicationId;
+    if (applicationId) {
+      const { data: existing, error: existingError } = await context.supabase
+        .from("applications")
+        .select("id, grant_id")
+        .eq("id", applicationId)
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      if (existingError || !existing) throw new Error("The edited proposal could not be saved.");
+      if (existing.grant_id && existing.grant_id !== data.grantId) {
+        // A saved application for another grant must never be rewritten.
+        applicationId = undefined;
+      }
+    }
     if (applicationId) {
       const { data: application, error } = await context.supabase
         .from("applications")

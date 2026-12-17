@@ -394,7 +394,7 @@ Deno.serve(async (request) => {
         };
         const prompt = buildSectionRequest(manifest, planned, alreadyWritten);
         const output = await generateSection(prompt.system, prompt.prompt);
-        const content = parseSectionBody(output.text, planned);
+        const content = parseSectionBody(output.text, planned, { rejectOverCharacterLimit: true });
         if (planned.maxCharacters !== undefined) {
           // Grounding can replace a short unsupported number with a longer
           // placeholder. Leave the section open if the final wording won't fit.

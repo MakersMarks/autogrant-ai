@@ -3882,7 +3882,7 @@ ZodNaN.create = (params) => {
     ...processCreateParams(params)
   });
 };
-var BRAND = /* @__PURE__ */ Symbol("zod_brand");
+var BRAND = Symbol("zod_brand");
 var ZodBranded = class extends ZodType {
   _parse(input) {
     const { ctx } = this._processInputParams(input);
@@ -4276,6 +4276,11 @@ function clampWords(text2, max) {
   const words = text2.trim().split(/\s+/u);
   return words.length <= max ? text2.trim() : words.slice(0, max).join(" ").replace(/[,;:]$/u, "") + "\u2026";
 }
+function clampCharacters(text2, max) {
+  const clean = text2.trim();
+  if (clean.length <= max) return clean;
+  return clean.slice(0, Math.max(0, Math.floor(max))).trimEnd();
+}
 function toCleanText(md) {
   return md.replace(/^#{1,6}\s+/gm, "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1").replace(/(^|\s)\*(\S.+?)\*/g, "$1$2").replace(/`([^`]+)`/g, "$1").replace(/^\s*[-*]\s+/gm, "\u2022 ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").trim();
 }
@@ -4323,7 +4328,7 @@ Do not write any other section, do not repeat the outline, and do not add a prea
 function normalizeHeading(value) {
   return value.toLowerCase().replace(/^\s*\d+[.)]\s*/u, "").replace(/[^a-z0-9]+/gu, " ").trim();
 }
-function parseSectionBody(text2, section) {
+function parseSectionBody(text2, section, options = {}) {
   const trimmed = text2.trim();
   const parts = trimmed.split(/^##\s+(.+)$/gm);
   const heading = parts.length >= 3 ? normalizeHeading(parts[1] ?? "") : "";
@@ -4338,8 +4343,10 @@ function parseSectionBody(text2, section) {
   const body = parts.length >= 3 ? (parts[2] ?? "").trim() : trimmed;
   if (!body) throw new Error("The AI returned an empty section. Nothing was saved.");
   const clean = toCleanText(body);
-  assertSectionCharacterLimit(section, clean);
-  return section.maxWords ? clampWords(clean, section.maxWords) : clean;
+  if (options.rejectOverCharacterLimit) assertSectionCharacterLimit(section, clean);
+  let limited = section.maxWords ? clampWords(clean, section.maxWords) : clean;
+  if (section.maxCharacters) limited = clampCharacters(limited, section.maxCharacters);
+  return limited;
 }
 function assertSectionCharacterLimit(section, body) {
   if (section.maxCharacters !== void 0 && body.length > section.maxCharacters)
@@ -4742,7 +4749,7 @@ Deno.serve(async (request) => {
         };
         const prompt = buildSectionRequest(manifest, planned, alreadyWritten);
         const output = await generateSection(prompt.system, prompt.prompt);
-        const content = parseSectionBody(output.text, planned);
+        const content = parseSectionBody(output.text, planned, { rejectOverCharacterLimit: true });
         if (planned.maxCharacters !== void 0) {
           const grounded = replaceUngroundedFigures(content, [manifest.prompt]);
           assertSectionCharacterLimit(planned, stripInflatedWording(grounded.text).text);

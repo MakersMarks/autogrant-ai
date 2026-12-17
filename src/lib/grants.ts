@@ -134,6 +134,8 @@ export interface UnifiedGrant {
   /** The funder publishes a hardship waiver, so applying costs nothing on request. */
   feeWaivedOnRequest?: boolean;
   summaryText: string;
+  /** The checked funder page the listing was read from. */
+  sourceUrl?: string;
   sourceSolicitationUrl?: string;
   publicWinnerHistoryUrl?: string;
 }

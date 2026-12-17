@@ -16,7 +16,7 @@ function readAll(): Record<string, string[]> {
       if (!Array.isArray(lines)) continue;
       const clean = lines
         .filter((line): line is string => typeof line === "string")
-        .map((line) => line.trim().slice(0, 300))
+        .map((line) => line.trim().slice(0, 2000))
         .filter(Boolean)
         .slice(0, 40);
       if (clean.length) result[grantId] = clean;
@@ -34,7 +34,7 @@ export function loadDraftFacts(grantId: string): string[] {
 export function saveDraftFacts(grantId: string, lines: readonly string[]) {
   if (typeof localStorage === "undefined") return;
   const clean = lines
-    .map((line) => line.trim().slice(0, 300))
+    .map((line) => line.trim().slice(0, 2000))
     .filter(Boolean)
     .slice(0, 40);
   const all = readAll();

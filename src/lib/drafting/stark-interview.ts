@@ -9,6 +9,7 @@
  * when the interview can stop.
  */
 
+import { narrativeFunderPrompts, type FunderPrompt } from "@/lib/ai/proposal-policy";
 import {
   readinessQuestionsFor,
   type ReadinessQuestion,
@@ -27,6 +28,9 @@ export type StarkQuestion = ReadinessQuestion & {
   proof: "number" | "detail" | "choice";
   /** Published criteria this answer speaks to, highest weight first. */
   matchedCriteria: readonly StarkCriterion[];
+  /** Funder limits for this exact question, when the notice states them. */
+  maxWords?: number;
+  maxCharacters?: number;
 };
 
 export type StarkInterviewPlan = {
@@ -172,34 +176,70 @@ function scoreQuestions(
   });
 }
 
-function publicQuestion(item: ScoredQuestion): StarkQuestion {
+function publicQuestionFor(
+  question: ReadinessQuestion,
+  matched: readonly StarkCriterion[] = [],
+): StarkQuestion {
   return {
-    ...item.question,
+    ...question,
     why:
-      WHY[item.question.id] ??
+      WHY[question.id] ??
       "Reviewers look for a clear, checkable answer. A general promise loses points.",
-    proof: PROOF[item.question.id] ?? "detail",
-    matchedCriteria: item.matched,
+    proof: PROOF[question.id] ?? "detail",
+    matchedCriteria: matched,
   };
 }
 
+function publicQuestion(item: ScoredQuestion): StarkQuestion {
+  return publicQuestionFor(item.question, item.matched);
+}
+
 /**
- * The interview plan. Without a weighted rubric it keeps the old behaviour:
- * the three highest-value unanswered questions. With a weighted rubric it
- * returns every unanswered question needed to cover each criterion at or above
- * 20%, strongest criterion first. A question leaves the queue when its fact is
- * saved; the component tracks Not sure. Ties keep the bank's own order, so a
- * person sees a stable list each time they open the studio.
+ * The interview plan. When the notice extracted written-response prompts,
+ * those exact funder questions replace the generic bank and stay in the
+ * funder's order. Otherwise, without a weighted rubric it keeps the old
+ * behaviour: the three highest-value unanswered questions. With a weighted
+ * rubric it returns every unanswered question needed to cover each criterion
+ * at or above 20%, strongest criterion first. A question leaves the queue when
+ * its fact is saved; the component tracks Not sure. Ties keep the bank's own
+ * order, so a person sees a stable list each time they open the studio.
  */
 export function starkInterviewPlan(input: {
   track: ReadinessTrack;
   factsText: string;
   criteria?: readonly StarkCriterion[] | undefined;
+  prompts?: readonly FunderPrompt[] | undefined;
 }): StarkInterviewPlan {
   const answered = factLabels(input.factsText);
   const criteria = (input.criteria ?? [])
     .map((item) => ({ ...item, criterion: item.criterion.trim() }))
     .filter((item) => item.criterion.length > 0);
+  const gate = starkEligibilityGate(input);
+  const withGate = (plan: StarkInterviewPlan): StarkInterviewPlan => {
+    const question = gate.question;
+    if (gate.open || !question) return plan;
+    if (plan.questions.some((item) => item.id === question.id)) return plan;
+    return { ...plan, questions: [publicQuestionFor(question), ...plan.questions] };
+  };
+  const funderPrompts = narrativeFunderPrompts(input.prompts);
+  if (funderPrompts.length > 0) {
+    const questions: StarkQuestion[] = funderPrompts
+      .map((prompt) => ({
+        id: `funder-prompt-${prompt.index + 1}`,
+        label: `Funder question ${prompt.index + 1}`,
+        question: prompt.question.trim(),
+        help: "Answer this exact funder question. Stark will use your answer in the draft.",
+        placeholder: "Type the facts that answer this funder question.",
+        kind: "text" as const,
+        why: "The funder asks this exact question. A clear answer helps your score.",
+        proof: "detail" as const,
+        matchedCriteria: [],
+        ...(prompt.maxWords === undefined ? {} : { maxWords: prompt.maxWords }),
+        ...(prompt.maxCharacters === undefined ? {} : { maxCharacters: prompt.maxCharacters }),
+      }))
+      .filter((question) => !answered.has(question.label.toLowerCase()));
+    return withGate({ questions, highWeight: [], unaskable: [] });
+  }
   const scored = scoreQuestions(input.track, criteria);
   const unanswered = scored.filter((item) => !answered.has(item.question.label.toLowerCase()));
 
@@ -215,14 +255,14 @@ export function starkInterviewPlan(input: {
     });
 
   if (!highWeight.length) {
-    return {
+    return withGate({
       questions: [...unanswered]
         .sort((left, right) => right.score - left.score || left.index - right.index)
         .slice(0, 3)
         .map(publicQuestion),
       highWeight: [],
       unaskable: [],
-    };
+    });
   }
 
   const covered = new Set(
@@ -270,7 +310,7 @@ export function starkInterviewPlan(input: {
     )
     .map(publicQuestion);
 
-  return { questions, highWeight, unaskable };
+  return withGate({ questions, highWeight, unaskable });
 }
 
 /** Questions that decide whether the applicant can receive the money at all. */
@@ -311,6 +351,7 @@ export function starkQuestionsFor(input: {
   track: ReadinessTrack;
   factsText: string;
   criteria?: readonly StarkCriterion[] | undefined;
+  prompts?: readonly FunderPrompt[] | undefined;
 }): StarkQuestion[] {
   return starkInterviewPlan(input).questions;
 }

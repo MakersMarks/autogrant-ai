@@ -333,6 +333,35 @@ export function findLimitsInText(text: string): Limits {
   return limits;
 }
 
+/**
+ * A form sometimes states one limit for every question instead of repeating it
+ * beside each field: "Each question has a 400-word limit." Apply that limit
+ * only when a prompt does not carry its own stated limit.
+ */
+export function findPerQuestionLimits(text: string): Limits {
+  const limits: Limits = {};
+  const sentences = text
+    .split(/(?<=[.!?])\s+|\n+/u)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  for (const sentence of sentences) {
+    if (
+      !/\b(?:each|every|all)\s+(?:of\s+the\s+)?(?:application\s+)?(?:questions?|prompts?|responses?|answers?|fields?)\b/iu.test(
+        sentence,
+      )
+    )
+      continue;
+    const found = findLimitsInText(sentence);
+    if (found.maxWords !== undefined && limits.maxWords === undefined)
+      limits.maxWords = found.maxWords;
+    if (found.maxCharacters !== undefined && limits.maxCharacters === undefined)
+      limits.maxCharacters = found.maxCharacters;
+    if (found.maxPages !== undefined && limits.maxPages === undefined)
+      limits.maxPages = found.maxPages;
+  }
+  return limits;
+}
+
 /** Split into sentences while keeping offsets, so quotes stay verbatim. */
 const CLOSED_LINE = /[.!?:;"”’)]$/u;
 
@@ -422,6 +451,25 @@ function looksLikePrompt(value: string) {
     return sentence.length >= 40;
   }
   return IMPERATIVE_START.test(sentence);
+}
+
+/**
+ * A numbered question can state its request as a full paragraph with several
+ * sentences, a polite imperative, a conditional or a question ending in a
+ * period. Test the paragraph as a whole; the sentence splitter would turn one
+ * numbered question into several fields.
+ */
+function looksLikeBlockPrompt(value: string) {
+  const sentence = cleanPrompt(value);
+  if (sentence.length < 15 || sentence.length > 1900) return false;
+  if (!/^[A-Z0-9“"'(]/u.test(sentence)) return false;
+  if (NOT_A_PROMPT.test(sentence) || PROGRAM_INFO_QUESTION.test(sentence)) return false;
+  if (QUESTION_START.test(sentence) || IMPERATIVE_START.test(sentence)) return true;
+  return (
+    /\b(?:describe|explain|provide|discuss|identify|outline|list|detail|state|specify|indicate|include|give)\b/iu.test(
+      sentence,
+    ) && /\b(?:you|your|yours)\b/iu.test(sentence)
+  );
 }
 
 const DOCUMENT_TYPE_RULES: Array<{ type: SectionDocument["documentType"]; pattern: RegExp }> = [
@@ -568,6 +616,7 @@ export function extractSectionRequirements(
   const sections = splitDocumentSections(text);
   const spans = sentenceSpans(text);
   const period = findPeriodOfPerformance(text, options.sourceUrl);
+  const perQuestionLimits = findPerQuestionLimits(text);
 
   const pushPrompt = (question: string, quote: string, context: string, section: string) => {
     if (prompts.length >= maxPrompts) {
@@ -582,18 +631,71 @@ export function extractSectionRequirements(
     if (!key || seen.has(key)) return;
     seen.add(key);
     // The heading above a prompt states the limit for that field, and funders
-    // repeat the same limit in the sentence after the prompt.
+    // repeat the same limit in the sentence after the prompt. When the form
+    // states one limit for every question, apply that as the fallback.
     const limits = findLimitsInText(`${question} ${context} ${section}`);
+    const maxWords = limits.maxWords ?? perQuestionLimits.maxWords;
+    const maxCharacters = limits.maxCharacters ?? perQuestionLimits.maxCharacters;
+    const maxPages = limits.maxPages ?? perQuestionLimits.maxPages;
     prompts.push({
       question: cleanPrompt(question).slice(0, 1900),
       evidenceQuote: quote.slice(0, 980),
       ...(options.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
-      ...(limits.maxWords ? { maxWords: limits.maxWords } : {}),
-      ...(limits.maxCharacters ? { maxCharacters: limits.maxCharacters } : {}),
-      ...(limits.maxPages ? { maxPages: limits.maxPages } : {}),
+      ...(maxWords ? { maxWords } : {}),
+      ...(maxCharacters ? { maxCharacters } : {}),
+      ...(maxPages ? { maxPages } : {}),
     });
     promptSections.push(section);
   };
+
+  // A numbered heading ("3. Description of your Ignite Grant project") followed
+  // by its paragraph is one funder question. Keep the paragraph whole and stop
+  // before the next numbered question. Narrative headings and rubric rows stay
+  // with the sentence path, because they often hold more than one prompt or a
+  // scored row.
+  const questionBlocks = sections
+    .flatMap((section) => {
+      if (!/^\d{1,2}[.)]\s+\S/u.test(section.heading)) return [];
+      if (CRITERIA_HEADING.test(section.heading) || NARRATIVE_HEADING.test(section.heading))
+        return [];
+      const lines = section.text.split("\n");
+      const body: string[] = [];
+      let lineStart = section.start;
+      let blockEnd = section.start + (lines[0]?.length ?? 0);
+      for (let index = 0; index < lines.length; index += 1) {
+        const raw = lines[index] ?? "";
+        if (index > 0) {
+          const line = raw.trim();
+          if (!line || /^\d{1,2}[.)]\s+/u.test(line)) break;
+          if (looksLikeHeading(line) && body.length > 0) break;
+          body.push(line);
+          blockEnd = lineStart + raw.length;
+        }
+        lineStart += raw.length + 1;
+      }
+      const paragraph = body.join(" ").replace(/\s+/gu, " ").trim();
+      if (!paragraph || !looksLikeBlockPrompt(paragraph)) return [];
+      return [
+        {
+          start: section.start,
+          end: blockEnd,
+          question: paragraph,
+          quote: `${section.heading}\n${paragraph}`,
+          section: section.heading,
+        },
+      ];
+    })
+    .sort((left, right) => left.start - right.start);
+  let nextBlock = 0;
+  const flushBlocksBefore = (offset: number) => {
+    while (nextBlock < questionBlocks.length && questionBlocks[nextBlock]!.start < offset) {
+      const block = questionBlocks[nextBlock]!;
+      nextBlock += 1;
+      pushPrompt(block.question, block.quote, "", block.section);
+    }
+  };
+  const insideBlock = (offset: number) =>
+    questionBlocks.some((block) => offset >= block.start && offset < block.end);
 
   // Sentences under a review/scoring heading are what reviewers judge, not
   // what the applicant is asked to write, so they belong in the rubric.
@@ -608,6 +710,8 @@ export function extractSectionRequirements(
   const headingAt = (offset: number) => sectionAt(offset).heading;
 
   for (const [index, span] of spans.entries()) {
+    flushBlocksBefore(span.start);
+    if (insideBlock(span.start)) continue;
     const container = sectionAt(span.start);
     const section = container.heading;
     if (CRITERIA_HEADING.test(section)) {
@@ -654,6 +758,7 @@ export function extractSectionRequirements(
             .pop() ?? "Document");
     pushPrompt(span.value, span.value, context, label);
   }
+  flushBlocksBefore(Number.POSITIVE_INFINITY);
 
   // A PDF sentence splitter cuts "a. Nature of the venture" at the list number,
   // so the marker survives only on the physical line. Read the criteria

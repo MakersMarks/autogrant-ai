@@ -23,6 +23,7 @@ import { loadQuizDisclosureNotes, loadQuizNotes } from "@/lib/quiz/storage";
 import {
   documentSpecs,
   documentTypes,
+  narrativeFunderPrompts,
   toCleanText,
   wordCount,
   type DocumentType,
@@ -179,19 +180,7 @@ export type ProposalStudioView =
   | "winners"
   | "submit";
 
-export function ProposalStudio({
-  grant,
-  voiceCalibrated,
-  businessFactsText = "",
-  availableEvidenceIds = [],
-  vaultAttachments = [],
-  applicant,
-  ownerId,
-  initialView,
-  onAskMissingDetails,
-  onClose,
-  onSaved,
-}: {
+type ProposalStudioProps = {
   grant: Grant & {
     funderType?: UnifiedGrant["funderType"];
     poolTier?: UnifiedGrant["poolTier"];
@@ -208,7 +197,26 @@ export function ProposalStudio({
   onAskMissingDetails?: (context?: string, details?: BudgetLineDetails) => void;
   onClose: () => void;
   onSaved: () => void;
-}) {
+};
+
+/** Each grant gets a fresh studio, so saved reads and drafts cannot cross grants. */
+export function ProposalStudio(props: ProposalStudioProps) {
+  return <ProposalStudioForGrant key={props.grant.id} {...props} />;
+}
+
+function ProposalStudioForGrant({
+  grant,
+  voiceCalibrated,
+  businessFactsText = "",
+  availableEvidenceIds = [],
+  vaultAttachments = [],
+  applicant,
+  ownerId,
+  initialView,
+  onAskMissingDetails,
+  onClose,
+  onSaved,
+}: ProposalStudioProps) {
   const [type, setType] = useState<DocumentType>(() => defaultDocumentType(grant));
   const [view, setView] = useState<ProposalStudioView>(initialView ?? "documents");
   useEffect(() => {
@@ -243,6 +251,8 @@ export function ProposalStudio({
   const [parsedBOM, setParsedBOM] = useState<GrantRequirementBOM | null>(null);
   /** True when the checklist came back from the Vault, not this session's read. */
   const [savedRead, setSavedRead] = useState(false);
+  /** True after the saved-read check has finished, so auto-read starts once. */
+  const [readChecked, setReadChecked] = useState(false);
   /** The funder's own text AutoGrant read, so the founder can read it too. */
   const [noticeText, setNoticeText] = useState<string | null>(null);
   const [parseBusy, setParseBusy] = useState(false);
@@ -346,7 +356,7 @@ export function ProposalStudio({
     void Promise.resolve()
       .then(() => loadRequirements({ data: { grantId: grant.id } }))
       .then((saved) => {
-        if (!active || !saved) return;
+        if (!active || !saved || saved.grantId !== grant.id) return;
         setParsedBOM((current) => current ?? saved);
         setSavedRead(true);
         void loadNoticeText({ data: { grantId: grant.id } })
@@ -358,7 +368,10 @@ export function ProposalStudio({
           });
       })
       .catch(() => {
-        // No saved read is normal: the panel then offers to read the notice.
+        // No saved read is normal: AutoGrant then reads the notice below.
+      })
+      .finally(() => {
+        if (active) setReadChecked(true);
       });
     return () => {
       active = false;
@@ -371,6 +384,7 @@ export function ProposalStudio({
       requiredDocumentsFromNotice(parsedBOM, defaultDocumentType(grant), { verifiedOnly: true }),
     [parsedBOM, grant],
   );
+  const currentRequired = requiredDocuments.find((document) => document.type === type);
   const noticeTaskDocuments = useMemo(
     () => requiredDocuments.map((document) => ({ label: document.label })),
     [requiredDocuments],
@@ -400,24 +414,22 @@ export function ProposalStudio({
     () => Object.assign({}, ...requiredDocuments.map((document) => document.pageLimits ?? {})),
     [requiredDocuments],
   );
-  /** Word and character limits the notice states, by section title. */
-  const noticeSectionLimits = useMemo(() => {
-    const merged: Record<string, { maxWords?: number; maxCharacters?: number }> = {};
-    for (const document of requiredDocuments) {
-      for (const [heading, maxWords] of Object.entries(document.wordLimits)) {
-        merged[heading] = { ...merged[heading], maxWords };
-      }
-      for (const [heading, maxCharacters] of Object.entries(document.characterLimits)) {
-        merged[heading] = { ...merged[heading], maxCharacters };
-      }
+  /** Limits and wording for the open document only, keyed by its section title. */
+  const currentLimits = useMemo(() => {
+    const limits: Record<string, { maxWords?: number; maxCharacters?: number; maxPages?: number }> =
+      {};
+    if (!currentRequired) return limits;
+    for (const [heading, maxWords] of Object.entries(currentRequired.wordLimits)) {
+      limits[heading] = { ...limits[heading], maxWords };
     }
-    return merged;
-  }, [requiredDocuments]);
-  /** The funder's own question for a section, when the notice states one. */
-  const noticeSectionPrompts = useMemo(
-    () => Object.assign({}, ...requiredDocuments.map((document) => document.prompts ?? {})),
-    [requiredDocuments],
-  );
+    for (const [heading, maxCharacters] of Object.entries(currentRequired.characterLimits)) {
+      limits[heading] = { ...limits[heading], maxCharacters };
+    }
+    for (const [heading, maxPages] of Object.entries(currentRequired.pageLimits)) {
+      limits[heading] = { ...limits[heading], maxPages };
+    }
+    return limits;
+  }, [currentRequired]);
   const readiness = useMemo(
     () =>
       checkPackage({
@@ -519,7 +531,7 @@ export function ProposalStudio({
     const clean = answer
       .replace(/\s+/gu, " ")
       .trim()
-      .slice(0, Math.max(40, 300 - label.length - 2));
+      .slice(0, Math.max(40, 2000 - label.length - 2));
     if (clean) next.push(`${label}: ${clean}`);
     saveDraftFacts(grant.id, next.slice(-40));
     setProofFacts(loadDraftFacts(grant.id).join("\n"));
@@ -551,11 +563,13 @@ export function ProposalStudio({
     userRequiredEvidence: [],
   };
   const bom = parsedBOM ?? defaultBOM;
+  const canReadNotice =
+    Boolean(guidelinesUrl.trim() || applicationUrl) || solicitationText.trim().length >= 100;
   const solicitationWordLimits = parsedBOM
     ? findRequirementsForType(parsedBOM, type)?.wordLimitsPerSection
     : undefined;
 
-  const parseSolicitation = async (file?: File) => {
+  const parseSolicitation = async (file?: File, background = false) => {
     setParseBusy(true);
     setParseError("");
     try {
@@ -582,6 +596,11 @@ export function ProposalStudio({
           ...(applicationUrl ? { applicationUrl } : {}),
         },
       });
+      if (result.grantId !== grant.id) {
+        throw new Error(
+          "The read came back for a different grant. Nothing was saved to this grant.",
+        );
+      }
       setParsedBOM(result);
       setSavedRead(false);
       void loadNoticeText({ data: { grantId: grant.id } })
@@ -590,7 +609,9 @@ export function ProposalStudio({
       const identified = requiredDocumentsFromNotice(result, defaultDocumentType(grant), {
         verifiedOnly: true,
       });
-      if (identified[0]) {
+      // A background read never moves the applicant away from the tab they
+      // opened. A manual read goes to the document list so they see the result.
+      if (identified[0] && !background) {
         setType(identified[0].type);
         setView("documents");
       }
@@ -607,6 +628,18 @@ export function ProposalStudio({
       setParseBusy(false);
     }
   };
+
+  const autoReadAttempted = useRef(false);
+  // A new grant with a public link is read as soon as the studio opens. The
+  // applicant sees the funder's questions before choosing a document, not after
+  // clicking Open and drafting from a default template.
+  useEffect(() => {
+    if (!readChecked || parsedBOM || parseBusy || autoReadAttempted.current) return;
+    if (!canReadNotice) return;
+    autoReadAttempted.current = true;
+    void parseSolicitation(undefined, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one automatic read per grant
+  }, [readChecked, parsedBOM, parseBusy, canReadNotice]);
 
   /**
    * The package has to stay finishable when the model is unavailable: a free
@@ -665,9 +698,11 @@ export function ProposalStudio({
 
   const generateInput = (docType: DocumentType, applicationId?: string) => {
     const toneSample = founderVoice.toneSample(docType);
+    const document = requiredDocuments.find((item) => item.type === docType);
     return {
       data: {
         type: docType,
+        ...(document ? { requiredSections: noticeDraftSections(document) } : {}),
         title: grant.title,
         funder: grant.funder,
         amount: grant.amount,
@@ -962,12 +997,48 @@ export function ProposalStudio({
   };
 
   const plain = (s: Section[]) => s.map((x) => `${x.title}\n\n${toCleanText(x.body)}`).join("\n\n");
+  const sectionLimitsFor = (title: string) => {
+    if (currentRequired) {
+      return {
+        maxWords:
+          currentRequired.wordLimits[title] ??
+          solicitationWordLimits?.[title] ??
+          documentSpecs[type].sections.find((section) => section.title === title)?.maxWords,
+        maxCharacters: currentRequired.characterLimits[title],
+        maxPages: currentRequired.pageLimits[title],
+      };
+    }
+    return {
+      maxWords:
+        solicitationWordLimits?.[title] ??
+        documentSpecs[type].sections.find((section) => section.title === title)?.maxWords,
+      maxCharacters: undefined,
+      maxPages: undefined,
+    };
+  };
+  const sectionOverLimit = (section: Section) => {
+    const { maxWords, maxCharacters } = sectionLimitsFor(section.title);
+    const chars = section.body.trim().length;
+    return (
+      (maxWords !== undefined && wordCount(section.body) > maxWords) ||
+      (maxCharacters !== undefined && chars > maxCharacters)
+    );
+  };
+  const overLimitSections = current ? current.sections.filter(sectionOverLimit) : [];
   const copy = async () => {
     if (!current || placeholdersLeft() || scaffoldLeft(current.sections)) return;
+    if (overLimitSections.length > 0) {
+      toast.error("Shorten the sections that are too long before you copy.");
+      return;
+    }
     await navigator.clipboard.writeText(plain(current.sections));
     toast.success("Clean text copied");
   };
   const copySection = async (section: Section) => {
+    if (sectionOverLimit(section)) {
+      toast.error("Shorten this section before you copy it.");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(`${section.title}\n\n${toCleanText(section.body)}`);
       toast.success(`${section.title} copied`);
@@ -977,6 +1048,10 @@ export function ProposalStudio({
   };
   const download = () => {
     if (!current || placeholdersLeft() || scaffoldLeft(current.sections)) return;
+    if (overLimitSections.length > 0) {
+      toast.error("Shorten the sections that are too long before you download.");
+      return;
+    }
     void saveBlobToDevice(current.fileName, plain(current.sections), {
       mimeType: "text/plain;charset=utf-8",
       title: current.fileName,
@@ -986,6 +1061,10 @@ export function ProposalStudio({
   };
   const downloadPdf = () => {
     if (!current || placeholdersLeft() || scaffoldLeft(current.sections)) return;
+    if (overLimitSections.length > 0) {
+      toast.error("Shorten the sections that are too long before you download.");
+      return;
+    }
     try {
       const requiredFont = parsedBOM?.formatting.fontFamilyRequired ?? "";
       const bytes = createPdf(
@@ -1334,14 +1413,73 @@ export function ProposalStudio({
       sourceUrl={parsedBOM?.guidelinesUrl ?? (guidelinesUrl.trim() || undefined)}
       summary={grant.summaryText}
       fromSavedRead={savedRead && Boolean(parsedBOM)}
-      canRead={
-        Boolean(guidelinesUrl.trim() || applicationUrl) || solicitationText.trim().length >= 100
-      }
+      canRead={canReadNotice}
       onRead={() => void parseSolicitation()}
       readBusy={parseBusy}
       readError={parseError}
     />
   );
+  const funderQuestions = narrativeFunderPrompts(parsedBOM?.extractedPrompts);
+  const displayedQuestions = new Set(funderQuestions.map((prompt) => prompt.question.trim()));
+  const funderQuestionsPanel = parsedBOM ? (
+    <section className="space-y-2 rounded-xl border border-primary/30 bg-background p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="text-sm font-bold">What this funder asks</h4>
+        <span className="text-[11px] text-muted-foreground">
+          {funderQuestions.length
+            ? `${funderQuestions.length} question${funderQuestions.length === 1 ? "" : "s"} from the notice`
+            : savedRead
+              ? "Saved read of the notice"
+              : "Read from the notice"}
+        </span>
+      </div>
+      {funderQuestions.length ? (
+        <>
+          <p className="text-xs text-muted-foreground">
+            These are the funder&apos;s own written-response questions. Each one is answered in the
+            document listed below. Open Grant Requirements to check every source quote.
+          </p>
+          <ol className="space-y-1.5">
+            {funderQuestions.map((prompt, index) => {
+              const limits = [
+                prompt.maxWords === undefined ? "" : `${prompt.maxWords} words`,
+                prompt.maxCharacters === undefined ? "" : `${prompt.maxCharacters} characters`,
+                prompt.maxPages === undefined ? "" : `${prompt.maxPages} pages`,
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <li key={`${prompt.index}-${prompt.question}`} className="flex gap-2 text-xs">
+                  <span className="w-5 shrink-0 text-right text-muted-foreground">
+                    {index + 1}.
+                  </span>
+                  <span className="flex-1">
+                    <span className="font-medium">{prompt.question}</span>
+                    {limits && (
+                      <span className="block text-[11px] text-muted-foreground">
+                        Limit: {limits}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          {parsedBOM.extractionStatus === "portal_only"
+            ? "AutoGrant could not read a public notice. Open the funder's portal to see the exact questions."
+            : "The notice lists no separate written questions. The required headings and limits are in the checklist on Grant Requirements."}
+        </p>
+      )}
+      {parsedBOM.extractionStatus === "partial" && (
+        <p className="text-[11px] text-amber-700">
+          The read was partial. Check the funder&apos;s notice for more questions.
+        </p>
+      )}
+    </section>
+  ) : null;
   const noticePanel = noticeText ? (
     <section className="space-y-2 rounded-xl border border-border bg-background p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1382,19 +1520,29 @@ export function ProposalStudio({
       <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold">Next step</p>
         <p className="text-xs text-muted-foreground">
-          Read the official notice. Then AutoGrant knows what this funder asks for.
+          {parseBusy || !readChecked
+            ? "Reading the official notice now. AutoGrant will list the funder's questions and scoring criteria."
+            : parseError
+              ? "AutoGrant could not read the official notice. Open Grant Requirements to check the link, paste the notice or upload its file."
+              : canReadNotice
+                ? "Read the official notice. Then AutoGrant knows what this funder asks for."
+                : "Add the official notice link, or paste the notice text, so AutoGrant can read the funder's questions."}
         </p>
       </div>
       <button
         type="button"
-        disabled={parseBusy}
+        disabled={parseBusy || !readChecked}
         onClick={() => {
           setView("requirements");
-          void parseSolicitation();
+          if (canReadNotice) void parseSolicitation();
         }}
         className="rounded-lg border border-primary/50 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-40"
       >
-        {parseBusy ? "Reading the notice…" : "Read the official notice"}
+        {parseBusy || !readChecked
+          ? "Reading the notice…"
+          : canReadNotice
+            ? "Read the official notice"
+            : "Add the notice link"}
       </button>
     </section>
   ) : pendingRequired.length > 0 ? (
@@ -1410,7 +1558,7 @@ export function ProposalStudio({
       </div>
       <button
         type="button"
-        disabled={busy || !requiredDocuments.length || deadlinePassed}
+        disabled={busy || !requiredDocuments.length || deadlinePassed || parseBusy}
         onClick={() => void draftRequired()}
         className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
       >
@@ -1476,27 +1624,32 @@ export function ProposalStudio({
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{document.noticeTitle ?? document.label}</p>
-                  <details className="my-1 text-xs text-muted-foreground">
-                    <summary className="cursor-pointer">Questions, sections, and limits</summary>
-                    <ol className="list-decimal space-y-1 pl-5 pt-1">
-                      {noticeDraftSections(document).map((section) => {
-                        const limits = [
-                          section.maxWords && `${section.maxWords} words`,
-                          section.maxCharacters && `${section.maxCharacters} characters`,
-                          section.maxPages && `${section.maxPages} pages`,
-                        ].filter(Boolean);
-                        return (
-                          <li key={section.title}>
-                            {section.title}
-                            {limits.length > 0 && <span> ({limits.join(" · ")})</span>}
-                          </li>
-                        );
-                      })}
-                    </ol>
-                    {document.fileFormats.length > 0 && (
-                      <p className="pt-1">File formats {document.fileFormats.join(", ")}</p>
+                  {!openDoc &&
+                    document.headings.some((heading) => !displayedQuestions.has(heading)) && (
+                      <details className="my-1 text-xs text-muted-foreground">
+                        <summary className="cursor-pointer">
+                          Questions, sections, and limits
+                        </summary>
+                        <ol className="list-decimal space-y-1 pl-5 pt-1">
+                          {noticeDraftSections(document).map((section) => {
+                            const limits = [
+                              section.maxWords && `${section.maxWords} words`,
+                              section.maxCharacters && `${section.maxCharacters} characters`,
+                              section.maxPages && `${section.maxPages} pages`,
+                            ].filter(Boolean);
+                            return (
+                              <li key={section.title}>
+                                {section.title}
+                                {limits.length > 0 && <span> ({limits.join(" · ")})</span>}
+                              </li>
+                            );
+                          })}
+                        </ol>
+                        {document.fileFormats.length > 0 && (
+                          <p className="pt-1">File formats {document.fileFormats.join(", ")}</p>
+                        )}
+                      </details>
                     )}
-                  </details>
                   <p
                     className={
                       drafted
@@ -1727,6 +1880,12 @@ export function ProposalStudio({
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
           {view === "overview" && <GrantSummaryPanel grant={grant} />}
           {view === "documents" && nextStepPanel}
+          {view === "documents" && !openDoc && parsedBOM && (
+            <>
+              {funderQuestionsPanel}
+              {rubricPanel}
+            </>
+          )}
           {view === "documents" && !openDoc && draftError && (
             <p
               role="alert"
@@ -2721,35 +2880,47 @@ export function ProposalStudio({
                 <span className="text-foreground font-medium">{current.fileName}</span>
               </p>
               {current.sections.map((s, i) => {
-                const max =
-                  solicitationWordLimits?.[s.title] ??
-                  documentSpecs[type].sections.find((section) => section.title === s.title)
-                    ?.maxWords;
+                const { maxWords: max, maxCharacters, maxPages } = sectionLimitsFor(s.title);
                 const wc = wordCount(s.body);
-                const maxCharacters = noticeSectionLimits[s.title]?.maxCharacters;
+                const chars = s.body.trim().length;
+                const over =
+                  (max !== undefined && wc > max) ||
+                  (maxCharacters !== undefined && chars > maxCharacters);
                 return (
                   <details
                     key={s.title}
                     open
-                    className="bg-background border border-border rounded-xl"
+                    className={`bg-background border rounded-xl ${over ? "border-destructive" : "border-border"}`}
                   >
-                    <summary className="cursor-pointer px-4 py-3 text-sm font-semibold flex justify-between">
+                    <summary className="cursor-pointer px-4 py-3 text-sm font-semibold flex justify-between gap-3">
                       <span>
                         {i + 1}. {s.title}
                       </span>
                       <span
-                        className={`text-xs ${(max && wc > max) || (maxCharacters && s.body.length > maxCharacters) ? "text-destructive" : "text-muted-foreground"}`}
+                        className={`shrink-0 text-xs ${over ? "font-semibold text-destructive" : "text-muted-foreground"}`}
                       >
                         {wc}
-                        {max ? ` / ${max}` : ""} words · {s.body.length}
-                        {maxCharacters ? ` / ${maxCharacters}` : ""} chars
+                        {max !== undefined ? ` / ${max}` : ""} words · {chars}
+                        {maxCharacters !== undefined ? ` / ${maxCharacters}` : ""} chars
+                        {maxPages !== undefined
+                          ? ` · limit: ${maxPages} ${maxPages === 1 ? "page" : "pages"}`
+                          : ""}
                       </span>
                     </summary>
+                    {over && (
+                      <p
+                        role="alert"
+                        className="border-t border-border px-4 py-2 text-[11px] font-semibold text-destructive"
+                      >
+                        Over the funder's limit. Shorten this section before you copy or export.
+                      </p>
+                    )}
                     <div className="flex justify-end border-t border-border px-4 pt-2">
                       <button
                         type="button"
                         onClick={() => void copySection(s)}
-                        className="text-xs text-primary underline"
+                        disabled={over}
+                        className="text-xs text-primary underline disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         Copy section
                       </button>
@@ -2764,8 +2935,8 @@ export function ProposalStudio({
               })}
               <PortalAnswers
                 sections={current.sections}
-                limits={noticeSectionLimits}
-                prompts={noticeSectionPrompts}
+                limits={currentLimits}
+                prompts={currentRequired?.prompts ?? {}}
                 onChange={updateBody}
               />
             </>
@@ -2773,7 +2944,15 @@ export function ProposalStudio({
             <EmptyState
               icon={FileText}
               title={`No ${documentSpecs[type].label.toLowerCase()} draft yet`}
-              description={`Use the verified funder headings or questions. Add the funder’s instructions if the requirements are missing.`}
+              description={`This document has ${
+                requiredDocuments.find((document) => document.type === type)?.headings.length ??
+                documentSpecs[type].sections.length
+              } sections: ${(
+                requiredDocuments.find((document) => document.type === type)?.headings ??
+                documentSpecs[type].sections.map((s) => s.title)
+              ).join(
+                " · ",
+              )}. Generate it from your intake and Vault documents, or insert the standard template and write your own answers.`}
               action={
                 <button
                   type="button"
@@ -2800,6 +2979,16 @@ export function ProposalStudio({
         )}
         {view === "documents" && openDoc && (
           <div className="flex gap-2 border-t border-border p-3 flex-wrap">
+            {overLimitSections.length > 0 && (
+              <div className="w-full rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900">
+                <p className="font-semibold">
+                  Shorten each section that is too long before you copy, download or export.
+                </p>
+                <p className="mt-1 text-[11px]">
+                  Over the limit: {overLimitSections.map((section) => section.title).join(" · ")}
+                </p>
+              </div>
+            )}
             {openPlaceholders.length > 0 && (
               <div className="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                 <p className="font-semibold">
@@ -2827,7 +3016,9 @@ export function ProposalStudio({
               </div>
             )}
             <button
-              disabled={busy || !currentDocumentVerified || deadlinePassed}
+              disabled={
+                busy || !currentDocumentVerified || deadlinePassed || parseBusy || !readChecked
+              }
               onClick={() => {
                 if (current) {
                   trackEvent("proposal_section_regenerated", {
@@ -2868,21 +3059,21 @@ export function ProposalStudio({
                     {dirty ? "Save Edits" : "Save"}
                   </button>
                   <button
-                    disabled={!current || busy}
+                    disabled={!current || busy || overLimitSections.length > 0}
                     onClick={copy}
                     className="px-4 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40"
                   >
                     Copy Clean Text
                   </button>
                   <button
-                    disabled={!current || busy}
+                    disabled={!current || busy || overLimitSections.length > 0}
                     onClick={download}
                     className="px-4 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40"
                   >
                     Download
                   </button>
                   <button
-                    disabled={!current || busy}
+                    disabled={!current || busy || overLimitSections.length > 0}
                     onClick={downloadPdf}
                     className="px-4 py-2 border border-border rounded-lg text-xs font-semibold disabled:opacity-40"
                   >
@@ -2934,6 +3125,7 @@ export function ProposalStudio({
           onSaveFact={saveReadinessFact}
           sourceQuestions={sourceQuestions}
           criteria={parsedBOM?.rubricCriteria}
+          prompts={parsedBOM?.extractedPrompts}
           ein={needs.ein}
           info={needs.info}
           uploads={uploadRows}

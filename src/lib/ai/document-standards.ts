@@ -1,4 +1,11 @@
-import { documentSpecs, wordCount, type DocumentType, type SectionSpec } from "./proposal-policy";
+import {
+  documentSpecs,
+  isNarrativeFunderPrompt,
+  narrativePromptSections,
+  wordCount,
+  type DocumentType,
+  type SectionSpec,
+} from "./proposal-policy";
 import type { GrantRequirementBOM } from "./rfp-parser";
 
 type NoticeDocument = GrantRequirementBOM["aiDraftableDocuments"][number];
@@ -157,26 +164,6 @@ const headingMatches = (sectionTitle: string, requiredHeading: string) => {
   return words.length > 0 && words.every((word) => section.includes(word));
 };
 
-const FORM_FIELD_LABEL =
-  /^(?:project title|company name|contact|full name|email|phone|address|start date|end date|amount|budget total|date|name|title|signature)\b/iu;
-
-/** A prompt the applicant writes an answer to, not a form field or an attestation. */
-const isNarrativePrompt = (question: string, minimumLength = 40) => {
-  const text = question.trim();
-  if (text.length < minimumLength) return false;
-  if (FORM_FIELD_LABEL.test(text)) return false;
-  if (
-    /^(?:i\s+(?:certify|attest|agree|confirm|understand|acknowledge)\b|are you\b|is your\b|do you\b|does your\b|have you\b)/iu.test(
-      text,
-    )
-  )
-    return false;
-  if (/\?$/u.test(text)) return true;
-  return /^(?:describe|explain|provide|discuss|identify|outline|summarize|summarise|propose|justify|detail|list|include|state|tell us)\b/iu.test(
-    text,
-  );
-};
-
 const templateLimit = (type: DocumentType, sectionTitle: string) =>
   documentSpecs[type].sections.find(
     (section) =>
@@ -188,6 +175,7 @@ type NoticePrompt = {
   question: string;
   maxWords?: number | undefined;
   maxCharacters?: number | undefined;
+  maxPages?: number | undefined;
 };
 
 /**
@@ -202,6 +190,7 @@ function noticeLimitsForHeadings(
 ): {
   wordLimits: Record<string, number>;
   characterLimits: Record<string, number>;
+  pageLimits: Record<string, number>;
   wording: Record<string, string>;
 } {
   const matched = new Map<number, string[]>();
@@ -216,6 +205,7 @@ function noticeLimitsForHeadings(
   }
   const wordLimits: Record<string, number> = {};
   const characterLimits: Record<string, number> = {};
+  const pageLimits: Record<string, number> = {};
   const wording: Record<string, string> = {};
   for (const [index, headingsForPrompt] of matched) {
     // One question that appears to answer two headings is ambiguous, so it
@@ -226,8 +216,55 @@ function noticeLimitsForHeadings(
     wording[heading] = prompt.question.trim();
     if (prompt.maxWords !== undefined) wordLimits[heading] = prompt.maxWords;
     if (prompt.maxCharacters !== undefined) characterLimits[heading] = prompt.maxCharacters;
+    if (prompt.maxPages !== undefined) pageLimits[heading] = prompt.maxPages;
   }
-  return { wordLimits, characterLimits, wording };
+  return { wordLimits, characterLimits, pageLimits, wording };
+}
+
+/**
+ * Attachment documents have their own required headings and are not answer
+ * boxes. When a notice's written questions do not match its narrative
+ * headings, those attachments stay while the questions become the answer
+ * boxes.
+ */
+const ATTACHMENT_DOCUMENT_TYPES = new Set<DocumentType>([
+  "federal_biosketch",
+  "facilities_resources",
+  "letter_commitment_template",
+  "letter_of_support_template",
+  "ai_use_disclosure",
+]);
+
+/** One answer box per funder question, with that question's own limit. */
+function promptDocumentFromSections(
+  bom: GrantRequirementBOM | null,
+  sections: readonly SectionSpec[],
+): RequiredDocument {
+  const type: DocumentType =
+    bom?.formatting.submissionMedium === "portal_text_fields"
+      ? "portal_answers"
+      : "funder_requested";
+  const wordLimits: Record<string, number> = {};
+  const characterLimits: Record<string, number> = {};
+  const pageLimits: Record<string, number> = {};
+  for (const section of sections) {
+    if (section.maxWords !== undefined) wordLimits[section.title] = section.maxWords;
+    if (section.maxCharacters !== undefined) characterLimits[section.title] = section.maxCharacters;
+    if (section.maxPages !== undefined) pageLimits[section.title] = section.maxPages;
+  }
+  return {
+    type,
+    label: documentSpecs[type].label,
+    noticeTitle: "Application questions from the notice",
+    headings: sections.map((section) => section.title),
+    wordLimits,
+    characterLimits,
+    pageLimits,
+    // The heading is the funder's own question here, so no second copy is needed.
+    prompts: {},
+    fileFormats: [],
+    assumed: false,
+  };
 }
 
 /**
@@ -240,43 +277,85 @@ export function requiredDocumentsFromNotice(
   options: { verifiedOnly?: boolean } = {},
 ): RequiredDocument[] {
   const byType = new Map<DocumentType, RequiredDocument>();
-  for (const item of bom?.aiDraftableDocuments ?? []) {
-    const type = NOTICE_TO_DOCUMENT[item.documentType];
-    if (!type) continue;
-    // A notice item with no headings is an attachment or form the funder wants
-    // ("Excel project budget"), not a narrative. Drafting it would invent a
-    // document; checkPackage warns that the applicant must create it instead.
-    if (item.requiredHeadings.length === 0 && (type === "funder_requested" || options.verifiedOnly))
-      continue;
-    // Every package already contains a tailored cover letter and cover sheet.
-    // Drafting another one would put two cover letters in the same zip.
-    if (type === "cover_letter") continue;
-    const spec = documentSpecs[type];
-    const existing = byType.get(type);
-    const headings = item.requiredHeadings.length
-      ? [...(existing?.headings ?? []), ...item.requiredHeadings]
-      : (existing?.headings ?? spec.sections.map((section) => section.title));
-    const noticeLimits = noticeLimitsForHeadings(headings, bom?.extractedPrompts ?? []);
-    byType.set(type, {
-      type,
-      label: spec.label,
-      ...(item.documentTitle
-        ? { noticeTitle: item.documentTitle }
-        : existing?.noticeTitle
-          ? { noticeTitle: existing.noticeTitle }
-          : {}),
-      headings: [...new Set(headings)],
-      wordLimits: {
-        ...noticeLimits.wordLimits,
-        ...(existing?.wordLimits ?? {}),
-        ...(item.wordLimitsPerSection ?? {}),
-      },
-      characterLimits: { ...(existing?.characterLimits ?? {}), ...noticeLimits.characterLimits },
-      prompts: { ...(existing?.prompts ?? {}), ...noticeLimits.wording },
-      pageLimits: { ...(existing?.pageLimits ?? {}), ...(item.pageLimitsPerSection ?? {}) },
-      fileFormats: [...new Set([...(existing?.fileFormats ?? []), ...(item.fileFormats ?? [])])],
-      assumed: false,
-    });
+  const noticeDocuments = bom?.aiDraftableDocuments ?? [];
+  const hasExplicitHeadings = noticeDocuments.some((item) => item.requiredHeadings.length > 0);
+  const promptSections = narrativePromptSections(bom?.extractedPrompts);
+  // A notice item with no headings is an attachment, a form or a prompt-only
+  // request. Use the headings only when the notice actually states headings;
+  // otherwise the funder's extracted questions decide the boxes.
+  if (hasExplicitHeadings) {
+    for (const item of noticeDocuments) {
+      const type = NOTICE_TO_DOCUMENT[item.documentType];
+      if (!type) continue;
+      // A notice item with no headings is an attachment or form the funder wants
+      // ("Excel project budget"), not a narrative. Drafting it would invent a
+      // document; checkPackage warns that the applicant must create it instead.
+      if (
+        item.requiredHeadings.length === 0 &&
+        (type === "funder_requested" || options.verifiedOnly)
+      )
+        continue;
+      // Every package already contains a tailored cover letter and cover sheet.
+      // Drafting another one would put two cover letters in the same zip.
+      if (type === "cover_letter") continue;
+      const spec = documentSpecs[type];
+      const existing = byType.get(type);
+      const headings = item.requiredHeadings.length
+        ? [...(existing?.headings ?? []), ...item.requiredHeadings]
+        : (existing?.headings ?? spec.sections.map((section) => section.title));
+      const noticeLimits = noticeLimitsForHeadings(headings, bom?.extractedPrompts ?? []);
+      byType.set(type, {
+        type,
+        label: spec.label,
+        ...(item.documentTitle
+          ? { noticeTitle: item.documentTitle }
+          : existing?.noticeTitle
+            ? { noticeTitle: existing.noticeTitle }
+            : {}),
+        headings: [...new Set(headings)],
+        wordLimits: {
+          ...noticeLimits.wordLimits,
+          ...(existing?.wordLimits ?? {}),
+          ...(item.wordLimitsPerSection ?? {}),
+        },
+        characterLimits: {
+          ...(existing?.characterLimits ?? {}),
+          ...noticeLimits.characterLimits,
+        },
+        prompts: { ...(existing?.prompts ?? {}), ...noticeLimits.wording },
+        pageLimits: {
+          ...noticeLimits.pageLimits,
+          ...(existing?.pageLimits ?? {}),
+          ...(item.pageLimitsPerSection ?? {}),
+        },
+        fileFormats: [...new Set([...(existing?.fileFormats ?? []), ...(item.fileFormats ?? [])])],
+        assumed: false,
+      });
+    }
+    // Separate questions often use different words than the notice's headings
+    // ("Use of Funds" vs "What will you buy?"). A heading must never hide a
+    // question or drop its limit. When any written question has no heading,
+    // use the questions themselves as the answer boxes with their own limits.
+    if (
+      promptSections.length >= 1 &&
+      !bom?.extractedPrompts?.some((prompt) => prompt.formFieldId)
+    ) {
+      const attachedQuestionWording = new Set(
+        [...byType.values()]
+          .flatMap((document) => Object.values(document.prompts))
+          .map(normalizeHeading),
+      );
+      const unattached = promptSections.some(
+        (section) => !attachedQuestionWording.has(normalizeHeading(section.title)),
+      );
+      if (unattached) {
+        const promptDocument = promptDocumentFromSections(bom, promptSections);
+        const attachments = [...byType.values()].filter((document) =>
+          ATTACHMENT_DOCUMENT_TYPES.has(document.type),
+        );
+        return [promptDocument, ...attachments];
+      }
+    }
   }
   const preferPortal =
     options.verifiedOnly && bom?.formatting.submissionMedium === "portal_text_fields";
@@ -286,51 +365,33 @@ export function requiredDocumentsFromNotice(
   // inventing a document type the program never asked for. Only written-response
   // prompts count — portal field labels, yes/no eligibility questions and
   // attestations are form fields the applicant fills, not narrative sections.
-  const prompts = (bom?.extractedPrompts ?? []).filter((prompt) =>
-    prompt.formFieldId
-      ? prompt.isMandatory !== false
-      : isNarrativePrompt(prompt.question, options.verifiedOnly ? 12 : 40),
+  const narrativePrompts = (bom?.extractedPrompts ?? []).filter(
+    (prompt) =>
+      typeof prompt.question === "string" &&
+      (prompt.formFieldId
+        ? prompt.isMandatory !== false
+        : isNarrativeFunderPrompt(prompt.question)),
   );
   const limit = options.verifiedOnly ? 40 : 8;
   if (
     options.verifiedOnly &&
-    (prompts.length > limit || prompts.some((item) => item.question.trim().length > 300))
+    (narrativePrompts.length > limit ||
+      narrativePrompts.some((item) => item.question.trim().length > 2000))
   )
     return [];
-  if (prompts.length >= (options.verifiedOnly ? 1 : 2)) {
-    const type: DocumentType =
-      bom?.formatting.submissionMedium === "portal_text_fields"
-        ? "portal_answers"
-        : "funder_requested";
-    const headings = prompts
-      .slice(0, limit)
-      .map((prompt) =>
-        options.verifiedOnly ? prompt.question.trim() : prompt.question.trim().slice(0, 220),
-      );
-    const wordLimits: Record<string, number> = {};
-    const characterLimits: Record<string, number> = {};
-    const pageLimits: Record<string, number> = {};
-    prompts.slice(0, limit).forEach((prompt, index) => {
-      if (prompt.maxWords !== undefined) wordLimits[headings[index]!] = prompt.maxWords;
-      if (prompt.maxCharacters !== undefined)
-        characterLimits[headings[index]!] = prompt.maxCharacters;
-      if (prompt.maxPages !== undefined) pageLimits[headings[index]!] = prompt.maxPages;
-    });
+  const promptDocumentSections = narrativePromptSections(narrativePrompts)
+    .slice(0, limit)
+    .map((section) => ({
+      ...section,
+      title: options.verifiedOnly ? section.title : section.title.slice(0, 220),
+    }));
+  if (promptDocumentSections.length >= 1) {
+    const promptDocument = promptDocumentFromSections(bom, promptDocumentSections);
     return [
-      ...(options.verifiedOnly ? [...byType.values()].filter((item) => item.type !== type) : []),
-      {
-        type,
-        label: documentSpecs[type].label,
-        noticeTitle: "Application questions from the notice",
-        headings,
-        wordLimits,
-        characterLimits,
-        // The heading is the funder's own question here, so no second copy is needed.
-        prompts: {},
-        pageLimits,
-        fileFormats: [],
-        assumed: false,
-      },
+      ...(options.verifiedOnly
+        ? [...byType.values()].filter((item) => item.type !== promptDocument.type)
+        : []),
+      promptDocument,
     ];
   }
   if (options.verifiedOnly) return [...byType.values()];
@@ -411,11 +472,16 @@ export function checkDocument(input: {
         severity: "blocking",
       });
     }
-    const characterLimit = required?.characterLimits[section.title];
-    if (characterLimit !== undefined && section.body.length > characterLimit) {
+    const characterLimit =
+      required?.characterLimits[section.title] ??
+      Object.entries(required?.characterLimits ?? {}).find(([heading]) =>
+        headingMatches(section.title, heading),
+      )?.[1];
+    const sectionCharacters = section.body.trim().length;
+    if (characterLimit !== undefined && sectionCharacters > characterLimit) {
       issues.push({
         code: "section-character-limit",
-        message: `"${section.title}" is ${section.body.length} characters; the limit is ${characterLimit}.`,
+        message: `"${section.title}" is ${sectionCharacters} characters; the limit is ${characterLimit}.`,
         severity: "blocking",
       });
     }

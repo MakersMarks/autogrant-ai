@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   extractSectionRequirements,
   findLimitsInText,
+  findPerQuestionLimits,
   findPeriodOfPerformance,
 } from "@/lib/grants/section-requirements";
 
@@ -15,6 +16,16 @@ Provide a line-item budget narrative. Limit 750 words.
 HOW TO APPLY
 Applications must be submitted through Grants.gov by March 3, 2027.
 `;
+
+describe("findPerQuestionLimits", () => {
+  it("reads one limit stated for every question", () => {
+    expect(findPerQuestionLimits("Each question has a 400-word limit.")).toEqual({ maxWords: 400 });
+    expect(findPerQuestionLimits("All responses must be no more than 2,500 characters.")).toEqual({
+      maxCharacters: 2500,
+    });
+    expect(findPerQuestionLimits("Describe your project.")).toEqual({});
+  });
+});
 
 describe("findLimitsInText", () => {
   it("reads word, character, and page limits", () => {
@@ -251,11 +262,103 @@ describe("real-world reading", () => {
     expect(questions.some((question) => /Business Name/u.test(question))).toBe(false);
   });
 
+  it("keeps a numbered multi-sentence question as one prompt in order", () => {
+    const report = extractSectionRequirements(
+      [
+        "Section A: Business Description",
+        "Each question has a 400-word limit.",
+        "1. Business Description",
+        "In the first sentence, please describe your business. Then elaborate to include the product or service you deliver.",
+        "2. Use of Funds",
+        "What are the items you will purchase with the grant. Below in Section D, you will upload evidence.",
+        "3. Grant request",
+        "How much are you requesting?",
+      ].join("\n"),
+    );
+    expect(report.prompts.map((prompt) => prompt.question)).toEqual([
+      "In the first sentence, please describe your business. Then elaborate to include the product or service you deliver.",
+      "What are the items you will purchase with the grant. Below in Section D, you will upload evidence.",
+      "How much are you requesting?",
+    ]);
+    expect(report.prompts.map((prompt) => prompt.maxWords)).toEqual([400, 400, 400]);
+  });
+
+  it("applies a document-wide per-question limit without overriding a prompt's own limit", () => {
+    const report = extractSectionRequirements(
+      [
+        "Section A: Business Description",
+        "Each question has a 400-word limit.",
+        "1. Business Description",
+        "Describe your business and the problem you solve for customers.",
+        "2. Grant request",
+        "How much are you requesting? (maximum 100 words)",
+      ].join("\n"),
+    );
+    expect(report.prompts.map((prompt) => prompt.maxWords)).toEqual([400, 100]);
+  });
+
   it("gives a prompt the character limit printed in its portal heading", () => {
     const report = extractSectionRequirements(
       `5. ORGANIZATION BACKGROUND* (2,500-character limit, including spaces)\nDescribe your organization's history, mission, and operations.\n`,
     );
     expect(report.prompts[0]?.maxCharacters).toBe(2500);
+  });
+
+  it("reads a numbered portal notice and a PDF narrative notice without mixing them", () => {
+    const portal = extractSectionRequirements(
+      [
+        "Section A: Business Description",
+        "Each question has a 400-word limit.",
+        "1. Business Description",
+        "Describe your business and the customers you serve.",
+        "2. Use of Funds",
+        "How will you use the funds in the first year?",
+        "REVIEW CRITERIA",
+        "Business case (40 points).",
+        "Use of funds (60 points).",
+      ].join("\n"),
+      { sourceUrl: "https://portal.example/apply" },
+    );
+    const pdf = extractSectionRequirements(
+      [
+        "PROJECT NARRATIVE",
+        "Statement of Need",
+        "Describe the need for the project in the community. Not to exceed 5 pages.",
+        "Work Plan",
+        "Describe the work plan and milestones. Not to exceed 5 pages.",
+        "REVIEW CRITERIA",
+        "Statement of need (30 points).",
+        "Work plan (70 points).",
+      ].join("\n"),
+      { sourceUrl: "https://funder.example/nofo.pdf" },
+    );
+
+    expect(portal.prompts.map((item) => item.question)).toEqual([
+      "Describe your business and the customers you serve.",
+      "How will you use the funds in the first year?",
+    ]);
+    expect(portal.prompts.map((item) => item.maxWords)).toEqual([400, 400]);
+    expect(portal.prompts.every((item) => item.sourceUrl === "https://portal.example/apply")).toBe(
+      true,
+    );
+    expect(portal.criteria.map((item) => item.criterion)).toEqual([
+      "Business case",
+      "Use of funds",
+    ]);
+
+    expect(pdf.prompts.map((item) => item.question)).toEqual([
+      "Describe the need for the project in the community.",
+      "Describe the work plan and milestones.",
+    ]);
+    expect(pdf.prompts.map((item) => item.maxPages)).toEqual([5, 5]);
+    expect(pdf.prompts.every((item) => item.sourceUrl === "https://funder.example/nofo.pdf")).toBe(
+      true,
+    );
+    expect(pdf.criteria.map((item) => item.criterion)).toEqual(["Statement of need", "Work plan"]);
+    expect(pdf.prompts.some((item) => /business and the customers/u.test(item.question))).toBe(
+      false,
+    );
+    expect(portal.criteria.some((item) => /Work plan/u.test(item.criterion))).toBe(false);
   });
 });
 

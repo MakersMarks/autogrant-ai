@@ -4,7 +4,11 @@ import { findBracketPlaceholders } from "@/lib/drafting/submission-checklist";
 
 type AnswerSection = { title: string; body: string };
 
-export type PortalAnswerLimit = { maxWords?: number; maxCharacters?: number };
+export type PortalAnswerLimit = {
+  maxWords?: number;
+  maxCharacters?: number;
+  maxPages?: number;
+};
 
 /**
  * The portal copy-paste station.
@@ -43,6 +47,16 @@ export function PortalAnswers({
 
   const copy = async (title: string, body: string) => {
     if (findBracketPlaceholders(body).length > 0) return;
+    const limit = limits?.[title] ?? {};
+    const bodyText = body.trim();
+    const words = bodyText ? bodyText.split(/\s+/u).length : 0;
+    const overWords = limit.maxWords !== undefined && words > limit.maxWords;
+    const overCharacters =
+      limit.maxCharacters !== undefined && bodyText.length > limit.maxCharacters;
+    if (overWords || overCharacters) {
+      toast.error("Shorten this answer before you copy.");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(body.trim());
       setCopied(title);
@@ -77,9 +91,11 @@ export function PortalAnswers({
           const limit = limits?.[section.title] ?? {};
           const wordLimit = limit.maxWords;
           const characterLimit = limit.maxCharacters;
+          const pageLimit = limit.maxPages;
           const question = prompts?.[section.title];
-          const words = section.body.trim() ? section.body.trim().split(/\s+/u).length : 0;
-          const characters = section.body.length;
+          const bodyText = section.body.trim();
+          const words = bodyText ? bodyText.split(/\s+/u).length : 0;
+          const characters = bodyText.length;
           const overWords = wordLimit !== undefined && words > wordLimit;
           const overCharacters = characterLimit !== undefined && characters > characterLimit;
           const brackets = findBracketPlaceholders(section.body);
@@ -90,7 +106,7 @@ export function PortalAnswers({
                 <button
                   type="button"
                   onClick={() => void copy(section.title, section.body)}
-                  disabled={brackets.length > 0}
+                  disabled={brackets.length > 0 || overWords || overCharacters}
                   className="min-h-8 rounded-lg border border-border px-2.5 text-[11px] font-semibold hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {copied === section.title ? "Copied" : "Copy answer"}
@@ -102,6 +118,11 @@ export function PortalAnswers({
               {brackets.length > 0 ? (
                 <p className="mt-1 text-[11px] font-semibold text-destructive">
                   Fill {brackets.slice(0, 3).join(", ")} before you copy.
+                </p>
+              ) : null}
+              {overWords || overCharacters ? (
+                <p className="mt-1 text-[11px] font-semibold text-destructive">
+                  Shorten this answer before you copy.
                 </p>
               ) : null}
               <textarea
@@ -128,6 +149,9 @@ export function PortalAnswers({
                     : ""}
                 {overCharacters
                   ? ` · ${characters - characterLimit!} characters over the published limit`
+                  : ""}
+                {pageLimit !== undefined
+                  ? ` · limit: ${pageLimit} ${pageLimit === 1 ? "page" : "pages"}`
                   : ""}
               </p>
             </div>
