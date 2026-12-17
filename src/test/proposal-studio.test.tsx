@@ -656,14 +656,16 @@ describe("Proposal studio document selection", () => {
   });
 
   it("shows which planned section answers each criterion", async () => {
-    serverFns.checkDraftReadiness.mockResolvedValue({
-      ready: true,
-      warnings: [],
-      outline: { source: "notice-criteria", sections: ["Community Need", "Approach"] },
-    });
     serverFns.analyzeGrantRequirements.mockResolvedValue({
       ...noticeBom,
       extractionStatus: "full",
+      aiDraftableDocuments: [
+        {
+          documentType: "project_narrative",
+          requiredHeadings: ["Community Need", "Approach"],
+          evidenceQuote: "Include Community Need and Approach in the project narrative.",
+        },
+      ],
       rubricCriteria: [
         {
           criterion: "Community need",

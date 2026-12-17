@@ -1330,7 +1330,7 @@ export function ProposalStudio({
       criteria={parsedBOM?.rubricCriteria}
       extractionStatus={parsedBOM?.extractionStatus}
       periodMonths={parsedBOM?.periodOfPerformance?.months}
-      outline={auditOutline?.sections}
+      outline={requiredDocuments.flatMap((document) => document.headings)}
       sourceUrl={parsedBOM?.guidelinesUrl ?? (guidelinesUrl.trim() || undefined)}
       summary={grant.summaryText}
       fromSavedRead={savedRead && Boolean(parsedBOM)}
