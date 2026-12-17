@@ -1,4 +1,10 @@
-type Heading = { idx: number; title: string; maxWords?: number; maxPages?: number };
+type Heading = {
+  idx: number;
+  title: string;
+  maxWords?: number;
+  maxCharacters?: number;
+  maxPages?: number;
+};
 
 // Hash the exact writer inputs. Do not put founder text or evidence into a query filter.
 export async function resumeKey(
@@ -10,7 +16,7 @@ export async function resumeKey(
   const source = JSON.stringify([
     identity,
     applicationId ?? null,
-    plan.map((s) => [s.idx, s.title, s.maxWords, s.maxPages]),
+    plan.map((s) => [s.idx, s.title, s.maxWords, s.maxCharacters, s.maxPages]),
     request.system,
     request.prompt,
   ]);

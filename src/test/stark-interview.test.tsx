@@ -13,6 +13,47 @@ afterEach(() => {
 });
 
 describe("StarkInterview", () => {
+  it("asks the funder's own question and shows its limit", () => {
+    const onSaveFact = vi.fn();
+    render(
+      <StarkInterview
+        track="new"
+        factsText="Legal status and EIN: Iowa LLC, registered May 2026"
+        prompts={[
+          {
+            question: "Describe your target market and how this $10,000 will increase capacity.",
+            evidenceQuote:
+              "Describe your target market and how this $10,000 will increase capacity.",
+            maxWords: 4,
+          },
+        ]}
+        onSaveFact={onSaveFact}
+      />,
+    );
+
+    expect(screen.getByText(/Funder question 1/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Describe your target market and how this $10,000 will increase capacity."),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/4 words/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Local need evidence/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/Describe your target market/), {
+      target: { value: "We serve 40 shops in Ames and will buy one oven." },
+    });
+    expect(screen.getByText(/over the funder's limit/i)).toBeInTheDocument();
+    const blocked = screen.getByRole("button", { name: /^Save (?:answer|anyway)$/ });
+    expect(blocked).toBeDisabled();
+    fireEvent.click(blocked);
+    expect(onSaveFact).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Describe your target market/), {
+      target: { value: "We serve 40 shops." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Save (?:answer|anyway)$/ }));
+    expect(onSaveFact).toHaveBeenCalledWith("Funder question 1", "We serve 40 shops.");
+  });
+
   it("asks the first question and saves a real answer as a fact", () => {
     const onSaveFact = vi.fn();
     render(<StarkInterview track="new" factsText="" onSaveFact={onSaveFact} />);
@@ -110,10 +151,10 @@ describe("StarkInterview", () => {
     );
 
     const viewport = render(view(""));
-    const locked = screen.getByRole("button", { name: "Draft with these answers" });
-    expect(locked).toBeDisabled();
-    expect(screen.getByText(/answer “Legal status and EIN”/)).toBeInTheDocument();
-    fireEvent.click(locked);
+    expect(
+      screen.queryByRole("button", { name: "Draft with these answers" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/What is your legal status/)).toBeInTheDocument();
     expect(onDraft).not.toHaveBeenCalled();
 
     viewport.rerender(view("Legal status and EIN: Iowa LLC, registered May 2026"));
@@ -142,7 +183,7 @@ describe("StarkInterview", () => {
     const view = () => (
       <StarkInterview
         track="new"
-        factsText=""
+        factsText="Legal status and EIN: Iowa LLC, registered May 2026"
         storageKey="grant-1"
         criteria={[
           { criterion: "Personnel and management capacity", weightPercent: 40 },

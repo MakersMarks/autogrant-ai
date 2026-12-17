@@ -37,11 +37,11 @@ describe("section plan", () => {
     expect(
       planSections("portal_answers", [
         { title: "Elevator Pitch", maxWords: 100 },
-        { title: "Impact", maxWords: 250, maxPages: 1 },
+        { title: "Impact", maxWords: 250, maxCharacters: 1200, maxPages: 1 },
       ]),
     ).toEqual([
       { idx: 0, title: "Elevator Pitch", maxWords: 100 },
-      { idx: 1, title: "Impact", maxWords: 250, maxPages: 1 },
+      { idx: 1, title: "Impact", maxWords: 250, maxCharacters: 1200, maxPages: 1 },
     ]);
   });
 
@@ -127,6 +127,22 @@ describe("section parsing", () => {
     const planned = planSections("portal_answers")[0]!;
     const body = parseSectionBody(`${"word ".repeat(200)}`, planned);
     expect(body.split(/\s+/u).length).toBeLessThanOrEqual(101);
+  });
+});
+
+describe("section character limits", () => {
+  it("enforces a section character limit and names it in the request", () => {
+    const planned = planSections("portal_answers", [
+      { title: "Use of Funds", maxCharacters: 30 },
+    ])[0]!;
+    const manifest = {
+      system: "SYSTEM RULES",
+      prompt: '{"grant":{}}',
+      plan: [planned],
+    };
+    expect(buildSectionRequest(manifest, planned).prompt).toContain("at most 30 characters");
+    const body = parseSectionBody("word ".repeat(30), planned);
+    expect(body.length).toBeLessThanOrEqual(30);
   });
 });
 

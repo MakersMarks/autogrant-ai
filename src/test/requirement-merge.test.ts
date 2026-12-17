@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertRequirementsForGrant,
   carrySavedSummary,
   grantRequirementBOMSchema,
   mergeRequirementBOMs,
@@ -103,6 +104,42 @@ describe("mergeRequirementBOMs", () => {
     ]);
   });
 
+  it("merges the same question from two sources and keeps its stated limit", () => {
+    const mergedPrompt = mergeRequirementBOMs({
+      grantId: "grant-1",
+      grantTitle: "Community Business Grant",
+      parts: [
+        {
+          ...base,
+          formatting: { submissionMedium: "pdf_upload" },
+          extractedPrompts: [
+            {
+              question: "Provide a concise overview of the proposed project, including:",
+              evidenceQuote: "Provide a concise overview of the proposed project, including:",
+              maxPages: 1,
+            },
+          ],
+        },
+        {
+          ...base,
+          formatting: { submissionMedium: "pdf_upload" },
+          extractedPrompts: [
+            {
+              question:
+                "Provide a concise overview of the proposed project, including: • Company name and location • Summary of the innovation • Expected outcomes",
+              evidenceQuote:
+                "Provide a concise overview of the proposed project, including: Company name and location.",
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(mergedPrompt.extractedPrompts).toHaveLength(1);
+    expect(mergedPrompt.extractedPrompts?.[0]?.question).toContain("Company name and location");
+    expect(mergedPrompt.extractedPrompts?.[0]?.maxPages).toBe(1);
+  });
+
   it("keeps the most specific formatting and flags conflicting limits", () => {
     expect(merged.formatting.pageLimit).toBe(10);
     expect(merged.formatting.wordCountLimit).toBe(5000);
@@ -136,6 +173,7 @@ describe("merge caps", () => {
   it("keeps a merged checklist schema-valid when one grant holds more findings than the caps", () => {
     const part: GrantRequirementBOM = {
       ...base,
+      grantId: "g",
       formatting: { submissionMedium: "not_stated" },
       extractedPrompts: Array.from({ length: 300 }, (_, index) => ({
         question: `Question ${index}?`,
@@ -199,6 +237,154 @@ describe("carrySavedSummary", () => {
       "Grants for rural food businesses in Iowa.",
     );
   });
+
+  it("never carries a summary saved for another grant", () => {
+    const next = mergeRequirementBOMs({ grantId: "grant-1", grantTitle: "T", parts: [first] });
+    const other = { ...saved, grantId: "grant-2" };
+    expect(carrySavedSummary(next, other).summaryText).toBeUndefined();
+  });
+});
+
+describe("grant separation", () => {
+  it("ignores requirements extracted for a different grant", () => {
+    const other: GrantRequirementBOM = {
+      ...first,
+      grantId: "grant-2",
+      grantTitle: "Other Grant",
+      formatting: { submissionMedium: "pdf_upload", pageLimit: 2 },
+      extractedPrompts: [
+        {
+          question: "Describe the other grant plan.",
+          evidenceQuote: "Describe the other grant plan.",
+        },
+      ],
+      rubricCriteria: [
+        {
+          criterion: "Other grant impact",
+          evidenceQuote: "Other grant impact (70%)",
+          weightPercent: 70,
+        },
+      ],
+    };
+    const merged = mergeRequirementBOMs({
+      grantId: "grant-1",
+      grantTitle: "Community Business Grant",
+      parts: [first, other],
+    });
+    expect(merged.extractedPrompts?.map((item) => item.question)).not.toContain(
+      "Describe the other grant plan.",
+    );
+    expect(merged.rubricCriteria?.map((item) => item.criterion)).toEqual(["Community impact"]);
+    expect(merged.formatting.pageLimit).toBe(10);
+    expect(merged.extractionNotes?.join(" ") ?? "").not.toContain("more than one page limit");
+  });
+});
+
+describe("two grants with different formats", () => {
+  const portalGrant: GrantRequirementBOM = {
+    grantId: "portal-grant",
+    grantTitle: "Portal Answers Grant",
+    extractionStatus: "full",
+    formatting: { submissionMedium: "portal_text_fields" },
+    extractedPrompts: [
+      {
+        question: "Describe your business.",
+        evidenceQuote: "Describe your business.",
+        maxWords: 400,
+      },
+      {
+        question: "How will you use the funds?",
+        evidenceQuote: "How will you use the funds?",
+        maxWords: 400,
+      },
+    ],
+    rubricCriteria: [
+      { criterion: "Business case", evidenceQuote: "Business case (40 points)", weightPercent: 40 },
+      { criterion: "Use of funds", evidenceQuote: "Use of funds (60 points)", weightPercent: 60 },
+    ],
+    aiDraftableDocuments: [],
+    userRequiredEvidence: [],
+  };
+  const pdfGrant: GrantRequirementBOM = {
+    grantId: "pdf-grant",
+    grantTitle: "PDF Narrative Grant",
+    extractionStatus: "full",
+    formatting: {
+      submissionMedium: "pdf_upload",
+      pageLimit: 10,
+      fontFamilyRequired: "Times New Roman",
+      evidenceQuote: "Upload a PDF of no more than 10 pages in Times New Roman.",
+    },
+    extractedPrompts: [],
+    rubricCriteria: [
+      {
+        criterion: "Statement of need",
+        evidenceQuote: "Statement of need (30 points)",
+        weightPercent: 30,
+      },
+      { criterion: "Work plan", evidenceQuote: "Work plan (70 points)", weightPercent: 70 },
+    ],
+    aiDraftableDocuments: [
+      {
+        documentType: "project_narrative",
+        requiredHeadings: ["Statement of Need", "Work Plan"],
+        wordLimitsPerSection: { "Statement of Need": 1500, "Work Plan": 2000 },
+        evidenceQuote: "Submit a Statement of Need and a Work Plan in the project narrative.",
+      },
+    ],
+    userRequiredEvidence: [],
+  };
+
+  it("accepts each checklist only for its own grant", () => {
+    expect(() => assertRequirementsForGrant(portalGrant, "portal-grant")).not.toThrow();
+    expect(() => assertRequirementsForGrant(pdfGrant, "pdf-grant")).not.toThrow();
+    expect(() => assertRequirementsForGrant(portalGrant, "pdf-grant")).toThrow(
+      "belongs to a different grant",
+    );
+    expect(() => assertRequirementsForGrant(pdfGrant, "portal-grant")).toThrow(
+      "belongs to a different grant",
+    );
+    expect(() => assertRequirementsForGrant(portalGrant, undefined)).toThrow(
+      "belongs to a different grant",
+    );
+  });
+
+  it("does not mix criteria, limits or formats when parts cross grants", () => {
+    const portalOnly = mergeRequirementBOMs({
+      grantId: "portal-grant",
+      grantTitle: "Portal Answers Grant",
+      parts: [portalGrant, pdfGrant],
+    });
+    expect(portalOnly.extractedPrompts?.map((item) => item.question)).toEqual([
+      "Describe your business.",
+      "How will you use the funds?",
+    ]);
+    expect(portalOnly.rubricCriteria?.map((item) => item.criterion)).toEqual([
+      "Business case",
+      "Use of funds",
+    ]);
+    expect(portalOnly.formatting.submissionMedium).toBe("portal_text_fields");
+    expect(portalOnly.formatting.pageLimit).toBeUndefined();
+    expect(portalOnly.aiDraftableDocuments).toEqual([]);
+
+    const pdfOnly = mergeRequirementBOMs({
+      grantId: "pdf-grant",
+      grantTitle: "PDF Narrative Grant",
+      parts: [pdfGrant, portalGrant],
+    });
+    expect(pdfOnly.extractedPrompts).toEqual([]);
+    expect(pdfOnly.rubricCriteria?.map((item) => item.criterion)).toEqual([
+      "Statement of need",
+      "Work plan",
+    ]);
+    expect(pdfOnly.formatting.submissionMedium).toBe("pdf_upload");
+    expect(pdfOnly.formatting.pageLimit).toBe(10);
+    expect(pdfOnly.formatting.fontFamilyRequired).toBe("Times New Roman");
+    expect(pdfOnly.aiDraftableDocuments[0]?.requiredHeadings).toEqual([
+      "Statement of Need",
+      "Work Plan",
+    ]);
+  });
 });
 
 describe("merge sanitizing", () => {
@@ -206,7 +392,7 @@ describe("merge sanitizing", () => {
     const merged = mergeRequirementBOMs({
       grantId: "g",
       grantTitle: "T",
-      parts: [{ ...base, formatting: { submissionMedium: "not_stated" } }],
+      parts: [{ ...base, grantId: "g", formatting: { submissionMedium: "not_stated" } }],
       notes: [`One section could not be analyzed by the AI: ${"x".repeat(600)}`],
     });
 

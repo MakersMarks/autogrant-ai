@@ -8,6 +8,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import type { FunderPrompt } from "@/lib/ai/proposal-policy";
 import type { ReadinessTrack } from "@/lib/drafting/readiness-interview";
 import { challengeAnswer } from "@/lib/drafting/question-challenge";
 import {
@@ -77,6 +78,7 @@ export function StarkInterview({
   track,
   factsText,
   criteria = [],
+  prompts,
   storageKey,
   onSaveFact,
   onDraft,
@@ -86,6 +88,8 @@ export function StarkInterview({
   track: ReadinessTrack;
   factsText: string;
   criteria?: readonly StarkCriterion[] | undefined;
+  /** The notice's extracted questions, in the funder's order. */
+  prompts?: readonly FunderPrompt[] | undefined;
   /** The grant id, so Not sure stays with this grant between visits. */
   storageKey?: string | undefined;
   onSaveFact: (label: string, answer: string) => void;
@@ -95,8 +99,8 @@ export function StarkInterview({
   onAskHelp?: ((question: { label: string; question: string }) => void) | undefined;
 }) {
   const plan = useMemo(
-    () => starkInterviewPlan({ track, factsText, criteria }),
-    [track, factsText, criteria],
+    () => starkInterviewPlan({ track, factsText, criteria, ...(prompts ? { prompts } : {}) }),
+    [track, factsText, criteria, prompts],
   );
   const gate = useMemo(() => starkEligibilityGate({ track, factsText }), [track, factsText]);
   const isMobile = useIsMobile();
@@ -137,6 +141,10 @@ export function StarkInterview({
 
   const current = remaining[0];
   const warning = current ? starkAnswerPushback(current, draft) : null;
+  const draftWords = draft.trim() ? draft.trim().split(/\s+/u).length : 0;
+  const overWords = current?.maxWords !== undefined && draftWords > current.maxWords;
+  const overCharacters =
+    current?.maxCharacters !== undefined && draft.length > current.maxCharacters;
   const hasSkips = skips.questions.length > 0 || skips.criteria.length > 0;
   const allSkipped = !current && plan.questions.length > 0;
 
@@ -145,7 +153,7 @@ export function StarkInterview({
   const shownChallenge =
     challenge && current && answered[current.id] !== challenge.kind ? challenge : null;
   const save = () => {
-    if (!current || !clean) return;
+    if (!current || !clean || overWords || overCharacters) return;
     if (challenge) {
       const next = { ...skips, answered: { ...answered, [current.id]: challenge.kind } };
       setAnswered(next.answered);
@@ -283,6 +291,17 @@ export function StarkInterview({
               </p>
             )}
             <p className="text-xs leading-relaxed text-muted-foreground">{current.help}</p>
+            {(current.maxWords !== undefined || current.maxCharacters !== undefined) && (
+              <p className="text-[11px] text-muted-foreground">
+                Funder limit:{" "}
+                {[
+                  current.maxWords === undefined ? "" : `${current.maxWords} words`,
+                  current.maxCharacters === undefined ? "" : `${current.maxCharacters} characters`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
           </div>
 
           {current.kind === "choice" ? (
@@ -303,7 +322,7 @@ export function StarkInterview({
             <textarea
               aria-label={current.question}
               value={draft}
-              maxLength={300}
+              maxLength={2000}
               rows={4}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={current.placeholder}
@@ -329,9 +348,16 @@ export function StarkInterview({
             </p>
           )}
 
+          {overWords || overCharacters ? (
+            <p role="status" className="text-[11px] font-semibold text-destructive">
+              You are over the funder's limit. Shorten the answer before you save it.
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] text-muted-foreground">
-              {current.kind === "choice" ? "Choose one" : `${draft.length} / 300 characters`}
+              {current.kind === "choice"
+                ? "Choose one"
+                : `${draftWords}${current.maxWords === undefined ? "" : ` / ${current.maxWords}`} words · ${draft.length}${current.maxCharacters === undefined ? "" : ` / ${current.maxCharacters}`} characters`}
             </span>
             <span className="flex-1" />
             {onAskHelp && (
@@ -352,7 +378,7 @@ export function StarkInterview({
             </button>
             <button
               type="button"
-              disabled={!clean}
+              disabled={!clean || overWords || overCharacters}
               onClick={save}
               className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
             >

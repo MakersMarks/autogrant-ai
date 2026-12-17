@@ -84,4 +84,17 @@ describe("grantFromPool", () => {
     expect(grant.publicWinnerHistoryUrl).toBe("https://example.org/winners");
     expect(grant.officialUrl).toBe("https://example.org/apply");
   });
+
+  it("reads the checked funder page when no separate solicitation URL exists", () => {
+    const grant = grantFromPool(
+      {
+        ...pooledGrant,
+        sourceUrl: "https://example.org/program-guidelines",
+      },
+      "BC",
+    );
+
+    expect(grant.guidelinesUrl).toBe("https://example.org/program-guidelines");
+    expect(grant.officialUrl).toBe("https://example.org/apply");
+  });
 });

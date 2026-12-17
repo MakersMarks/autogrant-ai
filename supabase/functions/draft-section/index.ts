@@ -4098,6 +4098,7 @@ var NEVER = INVALID;
 // src/lib/business-stage.ts
 var STAGE_OPTION_VALUES = [
   "Idea / Pre-Launch Founder",
+  "Early Business",
   "Established Operating Business"
 ];
 function isStageOptionValue(value) {
@@ -4129,16 +4130,44 @@ var intakeSchema = external_exports.object({
   funding_goal: external_exports.string().max(100),
   demographics: external_exports.array(external_exports.string().max(100)).max(100),
   location: external_exports.string().max(200),
-  funding_purpose: external_exports.string().max(500)
+  funding_purpose: external_exports.string().max(500),
+  /** The business story. Optional so an older caller never erases it. */
+  voice_sample: external_exports.string().max(8e3).optional()
 });
-var wordCount = (text2) => text2.trim() ? text2.trim().split(/\s+/u).length : 0;
 var summarySchema = external_exports.object({
-  problem: external_exports.string().trim().min(1).refine((s) => wordCount(s) <= 300, "Core problem must be 300 words or fewer."),
-  solution: external_exports.string().trim().min(1).refine((s) => wordCount(s) <= 300, "Proposed solution must be 300 words or fewer.")
+  /** The grant this summary belongs to. */
+  grantId: external_exports.string().trim().max(200).optional(),
+  grantTitle: external_exports.string().trim().max(300).optional(),
+  funder: external_exports.string().trim().max(200).optional(),
+  requestedAmount: external_exports.string().trim().max(100).optional(),
+  /** The funder's own stated limit and wording, when the notice gives them. */
+  maxWords: external_exports.number().int().positive().max(1e4).optional(),
+  maxCharacters: external_exports.number().int().positive().max(3e4).optional(),
+  summaryPrompt: external_exports.string().trim().max(2e3).optional(),
+  /** The drafted narrative this summary compresses. */
+  narrative: external_exports.string().trim().max(3e4).optional(),
+  budget: external_exports.object({
+    total: external_exports.number().finite().nonnegative(),
+    grantRequest: external_exports.number().finite().nonnegative(),
+    match: external_exports.number().finite().nonnegative(),
+    lines: external_exports.array(
+      external_exports.object({
+        label: external_exports.string().trim().max(200),
+        amount: external_exports.number().finite().nonnegative(),
+        purpose: external_exports.string().trim().max(300).optional(),
+        milestone: external_exports.string().trim().max(300).optional()
+      })
+    ).max(40).default([])
+  }).optional()
 });
 function clampWords(text2, max) {
   const words = text2.trim().split(/\s+/u);
   return words.length <= max ? text2.trim() : words.slice(0, max).join(" ").replace(/[,;:]$/u, "") + "\u2026";
+}
+function clampCharacters(text2, max) {
+  const clean = text2.trim();
+  if (clean.length <= max) return clean;
+  return clean.slice(0, Math.max(0, Math.floor(max))).trimEnd();
 }
 function toCleanText(md) {
   return md.replace(/^#{1,6}\s+/gm, "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1").replace(/(^|\s)\*(\S.+?)\*/g, "$1$2").replace(/`([^`]+)`/g, "$1").replace(/^\s*[-*]\s+/gm, "\u2022 ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").trim();
@@ -4151,6 +4180,8 @@ function outline(plan) {
 function limitsFor(section) {
   const parts = [];
   if (section.maxWords !== void 0) parts.push(`at most ${section.maxWords} words`);
+  if (section.maxCharacters !== void 0)
+    parts.push(`at most ${section.maxCharacters} characters`);
   if (section.maxPages !== void 0) parts.push(`at most ${section.maxPages} pages`);
   return parts.length ? ` Keep this section to ${parts.join(" and ")}.` : "";
 }
@@ -4200,7 +4231,9 @@ function parseSectionBody(text2, section) {
   const body = parts.length >= 3 ? (parts[2] ?? "").trim() : trimmed;
   if (!body) throw new Error("The AI returned an empty section. Nothing was saved.");
   const clean = toCleanText(body);
-  return section.maxWords ? clampWords(clean, section.maxWords) : clean;
+  let limited = section.maxWords ? clampWords(clean, section.maxWords) : clean;
+  if (section.maxCharacters) limited = clampCharacters(limited, section.maxCharacters);
+  return limited;
 }
 
 // src/lib/drafting/supabase-ledger.ts
@@ -4301,7 +4334,11 @@ var FALLBACK_MODELS = [
 ];
 function modelChain(env) {
   const configured = [env("AI_DRAFT_MODEL")?.trim(), env("AI_FREE_MODEL")?.trim()];
-  return [...new Set([...configured, ...FALLBACK_MODELS].filter((model) => Boolean(model)))];
+  return [
+    ...new Set(
+      [...configured, ...FALLBACK_MODELS].filter((model) => Boolean(model))
+    )
+  ];
 }
 function providerMessage(payload) {
   if (!payload || typeof payload !== "object") return "";

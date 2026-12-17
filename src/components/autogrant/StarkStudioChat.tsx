@@ -11,6 +11,7 @@ import {
   COPILOT_TIMEOUT_MS,
   friendlyClientError,
 } from "@/lib/ai/client-errors";
+import type { FunderPrompt } from "@/lib/ai/proposal-policy";
 import type { Grant } from "@/lib/grants";
 import { documentHelp } from "@/lib/grants/document-advice";
 import { einExplanation, einLabel, type EinNeed } from "@/lib/grants/grant-needs";
@@ -43,6 +44,8 @@ type ChatTask = {
   focus: { label: string; question: string };
   fileKey?: string;
   choices?: readonly string[];
+  maxWords?: number;
+  maxCharacters?: number;
 };
 
 const CHAT_STORAGE_PREFIX = "autogrant:stark-chat:";
@@ -238,6 +241,7 @@ export function StarkStudioChat({
   onSaveFact,
   criteria,
   sourceQuestions,
+  prompts,
   ein,
   info,
   uploads,
@@ -255,6 +259,7 @@ export function StarkStudioChat({
   onSaveFact: (label: string, answer: string) => void;
   criteria?: readonly StarkCriterion[] | undefined;
   sourceQuestions?: readonly string[] | undefined;
+  prompts?: readonly FunderPrompt[] | undefined;
   ein: EinNeed;
   info: readonly { label: string; detail: string }[];
   uploads: readonly {
@@ -293,7 +298,12 @@ export function StarkStudioChat({
   const orderedTasks = useMemo<ChatTask[]>(() => {
     const factTasks: ChatTask[] = [];
     const seen = new Set<string>();
-    const addQuestion = (question: ReadinessQuestion) => {
+    const addQuestion = (
+      question: ReadinessQuestion & {
+        maxWords?: number;
+        maxCharacters?: number;
+      },
+    ) => {
       if (seen.has(question.id)) return;
       seen.add(question.id);
       factTasks.push({
@@ -305,10 +315,15 @@ export function StarkStudioChat({
         ...(question.kind === "choice" && question.choices?.length
           ? { choices: question.choices }
           : {}),
+        ...(question.maxWords === undefined ? {} : { maxWords: question.maxWords }),
+        ...(question.maxCharacters === undefined ? {} : { maxCharacters: question.maxCharacters }),
       });
     };
     if (sourceQuestions) {
       for (const question of sourceQuestions) {
+        const sourcePrompt = (prompts ?? []).find(
+          (item) => item.question.trim() === question.trim(),
+        );
         addQuestion({
           id: `notice:${question}`,
           label: question,
@@ -316,10 +331,13 @@ export function StarkStudioChat({
           help: "The funder asks for this response.",
           placeholder: "Your answer",
           kind: "text",
+          ...(sourcePrompt?.maxWords === undefined ? {} : { maxWords: sourcePrompt.maxWords }),
+          ...(sourcePrompt?.maxCharacters === undefined
+            ? {}
+            : { maxCharacters: sourcePrompt.maxCharacters }),
         });
       }
     } else {
-      if (!gate.open && gate.question) addQuestion(gate.question);
       for (const question of plan.questions) addQuestion(question);
     }
     const fileTasks: ChatTask[] = missingUploads.map((item) => ({
@@ -334,7 +352,7 @@ export function StarkStudioChat({
       fileKey: item.key,
     }));
     return [...fileTasks, ...factTasks];
-  }, [gate, plan.questions, missingUploads, sourceQuestions]);
+  }, [plan.questions, missingUploads, sourceQuestions, prompts]);
 
   const pendingTasks = orderedTasks.filter(
     (task) => !handled.includes(task.id) && !parked.includes(task.id),
@@ -342,6 +360,12 @@ export function StarkStudioChat({
   const activeTask = pendingTasks[0] ?? null;
   const showTaskPrompt = Boolean(activeTask && hiddenPromptId !== activeTask.id);
   const tasksTotal = orderedTasks.length;
+  const inputWords = input.trim() ? input.trim().split(/\s+/u).length : 0;
+  const inputOverLimit = Boolean(
+    activeTask?.kind === "fact" &&
+    ((activeTask.maxWords !== undefined && inputWords > activeTask.maxWords) ||
+      (activeTask.maxCharacters !== undefined && input.length > activeTask.maxCharacters)),
+  );
 
   useEffect(() => {
     saveStoredChat(storageKey, { messages, handled, parked });
@@ -488,18 +512,27 @@ export function StarkStudioChat({
   const send = (raw: string) => {
     const clean = raw.replace(/\s+/gu, " ").trim();
     if (!clean || busy) return;
+    const task = activeTask;
+    const dontKnow = HELP_PATTERN.test(clean);
+    const saysLack = LACK_PATTERN.test(clean);
+    const asking = /\?/u.test(clean);
+    if (
+      task?.kind === "fact" &&
+      !dontKnow &&
+      !saysLack &&
+      !asking &&
+      ((task.maxWords !== undefined && raw.trim().split(/\s+/u).length > task.maxWords) ||
+        (task.maxCharacters !== undefined && raw.length > task.maxCharacters))
+    )
+      return;
     setInput("");
     const prior = messages;
     const userMessage: ChatMessage = { role: "user", content: clean };
     const base = [...prior, userMessage];
-    const task = activeTask;
     if (!task) {
       void askStark(clean, base, base);
       return;
     }
-    const dontKnow = HELP_PATTERN.test(clean);
-    const saysLack = LACK_PATTERN.test(clean);
-    const asking = /\?/u.test(clean);
     if (task.kind === "file") {
       if (dontKnow || saysLack || NO_FILE_PATTERN.test(clean) || LINK_PATTERN.test(clean)) {
         park(task.id);
@@ -540,7 +573,7 @@ export function StarkStudioChat({
       return;
     }
     if (!asking) {
-      onSaveFact(task.label, clean.slice(0, 280));
+      onSaveFact(task.label, clean.slice(0, 2000));
       setHiddenPromptId(null);
       setMessages([...base, { role: "assistant", content: "Thanks. I saved that." }]);
       return;
@@ -704,7 +737,7 @@ export function StarkStudioChat({
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
-                    send(input);
+                    if (!inputOverLimit) send(input);
                   }
                 }}
                 rows={1}
@@ -714,12 +747,31 @@ export function StarkStudioChat({
               />
               <button
                 type="submit"
-                disabled={busy || !input.trim()}
+                disabled={busy || !input.trim() || inputOverLimit}
                 className="rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
               >
                 Send
               </button>
             </div>
+            {activeTask &&
+              showTaskPrompt &&
+              activeTask.kind === "fact" &&
+              (activeTask.maxWords !== undefined || activeTask.maxCharacters !== undefined) && (
+                <p
+                  role="status"
+                  className={`mt-1.5 text-[11px] ${
+                    inputOverLimit ? "font-semibold text-destructive" : "text-muted-foreground"
+                  }`}
+                >
+                  {inputWords}
+                  {activeTask.maxWords === undefined ? "" : ` / ${activeTask.maxWords}`} words ·{" "}
+                  {input.length}
+                  {activeTask.maxCharacters === undefined
+                    ? ""
+                    : ` / ${activeTask.maxCharacters}`}{" "}
+                  characters{inputOverLimit ? " · over the funder's limit" : ""}
+                </p>
+              )}
             {activeTask && showTaskPrompt && (
               <button
                 type="button"

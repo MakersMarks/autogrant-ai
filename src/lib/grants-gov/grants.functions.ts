@@ -579,7 +579,7 @@ export async function getSiteGrantDetails(grantId: string) {
       eligibilitySummary: listed.summaryText,
       minimumMonthsInBusiness: listed.minMonthsInBusiness ?? null,
       officialUrl: listed.directApplyUrl,
-      guidelinesUrl: listed.sourceSolicitationUrl ?? listed.directApplyUrl,
+      guidelinesUrl: listed.sourceSolicitationUrl ?? listed.sourceUrl ?? listed.directApplyUrl,
       solicitationText: null,
       scoringCriteria: null,
       extractedPrompts: [],
