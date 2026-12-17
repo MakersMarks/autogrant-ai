@@ -2,11 +2,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
 /**
- * `profiles` cascades from `auth.users`, but `applications` and
- * `vault_documents` have no foreign key, so deleting the auth user alone would
- * leave the applicant's tracker and Vault rows behind. Vault objects also live
- * in storage, outside the database. Account deletion therefore removes all
- * three explicitly, then the sign-in account last.
+ * `profiles` cascades from `auth.users`, and `draft_jobs`/`draft_sections`
+ * cascade from `profiles`. But `applications` and `vault_documents` have no
+ * foreign key, so deleting the auth user alone would leave the applicant's
+ * tracker and Vault rows behind. Vault objects also live in storage, outside
+ * the database. `analytics_events` is server-only and has no foreign key, so
+ * its `user_id` link is cleared explicitly and the events stay as anonymous
+ * counts. Account deletion therefore removes the Vault objects, the tracker,
+ * Vault records and analytics link, then the profile and sign-in account last.
  */
 export type AccountDeleteClient = SupabaseClient<Database>;
 
@@ -86,6 +89,16 @@ export async function deleteAccountForUser(
   const { error: vaultError } = await admin.from("vault_documents").delete().eq("user_id", userId);
   if (vaultError) {
     throw new Error(`Could not remove the Vault records: ${vaultError.message}`);
+  }
+
+  const { error: analyticsError } = await admin
+    .from("analytics_events")
+    .update({ user_id: null })
+    .eq("user_id", userId);
+  if (analyticsError) {
+    throw new Error(
+      `Could not remove the account link from usage events: ${analyticsError.message}`,
+    );
   }
 
   const { error: profileError } = await admin.from("profiles").delete().eq("id", userId);

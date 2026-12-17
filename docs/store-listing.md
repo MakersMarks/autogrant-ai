@@ -1,6 +1,6 @@
 # AutoGrant AI store listing, privacy answers and review notes
 
-Written from the app code checked on 16 December 2026. Paste each block into the store
+Written from the app code checked on 17 December 2026. Paste each block into the store
 console. Check every answer against the live app before you submit. Do not put passwords,
 keys or private account details in this file or the repository.
 
@@ -164,7 +164,7 @@ AutoGrant AI is free to use. There are no ads and no in-app purchases. Vault fil
 - Price: **Free**. In-app purchases: **None**. Ads: **No**.
 - Contact email: `magoneesupport@gmail.com`.
 - Website: app site URL.
-- Privacy policy URL: `/privacy` URL. You must update the page first (see below).
+- Privacy policy URL: `/privacy` URL. Deletion page URL: `/privacy#delete-account`.
 - App access: use the review instructions at the end of this file.
 - Graphics: app icon 512 x 512 PNG (32-bit, no transparency), feature graphic 1024 x 500,
   at least 2 phone screenshots. Add tablet screenshots if you list the app for tablets.
@@ -177,46 +177,42 @@ These answers are based on the current code and the public `/privacy` page. They
 starting point, not legal advice. Confirm every line with the live app and your service
 providers before you press submit.
 
-### First fix these gaps
+### Privacy fixes completed (17 December 2026)
 
-- [ ] **Update the public `/privacy` page before submitting.** It currently explains AI
-  use, what not to upload, private Vault storage and analytics in general terms. Apple and
-  Google need a full privacy policy. Add:
-  - [ ] Who runs AutoGrant AI, contact email and mailing address if required.
-  - [ ] What data is collected: account name, email, optional phone, optional
-    notification email, business profile, business address/location, funding goal and
-    purpose, self-reported owner facts, Vault files and photos, drafts, chat messages,
-    budgets, price lookups, tracker data, deposit records and bank reference details,
-    support access records and usage analytics.
-  - [ ] How each type is used, including grant matching, drafting, Vault processing,
-    reminders, analytics and account support.
-  - [ ] Third-party services: Supabase (auth, database, storage), Cloudflare (hosting and
-    logs), AI providers (Google AI Studio/Gemini, OpenRouter models, Lovable AI gateway;
-    models may include Anthropic and OpenAI), the U.S. Census geocoder for address lookup,
-    Brave/Exa for the owner's public web research brief (no user files), Resend for owner
-    security alerts, and Google Fonts on the public site. Name each provider and what it
-    receives.
-  - [ ] AI processing details: what is sent, whether providers store or use it for
-    training, and how long they keep it. Check your actual provider settings and write
-    what is true.
-  - [ ] Retention periods and deletion: what is deleted at once, what may remain in
-    backups or logs, and how long it stays.
-  - [ ] Account deletion steps: Settings > Delete account > type DELETE, plus a way for
-    people who cannot sign in to ask for deletion by email.
-  - [ ] Security, data location/international transfer, children's privacy, changes to the
-    policy and effective date.
-  - [ ] A clear statement that AutoGrant does not sell personal data and has no ads or
-    tracking for advertising.
-  - [ ] Decide whether the policy is for the website and the apps. Add the same text or a
-    short app section that covers the iOS and Android app.
-- [ ] **Fix account deletion before store submission.** The delete function removes the
-  sign-in account, profile, applications and Vault files/records. It does not remove
-  `analytics_events` rows that carry `user_id`. Remove or anonymize those rows when an
-  account is deleted. Also confirm every other user-owned table is removed by cascade
-  (including draft jobs/sections and any future tables) and check server logs.
-- [ ] **Check the price lookup log.** `price_searches` stores the item query, month and
-  found flag, with no account id. Decide whether to declare in-app search history or stop
-  logging raw queries. Disclose it in the privacy policy.
+- [x] **The public `/privacy` page now has the full policy.** It applies to the website,
+  iPhone app and Android app. It covers:
+  - who runs AutoGrant AI and the support email (`magoneesupport@gmail.com`). Add a mailing
+    address only if Apple or Google asks for one.
+  - account name, sign-in email, optional phone and notification email, business profile
+    and address, funding goal and purpose, optional owner facts, Vault files and photos,
+    drafts, tracker, budgets, Stark chat, price lookups, deposit records, bank reference
+    details (last 4 digits only), support access records, usage analytics and security
+    alert records.
+  - how each type is used for matching, drafting, Vault reading, local reminders,
+    analytics, support and security.
+  - third parties: Supabase, Cloudflare, Google AI Studio/Gemini, OpenRouter model makers
+    (Anthropic, OpenAI, Google, NVIDIA, Z.AI), the Lovable AI gateway, U.S. Census Bureau,
+    Census Reporter, Brave Search/Exa, public store pages, Resend, Google Fonts and
+    Apple/Google phone services. Each item names what it receives.
+  - AI processing: what is sent, that AutoGrant keeps no prompt except the saved draft or
+    message, that AutoGrant does not train its own models, and that each provider's own
+    terms cover its retention and training.
+  - retention, provider backups/logs, deletion steps in the app (Settings > Delete account
+    > type DELETE) and by email, security, data location, children's privacy, changes and
+    the effective date.
+  - no sale of personal data and no ads or ad tracking.
+- [x] **Account deletion now clears the analytics link.** `deleteAccountForUser` sets
+  `user_id` to null on that account's `analytics_events` rows before deleting the profile
+  and auth user. The sign-in account and auth metadata, profile, applications and Vault
+  files/records are removed. `draft_jobs` and `draft_sections` cascade from `profiles`.
+- [x] **The price lookup log is disclosed.** `price_searches` stores the item query, month
+  and found flag with no account id. Shared `product_prices` rows also have no account id.
+  Both store answers below now mark search history as collected but not linked.
+- [x] **Chat storage is disclosed.** Stark chat stays in browser/app storage and clears on
+  sign out. Each reply sends the message to the AI provider. Both store answers now match.
+
+### Still open before you submit
+
 - [ ] **Check the real data list in Supabase.** List the tables and storage folders that
   hold user data and make sure the policy, Apple App Privacy and Play Data safety all
   match that list.
@@ -263,7 +259,7 @@ item. AutoGrant has no advertising or cross-app tracking.
 | User Content → Other User Content | Yes | Yes | App Functionality | Vault documents, drafts, chat inputs, budget notes, tracker notes and other text the user enters. |
 | Identifiers → User ID | Yes | Yes | App Functionality | Supabase account id that owns the profile, files and tracker. |
 | Usage Data → Product Interaction | Yes | Yes | Analytics | First-party analytics: page views, button/funnel events, device type, path, referrer/UTM words, country and a per-tab session id. Signed-in events store the user id. No ads, no cross-app tracking. |
-| Search History | Check | No | Analytics or App Functionality | Price lookup queries are logged in `price_searches` with month and found flag, no account id. Either declare it or stop storing raw queries. |
+| Search History | Yes | No | Analytics or App Functionality | Price lookup queries are logged in `price_searches` with month and found flag, no account id. Disclosed in `/privacy`. |
 | Diagnostics | No, unless added | — | — | No crash-reporting SDK found in the app code. Check hosting logs and any future monitoring. |
 | Audio Data | Check | — | — | Only if dictation audio reaches AutoGrant or a speech provider. The app does not store audio. |
 
@@ -298,18 +294,20 @@ service-provider processing or "sharing", and answer truthfully.
 | Location → Precise location | Check | Yes | Yes | App functionality | Device coordinates from the location button. Mark processed ephemerally only if you confirm the server and Census call do not store or log them. |
 | Photos and videos → Photos | Yes | Yes | Yes | App functionality | Images uploaded to the Vault or selected with the file/photo picker. No video upload. |
 | Files and docs | Yes | Yes | Yes | App functionality | Vault documents and exported drafts/files. |
-| Audio files | Check | — | Yes | App functionality | Only if dictation audio is received or stored. Confirm platform speech behavior. |
-| Messages → Other in-app messages | Check | Yes | Yes | App functionality | Chat messages with Stark stay in browser storage; they are sent to the AI provider for each reply. Declare if you keep chat on the server or treat provider processing as collection. Otherwise cover chat inputs under Other user-generated content and explain in the policy. |
+| Audio files | No, unless platform speech sends it | — | Yes | App functionality | Policy says dictation uses the browser/device speech service. AutoGrant does not receive or store audio. Confirm iOS and Android WebView speech behavior before submit. |
+| Messages → Other in-app messages | Yes | Yes | Yes | App functionality | Stark chat stays in browser/app storage and is sent to the AI provider for each reply. AutoGrant does not store chat on its server. Disclosed in `/privacy`. |
 | App activity → App interactions | Yes | Yes | No | Analytics | First-party page views, clicks/funnel events, device type, path, referrer/UTM words, country and per-tab session id. |
-| App activity → In-app search history | Check | No | Yes | Analytics or App functionality | Price lookup queries in `price_searches` (query, month, found; no account id). Declare or stop logging raw queries. |
+| App activity → In-app search history | Yes | No | Yes | Analytics | Price lookup queries in `price_searches` (query, month, found; no account id). Disclosed in `/privacy`. |
 | App activity → Other user-generated content | Yes | Yes | Yes | App functionality | Drafts, tracker notes, chat inputs and other text saved in the account. |
 | App info and performance → Crash logs / Diagnostics | No, unless added | — | — | — | No crash SDK found. Check Cloudflare/server logs. Add this if you enable reporting. |
 | Device or other IDs | No | — | — | — | No advertising ID or device ID. The analytics session id is a random per-tab label, not a device id. |
 
 - Data encrypted in transit: **Yes**. Confirm every endpoint uses HTTPS.
-- Data deletion: **Yes**. Use in-app Settings > Delete account. After you fix the
-  `analytics_events` gap and update `/privacy`, provide the public deletion page URL
-  (for example the updated `/privacy` page with deletion steps and the support email).
+- Data deletion: **Yes**. Use in-app Settings > Delete account > type DELETE. Use
+  `https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/privacy#delete-account`
+  as the public deletion page URL. It lists in-app steps and email steps. Deletion removes
+  the sign-in account and auth metadata, profile, tracker, drafts and Vault files/records,
+  and sets `user_id` to null on `analytics_events` rows. Price lookup logs have no account id.
 - Ads: **No**.
 - Independent security review: **No**, unless you pay for and complete one.
 - Families policy: not a children's app. Pick the adult target audience.
@@ -361,10 +359,10 @@ Native features:
 This is a Capacitor app with native local deadline reminders, native file save/share, system browser links, native geolocation, native splash and status bar handling, and a local offline fallback. The web content loads from our production site so content fixes ship without a new build.
 
 Account deletion:
-Settings > Delete account > type DELETE > Delete account permanently. This deletes the sign-in account, business profile, application tracker and Vault files and records. [Before submitting, remove this note and confirm analytics rows are also deleted.]
+Settings > Delete account > type DELETE > Delete account permanently. This deletes the sign-in account and its metadata, business profile, application tracker, drafts and Vault files and records. It also removes the account ID from usage events, so they stay only as anonymous counts.
 
 Data and AI:
-AutoGrant sends only the facts, documents and notice text needed for each request to an AI provider. AI drafts can be wrong and may show bracketed placeholders. The app does not submit applications, does not guarantee awards and is not legal or tax advice. Users review and submit on the funder's site. There are no ads, no in-app purchases and no public user-generated content.
+The Privacy and AI use page at https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/privacy lists the data collected, third parties, retention and deletion steps. AutoGrant sends only the facts, documents and notice text needed for each request to an AI provider. AI drafts can be wrong and may show bracketed placeholders. The app does not submit applications, does not guarantee awards and is not legal or tax advice. Users review and submit on the funder's site. There are no ads, no in-app purchases and no public user-generated content.
 
 Permissions:
 - Notifications: local grant deadline reminders only.
@@ -392,11 +390,13 @@ Sign in with the email and password fields on the welcome screen. Google and App
 
 ## Before you press submit
 
-- [ ] Update `/privacy` with the missing sections above.
-- [ ] Fix account deletion so analytics rows tied to the user id are removed or anonymized.
-- [ ] Decide how to handle price lookup queries and chat storage, then answer the matching
-  privacy questions consistently in both stores and the policy.
-- [ ] Confirm AI provider settings, retention and subprocessors.
+- [x] Update `/privacy` with the full policy (done 17 December 2026).
+- [x] Fix account deletion so analytics rows tied to the user id are removed or anonymized
+  (done: `user_id` is set to null, so events stay as anonymous counts).
+- [x] Decide how to handle price lookup queries and chat storage, then answer the matching
+  privacy questions consistently in both stores and the policy (done: price queries and
+  shared prices have no account id; chat stays on the device and is sent to the AI provider).
+- [ ] Confirm AI provider settings, retention and subprocessors match the policy wording.
 - [ ] Test the review account and phone reminders on a real device. Reset the account data
   after review if needed.
 - [ ] Capture screenshots on a clean review account. Remove personal emails, files and
