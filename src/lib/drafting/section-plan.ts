@@ -4,6 +4,7 @@ import {
   documentSpecs,
   toCleanText,
   type DocumentType,
+  type SectionSpec,
 } from "@/lib/ai/proposal-policy";
 
 /**
@@ -13,20 +14,8 @@ import {
  * it instead of re-deriving headings, which is what keeps two writers from
  * producing different structures.
  */
-export type PlannedSection = {
-  idx: number;
-  title: string;
-  maxWords?: number;
-  maxCharacters?: number;
-  maxPages?: number;
-};
-
-export type SectionLimit = {
-  title: string;
-  maxWords?: number;
-  maxCharacters?: number;
-  maxPages?: number;
-};
+export type PlannedSection = SectionSpec & { idx: number };
+export type SectionLimit = SectionSpec;
 
 /** The manifest is the bank's memory: inputs frozen at start so a handoff inherits them. */
 export type DraftManifest = {
@@ -71,9 +60,9 @@ function outline(plan: PlannedSection[]) {
 function limitsFor(section: PlannedSection) {
   const parts: string[] = [];
   if (section.maxWords !== undefined) parts.push(`at most ${section.maxWords} words`);
-  if (section.maxCharacters !== undefined)
-    parts.push(`at most ${section.maxCharacters} characters`);
   if (section.maxPages !== undefined) parts.push(`at most ${section.maxPages} pages`);
+  if (section.maxCharacters !== undefined)
+    parts.push(`at most ${section.maxCharacters} characters, including spaces, in the body`);
   return parts.length ? ` Keep this section to ${parts.join(" and ")}.` : "";
 }
 
@@ -126,7 +115,11 @@ function normalizeHeading(value: string): string {
  * storing another section's prose under this heading would silently corrupt the
  * document, and the section is cheap to regenerate.
  */
-export function parseSectionBody(text: string, section: PlannedSection): string {
+export function parseSectionBody(
+  text: string,
+  section: PlannedSection,
+  options: { rejectOverCharacterLimit?: boolean } = {},
+): string {
   const trimmed = text.trim();
   const parts = trimmed.split(/^##\s+(.+)$/gm);
   const heading = parts.length >= 3 ? normalizeHeading(parts[1] ?? "") : "";
@@ -145,9 +138,21 @@ export function parseSectionBody(text: string, section: PlannedSection): string 
   const body = parts.length >= 3 ? (parts[2] ?? "").trim() : trimmed;
   if (!body) throw new Error("The AI returned an empty section. Nothing was saved.");
   const clean = toCleanText(body);
+  if (options.rejectOverCharacterLimit) assertSectionCharacterLimit(section, clean);
   let limited = section.maxWords ? clampWords(clean, section.maxWords) : clean;
   if (section.maxCharacters) limited = clampCharacters(limited, section.maxCharacters);
   return limited;
+}
+
+/** Match the HTML maxlength count, including spaces and UTF-16 surrogate pairs. */
+export function assertSectionCharacterLimit(
+  section: Pick<SectionSpec, "title" | "maxCharacters">,
+  body: string,
+) {
+  if (section.maxCharacters !== undefined && body.length > section.maxCharacters)
+    throw new Error(
+      `The answer to "${section.title}" is ${body.length} characters. The funder allows ${section.maxCharacters}. Continue drafting to retry this section.`,
+    );
 }
 
 /** Deterministic assembly: headings and order come from the plan, never from a model. */

@@ -44,6 +44,7 @@ import {
   checkDocument,
   checkPackage,
   requiredDocumentsFromNotice,
+  noticeDraftSections,
 } from "@/lib/ai/document-standards";
 import {
   programGuidanceForProgram,
@@ -244,6 +245,9 @@ function ProposalStudioForGrant({
   const [guidelinesUrl, setGuidelinesUrl] = useState(
     grant.guidelinesUrl ?? grant.officialUrl ?? grant.portalUrl ?? "",
   );
+  const applicationUrl = [grant.portalUrl, grant.officialUrl]
+    .map((url) => url?.trim())
+    .find((url) => url && /^https?:\/\//iu.test(url) && url !== guidelinesUrl.trim());
   const [parsedBOM, setParsedBOM] = useState<GrantRequirementBOM | null>(null);
   /** True when the checklist came back from the Vault, not this session's read. */
   const [savedRead, setSavedRead] = useState(false);
@@ -559,7 +563,8 @@ function ProposalStudioForGrant({
     userRequiredEvidence: [],
   };
   const bom = parsedBOM ?? defaultBOM;
-  const canReadNotice = guidelinesUrl.trim().length > 0 || solicitationText.trim().length >= 100;
+  const canReadNotice =
+    Boolean(guidelinesUrl.trim() || applicationUrl) || solicitationText.trim().length >= 100;
   const solicitationWordLimits = parsedBOM
     ? findRequirementsForType(parsedBOM, type)?.wordLimitsPerSection
     : undefined;
@@ -585,10 +590,10 @@ function ProposalStudioForGrant({
           // links into one summary. The read input caps it, so trim here instead
           // of failing the whole read on a long listing.
           ...(grant.summaryText ? { summaryText: grant.summaryText.slice(0, 8000) } : {}),
-          ...(/^\d+$/u.test(grant.id) ? { grantsGovOpportunityId: grant.id } : {}),
           ...(documentPayload ? { document: documentPayload } : {}),
           ...(solicitationText.trim().length >= 100 ? { solicitationText } : {}),
           ...(guidelinesUrl.trim() ? { guidelinesUrl: guidelinesUrl.trim() } : {}),
+          ...(applicationUrl ? { applicationUrl } : {}),
         },
       });
       if (result.grantId !== grant.id) {
@@ -635,19 +640,6 @@ function ProposalStudioForGrant({
     void parseSolicitation(undefined, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one automatic read per grant
   }, [readChecked, parsedBOM, parseBusy, canReadNotice]);
-
-  const sectionsFor = (docType: DocumentType) => {
-    const required = requiredDocuments.find((document) => document.type === docType);
-    if (!required?.headings.length) return undefined;
-    return required.headings.map((title) => ({
-      title,
-      ...(required.wordLimits[title] === undefined ? {} : { maxWords: required.wordLimits[title] }),
-      ...(required.characterLimits[title] === undefined
-        ? {}
-        : { maxCharacters: required.characterLimits[title] }),
-      ...(required.pageLimits[title] === undefined ? {} : { maxPages: required.pageLimits[title] }),
-    }));
-  };
 
   /**
    * The package has to stay finishable when the model is unavailable: a free
@@ -706,10 +698,11 @@ function ProposalStudioForGrant({
 
   const generateInput = (docType: DocumentType, applicationId?: string) => {
     const toneSample = founderVoice.toneSample(docType);
+    const document = requiredDocuments.find((item) => item.type === docType);
     return {
       data: {
         type: docType,
-        ...(sectionsFor(docType) ? { requiredSections: sectionsFor(docType) } : {}),
+        ...(document ? { requiredSections: noticeDraftSections(document) } : {}),
         title: grant.title,
         funder: grant.funder,
         amount: grant.amount,
@@ -791,6 +784,11 @@ function ProposalStudioForGrant({
   const currentDocumentVerified = requiredDocuments.some((document) => document.type === type);
   const missingNoticeMessage =
     "Read or add the funder's application instructions before writing this document.";
+  const auditOutline =
+    preflight?.outline?.source === "notice-headings" ||
+    preflight?.outline?.source === "notice-prompts"
+      ? preflight.outline
+      : undefined;
   const uploadRows = useMemo(
     () =>
       needs.documents
@@ -1411,7 +1409,7 @@ function ProposalStudioForGrant({
       criteria={parsedBOM?.rubricCriteria}
       extractionStatus={parsedBOM?.extractionStatus}
       periodMonths={parsedBOM?.periodOfPerformance?.months}
-      outline={preflight?.outline?.sections}
+      outline={requiredDocuments.flatMap((document) => document.headings)}
       sourceUrl={parsedBOM?.guidelinesUrl ?? (guidelinesUrl.trim() || undefined)}
       summary={grant.summaryText}
       fromSavedRead={savedRead && Boolean(parsedBOM)}
@@ -1422,6 +1420,7 @@ function ProposalStudioForGrant({
     />
   );
   const funderQuestions = narrativeFunderPrompts(parsedBOM?.extractedPrompts);
+  const displayedQuestions = new Set(funderQuestions.map((prompt) => prompt.question.trim()));
   const funderQuestionsPanel = parsedBOM ? (
     <section className="space-y-2 rounded-xl border border-primary/30 bg-background p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1602,8 +1601,8 @@ function ProposalStudioForGrant({
         <div>
           <h4 className="text-sm font-bold">Required documents</h4>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {parsedBOM
-              ? "The notice sets this list. You do not pick the documents."
+            {requiredDocuments.length > 0
+              ? "Review what the funder asks for, then choose which document to work on."
               : "Read or upload the funder’s application instructions to see what it asks you to write."}
           </p>
         </div>
@@ -1625,6 +1624,32 @@ function ProposalStudioForGrant({
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{document.noticeTitle ?? document.label}</p>
+                  {!openDoc &&
+                    document.headings.some((heading) => !displayedQuestions.has(heading)) && (
+                      <details className="my-1 text-xs text-muted-foreground">
+                        <summary className="cursor-pointer">
+                          Questions, sections, and limits
+                        </summary>
+                        <ol className="list-decimal space-y-1 pl-5 pt-1">
+                          {noticeDraftSections(document).map((section) => {
+                            const limits = [
+                              section.maxWords && `${section.maxWords} words`,
+                              section.maxCharacters && `${section.maxCharacters} characters`,
+                              section.maxPages && `${section.maxPages} pages`,
+                            ].filter(Boolean);
+                            return (
+                              <li key={section.title}>
+                                {section.title}
+                                {limits.length > 0 && <span> ({limits.join(" · ")})</span>}
+                              </li>
+                            );
+                          })}
+                        </ol>
+                        {document.fileFormats.length > 0 && (
+                          <p className="pt-1">File formats {document.fileFormats.join(", ")}</p>
+                        )}
+                      </details>
+                    )}
                   <p
                     className={
                       drafted
@@ -1725,17 +1750,13 @@ function ProposalStudioForGrant({
           Private to you · never included in the document
         </span>
       </div>
-      {preflight.outline && (
+      {auditOutline && (
         <p className="text-[11px] text-muted-foreground">
-          {preflight.outline.source === "notice-headings"
+          {auditOutline.source === "notice-headings"
             ? "Outline: the notice's required headings"
-            : preflight.outline.source === "notice-prompts"
-              ? "Outline: the notice's own questions"
-              : preflight.outline.source === "notice-criteria"
-                ? "Outline: one section per criterion the funder scores"
-                : "Outline: standard six-part proposal (the notice lists no headings)"}
+            : "Outline: the notice's own questions"}
           {" — "}
-          {preflight.outline.sections.join(" · ")}
+          {auditOutline.sections.join(" · ")}
         </p>
       )}
       {preflight.warnings.length > 0 && (
@@ -2034,7 +2055,10 @@ function ProposalStudioForGrant({
                   <button
                     type="button"
                     disabled={
-                      parseBusy || (solicitationText.trim().length < 100 && !guidelinesUrl.trim())
+                      parseBusy ||
+                      (solicitationText.trim().length < 100 &&
+                        !guidelinesUrl.trim() &&
+                        !applicationUrl)
                     }
                     onClick={() => void parseSolicitation()}
                     className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-40"
@@ -2174,6 +2198,7 @@ function ProposalStudioForGrant({
                         >
                           <p className="text-xs font-semibold">
                             Prompt {index + 1}: {item.question}
+                            {item.formFieldId && (item.isMandatory ? " (required)" : " (optional)")}
                           </p>
                           {(item.maxWords || item.maxCharacters || item.maxPages) && (
                             <p className="text-xs text-muted-foreground">

@@ -1,3 +1,4 @@
+import { readApplicationFields, type ApplicationField } from "@/lib/grants/application-fields";
 import { extractDocumentText } from "./documents.server";
 import { htmlToText, normalizeDocumentText } from "@/lib/grants/document-text";
 
@@ -28,6 +29,7 @@ export type GrantSourceDocument = {
   kind: GrantSourceKind;
   characters: number;
   text: string;
+  applicationFields?: ApplicationField[];
 };
 
 export type GrantSourcePackage = {
@@ -107,7 +109,7 @@ export function discoverGrantDocumentLinks(
     const label = labelFromHtml(match[2] ?? "");
     const signal = `${href} ${label}`;
     if (
-      !/\.pdf(?:$|[?#])|guideline|nofo|notice|instructions|application|solicitation|rfp|funding opportunity|program guide/iu.test(
+      !/\.(?:pdf|docx|txt)(?:[?#\s]|$)|guideline|nofo|notice|instructions|application|\/submissions\/new(?:[/?#\s]|$)|solicitation|rfp|funding opportunity|program guide/iu.test(
         signal,
       )
     ) {
@@ -210,6 +212,7 @@ async function readOneUrl(
               contentType.includes("png") ? "image/png" : "image/jpeg",
             )
           : new TextDecoder().decode(bytes);
+  const applicationFields = kind === "html" ? readApplicationFields(raw) : undefined;
   const text = kind === "html" ? htmlToText(raw) : normalizeDocumentText(raw);
   if (!text) throw new Error("The grant source did not contain readable text.");
   return {
@@ -220,6 +223,7 @@ async function readOneUrl(
       kind,
       characters: text.length,
       text,
+      ...(applicationFields ? { applicationFields } : {}),
     },
     html: kind === "html" ? raw : null,
   };
@@ -339,7 +343,7 @@ export async function readGrantDocumentFromUrl(value: string): Promise<GrantSour
     );
   }
 
-  return assemble(documents, notes, { complete: links.length <= attempted.length });
+  return assemble(documents, notes, { complete: read === links.length });
 }
 
 const MIME_BY_EXTENSION: Record<string, string> = {
@@ -435,8 +439,16 @@ export type GrantsGovOpportunity = {
 
 /** Pull a Grants.gov opportunity id out of the URLs AutoGrant stores. */
 export function grantsGovOpportunityIdFromUrl(value: string): string | null {
-  const match = /grants\.gov\/(?:search-results-detail|opportunity|apply)\/(\d{3,})/iu.exec(value);
-  return match?.[1] ?? null;
+  try {
+    const { hostname, pathname } = new URL(value);
+    if (hostname !== "grants.gov" && !hostname.endsWith(".grants.gov")) return null;
+    return (
+      /^\/(?:search-results-detail|opportunity|apply)\/(\d{3,})(?:\/|$)/iu.exec(pathname)?.[1] ??
+      null
+    );
+  } catch {
+    return null;
+  }
 }
 
 export function grantsGovAttachmentUrl(attachmentId: string) {
@@ -536,14 +548,18 @@ export function parseGrantsGovOpportunity(payload: unknown): GrantsGovOpportunit
   const uniqueAttachments = folderAttachments.filter(
     (attachment, index, all) => all.findIndex((item) => item.id === attachment.id) === index,
   );
-  const attachments: GrantsGovAttachment[] = uniqueAttachments.length
-    ? uniqueAttachments
-    : documentUrls.map((url, index) => ({
+  const knownUrls = new Set(uniqueAttachments.map(({ id }) => grantsGovAttachmentUrl(id)));
+  const attachments: GrantsGovAttachment[] = [
+    ...uniqueAttachments,
+    ...[...new Set(documentUrls)]
+      .filter((url) => !knownUrls.has(url))
+      .map((url, index) => ({
         id: `url-${index + 1}`,
         name: url.split("/").pop() || `Document ${index + 1}`,
         mimeType: "",
         url,
-      }));
+      })),
+  ];
 
   return {
     id: asText(data["id"]),
@@ -603,5 +619,5 @@ export async function readGrantsGovOpportunity(opportunityId: string): Promise<G
       `Grants.gov lists ${parsed.attachments.length - attempted.length} more attachment(s); AutoGrant reads up to ${MAX_LINKED_DOCUMENTS} per opportunity.`,
     );
   }
-  return assemble(documents, notes);
+  return assemble(documents, notes, { complete: read === parsed.attachments.length });
 }

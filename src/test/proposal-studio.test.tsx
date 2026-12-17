@@ -113,7 +113,9 @@ const funderQuestion = "Describe the biggest operational challenge your business
 const sourcedNotice = (name?: string) => ({
   ...noticeBom,
   formatting: { submissionMedium: "portal_text_fields" as const },
-  extractedPrompts: [{ question: funderQuestion, evidenceQuote: funderQuestion }],
+  extractedPrompts: [
+    { question: funderQuestion, evidenceQuote: funderQuestion, maxCharacters: 500 },
+  ],
   userRequiredEvidence: name
     ? [
         {
@@ -204,6 +206,39 @@ describe("Proposal studio document selection", () => {
 
     expect(await screen.findByText("Executive summary comes last")).toBeInTheDocument();
     await waitFor(() => expect(serverFns.loadGrantRequirements).toHaveBeenCalled());
+  });
+
+  it.each([
+    ["Federal", "https://www.grants.gov/search-results-detail/123456"],
+    ["State", "https://grants.example.gov/current-guidelines.pdf"],
+    ["Local", "https://city.example.gov/development/notice"],
+    ["Foundation", "https://foundation.example.org/funding/notice"],
+    ["Corporate", "https://company.example.org/giving/current-rules"],
+  ])("sends the official notice and application for a %s grant", async (tier, guidelinesUrl) => {
+    const applicationUrl = "https://portal.example.org/application";
+    serverFns.analyzeGrantRequirements.mockResolvedValue({ ...noticeBom, grantId: "123456" });
+    render(
+      <ProposalStudio
+        grant={{
+          ...grant,
+          id: "123456",
+          tier: `[${tier}]`,
+          guidelinesUrl,
+          portalUrl: applicationUrl,
+        }}
+        voiceCalibrated
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+
+    const request = serverFns.analyzeGrantRequirements.mock.calls[0]?.[0]?.data;
+    expect(request).toMatchObject({ grantId: "123456", guidelinesUrl, applicationUrl });
+    expect(request).not.toHaveProperty("grantsGovOpportunityId");
   });
 
   it("shows a grant summary and the official page for every grant", async () => {
@@ -473,6 +508,8 @@ describe("Proposal studio document selection", () => {
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 
     await screen.findByText("Application questions from the notice");
+    expect(screen.getByText("Limit: 500 characters")).toBeInTheDocument();
+    expect(serverFns.draftDocumentStep).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
     const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
     fireEvent.change(within(dialog).getByLabelText("Message Stark"), {
@@ -485,11 +522,17 @@ describe("Proposal studio document selection", () => {
 
     await waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalled());
     const input = serverFns.draftDocumentStep.mock.calls.at(-1)?.[0] as {
-      data: { selfReportedFacts?: string[] };
+      data: {
+        selfReportedFacts?: string[];
+        requirements?: { extractedPrompts?: Array<{ question: string; maxCharacters?: number }> };
+      };
     };
     expect(input.data.selfReportedFacts).toContain(
       `${funderQuestion}: $18,400 equipment quote from Iowa Machinery, valid to March 2027`,
     );
+    expect(input.data.requirements?.extractedPrompts).toEqual([
+      { question: funderQuestion, evidenceQuote: funderQuestion, maxCharacters: 500 },
+    ]);
   });
 
   it("reads the notice on open and shows the funder's questions and rubric before drafting", async () => {
@@ -767,14 +810,16 @@ describe("Proposal studio document selection", () => {
   });
 
   it("shows which planned section answers each criterion", async () => {
-    serverFns.checkDraftReadiness.mockResolvedValue({
-      ready: true,
-      warnings: [],
-      outline: { source: "notice-criteria", sections: ["Community Need", "Approach"] },
-    });
     serverFns.analyzeGrantRequirements.mockResolvedValue({
       ...noticeBom,
       extractionStatus: "full",
+      aiDraftableDocuments: [
+        {
+          documentType: "project_narrative",
+          requiredHeadings: ["Community Need", "Approach"],
+          evidenceQuote: "Include Community Need and Approach in the project narrative.",
+        },
+      ],
       rubricCriteria: [
         {
           criterion: "Community need",

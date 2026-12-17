@@ -28,7 +28,7 @@ export function grantFromSaved(saved: SavedGrant, sectorCode: string): Grant {
 }
 
 /**
- * Converts a curated/pooled opportunity into the Grant shape the proposal studio
+ * Converts a pooled opportunity into the Grant shape the Proposal Studio
  * receives. A machine `closeDate` wins over descriptive deadline text so the
  * tracker can seed a real calendar deadline; rolling and directory-only programs
  * keep their honest wording instead of inventing a date.
@@ -68,6 +68,7 @@ export function grantFromPool(pool: UnifiedGrant, sectorCode: string): Grant {
     ...(pool.prerequisites?.length ? { prerequisites: pool.prerequisites } : {}),
     ...(pool.requiredDocuments?.length ? { requiredDocuments: pool.requiredDocuments } : {}),
     officialUrl: pool.officialApplicationUrl || pool.directApplyUrl,
+    ...(pool.portalUrl ? { portalUrl: pool.portalUrl } : {}),
     guidelinesUrl: pool.sourceSolicitationUrl || pool.sourceUrl || pool.directApplyUrl,
     ...(pool.publicWinnerHistoryUrl ? { publicWinnerHistoryUrl: pool.publicWinnerHistoryUrl } : {}),
     screen: screenProgramForPool(pool),

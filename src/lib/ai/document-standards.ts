@@ -99,6 +99,20 @@ export type RequiredDocument = {
   assumed: boolean;
 };
 
+export function noticeDraftSections(document: RequiredDocument): SectionSpec[] {
+  return document.headings.map((title) => {
+    const maxWords = document.wordLimits[title];
+    const maxCharacters = document.characterLimits[title];
+    const maxPages = document.pageLimits[title];
+    return {
+      title,
+      ...(maxWords === undefined ? {} : { maxWords }),
+      ...(maxCharacters === undefined ? {} : { maxCharacters }),
+      ...(maxPages === undefined ? {} : { maxPages }),
+    };
+  });
+}
+
 export type StandardsIssue = {
   code: string;
   message: string;
@@ -322,7 +336,10 @@ export function requiredDocumentsFromNotice(
     // ("Use of Funds" vs "What will you buy?"). A heading must never hide a
     // question or drop its limit. When any written question has no heading,
     // use the questions themselves as the answer boxes with their own limits.
-    if (promptSections.length >= 1) {
+    if (
+      promptSections.length >= 1 &&
+      !bom?.extractedPrompts?.some((prompt) => prompt.formFieldId)
+    ) {
       const attachedQuestionWording = new Set(
         [...byType.values()]
           .flatMap((document) => Object.values(document.prompts))
@@ -349,13 +366,17 @@ export function requiredDocumentsFromNotice(
   // prompts count — portal field labels, yes/no eligibility questions and
   // attestations are form fields the applicant fills, not narrative sections.
   const narrativePrompts = (bom?.extractedPrompts ?? []).filter(
-    (prompt) => typeof prompt?.question === "string" && isNarrativeFunderPrompt(prompt.question),
+    (prompt) =>
+      typeof prompt.question === "string" &&
+      (prompt.formFieldId
+        ? prompt.isMandatory !== false
+        : isNarrativeFunderPrompt(prompt.question)),
   );
   const limit = options.verifiedOnly ? 40 : 8;
   if (
     options.verifiedOnly &&
     (narrativePrompts.length > limit ||
-      narrativePrompts.some((item) => item.question.trim().length > 300))
+      narrativePrompts.some((item) => item.question.trim().length > 2000))
   )
     return [];
   const promptDocumentSections = narrativePromptSections(narrativePrompts)
@@ -451,9 +472,11 @@ export function checkDocument(input: {
         severity: "blocking",
       });
     }
-    const characterLimit = Object.entries(required?.characterLimits ?? {}).find(([heading]) =>
-      headingMatches(section.title, heading),
-    )?.[1];
+    const characterLimit =
+      required?.characterLimits[section.title] ??
+      Object.entries(required?.characterLimits ?? {}).find(([heading]) =>
+        headingMatches(section.title, heading),
+      )?.[1];
     const sectionCharacters = section.body.trim().length;
     if (characterLimit !== undefined && sectionCharacters > characterLimit) {
       issues.push({

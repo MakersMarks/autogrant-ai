@@ -31,6 +31,8 @@ export const DEFAULT_SUMMARY_WORDS = 500;
 
 export type FunderPrompt = {
   question: string;
+  formFieldId?: string | undefined;
+  isMandatory?: boolean | undefined;
   sourceUrl?: string | undefined;
   maxWords?: number | undefined;
   maxCharacters?: number | undefined;
@@ -95,7 +97,11 @@ export function narrativeFunderPrompts(
   return (prompts ?? [])
     .map((prompt, index) => ({ ...prompt, index }))
     .filter(
-      (prompt) => typeof prompt.question === "string" && isNarrativeFunderPrompt(prompt.question),
+      (prompt) =>
+        typeof prompt.question === "string" &&
+        (prompt.formFieldId
+          ? prompt.isMandatory !== false
+          : isNarrativeFunderPrompt(prompt.question)),
     )
     .slice(0, MAX_NARRATIVE_FUNDER_PROMPTS);
 }
