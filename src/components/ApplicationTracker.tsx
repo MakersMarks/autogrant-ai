@@ -223,8 +223,8 @@ export const ApplicationTracker = ({
       };
     });
     const blob = new Blob([pipelineCsv(rows)], { type: "text/csv;charset=utf-8" });
-    void saveBlobToDevice(pipelineCsvFileName(), blob, { title: "AutoGrant pipeline" }).catch(
-      () => setStatusError("Could not save the file. Try again."),
+    void saveBlobToDevice(pipelineCsvFileName(), blob, { title: "AutoGrant pipeline" }).catch(() =>
+      setStatusError("Could not save the file. Try again."),
     );
     trackLovableEvent("pipeline_csv_exported", { count: rows.length });
   };
@@ -232,8 +232,8 @@ export const ApplicationTracker = ({
   const handleExportMarkdown = (proposal: ProposalDraft) => {
     const blob = new Blob([proposal.generatedContent], { type: "text/markdown;charset=utf-8;" });
     const fileName = `${proposal.grantTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_proposal.md`;
-    void saveBlobToDevice(fileName, blob, { title: `${proposal.grantTitle} proposal` }).catch(
-      () => setStatusError("Could not save the file. Try again."),
+    void saveBlobToDevice(fileName, blob, { title: `${proposal.grantTitle} proposal` }).catch(() =>
+      setStatusError("Could not save the file. Try again."),
     );
   };
 
@@ -292,6 +292,13 @@ export const ApplicationTracker = ({
         readTaskProgress(selectedProposal.grantId),
       )
     : [];
+  const readyBlocked =
+    !selectedProposal?.generatedContent.trim() ||
+    savingDraft ||
+    draftEdit !== null ||
+    draftSections !== null ||
+    blocking.length > 0 ||
+    noticeOpen.length > 0;
   const criteriaKnown = selectedProposal ? Boolean(criteriaByProposal[selectedProposal.id]) : false;
   const atTaskLimit = selectedPlan.tasks.length >= MAX_APPLICATION_TASKS;
   const updateSelectedPlan = (next: ApplicationPlan) => {
@@ -356,6 +363,7 @@ export const ApplicationTracker = ({
     try {
       await onEditProposal(selectedProposal.id, text);
       setSelectedProposal({ ...selectedProposal, generatedContent: text });
+      setConfirmReady(false);
       setDraftEdit(null);
       setDraftSections(null);
       trackLovableEvent("application_draft_edited");
@@ -414,8 +422,8 @@ export const ApplicationTracker = ({
       type: "text/markdown;charset=utf-8",
     });
     const fileName = `${proposal.grantTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_post_award_checklist.md`;
-    void saveBlobToDevice(fileName, blob, { title: `${proposal.grantTitle} checklist` }).catch(
-      () => setStatusError("Could not save the file. Try again."),
+    void saveBlobToDevice(fileName, blob, { title: `${proposal.grantTitle} checklist` }).catch(() =>
+      setStatusError("Could not save the file. Try again."),
     );
   };
 
@@ -1061,12 +1069,7 @@ export const ApplicationTracker = ({
             </button>
             {selectedProposal.status === "draft" ? (
               <button
-                disabled={
-                  savingStatus ||
-                  !selectedProposal.generatedContent.trim() ||
-                  blocking.length > 0 ||
-                  noticeOpen.length > 0
-                }
+                disabled={savingStatus || readyBlocked}
                 onClick={() => {
                   setStatusError("");
                   setConfirmReady(true);
@@ -1212,6 +1215,7 @@ export const ApplicationTracker = ({
                 <button
                   disabled={
                     savingStatus ||
+                    readyBlocked ||
                     !accuracyConfirmed ||
                     !funderRulesConfirmed ||
                     !requirementsConfirmed ||

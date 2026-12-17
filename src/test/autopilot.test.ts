@@ -154,3 +154,19 @@ describe("application tracker status adapter", () => {
     });
   });
 });
+
+it("rejects ordinary placeholders in the saved draft before sign-off", () => {
+  const blockers = proposalStatusBlockers({
+    currentStatus: "draft",
+    nextStatus: "submission_ready",
+    narrative: "We serve [City]. See [1] and [the notice](https://example.org).",
+    attestations: {
+      accuracy: true,
+      funderRules: true,
+      requirements: true,
+      auditReviewed: true,
+      freshEyes: true,
+    },
+  });
+  expect(blockers).toEqual(["[City]"]);
+});

@@ -1,4 +1,4 @@
-// src/lib/autopilot.ts
+import { findBracketPlaceholders } from "@/lib/drafting/draft-placeholders";
 
 export interface ProposalDraft {
   id: string;
@@ -40,9 +40,9 @@ export function canTransitionProposalStatus(current: string, next: ProposalDraft
 }
 
 export function proposalPreflightBlockers(narrative: string): string[] {
-  const markers =
+  const evidenceMarkers =
     narrative.match(/\[(?:needs evidence|missing_user_evidence)\s*:?[^\]]*\]/giu) ?? [];
-  return [...new Set(markers.map((marker) => marker.trim()))];
+  return [...new Set([...findBracketPlaceholders(narrative), ...evidenceMarkers])];
 }
 
 export interface ProposalStatusAttestations {
