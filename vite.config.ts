@@ -8,6 +8,12 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { loadEnv } from "vite";
 import { publicSupabaseDefines } from "./build/supabase-public-config";
 
+const siteAuditNitro = {
+  cloudflare: { deployConfig: false },
+  // Registers the Cloudflare cron hook that runs the weekly SEO site audit.
+  plugins: ["./src/lib/site-audit/site-audit.plugin.ts"],
+};
+
 export default defineConfig({
   vite: {
     plugins: [
@@ -31,7 +37,5 @@ export default defineConfig({
   // Workers Builds reads it before the build. Nitro's generated
   // .wrangler/deploy/config.json would point wrangler at a second config, which
   // wrangler refuses, so keep it off.
-  nitro: {
-    cloudflare: { deployConfig: false },
-  },
+  nitro: siteAuditNitro,
 });

@@ -173,7 +173,8 @@ export const SITE_AUDIT_MAX_STORED_ISSUES = 40;
 export const SITE_AUDIT_HISTORY_RUNS = 6;
 export const SITE_AUDIT_MAX_PREVIOUS_KEYS = 100;
 export const SITE_AUDIT_DEFAULT_MAX_PAGES = 80;
-export const SITE_AUDIT_DEFAULT_CHUNK_SIZE = 30;
+// One page per invocation keeps HTML parsing under the Workers Free 10 ms CPU limit.
+export const SITE_AUDIT_DEFAULT_CHUNK_SIZE = 1;
 export const SITE_AUDIT_CONCURRENCY = 6;
 export const SITE_AUDIT_TIMEOUT_MS = 8000;
 const SITE_AUDIT_MAX_HTML_CHARS = 1_200_000;

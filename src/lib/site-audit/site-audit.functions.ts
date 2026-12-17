@@ -4,7 +4,6 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { verifiedOwner } from "@/lib/auth/owner.server";
 import {
-  planSiteAuditRun,
   siteAuditDiff,
   siteAuditNextRunAt,
   type FixedSiteAuditIssue,
@@ -15,13 +14,13 @@ import {
 } from "./site-audit";
 
 /**
- * The owner's automatic SEO site audit.
+ * The owner's SEO site audit.
  *
- * It runs by itself at most once a week when the owner opens the analytics
- * page. A run is split into chunks so it fits a Cloudflare Worker request; the
- * page calls again while `inProgress` is true. A failed run waits a day. A
- * manual run waits an hour. No AI or SEO credits are used. A founder is refused
- * before any stored report is read.
+ * A Cloudflare cron trigger runs the weekly audit in the background, one page
+ * every 10 minutes. Opening this page shows the latest report, continues a
+ * saved checkpoint, and offers a manual run with a one-hour cooldown. The
+ * panel writes to the same owner account as the background job. No AI or SEO
+ * credits are used. A founder is refused before any stored report is read.
  */
 
 export type SiteAuditLoadResult = {
@@ -98,89 +97,22 @@ export const loadSiteAudit = createServerFn({ method: "POST" })
     if (!owner.ok) return refused(owner.reason);
 
     const server = await import("./site-audit.server");
-    const now = Date.now();
-    let state: StoredSiteAudit;
+    // Every owner sees and controls the same audit account as the cron job.
+    let targetUserId = owner.userId;
     try {
-      state = await server.readStoredSiteAudit(owner.userId);
+      targetUserId = (await server.findSiteAuditOwnerUserId()) ?? owner.userId;
     } catch {
-      return refused("The site audit could not be read.");
+      // Fall back to the signed-in owner when the account list is unavailable.
     }
-
-    // A saved checkpoint means an audit was interrupted. Finish it first,
-    // whatever the weekly schedule says.
-    if (!state.checkpoint) {
-      const plan = planSiteAuditRun({
-        report: state.report,
-        attemptedAt: state.attemptedAt,
-        force: data.force === true,
-        now,
-      });
-      if (plan.action === "return_fresh") {
-        return view(state, {
-          ran: false,
-          reason: "",
-          inProgress: false,
-          pagesChecked: state.report?.pagesCrawled ?? 0,
-          pagesTotal: state.report?.pagesCrawled ?? 0,
-        });
-      }
-      if (plan.action === "wait") {
-        return view(state, {
-          ran: false,
-          reason: plan.reason,
-          inProgress: false,
-          pagesChecked: 0,
-          pagesTotal: 0,
-        });
-      }
-      try {
-        state = await server.markSiteAuditAttempt(owner.userId, new Date(now).toISOString());
-      } catch {
-        // A failed marker is not worth losing the run over.
-      }
-    }
-
-    try {
-      const result = await server.runSiteAuditChunkNow(state.checkpoint ?? null, new Date());
-      if (result.report) {
-        state = await server.saveSiteAuditReport(owner.userId, result.report);
-        return view(state, {
-          ran: true,
-          reason: "",
-          inProgress: false,
-          pagesChecked: result.report.pagesCrawled,
-          pagesTotal: result.report.pagesCrawled,
-        });
-      }
-      if (result.checkpoint) {
-        state = await server.saveSiteAuditCheckpoint(owner.userId, result.checkpoint);
-        return view(state, {
-          ran: true,
-          reason: "",
-          inProgress: true,
-          pagesChecked: result.checkpoint.fetchedCount,
-          pagesTotal: Object.keys(result.checkpoint.known).length,
-        });
-      }
-      throw new Error("The site audit did not return a result.");
-    } catch (error) {
-      try {
-        state = await server.markSiteAuditFailure(owner.userId, new Date().toISOString());
-      } catch {
-        // Keep the old report if the retry marker cannot be saved.
-      }
-      return {
-        ...view(state, {
-          ran: false,
-          reason:
-            error instanceof Error && error.message
-              ? error.message
-              : "The site audit could not run. Try again later.",
-          inProgress: false,
-          pagesChecked: 0,
-          pagesTotal: 0,
-        }),
-        ok: false,
-      };
-    }
+    const step = await server.runOwnerSiteAuditStep(targetUserId, {
+      force: data.force === true,
+    });
+    const result = view(step.state, {
+      ran: step.ran,
+      reason: step.reason,
+      inProgress: step.inProgress,
+      pagesChecked: step.pagesChecked,
+      pagesTotal: step.pagesTotal,
+    });
+    return step.failed ? { ...result, ok: false } : result;
   });

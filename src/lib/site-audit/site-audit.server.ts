@@ -5,6 +5,7 @@ import {
   SITE_AUDIT_META_KEY,
   compactStoredSiteAudit,
   emptySiteAuditState,
+  planSiteAuditRun,
   reportSummary,
   runSiteAuditChunk,
   sanitizeStoredSiteAudit,
@@ -19,7 +20,23 @@ import {
  * The report and any in-progress checkpoint live on the owner's auth metadata,
  * like the weekly market brief. No new table is needed. Only server code
  * imports this module, so the service-role client stays out of the browser.
+ *
+ * A Cloudflare cron trigger wakes every 10 minutes. The audit starts when the
+ * last report is 7 days old and checks one page per wake, so each invocation
+ * stays inside the Workers Free 10 ms CPU and 50 subrequest limits. The next
+ * tick continues the saved checkpoint.
  */
+
+/**
+ * One page per invocation keeps HTML parsing under the Workers Free 10 ms CPU
+ * limit. A 55-page site finishes in about 55 ticks, about 9 hours at one wake
+ * every 10 minutes, well inside the weekly window.
+ */
+const SITE_AUDIT_SCHEDULED_CHUNK_SIZE = 1;
+const SITE_AUDIT_OWNER_PAGE_SIZE = 200;
+const SITE_AUDIT_OWNER_MAX_PAGES = 10;
+const SITE_AUDIT_OWNER_CACHE_MS = 60 * 60 * 1000;
+const SITE_AUDIT_DEFAULT_OWNER_EMAILS = ["magoneesupport@gmail.com", "jeremiahdaniels95@gmail.com"];
 
 type AdminUser = {
   id?: string;
@@ -30,6 +47,10 @@ type AdminUser = {
 type Admin = {
   auth: {
     admin: {
+      listUsers: (input: { page: number; perPage: number }) => Promise<{
+        data?: { users?: AdminUser[] } | null;
+        error?: unknown;
+      }>;
       getUserById: (userId: string) => Promise<{
         data?: { user?: AdminUser | null } | null;
         error?: unknown;
@@ -41,6 +62,18 @@ type Admin = {
     };
   };
 };
+
+type AuditWriteResult = {
+  state: StoredSiteAudit;
+  applied: boolean;
+};
+
+let ownerIdCache: { id: string; at: number } | null = null;
+
+/** Clear the short owner-id cache. Tests call this between owner fixtures. */
+export function clearSiteAuditOwnerCache(): void {
+  ownerIdCache = null;
+}
 
 async function adminClient(): Promise<Admin> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -79,67 +112,131 @@ export async function readStoredSiteAudit(userId: string): Promise<StoredSiteAud
   }
 }
 
+/**
+ * Apply a guarded metadata update. Returning null from the updater means a
+ * newer writer already won, so this writer leaves the stored state untouched.
+ */
 async function updateStoredSiteAudit(
   userId: string,
-  updater: (current: StoredSiteAudit) => StoredSiteAudit,
-): Promise<StoredSiteAudit> {
+  updater: (current: StoredSiteAudit) => StoredSiteAudit | null,
+): Promise<AuditWriteResult> {
   const client = await adminClient();
   const { data, error } = await client.auth.admin.getUserById(userId);
   if (error) throw new Error("The site audit could not be loaded.");
   const metadata = data?.user?.user_metadata ?? {};
   const current = storedFrom(metadata);
   const next = updater(current);
+  if (!next) return { state: current, applied: false };
   const { error: saveError } = await client.auth.admin.updateUserById(userId, {
     user_metadata: { ...metadata, [SITE_AUDIT_META_KEY]: next },
   });
   if (saveError) throw new Error("The site audit could not be saved.");
-  return next;
+  return { state: next, applied: true };
 }
 
-/** Mark that an audit is starting, so a failed or closed run does not loop. */
+/** Mark that an audit is starting, without moving a newer attempt backwards. */
 export async function markSiteAuditAttempt(
   userId: string,
   attemptedAt: string,
-): Promise<StoredSiteAudit> {
-  return updateStoredSiteAudit(userId, (current) => ({
-    ...current,
-    attemptedAt,
-  }));
+): Promise<AuditWriteResult> {
+  return updateStoredSiteAudit(userId, (current) => {
+    const existing = current.attemptedAt ? Date.parse(current.attemptedAt) : Number.NaN;
+    const incoming = Date.parse(attemptedAt);
+    if (Number.isFinite(existing) && Number.isFinite(incoming) && existing > incoming) {
+      return null;
+    }
+    return { ...current, attemptedAt };
+  });
 }
 
-/** Save a partial crawl so the next server call can continue it. */
+/**
+ * Save a partial crawl unless a newer run already advanced or finished.
+ * A stale writer cannot overwrite a newer checkpoint or resurrect one after
+ * the final report was saved.
+ */
 export async function saveSiteAuditCheckpoint(
   userId: string,
   checkpoint: SiteAuditCheckpoint,
-): Promise<StoredSiteAudit> {
-  return updateStoredSiteAudit(userId, (current) => ({
-    ...current,
-    attemptedAt: checkpoint.startedAt,
-    checkpoint,
-  }));
+): Promise<AuditWriteResult> {
+  return updateStoredSiteAudit(userId, (current) => {
+    const incomingAt = Date.parse(checkpoint.startedAt);
+    if (!Number.isFinite(incomingAt)) return null;
+    if (current.checkpoint) {
+      const existingAt = Date.parse(current.checkpoint.startedAt);
+      if (Number.isFinite(existingAt) && existingAt > incomingAt) return null;
+      if (existingAt === incomingAt && current.checkpoint.fetchedCount >= checkpoint.fetchedCount) {
+        return null;
+      }
+    }
+    const reportAt = current.report ? Date.parse(current.report.auditedAt) : Number.NaN;
+    if (Number.isFinite(reportAt) && reportAt >= incomingAt) return null;
+    return {
+      ...current,
+      attemptedAt: checkpoint.startedAt,
+      checkpoint,
+    };
+  });
 }
 
-/** Clear a failed or interrupted fingerprint run and start the retry wait. */
+/**
+ * Clear a failed run only when it still owns the current checkpoint and no
+ * newer report exists. This keeps a stale failure from wiping a fresh state.
+ */
 export async function markSiteAuditFailure(
   userId: string,
   attemptedAt: string,
-): Promise<StoredSiteAudit> {
-  return updateStoredSiteAudit(userId, (current) => ({
-    ...current,
-    attemptedAt,
-    checkpoint: null,
-  }));
+  runStartedAt: string | null = null,
+): Promise<AuditWriteResult> {
+  return updateStoredSiteAudit(userId, (current) => {
+    const runAt = runStartedAt ? Date.parse(runStartedAt) : Number.NaN;
+    if (current.report) {
+      const reportAt = Date.parse(current.report.auditedAt);
+      if (Number.isFinite(reportAt) && (!Number.isFinite(runAt) || reportAt >= runAt)) {
+        return null;
+      }
+    }
+    if (current.checkpoint && (!runStartedAt || current.checkpoint.startedAt !== runStartedAt)) {
+      return null;
+    }
+    const failAt = Date.parse(attemptedAt);
+    const existingReportAt = current.report ? Date.parse(current.report.auditedAt) : Number.NaN;
+    if (
+      Number.isFinite(failAt) &&
+      Number.isFinite(existingReportAt) &&
+      existingReportAt >= failAt
+    ) {
+      return null;
+    }
+    return { ...current, attemptedAt, checkpoint: null };
+  });
 }
 
 /**
  * Save a completed audit. The report just before this one becomes the previous
- * snapshot, so the owner tab can say what is new and what was fixed.
+ * snapshot, so the owner tab can say what is new and what was fixed. A stale
+ * report from a duplicate or overlapping run is rejected.
  */
 export async function saveSiteAuditReport(
   userId: string,
   report: SiteAuditReport,
-): Promise<StoredSiteAudit> {
+  runStartedAt: string | null = null,
+): Promise<AuditWriteResult> {
   return updateStoredSiteAudit(userId, (current) => {
+    const reportAt = Date.parse(report.auditedAt);
+    if (!Number.isFinite(reportAt)) return null;
+    const runAt = runStartedAt ? Date.parse(runStartedAt) : Number.NaN;
+    if (current.report) {
+      const oldAt = Date.parse(current.report.auditedAt);
+      if (Number.isFinite(oldAt) && oldAt >= reportAt) return null;
+      // A report from this run or a newer run already finished.
+      if (Number.isFinite(runAt) && Number.isFinite(oldAt) && oldAt >= runAt) return null;
+    }
+    if (current.checkpoint) {
+      const checkpointAt = Date.parse(current.checkpoint.startedAt);
+      if (Number.isFinite(checkpointAt) && Number.isFinite(runAt) && checkpointAt > runAt) {
+        return null;
+      }
+    }
     const old = current.report;
     const previousKeys = old ? old.issues.map((issue) => issue.key) : [];
     const next: StoredSiteAudit = {
@@ -158,12 +255,302 @@ export async function saveSiteAuditReport(
 export async function runSiteAuditChunkNow(
   checkpoint: SiteAuditCheckpoint | null,
   now = new Date(),
+  chunkSize?: number,
 ): Promise<{ checkpoint: SiteAuditCheckpoint | null; report: SiteAuditReport | null }> {
   return runSiteAuditChunk({
     checkpoint,
     origin: siteAuditOrigin(),
     now,
-    chunkSize: siteAuditChunkSize(),
+    chunkSize: chunkSize ?? siteAuditChunkSize(),
     maxPages: siteAuditMaxPages(),
   });
+}
+
+export type OwnerSiteAuditStep = {
+  state: StoredSiteAudit;
+  ran: boolean;
+  reason: string;
+  inProgress: boolean;
+  pagesChecked: number;
+  pagesTotal: number;
+  failed: boolean;
+};
+
+function stateProgress(state: StoredSiteAudit): {
+  inProgress: boolean;
+  pagesChecked: number;
+  pagesTotal: number;
+} {
+  if (state.checkpoint) {
+    return {
+      inProgress: true,
+      pagesChecked: state.checkpoint.fetchedCount,
+      pagesTotal: Object.keys(state.checkpoint.known).length,
+    };
+  }
+  return {
+    inProgress: false,
+    pagesChecked: state.report?.pagesCrawled ?? 0,
+    pagesTotal: state.report?.pagesCrawled ?? 0,
+  };
+}
+
+/**
+ * One audit step for the owner account: start a due run, continue a saved
+ * checkpoint, or return the fresh/waiting state. Both the owner page and the
+ * cron trigger use this so the schedule and storage rules stay the same.
+ */
+export async function runOwnerSiteAuditStep(
+  userId: string,
+  options: { force?: boolean; now?: Date; chunkSize?: number } = {},
+): Promise<OwnerSiteAuditStep> {
+  const now = options.now ?? new Date();
+  let state = await readStoredSiteAudit(userId);
+
+  // A saved checkpoint means a run was interrupted. Finish it first, whatever
+  // the weekly schedule or cooldown says.
+  if (!state.checkpoint) {
+    const plan = planSiteAuditRun({
+      report: state.report,
+      attemptedAt: state.attemptedAt,
+      force: options.force === true,
+      now: now.getTime(),
+    });
+    if (plan.action === "return_fresh") {
+      return {
+        state,
+        ran: false,
+        reason: "",
+        inProgress: false,
+        pagesChecked: state.report?.pagesCrawled ?? 0,
+        pagesTotal: state.report?.pagesCrawled ?? 0,
+        failed: false,
+      };
+    }
+    if (plan.action === "wait") {
+      return {
+        state,
+        ran: false,
+        reason: plan.reason,
+        inProgress: false,
+        pagesChecked: 0,
+        pagesTotal: 0,
+        failed: false,
+      };
+    }
+    try {
+      state = (await markSiteAuditAttempt(userId, now.toISOString())).state;
+    } catch {
+      // A failed marker is not worth losing the run over.
+    }
+  }
+
+  const runStartedAt = state.checkpoint?.startedAt ?? now.toISOString();
+  try {
+    const result = await runSiteAuditChunkNow(state.checkpoint ?? null, now, options.chunkSize);
+    if (result.report) {
+      const saved = await saveSiteAuditReport(userId, result.report, runStartedAt);
+      if (!saved.applied) {
+        return {
+          state: saved.state,
+          ran: false,
+          reason: "",
+          ...stateProgress(saved.state),
+          failed: false,
+        };
+      }
+      return {
+        state: saved.state,
+        ran: true,
+        reason: "",
+        inProgress: false,
+        pagesChecked: result.report.pagesCrawled,
+        pagesTotal: result.report.pagesCrawled,
+        failed: false,
+      };
+    }
+    if (result.checkpoint) {
+      const saved = await saveSiteAuditCheckpoint(userId, result.checkpoint);
+      if (!saved.applied) {
+        return {
+          state: saved.state,
+          ran: false,
+          reason: "",
+          ...stateProgress(saved.state),
+          failed: false,
+        };
+      }
+      return {
+        state: saved.state,
+        ran: true,
+        reason: "",
+        inProgress: true,
+        pagesChecked: result.checkpoint.fetchedCount,
+        pagesTotal: Object.keys(result.checkpoint.known).length,
+        failed: false,
+      };
+    }
+    throw new Error("The site audit did not return a result.");
+  } catch (error) {
+    let failureApplied = true;
+    try {
+      const marked = await markSiteAuditFailure(userId, now.toISOString(), runStartedAt);
+      state = marked.state;
+      failureApplied = marked.applied;
+    } catch {
+      // Keep the old state if the retry marker cannot be saved.
+    }
+    const message =
+      error instanceof Error && error.message
+        ? error.message
+        : "The site audit could not run. Try again later.";
+    return {
+      state,
+      ran: false,
+      reason: failureApplied ? message : "",
+      ...stateProgress(state),
+      failed: failureApplied,
+    };
+  }
+}
+
+/** Emails that count as owners, in the order used to pick the audit account. */
+function ownerPriorityEmails(preferred: string, configured: readonly string[]): string[] {
+  return [
+    ...new Set([
+      ...(preferred ? [preferred] : []),
+      ...SITE_AUDIT_DEFAULT_OWNER_EMAILS,
+      ...configured,
+    ]),
+  ];
+}
+
+/**
+ * Find the one owner account the background audit and owner panel share.
+ *
+ * `SEO_AUDIT_OWNER_ID` can pin the account. Otherwise the configured owner
+ * inbox wins when it is a real owner, then the fixed owner order. The lookup
+ * is cached in the isolate for an hour so idle cron ticks skip `listUsers`.
+ */
+export async function findSiteAuditOwnerUserId(now = Date.now()): Promise<string | null> {
+  if (ownerIdCache && now - ownerIdCache.at < SITE_AUDIT_OWNER_CACHE_MS) {
+    return ownerIdCache.id;
+  }
+
+  const { isOwnerEmail } = await import("@/lib/analytics/learning.server");
+  const client = await adminClient();
+
+  const pinned = (process.env["SEO_AUDIT_OWNER_ID"] ?? "").trim();
+  if (pinned) {
+    const { data, error } = await client.auth.admin.getUserById(pinned);
+    const email = String(data?.user?.email ?? "")
+      .trim()
+      .toLowerCase();
+    if (!error && data?.user?.id && isOwnerEmail(email)) {
+      ownerIdCache = { id: pinned, at: now };
+      return pinned;
+    }
+  }
+
+  const preferred = (process.env["ANALYTICS_OWNER_EMAIL"] ?? "").trim().toLowerCase();
+  const configured = (process.env["ANALYTICS_OWNER_EMAILS"] ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  const priority = ownerPriorityEmails(preferred, configured);
+  const matches = new Map<string, string>();
+  let fallback: string | null = null;
+
+  for (let page = 1; page <= SITE_AUDIT_OWNER_MAX_PAGES; page += 1) {
+    const { data, error } = await client.auth.admin.listUsers({
+      page,
+      perPage: SITE_AUDIT_OWNER_PAGE_SIZE,
+    });
+    if (error) throw new Error("The owner account could not be read.");
+    const users = data?.users ?? [];
+    for (const user of users) {
+      if (!user.id) continue;
+      const email = String(user.email ?? "")
+        .trim()
+        .toLowerCase();
+      if (!isOwnerEmail(email)) continue;
+      if (!matches.has(email)) matches.set(email, user.id);
+      if (!fallback) fallback = user.id;
+    }
+    if (users.length < SITE_AUDIT_OWNER_PAGE_SIZE) break;
+  }
+
+  let selected: string | null = null;
+  for (const email of priority) {
+    const id = matches.get(email);
+    if (id) {
+      selected = id;
+      break;
+    }
+  }
+  if (!selected) selected = fallback;
+  if (selected) ownerIdCache = { id: selected, at: now };
+  return selected;
+}
+
+export type ScheduledSiteAuditResult = {
+  ok: boolean;
+  ran: boolean;
+  inProgress: boolean;
+  reason: string;
+  ownerFound: boolean;
+  pagesChecked: number;
+  pagesTotal: number;
+};
+
+/**
+ * One Cloudflare cron tick. It starts the weekly audit in the background
+ * without the owner page open, and does one page per tick.
+ */
+export async function runScheduledSiteAuditTick(
+  now = new Date(),
+): Promise<ScheduledSiteAuditResult> {
+  let userId: string | null;
+  try {
+    userId = await findSiteAuditOwnerUserId(now.getTime());
+  } catch (error) {
+    return {
+      ok: false,
+      ran: false,
+      inProgress: false,
+      reason:
+        error instanceof Error && error.message
+          ? error.message
+          : "The owner account could not be read.",
+      ownerFound: false,
+      pagesChecked: 0,
+      pagesTotal: 0,
+    };
+  }
+  if (!userId) {
+    return {
+      ok: false,
+      ran: false,
+      inProgress: false,
+      reason: "No owner account was found for the background site audit.",
+      ownerFound: false,
+      pagesChecked: 0,
+      pagesTotal: 0,
+    };
+  }
+
+  const step = await runOwnerSiteAuditStep(userId, {
+    force: false,
+    now,
+    chunkSize: SITE_AUDIT_SCHEDULED_CHUNK_SIZE,
+  });
+  return {
+    ok: !step.failed,
+    ran: step.ran,
+    inProgress: step.inProgress,
+    reason: step.reason,
+    ownerFound: true,
+    pagesChecked: step.pagesChecked,
+    pagesTotal: step.pagesTotal,
+  };
 }

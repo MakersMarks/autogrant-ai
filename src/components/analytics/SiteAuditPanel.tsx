@@ -123,7 +123,7 @@ export function SiteAuditPanel() {
     try {
       let next = await load({ data: force ? { force: true } : {} });
       let guard = 0;
-      while (next.inProgress && guard < 12) {
+      while (next.inProgress && guard < 220) {
         guard += 1;
         setProgress({ checked: next.pagesChecked, total: next.pagesTotal });
         next = await load({ data: {} });
@@ -164,8 +164,8 @@ export function SiteAuditPanel() {
         <div className="min-w-0">
           <h2 className="text-sm font-bold text-slate-900">SEO site audit</h2>
           <p className="mt-0.5 text-[11px] text-slate-500">
-            A weekly check of the public AutoGrant site. It checks titles, descriptions, headings,
-            canonicals and links. It uses no SEO credits and no AI model.
+            A weekly background check of the public AutoGrant site. It checks titles, descriptions,
+            headings, canonicals and links. It uses no SEO credits and no AI model.
           </p>
         </div>
         <button

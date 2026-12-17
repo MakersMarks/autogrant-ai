@@ -26,5 +26,11 @@
   ],
   "observability": {
     "enabled": true
+  },
+  // Wakes every 10 minutes. The audit starts only when the last report is
+  // 7 days old, and each wake checks one page so the Worker stays inside its
+  // free CPU and subrequest limits. A 55-page audit finishes in about 9 hours.
+  "triggers": {
+    "crons": ["*/10 * * * *"]
   }
 }
