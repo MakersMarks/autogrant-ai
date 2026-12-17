@@ -5,9 +5,9 @@
     "label": "Amber Grant for Women ($15k Monthly, 3 Awards)",
     "url": "https://ambergrantsforwomen.com/get-an-amber-grant/apply-now/",
     "directApplyUrl": "https://ambergrantsforwomen.com/get-an-amber-grant/apply-now/",
-    "hash": "443f9fb8603106083d91d0564a77b813e53524430af14894b1fbac48e3faf57e",
-    "lastChecked": "2026-12-16T20:58:17.950Z",
-    "lastChangedAt": "2026-12-16T08:27:43.394Z",
+    "hash": "fccafcccd1ce1b58e666f02c8ccd4f8cbc824b5fffbfbdc197e6a8fd4eacce48",
+    "lastChecked": "2026-12-17T05:34:39.984Z",
+    "lastChangedAt": "2026-12-17T05:34:39.984Z",
     "status": "open"
   },
   "fedex-small-business": {
@@ -16,9 +16,9 @@
     "label": "FedEx Small Business Grant (Retired After 2024)",
     "url": "https://www.fedex.com/en-us/small-business/grants.html",
     "directApplyUrl": "https://www.fedex.com/en-us/small-business/grants.html",
-    "hash": "ea57b54d934fc2da53c2604c443e327c85e3e4b7f475e5714ab8e6d7f17a2753",
-    "lastChecked": "2026-12-16T20:58:18.190Z",
-    "lastChangedAt": "2026-12-16T20:58:18.190Z",
+    "hash": "66df6899b8ed206a99d067b7139c4f53aa2166c98091f453125fb18e0ad14fec",
+    "lastChecked": "2026-12-17T05:34:40.155Z",
+    "lastChangedAt": "2026-12-17T05:34:40.155Z",
     "status": "active"
   },
   "verizon-digital-ready": {
@@ -28,7 +28,7 @@
     "url": "https://www.verizon.com/about/responsibility/digital-inclusion/small-business-training",
     "directApplyUrl": "https://www.verizon.com/about/responsibility/digital-inclusion/small-business-training",
     "hash": "df5181c7e65c40da283fdc0acacc824bcea466cac1f1c0de4999e073c92f30cb",
-    "lastChecked": "2026-12-16T20:58:18.845Z",
+    "lastChecked": "2026-12-17T05:34:40.526Z",
     "lastChangedAt": "2026-12-06T07:06:03.556Z",
     "status": "active"
   },
@@ -37,7 +37,7 @@
     "url": "https://helloalice.com/grants/",
     "hash": null,
     "lastChangedAt": null,
-    "lastChecked": "2026-12-16T20:58:23.454Z",
+    "lastChecked": "2026-12-17T05:34:45.149Z",
     "status": "error"
   },
   "tn-tda-taep": {
@@ -47,9 +47,9 @@
     "url": "https://www.tn.gov/agriculture/farms/taep.html",
     "directApplyUrl": "https://www.tn.gov/agriculture/farms/taep.html",
     "hash": "f7ad4b68eee6938838c515ce8781bbead852a3b6d16d706908932440ece544da",
-    "lastChecked": "2026-12-16T20:58:23.502Z",
+    "lastChecked": "2026-12-17T05:34:46.810Z",
     "lastChangedAt": "2026-12-04T23:22:56.517Z",
-    "status": "error"
+    "status": "active"
   },
   "tn-launchtn-matching": {
     "state": "TN",
@@ -58,9 +58,9 @@
     "url": "https://launchtn.org/commercialization/sbir-matching/",
     "directApplyUrl": "https://launchtn.org/commercialization/sbir-matching/",
     "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "lastChecked": "2026-12-16T20:58:23.800Z",
+    "lastChecked": "2026-12-17T05:34:52.036Z",
     "lastChangedAt": "2026-12-04T23:22:56.708Z",
-    "status": "active"
+    "status": "error"
   },
   "ia-choose-iowa": {
     "state": "IA",
@@ -69,9 +69,9 @@
     "url": "https://www.chooseiowa.com/grants/valueadded",
     "directApplyUrl": "https://www.chooseiowa.com/grants/valueadded",
     "hash": "0d4f25698f48b9081851aa448467dad10cdef2d12ec858112e57778b58107d52",
-    "lastChecked": "2026-12-16T20:58:59.437Z",
+    "lastChecked": "2026-12-17T05:34:52.359Z",
     "lastChangedAt": "2026-12-16T08:27:55.622Z",
-    "status": "error"
+    "status": "active"
   },
   "ia-eda-targeted-small-biz": {
     "state": "IA",
@@ -80,7 +80,7 @@
     "url": "https://www.iowaeda.com/small-business/targeted-small-business/",
     "directApplyUrl": "https://www.iowaeda.com/small-business/targeted-small-business/",
     "hash": "65146071e3bf54d34c30ff2caba06f66e25ce649b3fe5b103123d0e549c9ca34",
-    "lastChecked": "2026-12-16T20:59:00.722Z",
+    "lastChecked": "2026-12-17T05:34:52.643Z",
     "lastChangedAt": "2026-12-04T23:22:57.394Z",
     "status": "active"
   },
@@ -91,9 +91,9 @@
     "url": "https://gov.texas.gov/business/page/small-business",
     "directApplyUrl": "https://gov.texas.gov/business/page/small-business",
     "hash": "5c764fc6458412876e995d1392af67ea4bdf6f1297c4362e392ffeb632e1c405",
-    "lastChecked": "2026-12-16T20:59:05.507Z",
+    "lastChecked": "2026-12-17T05:34:54.169Z",
     "lastChangedAt": "2026-12-12T09:21:30.931Z",
-    "status": "error"
+    "status": "active"
   },
   "sc-acre": {
     "state": "SC",
@@ -102,7 +102,7 @@
     "url": "https://acre-sc.com/programs",
     "directApplyUrl": "https://acre-sc.com/programs",
     "hash": "19656a08b4f9eef99c3ae48eeaaafdc4a4cb1590d1c302ce8c32064b977112d5",
-    "lastChecked": "2026-12-16T20:59:06.247Z",
+    "lastChecked": "2026-12-17T05:34:54.573Z",
     "lastChangedAt": null,
     "status": "active"
   },
@@ -113,7 +113,7 @@
     "url": "https://www.greenvillesc.gov/2793/OpportUnity-Community-Development-Grant",
     "directApplyUrl": "https://www.greenvillesc.gov/2793/OpportUnity-Community-Development-Grant",
     "hash": "667b6ed0b09cc466f6ad3041bfa559d0c68209517d918475d6909a7a50b35281",
-    "lastChecked": "2026-12-16T20:59:06.868Z",
+    "lastChecked": "2026-12-17T05:34:54.861Z",
     "lastChangedAt": "2026-12-16T08:28:03.156Z",
     "status": "active"
   },
@@ -124,7 +124,7 @@
     "url": "https://www.greenvillecityedc.org/local-roots-grant-program",
     "directApplyUrl": "https://www.greenvillecityedc.org/local-roots-grant-program",
     "hash": "c54739eeabcc64b6210b92d0ef28d89a04bc67d65d834fdd231de55df9182342",
-    "lastChecked": "2026-12-16T20:59:07.146Z",
+    "lastChecked": "2026-12-17T05:34:56.701Z",
     "lastChangedAt": "2026-12-12T09:21:32.184Z",
     "status": "active"
   }
