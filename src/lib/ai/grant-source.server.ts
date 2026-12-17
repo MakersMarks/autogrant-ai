@@ -1,3 +1,4 @@
+import { readApplicationFields, type ApplicationField } from "@/lib/grants/application-fields";
 import { extractDocumentText } from "./documents.server";
 import { htmlToText, normalizeDocumentText } from "@/lib/grants/document-text";
 
@@ -28,6 +29,7 @@ export type GrantSourceDocument = {
   kind: GrantSourceKind;
   characters: number;
   text: string;
+  applicationFields?: ApplicationField[];
 };
 
 export type GrantSourcePackage = {
@@ -210,6 +212,7 @@ async function readOneUrl(
               contentType.includes("png") ? "image/png" : "image/jpeg",
             )
           : new TextDecoder().decode(bytes);
+  const applicationFields = kind === "html" ? readApplicationFields(raw) : undefined;
   const text = kind === "html" ? htmlToText(raw) : normalizeDocumentText(raw);
   if (!text) throw new Error("The grant source did not contain readable text.");
   return {
@@ -220,6 +223,7 @@ async function readOneUrl(
       kind,
       characters: text.length,
       text,
+      ...(applicationFields ? { applicationFields } : {}),
     },
     html: kind === "html" ? raw : null,
   };

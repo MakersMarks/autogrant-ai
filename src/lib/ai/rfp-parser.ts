@@ -52,6 +52,8 @@ export const grantRequirementBOMSchema = z.object({
     .array(
       z.object({
         question: z.string().trim().min(1).max(2000),
+        formFieldId: z.string().trim().min(1).max(300).optional(),
+        isMandatory: z.boolean().optional(),
         evidenceQuote: z.string().trim().min(5).max(1000),
         sourceUrl: z.string().url().max(2048).optional(),
         maxWords: z.number().int().positive().optional(),

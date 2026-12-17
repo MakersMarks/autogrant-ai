@@ -2019,6 +2019,7 @@ export function ProposalStudio({
                         >
                           <p className="text-xs font-semibold">
                             Prompt {index + 1}: {item.question}
+                            {item.formFieldId && (item.isMandatory ? " (required)" : " (optional)")}
                           </p>
                           {(item.maxWords || item.maxCharacters || item.maxPages) && (
                             <p className="text-xs text-muted-foreground">
@@ -2705,6 +2706,7 @@ export function ProposalStudio({
                   documentSpecs[type].sections.find((section) => section.title === s.title)
                     ?.maxWords;
                 const wc = wordCount(s.body);
+                const maxCharacters = noticeSectionLimits[s.title]?.maxCharacters;
                 return (
                   <details
                     key={s.title}
@@ -2716,10 +2718,11 @@ export function ProposalStudio({
                         {i + 1}. {s.title}
                       </span>
                       <span
-                        className={`text-xs ${max && wc > max ? "text-destructive" : "text-muted-foreground"}`}
+                        className={`text-xs ${(max && wc > max) || (maxCharacters && s.body.length > maxCharacters) ? "text-destructive" : "text-muted-foreground"}`}
                       >
                         {wc}
-                        {max ? ` / ${max}` : ""} words · {s.body.length} chars
+                        {max ? ` / ${max}` : ""} words · {s.body.length}
+                        {maxCharacters ? ` / ${maxCharacters}` : ""} chars
                       </span>
                     </summary>
                     <div className="flex justify-end border-t border-border px-4 pt-2">

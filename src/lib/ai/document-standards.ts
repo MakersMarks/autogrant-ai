@@ -273,7 +273,9 @@ export function requiredDocumentsFromNotice(
   // prompts count — portal field labels, yes/no eligibility questions and
   // attestations are form fields the applicant fills, not narrative sections.
   const prompts = (bom?.extractedPrompts ?? []).filter((prompt) =>
-    isNarrativePrompt(prompt.question, options.verifiedOnly ? 12 : 40),
+    prompt.formFieldId
+      ? prompt.isMandatory !== false
+      : isNarrativePrompt(prompt.question, options.verifiedOnly ? 12 : 40),
   );
   const limit = options.verifiedOnly ? 40 : 8;
   if (
