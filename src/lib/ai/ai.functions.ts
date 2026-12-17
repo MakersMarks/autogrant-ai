@@ -579,17 +579,23 @@ export const readProductPrice = createServerFn({ method: "POST" })
  * not analyzed instead of being silently dropped, and the characters left
  * unread are counted for the coverage report.
  */
-function toExtractionSources(source: GrantSourcePackage): {
+function toExtractionSources(
+  source: GrantSourcePackage,
+  budget = MAX_TOTAL_SOURCE_CHARACTERS,
+  seenUrls = new Set<string>(),
+): {
   sources: ExtractionSource[];
   notes: string[];
   truncatedCharacters: number;
 } {
   const sources: ExtractionSource[] = [];
   const notes: string[] = [];
-  let remaining = MAX_TOTAL_SOURCE_CHARACTERS;
+  let remaining = budget;
   let truncatedCharacters = 0;
   for (const [index, document] of source.documents.entries()) {
     const url = document.url ?? `upload:${document.label}#part-${index + 1}`;
+    if (seenUrls.has(url)) continue;
+    seenUrls.add(url);
     if (remaining <= 0) {
       truncatedCharacters += document.text.length;
       notes.push(
@@ -2205,9 +2211,13 @@ export async function extractGrantRequirements(input: {
   sourceDocuments?: GrantRequirementBOM["sourceDocuments"];
   fullyRead?: boolean;
   truncatedCharacters?: number;
+  preferredFormUrl?: string;
 }) {
   const fullText = input.sources.map((source) => source.text).join("\n\n");
-  if (fullText.trim().length < 100) {
+  if (
+    fullText.trim().length < 100 &&
+    !input.sources.some((source) => source.applicationFields?.length)
+  ) {
     return portalOnlyRequirements({
       grantId: input.grantId,
       grantTitle: input.grantTitle,
@@ -2436,8 +2446,10 @@ export async function extractGrantRequirements(input: {
         .map((source) => [source.url, source]),
     ).values(),
   ];
-  if (formSources.length !== 1) return merged;
-  const form = formSources[0]!;
+  const form =
+    formSources.find((source) => source.url === input.preferredFormUrl) ??
+    (formSources.length === 1 ? formSources[0] : undefined);
+  if (!form?.applicationFields) return merged;
   return {
     ...merged,
     extractionStatus:
@@ -2452,7 +2464,7 @@ export async function extractGrantRequirements(input: {
           document.fileFormats?.length || (document.sourceUrl && document.sourceUrl !== form.url),
         ),
     ),
-    extractedPrompts: form.applicationFields!.map((field) => ({
+    extractedPrompts: form.applicationFields.map((field) => ({
       question: field.label,
       evidenceQuote: field.label,
       formFieldId: field.id,
@@ -2669,6 +2681,7 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
         solicitationText: z.string().trim().min(100).max(2_000_000).optional(),
         summaryText: z.string().trim().max(8000).optional(),
         guidelinesUrl: z.string().trim().url().max(2048).optional(),
+        applicationUrl: z.string().trim().url().max(2048).optional(),
         grantsGovOpportunityId: z
           .string()
           .trim()
@@ -2682,6 +2695,7 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
           Boolean(
             value.solicitationText ||
             value.guidelinesUrl ||
+            value.applicationUrl ||
             value.grantsGovOpportunityId ||
             value.document,
           ),
@@ -2695,6 +2709,25 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
     const sourceDocuments: NonNullable<GrantRequirementBOM["sourceDocuments"]> = [];
     let fullyRead = true;
     let truncatedCharacters = 0;
+    let remainingCharacters = MAX_TOTAL_SOURCE_CHARACTERS;
+    let preferredFormUrl: string | undefined;
+    const seenUrls = new Set<string>();
+    const addPackage = (source: GrantSourcePackage) => {
+      const extraction = toExtractionSources(source, remainingCharacters, seenUrls);
+      sources.push(...extraction.sources);
+      remainingCharacters -= extraction.sources.reduce(
+        (total, item) => total + item.text.length,
+        0,
+      );
+      extractionNotes.push(...source.notes, ...extraction.notes);
+      for (const document of toSourceDocuments(source)) {
+        if (!document.url || !sourceDocuments.some((item) => item.url === document.url)) {
+          sourceDocuments.push(document);
+        }
+      }
+      truncatedCharacters += extraction.truncatedCharacters;
+      fullyRead = fullyRead && !source.truncated && extraction.truncatedCharacters === 0;
+    };
 
     if (data.document) {
       const bytes = Uint8Array.from(atob(data.document.base64), (character) =>
@@ -2705,26 +2738,19 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
         mimeType: data.document.mimeType,
         bytes,
       });
-      const uploadedExtraction = toExtractionSources(uploaded);
-      sources.push(...uploadedExtraction.sources);
-      extractionNotes.push(...uploaded.notes, ...uploadedExtraction.notes);
-      sourceDocuments.push(...toSourceDocuments(uploaded));
-      truncatedCharacters += uploadedExtraction.truncatedCharacters;
-      fullyRead = fullyRead && !uploaded.truncated && uploadedExtraction.truncatedCharacters === 0;
+      addPackage(uploaded);
     }
+    const publicUrls = [
+      ...new Set(
+        [data.guidelinesUrl, data.applicationUrl].filter((url): url is string => Boolean(url)),
+      ),
+    ];
     const grantsGovId =
-      data.grantsGovOpportunityId ??
-      (data.guidelinesUrl ? grantsGovOpportunityIdFromUrl(data.guidelinesUrl) : null);
+      data.grantsGovOpportunityId ?? publicUrls.map(grantsGovOpportunityIdFromUrl).find(Boolean);
     let grantsGovRead = false;
     if (grantsGovId) {
       try {
-        const fetched = await readGrantsGovOpportunity(grantsGovId);
-        const extraction = toExtractionSources(fetched);
-        sources.push(...extraction.sources);
-        extractionNotes.push(...fetched.notes, ...extraction.notes);
-        sourceDocuments.push(...toSourceDocuments(fetched));
-        truncatedCharacters += extraction.truncatedCharacters;
-        fullyRead = fullyRead && !fetched.truncated && extraction.truncatedCharacters === 0;
+        addPackage(await readGrantsGovOpportunity(grantsGovId));
         grantsGovRead = true;
       } catch (error) {
         extractionNotes.push(
@@ -2732,21 +2758,25 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
         );
       }
     }
-    if (
-      data.guidelinesUrl &&
-      !(grantsGovRead && grantsGovOpportunityIdFromUrl(data.guidelinesUrl))
-    ) {
+    for (const url of publicUrls) {
+      if (seenUrls.has(url)) {
+        if (sources.some((source) => source.url === url && source.applicationFields?.length)) {
+          preferredFormUrl ??= url;
+        }
+        continue;
+      }
+      if (grantsGovRead && grantsGovOpportunityIdFromUrl(url) === grantsGovId) continue;
       try {
-        const fetched = await readGrantDocumentFromUrl(data.guidelinesUrl);
-        const extraction = toExtractionSources(fetched);
-        sources.push(...extraction.sources);
-        extractionNotes.push(...fetched.notes, ...extraction.notes);
-        sourceDocuments.push(...toSourceDocuments(fetched));
-        truncatedCharacters += extraction.truncatedCharacters;
-        fullyRead = fullyRead && !fetched.truncated && extraction.truncatedCharacters === 0;
+        const source = await readGrantDocumentFromUrl(url);
+        const primary = source.documents[0];
+        if (primary?.applicationFields?.length && primary.url) {
+          preferredFormUrl ??= primary.url;
+        }
+        addPackage(source);
       } catch (error) {
+        fullyRead = false;
         extractionNotes.push(
-          `Could not read the public guidelines URL: ${error instanceof Error ? error.message : "unknown fetch error"}`,
+          `Could not read ${url}: ${error instanceof Error ? error.message : "unknown fetch error"}`,
         );
       }
     }
@@ -2761,7 +2791,7 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
       const requirements = portalOnlyRequirements({
         grantId: data.grantId,
         grantTitle: data.grantTitle,
-        ...(data.guidelinesUrl ? { guidelinesUrl: data.guidelinesUrl } : {}),
+        ...(publicUrls[0] ? { guidelinesUrl: publicUrls[0] } : {}),
         note: extractionNotes[0] ?? "No readable public guidelines text was found.",
       });
       if (data.summaryText) requirements.summaryText = data.summaryText;
@@ -2784,6 +2814,7 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
       sourceDocuments,
       fullyRead,
       truncatedCharacters,
+      ...(preferredFormUrl ? { preferredFormUrl } : {}),
     });
     if (data.summaryText) requirements.summaryText = data.summaryText;
     await saveGrantRequirementsToVault(context.supabase, context.userId, requirements);

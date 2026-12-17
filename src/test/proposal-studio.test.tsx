@@ -206,6 +206,38 @@ describe("Proposal studio document selection", () => {
     await waitFor(() => expect(serverFns.loadGrantRequirements).toHaveBeenCalled());
   });
 
+  it.each([
+    ["Federal", "https://www.grants.gov/search-results-detail/123456"],
+    ["State", "https://grants.example.gov/current-guidelines.pdf"],
+    ["Local", "https://city.example.gov/development/notice"],
+    ["Foundation", "https://foundation.example.org/funding/notice"],
+    ["Corporate", "https://company.example.org/giving/current-rules"],
+  ])("sends the official notice and application for a %s grant", async (tier, guidelinesUrl) => {
+    const applicationUrl = "https://portal.example.org/application";
+    render(
+      <ProposalStudio
+        grant={{
+          ...grant,
+          id: "123456",
+          tier: `[${tier}]`,
+          guidelinesUrl,
+          portalUrl: applicationUrl,
+        }}
+        voiceCalibrated
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+
+    const request = serverFns.analyzeGrantRequirements.mock.calls[0]?.[0]?.data;
+    expect(request).toMatchObject({ grantId: "123456", guidelinesUrl, applicationUrl });
+    expect(request).not.toHaveProperty("grantsGovOpportunityId");
+  });
+
   it("shows a grant summary and the official page for every grant", async () => {
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 

@@ -236,6 +236,9 @@ export function ProposalStudio({
   const [guidelinesUrl, setGuidelinesUrl] = useState(
     grant.guidelinesUrl ?? grant.officialUrl ?? grant.portalUrl ?? "",
   );
+  const applicationUrl = [grant.portalUrl, grant.officialUrl]
+    .map((url) => url?.trim())
+    .find((url) => url && /^https?:\/\//iu.test(url) && url !== guidelinesUrl.trim());
   const [parsedBOM, setParsedBOM] = useState<GrantRequirementBOM | null>(null);
   /** True when the checklist came back from the Vault, not this session's read. */
   const [savedRead, setSavedRead] = useState(false);
@@ -572,10 +575,10 @@ export function ProposalStudio({
           // links into one summary. The read input caps it, so trim here instead
           // of failing the whole read on a long listing.
           ...(grant.summaryText ? { summaryText: grant.summaryText.slice(0, 8000) } : {}),
-          ...(/^\d+$/u.test(grant.id) ? { grantsGovOpportunityId: grant.id } : {}),
           ...(documentPayload ? { document: documentPayload } : {}),
           ...(solicitationText.trim().length >= 100 ? { solicitationText } : {}),
           ...(guidelinesUrl.trim() ? { guidelinesUrl: guidelinesUrl.trim() } : {}),
+          ...(applicationUrl ? { applicationUrl } : {}),
         },
       });
       setParsedBOM(result);
@@ -1336,7 +1339,9 @@ export function ProposalStudio({
       sourceUrl={parsedBOM?.guidelinesUrl ?? (guidelinesUrl.trim() || undefined)}
       summary={grant.summaryText}
       fromSavedRead={savedRead && Boolean(parsedBOM)}
-      canRead={guidelinesUrl.trim().length > 0 || solicitationText.trim().length >= 100}
+      canRead={
+        Boolean(guidelinesUrl.trim() || applicationUrl) || solicitationText.trim().length >= 100
+      }
       onRead={() => void parseSolicitation()}
       readBusy={parseBusy}
       readError={parseError}
@@ -1879,7 +1884,10 @@ export function ProposalStudio({
                   <button
                     type="button"
                     disabled={
-                      parseBusy || (solicitationText.trim().length < 100 && !guidelinesUrl.trim())
+                      parseBusy ||
+                      (solicitationText.trim().length < 100 &&
+                        !guidelinesUrl.trim() &&
+                        !applicationUrl)
                     }
                     onClick={() => void parseSolicitation()}
                     className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-40"

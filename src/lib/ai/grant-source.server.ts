@@ -109,7 +109,7 @@ export function discoverGrantDocumentLinks(
     const label = labelFromHtml(match[2] ?? "");
     const signal = `${href} ${label}`;
     if (
-      !/\.pdf(?:$|[?#])|guideline|nofo|notice|instructions|application|\/submissions\/new(?:[/?#\s]|$)|solicitation|rfp|funding opportunity|program guide/iu.test(
+      !/\.(?:pdf|docx|txt)(?:[?#\s]|$)|guideline|nofo|notice|instructions|application|\/submissions\/new(?:[/?#\s]|$)|solicitation|rfp|funding opportunity|program guide/iu.test(
         signal,
       )
     ) {
@@ -343,7 +343,7 @@ export async function readGrantDocumentFromUrl(value: string): Promise<GrantSour
     );
   }
 
-  return assemble(documents, notes, { complete: links.length <= attempted.length });
+  return assemble(documents, notes, { complete: read === links.length });
 }
 
 const MIME_BY_EXTENSION: Record<string, string> = {
@@ -439,8 +439,16 @@ export type GrantsGovOpportunity = {
 
 /** Pull a Grants.gov opportunity id out of the URLs AutoGrant stores. */
 export function grantsGovOpportunityIdFromUrl(value: string): string | null {
-  const match = /grants\.gov\/(?:search-results-detail|opportunity|apply)\/(\d{3,})/iu.exec(value);
-  return match?.[1] ?? null;
+  try {
+    const { hostname, pathname } = new URL(value);
+    if (hostname !== "grants.gov" && !hostname.endsWith(".grants.gov")) return null;
+    return (
+      /^\/(?:search-results-detail|opportunity|apply)\/(\d{3,})(?:\/|$)/iu.exec(pathname)?.[1] ??
+      null
+    );
+  } catch {
+    return null;
+  }
 }
 
 export function grantsGovAttachmentUrl(attachmentId: string) {
@@ -607,5 +615,5 @@ export async function readGrantsGovOpportunity(opportunityId: string): Promise<G
       `Grants.gov lists ${parsed.attachments.length - attempted.length} more attachment(s); AutoGrant reads up to ${MAX_LINKED_DOCUMENTS} per opportunity.`,
     );
   }
-  return assemble(documents, notes);
+  return assemble(documents, notes, { complete: read === parsed.attachments.length });
 }
