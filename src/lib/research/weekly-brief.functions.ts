@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -27,6 +28,16 @@ type LooseContext = { claims?: { email?: unknown } | undefined; userId: string }
 
 const input = z.object({ force: z.boolean().optional() });
 
+/** The public address that served this request, without a port. */
+function requestHost(): string {
+  try {
+    const host = (getRequest()?.headers.get("host") ?? "").trim().toLowerCase();
+    return host.replace(/:\d+$/u, "");
+  } catch {
+    return "";
+  }
+}
+
 export const loadWeeklyBrief = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((value) => input.parse(value ?? {}))
@@ -54,6 +65,7 @@ export const loadWeeklyBrief = createServerFn({ method: "POST" })
       attemptedAt: stored.attemptedAt ?? null,
       configured,
       force: data.force === true,
+      siteHost: requestHost(),
     });
 
     if (plan.action !== "run") {

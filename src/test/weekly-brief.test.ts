@@ -183,6 +183,18 @@ describe("the weekly market brief", () => {
     expect(
       planBriefRun({ brief: null, attemptedAt: null, configured: false, force: true, now }).action,
     ).toBe("not_configured");
+    const missingKey = planBriefRun({
+      brief: null,
+      attemptedAt: null,
+      configured: false,
+      force: true,
+      now,
+      siteHost: "autograntai.lovable.app",
+    });
+    expect(missingKey.action).toBe("not_configured");
+    expect(missingKey.action === "not_configured" ? missingKey.reason : "").toContain(
+      "autograntai.lovable.app",
+    );
     expect(
       planBriefRun({
         brief: null,

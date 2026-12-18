@@ -2,8 +2,7 @@
 
 > AutoGrant AI helps small businesses, researchers and nonprofits find non-dilutive grant funding and prepare the application in one workspace. Grants and prizes only — never loans or equity. Built by Magonee, an Iowa-based software company.
 
-Public site: https://autograntai.lovable.app
-Same site on Cloudflare: https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev
+Public site: https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev
 
 ## What it does
 
@@ -21,10 +20,10 @@ Same site on Cloudflare: https://makersmarks-autogrant-ai.jeremiahdaniels95.work
 
 ## Pages
 
-- [Home](https://autograntai.lovable.app/): product overview and the start of the workspace. The workspace itself needs an account.
-- [About](https://autograntai.lovable.app/about): why it exists, who builds it, data handling and support contact.
-- [Trust and facts](https://autograntai.lovable.app/trust): the non-dilutive rule, the data sources, how a draft is grounded and what the product does not claim.
-- [Grant match profile](https://autograntai.lovable.app/discover-profile): a short quiz that matches a business to funding.
+- [Home](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/): product overview and the start of the workspace. The workspace itself needs an account.
+- [About](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/about): why it exists, who builds it, data handling and support contact.
+- [Trust and facts](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/trust): the non-dilutive rule, the data sources, how a draft is grounded and what the product does not claim.
+- [Grant match profile](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/discover-profile): a short quiz that matches a business to funding.
 - [Grant pages](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/grants): checked small business grants sorted by owner group, by industry and by state. One page per group, trade and state that has a checked program. No account and no paywall.
 - [Grant pages by state](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/grants): each state page lists the checked programs fenced to that state and the national programs a business there can use. A state page exists only after a program that names the state has been checked.
 

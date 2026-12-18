@@ -398,15 +398,19 @@ export function planBriefRun(input: {
   attemptedAt: string | null;
   configured: boolean;
   force: boolean;
+  /** The address that served this page, so the note names the copy that lacks the key. */
+  siteHost?: string;
   now?: number;
 }): BriefRunPlan {
   const now = input.now ?? Date.now();
   if (!input.force && briefIsFresh(input.brief, now)) return { action: "return_fresh" };
   if (!input.configured) {
+    const host = (input.siteHost ?? "").trim().toLowerCase();
     return {
       action: "not_configured",
-      reason:
-        "Weekly research is not set up yet. Add BRAVE_SEARCH_API_KEY in the site settings, and the next visit runs the first brief.",
+      reason: host
+        ? `Weekly research is not set up on ${host}. Add BRAVE_SEARCH_API_KEY in the settings for that address, and the next visit runs the first brief.`
+        : "Weekly research is not set up yet. Add BRAVE_SEARCH_API_KEY in the site settings, and the next visit runs the first brief.",
     };
   }
   const attempted = input.attemptedAt ? Date.parse(input.attemptedAt) : Number.NaN;
