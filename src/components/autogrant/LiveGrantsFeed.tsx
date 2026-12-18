@@ -240,7 +240,6 @@ export function LiveGrantsFeed({
     "All" | "Federal" | "State" | "Local" | "Corporate" | "Foundation"
   >("All");
   const includeFederal = tierFilter === "All" || tierFilter === "Federal";
-  const [showEligibilityReasons, setShowEligibilityReasons] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [grants, setGrants] = useState<LiveGrant[]>([]);
   const [loading, setLoading] = useState(false);
@@ -695,27 +694,6 @@ export function LiveGrantsFeed({
     if (first) onTopMatch?.(first as UnifiedGrant);
   }, [topMatchId, onTopMatch]);
 
-  const closestMatches = [...grants, ...matchingPoolGrants]
-    .filter((grant) => {
-      if (savedOnly) return false;
-      const score = scoreById.get(grant.id);
-      return (
-        !suppressedIds.has(grant.id) &&
-        !("directoryOnly" in grant && grant.directoryOnly) &&
-        !score?.eligible &&
-        !score?.hardDisqualifiers.some(
-          (reason) =>
-            reason.startsWith("Restricted to founders matching:") ||
-            reason.startsWith("This program is for ") ||
-            reason.startsWith("This program serves founders") ||
-            reason.startsWith("This federal notice is for research") ||
-            reason.startsWith("This Direct to Phase II") ||
-            reason.startsWith("This program pays only after a federal SBIR/STTR Phase I"),
-        )
-      );
-    })
-    .sort((a, b) => (scoreById.get(b.id)?.fitScore ?? 0) - (scoreById.get(a.id)?.fitScore ?? 0))
-    .slice(0, 8);
   const programDirectories = filterProgramDirectories(
     matchingPoolGrants
       .filter(isProgramDirectoryGrant)
@@ -723,16 +701,10 @@ export function LiveGrantsFeed({
     { query: keyword, tier: tierFilter },
   );
   // The scorer already knows why a program cannot qualify (no prior federal
-  // award, a demographic restriction, a closed or wrong-state program). The
-  // directory list used to ignore it and offer every program anyway.
-  const { fitting: fittingDirectories, excluded: excludedByFit } = partitionDirectoriesByFit(
-    programDirectories,
-    (id) => scoreById.get(id),
-  );
-  // A program reserved for an owner type the founder did not pick is not a
-  // near miss; it is not for them, so it stays out of the review list too.
-  const excludedDirectories = excludedByFit.filter(
-    ({ reasons }) => !reasons.some((reason) => /^Restricted to founders matching:/iu.test(reason)),
+  // award, a demographic restriction, a closed or wrong-state program). Those
+  // programs stay out of the feed; a non-match is not shown at all.
+  const { fitting: fittingDirectories } = partitionDirectoriesByFit(programDirectories, (id) =>
+    scoreById.get(id),
   );
   const lastChanceCount = grants.filter(
     (g) => isLastChance(g.daysLeft) && !suppressedIds.has(g.id),
@@ -1337,18 +1309,6 @@ export function LiveGrantsFeed({
           </button>
         </p>
       )}
-      {!savedOnly && signedIn && closestMatches.length > 0 && shown.length > 0 && (
-        <button
-          type="button"
-          aria-expanded={showEligibilityReasons}
-          onClick={() => setShowEligibilityReasons((value) => !value)}
-          className="text-xs font-semibold text-amber-300 underline underline-offset-2"
-        >
-          {showEligibilityReasons
-            ? "Hide eligibility explanations"
-            : `Show why ${closestMatches.length} other listings do not match`}
-        </button>
-      )}
       {loading ? (
         <div aria-busy="true" className="space-y-3">
           <p className="sr-only" role="status">
@@ -1379,9 +1339,7 @@ export function LiveGrantsFeed({
           {!error &&
             suppressedIds.size > 0 &&
             allEligibleGrants.length === 0 &&
-            closestMatches.length === 0 &&
-            fittingDirectories.length === 0 &&
-            excludedDirectories.length === 0 && (
+            fittingDirectories.length === 0 && (
               <p className="text-xs text-teal-200/70">
                 {manualHidden.length > 0
                   ? "Every current match is hidden. Restore one above to see it again."
@@ -1399,9 +1357,7 @@ export function LiveGrantsFeed({
             !savedOnly &&
             suppressedIds.size === 0 &&
             allEligibleGrants.length === 0 &&
-            closestMatches.length === 0 &&
-            fittingDirectories.length === 0 &&
-            excludedDirectories.length === 0 && (
+            fittingDirectories.length === 0 && (
               <EmptyState
                 tone="dark"
                 icon={SearchX}
@@ -1550,127 +1506,6 @@ export function LiveGrantsFeed({
               </div>
             </section>
           )}
-          {signedIn && excludedDirectories.length > 0 && (
-            <section className="space-y-2">
-              <details className="rounded-lg border border-amber-900/60 bg-amber-950/20 p-3">
-                <summary className="cursor-pointer text-sm font-bold text-amber-200">
-                  {excludedDirectories.length} program
-                  {excludedDirectories.length === 1 ? "" : "s"} not shown as matches — the profile
-                  does not meet the stated eligibility
-                </summary>
-                <ul className="mt-2 space-y-2">
-                  {excludedDirectories.map(({ grant, reasons }) => (
-                    <li key={grant.id} className="rounded border border-teal-800 bg-[#062e2f] p-2">
-                      <p className="text-xs font-semibold text-teal-100">{grant.title}</p>
-                      {(reasons.length
-                        ? reasons
-                        : ["The program's stated eligibility does not match this profile."]
-                      )
-                        .slice(0, 2)
-                        .map((reason) => (
-                          <p key={reason} className="mt-1 text-[11px] text-amber-200/90">
-                            {reason}
-                          </p>
-                        ))}
-                      <p className="mt-1 text-[11px] text-teal-200/60">
-                        Add the missing fact to the profile or Vault and it can appear as a match
-                        again.
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </section>
-          )}
-          {signedIn &&
-            !error &&
-            closestMatches.length > 0 &&
-            (shown.length === 0 || showEligibilityReasons) && (
-              <section className="space-y-2">
-                <div>
-                  <h3 className="text-sm font-bold text-amber-300">
-                    Eligibility checks — needs review
-                  </h3>
-                  <p className="text-xs text-teal-200/70">
-                    The reasons below show why these programs are not in your eligible list yet.
-                  </p>
-                </div>
-                {closestMatches.map((grant) => {
-                  const score = scoreById.get(grant.id);
-                  const missing = score?.hardDisqualifiers.slice(0, 3) ?? [
-                    "Complete the intake profile.",
-                  ];
-                  const tier =
-                    "agency" in grant
-                      ? "Federal"
-                      : (grant.grantTier ??
-                        (grant.poolTier === "foundation"
-                          ? "Foundation"
-                          : grant.poolTier === "corporate_diversity"
-                            ? "Corporate"
-                            : "State"));
-                  const directUrl =
-                    "agency" in grant
-                      ? grant.url
-                      : grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl;
-                  const closed =
-                    "agency" in grant ? false : grant.status === "closed" || grant.directoryOnly;
-                  return (
-                    <div
-                      key={grant.id}
-                      className="rounded-lg border border-teal-800 bg-[#062e2f] p-3 space-y-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm font-bold text-blue-300">{grant.title}</p>
-                        <span className="rounded border border-teal-800 px-2 py-1 text-[10px] text-teal-100/80">
-                          {tier}
-                        </span>
-                        {closed && (
-                          <span className="rounded border border-red-800 bg-red-950 px-2 py-1 text-[10px] text-red-300">
-                            Closed / inactive
-                          </span>
-                        )}
-                      </div>
-                      <ul className="list-disc pl-4 text-xs text-amber-200 space-y-1">
-                        {missing.map((item) => (
-                          <li key={item}>{item}</li>
-                        ))}
-                      </ul>
-                      <div className="flex gap-2">
-                        {"agency" in grant ? (
-                          <Button
-                            variant="outline"
-                            onClick={() => openReader(grant)}
-                            className="text-xs h-8"
-                          >
-                            Read Grant
-                          </Button>
-                        ) : (
-                          <Button variant="outline" asChild className="text-xs h-8">
-                            <a href={directUrl} target="_blank" rel="noreferrer">
-                              Apply on Official Portal
-                            </a>
-                          </Button>
-                        )}
-                        <a
-                          href={createGrantIssueUrl({
-                            id: grant.id,
-                            title: grant.title,
-                            ...(directUrl ? { sourceUrl: directUrl } : {}),
-                          })}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={() => trackLovableEvent("grant_listing_report_opened")}
-                          className="inline-flex h-8 items-center text-xs text-teal-200/70 underline underline-offset-2"
-                        >
-                          Report issue
-                        </a>
-                      </div>
-                    </div>
-                  );
-                })}
-              </section>
-            )}
           {allEligibleGrants.map((grant) => {
             const isLiveGrant = "agency" in grant;
             const score = scoreById.get(grant.id);
