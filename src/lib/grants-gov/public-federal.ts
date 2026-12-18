@@ -5,6 +5,7 @@ import { parseGrantsGovSearchResponse } from "./search-response";
 import { isNonDilutiveListing } from "@/lib/grants/feed-policy";
 import type { PreviewProgram } from "@/lib/grants/preview-ranking";
 import { localToday, regionFromText, setAsidesFromText } from "@/lib/grants/preview-fit";
+import { federalGeographicScope } from "@/lib/grants/federal-geography";
 import type { PreviewRegion } from "@/lib/grants/preview-ranking";
 
 /**
@@ -59,6 +60,17 @@ function eligibilitySentence(types: string[], notes: string): string {
 }
 
 function federalRegion(title: string, description: string, notes: string): PreviewRegion {
+  const derived = federalGeographicScope({
+    title,
+    summary: description,
+    eligibilityNotes: notes,
+  });
+  if (derived && derived.allowedStates.length) {
+    return {
+      scope: derived.allowedStates.length === 1 ? "state" : "states",
+      states: derived.allowedStates,
+    };
+  }
   return regionFromText(`${title} ${description} ${notes}`);
 }
 
@@ -238,6 +250,11 @@ async function loadFederalRows(): Promise<PreviewProgram[]> {
     const description = detail?.description ?? "";
     const notes = detail?.eligibilityNotes ?? "";
     const region = nationwideFederalRegion(federalRegion(title, description, notes));
+    const derivedScope = federalGeographicScope({
+      title,
+      summary: description,
+      eligibilityNotes: notes,
+    });
     const funder = federalAgencyName(hit, detail);
     rows.push({
       id: `federal-${id}`,
@@ -263,6 +280,8 @@ async function loadFederalRows(): Promise<PreviewProgram[]> {
         ? "Research and development program. A shop or salon usually cannot use this."
         : null,
       region,
+      ...(derivedScope?.allowedCities?.length ? { cities: derivedScope.allowedCities } : {}),
+      ...(derivedScope?.allowedCounties?.length ? { counties: derivedScope.allowedCounties } : {}),
       eligible_entity_types: detail?.eligibility ?? [],
       set_asides: setAsidesFromText(`${notes} ${description}`),
       match_required: detail?.costSharing ?? null,

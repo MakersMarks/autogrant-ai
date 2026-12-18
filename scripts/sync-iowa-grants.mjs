@@ -171,7 +171,7 @@ const CURATED_IOWA_GRANTS = [
     geographic_scope: {
       level: "local_county",
       allowedStates: ["IA"],
-      counties: ["Polk", "Dallas", "Warren"],
+      allowedCounties: ["Polk County", "Dallas County", "Warren County"],
     },
     application_method: "online_portal",
     direct_apply_url: "https://www.desmoinesfoundation.org/nonprofit-resources/grantmaking",

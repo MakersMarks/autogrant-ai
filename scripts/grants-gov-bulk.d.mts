@@ -39,7 +39,12 @@ export type SiteGrantRow = {
   eligible_entity_types: string[];
   demographic_set_asides: string[];
   geographic_restriction: string;
-  geographic_scope: { level: string; allowedStates: string[] };
+  geographic_scope: {
+    level: string;
+    allowedStates: string[];
+    allowedCities?: string[];
+    allowedCounties?: string[];
+  };
   application_method: string;
   direct_apply_url: string;
   official_application_url: string;
@@ -56,7 +61,8 @@ export type SiteGrantRow = {
 };
 
 export function toSiteGrant(record: GrantsGovRecord, now?: string): SiteGrantRow;
+export function staleGrantIds(existingIds: string[], keptIds: string[]): string[];
 export function run(options?: {
   env?: Record<string, string | undefined>;
   now?: Date;
-}): Promise<{ parsed: number; kept: number; written: number }>;
+}): Promise<{ parsed: number; kept: number; written: number; pruned: number }>;

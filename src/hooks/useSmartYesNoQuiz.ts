@@ -1,4 +1,5 @@
 import { isResearchOnlyFederalListing } from "@/lib/grants/federal-relevance";
+import { federalGeographicScope } from "@/lib/grants/federal-geography";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +32,13 @@ type SiteGrantRowLoose = {
   directory_only?: boolean;
   states?: string[];
   eligible_states?: string[];
-  geographic_scope?: { allowedCities?: string[]; allowedCounties?: string[] };
+  grant_tier?: string | null;
+  pool_tier?: string | null;
+  geographic_scope?: {
+    allowedStates?: string[];
+    allowedCities?: string[];
+    allowedCounties?: string[];
+  };
   eligible_entity_types?: string[];
   min_months_in_business?: number | null;
   stage_tags?: string[];
@@ -236,19 +243,28 @@ async function loadMatchCount(
       })
     )
       continue;
+    // Federal rows were stored as national. Read the state, county or city
+    // from the notice's own words so the count only includes places that match.
+    const federalRow =
+      grant.grant_tier === "Federal" || grant.pool_tier === "federal" || grant.grant_tier == null;
+    const derived = federalRow
+      ? federalGeographicScope({ title: grant.title ?? "", summary: grant.summary_text ?? "" })
+      : null;
+    const scope = derived ?? grant.geographic_scope;
+    const scopeStates = scope?.allowedStates?.length ? scope.allowedStates : undefined;
     if (
       matchesSmartMatchProfile(
         {
           ...(grant.status === undefined ? {} : { status: grant.status }),
           ...(grant.directory_only === undefined ? {} : { directoryOnly: grant.directory_only }),
-          ...(grant.states === undefined ? {} : { states: grant.states }),
+          ...(scopeStates === undefined
+            ? grant.states === undefined
+              ? {}
+              : { states: grant.states }
+            : { states: scopeStates }),
           ...(grant.eligible_states === undefined ? {} : { eligibleStates: grant.eligible_states }),
-          ...(grant.geographic_scope?.allowedCities === undefined
-            ? {}
-            : { cities: grant.geographic_scope.allowedCities }),
-          ...(grant.geographic_scope?.allowedCounties === undefined
-            ? {}
-            : { counties: grant.geographic_scope.allowedCounties }),
+          ...(scope?.allowedCities === undefined ? {} : { cities: scope.allowedCities }),
+          ...(scope?.allowedCounties === undefined ? {} : { counties: scope.allowedCounties }),
           ...(grant.eligible_entity_types === undefined
             ? {}
             : { eligibleEntityTypes: grant.eligible_entity_types }),
@@ -281,7 +297,11 @@ async function loadMatchCount(
         {
           ...(grant.status === undefined ? {} : { status: grant.status }),
           ...(grant.directoryOnly === undefined ? {} : { directoryOnly: grant.directoryOnly }),
-          ...(grant.eligibleStates === undefined ? {} : { states: grant.eligibleStates }),
+          ...(grant.geographicScope?.allowedStates?.length
+            ? { states: grant.geographicScope.allowedStates }
+            : grant.eligibleStates === undefined
+              ? {}
+              : { states: grant.eligibleStates }),
           ...(grant.geographicScope?.allowedCities === undefined
             ? {}
             : { cities: grant.geographicScope.allowedCities }),

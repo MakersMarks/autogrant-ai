@@ -282,7 +282,7 @@ function getStructuredIowaCatalog(): SiteGrantUpsert[] {
       geographic_scope: {
         level: "local_county",
         allowedStates: ["IA"],
-        counties: ["Polk", "Dallas", "Warren"],
+        allowedCounties: ["Polk County", "Dallas County", "Warren County"],
       },
       application_method: "online_portal",
       direct_apply_url: "https://www.desmoinesfoundation.org/nonprofits/grants",
@@ -319,7 +319,7 @@ function getStructuredIowaCatalog(): SiteGrantUpsert[] {
       geographic_scope: {
         level: "local_county",
         allowedStates: ["IA", "IL"],
-        counties: ["Scott", "Muscatine", "Rock Island"],
+        allowedCounties: ["Scott County", "Muscatine County", "Rock Island County"],
       },
       application_method: "online_portal",
       direct_apply_url: "https://www.qccommunityfoundation.org/grants",
@@ -353,7 +353,7 @@ function getStructuredIowaCatalog(): SiteGrantUpsert[] {
       eligible_entity_types: ["nonprofit_501c3", "government_entity"],
       demographic_set_asides: [],
       geographic_restriction: "county",
-      geographic_scope: { level: "local_county", allowedStates: ["IA"], counties: ["Johnson"] },
+      geographic_scope: { level: "local_county", allowedStates: ["IA"], allowedCounties: ["Johnson County"] },
       application_method: "online_portal",
       direct_apply_url: "https://cfjc.org/grants/",
       official_application_url: "https://cfjc.org/grants/",

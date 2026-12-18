@@ -3,6 +3,7 @@ import {
   isSmallBusinessOpportunity,
   parseBulkXml,
   parseRecord,
+  staleGrantIds,
   toSiteGrant,
 } from "../../scripts/grants-gov-bulk.mjs";
 
@@ -136,5 +137,25 @@ describe("Grants.gov bulk extract", () => {
     expect(row.deadline).toBe("2027-03-01");
     expect(row.directory_only).toBe(false);
     expect(row.direct_apply_url).toContain("grants.gov/search-results-detail/123");
+  });
+
+  it("stores the state named by the notice instead of marking every row national", () => {
+    const alaska = parseRecord(`
+      <OpportunityID>9</OpportunityID>
+      <OpportunityTitle>2026 Alaska Marine Education and Training Mini-Grant Program</OpportunityTitle>
+      <ClosingDate>2028-05-01</ClosingDate><FundingInstrumentType>G</FundingInstrumentType>
+      <EligibleApplicants>22</EligibleApplicants>
+      <Description>Proposed projects must be conducted in Alaska.</Description>`);
+    const row = toSiteGrant(alaska!, "2026-12-05T00:00:00.000Z");
+    expect(row.eligible_states).toEqual(["AK"]);
+    expect(row.geographic_restriction).toBe("state");
+    expect(row.geographic_scope).toMatchObject({ level: "state_specific", allowedStates: ["AK"] });
+  });
+
+  it("finds old extract rows that must be removed", () => {
+    expect(staleGrantIds(["grantsgov-1", "grantsgov-2", "grantsgov-3"], ["grantsgov-2"])).toEqual([
+      "grantsgov-1",
+      "grantsgov-3",
+    ]);
   });
 });

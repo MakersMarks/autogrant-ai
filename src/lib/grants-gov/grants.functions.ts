@@ -17,6 +17,7 @@ import {
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
 import { isDraftableGrant } from "@/lib/grants/draftable";
 import { grantMatchesLocation } from "@/lib/grants/geography";
+import { federalGeographicScope } from "@/lib/grants/federal-geography";
 import {
   isCurrentOrDirectoryGrant,
   isFreeToEnter,
@@ -34,6 +35,35 @@ const GRANTS_GOV_API = "https://api.grants.gov/v1/api";
 const SIMPLER_GRANTS_API = "https://api.simpler.grants.gov";
 const SAM_OPPORTUNITIES_API = "https://api.sam.gov/opportunities/v2/search";
 const MAX_DETAIL_LOOKUPS = 12;
+
+/**
+ * A federal notice can fence a program to a state, county or city in its
+ * summary or eligibility notes. Check that derived fence before it reaches the
+ * client, so an Alaska marine program never reaches an Iowa founder.
+ */
+function liveNoticeMatchesLocation(
+  grant: Pick<LiveGrant, "title" | "description" | "eligibilityNotes">,
+  location: string,
+): boolean {
+  if (!location.trim()) return true;
+  const scope = federalGeographicScope({
+    title: grant.title,
+    summary: grant.description,
+    eligibilityNotes: grant.eligibilityNotes,
+  });
+  if (!scope) return true;
+  return grantMatchesLocation(
+    {
+      geographicScope: {
+        level: scope.level,
+        allowedStates: scope.allowedStates,
+        ...(scope.allowedCities ? { allowedCities: scope.allowedCities } : {}),
+        ...(scope.allowedCounties ? { allowedCounties: scope.allowedCounties } : {}),
+      },
+    },
+    location,
+  );
+}
 
 type CacheEntry<T> = { value: T; expiresAt: number };
 const cache = new Map<string, CacheEntry<unknown>>();
@@ -741,6 +771,9 @@ export const searchLiveGrants = createServerFn({ method: "POST" })
         // applicant here: an Iowa fabricator was being shown an Alaska marine
         // education program because only the city was checked.
         !isOtherStateOnly(g.title, stateFromLocation(data.location)) &&
+        // The notice's own summary can fence the program to a state, county or
+        // city even when the title does not name it.
+        liveNoticeMatchesLocation(g, data.location) &&
         (!data.entityType ||
           (isEntityEligible(g.eligibility, mode) && !isInstitutionOnlyTitle(g.title, mode))) &&
         !(

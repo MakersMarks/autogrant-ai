@@ -2,6 +2,7 @@ import type { UnifiedGrant } from "@/lib/grants";
 import { isNonDilutiveGrant } from "@/lib/grants/feed-policy";
 import { isDraftableGrant } from "@/lib/grants/draftable";
 import { listingRequiresPriorFederalAward } from "@/lib/grants/prior-award";
+import { federalGeographicScope, mergeGeographicScopes } from "@/lib/grants/federal-geography";
 import {
   isArticlePath,
   isHistoricalSpendListing,
@@ -97,6 +98,28 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
     row.requires_all_demographics === true ||
     (setAsides.includes("african_diaspora") && setAsides.includes("women_owned"));
 
+  // Grants.gov has no state column, so the bulk ingest used to store every
+  // federal notice as national. Read the state, county or city the notice's
+  // own words name here too, so rows already in the table are always filtered.
+  const federalRow =
+    row.grant_tier === "Federal" || row.pool_tier === "federal" || row.grant_tier == null;
+  const derivedScope = federalRow
+    ? federalGeographicScope({
+        title: row.title,
+        summary: row.summary_text,
+        eligibilityNotes: (row.prerequisites ?? []).join(" "),
+      })
+    : null;
+  const storedScope = row.geographic_scope ?? {
+    level: "state_specific" as const,
+    allowedStates: states,
+  };
+  const geographicScope = mergeGeographicScopes(storedScope, derivedScope) ?? storedScope;
+  const restrictedScopeStates = (geographicScope.allowedStates ?? []).filter(
+    (code) => !["ALL", "US", "NATIONAL"].includes(String(code).toUpperCase()),
+  );
+  const eligibleStates = restrictedScopeStates.length ? restrictedScopeStates : states;
+
   return {
     id: row.id,
     ...(requiresPriorFederalAward ? { requiresPriorFederalAward: true } : {}),
@@ -110,7 +133,7 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
     ...(row.min_months_in_business !== null
       ? { minMonthsInBusiness: row.min_months_in_business }
       : {}),
-    eligibleStates: states,
+    eligibleStates,
     stageTags: row.stage_tags ?? [],
     demographicTags: row.demographic_tags ?? [],
     requiredDocuments: row.required_documents ?? [],
@@ -138,16 +161,31 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
     // A row that states no geography is left unstated. Defaulting it to "state"
     // made a nationwide foundation look like a state program and put a local
     // reading on a page that never named one.
-    ...(row.geographic_restriction
+    ...(derivedScope?.restriction
       ? {
-          geographicRestriction: row.geographic_restriction as NonNullable<
+          geographicRestriction: derivedScope.restriction as NonNullable<
             UnifiedGrant["geographicRestriction"]
           >,
         }
-      : {}),
-    geographicScope: row.geographic_scope ?? {
-      level: "state_specific",
-      allowedStates: states,
+      : row.geographic_restriction
+        ? {
+            geographicRestriction: row.geographic_restriction as NonNullable<
+              UnifiedGrant["geographicRestriction"]
+            >,
+          }
+        : {}),
+    geographicScope: {
+      level: (geographicScope.level ??
+        "state_specific") as UnifiedGrant["geographicScope"]["level"],
+      ...(geographicScope.allowedStates !== undefined
+        ? { allowedStates: geographicScope.allowedStates }
+        : {}),
+      ...(geographicScope.allowedCities !== undefined
+        ? { allowedCities: geographicScope.allowedCities }
+        : {}),
+      ...(geographicScope.allowedCounties !== undefined
+        ? { allowedCounties: geographicScope.allowedCounties }
+        : {}),
     },
     applicationMethod: (row.application_method ??
       "online_portal") as UnifiedGrant["applicationMethod"],

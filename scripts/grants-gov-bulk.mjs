@@ -23,6 +23,7 @@ import { createReadStream, mkdtempSync, readdirSync, rmSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
+import { federalGeographicScope } from "../supabase/functions/_shared/federal-jurisdiction.mjs";
 
 const BASE = "https://prod-grants-gov-chatbot.s3.amazonaws.com/extracts";
 const RECORD_OPEN = /<(OpportunitySynopsisDetail_1_0|OpportunityForecastDetail_1_0)>/u;
@@ -213,6 +214,9 @@ export function toSiteGrant(record, now = new Date().toISOString()) {
     ...new Set(record.eligibleCodes.flatMap((code) => ELIGIBLE_CODES.get(code) ?? [])),
   ];
   const detail = `https://www.grants.gov/search-results-detail/${encodeURIComponent(record.id)}`;
+  // Grants.gov has no geography column. Read the state, county or city the
+  // notice itself names instead of marking every notice as national.
+  const jurisdiction = federalGeographicScope({ title: record.title, summary: record.summary });
   return {
     id: `grantsgov-${record.id}`,
     pool_tier: "federal",
@@ -223,7 +227,7 @@ export function toSiteGrant(record, now = new Date().toISOString()) {
     award_floor: record.awardFloor,
     award_ceiling: record.awardCeiling,
     min_months_in_business: null,
-    eligible_states: [],
+    eligible_states: jurisdiction?.allowedStates ?? [],
     application_time_minutes: 240,
     status: forecast ? "upcoming" : rolling || phase === "open" ? "open" : "unknown",
     deadline: forecast
@@ -238,8 +242,15 @@ export function toSiteGrant(record, now = new Date().toISOString()) {
     cost_sharing_percentage: null,
     eligible_entity_types: entityTypes.length ? entityTypes : ["for_profit"],
     demographic_set_asides: [],
-    geographic_restriction: "national",
-    geographic_scope: { level: "national", allowedStates: [] },
+    geographic_restriction: jurisdiction?.restriction ?? "national",
+    geographic_scope: jurisdiction
+      ? {
+          level: jurisdiction.level,
+          allowedStates: jurisdiction.allowedStates,
+          ...(jurisdiction.allowedCities ? { allowedCities: jurisdiction.allowedCities } : {}),
+          ...(jurisdiction.allowedCounties ? { allowedCounties: jurisdiction.allowedCounties } : {}),
+        }
+      : { level: "national", allowedStates: [] },
     application_method: "online_portal",
     direct_apply_url: detail,
     official_application_url: detail,
@@ -296,6 +307,49 @@ async function streamRecords(xmlFile, onRecord) {
       block = [];
     }
   }
+}
+
+export function staleGrantIds(existingIds, keptIds) {
+  const keep = new Set(keptIds);
+  return existingIds.filter((id) => !keep.has(id));
+}
+
+/**
+ * Remove rows from the previous daily extract that are no longer open. Upsert
+ * alone leaves a closed or superseded notice in the table forever, which left
+ * 31k stale notices behind and made old state-specific grants look current.
+ */
+async function pruneStale(rows, env) {
+  const url = env["SUPABASE_URL"];
+  const key = env["SUPABASE_SERVICE_ROLE_KEY"];
+  const headers = { apikey: key, authorization: `Bearer ${key}` };
+  const existing = [];
+  for (let offset = 0; ; offset += 1000) {
+    const response = await fetch(
+      `${url}/rest/v1/site_grants?select=id&source_system=eq.grants.gov-bulk&order=id.asc&limit=1000&offset=${offset}`,
+      { headers },
+    );
+    if (!response.ok) {
+      throw new Error(`Could not list existing federal rows: ${response.status}`);
+    }
+    const page = await response.json();
+    if (!Array.isArray(page) || page.length === 0) break;
+    for (const row of page) if (typeof row.id === "string") existing.push(row.id);
+    if (page.length < 1000) break;
+  }
+  const stale = staleGrantIds(existing, rows.map((row) => row.id));
+  for (let index = 0; index < stale.length; index += 100) {
+    const chunk = stale.slice(index, index + 100);
+    const response = await fetch(
+      `${url}/rest/v1/site_grants?id=in.(${chunk.map((id) => `"${id}"`).join(",")})`,
+      { method: "DELETE", headers: { ...headers, prefer: "return=minimal" } },
+    );
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`Could not remove ${chunk.length} stale federal rows: ${response.status} ${detail.slice(0, 200)}`);
+    }
+  }
+  return stale.length;
 }
 
 async function upsert(rows, env) {
@@ -363,12 +417,15 @@ export async function run({ env = process.env, now = new Date() } = {}) {
 
     if (env["DRY_RUN"] === "1") {
       console.log("[grants-gov-bulk] DRY_RUN=1, not writing to Supabase");
-      return { parsed, kept: rows.length, written: 0 };
+      return { parsed, kept: rows.length, written: 0, pruned: 0 };
     }
 
     await upsert(rows, env);
-    console.log(`[grants-gov-bulk] upserted ${rows.length} federal opportunities`);
-    return { parsed, kept: rows.length, written: rows.length };
+    const pruned = await pruneStale(rows, env);
+    console.log(
+      `[grants-gov-bulk] upserted ${rows.length} federal opportunities, removed ${pruned} stale rows`,
+    );
+    return { parsed, kept: rows.length, written: rows.length, pruned };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

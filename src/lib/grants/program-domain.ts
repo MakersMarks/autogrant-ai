@@ -87,7 +87,7 @@ const ENERGY_PROFILE =
   /\b(?:energy|solar|renewable|utilit\w*|electric\w*|nuclear|grid|batter(?:y|ies)|clean\s*tech|climate\s*tech|weatherization|fuel)\b/iu;
 
 const FISHERIES_TOPIC =
-  /\b(?:bycatch|fisher(?:y|ies)|marine fisheries|commercial fishing|aquaculture|seafood)\b/iu;
+  /\b(?:bycatch|fisher(?:y|ies)|fishing|marine fisheries|commercial fishing|aquaculture|mariculture|seafood|marine\s+(?:education|science|biology|wildlife|mammals?|animals?|species|conservation|resources|research|habitat|debris|operations|professions|turtles?)|wildlife|species conservation)\b/iu;
 const FISHERIES_PROFILE = /\b(?:fisher\w*|fishing|aquaculture|seafood|marine|boat|charter)\b/iu;
 
 const SOCIAL_SERVICES_TOPIC =
@@ -159,7 +159,11 @@ export function detectProgramDomains(input: ProgramDomainText): ProgramDomain[] 
   if (ENERGY_TOPIC.test(title) || /\benergy\b/iu.test(categories)) {
     domains.push("energy");
   }
-  if (FISHERIES_TOPIC.test(title) || FISHERIES_TOPIC.test(categories)) {
+  if (
+    FISHERIES_TOPIC.test(title) ||
+    FISHERIES_TOPIC.test(categories) ||
+    FISHERIES_TOPIC.test(summary)
+  ) {
     domains.push("fisheries");
   }
   if (SOCIAL_SERVICES_TOPIC.test(title) || SOCIAL_SERVICES_TOPIC.test(categories)) {

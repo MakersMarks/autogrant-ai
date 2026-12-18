@@ -18,6 +18,7 @@ import {
   sectorLockMatchesProfile,
   sectorMismatchReason,
 } from "@/lib/grants/sector-gate";
+import { federalGeographicScope, mergeGeographicScopes } from "@/lib/grants/federal-geography";
 import {
   evaluateHonestEligibility,
   demographicRequirementMatches,
@@ -809,6 +810,45 @@ export function scoreGrantOpportunity(input: {
     );
   }
 
+  // Grants.gov carries no state column, so a federal notice's own words decide
+  // where the money may be spent. Derive that here for every federal listing,
+  // including rows already stored as "national", before any eligibility check.
+  const isFederalTier = (opportunity.grantTier ?? "Federal") === "Federal";
+  const derivedScope = isFederalTier
+    ? federalGeographicScope({
+        title: opportunity.title,
+        summary: opportunity.summaryText,
+        eligibilityNotes: (opportunity.prerequisites ?? []).join(" "),
+      })
+    : null;
+  const effectiveScope =
+    mergeGeographicScopes(opportunity.geographicScope, derivedScope) ?? opportunity.geographicScope;
+  const nonNational = (list: readonly string[] | null | undefined) =>
+    (list ?? []).filter(
+      (code) => !["ALL", "US", "NATIONAL"].includes(String(code).trim().toUpperCase()),
+    );
+  const scopeStates = nonNational(effectiveScope?.allowedStates);
+  const listedStates = nonNational(opportunity.eligibleStates);
+  const sharedStates =
+    scopeStates.length && listedStates.length
+      ? scopeStates.filter((code) =>
+          listedStates.some((listed) => listed.toUpperCase() === code.toUpperCase()),
+        )
+      : [];
+  const effectiveStates = sharedStates.length
+    ? sharedStates
+    : scopeStates.length
+      ? scopeStates
+      : listedStates.length
+        ? listedStates
+        : undefined;
+  // Only apply the title place check when the notice is place-fenced. A title
+  // like "California National Small Business Equipment Program" that states it
+  // is national is left to the national scope, not blocked by its title.
+  const titleLocationFenced =
+    derivedScope !== null ||
+    (effectiveScope?.level !== "national" && opportunity.geographicRestriction !== "national");
+
   if (opportunity.eligibility) {
     if (!isEntityEligible(opportunity.eligibility, entityMode(profile.entityType))) {
       hardDisqualifiers.push(
@@ -819,22 +859,17 @@ export function scoreGrantOpportunity(input: {
         `Official applicant types include: ${opportunity.eligibility.join(", ")}.`,
       );
     }
-    if (
-      opportunity.geographicScope?.level !== "national" &&
-      opportunity.geographicRestriction !== "national" &&
-      isOtherStateOnly(opportunity.title, stateFromLocation(profile.location))
-    ) {
-      hardDisqualifiers.push("The opportunity title restricts eligibility to a different state.");
-    }
-    if (
-      opportunity.geographicScope?.level !== "national" &&
-      opportunity.geographicRestriction !== "national" &&
-      isOtherCityOnly(opportunity.title, profile.location)
-    ) {
-      hardDisqualifiers.push(
-        "The opportunity title restricts eligibility to a different city than the profile location.",
-      );
-    }
+  }
+  if (
+    titleLocationFenced &&
+    isOtherStateOnly(opportunity.title, stateFromLocation(profile.location))
+  ) {
+    hardDisqualifiers.push("The opportunity title restricts eligibility to a different state.");
+  }
+  if (titleLocationFenced && isOtherCityOnly(opportunity.title, profile.location)) {
+    hardDisqualifiers.push(
+      "The opportunity title restricts eligibility to a different city than the profile location.",
+    );
   }
 
   if (opportunity.eligibleEntityTypes) {
@@ -971,10 +1006,9 @@ export function scoreGrantOpportunity(input: {
     );
   }
 
-  const allowedStates = opportunity.eligibleStates;
-  if (allowedStates?.length && !stateMatches(allowedStates, profile.location)) {
+  if (listedStates.length && !stateMatches(listedStates, profile.location)) {
     hardDisqualifiers.push(
-      `The grant is limited to ${allowedStates.join(", ")}; the profile location is outside that area.`,
+      `The grant is limited to ${listedStates.join(", ")}; the profile location is outside that area.`,
     );
   }
 
@@ -1055,13 +1089,13 @@ export function scoreGrantOpportunity(input: {
     eligibilityReasons.push("No demographic/set-aside restriction is listed for this opportunity.");
   }
 
-  const scope = opportunity.geographicScope;
+  const scope = effectiveScope;
   if (
     (scope?.level === "state_specific" || scope?.level === "local_county") &&
-    (scope.allowedStates?.length ?? 0) > 0
+    scopeStates.length > 0
   ) {
     const stateCode = stateCodeFromLocation(profile.location);
-    if (!scope.allowedStates?.length || !stateMatches(scope.allowedStates, profile.location)) {
+    if (!stateMatches(scopeStates, profile.location)) {
       hardDisqualifiers.push(
         "Applicant location does not match the listed geographic restriction.",
       );
@@ -1103,12 +1137,12 @@ export function scoreGrantOpportunity(input: {
       ...(opportunity.countryScope !== undefined
         ? { country_scope: opportunity.countryScope }
         : {}),
-      ...(opportunity.eligibleStates !== undefined ? { states: opportunity.eligibleStates } : {}),
-      ...(opportunity.geographicScope?.allowedCities !== undefined
-        ? { cities: opportunity.geographicScope.allowedCities }
+      ...(effectiveStates !== undefined ? { states: effectiveStates } : {}),
+      ...(effectiveScope?.allowedCities !== undefined
+        ? { cities: effectiveScope.allowedCities }
         : {}),
-      ...(opportunity.geographicScope?.allowedCounties !== undefined
-        ? { counties: opportunity.geographicScope.allowedCounties }
+      ...(effectiveScope?.allowedCounties !== undefined
+        ? { counties: effectiveScope.allowedCounties }
         : {}),
       ...(opportunity.eligibleEntityTypes !== undefined
         ? { eligible_entity_types: opportunity.eligibleEntityTypes }
@@ -1281,6 +1315,19 @@ export function evaluateAutopilotGate(input: {
 export function scoringInputFromLiveGrant(grant: LiveGrant): ScoringOpportunity {
   const reportedApplicantCount = grant.historicalApplicantCount;
   const reportedAwards = grant.historicalAwards;
+  const derived = federalGeographicScope({
+    title: grant.title,
+    summary: grant.description,
+    eligibilityNotes: grant.eligibilityNotes,
+  });
+  const geographicScope = derived
+    ? {
+        level: derived.level,
+        allowedStates: derived.allowedStates,
+        ...(derived.allowedCities ? { allowedCities: derived.allowedCities } : {}),
+        ...(derived.allowedCounties ? { allowedCounties: derived.allowedCounties } : {}),
+      }
+    : undefined;
   return {
     id: grant.id,
     title: grant.title,
@@ -1291,7 +1338,9 @@ export function scoringInputFromLiveGrant(grant: LiveGrant): ScoringOpportunity 
     categories: grant.categories,
     awardFloor: grant.awardFloor,
     awardCeiling: grant.awardCeiling,
-    geographicRestriction: grant.geographicRestriction,
+    geographicRestriction: derived?.restriction ?? grant.geographicRestriction,
+    ...(geographicScope ? { geographicScope } : {}),
+    ...(derived?.allowedStates.length ? { eligibleStates: derived.allowedStates } : {}),
     numberOfAwards: grant.numberOfAwards,
     ...(grant.naicsCodes ? { naicsCodes: grant.naicsCodes } : {}),
     openDate: grant.openDate,
@@ -1316,17 +1365,32 @@ export function scoringInputFromLiveGrant(grant: LiveGrant): ScoringOpportunity 
 }
 
 export function scoringInputFromUnifiedGrant(grant: UnifiedGrant): ScoringOpportunity {
+  const grantTier =
+    grant.grantTier ??
+    (grant.poolTier === "state_territory"
+      ? "State"
+      : grant.poolTier === "foundation"
+        ? "Foundation"
+        : "Federal");
+  const derived =
+    grantTier === "Federal"
+      ? federalGeographicScope({
+          title: grant.title,
+          summary: grant.summaryText,
+          eligibilityNotes: (grant.prerequisites ?? []).join(" "),
+        })
+      : null;
+  const mergedScope = (mergeGeographicScopes(grant.geographicScope, derived) ??
+    grant.geographicScope) as NonNullable<ScoringOpportunity["geographicScope"]>;
+  const mergedScopeStates = (mergedScope?.allowedStates ?? []).filter(
+    (code) => !["ALL", "US", "NATIONAL"].includes(String(code).trim().toUpperCase()),
+  );
+  const eligibleStates = mergedScopeStates.length ? mergedScopeStates : grant.eligibleStates;
   return {
     id: grant.id,
     title: grant.title,
     funderName: grant.funderName,
-    grantTier:
-      grant.grantTier ??
-      (grant.poolTier === "state_territory"
-        ? "State"
-        : grant.poolTier === "foundation"
-          ? "Foundation"
-          : "Federal"),
+    grantTier,
     eligibleEntityTypes: grant.eligibleEntityTypes,
     demographicSetAsides: grant.demographicSetAsides,
     ...(grant.demographicTags !== undefined ? { demographicTags: grant.demographicTags } : {}),
@@ -1339,8 +1403,8 @@ export function scoringInputFromUnifiedGrant(grant: UnifiedGrant): ScoringOpport
     ...(grant.requiredDocuments !== undefined
       ? { requiredDocuments: grant.requiredDocuments }
       : {}),
-    geographicScope: grant.geographicScope,
-    ...(grant.eligibleStates !== undefined ? { eligibleStates: grant.eligibleStates } : {}),
+    geographicScope: mergedScope,
+    ...(eligibleStates !== undefined ? { eligibleStates } : {}),
     ...(grant.minMonthsInBusiness !== undefined
       ? { minMonthsInBusiness: grant.minMonthsInBusiness }
       : {}),

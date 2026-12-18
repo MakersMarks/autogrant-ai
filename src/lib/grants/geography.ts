@@ -55,11 +55,15 @@ export function grantMatchesLocation(
     );
     if (!national) return false;
   }
-  if (allowedStates.length && parsed.stateCode) {
+  if (allowedStates.length) {
     const national = allowedStates.some((state) =>
       ["ALL", "US", "NATIONAL"].includes(state.trim().toUpperCase()),
     );
-    if (!national && !grantMatchesState(grant, parsed.stateCode)) return false;
+    if (!national) {
+      // A state-fenced program cannot be offered to a profile with no known
+      // state; otherwise the missing fact would silently bypass the fence.
+      if (!parsed.stateCode || !grantMatchesState(grant, parsed.stateCode)) return false;
+    }
   }
 
   const allowedCities = scope.allowedCities ?? [];
@@ -76,7 +80,7 @@ export function grantMatchesLocation(
     // city or an unknown place does not confirm the applicant is in the area.
     return cityOk || countyOk;
   }
-  if (allowedCities.length) return !cityKnown || cityOk;
+  if (allowedCities.length) return cityKnown && cityOk;
   if (allowedCounties.length) return countyKnown && countyOk;
   return true;
 }

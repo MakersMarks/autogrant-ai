@@ -28,6 +28,15 @@ const RESEARCH_PATTERNS: RegExp[] = [
 const BUSINESS_SIGNALS =
   /\bsmall business\b|\bSBIR\b|\bSTTR\b|\bcommercial(?:ization)?\b|\bentrepreneur\w*\b|\bmanufactur\w*\b|\bexport\w*\b/iu;
 
+/**
+ * A title that itself names a small-business program is a business program.
+ * A summary line that says "small businesses may apply" is not: every federal
+ * notice lists who may apply, so it said nothing about whether the work fits
+ * an Iowa software founder (for example a marine-education grant in Alaska).
+ */
+const BUSINESS_TITLE_SIGNALS =
+  /\bsmall[- ]business(?:es)?\b|\bSBIR\b|\bSTTR\b|\bcommerciali[sz]\w*\b|\bentrepreneur\w*\b|\bstartups?\b|\b(?:minority|women|woman|veteran)[- ]owned\b|\bsmall manufacturer\b/iu;
+
 /** Social-service and housing notices that a general small business cannot use. */
 const NON_BUSINESS_NOTICE =
   /\b(?:unaccompanied (?:alien )?children|residential services for|home study and post-release|office of refugee resettlement|foster care|child welfare|rental assistance|housing assistance|social services)\b/iu;
@@ -76,7 +85,9 @@ export function isBusinessRelevantFederalListing(
   if (isNonCompetitiveFederalNotice(title, summary)) return false;
   if (isNonBusinessFederalNotice(title, summary)) return false;
   if (isResearchOnlyFederalListing(title, summary)) return false;
-  if (BUSINESS_SIGNALS.test(text)) return true;
+  const titleText = String(title ?? "");
+  if (BUSINESS_TITLE_SIGNALS.test(titleText)) return true;
+  if (BUSINESS_SIGNALS.test(titleText)) return true;
   // With no profile words there is no honest basis to drop a listing.
   if (!profileText.trim()) return true;
   return topicalRelevance({ title, description: summary ?? "" }, profileText) >= 0.2;

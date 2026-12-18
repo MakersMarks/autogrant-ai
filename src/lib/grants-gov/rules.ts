@@ -855,10 +855,15 @@ export function isOtherCityOnly(
 
 /** Strip place names that contain a state word but are not that state. */
 function titleForStateMatching(title: string) {
-  return title
-    .replace(/\bKansas City\b/giu, "KansasCity")
-    .replace(/\bNew York City\b/giu, "New York")
-    .replace(/\bWashington,? D\.?C\.?\b/giu, "District of Columbia");
+  return (
+    title
+      .replace(/\bKansas City\b/giu, "KansasCity")
+      .replace(/\bNew York City\b/giu, "New York")
+      .replace(/\bWashington,? D\.?C\.?\b/giu, "District of Columbia")
+      // "American Indian/Alaska Native" is a demographic group, not a state.
+      .replace(/\bAmerican\s+Indian\s*(?:\/|and)\s*Alaska\s+Native\b/giu, "American Indian")
+      .replace(/\bAlaska\s+Native\b/giu, "Native")
+  );
 }
 
 /** True when a grant title is restricted to a different named state than the user's. */
