@@ -14,21 +14,37 @@ const RESEARCH_PATTERNS: RegExp[] = [
   // Activity codes Grants.gov publishes in the title: R01, R21, R34, U01, P30, S10…
   /\((?:R|U|P|S|K|T|F)\d{2}\)\s*$/u,
   /\bshared instrumentation\b/iu,
-  /\bresearch (?:core|center|centre|project|program|grant)\b/iu,
+  /\bresearch (?:core|center|centre|project|program|grant|access|enterprise|infrastructure|capacity|proposals?)\b/iu,
   /\bclinical trial\b/iu,
   /\bcooperative study group\b/iu,
   /\b(?:rheumatic|autoimmune|biomedical|genomic|epidemiolog)\w*\b/iu,
+  /\b(?:science of organizations|sociology|social science)\b/iu,
+  /\b(?:basic|fundamental|applied|scientific|behavioral)\s+research\b/iu,
+  /\bbroad agency announcements?\b/iu,
+  /\bfield[- ]initiated projects?\b/iu,
 ];
 
 /** Anything that clearly belongs to a business applicant is never filtered. */
 const BUSINESS_SIGNALS =
   /\bsmall business\b|\bSBIR\b|\bSTTR\b|\bcommercial(?:ization)?\b|\bentrepreneur\w*\b|\bmanufactur\w*\b|\bexport\w*\b/iu;
 
+/** Social-service and housing notices that a general small business cannot use. */
+const NON_BUSINESS_NOTICE =
+  /\b(?:unaccompanied (?:alien )?children|residential services for|home study and post-release|office of refugee resettlement|foster care|child welfare|rental assistance|housing assistance|social services)\b/iu;
+
+export function isNonBusinessFederalNotice(title: string, summary?: string | null): boolean {
+  if (BUSINESS_SIGNALS.test(title)) return false;
+  return NON_BUSINESS_NOTICE.test(`${title} ${summary ?? ""}`);
+}
+
 export function isResearchOnlyFederalListing(title: string, summary?: string | null): boolean {
-  const haystack = `${title} ${summary ?? ""}`.trim();
+  const titleText = String(title ?? "");
+  const haystack = `${titleText} ${summary ?? ""}`.trim();
   if (!haystack) return false;
-  if (BUSINESS_SIGNALS.test(haystack)) return false;
-  return RESEARCH_PATTERNS.some((pattern) => pattern.test(title) || pattern.test(haystack));
+  // A summary can mention "entrepreneurial organizations" in a basic-research
+  // notice, so only the title may rescue a listing from the research rule.
+  if (BUSINESS_SIGNALS.test(titleText)) return false;
+  return RESEARCH_PATTERNS.some((pattern) => pattern.test(haystack));
 }
 
 /**
@@ -58,6 +74,7 @@ export function isBusinessRelevantFederalListing(
   const text = `${title} ${summary ?? ""}`.trim();
   if (!text) return false;
   if (isNonCompetitiveFederalNotice(title, summary)) return false;
+  if (isNonBusinessFederalNotice(title, summary)) return false;
   if (isResearchOnlyFederalListing(title, summary)) return false;
   if (BUSINESS_SIGNALS.test(text)) return true;
   // With no profile words there is no honest basis to drop a listing.

@@ -27,7 +27,7 @@ const JUNK_PATH =
   /(?:^|\/)(?:privacy(?:[-_ ]?(?:policy|notice|statement))?|terms(?:[-_ ]?(?:of[-_ ]?(?:use|service|conditions)|and[-_ ]?conditions))?|cookies?(?:[-_ ]?(?:policy|notice))?|sign[-_ ]?(?:in|up)|log[-_ ]?(?:in|on|out)|login|signup|create[-_ ]?account|register|forgot[-_ ]?password|reset[-_ ]?password|help(?:[-_ ]?center)?|faq)(?:\.(?:html?|php|aspx?|jsp))?(?:\/|$)/iu;
 
 /** Path segments that usually hold articles rather than a program page. */
-const ARTICLE_PATH = /(?:^|\/)(?:blog|news|articles?|stories|insights)(?:\/|$)/iu;
+const ARTICLE_PATH = /(?:^|\/)(?:blog|news|articles?|stories|insights|learn|guides?)(?:\/|$)/iu;
 
 /** Words that mark a title as a legal, account or help page. */
 const JUNK_TITLE =
@@ -35,11 +35,11 @@ const JUNK_TITLE =
 
 /** A title that is only a navigation page name, such as "Home - Funder". */
 const PAGE_TITLE =
-  /^\s*(?:home|about(?:\s+us)?|contact(?:\s+us)?|help(?:\s+center)?|faq|support|search|sitemap|privacy|terms|login|log\s*in|sign\s*in|sign\s*up|register)\s*(?:[|–—-].*)?$/iu;
+  /^\s*(?:home|about(?:\s+us)?|contact(?:\s+us)?|help(?:\s+center)?|faq|support|search|sitemap|privacy|terms|login|log\s*in|sign\s*in|sign\s*up|register|funding\s+opportunities|certifications?|website\s+feedback|how\s+to\s+apply|get\s+pre[- ]?approved(?:\s+now)?|(?:small\s+business\s+)?application\s+form|start\s+(?:your\s+)?application|apply\s+now)\s*(?:[|–—-].*)?$/iu;
 
 /** Titles that describe an article or roundup about grants, not a program. */
 const LISTICLE_TITLE =
-  /^\s*(?:the\s+)?(?!19\d{2}\b|20\d{2}\b)\d{1,3}\s+(?:[A-Za-z0-9&'’-]+\s+){0,5}(?:options|grants|programs|ways|places|funders|resources|tips)\b|\btop\s+(?:\d{1,3}\s+)?(?:[A-Za-z0-9&'’-]+\s+){0,3}(?:grants?|programs?|funders?)\b|\bthe\s+best\s+grants\b|\bgrants?\s+for\b[^.]{0,60}\b(?:options|programs|guide)\b|what'?s still running|\bguide\s+to\b|\bhow\s+to\s+(?:find|get|apply)\b|\bfunding\s+guide\b|\b20\d\d\b[^.]{0,20}\bguide\b|\bhow\s+do\s+i\s+get\b|\bfree\s+money\b|\bfree\s+grant\s+tips\b|\ball\s+grants\b|^\s*home\s*[|–—-]|\bgrants?\s+(?:in|for)\b[^.]{0,30}\b(?:state|city|county|programs?|new\s+york|ohio|texas|florida|california)\b/iu;
+  /^\s*(?:the\s+)?(?!19\d{2}\b|20\d{2}\b)\d{1,3}\s+(?:[A-Za-z0-9&'’-]+\s+){0,5}(?:options|grants|programs|ways|places|funders|resources|tips)\b|\btop\s+(?:\d{1,3}\s+)?(?:[A-Za-z0-9&'’-]+\s+){0,3}(?:grants?|programs?|funders?)\b|\bthe\s+best\s+grants\b|\bgrants?\s+for\b[^.]{0,60}\b(?:options|programs|guide)\b|what'?s still running|\bguide\s+to\b|\bhow\s+to\s+(?:find|get|apply|claim)\b|\bfunding\s+guide\b|\b20\d\d\b[^.]{0,20}\bguide\b|\bhow\s+do\s+i\s+get\b|\bfree\s+money\b|\bfree\s+grant\s+tips\b|\ball\s+grants\b|^\s*home\s*[|–—-]|\bgrants?\s+(?:in|for)\b[^.]{0,30}\b(?:state|city|county|programs?|new\s+york|ohio|texas|florida|california)\b|\bfree\s+grant\s+funding\b|\bgovernment\s+grant\s+opportunities\b|\bapply\s+for\s+these\b[^.]{0,80}\bgrants?\b|\bneed\s+funding\s+for\s+your\b|\bapplication\s+(?:form|guide)\b|\bfunding\s+opportunities\b/iu;
 
 /** Certification guides are informational, not grant money. */
 const CERTIFICATION_GUIDE =
@@ -52,6 +52,29 @@ function firstUrl(input) {
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return "";
+}
+
+/** Sources that hold past awards or old tax records, not open applications. */
+const HISTORICAL_SPEND_SOURCES = new Set([
+  "usaspending_discovery",
+  "propublica_foundations",
+  "irs_990",
+  "irs_990pf",
+]);
+
+/**
+ * True when a row is a closed award record or an IRS 990 foundation record.
+ * Those rows stay in the database for research, but never in the action feed.
+ */
+export function isHistoricalSpendListing(input) {
+  if (!input || typeof input !== "object") return false;
+  const source = String(input.source_system ?? input.sourceSystem ?? "")
+    .trim()
+    .toLowerCase();
+  if (HISTORICAL_SPEND_SOURCES.has(source)) return true;
+  const title = String(input.title ?? "").trim();
+  const summary = String(input.summary ?? input.summary_text ?? input.summaryText ?? "");
+  return /\baward record$/iu.test(title) || /Public USAspending award record:/iu.test(summary);
 }
 
 /** True when a title is a privacy page, article, roundup or certification guide. */

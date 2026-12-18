@@ -10,6 +10,15 @@ import {
   profileMatchesProgramDomain,
 } from "@/lib/grants/program-domain";
 import {
+  isNonBusinessFederalNotice,
+  isResearchOnlyFederalListing,
+} from "@/lib/grants/federal-relevance";
+import {
+  sectorLockForListing,
+  sectorLockMatchesProfile,
+  sectorMismatchReason,
+} from "@/lib/grants/sector-gate";
+import {
   evaluateHonestEligibility,
   demographicRequirementMatches,
   entityMode,
@@ -45,6 +54,7 @@ export type GrantScoringProfile = {
   employeeCount?: number | null;
   incomeBand?: string | null;
   samStatus?: string | null;
+  naicsCode?: string | null;
 };
 
 export type GrantScoringEvidence = {
@@ -452,6 +462,13 @@ const INDUSTRY_TAG_ALIASES: Record<string, readonly string[]> = {
  * overlaps one of them. "Advanced manufacturing" is not a gold mine, and a
  * generic small-business grant with no tags stays open to every industry.
  */
+function profileHasPhrase(profileText: string, phrase: string): boolean {
+  const wanted = normalize(phrase);
+  if (!wanted) return false;
+  const escaped = wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|\\s)${escaped}(?:\\s|$)`, "u").test(profileText);
+}
+
 export function industryTagsMatchProfile(
   tags: readonly string[],
   profile: Pick<GrantScoringProfile, "industry" | "sectorCode">,
@@ -463,13 +480,14 @@ export function industryTagsMatchProfile(
   return tags.some((tag) => {
     const normalizedTag = normalize(tag);
     if (!normalizedTag) return false;
-    if (profileText.includes(normalizedTag)) return true;
+    // Match whole words only: "ai" must not match inside "hair" or "braiding".
+    if (profileHasPhrase(profileText, normalizedTag)) return true;
     const tagTokens = normalizedTag.split(" ").filter((token) => token.length > 2);
     if (tagTokens.length && tagTokens.every((token) => profileTokens.has(token))) return true;
     return (INDUSTRY_TAG_ALIASES[normalizedTag] ?? []).some((alias) => {
       const normalizedAlias = normalize(alias);
       if (!normalizedAlias) return false;
-      if (profileText.includes(normalizedAlias)) return true;
+      if (profileHasPhrase(profileText, normalizedAlias)) return true;
       const aliasTokens = normalizedAlias.split(" ").filter((token) => token.length > 2);
       return aliasTokens.length > 0 && aliasTokens.every((token) => profileTokens.has(token));
     });
@@ -862,6 +880,7 @@ export function scoreGrantOpportunity(input: {
     funderName: opportunity.funderName,
     agency: opportunity.agency,
     categories: opportunity.categories,
+    summaryText: opportunity.summaryText,
   });
   const countryCode = parseLocation(profile.location).countryCode;
   const subjectDomains = domains.filter((domain) => domain !== "international");
@@ -882,6 +901,39 @@ export function scoreGrantOpportunity(input: {
   } else if (domains.length) {
     eligibilityReasons.push(
       `The profile's sector or industry matches this ${domains.join(" and ")} program.`,
+    );
+  }
+
+  // Strict sector gate: discovery rows carry their situation in the id or title
+  // prefix, and titles name their trade. A sector-locked listing is invisible
+  // to a profile outside that sector, even when its tags are absent.
+  const sectorLock = sectorLockForListing({
+    id: opportunity.id,
+    title: opportunity.title,
+  });
+  if (
+    sectorLock &&
+    !sectorLockMatchesProfile(sectorLock, {
+      industry: profile.industry,
+      sectorCode: profile.sectorCode,
+      ...(profile.naicsCode ? { naicsCode: profile.naicsCode } : {}),
+    })
+  ) {
+    if (!blockedDomain) hardDisqualifiers.push(sectorMismatchReason(sectorLock));
+  } else if (sectorLock) {
+    eligibilityReasons.push("The profile sector matches the program's stated trade or industry.");
+  }
+
+  // Federal research and social-service notices are not small-business
+  // programs, even when their applicant list includes for-profit entities.
+  if (
+    domains.length === 0 &&
+    (opportunity.grantTier ?? "Federal") === "Federal" &&
+    (isResearchOnlyFederalListing(opportunity.title, opportunity.summaryText) ||
+      isNonBusinessFederalNotice(opportunity.title, opportunity.summaryText))
+  ) {
+    hardDisqualifiers.push(
+      "This federal notice is for research or social services, not a small-business grant program.",
     );
   }
 

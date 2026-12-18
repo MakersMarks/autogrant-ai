@@ -49,6 +49,107 @@ describe("site grant mapping", () => {
     expect(mapped.map((grant) => grant.id)).toEqual(["home-repair", "real-grant"]);
   });
 
+  it("hides historical spend rows and collapses duplicate discovery cards", () => {
+    const mapped = mapSiteGrantsForFeed([
+      row({
+        id: "discovered-construction",
+        title: "Construction and trades: Department of Labor award record",
+        source_system: "usaspending_discovery",
+        direct_apply_url: "https://www.usaspending.gov/award/1",
+      }),
+      row({
+        id: "foundation-990",
+        title: "Foundation Grant History",
+        summary_text: "IRS 990 filing record for a foundation.",
+        source_system: "propublica_foundations",
+        direct_apply_url: "https://projects.propublica.org/nonprofits/1",
+      }),
+      row({
+        id: "free-grant-guide",
+        title: "Free Grant Funding When You Need It Most",
+        direct_apply_url: "https://guide.example/apply",
+      }),
+      row({
+        id: "dup-1",
+        title: "Neighborhood Business Boost Grant",
+        direct_apply_url: "https://one.example/boost",
+      }),
+      row({
+        id: "dup-2",
+        title: "Neighborhood Business Boost Grant",
+        direct_apply_url: "https://two.example/boost",
+      }),
+      row({
+        id: "web-one",
+        title: "Main Street Storefront Program",
+        source_system: "web_discovery",
+        direct_apply_url: "https://example.org/main-street",
+      }),
+      row({
+        id: "web-two",
+        title: "Main Street Storefront Program Copy",
+        source_system: "web_discovery",
+        direct_apply_url: "https://www.example.org/main-street/",
+      }),
+      row({
+        id: "good",
+        title: "Cedar Rapids Small Business Grant",
+        direct_apply_url: "https://example.org/cedar-rapids",
+      }),
+    ]);
+
+    expect(mapped.map((grant) => grant.id)).toEqual(["dup-1", "web-one", "good"]);
+  });
+
+  it("keeps same-title programs from different funders and distinct web query pages", () => {
+    const mapped = mapSiteGrantsForFeed([
+      row({
+        id: "funder-a",
+        title: "Small Business Growth Grant",
+        funder_name: "Funder A",
+        direct_apply_url: "https://a.example/apply",
+      }),
+      row({
+        id: "funder-b",
+        title: "Small Business Growth Grant",
+        funder_name: "Funder B",
+        direct_apply_url: "https://b.example/apply",
+      }),
+      row({
+        id: "web-a",
+        title: "Web Query Program A",
+        source_system: "web_discovery",
+        direct_apply_url: "https://example.org/program?id=1",
+      }),
+      row({
+        id: "web-b",
+        title: "Web Query Program B",
+        source_system: "web_discovery",
+        direct_apply_url: "https://example.org/program?id=2",
+      }),
+    ]);
+
+    expect(mapped.map((grant) => grant.id)).toEqual(["funder-a", "funder-b", "web-a", "web-b"]);
+  });
+
+  it("drops discovery article pages but keeps a curated article link", () => {
+    const mapped = mapSiteGrantsForFeed([
+      row({
+        id: "web-article",
+        title: "Annual Grant Update",
+        source_system: "web_discovery",
+        direct_apply_url: "https://example.org/blog/annual-update",
+      }),
+      row({
+        id: "curated-article",
+        title: "Jewelry Business Grant",
+        direct_apply_url: "https://www.halsteadbead.com/articles/jewelry-business-grants",
+      }),
+    ]);
+
+    expect(mapped.map((grant) => grant.id)).toEqual(["curated-article"]);
+  });
+
   it("keeps an all-tags rule on a Black women's program in the database copy", () => {
     const mapped = mapSiteGrantsForFeed([
       row({

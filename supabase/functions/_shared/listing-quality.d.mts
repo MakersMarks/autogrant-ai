@@ -10,7 +10,17 @@ export type ListingQualityInput = {
   official_application_url?: string | null | undefined;
 };
 
+export type HistoricalSpendInput = {
+  title?: string | null | undefined;
+  summary?: string | null | undefined;
+  summary_text?: string | null | undefined;
+  summaryText?: string | null | undefined;
+  source_system?: string | null | undefined;
+  sourceSystem?: string | null | undefined;
+};
+
 export declare const LISTING_QUALITY_URL_KEYS: readonly string[];
+export declare function isHistoricalSpendListing(input: HistoricalSpendInput): boolean;
 export declare function isJunkListingTitle(title: string | null | undefined): boolean;
 export declare function isJunkListingUrl(url: string | null | undefined): boolean;
 export declare function isJunkGrantListing(input: ListingQualityInput): boolean;

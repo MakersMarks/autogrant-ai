@@ -4,8 +4,11 @@
  * crawlers always reject the same pages.
  */
 export {
+  isArticlePath,
+  isHistoricalSpendListing,
   isJunkGrantListing,
   isJunkListingTitle,
   isJunkListingUrl,
+  type HistoricalSpendInput,
   type ListingQualityInput,
 } from "../../../supabase/functions/_shared/listing-quality.mjs";

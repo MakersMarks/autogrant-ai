@@ -99,4 +99,25 @@ describe("checked grant directory", () => {
     }
     expect(industryTagsMatchProfile(["child day care"], profile("hair salon"))).toBe(false);
   });
+
+  it("matches industry aliases as whole words, not substrings", () => {
+    expect(
+      industryTagsMatchProfile(["ai"], { industry: "Hair braiding salon", sectorCode: "BC" }),
+    ).toBe(false);
+    expect(
+      industryTagsMatchProfile(["technology"], {
+        industry: "Artificial intelligence software",
+        sectorCode: "ST",
+      }),
+    ).toBe(true);
+  });
+
+  it("tags the jewelry and farm programs and locks the veterans program", () => {
+    const byId = new Map(directoryPrograms.map((program) => [program.id, program]));
+    const tagsOf = (id: string) =>
+      (byId.get(id) as { industryTags?: string[] } | undefined)?.industryTags ?? [];
+    expect(tagsOf("halstead-grant")).toContain("jewelry");
+    expect(tagsOf("fruitguys-community-fund")).toContain("farming");
+    expect(byId.get("bob-woodruff-venture")?.requiresStrictDemographic).toBe(true);
+  });
 });

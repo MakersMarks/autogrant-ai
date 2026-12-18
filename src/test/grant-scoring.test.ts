@@ -757,6 +757,19 @@ describe("hard program-domain, phase and county gates", () => {
   });
 
   it("keeps plain Phase II non-SBIR grants and catches Phase II with a Phase I requirement", () => {
+    const expansion = scoreGrantOpportunity({
+      opportunity: {
+        ...openFederal,
+        id: "phase-two-expansion",
+        title: "Phase II Business Expansion Grant",
+        agency: "Local foundation",
+        summaryText: "Expansion support for small businesses.",
+      },
+      profile: softwareProfile,
+      evidence: [],
+    });
+    expect(expansion.eligible).toBe(true);
+
     const restaurant = scoreGrantOpportunity({
       opportunity: {
         ...openFederal,
@@ -768,7 +781,7 @@ describe("hard program-domain, phase and county gates", () => {
       profile: softwareProfile,
       evidence: [],
     });
-    expect(restaurant.eligible).toBe(true);
+    expect(restaurant.eligible).toBe(false);
 
     const defenseProfile = { ...softwareProfile, industry: "Defense software" };
     const phaseTwo = {

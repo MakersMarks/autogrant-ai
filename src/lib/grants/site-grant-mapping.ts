@@ -2,9 +2,17 @@ import type { UnifiedGrant } from "@/lib/grants";
 import { isNonDilutiveGrant } from "@/lib/grants/feed-policy";
 import { isDraftableGrant } from "@/lib/grants/draftable";
 import { listingRequiresPriorFederalAward } from "@/lib/grants/prior-award";
+import {
+  isArticlePath,
+  isHistoricalSpendListing,
+  isJunkListingTitle,
+  isJunkListingUrl,
+} from "@/lib/grants/listing-quality";
 
 export interface SiteGrantRow {
   id: string;
+  source_system?: string | null;
+  source_external_id?: string | null;
   funder?: string | null;
   pool_tier: UnifiedGrant["poolTier"] | null;
   grant_tier: UnifiedGrant["grantTier"] | null;
@@ -156,11 +164,92 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
   };
 }
 
+const TRACKING_PARAM =
+  /^(?:utm_[a-z_]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|ref|referrer|source|campaign)$/iu;
+
+function normalizedPageKey(value: string | null | undefined): string {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase().replace(/^www\./u, "");
+    const path = url.pathname.replace(/\/+$/u, "").toLowerCase();
+    const params = [...url.searchParams.entries()]
+      .filter(([name]) => !TRACKING_PARAM.test(name))
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([name, paramValue]) => `${name}=${paramValue}`);
+    return `${host}${path}${params.length ? `?${params.join("&")}` : ""}`;
+  } catch {
+    return raw.toLowerCase().replace(/\/+$/u, "");
+  }
+}
+
+function normalizedTitleKey(value: string | null | undefined): string {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, " ")
+    .trim();
+}
+
+function normalizedListingKey(row: SiteGrantRow): string {
+  const titleKey = normalizedTitleKey(row.title);
+  if (!titleKey) return "";
+  const funderKey = normalizedTitleKey(row.funder || row.funder_name);
+  return `${titleKey}|${funderKey}`;
+}
+
 /**
  * The one ingestion path from the shared site_grants table into the feed. It
  * filters before the rows can be scored, ranked, directory-listed, or drafted,
  * so an already-synced loan cannot rely on a client-side filter later.
+ *
+ * Closed award records and IRS 990 rows stay in the table for Funder History
+ * research; they are removed here so they never appear as open grants. Junk
+ * article and navigation pages are removed too, and two discovery rows that
+ * name the same funder page or the same program collapse to one card.
  */
 export function mapSiteGrantsForFeed(rows: SiteGrantRow[]): UnifiedGrant[] {
-  return rows.map(mapSiteGrantToUnified).filter(isNonDilutiveGrant).filter(isDraftableGrant);
+  const seenPages = new Set<string>();
+  const seenListings = new Set<string>();
+  const kept: UnifiedGrant[] = [];
+
+  for (const row of rows) {
+    if (
+      isHistoricalSpendListing({
+        title: row.title,
+        summary: row.summary_text,
+        source_system: row.source_system,
+      })
+    ) {
+      continue;
+    }
+    if (isJunkListingTitle(row.title)) continue;
+    const pageUrl =
+      row.direct_apply_url ||
+      row.official_application_url ||
+      row.portal_url ||
+      row.source_solicitation_url ||
+      "";
+    if (pageUrl && isJunkListingUrl(pageUrl)) continue;
+
+    const webDiscovery = String(row.source_system ?? "").toLowerCase() === "web_discovery";
+    if (webDiscovery && pageUrl && isArticlePath(pageUrl)) continue;
+
+    const pageKey = normalizedPageKey(pageUrl);
+    const listingKey = normalizedListingKey(row);
+    if (
+      (listingKey && seenListings.has(listingKey)) ||
+      (webDiscovery && pageKey && seenPages.has(pageKey))
+    ) {
+      continue;
+    }
+
+    const grant = mapSiteGrantToUnified(row);
+    if (!isNonDilutiveGrant(grant) || !isDraftableGrant(grant)) continue;
+
+    if (listingKey) seenListings.add(listingKey);
+    if (webDiscovery && pageKey) seenPages.add(pageKey);
+    kept.push(grant);
+  }
+  return kept;
 }

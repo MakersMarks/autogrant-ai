@@ -127,6 +127,27 @@ test("one crawler's several rows on one page are not duplicates", () => {
   assert.deepEqual(unresolved, []);
 });
 
+test("duplicate pages from the web discovery pass collapse to one row", () => {
+  const first = row({
+    id: "web-restaurants-example-one",
+    source_system: "web_discovery",
+    portal_url: "https://example.org/grants/restaurant-fund",
+  });
+  const second = row({
+    id: "web-restaurants-example-two",
+    source_system: "web_discovery",
+    portal_url: "https://www.example.org/grants/restaurant-fund/",
+  });
+  const { resolved, unresolved } = duplicateGroups([first, second]);
+  assert.deepEqual(unresolved, []);
+  assert.equal(resolved.length, 1);
+  assert.equal(resolved[0].keep.id, first.id);
+  assert.deepEqual(
+    resolved[0].drop.map((entry) => entry.id),
+    [second.id],
+  );
+});
+
 test("the local crawler's row wins and the discovery copy is dropped", () => {
   const web = row({
     id: "web-main-street-cityofmadison-comhttps-www-cityofmadison",
@@ -255,6 +276,12 @@ test("cleanup removes junk rows and article paths only from discovery rows", asy
       portal_url: "https://arts.org/privacy-policy",
     }),
     row({
+      id: "duplicate-article",
+      source_system: "web_discovery",
+      title: "Free Grant Funding When You Need It Most",
+      portal_url: "https://example.org/grants",
+    }),
+    row({
       id: "real-grant",
       source_system: "web_discovery",
       title: "Small Business Grant",
@@ -263,7 +290,9 @@ test("cleanup removes junk rows and article paths only from discovery rows", asy
   ];
   const { client, state } = stubClient(rows);
   const result = await removeJunkPages(client);
-  assert.equal(result.junk, 2);
-  assert.equal(result.removed, 2);
-  assert.deepEqual(state.deletes, [{ column: "id", ids: ["discovery-news", "privacy-page"] }]);
+  assert.equal(result.junk, 3);
+  assert.equal(result.removed, 3);
+  assert.deepEqual(state.deletes, [
+    { column: "id", ids: ["discovery-news", "privacy-page", "duplicate-article"] },
+  ]);
 });

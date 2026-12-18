@@ -12,9 +12,12 @@
  * away) and keeps one row per page.
  *
  * Rules that keep the pass from doing harm:
- *  - only a *cross-crawler* collision counts. One crawler can legitimately write
- *    several rows for one page — USAspending agency records are one page for every
- *    situation that agency funded, and they are different programs, not copies;
+ *  - only a *cross-crawler* collision counts, except for the web discovery
+ *    pass: one search crawl can write the same page several times, so those
+ *    copies collapse to one row. One crawler can otherwise legitimately write
+ *    several rows for one page — USAspending agency records are one page for
+ *    every situation that agency funded, and they are different programs, not
+ *    copies;
  *  - a curated or crawler-owned row never loses to another curated row. If two
  *    such rows collide the group is reported as unresolved instead of deleted;
  *  - only a discovery row can be removed, because the discovery pass rebuilds its
@@ -146,8 +149,10 @@ export function duplicateGroups(rows) {
   const unresolved = [];
   for (const [key, group] of byKey) {
     if (group.length < 2) continue;
+    const systems = new Set(group.map((row) => String(row?.source_system ?? "")));
+    const sameWebGroup = systems.size === 1 && systems.has("web_discovery");
     // Same crawler: several situations or programs share one page on purpose.
-    if (new Set(group.map((row) => String(row?.source_system ?? ""))).size < 2) continue;
+    if (systems.size < 2 && !sameWebGroup) continue;
 
     const ordered = [...group].sort(
       (left, right) =>
@@ -159,7 +164,7 @@ export function duplicateGroups(rows) {
       .filter(
         (row) =>
           isRemovableRow(row) &&
-          String(row?.source_system ?? "") !== String(keep?.source_system ?? ""),
+          (sameWebGroup || String(row?.source_system ?? "") !== String(keep?.source_system ?? "")),
       );
     if (drop.length === 0) {
       unresolved.push({ key, ids: group.map((row) => row?.id) });

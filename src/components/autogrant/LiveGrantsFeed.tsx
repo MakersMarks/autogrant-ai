@@ -461,6 +461,16 @@ export function LiveGrantsFeed({
                 }))
             : Promise.resolve({ grants: [], error: "" }),
         ]);
+        const liveProfileText = [
+          profile?.industry,
+          profile?.sector,
+          profile?.problemStatement,
+          profile?.solutionArchitecture,
+          profile?.projectName,
+          profile?.fundingPurpose,
+        ]
+          .filter(Boolean)
+          .join(" ");
         setGrants(
           r.grants
             .filter((grant) => !isNonCompetitiveFederalNotice(grant.title, grant.description))
@@ -471,6 +481,9 @@ export function LiveGrantsFeed({
                 grant.eligibilityNotes,
                 (grant.eligibility ?? []).join(" "),
               ),
+            )
+            .filter((grant) =>
+              isBusinessRelevantFederalListing(grant.title, grant.description, liveProfileText),
             ),
         );
         setSbirGrants(sbirResult.grants);
@@ -492,6 +505,11 @@ export function LiveGrantsFeed({
       profile?.sector,
       profile?.lifecycleStage,
       profile?.location,
+      profile?.industry,
+      profile?.problemStatement,
+      profile?.solutionArchitecture,
+      profile?.projectName,
+      profile?.fundingPurpose,
       profileIndustry,
       includeFederal,
     ],
@@ -690,6 +708,7 @@ export function LiveGrantsFeed({
             reason.startsWith("Restricted to founders matching:") ||
             reason.startsWith("This program is for ") ||
             reason.startsWith("This program serves founders") ||
+            reason.startsWith("This federal notice is for research") ||
             reason.startsWith("This Direct to Phase II") ||
             reason.startsWith("This program pays only after a federal SBIR/STTR Phase I"),
         )

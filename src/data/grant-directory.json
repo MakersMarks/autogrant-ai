@@ -2461,6 +2461,12 @@
       ],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
+      "industryTags": [
+        "jewelry",
+        "jewelry business",
+        "silversmith",
+        "handmade jewelry"
+      ],
       "geographicRestriction": "national",
       "geographicScope": {
         "level": "national"
@@ -2501,6 +2507,11 @@
       ],
       "demographicSetAsides": [],
       "requiresStrictDemographic": false,
+      "industryTags": [
+        "farm",
+        "farming",
+        "agriculture"
+      ],
       "geographicRestriction": "national",
       "geographicScope": {
         "level": "national"
@@ -2819,6 +2830,7 @@
       "demographicSetAsides": [
         "veteran_owned"
       ],
+      "requiresStrictDemographic": true,
       "geographicScope": {
         "level": "national"
       },
