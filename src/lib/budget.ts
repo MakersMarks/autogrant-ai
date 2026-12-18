@@ -45,6 +45,12 @@ export type BudgetInput = {
    * that program must equal it, not only stay under a ceiling.
    */
   exactAward?: number | null;
+  /**
+   * The founder's choice when a valid request is below the award ceiling:
+   * "keep" keeps the lean wishlist and asks the narrative to explain it;
+   * "maximize" filled the remaining award with itemized launch costs.
+   */
+  requestStrategy?: "keep" | "maximize";
 };
 
 export type BudgetCalculation = {
@@ -211,11 +217,19 @@ export function buildBudgetJustification(
     input.costSharingPercentage === null
       ? "No cost-sharing percentage was entered because none was stated in the terms provided; no match is included in this estimate."
       : `The applicant contributes ${formatMoney(calculation.requiredMatch)} as cost share, calculated at ${input.costSharingPercentage}% of total project costs.`;
+  const belowCeilingBy =
+    input.awardCeiling !== null && isNonnegativeFinite(input.awardCeiling)
+      ? money(input.awardCeiling - calculation.grantRequest)
+      : 0;
+  const leanRequest =
+    input.requestStrategy === "keep" && belowCeilingBy > 0.004
+      ? ` The request is intentionally ${formatMoney(belowCeilingBy)} below the ceiling to cover only the direct costs needed to start.`
+      : "";
   paragraphs.push(
     `The total project cost is ${formatMoney(calculation.totalProjectCost)}. The applicant requests ${formatMoney(calculation.grantRequest)}. ${share}${
       input.awardCeiling === null
         ? " No award ceiling was stated in the terms provided; verify the request against the official opportunity."
-        : ` The request is within the stated award ceiling of ${formatMoney(input.awardCeiling)}.`
+        : ` The request is within the stated award ceiling of ${formatMoney(input.awardCeiling)}.${leanRequest}`
     }`,
   );
 
@@ -384,4 +398,102 @@ export function fitBudgetToCeiling(input: BudgetInput, ceiling: number): BudgetF
 /** Units removed from a line, for the plain note. */
 function spareUnits(total: number, kept: number) {
   return Math.max(0, total - kept);
+}
+
+/**
+ * Itemized operating costs that turn funded equipment into a working business.
+ * The shares sum to 1, so the lines cover the exact remaining award when there
+ * is no cost share. A founder edits them and replaces the basis with a quote.
+ */
+const AWARD_ESSENTIALS = [
+  {
+    share: 0.5,
+    category: "Opening inventory and supplies",
+    purpose: "Stock the supplies the funded equipment needs to earn revenue.",
+    milestone: "Have supplies ready for opening.",
+  },
+  {
+    share: 0.3,
+    category: "Local launch marketing",
+    purpose: "Bring the first local customers to the newly equipped business.",
+    milestone: "Start local outreach and track new customer contacts.",
+  },
+  {
+    share: 0.2,
+    category: "Licenses, permits, and insurance",
+    purpose: "Cover the permits and insurance needed to operate.",
+    milestone: "Have every required permit and insurance policy in place.",
+  },
+] as const;
+
+export type BudgetMaximizeResult = {
+  expanded: BudgetInput;
+  added: InstitutionalBudgetItem[];
+  /** Additional total project cost, including the cost share it requires. */
+  amountAdded: number;
+};
+
+/**
+ * Raise a valid request to the funder's ceiling (or exact award) by adding
+ * editable operating lines for the gap. It never shrinks an existing line and
+ * never changes an existing price. Added lines are planning estimates with a
+ * plain basis, so the founder must replace each one with their own quote or
+ * estimate before filing. With a cost share, the added project cost also
+ * covers the match so the grant request lands on the ceiling.
+ */
+export function maximizeBudgetToCeiling(input: BudgetInput, ceiling: number): BudgetMaximizeResult {
+  const unchanged: BudgetMaximizeResult = { expanded: input, added: [], amountAdded: 0 };
+  const target = money(ceiling);
+  const share = input.costSharingPercentage ?? 0;
+  const shareFactor = 1 - share / 100;
+  if (
+    !Number.isFinite(target) ||
+    target <= 0 ||
+    !Number.isFinite(share) ||
+    share < 0 ||
+    share > 100 ||
+    shareFactor <= 0
+  )
+    return unchanged;
+
+  const current = calculateBudget(input);
+  const targetProjectTotal = money(target / shareFactor);
+  const gap = money(targetProjectTotal - current.totalProjectCost);
+  if (!(gap > 0.004)) return unchanged;
+
+  const added: InstitutionalBudgetItem[] = [];
+  let assigned = 0;
+  AWARD_ESSENTIALS.forEach((item, index) => {
+    const isLast = index === AWARD_ESSENTIALS.length - 1;
+    const amount = isLast ? money(gap - assigned) : money(gap * item.share);
+    assigned = money(assigned + amount);
+    if (amount <= 0) return;
+    const percent = Math.round(item.share * 100);
+    added.push({
+      category: item.category,
+      basis: `Estimate: ${percent}% share of the ${formatMoney(gap)} remaining project cost.`,
+      amount,
+      purpose: item.purpose,
+      milestone: item.milestone,
+    });
+  });
+  if (!added.length) return unchanged;
+
+  const withLines = (lines: InstitutionalBudgetItem[]): BudgetInput => ({
+    ...input,
+    institutional: [...input.institutional, ...lines],
+    requestStrategy: "maximize",
+  });
+  let expanded = withLines(added);
+  for (let pass = 0; pass < 2; pass += 1) {
+    const difference = money(target - calculateBudget(expanded).grantRequest);
+    if (Math.abs(difference) < 0.01) break;
+    const last = added[added.length - 1]!;
+    added[added.length - 1] = {
+      ...last,
+      amount: Math.max(0, money(last.amount + money(difference / shareFactor))),
+    };
+    expanded = withLines(added);
+  }
+  return { expanded, added, amountAdded: gap };
 }

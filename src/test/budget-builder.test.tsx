@@ -433,4 +433,72 @@ describe("BudgetBuilder", () => {
     expect(screen.queryByLabelText("Category")).not.toBeInTheDocument();
     expect(screen.getByText(/No other project costs/i)).toBeInTheDocument();
   });
+
+  it("offers maximize and keep choices when the request is below the ceiling", async () => {
+    const onChange = vi.fn<(input: BudgetInput, calculation: BudgetCalculation | null) => void>();
+    render(
+      <BudgetBuilder
+        awardCeiling={15000}
+        costSharingPercentage={null}
+        onChange={onChange}
+        initialInput={{
+          track: "small_business",
+          equipment: [
+            {
+              vendor: "Salon Supply",
+              quantity: 1,
+              unitCost: 10000,
+              freight: 0,
+              tax: 0,
+              purpose: "Buy chairs and stations for the salon.",
+              milestone: "Open the new chairs.",
+            },
+          ],
+          institutional: [],
+          awardCeiling: 15000,
+          costSharingPercentage: null,
+        }}
+      />,
+    );
+
+    // Remove the untouched institutional row so the totals can calculate.
+    fireEvent.click(screen.getByRole("button", { name: "Remove institutional item 1" }));
+    expect(
+      await screen.findByRole("button", { name: "Maximize Grant ($15,000)" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Keep Exact Wishlist ($10,000)" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep Exact Wishlist ($10,000)" }));
+    await waitFor(() => {
+      expect(onChange.mock.calls.at(-1)?.[0]?.requestStrategy).toBe("keep");
+    });
+    expect(screen.getByText(/You kept your exact wishlist/)).toBeInTheDocument();
+    expect(
+      (screen.getByLabelText("Plain-English budget justification") as HTMLTextAreaElement).value,
+    ).toContain("The request is intentionally $5,000.00 below the ceiling");
+
+    fireEvent.click(screen.getByRole("button", { name: "Maximize Grant ($15,000)" }));
+    await waitFor(() => {
+      const last = onChange.mock.calls.at(-1);
+      expect(last?.[0]?.institutional).toHaveLength(3);
+      expect(last?.[0]?.requestStrategy).toBe("maximize");
+      expect(last?.[1]).toMatchObject({
+        valid: true,
+        grantRequest: 15000,
+        totalProjectCost: 15000,
+      });
+    });
+    expect(
+      screen.getAllByLabelText("Category").map((el) => (el as HTMLInputElement).value),
+    ).toEqual([
+      "Opening inventory and supplies",
+      "Local launch marketing",
+      "Licenses, permits, and insurance",
+    ]);
+    expect(
+      screen.getAllByLabelText("Amount ($)").map((el) => (el as HTMLInputElement).value),
+    ).toEqual(["2500", "1500", "1000"]);
+  });
 });

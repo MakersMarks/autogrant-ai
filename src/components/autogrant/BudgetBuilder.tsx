@@ -22,6 +22,7 @@ import {
   buildBudgetJustification,
   calculateBudget,
   fitBudgetToCeiling,
+  maximizeBudgetToCeiling,
   type BudgetInput,
   type BudgetCalculation,
   federalBudgetCategoryNames,
@@ -143,6 +144,11 @@ const validNumber = (value: string) =>
   value.trim() !== "" && Number.isFinite(Number(value)) && Number(value) >= 0;
 const formatMoney = (value: number) =>
   `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const formatAward = (value: number) => formatMoney(value).replace(/\.00$/u, "");
+const hasInstitutionalContent = (item: InstitutionalDraft) =>
+  [item.category, item.basis, item.amount, item.purpose, item.milestone].some(
+    (value) => value.trim() !== "",
+  );
 
 export function BudgetBuilder({
   awardCeiling,
@@ -185,6 +191,9 @@ export function BudgetBuilder({
     costSharingPercentage == null ? "" : String(costSharingPercentage),
   );
   const [noMatch, setNoMatch] = useState(costSharingPercentage === null);
+  const [requestStrategy, setRequestStrategy] = useState<"keep" | "maximize" | undefined>(
+    initialInput?.requestStrategy,
+  );
 
   const termsComplete =
     (noCeiling || validNumber(ceiling)) && (noMatch || validNumber(matchPercentage));
@@ -212,6 +221,7 @@ export function BudgetBuilder({
       awardCeiling: noCeiling ? null : numberValue(ceiling),
       costSharingPercentage: noMatch ? null : numberValue(matchPercentage),
       ...(exactAward === null ? {} : { exactAward }),
+      ...(requestStrategy ? { requestStrategy } : {}),
     }),
     [
       track,
@@ -223,6 +233,7 @@ export function BudgetBuilder({
       noMatch,
       matchPercentage,
       exactAward,
+      requestStrategy,
     ],
   );
   const costsComplete =
@@ -244,6 +255,27 @@ export function BudgetBuilder({
     Number.isFinite(ceilingValue) &&
     calculation !== null &&
     calculation.grantRequest > ceilingValue + 0.004;
+  const fixedAward =
+    exactAward !== null && Number.isFinite(exactAward) && exactAward > 0 ? exactAward : null;
+  const targetAward =
+    fixedAward ??
+    (ceilingValue !== null && Number.isFinite(ceilingValue) && ceilingValue > 0
+      ? ceilingValue
+      : null);
+  const sharePercent = input.costSharingPercentage ?? 0;
+  const awardGap =
+    track === "small_business" &&
+    targetAward !== null &&
+    calculation !== null &&
+    !capExceeded &&
+    Number.isFinite(sharePercent) &&
+    sharePercent < 100 &&
+    calculation.totalProjectCost > 0
+      ? Math.max(
+          0,
+          Math.round((targetAward - calculation.grantRequest + Number.EPSILON) * 100) / 100,
+        )
+      : 0;
   /**
    * A funder rejects a budget above its maximum, so trim the lines to the cap.
    * Prices stay real: an equipment line loses units, never its unit cost.
@@ -270,6 +302,36 @@ export function BudgetBuilder({
     toast.success(
       `Budget fitted to ${formatMoney(ceilingValue)}. ${result.changes.length === 0 ? "Every line stayed." : "Check the lines that changed."}`,
     );
+  };
+  const maximizeAward = () => {
+    if (targetAward === null) return;
+    const base = {
+      ...input,
+      institutional: input.institutional.filter((item) => Number.isFinite(item.amount)),
+    };
+    const result = maximizeBudgetToCeiling(base, targetAward);
+    if (!result.added.length) {
+      toast.message("There is no room to add costs for this award.");
+      return;
+    }
+    setInstitutional((items) => [
+      ...items.filter(hasInstitutionalContent),
+      ...result.added.map((item) => ({
+        category: item.category,
+        basis: item.basis,
+        amount: draftNumber(item.amount),
+        purpose: item.purpose ?? "",
+        milestone: item.milestone ?? "",
+      })),
+    ]);
+    setRequestStrategy("maximize");
+    toast.success(
+      `Added ${result.added.length} lines for the remaining ${formatMoney(result.amountAdded)}. Use your own quote or estimate for each line.`,
+    );
+  };
+  const keepWishlist = () => {
+    setRequestStrategy("keep");
+    toast.success("Kept your exact wishlist. The budget narrative will explain the lean request.");
   };
   useEffect(() => {
     onChange?.(input, calculation);
@@ -1320,6 +1382,50 @@ export function BudgetBuilder({
             >
               Fit my budget to {formatMoney(ceilingValue)}
             </button>
+          )}
+        </section>
+      )}
+
+      {targetAward !== null && awardGap > 0.004 && (
+        <section className="rounded-xl border border-teal-700 bg-teal-950 p-4 space-y-3">
+          <div className="space-y-1">
+            <h5 className="font-semibold text-sm">
+              {fixedAward !== null
+                ? "Use the exact award"
+                : "You are not asking for the full award"}
+            </h5>
+            <p className="text-xs text-teal-100/80">
+              {fixedAward !== null
+                ? `This program pays exactly ${formatMoney(fixedAward)}. Add cost lines so your request equals it.`
+                : `Your request is ${formatMoney(calculation?.grantRequest ?? 0)} of ${formatMoney(targetAward)}. You can add launch costs or keep your lean budget.`}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={maximizeAward}
+              className="rounded-lg bg-amber-300 px-3 py-2 text-xs font-bold text-slate-900 hover:bg-amber-200"
+            >
+              {`Maximize Grant (${formatAward(targetAward)})`}
+            </button>
+            {fixedAward === null && (
+              <button
+                type="button"
+                aria-pressed={requestStrategy === "keep"}
+                onClick={keepWishlist}
+                className={`rounded-lg border px-3 py-2 text-xs font-semibold ${requestStrategy === "keep" ? "border-primary bg-primary/10 text-primary" : "border-teal-600 text-teal-50"}`}
+              >
+                {`Keep Exact Wishlist (${formatAward(calculation?.grantRequest ?? 0)})`}
+              </button>
+            )}
+          </div>
+          <p className="text-xs text-teal-100/80">
+            Added lines are planning estimates. Replace each basis with your own quote or estimate.
+          </p>
+          {requestStrategy === "keep" && fixedAward === null && (
+            <p className="text-xs text-teal-100/80">
+              You kept your exact wishlist. The budget narrative will explain the lean request.
+            </p>
           )}
         </section>
       )}

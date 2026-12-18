@@ -161,6 +161,30 @@ describe("budget calculations", () => {
     expect(justification).not.toMatch(/\.\./u);
   });
 
+  it("explains a deliberately lean request only when the founder keeps the wishlist", () => {
+    const kept = budget({ awardCeiling: 1500, costSharingPercentage: 0, requestStrategy: "keep" });
+    const keptCalc = calculateBudget(kept);
+    expect(keptCalc.valid).toBe(true);
+    expect(keptCalc.grantRequest).toBe(1220);
+    expect(buildBudgetJustification(kept, keptCalc)).toContain(
+      "The request is intentionally $280.00 below the ceiling to cover only the direct costs needed to start.",
+    );
+
+    const ordinary = budget({ awardCeiling: 1500, costSharingPercentage: 0 });
+    expect(buildBudgetJustification(ordinary, calculateBudget(ordinary))).not.toContain(
+      "intentionally",
+    );
+
+    const atCeiling = budget({
+      awardCeiling: 1220,
+      costSharingPercentage: 0,
+      requestStrategy: "keep",
+    });
+    expect(buildBudgetJustification(atCeiling, calculateBudget(atCeiling))).not.toContain(
+      "intentionally",
+    );
+  });
+
   it("calculates federal category totals separately from small-business quote rows", () => {
     const federalCosts = Object.fromEntries(
       federalBudgetCategoryNames.map((category) => [category, 0]),

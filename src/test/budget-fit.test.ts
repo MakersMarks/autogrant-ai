@@ -3,6 +3,7 @@ import {
   calculateBudget,
   federalBudgetCategoryNames,
   fitBudgetToCeiling,
+  maximizeBudgetToCeiling,
   type BudgetInput,
   type EquipmentBudgetItem,
   type FederalBudgetCosts,
@@ -117,5 +118,78 @@ describe("fitBudgetToCeiling", () => {
       expect(result.grantRequest).toBeLessThanOrEqual(cap + 0.001);
       expect(result.totalProjectCost).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe("maximizeBudgetToCeiling", () => {
+  it("adds itemized operating lines that raise a short wishlist to the ceiling", () => {
+    const input = budget({ equipment: [equipment({ quantity: 1, unitCost: 10000 })] });
+    const result = maximizeBudgetToCeiling(input, 15000);
+
+    expect(result.added.map((line) => line.category)).toEqual([
+      "Opening inventory and supplies",
+      "Local launch marketing",
+      "Licenses, permits, and insurance",
+    ]);
+    expect(result.added.map((line) => line.amount)).toEqual([2500, 1500, 1000]);
+    expect(result.amountAdded).toBe(5000);
+    expect(
+      result.added.every(
+        (line) => line.basis.trim() && line.purpose?.trim() && line.milestone?.trim(),
+      ),
+    ).toBe(true);
+    expect(result.expanded.requestStrategy).toBe("maximize");
+    expect(result.expanded.equipment[0]?.unitCost).toBe(10000);
+
+    const calc = calculateBudget(result.expanded);
+    expect(calc.valid).toBe(true);
+    expect(calc.totalProjectCost).toBe(15000);
+    expect(calc.grantRequest).toBe(15000);
+  });
+
+  it("includes the cost share in the fill so the grant request reaches the ceiling", () => {
+    const input = budget({
+      equipment: [equipment({ quantity: 1, unitCost: 12500 })],
+      costSharingPercentage: 20,
+    });
+    const result = maximizeBudgetToCeiling(input, 15000);
+    const calc = calculateBudget(result.expanded);
+
+    // A 20% match needs $6,250 more project cost to raise the request by $5,000.
+    expect(result.amountAdded).toBe(6250);
+    expect(calc.valid).toBe(true);
+    expect(calc.totalProjectCost).toBe(18750);
+    expect(calc.requiredMatch).toBe(3750);
+    expect(calc.grantRequest).toBe(15000);
+  });
+
+  it("fills an exact-award shortfall to the cent", () => {
+    const input = budget({ equipment: [equipment({ quantity: 1, unitCost: 10000 })] });
+    const result = maximizeBudgetToCeiling(input, 12050);
+    const calc = calculateBudget({ ...result.expanded, exactAward: 12050 });
+
+    expect(result.amountAdded).toBe(2050);
+    expect(calc.valid).toBe(true);
+    expect(calc.grantRequest).toBe(12050);
+  });
+
+  it("does nothing when the request already reaches the ceiling", () => {
+    const input = budget({ equipment: [equipment({ quantity: 1, unitCost: 15000 })] });
+    const result = maximizeBudgetToCeiling(input, 15000);
+
+    expect(result.added).toEqual([]);
+    expect(result.amountAdded).toBe(0);
+    expect(result.expanded).toBe(input);
+  });
+
+  it("does not fill when a 100% match leaves no grant request", () => {
+    const input = budget({
+      equipment: [equipment({ quantity: 1, unitCost: 10000 })],
+      costSharingPercentage: 100,
+    });
+    const result = maximizeBudgetToCeiling(input, 15000);
+
+    expect(result.added).toEqual([]);
+    expect(result.amountAdded).toBe(0);
   });
 });
