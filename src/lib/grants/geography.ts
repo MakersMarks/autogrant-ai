@@ -80,7 +80,9 @@ export function grantMatchesLocation(
     // city or an unknown place does not confirm the applicant is in the area.
     return cityOk || countyOk;
   }
-  if (allowedCities.length) return cityKnown && cityOk;
+  // A known city outside the list disqualifies the grant. An applicant who has
+  // not entered a city yet is not hidden by that missing fact.
+  if (allowedCities.length) return !cityKnown || cityOk;
   if (allowedCounties.length) return countyKnown && countyOk;
   return true;
 }

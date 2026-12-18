@@ -160,7 +160,9 @@ const SECTOR_PATTERNS: ReadonlyArray<readonly [readonly string[], RegExp]> = [
     ["44-45"],
     /\b(?:retail(?:er|ers|ing)?|e-?commerce|online stores?|online shops?|boutiques?|jewelry|jewellery|etsy(?: sellers?)?|maker)\b/iu,
   ],
-  [["44-45", "72", "81", "23"], /\b(?:storefronts?|facade|façade|main street|downtown)\b/iu],
+  // Storefront programs are a trade group. Main Street and downtown name a
+  // district, so they belong to the geographic and district rules, not here.
+  [["44-45", "72", "81", "23"], /\b(?:storefronts?|facade|façade)\b/iu],
   [
     ["48-49"],
     /\b(?:trucking|trucking business|freight|logistics|warehous\w*|transit|rideshare|couriers?|transportation|delivery service|rise local development)\b/iu,
