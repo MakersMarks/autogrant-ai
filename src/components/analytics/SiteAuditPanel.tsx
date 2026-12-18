@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { loadSiteAudit, type SiteAuditLoadResult } from "@/lib/site-audit/site-audit.functions";
 import {
+  SITE_AUDIT_DEFAULT_SITE_URL,
   SITE_AUDIT_ISSUE_TYPES,
   type FixedSiteAuditIssue,
   type SiteAuditIssue,
@@ -146,7 +147,7 @@ export function SiteAuditPanel() {
   }, [read]);
 
   const report = result?.report ?? null;
-  const siteBase = (report?.siteUrl ?? "https://www.autogrant.ai").replace(/\/+$/u, "");
+  const siteBase = (report?.siteUrl ?? SITE_AUDIT_DEFAULT_SITE_URL).replace(/\/+$/u, "");
   const newIssues = result?.newIssues ?? [];
   const fixedIssues = result?.fixedIssues ?? [];
   const runs = result?.runs ?? [];

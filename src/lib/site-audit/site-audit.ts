@@ -162,9 +162,14 @@ export type FixedSiteAuditIssue = {
   detail: string;
 };
 
-export const SITE_AUDIT_DEFAULT_SITE_URL = "https://www.autogrant.ai";
+// The real public app. www.autogrant.ai is a different site on another host,
+// so the audit must not use it. SEO_AUDIT_SITE_URL overrides this when the
+// owner connects a custom domain.
+export const SITE_AUDIT_DEFAULT_SITE_URL =
+  "https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev";
 export const SITE_AUDIT_META_KEY = "autogrant_site_audit";
-export const SITE_AUDIT_USER_AGENT = "AutoGrant-SiteAudit/1.0 (+https://www.autogrant.ai)";
+export const SITE_AUDIT_USER_AGENT =
+  "AutoGrant-SiteAudit/1.0 (+https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev)";
 export const SITE_AUDIT_MIN_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const SITE_AUDIT_RETRY_MS = 24 * 60 * 60 * 1000;
 export const SITE_AUDIT_FORCE_COOLDOWN_MS = 60 * 60 * 1000;

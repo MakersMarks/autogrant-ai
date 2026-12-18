@@ -85,6 +85,14 @@ export function siteAuditOrigin(): string {
   return process.env["SEO_AUDIT_SITE_URL"]?.trim() || SITE_AUDIT_DEFAULT_SITE_URL;
 }
 
+function sameSiteOrigin(left: string, right: string): boolean {
+  try {
+    return new URL(left).origin === new URL(right).origin;
+  } catch {
+    return false;
+  }
+}
+
 function siteAuditChunkSize(): number {
   const parsed = Number.parseInt(process.env["SEO_AUDIT_CHUNK_SIZE"] ?? "", 10);
   if (!Number.isFinite(parsed) || parsed < 1) return SITE_AUDIT_DEFAULT_CHUNK_SIZE;
@@ -238,13 +246,17 @@ export async function saveSiteAuditReport(
       }
     }
     const old = current.report;
-    const previousKeys = old ? old.issues.map((issue) => issue.key) : [];
+    // A report from a different site is not a previous snapshot: its issues
+    // must not read as fixed on this site, and its run history stays out.
+    const sameSite = old ? sameSiteOrigin(old.siteUrl, report.siteUrl) : false;
+    const previousKeys = sameSite && old ? old.issues.map((issue) => issue.key) : [];
+    const summary = reportSummary(report);
     const next: StoredSiteAudit = {
       report,
       previousKeys,
-      previousAt: old?.auditedAt ?? null,
+      previousAt: sameSite && old ? old.auditedAt : null,
       attemptedAt: report.auditedAt,
-      runs: [...current.runs, reportSummary(report)].slice(-6),
+      runs: sameSite ? [...current.runs, summary].slice(-6) : [summary],
       checkpoint: null,
     };
     return compactStoredSiteAudit(next);
@@ -307,12 +319,23 @@ export async function runOwnerSiteAuditStep(
   const now = options.now ?? new Date();
   let state = await readStoredSiteAudit(userId);
 
+  // A saved crawl or report from another site address never blocks this site.
+  const origin = siteAuditOrigin();
+  let droppedOtherSiteRun = false;
+  if (state.checkpoint && !sameSiteOrigin(state.checkpoint.origin, origin)) {
+    state = { ...state, checkpoint: null };
+    droppedOtherSiteRun = true;
+  }
+  const reportMatchesSite = state.report ? sameSiteOrigin(state.report.siteUrl, origin) : false;
+  // The old site's report or failed attempt never starts a wait on this site.
+  const ignoreAttempt = droppedOtherSiteRun || (state.report !== null && !reportMatchesSite);
+
   // A saved checkpoint means a run was interrupted. Finish it first, whatever
   // the weekly schedule or cooldown says.
   if (!state.checkpoint) {
     const plan = planSiteAuditRun({
-      report: state.report,
-      attemptedAt: state.attemptedAt,
+      report: reportMatchesSite ? state.report : null,
+      attemptedAt: ignoreAttempt ? null : state.attemptedAt,
       force: options.force === true,
       now: now.getTime(),
     });
@@ -339,7 +362,10 @@ export async function runOwnerSiteAuditStep(
       };
     }
     try {
-      state = (await markSiteAuditAttempt(userId, now.toISOString())).state;
+      const marked = (await markSiteAuditAttempt(userId, now.toISOString())).state;
+      // Keep the in-memory drop when the stored state still holds another
+      // site's checkpoint.
+      state = droppedOtherSiteRun ? { ...marked, checkpoint: null } : marked;
     } catch {
       // A failed marker is not worth losing the run over.
     }

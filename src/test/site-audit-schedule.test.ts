@@ -315,6 +315,57 @@ describe("scheduled SEO site audit", () => {
     expect(storedAudit()?.["report"]).toBeTruthy();
   });
 
+  it("starts a new audit when the site address changes instead of trusting the old site's report", async () => {
+    await finishThreePageAudit();
+    const newSite = "https://new-site.example";
+    vi.stubEnv("SEO_AUDIT_SITE_URL", newSite);
+    fetchMock.mockImplementation(async (input: unknown) => {
+      const url = String(input);
+      if (url === `${newSite}/robots.txt`) return fakeResponse(404, "Not found", "text/plain");
+      if (url === `${newSite}/sitemap.xml`) {
+        return fakeResponse(
+          200,
+          `<?xml version="1.0" encoding="UTF-8"?><urlset><url><loc>${newSite}/</loc></url></urlset>`,
+          "application/xml",
+        );
+      }
+      if (url === `${newSite}/`) return fakeResponse(200, pageHtml(0), "text/html; charset=utf-8");
+      return fakeResponse(404, "Not found", "text/html");
+    });
+
+    const switched = await runScheduledSiteAuditTick(new Date("2026-12-17T17:47:00.000Z"));
+
+    expect(switched).toMatchObject({ ok: true, ran: true, inProgress: false, pagesChecked: 1 });
+    expect(storedAudit()?.["report"]).toMatchObject({ siteUrl: newSite, pagesCrawled: 1 });
+    expect(storedAudit()?.["previousAt"]).toBeNull();
+    expect(storedAudit()?.["runs"]).toHaveLength(1);
+  });
+
+  it("drops an interrupted crawl from another site address and starts on the new site", async () => {
+    await runScheduledSiteAuditTick(new Date("2026-12-17T17:17:00.000Z"));
+    expect(storedAudit()?.["checkpoint"]).toMatchObject({ origin: SITE });
+
+    const newSite = "https://new-site.example";
+    vi.stubEnv("SEO_AUDIT_SITE_URL", newSite);
+    const sitemap = `<?xml version="1.0" encoding="UTF-8"?><urlset><url><loc>${newSite}/</loc></url><url><loc>${newSite}/page-1</loc></url></urlset>`;
+    fetchMock.mockImplementation(async (input: unknown) => {
+      const url = String(input);
+      if (url === `${newSite}/robots.txt`) return fakeResponse(404, "Not found", "text/plain");
+      if (url === `${newSite}/sitemap.xml`) {
+        return fakeResponse(200, sitemap, "application/xml");
+      }
+      if (url.startsWith(`${newSite}/`)) {
+        return fakeResponse(200, pageHtml(0), "text/html; charset=utf-8");
+      }
+      return fakeResponse(404, "Not found", "text/html");
+    });
+
+    const switched = await runScheduledSiteAuditTick(new Date("2026-12-17T17:27:00.000Z"));
+
+    expect(switched).toMatchObject({ ok: true, ran: true, inProgress: true, pagesChecked: 1 });
+    expect(storedAudit()?.["checkpoint"]).toMatchObject({ origin: newSite, fetchedCount: 1 });
+  });
+
   it("rejects the stale report when two steps finish the same run at once", async () => {
     await runScheduledSiteAuditTick(new Date("2026-12-17T17:17:00.000Z"));
     await runScheduledSiteAuditTick(new Date("2026-12-17T17:27:00.000Z"));

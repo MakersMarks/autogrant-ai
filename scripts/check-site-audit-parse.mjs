@@ -4,7 +4,7 @@
 // limit, so the HTML parse must stay well below that limit.
 //
 //   npm run check:audit-parse
-//   npm run check:audit-parse -- --url https://www.autogrant.ai/ --runs 100
+//   npm run check:audit-parse -- --url https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/ --runs 100
 //   npm run check:audit-parse -- --budget-ms 1.5
 //
 // Exit codes: 0 within budget, 1 over budget, 2 the check could not run.
@@ -12,7 +12,7 @@
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const DEFAULT_URL = "https://www.autogrant.ai/";
+const DEFAULT_URL = "https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/";
 const DEFAULT_RUNS = 100;
 const DEFAULT_BUDGET_MS = 1.5;
 const WARMUP_RUNS = 10;
