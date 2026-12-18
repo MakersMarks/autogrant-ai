@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  LEARNING_MIN_EXPORTS,
+  LEARNING_MIN_DRAFTS,
   approvedInstructions,
   learningReport,
 } from "@/lib/analytics/learning";
@@ -27,14 +27,14 @@ describe("what AutoGrant learned", () => {
     expect(items).toHaveLength(1);
     expect(items[0]?.status).toBe("waiting");
     expect(items[0]?.learned).toBe(
-      "3 exports had a long paragraph with no number, no named place or partner, and no way to measure the change.",
+      "3 drafts had a long paragraph with no number, no named place or partner, and no way to measure the change.",
     );
     expect(items[0]?.change).toContain("one line to the writer prompt");
     expect(items[0]?.why).toContain("reviewer");
   });
 
   it("keeps collecting below the threshold", () => {
-    const items = learningReport(three.slice(0, LEARNING_MIN_EXPORTS - 1));
+    const items = learningReport(three.slice(0, LEARNING_MIN_DRAFTS - 1));
     expect(items[0]?.status).toBe("collecting");
   });
 
@@ -60,6 +60,8 @@ describe("what AutoGrant learned", () => {
       "banned_terms_found",
       "repetitive_lengths_or_sentences",
       "bullet_heavy",
+      "repeated_paragraph_openers",
+      "long_sentences",
       "weak_criteria",
     ]) {
       const [line] = approvedInstructions([code]);
@@ -77,6 +79,37 @@ describe("what AutoGrant learned", () => {
     expect(weak?.status).toBe("waiting");
     expect(weak?.why).toContain("scores one criterion at a time");
     expect(approvedInstructions(["weak_criteria"])[0]).toContain("how the funder will measure");
+  });
+
+  it("counts saved edits and regenerations with the same finding", () => {
+    const events = ["a", "b", "c"].map((id, index) => ({
+      ...exported("", id),
+      eventName:
+        index === 0
+          ? "application_package_exported"
+          : index === 1
+            ? "proposal_sections_saved"
+            : "proposal_section_regenerated",
+      properties: { review_codes: "repeated_paragraph_openers" },
+    }));
+    const items = learningReport(events);
+    expect(items[0]?.id).toBe("repeated_paragraph_openers");
+    expect(items[0]?.learned).toContain("3 drafts had consecutive paragraphs");
+    expect(items[0]?.status).toBe("waiting");
+    expect(approvedInstructions(["repeated_paragraph_openers"])[0]).toContain(
+      "Open every paragraph with different words",
+    );
+  });
+
+  it("turns a long sentence into a humanization rule", () => {
+    const events = ["a", "b", "c"].map((id) => ({
+      ...exported("", id),
+      properties: { review_codes: "long_sentences" },
+    }));
+    const items = learningReport(events);
+    expect(items[0]?.id).toBe("long_sentences");
+    expect(items[0]?.why).toContain("buries the point");
+    expect(approvedInstructions(["long_sentences"])[0]).toContain("one clear idea");
   });
 
   it("keeps a humanization rule for a bullet-heavy draft", () => {

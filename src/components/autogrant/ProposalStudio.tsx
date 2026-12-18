@@ -66,6 +66,7 @@ import { EmptyState } from "./EmptyState";
 import { ClipboardCheck, FileText } from "lucide-react";
 import { factLine, factQuestionsFromText } from "@/lib/drafting/fact-questions";
 import { readinessTrackFor } from "@/lib/drafting/readiness-interview";
+import { studioNextStep } from "@/lib/drafting/studio-next-step";
 import { seedApplicationDeadlineOnCreate } from "@/lib/application-plan-store";
 
 type Section = { title: string; body: string };
@@ -1288,6 +1289,7 @@ function ProposalStudioForGrant({
             documents: Object.keys(docs).length,
             text,
             editedSections: founderVoice.editedCount(),
+            audit,
           }),
         });
         founderVoice.clearEditedCount();
@@ -1379,7 +1381,7 @@ function ProposalStudioForGrant({
   const moduleLabels: Record<string, string> = {
     structure: "Format, Prompts & Rubric",
     evidence: "Vault Evidence",
-    writing: "Anti-AI Diction",
+    writing: "Human Writing",
     budgetCeiling: "Budget & Narrative Consistency",
     matchConsistency: "Match Funding Consistency",
   };
@@ -1506,6 +1508,16 @@ function ProposalStudioForGrant({
   const draftedCount = requiredDocuments.filter((document) => docs[document.type]).length;
   const pendingRequired = requiredDocuments.filter((document) => !docs[document.type]);
 
+  const nextStep = studioNextStep({
+    parsedBOM: Boolean(parsedBOM),
+    parseBusy: Boolean(parseBusy),
+    readChecked: Boolean(readChecked),
+    parseError: Boolean(parseError),
+    canReadNotice: Boolean(canReadNotice),
+    pendingRequired: pendingRequired.map((document) => document.noticeTitle ?? document.label),
+    requiredCount: requiredDocuments.length,
+    draftedCount,
+  });
   const nextStepPanel = deadlinePassed ? (
     <div
       role="status"
@@ -1519,31 +1531,19 @@ function ProposalStudioForGrant({
       className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-background px-4 py-3"
     >
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold">Next step</p>
-        <p className="text-xs text-muted-foreground">
-          {parseBusy || !readChecked
-            ? "Reading the official notice now. AutoGrant will list the funder's questions and scoring criteria."
-            : parseError
-              ? "AutoGrant could not read the official notice. Open Grant Requirements to check the link, paste the notice or upload its file."
-              : canReadNotice
-                ? "Read the official notice. Then AutoGrant knows what this funder asks for."
-                : "Add the official notice link, or paste the notice text, so AutoGrant can read the funder's questions."}
-        </p>
+        <p className="text-xs font-semibold">{nextStep.title}</p>
+        <p className="text-xs text-muted-foreground">{nextStep.body}</p>
       </div>
       <button
         type="button"
-        disabled={parseBusy || !readChecked}
+        disabled={nextStep.actionDisabled}
         onClick={() => {
           setView("requirements");
           if (canReadNotice) void parseSolicitation();
         }}
         className="rounded-lg border border-primary/50 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-40"
       >
-        {parseBusy || !readChecked
-          ? "Reading the notice…"
-          : canReadNotice
-            ? "Read the official notice"
-            : "Add the notice link"}
+        {nextStep.action}
       </button>
     </section>
   ) : pendingRequired.length > 0 ? (
@@ -1552,10 +1552,8 @@ function ProposalStudioForGrant({
       className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-background px-4 py-3"
     >
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold">Next step</p>
-        <p className="text-xs text-muted-foreground">
-          AutoGrant writes each required document from your facts and Vault files.
-        </p>
+        <p className="text-xs font-semibold">{nextStep.title}</p>
+        <p className="text-xs text-muted-foreground">{nextStep.body}</p>
       </div>
       <button
         type="button"
@@ -1563,7 +1561,7 @@ function ProposalStudioForGrant({
         onClick={() => void draftRequired()}
         className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
       >
-        {busy ? "Drafting…" : `Draft all required (${pendingRequired.length} left)`}
+        {busy ? "Drafting…" : nextStep.action}
       </button>
     </section>
   ) : (
@@ -1572,10 +1570,8 @@ function ProposalStudioForGrant({
       className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-background px-4 py-3"
     >
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-xs font-semibold">Next step</p>
-        <p className="text-xs text-muted-foreground">
-          All required documents have a draft. Check them, then export the package.
-        </p>
+        <p className="text-xs font-semibold">{nextStep.title}</p>
+        <p className="text-xs text-muted-foreground">{nextStep.body}</p>
         <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
           <input
             type="checkbox"
@@ -1591,7 +1587,7 @@ function ProposalStudioForGrant({
         onClick={() => void exportPackage()}
         className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
       >
-        {packageBusy ? "Preparing package…" : "Export Application Package (.zip)"}
+        {packageBusy ? "Preparing package…" : nextStep.action}
       </button>
     </section>
   );
@@ -1795,6 +1791,7 @@ function ProposalStudioForGrant({
                     documents: Object.keys(docs).length,
                     text: draftBodies(),
                     editedSections: founderVoice.editedCount(),
+                    audit,
                   }),
                 });
               }
@@ -3005,6 +3002,7 @@ function ProposalStudioForGrant({
                     properties: draftSignal({
                       documents: Object.keys(docs).length,
                       text: draftBodies(),
+                      audit,
                     }),
                   });
                 }

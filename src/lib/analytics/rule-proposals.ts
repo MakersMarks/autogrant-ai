@@ -1,7 +1,7 @@
 import type { AnalyticsEvent } from "./events";
 
 /**
- * What the exported packages suggest changing, in plain words.
+ * What the drafts suggest changing, in plain words.
  *
  * This is the whole of AutoGrant's learning loop, and it stops here on purpose:
  * the site reads its own results and proposes one rule. A person reads it,
@@ -14,18 +14,18 @@ export type RuleProposal = {
   code: string;
   /** The same finding in plain words, for the owner's page. */
   label: string;
-  /** Exports in this window that carried the finding. */
-  exports: number;
+  /** Drafts that carried the finding, counting an export or edit once. */
+  drafts: number;
   /** One rule to try, or the neutral default for an unknown code. */
   suggestion: string;
 };
 
 const DEFAULT_SUGGESTION =
-  "Read three exports with this finding, change one rule, and re-run the baseline drafts before shipping.";
+  "Read three drafts with this finding, change one rule, and re-run the baseline drafts before shipping.";
 
 type CodeInfo = { label: string; suggestion: string };
 
-/** One place for a finding's plain label and the rule it suggests. Four codes
+/** One place for a finding's plain label and the rule it suggests. Eight codes
  * name a rule for the writer; the rest are an action for the founder, so they
  * share the default suggestion. */
 const CODE_INFO: Record<string, CodeInfo> = {
@@ -53,6 +53,15 @@ const CODE_INFO: Record<string, CodeInfo> = {
     label: "A page of bullets",
     suggestion:
       "Ask the writer for connected paragraphs, and keep a list only where the funder asks for one. Re-run the baseline drafts.",
+  },
+  repeated_paragraph_openers: {
+    label: "Paragraphs that start the same way",
+    suggestion:
+      "Ask the writer to open each paragraph in a different way. Re-run the baseline drafts.",
+  },
+  long_sentences: {
+    label: "A sentence that runs long",
+    suggestion: "Ask the writer for one clear idea in each sentence. Re-run the baseline drafts.",
   },
   weak_criteria: {
     label: "A scored criterion under 60",
@@ -86,19 +95,33 @@ const REVIEW_QUALITY_CODES = new Set([
   "paragraphs_without_detail",
   "bullet_heavy",
   "repetitive_lengths_or_sentences",
+  "repeated_paragraph_openers",
+  "long_sentences",
 ]);
-/** The most common findings across exports, with one suggested rule each. */
+
+/**
+ * Events that carry draft finding codes and counts only. Exports, saved edits,
+ * regenerations and discards all show the same small problems coming back, so
+ * each draft action counts once for a finding.
+ */
+const DRAFT_EVIDENCE_EVENTS = new Set([
+  "application_package_exported",
+  "proposal_sections_saved",
+  "proposal_section_regenerated",
+  "proposal_edits_discarded",
+]);
+
+/** The most common findings across drafts, with one suggested rule each. */
 export function ruleProposals(events: readonly AnalyticsEvent[], limit = 3): RuleProposal[] {
   const counts = new Map<string, number>();
   for (const event of events) {
-    if (event.eventName !== "application_package_exported") continue;
+    if (!DRAFT_EVIDENCE_EVENTS.has(event.eventName)) continue;
+    const seen = new Set<string>();
     // A scored criterion under 60 is stored as a count, not a code, so it is
-    // counted here from that number. One export counts once, however many
+    // counted here from that number. One draft counts once, however many
     // criteria were weak.
     const weak = event.properties?.["weak_criteria"];
-    if (typeof weak === "number" && weak > 0) {
-      counts.set("weak_criteria", (counts.get("weak_criteria") ?? 0) + 1);
-    }
+    if (typeof weak === "number" && weak > 0) seen.add("weak_criteria");
     for (const key of ["problem_codes", "review_codes"] as const) {
       const raw = event.properties?.[key];
       if (typeof raw !== "string") continue;
@@ -106,17 +129,18 @@ export function ruleProposals(events: readonly AnalyticsEvent[], limit = 3): Rul
         const code = part.trim();
         if (!code) continue;
         if (key === "review_codes" && !REVIEW_QUALITY_CODES.has(code)) continue;
-        counts.set(code, (counts.get(code) ?? 0) + 1);
+        seen.add(code);
       }
     }
+    for (const code of seen) counts.set(code, (counts.get(code) ?? 0) + 1);
   }
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, limit)
-    .map(([code, exports]) => ({
+    .map(([code, drafts]) => ({
       code,
       label: CODE_INFO[code]?.label ?? code.replace(/_/gu, " "),
-      exports,
+      drafts,
       suggestion: CODE_INFO[code]?.suggestion ?? DEFAULT_SUGGESTION,
     }));
 }

@@ -556,7 +556,7 @@ export const summarySchema = z.object({
 });
 
 const writingStyleConstraints =
-  "Write for a 9th-grade reader: favor active voice, concrete nouns and verbs, and specific actions over abstract or inflated language. Explain necessary technical terms in plain words. Do not claim facts beyond the evidence.";
+  "Write for a 9th-grade reader: favor active voice, concrete nouns and verbs, and specific actions over abstract or inflated language. Explain necessary technical terms in plain words. Do not claim facts beyond the evidence. Sound like a person wrote it: vary sentence length, open each paragraph in a different way, and show the work with real people, places, tools and actions. Say what changes because of the money. Put one clear idea in each sentence.";
 
 /**
  * The line between the private audit and the document the applicant ships.

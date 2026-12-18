@@ -22,13 +22,40 @@ describe("rule proposals", () => {
       exported("figures_not_in_supplied_facts", "c"),
     ]);
     expect(proposals[0]?.code).toBe("figures_not_in_supplied_facts");
-    expect(proposals[0]?.exports).toBe(3);
+    expect(proposals[0]?.drafts).toBe(3);
     expect(proposals[0]?.suggestion).toContain("Re-run the baseline");
   });
 
   it("keeps a human in the loop with a default rule for an unknown code", () => {
     const proposals = ruleProposals([exported("some_new_finding")]);
-    expect(proposals[0]?.suggestion).toContain("Read three exports");
+    expect(proposals[0]?.suggestion).toContain("Read three drafts");
+  });
+
+  it("counts saved edits and regenerations that carry a humanization finding", () => {
+    const proposals = ruleProposals([
+      {
+        ...exported("", "s"),
+        eventName: "proposal_sections_saved",
+        properties: { review_codes: "repeated_paragraph_openers" },
+      },
+      {
+        ...exported("", "r"),
+        eventName: "proposal_section_regenerated",
+        properties: { review_codes: "repeated_paragraph_openers" },
+      },
+      {
+        ...exported("", "d"),
+        eventName: "proposal_edits_discarded",
+        properties: { review_codes: "long_sentences" },
+      },
+    ]);
+    expect(proposals.map((item) => item.code)).toEqual([
+      "repeated_paragraph_openers",
+      "long_sentences",
+    ]);
+    expect(proposals[0]?.drafts).toBe(2);
+    expect(proposals[0]?.label).toBe("Paragraphs that start the same way");
+    expect(proposals[1]?.label).toBe("A sentence that runs long");
   });
 
   it("reads a review code, so a nudge can still become a rule", () => {
@@ -59,7 +86,7 @@ describe("rule proposals", () => {
       { ...exported("", "w3"), properties: { weak_criteria: 0 } },
     ]);
     expect(proposals[0]?.code).toBe("weak_criteria");
-    expect(proposals[0]?.exports).toBe(2);
+    expect(proposals[0]?.drafts).toBe(2);
     expect(proposals[0]?.suggestion).toContain("need, the approach");
   });
 

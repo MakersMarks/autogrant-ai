@@ -2,8 +2,8 @@ import type { AnalyticsEvent } from "./events";
 import { ruleProposals } from "./rule-proposals";
 
 /**
- * What AutoGrant learned from its own exported packages, and the one change it
- * asks the owner to approve.
+ * What AutoGrant learned from its own drafts, and the one change it asks the
+ * owner to approve.
  *
  * The catalogue is fixed and reviewed. The site picks the rules its own counts
  * point at, shows the evidence, and waits: the writer prompt changes only when
@@ -69,6 +69,22 @@ const RULES: Record<string, LearningRule> = {
     instruction:
       "Write connected paragraphs. Use a bullet list only where the funder asks for a list, or where the applicant supplied one. Each paragraph must still read as one idea in plain words.",
   },
+  repeated_paragraph_openers: {
+    id: "repeated_paragraph_openers",
+    learned: "consecutive paragraphs that open with the same words",
+    change: "ask the writer to open each paragraph in a different way",
+    why: "Repeated openers make a draft sound templated. A reviewer sees the shape before the point and skims past it.",
+    instruction:
+      "Open every paragraph with different words. Never start consecutive paragraphs with the same word pair or the same stock phrase.",
+  },
+  long_sentences: {
+    id: "long_sentences",
+    learned: "sentences that run past 35 words",
+    change: "ask the writer for one clear idea in each sentence",
+    why: "A long sentence buries the point. A reviewer who has to read a line twice may miss the proof inside it.",
+    instruction:
+      "Keep most sentences short and put one clear idea in each sentence. Split any sentence longer than about 30 words. Keep a funder's technical term only where the notice uses it.",
+  },
   weak_criteria: {
     id: "weak_criteria",
     learned: "a scored criterion under 60 in the funder's own rubric",
@@ -80,8 +96,8 @@ const RULES: Record<string, LearningRule> = {
   },
 };
 
-/** Three exports with the same finding is the smallest honest sample. */
-export const LEARNING_MIN_EXPORTS = 3;
+/** Three drafts with the same finding is the smallest honest sample. */
+export const LEARNING_MIN_DRAFTS = 3;
 
 export type LearningStatus = "collecting" | "waiting" | "approved";
 
@@ -93,8 +109,8 @@ export type LearningItem = {
   change: string;
   /** Why that change should help. */
   why: string;
-  /** Exports in this window with this finding. */
-  exports: number;
+  /** Drafts in this window with this finding. */
+  drafts: number;
   /** collecting: too few; waiting: ready for a yes; approved: in the writer prompt. */
   status: LearningStatus;
 };
@@ -114,21 +130,21 @@ export function learningReport(
   for (const proposal of ruleProposals(events, 10)) {
     const rule = RULES[proposal.code];
     if (!rule) continue;
-    const exports = proposal.exports;
+    const drafts = proposal.drafts;
     items.push({
       id: rule.id,
-      learned: `${exports} ${exports === 1 ? "export" : "exports"} had ${rule.learned}.`,
+      learned: `${drafts} ${drafts === 1 ? "draft" : "drafts"} had ${rule.learned}.`,
       change: rule.change,
       why: rule.why,
-      exports,
+      drafts,
       status: approved.has(rule.id)
         ? "approved"
-        : exports >= LEARNING_MIN_EXPORTS
+        : drafts >= LEARNING_MIN_DRAFTS
           ? "waiting"
           : "collecting",
     });
   }
-  return items.sort((a, b) => b.exports - a.exports || a.id.localeCompare(b.id));
+  return items.sort((a, b) => b.drafts - a.drafts || a.id.localeCompare(b.id));
 }
 
 /** The prompt lines for the rules the owner approved, and only those. */

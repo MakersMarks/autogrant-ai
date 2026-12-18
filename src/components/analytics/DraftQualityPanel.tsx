@@ -70,13 +70,13 @@ export function DraftQualityPanel({
       {proposals.length ? (
         <div className="mt-3 border-t border-slate-200 pt-2">
           <p className="text-[10px] uppercase tracking-wide text-slate-500">
-            What these exports suggest
+            What these drafts suggest
           </p>
           <ul className="mt-1 space-y-1 text-xs text-slate-700">
             {proposals.map((proposal) => (
               <li key={proposal.code}>
-                <span className="font-semibold">{proposal.label}</span> in {proposal.exports} export
-                {proposal.exports === 1 ? "" : "s"} — {proposal.suggestion}
+                <span className="font-semibold">{proposal.label}</span> in {proposal.drafts} draft
+                {proposal.drafts === 1 ? "" : "s"} — {proposal.suggestion}
               </li>
             ))}
           </ul>

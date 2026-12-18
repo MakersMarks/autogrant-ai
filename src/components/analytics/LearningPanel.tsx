@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import type { AnalyticsEvent } from "@/lib/analytics/events";
 import { loadLearning, setLearningRule } from "@/lib/analytics/learning.functions";
-import { learningReport, LEARNING_MIN_EXPORTS, type LearningItem } from "@/lib/analytics/learning";
+import { learningReport, LEARNING_MIN_DRAFTS, type LearningItem } from "@/lib/analytics/learning";
 
 const card =
   "rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-5";
@@ -68,8 +68,8 @@ export function LearningPanel({ events }: { events: readonly AnalyticsEvent[] })
     <section className={card} aria-label="What AutoGrant learned">
       <h2 className="text-sm font-bold text-slate-900">What AutoGrant learned</h2>
       <p className="mt-0.5 text-[11px] text-slate-500">
-        Counts from your exported packages, and the one change each one suggests. Nothing changes
-        until you say yes.
+        Counts from your drafts, saved edits and regenerations, and the one change each finding
+        suggests. Nothing changes until you say yes.
       </p>
       {error ? (
         <p role="alert" className="mt-2 text-xs text-red-700">
@@ -80,7 +80,7 @@ export function LearningPanel({ events }: { events: readonly AnalyticsEvent[] })
         <p className="mt-2 text-xs text-slate-500">Reading your saved decisions…</p>
       ) : items.length === 0 ? (
         <p className="mt-2 text-xs text-slate-500">
-          Nothing to report yet. Export a few packages, and the findings will appear here.
+          Nothing to report yet. Draft or edit a package, and the findings will appear here.
         </p>
       ) : (
         <ul className="mt-3 space-y-3">
@@ -131,7 +131,7 @@ export function LearningPanel({ events }: { events: readonly AnalyticsEvent[] })
                 </div>
               ) : (
                 <p className="mt-2 text-[11px] text-slate-500">
-                  Still collecting. It needs {LEARNING_MIN_EXPORTS} exports with this finding before
+                  Still collecting. It needs {LEARNING_MIN_DRAFTS} drafts with this finding before
                   it asks you.
                 </p>
               )}

@@ -2,6 +2,7 @@ import type { GrantRequirementBOM } from "./rfp-parser";
 import { scoreAgainstFunderRubric, type FunderRubricScore } from "@/lib/drafting/rubric-score";
 import { ungroundedFigures } from "@/lib/drafting/figure-grounding";
 import { genericParagraphs, genericParagraphSummary } from "@/lib/drafting/specific-detail";
+import { longSentences, repeatedParagraphOpeners } from "@/lib/drafting/humanization";
 
 export const redTeamRubricWeights = {
   structure: 25,
@@ -523,6 +524,37 @@ function evaluateWriting(text: string) {
         },
   );
 
+  const openerRuns = repeatedParagraphOpeners(text);
+  const firstRun = openerRuns[0];
+  findings.push(
+    firstRun
+      ? {
+          code: "repeated_paragraph_openers",
+          message: `${firstRun.paragraphs} paragraphs in a row start with "${firstRun.opener}". Open each paragraph in a different way.`,
+        }
+      : {
+          code: "varied_openers",
+          message: "Consecutive paragraphs start in different ways.",
+        },
+  );
+
+  const long = longSentences(text);
+  const longestWords = long.reduce((longest, sentence) => {
+    const count = sentence.split(/\s+/u).filter((word) => /[A-Za-z0-9]/u.test(word)).length;
+    return Math.max(longest, count);
+  }, 0);
+  findings.push(
+    long.length
+      ? {
+          code: "long_sentences",
+          message: `${long.length} ${long.length === 1 ? "sentence is" : "sentences are"} longer than 35 words (longest: ${longestWords}). Split each one into shorter sentences.`,
+        }
+      : {
+          code: "sentences_readable",
+          message: "Every sentence is 35 words or shorter.",
+        },
+  );
+
   return {
     rate: (bannedRate + repetitionScore + bulletScore) / 3,
     findings,
@@ -712,6 +744,10 @@ const FIVE_C_CODE_MAP: Record<string, readonly FiveCCodeMapping[]> = {
   bullets_within_threshold: [{ c: "coherence", status: "pass" }],
   paragraphs_without_detail: [{ c: "coherence", status: "review" }],
   paragraphs_specific: [{ c: "coherence", status: "pass" }],
+  repeated_paragraph_openers: [{ c: "coherence", status: "review" }],
+  varied_openers: [{ c: "coherence", status: "pass" }],
+  long_sentences: [{ c: "coherence", status: "review" }],
+  sentences_readable: [{ c: "coherence", status: "pass" }],
   budget_total_narrative_mismatch: [{ c: "consistency", status: "fail" }],
   budget_total_narrative_aligned: [{ c: "consistency", status: "pass" }],
   budget_item_narrative_mismatch: [{ c: "consistency", status: "fail" }],
