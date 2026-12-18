@@ -90,6 +90,32 @@ describe("rule proposals", () => {
     expect(proposals[0]?.suggestion).toContain("need, the approach");
   });
 
+  it("counts one draft once across repeated actions on it", () => {
+    const events = [
+      {
+        ...exported("", "s1"),
+        eventName: "proposal_sections_saved",
+        properties: { review_codes: "long_sentences", draft_id: "app-1" },
+      },
+      {
+        ...exported("", "r1"),
+        eventName: "proposal_section_regenerated",
+        properties: { review_codes: "long_sentences", draft_id: "app-1" },
+      },
+      {
+        ...exported("", "d1"),
+        eventName: "proposal_edits_discarded",
+        properties: { review_codes: "long_sentences", draft_id: "app-1" },
+      },
+      {
+        ...exported("", "s2"),
+        eventName: "proposal_sections_saved",
+        properties: { review_codes: "long_sentences", draft_id: "app-2" },
+      },
+    ];
+    expect(ruleProposals(events)[0]?.drafts).toBe(2);
+  });
+
   it("reports nothing when no export carried a finding", () => {
     expect(ruleProposals([])).toEqual([]);
     expect(ruleProposals([exported("")])).toEqual([]);

@@ -58,6 +58,16 @@ describe("export signal", () => {
     expect(signal).toEqual({ documents: 2, edited_sections: 3, words: 5 });
   });
 
+  it("records the draft id without sending any draft text", () => {
+    const signal = draftSignal({
+      documents: 1,
+      text: "We will open 24 slots.",
+      editedSections: 1,
+      draftId: " app-1 ",
+    });
+    expect(signal["draft_id"]).toBe("app-1");
+  });
+
   it("records no audit count when nothing was audited", () => {
     const signal = draftSignal({ documents: 1, text: "", audit: null });
     expect(signal["words"]).toBe(0);

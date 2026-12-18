@@ -29,11 +29,14 @@ export function draftSignal(input: {
   text: string;
   audit?: AuditLike | null;
   editedSections?: number;
+  /** The application or local draft this event belongs to. */
+  draftId?: string | undefined;
 }): Record<string, number | string> {
   const out: Record<string, number | string> = {
     documents: Math.max(0, Math.round(input.documents)),
     words: wordCount(input.text),
   };
+  if (input.draftId?.trim()) out["draft_id"] = input.draftId.trim();
   if (input.editedSections !== undefined) {
     out["edited_sections"] = Math.max(0, Math.round(input.editedSections));
   }

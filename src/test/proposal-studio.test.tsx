@@ -419,6 +419,58 @@ describe("Proposal studio document selection", () => {
     expect(JSON.stringify(vi.mocked(trackEvent).mock.calls)).not.toContain("Cedar Rapids");
   });
 
+  it("learns from the writer's unedited draft, not the founder's own edit", async () => {
+    const { trackEvent } = await import("@/lib/analytics/tracker");
+    seedLegalFact();
+    const writerBody =
+      "We serve 96 families in Cedar Rapids, Iowa and will buy one oven for $18,400.";
+    serverFns.draftDocumentStep.mockImplementation(async () => ({
+      done: true,
+      total: 1,
+      drafted: [{ title: "Community & Market Need", body: writerBody }],
+      figureReplacements: [],
+      inflatedRemovals: [],
+      inflatedFlags: [],
+      claimChecks: [],
+      applicationId: "app-1",
+      fileName: "Statement of Need",
+    }));
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: "Open Statement of Need" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+    await screen.findAllByDisplayValue(/96 families/u);
+    const editor = screen
+      .getAllByRole("textbox")
+      .find(
+        (box) =>
+          !box.getAttribute("aria-label") &&
+          (box as HTMLTextAreaElement).value.includes("96 families"),
+      )!;
+    fireEvent.change(editor, {
+      target: {
+        value: `${writerBody} We will also coordinate with every partner and every supplier across the entire region to make sure that each step of the plan is reviewed carefully by the whole team before anyone starts any work on the project.`,
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /^Regenerate/ }));
+
+    await vi.waitFor(() => {
+      expect(vi.mocked(trackEvent)).toHaveBeenCalledWith(
+        "proposal_section_regenerated",
+        expect.anything(),
+      );
+    });
+    const call = vi
+      .mocked(trackEvent)
+      .mock.calls.find(([name]) => name === "proposal_section_regenerated");
+    const properties = (call?.[1] as { properties?: Record<string, unknown> })?.properties ?? {};
+    expect(properties["draft_id"]).toBe("app-1");
+    expect(String(properties["review_codes"] ?? "")).not.toContain("long_sentences");
+  });
+
   it("keeps the founder's own sentence as a voice sample after Save", async () => {
     seedLegalFact();
     serverFns.draftDocumentStep.mockImplementation(async () => ({

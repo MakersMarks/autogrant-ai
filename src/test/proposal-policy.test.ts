@@ -336,6 +336,18 @@ describe("Institutional synthesis rules", () => {
     expect(() => validateSummaryOutput(text)).toThrow(/headings/);
     expect(validateSummaryOutput(text, { allowHeadings: true })).toBe(text);
   });
+  it("carries the owner's approved rules into the executive summary", () => {
+    const rule = "Keep most sentences short and put one clear idea in each sentence.";
+    const withRules = buildExecutiveSummaryPrompt({}, [], {}, [rule]);
+    expect(withRules.system).toContain(rule);
+    expect(withRules.system).toContain(
+      "leave out a fact you do not have instead of writing a placeholder",
+    );
+    expect((JSON.parse(withRules.prompt) as { ownerRules?: string[] }).ownerRules).toEqual([rule]);
+    const withoutRules = buildExecutiveSummaryPrompt({}, [], {});
+    expect(JSON.parse(withoutRules.prompt)).not.toHaveProperty("ownerRules");
+  });
+
   it("uses the funder's own required headings and voice", () => {
     const nsf = buildExecutiveSummaryPrompt({}, [], {
       grantTitle: "NSF SBIR Phase I",

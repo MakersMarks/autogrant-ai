@@ -14,7 +14,7 @@ export type RuleProposal = {
   code: string;
   /** The same finding in plain words, for the owner's page. */
   label: string;
-  /** Drafts that carried the finding, counting an export or edit once. */
+  /** Drafts that carried the finding, counting each draft once. */
   drafts: number;
   /** One rule to try, or the neutral default for an unknown code. */
   suggestion: string;
@@ -102,7 +102,8 @@ const REVIEW_QUALITY_CODES = new Set([
 /**
  * Events that carry draft finding codes and counts only. Exports, saved edits,
  * regenerations and discards all show the same small problems coming back, so
- * each draft action counts once for a finding.
+ * every action on one draft counts once for a finding. Older events without a
+ * draft id fall back to their own event id.
  */
 const DRAFT_EVIDENCE_EVENTS = new Set([
   "application_package_exported",
@@ -111,9 +112,16 @@ const DRAFT_EVIDENCE_EVENTS = new Set([
   "proposal_edits_discarded",
 ]);
 
+function draftKey(event: AnalyticsEvent): string {
+  const draftId = event.properties?.["draft_id"];
+  return typeof draftId === "string" && draftId.trim()
+    ? `draft:${draftId.trim()}`
+    : `event:${event.id}`;
+}
+
 /** The most common findings across drafts, with one suggested rule each. */
 export function ruleProposals(events: readonly AnalyticsEvent[], limit = 3): RuleProposal[] {
-  const counts = new Map<string, number>();
+  const draftsByCode = new Map<string, Set<string>>();
   for (const event of events) {
     if (!DRAFT_EVIDENCE_EVENTS.has(event.eventName)) continue;
     const seen = new Set<string>();
@@ -132,12 +140,18 @@ export function ruleProposals(events: readonly AnalyticsEvent[], limit = 3): Rul
         seen.add(code);
       }
     }
-    for (const code of seen) counts.set(code, (counts.get(code) ?? 0) + 1);
+    const key = draftKey(event);
+    for (const code of seen) {
+      const drafts = draftsByCode.get(code) ?? new Set<string>();
+      drafts.add(key);
+      draftsByCode.set(code, drafts);
+    }
   }
-  return [...counts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  return [...draftsByCode.entries()]
+    .map(([code, drafts]) => ({ code, drafts: drafts.size }))
+    .sort((a, b) => b.drafts - a.drafts || a.code.localeCompare(b.code))
     .slice(0, limit)
-    .map(([code, drafts]) => ({
+    .map(({ code, drafts }) => ({
       code,
       label: CODE_INFO[code]?.label ?? code.replace(/_/gu, " "),
       drafts,

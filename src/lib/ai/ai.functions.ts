@@ -1607,7 +1607,12 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
 
     if (data.type === "draft_summary") {
       const { profile, evidence } = await loadEvidence(context.supabase, context.userId);
-      const request = buildExecutiveSummaryPrompt(profile, evidence, {});
+      const request = buildExecutiveSummaryPrompt(
+        profile,
+        evidence,
+        {},
+        await ownerApprovedRules(),
+      );
       const narrative = validateSummaryOutput(
         await generateWithGemini(request.system, request.prompt),
       );
@@ -2838,6 +2843,15 @@ export const loadGrantNoticeText = createServerFn({ method: "POST" })
     return { text: await file.text() };
   });
 
+/** Writing rules the owner approved. Read on the server only. */
+async function ownerApprovedRules(): Promise<string[]> {
+  const [{ approvedInstructions }, { ownerRuleIds }] = await Promise.all([
+    import("@/lib/analytics/learning"),
+    import("@/lib/analytics/learning.server"),
+  ]);
+  return approvedInstructions(await ownerRuleIds());
+}
+
 /** A clean summary PDF: one document title, then continuous prose. */
 function summaryPdfDocument(narrative: string): PackageDocument {
   return {
@@ -2852,7 +2866,12 @@ export const generateExecutiveSummary = createServerFn({ method: "POST" })
   .inputValidator((input) => summarySchema.parse(input))
   .handler(async ({ data, context }) => {
     const { profile, evidence } = await loadEvidence(context.supabase, context.userId);
-    const request = buildExecutiveSummaryPrompt(profile, evidence, data);
+    const request = buildExecutiveSummaryPrompt(
+      profile,
+      evidence,
+      data,
+      await ownerApprovedRules(),
+    );
     const allowHeadings =
       Boolean(data.summaryPrompt) ||
       /\bNSF\b|National Science Foundation/i.test(`${data.grantTitle ?? ""} ${data.funder ?? ""}`);
@@ -3056,9 +3075,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
   const editedToneSample = data.toneSample ? toneSampleFromFounder(data.toneSample) : "";
   // Rules the owner approved are added on the server. An approval is a decision
   // the owner saved on the owner account; a founder cannot add one from here.
-  const { approvedInstructions } = await import("@/lib/analytics/learning");
-  const { ownerRuleIds } = await import("@/lib/analytics/learning.server");
-  const ownerRules = approvedInstructions(await ownerRuleIds());
+  const ownerRules = await ownerApprovedRules();
   const request = buildDocumentPrompt(
     type,
     {

@@ -19,7 +19,7 @@ export function useFounderVoice() {
   /** The founder's current text for each edited section. */
   const edited = useRef(new Map<string, string>());
   /** The text the model or the template wrote for each section. */
-  const generated = useRef(new Map<string, string>());
+  const generated = useRef(new Map<string, { body: string; writer: boolean }>());
   /** Sections the founder changed since the last save. */
   const touched = useRef(new Set<string>());
 
@@ -39,11 +39,20 @@ export function useFounderVoice() {
      * Text this app wrote: a model draft or a template scaffold. It becomes the
      * original, and any older founder edit in these sections is replaced.
      */
-    recordGenerated(docType: string, sections: Sections) {
+    recordGenerated(docType: string, sections: Sections, source: "writer" | "template" = "writer") {
       sections.forEach((section, index) => {
-        generated.current.set(voiceKey(docType, index), section.body);
+        generated.current.set(voiceKey(docType, index), {
+          body: section.body,
+          writer: source === "writer",
+        });
         edited.current.delete(voiceKey(docType, index));
       });
+    },
+
+    /** The unedited text the writer produced for a section, if it was a model draft. */
+    writerBody(docType: string, index: number): string | undefined {
+      const original = generated.current.get(voiceKey(docType, index));
+      return original?.writer ? original.body : undefined;
     },
 
     /**
@@ -54,7 +63,7 @@ export function useFounderVoice() {
       const parts: string[] = [];
       for (const [key, body] of edited.current) {
         if (!key.startsWith(`${docType}:`)) continue;
-        const original = generated.current.get(key) ?? "";
+        const original = generated.current.get(key)?.body ?? "";
         const originalSentences = new Set(
           original
             .split(SENTENCE)

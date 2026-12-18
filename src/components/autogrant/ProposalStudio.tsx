@@ -35,6 +35,7 @@ import { einExplanation, einLabel, grantNeeds } from "@/lib/grants/grant-needs";
 import { evaluateProposalRedTeam, redTeamFindingIsProblem } from "@/lib/ai/red-team";
 import { trackEvent } from "@/lib/analytics/tracker";
 import { draftSignal } from "@/lib/analytics/export-signal";
+import { writerDraftText } from "@/lib/drafting/writer-text";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
 import { isScaffoldBody, standardTemplate } from "@/lib/ai/standard-template";
 import { useFounderVoice } from "./use-founder-voice";
@@ -226,6 +227,8 @@ function ProposalStudioForGrant({
     Partial<Record<DocumentType, { sections: Section[]; fileName: string }>>
   >({});
   const [appId, setAppId] = useState<string | undefined>();
+  const [sessionDraftId] = useState(() => `local-${Math.random().toString(36).slice(2, 12)}`);
+  const draftId = appId ?? sessionDraftId;
   const [busy, setBusy] = useState(false);
   const [budgetInput, setBudgetInput] = useState<BudgetInput | null>(null);
   // This grant keeps its own budget. A new grant starts from the last one, so
@@ -675,7 +678,7 @@ function ProposalStudioForGrant({
         });
         // A scaffold is template prose. It is the original, so an edit of it
         // cannot be mistaken for the founder's own writing.
-        founderVoice.recordGenerated(target.type, sections);
+        founderVoice.recordGenerated(target.type, sections, "template");
         next[target.type] = {
           sections,
           fileName: documentSpecs[target.type].fileLabel,
@@ -1289,7 +1292,8 @@ function ProposalStudioForGrant({
             documents: Object.keys(docs).length,
             text,
             editedSections: founderVoice.editedCount(),
-            audit,
+            audit: writerAudit,
+            draftId: r.applicationId ?? draftId,
           }),
         });
         founderVoice.clearEditedCount();
@@ -1305,11 +1309,17 @@ function ProposalStudioForGrant({
     .flatMap((doc) => doc?.sections ?? [])
     .map((section) => `## ${section.title}\n${section.body}`)
     .join("\n\n");
+  const writerProposalText = writerDraftText(docs, (docType, index) =>
+    founderVoice.writerBody(docType, index),
+  );
   const budgetJustificationForAudit =
     budgetInput && budgetCalculation?.valid
       ? buildBudgetJustification(budgetInput, budgetCalculation)
       : "";
   const auditProposalText = [proposalText, budgetJustificationForAudit]
+    .filter(Boolean)
+    .join("\n\n");
+  const writerAuditText = [writerProposalText, budgetJustificationForAudit]
     .filter(Boolean)
     .join("\n\n");
   const budgetLineItems = budgetInput
@@ -1339,44 +1349,49 @@ function ProposalStudioForGrant({
             })),
         ]
     : [];
-  const audit = auditProposalText
-    ? evaluateProposalRedTeam({
-        proposalText: auditProposalText,
-        bom,
-        availableEvidenceIds,
-        // The facts this screen can see. The copilot audit adds the full Vault
-        // text; here the notice quotes and the budget give the same check.
-        sourceFacts: [
-          ...(applicant ? [JSON.stringify(applicant)] : []),
-          ...(bom.extractedPrompts ?? []).map((item) => item.evidenceQuote),
-          ...(bom.rubricCriteria ?? []).map((item) => item.evidenceQuote),
-          ...(bom.formatting.evidenceQuote ? [bom.formatting.evidenceQuote] : []),
-          ...budgetLineItems.map((item) => `${item.label}: ${item.amount}`),
-          ...(budgetCalculation?.valid
-            ? [String(budgetCalculation.grantRequest), String(budgetCalculation.requiredMatch)]
-            : []),
-          ...(budgetInput?.awardCeiling != null ? [String(budgetInput.awardCeiling)] : []),
-        ],
-        budget: {
-          matchRequired: budgetInput?.costSharingPercentage != null,
-          ...(budgetCalculation?.valid
-            ? {
-                requestedAmount: budgetCalculation.grantRequest,
-                requiredMatchAmount: budgetCalculation.requiredMatch,
-              }
-            : {}),
-          ...(budgetInput?.awardCeiling != null ? { ceiling: budgetInput.awardCeiling } : {}),
-          ...(budgetInput?.costSharingPercentage != null
-            ? { matchRate: budgetInput.costSharingPercentage / 100 }
-            : {}),
-          ...(budgetLineItems.length ? { lineItems: budgetLineItems } : {}),
-        },
-      })
-    : null;
+  const auditFor = (proposalText: string) =>
+    proposalText
+      ? evaluateProposalRedTeam({
+          proposalText,
+          bom,
+          availableEvidenceIds,
+          // The facts this screen can see. The copilot audit adds the full Vault
+          // text; here the notice quotes and the budget give the same check.
+          sourceFacts: [
+            ...(applicant ? [JSON.stringify(applicant)] : []),
+            ...(bom.extractedPrompts ?? []).map((item) => item.evidenceQuote),
+            ...(bom.rubricCriteria ?? []).map((item) => item.evidenceQuote),
+            ...(bom.formatting.evidenceQuote ? [bom.formatting.evidenceQuote] : []),
+            ...budgetLineItems.map((item) => `${item.label}: ${item.amount}`),
+            ...(budgetCalculation?.valid
+              ? [String(budgetCalculation.grantRequest), String(budgetCalculation.requiredMatch)]
+              : []),
+            ...(budgetInput?.awardCeiling != null ? [String(budgetInput.awardCeiling)] : []),
+          ],
+          budget: {
+            matchRequired: budgetInput?.costSharingPercentage != null,
+            ...(budgetCalculation?.valid
+              ? {
+                  requestedAmount: budgetCalculation.grantRequest,
+                  requiredMatchAmount: budgetCalculation.requiredMatch,
+                }
+              : {}),
+            ...(budgetInput?.awardCeiling != null ? { ceiling: budgetInput.awardCeiling } : {}),
+            ...(budgetInput?.costSharingPercentage != null
+              ? { matchRate: budgetInput.costSharingPercentage / 100 }
+              : {}),
+            ...(budgetLineItems.length ? { lineItems: budgetLineItems } : {}),
+          },
+        })
+      : null;
+  const audit = auditFor(auditProposalText);
+  // Findings sent to the learning loop come from the writer's unedited draft.
+  const writerAudit = auditFor(writerAuditText);
   exportedSignal.current = draftSignal({
     documents: Object.keys(docs).length,
     text: auditProposalText,
-    audit,
+    audit: writerAudit,
+    draftId,
   });
   const moduleLabels: Record<string, string> = {
     structure: "Format, Prompts & Rubric",
@@ -1791,7 +1806,8 @@ function ProposalStudioForGrant({
                     documents: Object.keys(docs).length,
                     text: draftBodies(),
                     editedSections: founderVoice.editedCount(),
-                    audit,
+                    audit: writerAudit,
+                    draftId,
                   }),
                 });
               }
@@ -3002,7 +3018,8 @@ function ProposalStudioForGrant({
                     properties: draftSignal({
                       documents: Object.keys(docs).length,
                       text: draftBodies(),
-                      audit,
+                      audit: writerAudit,
+                      draftId,
                     }),
                   });
                 }

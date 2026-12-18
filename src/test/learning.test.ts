@@ -38,6 +38,17 @@ describe("what AutoGrant learned", () => {
     expect(items[0]?.status).toBe("collecting");
   });
 
+  it("does not let repeated actions on one draft reach the threshold", () => {
+    const events = ["a", "b", "c"].map((id) => ({
+      ...exported("paragraphs_without_detail", id),
+      eventName: id === "a" ? "proposal_sections_saved" : "proposal_section_regenerated",
+      properties: { review_codes: "paragraphs_without_detail", draft_id: "app-1" },
+    }));
+    const items = learningReport(events);
+    expect(items[0]?.learned).toContain("1 draft had");
+    expect(items[0]?.status).toBe("collecting");
+  });
+
   it("marks a rule approved only when the owner said yes", () => {
     const items = learningReport(three, ["paragraphs_without_detail"]);
     expect(items[0]?.status).toBe("approved");
