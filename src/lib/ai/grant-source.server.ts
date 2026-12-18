@@ -1,5 +1,11 @@
 import { extractDocumentText } from "./documents.server";
 import { htmlToText, normalizeDocumentText } from "@/lib/grants/document-text";
+import {
+  applicationFormNote,
+  applicationFormText,
+  extractApplicationForm,
+  type ApplicationFormReading,
+} from "@/lib/grants/application-form";
 
 /**
  * Full-document reader for grant notices.
@@ -107,7 +113,7 @@ export function discoverGrantDocumentLinks(
     const label = labelFromHtml(match[2] ?? "");
     const signal = `${href} ${label}`;
     if (
-      !/\.pdf(?:$|[?#])|guideline|nofo|notice|instructions|application|solicitation|rfp|funding opportunity|program guide/iu.test(
+      !/\.pdf(?:$|[?#])|guideline|nofo|notice|instructions|application|\bapply\b|solicitation|rfp|funding opportunity|program guide/iu.test(
         signal,
       )
     ) {
@@ -184,9 +190,11 @@ async function fetchWithRedirects(url: URL) {
   throw new Error("The grant page redirected too many times.");
 }
 
-async function readOneUrl(
-  value: string,
-): Promise<{ document: GrantSourceDocument; html: string | null }> {
+async function readOneUrl(value: string): Promise<{
+  document: GrantSourceDocument;
+  html: string | null;
+  form: ApplicationFormReading | null;
+}> {
   const url = assertPublicHttpsUrl(value);
   const { response, url: finalUrl } = await fetchWithRedirects(url);
   const contentType = response.headers.get("content-type") ?? "";
@@ -210,8 +218,35 @@ async function readOneUrl(
               contentType.includes("png") ? "image/png" : "image/jpeg",
             )
           : new TextDecoder().decode(bytes);
-  const text = kind === "html" ? htmlToText(raw) : normalizeDocumentText(raw);
-  if (!text) throw new Error("The grant source did not contain readable text.");
+  // A public application form carries the exact questions a founder must
+  // answer. Add them to the readable text with a clear prefix so the extractor
+  // keeps the funder's own wording. A login wall or a JavaScript-only portal is
+  // reported, never filled with guessed questions.
+  const form = kind === "html" ? extractApplicationForm(raw, finalUrl.toString()) : null;
+  const formText = form ? applicationFormText(form) : "";
+  const baseText = kind === "html" ? htmlToText(raw) : normalizeDocumentText(raw);
+  const text = formText ? `${baseText}\n\n${formText}`.trim() : baseText;
+  const wallNote = form ? applicationFormNote(form) : null;
+  if (!text) {
+    const fallback =
+      wallNote ??
+      (form?.gate === "public_form" && form.questions.length > 0
+        ? "Public application form. Only field labels were found; no written question was read."
+        : null);
+    if (!fallback) throw new Error("The grant source did not contain readable text.");
+    return {
+      document: {
+        id: finalUrl.toString(),
+        label: finalUrl.toString(),
+        url: finalUrl.toString(),
+        kind,
+        characters: fallback.length,
+        text: fallback,
+      },
+      html: kind === "html" ? raw : null,
+      form,
+    };
+  }
   return {
     document: {
       id: finalUrl.toString(),
@@ -222,6 +257,7 @@ async function readOneUrl(
       text,
     },
     html: kind === "html" ? raw : null,
+    form,
   };
 }
 
@@ -244,10 +280,11 @@ async function readLinkedDocuments(
     const settled = await Promise.all(
       group.map(async (link) => {
         try {
-          const { document } = await readOneUrl(link.url);
+          const { document, form } = await readOneUrl(link.url);
           return {
             ok: true as const,
             document: { ...document, label: link.label || document.label },
+            form,
           };
         } catch (error) {
           return {
@@ -262,6 +299,8 @@ async function readLinkedDocuments(
       if (item.ok) {
         documents.push(item.document);
         read += 1;
+        const wallNote = item.form ? applicationFormNote(item.form) : null;
+        if (wallNote) notes.push(wallNote);
       } else {
         notes.push(`Could not read ${describe(item.link)}: ${item.message}`);
       }
@@ -315,8 +354,10 @@ function assemble(
  */
 export async function readGrantDocumentFromUrl(value: string): Promise<GrantSourcePackage> {
   const notes: string[] = [];
-  const { document: primary, html } = await readOneUrl(value);
+  const { document: primary, html, form: primaryForm } = await readOneUrl(value);
   const documents: GrantSourceDocument[] = [primary];
+  const primaryNote = primaryForm ? applicationFormNote(primaryForm) : null;
+  if (primaryNote) notes.push(primaryNote);
 
   if (!html) return assemble(documents, notes);
 

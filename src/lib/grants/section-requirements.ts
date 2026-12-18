@@ -648,6 +648,16 @@ export function extractSectionRequirements(
     promptSections.push(section);
   };
 
+  // Exact written questions copied from a public application form. The form
+  // reader adds one "Form question: ..." line per question, so the wording is
+  // already the applicant's prompt and needs no prose filtering.
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.trim();
+    const match = /^(?:form question|application form question):\s*(.+)$/iu.exec(line);
+    if (!match) continue;
+    pushPrompt(match[1] ?? "", line, "", "Application form");
+  }
+
   // A numbered heading ("3. Description of your Ignite Grant project") followed
   // by its paragraph is one funder question. Keep the paragraph whole and stop
   // before the next numbered question. Narrative headings and rubric rows stay
@@ -730,6 +740,8 @@ export function extractSectionRequirements(
       rows.push(row);
       continue;
     }
+    // A "Form question:" line was already copied verbatim above.
+    if (/^(?:form question|application form question):/iu.test(span.value.trim())) continue;
     if (!looksLikePrompt(span.value)) continue;
     // The sentence right after a prompt usually holds its limit ("… (no more
     // than 500 words)"). A blank line means a new paragraph about something
