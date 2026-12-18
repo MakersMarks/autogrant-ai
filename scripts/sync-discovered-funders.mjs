@@ -52,6 +52,7 @@ import {
   discoveryRowsNotOwned,
   ownedFunderPages,
   readGrantRows,
+  removeJunkPages,
 } from "./funder-page-duplicates.mjs";
 
 const PROPUBLICA_API = "https://projects.propublica.org/nonprofits/api/v2";
@@ -512,6 +513,15 @@ try {
   console.error(`::warning::Funder-page dedupe failed: ${dedupeError.message}`);
 }
 
+// Old crawls stored privacy policies, sign-in screens, help pages and blog
+// articles as grants. Remove them from the shared table, not only from the UI.
+let junkCleanup = null;
+try {
+  junkCleanup = await removeJunkPages(supabase);
+} catch (junkError) {
+  console.error(`::warning::Junk-page cleanup failed: ${junkError.message}`);
+}
+
 recordDatabaseSyncSkipped(false);
 console.log(
   JSON.stringify({
@@ -521,6 +531,7 @@ console.log(
     removedStale,
     scopeRepair,
     dedupe,
+    junkCleanup,
     perSituation,
     rejected: failures.length,
   }),

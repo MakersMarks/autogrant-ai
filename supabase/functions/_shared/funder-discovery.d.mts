@@ -131,6 +131,7 @@ export function parseSearchLinks(
 export function webSearchUrl(situation: FunderSituation): string;
 export function isNoiseSearchHost(host: string): boolean;
 export function isArticleUrl(url: string): boolean;
+export function isJunkProgramPage(url: string | undefined, title?: string): boolean;
 export function funderNameFromPage(html: string, host: string): string;
 export function hasOwnApplicationRoute(html: string, url: string): boolean;
 export function applicationRouteSummary(

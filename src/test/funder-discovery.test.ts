@@ -17,6 +17,7 @@ import {
   deriveGeographicScope,
   eligibilityFromPage,
   funderNameFromPage,
+  isJunkProgramPage,
   parseFoundationLead,
   programTitleFromPage,
   parseSearchLinks,
@@ -381,6 +382,58 @@ describe("live program page discovery", () => {
     );
   });
 
+  it("rejects privacy, sign-in, help, certification and article pages", () => {
+    expect(
+      verifyProgramPage(
+        funderPage({ title: "Privacy Policy" }),
+        "https://artscouncil.org/privacy-policy",
+      ).ok,
+    ).toBe(false);
+    expect(
+      verifyProgramPage(
+        funderPage({ title: "HUBZone Program By SBA Sign In Privacy Policy Help" }),
+        "https://grantaura.example/sign-in",
+      ).ok,
+    ).toBe(false);
+    expect(
+      verifyProgramPage(
+        funderPage({ title: "SBA Certifications" }),
+        "https://sba.gov/certifications",
+      ).ok,
+    ).toBe(false);
+    expect(
+      verifyProgramPage(
+        funderPage({ title: "15 Federal and State Programs for Immigrant Business Owners" }),
+        "https://beyondborders.org/blog/federal-state-programs",
+      ).ok,
+    ).toBe(false);
+    expect(isJunkProgramPage("https://example.org/privacy_policy", "Real Grant")).toBe(true);
+    expect(isJunkProgramPage("https://example.org/privacy-statement", "Real Grant")).toBe(true);
+    expect(isJunkProgramPage("https://example.org/apply", "Privacy Statement")).toBe(true);
+    expect(isJunkProgramPage("https://example.org/apply", "HUBZone Program By SBA")).toBe(true);
+    expect(isJunkProgramPage("https://example.org/blog/a-post", "Real Grant")).toBe(false);
+    expect(isArticleUrl("https://example.org/blog/a-post")).toBe(true);
+    expect(isJunkProgramPage("https://example.org/apply", "Real Grant")).toBe(false);
+  });
+
+  it("does not hide a real grant with Home in the title or a news-page source", () => {
+    const homeGrant = funderPage({
+      title: "Home Repair Grant Program",
+      links: '<a href="/apply">Apply now</a>',
+    });
+    expect(verifyProgramPage(homeGrant, "https://example.org/home-repair-grant").ok).toBe(true);
+    expect(
+      verifyProgramPage(homeGrant, "https://example.org/news/important-dates-grant-cycle").ok,
+    ).toBe(false);
+
+    expect(
+      isJunkProgramPage(
+        "https://tnartscommission.org/news/important-dates-for-fy28-annual-grant-application-cycle/",
+        "Partnership Support",
+      ),
+    ).toBe(false);
+  });
+
   it("rejects a closed cycle, a loan program and a stub page", () => {
     expect(
       verifyProgramPage(
@@ -580,6 +633,15 @@ describe("admission gate", () => {
         summary_text: "The fund provides loans to small businesses.",
       }),
     ).toMatch(/repayable/);
+    expect(admissionProblem({ ...baseRow!, title: "Arts Council Privacy Policy" })).toMatch(
+      /privacy/,
+    );
+    expect(
+      admissionProblem({
+        ...baseRow!,
+        portal_url: "https://example.org/sign-in",
+      }),
+    ).toMatch(/privacy|sign-in/);
   });
 });
 

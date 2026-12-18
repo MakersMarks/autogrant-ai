@@ -8,6 +8,7 @@ import {
   funderPageKey,
   isRemovableRow,
   ownedFunderPages,
+  removeJunkPages,
 } from "./funder-page-duplicates.mjs";
 
 const row = (overrides) => ({
@@ -231,4 +232,38 @@ test("a dry run reports the duplicate and deletes nothing", async () => {
   assert.equal(result.duplicates, 1);
   assert.equal(result.removed, 0);
   assert.deepEqual(state.deletes, []);
+});
+
+test("cleanup removes junk rows and article paths only from discovery rows", async () => {
+  const rows = [
+    row({
+      id: "curated-news",
+      source_system: "local_program_crawler",
+      title: "Partnership Support",
+      portal_url: "https://tnartscommission.org/news/important-grant-dates/",
+    }),
+    row({
+      id: "discovery-news",
+      source_system: "web_discovery",
+      title: "Real Grant",
+      portal_url: "https://example.org/news/a-grant-announcement",
+    }),
+    row({
+      id: "privacy-page",
+      source_system: "local_program_crawler",
+      title: "Arts Council",
+      portal_url: "https://arts.org/privacy-policy",
+    }),
+    row({
+      id: "real-grant",
+      source_system: "web_discovery",
+      title: "Small Business Grant",
+      portal_url: "https://example.org/grant",
+    }),
+  ];
+  const { client, state } = stubClient(rows);
+  const result = await removeJunkPages(client);
+  assert.equal(result.junk, 2);
+  assert.equal(result.removed, 2);
+  assert.deepEqual(state.deletes, [{ column: "id", ids: ["discovery-news", "privacy-page"] }]);
 });

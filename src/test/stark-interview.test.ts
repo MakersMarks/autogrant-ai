@@ -126,7 +126,7 @@ describe("Stark's pre-draft interview", () => {
     ]);
   });
 
-  it("names a high-weight criterion the question bank cannot ask about", () => {
+  it("asks a direct question for a high-weight criterion the question bank cannot ask about", () => {
     const plan = starkInterviewPlan({
       track: "new",
       factsText: "",
@@ -136,8 +136,66 @@ describe("Stark's pre-draft interview", () => {
       ],
     });
 
-    expect(plan.unaskable.map((item) => item.criterion)).toEqual(["Innovation and creativity"]);
+    expect(plan.unaskable).toEqual([]);
     expect(plan.questions.map((question) => question.id)).toContain("legal-status");
+    const direct = plan.questions.find((question) =>
+      question.label.includes("Innovation and creativity"),
+    );
+    expect(direct?.question).toContain("Innovation and creativity");
+    expect(direct?.matchedCriteria.map((item) => item.criterion)).toContain(
+      "Innovation and creativity",
+    );
+  });
+
+  it("asks about every unweighted criterion and stops once its fact is saved", () => {
+    const criteria = [
+      { criterion: "Storytelling and community" },
+      { criterion: "Innovation and creativity" },
+    ];
+    const open = starkInterviewPlan({
+      track: "new",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
+      criteria,
+    });
+    const labels = open.questions.map((question) => question.label);
+    expect(labels.filter((label) => label.includes("Innovation and creativity"))).toEqual([
+      "Criterion evidence — Innovation and creativity",
+    ]);
+    expect(
+      open.questions.some((question) =>
+        question.matchedCriteria.some((item) => item.criterion === "Storytelling and community"),
+      ),
+    ).toBe(true);
+
+    const answered = starkInterviewPlan({
+      track: "new",
+      factsText: [
+        "Legal status and EIN: Iowa LLC, registered May 2026",
+        "Local need evidence: We serve 40 shops in Ames.",
+        "Criterion evidence — Innovation and creativity: We filed a new patent in May 2026.",
+      ].join("\n"),
+      criteria,
+    });
+    expect(answered.questions).toEqual([]);
+  });
+
+  it("ties each funder prompt to the criteria its words match", () => {
+    const plan = starkInterviewPlan({
+      track: "new",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
+      criteria: [
+        { criterion: "Community impact", weightPercent: 30 },
+        { criterion: "Work plan", weightPercent: 20 },
+      ],
+      prompts: [
+        { question: "Describe the community need your business addresses." },
+        { question: "What will you spend the award on?" },
+      ],
+    });
+    expect(plan.questions.map((question) => question.matchedCriteria)).toEqual([
+      [expect.objectContaining({ criterion: "Community impact" })],
+      [],
+    ]);
   });
 
   it("does not ask a question whose fact is already saved", () => {

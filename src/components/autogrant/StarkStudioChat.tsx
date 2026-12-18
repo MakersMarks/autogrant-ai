@@ -11,12 +11,13 @@ import {
   COPILOT_TIMEOUT_MS,
   friendlyClientError,
 } from "@/lib/ai/client-errors";
-import type { FunderPrompt } from "@/lib/ai/proposal-policy";
+import { criterionSectionIndex, type FunderPrompt } from "@/lib/ai/proposal-policy";
 import type { Grant } from "@/lib/grants";
 import { documentHelp } from "@/lib/grants/document-advice";
 import { einExplanation, einLabel, type EinNeed } from "@/lib/grants/grant-needs";
 import type { ReadinessQuestion, ReadinessTrack } from "@/lib/drafting/readiness-interview";
 import {
+  starkCriterionKey,
   starkEligibilityGate,
   starkInterviewPlan,
   type StarkCriterion,
@@ -46,6 +47,8 @@ type ChatTask = {
   choices?: readonly string[];
   maxWords?: number;
   maxCharacters?: number;
+  /** Published criteria this question answers, shown above the prompt. */
+  criteria?: readonly string[];
 };
 
 const CHAT_STORAGE_PREFIX = "autogrant:stark-chat:";
@@ -302,16 +305,20 @@ export function StarkStudioChat({
       question: ReadinessQuestion & {
         maxWords?: number;
         maxCharacters?: number;
+        matchedCriteria?: readonly StarkCriterion[];
       },
+      matchedCriteria?: readonly StarkCriterion[],
     ) => {
       if (seen.has(question.id)) return;
       seen.add(question.id);
+      const matched = matchedCriteria ?? question.matchedCriteria ?? [];
       factTasks.push({
         id: `fact:${question.id}`,
         kind: "fact",
         label: question.label,
         prompt: SIMPLE_QUESTION[question.id] ?? question.question,
         focus: { label: question.label, question: question.question },
+        ...(matched.length ? { criteria: matched.map((item) => item.criterion) } : {}),
         ...(question.kind === "choice" && question.choices?.length
           ? { choices: question.choices }
           : {}),
@@ -319,26 +326,56 @@ export function StarkStudioChat({
         ...(question.maxCharacters === undefined ? {} : { maxCharacters: question.maxCharacters }),
       });
     };
-    if (sourceQuestions) {
-      for (const question of sourceQuestions) {
+    const sources = sourceQuestions ?? [];
+    const coveredCriteria = new Set<string>();
+    if (sources.length > 0) {
+      const sourceTexts = sources.map((question) => question.trim());
+      const matchedBySource = new Map<number, StarkCriterion[]>();
+      for (const criterion of criteria ?? []) {
+        const owner = criterionSectionIndex(sourceTexts, criterion.criterion);
+        if (owner < 0) continue;
+        matchedBySource.set(owner, [...(matchedBySource.get(owner) ?? []), criterion]);
+        coveredCriteria.add(starkCriterionKey(criterion.criterion));
+      }
+      sources.forEach((question, index) => {
         const sourcePrompt = (prompts ?? []).find(
           (item) => item.question.trim() === question.trim(),
         );
-        addQuestion({
-          id: `notice:${question}`,
-          label: question,
-          question,
-          help: "The funder asks for this response.",
-          placeholder: "Your answer",
-          kind: "text",
-          ...(sourcePrompt?.maxWords === undefined ? {} : { maxWords: sourcePrompt.maxWords }),
-          ...(sourcePrompt?.maxCharacters === undefined
-            ? {}
-            : { maxCharacters: sourcePrompt.maxCharacters }),
-        });
+        addQuestion(
+          {
+            id: `notice:${question}`,
+            label: question,
+            question,
+            help: "The funder asks for this response.",
+            placeholder: "Your answer",
+            kind: "text",
+            ...(sourcePrompt?.maxWords === undefined ? {} : { maxWords: sourcePrompt.maxWords }),
+            ...(sourcePrompt?.maxCharacters === undefined
+              ? {}
+              : { maxCharacters: sourcePrompt.maxCharacters }),
+          },
+          matchedBySource.get(index),
+        );
+      });
+    }
+    const hasCriteria = (criteria?.length ?? 0) > 0;
+    for (const question of plan.questions) {
+      if (sources.length === 0) {
+        // Before a notice is read there are no criteria to ask about, so the
+        // chat does not start a generic legal interview on its own.
+        if (hasCriteria) addQuestion(question);
+        continue;
       }
-    } else {
-      for (const question of plan.questions) addQuestion(question);
+      // With funder questions already in the queue, add only the plan's
+      // criterion questions that no source question covers.
+      if (
+        question.matchedCriteria.length > 0 &&
+        question.matchedCriteria.some(
+          (criterion) => !coveredCriteria.has(starkCriterionKey(criterion.criterion)),
+        )
+      ) {
+        addQuestion(question);
+      }
     }
     const fileTasks: ChatTask[] = missingUploads.map((item) => ({
       id: `file:${item.name}`,
@@ -352,7 +389,7 @@ export function StarkStudioChat({
       fileKey: item.key,
     }));
     return [...fileTasks, ...factTasks];
-  }, [plan.questions, missingUploads, sourceQuestions, prompts]);
+  }, [plan.questions, missingUploads, sourceQuestions, prompts, criteria]);
 
   const pendingTasks = orderedTasks.filter(
     (task) => !handled.includes(task.id) && !parked.includes(task.id),
@@ -462,7 +499,15 @@ export function StarkStudioChat({
       inVault: item.inVault,
     })),
     ...(vaultFiles.length ? { vaultFiles: vaultFiles.slice(0, 200) } : {}),
-    ...(sourceQuestions ? { funderQuestions: sourceQuestions.slice(0, 40) } : {}),
+    ...(sourceQuestions?.length ? { funderQuestions: sourceQuestions.slice(0, 40) } : {}),
+    ...(criteria?.length
+      ? {
+          criteria: criteria.slice(0, 60).map((item) => ({
+            criterion: item.criterion,
+            ...(item.weightPercent === undefined ? {} : { weightPercent: item.weightPercent }),
+          })),
+        }
+      : {}),
     ...(focus ? { focusQuestion: focus.question.slice(0, 1000) } : {}),
   });
 
@@ -574,6 +619,7 @@ export function StarkStudioChat({
     }
     if (!asking) {
       onSaveFact(task.label, clean.slice(0, 2000));
+      setHandled((current) => (current.includes(task.id) ? current : [...current, task.id]));
       setHiddenPromptId(null);
       setMessages([...base, { role: "assistant", content: "Thanks. I saved that." }]);
       return;
@@ -695,13 +741,18 @@ export function StarkStudioChat({
             {activeTask && showTaskPrompt && (
               <div className="max-w-[92%] rounded-2xl rounded-bl-sm border border-primary/30 bg-primary/5 px-3 py-2 text-xs leading-relaxed">
                 <StarkMarkdown text={activeTask.prompt} />
+                {activeTask.criteria?.length ? (
+                  <p className="mt-1 text-[11px] font-medium text-primary">
+                    Funder criterion: {activeTask.criteria.join(" / ")}
+                  </p>
+                ) : null}
               </div>
             )}
             {!activeTask && messages.length > 0 && !busy && (
               <div className="max-w-[92%] rounded-2xl rounded-bl-sm border border-border bg-secondary/40 px-3 py-2 text-xs leading-relaxed">
                 {missingUploads.length > 0
                   ? `I still need these files in your Vault: ${missingUploads.map((item) => item.name).join(", ")}. I will not mark them done until I see them there.`
-                  : !sourceQuestions && !gate.open
+                  : !sourceQuestions?.length && !gate.open
                     ? "I still need a confirmed answer before I can help you draft. You can tell me when you know it."
                     : "That is all I need for now. Thank you. You can keep going in your studio."}
               </div>

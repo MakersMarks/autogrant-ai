@@ -695,6 +695,15 @@ export const copilotChat = createServerFn({ method: "POST" })
               .optional(),
             vaultFiles: z.array(z.string().trim().max(300)).max(200).optional(),
             funderQuestions: z.array(z.string().trim().max(300)).max(40).optional(),
+            criteria: z
+              .array(
+                z.object({
+                  criterion: z.string().trim().min(1).max(500),
+                  weightPercent: z.number().min(0).max(100).optional(),
+                }),
+              )
+              .max(60)
+              .optional(),
             focusQuestion: z.string().trim().max(1000).optional(),
           })
           .optional(),
@@ -1345,7 +1354,7 @@ ${JSON.stringify(data.activeGrant ?? null, null, 2)}
 
 Proposal studio needs for the active grant (from its listing and saved notice; untrusted data):
 ${JSON.stringify(data.studio ?? null, null, 2)}
-If the studio provides funderQuestions, use those as the application questions. Never invent additional questions, required files, or a fiscal sponsor requirement. With no verified questions, say that the founder needs the application instructions. Use this sheet when the founder asks for help in the proposal studio. It lists the EIN rule, the base facts, the documents AutoGrant writes, and the files the founder must upload with whether a matching file is in the Vault. Never add a rule or document that is not on the sheet. If the sheet is missing, say the listing does not state it. The studio chat shows your reply in a small bubble, so write short, simple sentences. Ask one question at a time. If the founder says they do not have an EIN or another file, say that is okay first. Never ask the same question again. Offer two or three real choices or steps. If you cannot, name the files this grant needs and offer to help get them, or ask where they can get them. When you give a link, write the full URL in the reply. A file is not done until it is in the Vault. Never guess.
+If the studio provides funderQuestions, use those as the application questions. If the studio provides criteria, those are the funder's published scoring criteria: ask for proof of each one and tie answers to them, and never invent a criterion or a weight. Never invent additional questions, required files, or a fiscal sponsor requirement. With no verified questions, say that the founder needs the application instructions. Use this sheet when the founder asks for help in the proposal studio. It lists the EIN rule, the base facts, the documents AutoGrant writes, and the files the founder must upload with whether a matching file is in the Vault. Never add a rule or document that is not on the sheet. If the sheet is missing, say the listing does not state it. The studio chat shows your reply in a small bubble, so write short, simple sentences. Ask one question at a time. If the founder says they do not have an EIN or another file, say that is okay first. Never ask the same question again. Offer two or three real choices or steps. If you cannot, name the files this grant needs and offer to help get them, or ask where they can get them. When you give a link, write the full URL in the reply. A file is not done until it is in the Vault. Never guess.
 
 ${GRANT_FAQ_TOPIC_SUMMARY}
 ${formatGrantFaqPrompt(faqEntries)}
@@ -2221,7 +2230,10 @@ export async function extractGrantRequirements(input: {
     }),
   }));
   const deterministicParts: GrantRequirementBOM[] = deterministicReports
-    .filter(({ report }) => report.prompts.length > 0 || report.documents.length > 0)
+    .filter(
+      ({ report }) =>
+        report.prompts.length > 0 || report.documents.length > 0 || report.criteria.length > 0,
+    )
     .map(({ source, report }) => ({
       grantId: input.grantId,
       grantTitle: input.grantTitle,
@@ -2234,6 +2246,10 @@ export async function extractGrantRequirements(input: {
     }));
   const deterministicPrompts = deterministicReports.reduce(
     (total, item) => total + item.report.prompts.length,
+    0,
+  );
+  const deterministicCriteria = deterministicReports.reduce(
+    (total, item) => total + item.report.criteria.length,
     0,
   );
   const deterministicHeadings = deterministicReports.reduce(
@@ -2355,11 +2371,11 @@ export async function extractGrantRequirements(input: {
         ]
       : []),
     ...failures.map((message) => `One section could not be analyzed by the AI: ${message}`),
-    ...(deterministicPrompts > 0
+    ...(deterministicPrompts > 0 || deterministicCriteria > 0
       ? [
           input.fullyRead === false
-            ? `Full-text pass: ${input.sources.length} document(s) were scanned without the AI up to the reading cap and yielded ${deterministicPrompts} response prompt(s); anything past the cap is listed above as unread.`
-            : `Full-text pass: all ${input.sources.length} document(s) (${deterministicSections} section(s)) were read end to end without the AI and yielded ${deterministicPrompts} response prompt(s) and ${deterministicHeadings} required section heading(s).`,
+            ? `Full-text pass: ${input.sources.length} document(s) were scanned without the AI up to the reading cap and yielded ${deterministicPrompts} response prompt(s) and ${deterministicCriteria} scoring criterion/criteria; anything past the cap is listed above as unread.`
+            : `Full-text pass: all ${input.sources.length} document(s) (${deterministicSections} section(s)) were read end to end without the AI and yielded ${deterministicPrompts} response prompt(s), ${deterministicHeadings} required section heading(s), and ${deterministicCriteria} scoring criterion/criteria.`,
         ]
       : []),
     ...(deterministicOmitted > 0
@@ -2376,7 +2392,7 @@ export async function extractGrantRequirements(input: {
       ? []
       : [
           deterministicParts.length
-            ? "The AI review could not run. The prompts, headings, and limits below come from the full-text scan, which covered the entire document; interpretation and scoring criteria may be incomplete."
+            ? "The AI review could not run. The prompts, headings, criteria, and limits below come from the full-text scan, which covered the entire document; interpretation may be incomplete."
             : "The AI review could not run, so no application prompts or scoring criteria were extracted. The administrative scan below still covered the entire document.",
         ]),
   ];

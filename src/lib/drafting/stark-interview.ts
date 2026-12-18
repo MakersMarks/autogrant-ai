@@ -9,7 +9,11 @@
  * when the interview can stop.
  */
 
-import { narrativeFunderPrompts, type FunderPrompt } from "@/lib/ai/proposal-policy";
+import {
+  criterionSectionIndex,
+  narrativeFunderPrompts,
+  type FunderPrompt,
+} from "@/lib/ai/proposal-policy";
 import {
   readinessQuestionsFor,
   type ReadinessQuestion,
@@ -195,14 +199,55 @@ function publicQuestion(item: ScoredQuestion): StarkQuestion {
 }
 
 /**
+ * A direct question for a published criterion the readiness bank cannot ask
+ * about. Its saved fact label starts with "Criterion evidence —" so the writer
+ * knows which scored subject the answer proves. The label has no colon because
+ * a saved fact splits at its first colon.
+ */
+function directCriterionQuestion(
+  criterion: StarkCriterion,
+  index: number,
+  usedLabels: Set<string>,
+): StarkQuestion {
+  const clean = criterion.criterion.replace(/\s+/gu, " ").trim();
+  const safe = clean.replace(/:/gu, " —");
+  const base = `Criterion evidence — ${safe}`;
+  let label = base.slice(0, 78).trim();
+  let suffix = 2;
+  while (usedLabels.has(label.toLowerCase())) {
+    const tag = ` (${suffix})`;
+    label = `${base.slice(0, 78 - tag.length).trim()}${tag}`;
+    suffix += 1;
+  }
+  usedLabels.add(label.toLowerCase());
+  const weight = criterion.weightPercent;
+  return {
+    id: `criterion-${index + 1}`,
+    label,
+    question: `The funder scores “${clean}”. What real facts or proof from your business answer it?`,
+    help: "Use only facts you can prove. A named example or a real number is stronger than a promise.",
+    placeholder: "Your proof",
+    kind: "text",
+    why:
+      weight === undefined
+        ? "This is one of the funder's own published criteria. A reviewer must see proof for it."
+        : `This is the funder's own criterion and ${weight}% of its score. A reviewer must see proof for it.`,
+    proof: "detail",
+    matchedCriteria: [criterion],
+  };
+}
+
+/**
  * The interview plan. When the notice extracted written-response prompts,
  * those exact funder questions replace the generic bank and stay in the
- * funder's order. Otherwise, without a weighted rubric it keeps the old
- * behaviour: the three highest-value unanswered questions. With a weighted
- * rubric it returns every unanswered question needed to cover each criterion
- * at or above 20%, strongest criterion first. A question leaves the queue when
- * its fact is saved; the component tracks Not sure. Ties keep the bank's own
- * order, so a person sees a stable list each time they open the studio.
+ * funder's order. Otherwise, without a rubric it keeps the old behaviour: the
+ * three highest-value unanswered questions. With a rubric it returns every
+ * unanswered question needed to cover each criterion at or above 20%, and when
+ * no criterion reaches 20% it covers every published criterion. A criterion
+ * the bank cannot ask about gets a direct question that names it. A question
+ * leaves the queue when its fact is saved; the component tracks Not sure. Ties
+ * keep the bank's own order, so a person sees a stable list each time they
+ * open the studio.
  */
 export function starkInterviewPlan(input: {
   track: ReadinessTrack;
@@ -223,6 +268,13 @@ export function starkInterviewPlan(input: {
   };
   const funderPrompts = narrativeFunderPrompts(input.prompts);
   if (funderPrompts.length > 0) {
+    const promptTexts = funderPrompts.map((prompt) => prompt.question.trim());
+    const matchesByPrompt = new Map<number, StarkCriterion[]>();
+    for (const criterion of criteria) {
+      const owner = criterionSectionIndex(promptTexts, criterion.criterion);
+      if (owner < 0) continue;
+      matchesByPrompt.set(owner, [...(matchesByPrompt.get(owner) ?? []), criterion]);
+    }
     const questions: StarkQuestion[] = funderPrompts
       .map((prompt) => ({
         id: `funder-prompt-${prompt.index + 1}`,
@@ -233,7 +285,9 @@ export function starkInterviewPlan(input: {
         kind: "text" as const,
         why: "The funder asks this exact question. A clear answer helps your score.",
         proof: "detail" as const,
-        matchedCriteria: [],
+        matchedCriteria: [...(matchesByPrompt.get(prompt.index) ?? [])].sort(
+          (left, right) => (right.weightPercent ?? 0) - (left.weightPercent ?? 0),
+        ),
         ...(prompt.maxWords === undefined ? {} : { maxWords: prompt.maxWords }),
         ...(prompt.maxCharacters === undefined ? {} : { maxCharacters: prompt.maxCharacters }),
       }))
@@ -243,18 +297,15 @@ export function starkInterviewPlan(input: {
   const scored = scoreQuestions(input.track, criteria);
   const unanswered = scored.filter((item) => !answered.has(item.question.label.toLowerCase()));
 
-  const seen = new Set<string>();
-  const highWeight = criteria
+  const uniqueCriteria = criteria.filter((criterion, index, all) => {
+    const key = starkCriterionKey(criterion.criterion);
+    return all.findIndex((item) => starkCriterionKey(item.criterion) === key) === index;
+  });
+  const highWeight = uniqueCriteria
     .filter((item) => (item.weightPercent ?? 0) >= HIGH_WEIGHT_PERCENT)
-    .sort((left, right) => (right.weightPercent ?? 0) - (left.weightPercent ?? 0))
-    .filter((item) => {
-      const key = starkCriterionKey(item.criterion);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+    .sort((left, right) => (right.weightPercent ?? 0) - (left.weightPercent ?? 0));
 
-  if (!highWeight.length) {
+  if (!uniqueCriteria.length) {
     return withGate({
       questions: [...unanswered]
         .sort((left, right) => right.score - left.score || left.index - right.index)
@@ -265,13 +316,20 @@ export function starkInterviewPlan(input: {
     });
   }
 
+  // Weighted rubrics focus on criteria at or above the high-weight line. When
+  // no criterion reaches that line, every published criterion is in focus.
+  const focus = highWeight.length
+    ? highWeight
+    : [...uniqueCriteria].sort(
+        (left, right) => (right.weightPercent ?? 0) - (left.weightPercent ?? 0),
+      );
   const covered = new Set(
     scored
       .filter((item) => answered.has(item.question.label.toLowerCase()))
       .flatMap((item) => item.matched.map((match) => starkCriterionKey(match.criterion))),
   );
   const askableKeys = new Set(
-    highWeight
+    focus
       .filter((criterion) =>
         scored.some((item) =>
           item.matched.some(
@@ -282,18 +340,35 @@ export function starkInterviewPlan(input: {
       )
       .map((criterion) => starkCriterionKey(criterion.criterion)),
   );
-  const unaskable = highWeight.filter(
-    (criterion) => !askableKeys.has(starkCriterionKey(criterion.criterion)),
+  const usedLabels = new Set<string>();
+  const directByKey = new Map<string, StarkQuestion>();
+  for (const criterion of focus) {
+    const index = uniqueCriteria.findIndex(
+      (item) => starkCriterionKey(item.criterion) === starkCriterionKey(criterion.criterion),
+    );
+    directByKey.set(
+      starkCriterionKey(criterion.criterion),
+      directCriterionQuestion(criterion, Math.max(0, index), usedLabels),
+    );
+  }
+  const directAnswered = new Set(
+    focus
+      .map((criterion) => directByKey.get(starkCriterionKey(criterion.criterion)))
+      .filter((question): question is StarkQuestion => Boolean(question))
+      .filter((question) => answered.has(question.label.toLowerCase()))
+      .flatMap((question) =>
+        question.matchedCriteria.map((item) => starkCriterionKey(item.criterion)),
+      ),
   );
   const open = new Set(
-    highWeight
-      .filter(
-        (criterion) =>
-          askableKeys.has(starkCriterionKey(criterion.criterion)) &&
-          !covered.has(starkCriterionKey(criterion.criterion)),
-      )
+    focus
+      .filter((criterion) => {
+        const key = starkCriterionKey(criterion.criterion);
+        return !covered.has(key) && !directAnswered.has(key);
+      })
       .map((criterion) => starkCriterionKey(criterion.criterion)),
   );
+  const unaskable: StarkCriterion[] = [];
 
   const weightFor = (item: ScoredQuestion) =>
     Math.max(
@@ -302,15 +377,22 @@ export function starkInterviewPlan(input: {
         .filter((match) => open.has(starkCriterionKey(match.criterion)))
         .map((match) => match.weightPercent ?? 0),
     );
-  const questions = unanswered
+  const bankQuestions = unanswered
     .filter((item) => item.matched.some((match) => open.has(starkCriterionKey(match.criterion))))
     .sort(
       (left, right) =>
         weightFor(right) - weightFor(left) || right.score - left.score || left.index - right.index,
     )
     .map(publicQuestion);
+  const directQuestions = focus
+    .filter((criterion) => {
+      const key = starkCriterionKey(criterion.criterion);
+      return open.has(key) && !askableKeys.has(key);
+    })
+    .map((criterion) => directByKey.get(starkCriterionKey(criterion.criterion)))
+    .filter((question): question is StarkQuestion => Boolean(question));
 
-  return withGate({ questions, highWeight, unaskable });
+  return withGate({ questions: [...bankQuestions, ...directQuestions], highWeight, unaskable });
 }
 
 /** Questions that decide whether the applicant can receive the money at all. */

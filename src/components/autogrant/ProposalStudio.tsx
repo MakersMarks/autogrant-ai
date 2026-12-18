@@ -1857,7 +1857,12 @@ function ProposalStudioForGrant({
         {/* min-h-0 lets this pane shrink inside the max-height modal, so the
             Generate / Continue footer below it stays on screen and clickable. */}
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
-          {view === "overview" && <GrantSummaryPanel grant={grant} />}
+          {view === "overview" && (
+            <>
+              <GrantSummaryPanel grant={grant} />
+              {rubricPanel}
+            </>
+          )}
           {view === "documents" && nextStepPanel}
           {view === "documents" && !openDoc && parsedBOM && (
             <>

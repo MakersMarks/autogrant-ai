@@ -1237,14 +1237,14 @@ export function evaluateHonestEligibility(
   const countyOk = grantCounties.length ? placeNameMatches(grantCounties, profile.county) : null;
 
   if (grantCities.length && grantCounties.length) {
-    // City and county are alternative service areas, not cumulative gates.
+    // City and county are alternative service areas. A matching city or county
+    // qualifies. A known city outside the list does not confirm the county, so
+    // an unknown county cannot keep an outside city eligible.
     if (!profileCity && !profileCounty) {
       reasons.push(
         `Add your city or county to your profile to confirm eligibility for programs limited to ${[...grantCities, ...grantCounties].join(" or ")}.`,
       );
-    } else if (profileCity && profileCounty && cityOk === false && countyOk === false) {
-      // Only reject when both parts are known to be outside the service area;
-      // an unknown county could still qualify the applicant.
+    } else if (cityOk !== true && countyOk !== true) {
       reasons.push(
         `Restricted to businesses in: ${[...grantCities, ...grantCounties].join(" or ")}. Your profile is set to ${[profile.city, profile.county].filter(Boolean).join(", ") || "unspecified"}.`,
       );
@@ -1259,10 +1259,16 @@ export function evaluateHonestEligibility(
         `Restricted to businesses in: ${grantCities.join(", ")}. Your profile city is ${profile.city ?? "unspecified"}.`,
       );
     }
-  } else if (grantCounties.length && profileCounty && !countyOk) {
-    reasons.push(
-      `Restricted to businesses in: ${grantCounties.join(", ")}. Your profile county is ${profile.county ?? "unspecified"}.`,
-    );
+  } else if (grantCounties.length) {
+    if (!profileCounty) {
+      reasons.push(
+        `Add your county to your profile to confirm eligibility for programs limited to ${grantCounties.join(", ")}.`,
+      );
+    } else if (!countyOk) {
+      reasons.push(
+        `Restricted to businesses in: ${grantCounties.join(", ")}. Your profile county is ${profile.county ?? "unspecified"}.`,
+      );
+    }
   }
 
   const entityTypes = grant.eligible_entity_types ?? [];

@@ -1,6 +1,7 @@
 import type { UnifiedGrant } from "@/lib/grants";
 import { isNonDilutiveGrant } from "@/lib/grants/feed-policy";
 import { isDraftableGrant } from "@/lib/grants/draftable";
+import { listingRequiresPriorFederalAward } from "@/lib/grants/prior-award";
 
 export interface SiteGrantRow {
   id: string;
@@ -72,11 +73,13 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
         ? "unknown"
         : statusValue || (row.is_rolling ? "open" : "unknown");
 
-  // A state SBIR/STTR matching grant pays only after a federal award, so it can
-  // never fit a business that has not won one. The table has no column for that
-  // fact, and the program name states it unambiguously.
-  const requiresPriorFederalAward =
-    /SBIR\s*\/?\s*STTR/iu.test(row.title) && /match/iu.test(row.title);
+  // A state SBIR/STTR matching grant pays only after a federal award, and a
+  // Direct to Phase II topic requires a completed Phase I. The table has no
+  // column for that fact, so read it from the title and summary.
+  const requiresPriorFederalAward = listingRequiresPriorFederalAward({
+    title: row.title,
+    summaryText: row.summary_text,
+  });
 
   const setAsides = row.demographic_set_asides ?? [];
   // The shared table has no all-tags column, so the one checked Black women's

@@ -500,6 +500,329 @@ describe("grant eligibility and competition scoring", () => {
   });
 });
 
+describe("hard program-domain, phase and county gates", () => {
+  const softwareProfile: GrantScoringProfile = {
+    projectName: "AutoGrant.ai",
+    entityType: "Sole Proprietor / Creator",
+    sectorCode: "BC",
+    industry: "Software / SaaS",
+    lifecycleStage: "Idea / Pre-Launch",
+    fundingPurpose: "R&D / Prototype",
+    fundingGoal: "25000",
+    location: "Cedar Rapids, IA",
+    demographics: [],
+  };
+  const openFederal = {
+    id: "dod-topic",
+    title: "Anti-Submarine Warfare Collapsible Drones",
+    agency: "Department of Defense",
+    summaryText: "Open SBIR topic for small businesses.",
+    categories: ["Science and Technology"],
+    eligibleEntityTypes: ["for_profit"] as const,
+    geographicScope: { level: "national" as const },
+  };
+
+  it("blocks DoD and NIH work for a general software profile with no industry tag", () => {
+    const defense = scoreGrantOpportunity({
+      opportunity: openFederal,
+      profile: softwareProfile,
+      evidence: [],
+    });
+    expect(defense.eligible).toBe(false);
+    expect(defense.hardDisqualifiers.join(" ")).toMatch(/defense, aerospace or national-security/i);
+
+    const health = scoreGrantOpportunity({
+      opportunity: {
+        ...openFederal,
+        id: "nih-trial",
+        title: "NIH BRAIN Initiative Clinical Trials",
+        agency: "National Institutes of Health",
+        summaryText: "Clinical research for medical centers.",
+      },
+      profile: softwareProfile,
+      evidence: [],
+    });
+    expect(health.eligible).toBe(false);
+    expect(health.hardDisqualifiers.join(" ")).toMatch(/health, medical or biomedical/i);
+  });
+
+  it("unlocks the domain when the founder's own sector or industry names it", () => {
+    const defense = scoreGrantOpportunity({
+      opportunity: openFederal,
+      profile: {
+        ...softwareProfile,
+        sectorCode: "ST",
+        industry: "Defense and aerospace software",
+      },
+      evidence: [],
+    });
+    expect(defense.eligible).toBe(true);
+
+    const health = scoreGrantOpportunity({
+      opportunity: {
+        ...openFederal,
+        id: "nih-trial",
+        title: "NIH BRAIN Initiative Clinical Trials",
+        agency: "National Institutes of Health",
+        summaryText: "Clinical research for medical centers.",
+      },
+      profile: {
+        ...softwareProfile,
+        sectorCode: "HL",
+        industry: "Medical software",
+      },
+      evidence: [],
+    });
+    expect(health.eligible).toBe(true);
+  });
+
+  it("blocks farm, teacher and non-U.S. programs for a general software profile", () => {
+    for (const [id, title, reason] of [
+      ["ag", "Choose Iowa Value-Added Agricultural Grant", /farming, agriculture/i],
+      ["teacher", "STEM Teacher Externships", /schools, teachers or education/i],
+      ["widu", "WIDU Grants", /outside the United States/i],
+    ] as const) {
+      const score = scoreGrantOpportunity({
+        opportunity: { ...openFederal, id, title, agency: "Iowa agency", summaryText: title },
+        profile: softwareProfile,
+        evidence: [],
+      });
+      expect(score.eligible, id).toBe(false);
+      expect(score.hardDisqualifiers.join(" "), id).toMatch(reason);
+    }
+  });
+
+  it("gates Direct to Phase II behind a completed Phase I award", () => {
+    const direct = {
+      ...openFederal,
+      id: "direct-phase-two",
+      title: "DoD Direct to Phase II Open Topic",
+      agency: "Department of Defense",
+      summaryText: "Direct to Phase II topic for small businesses.",
+    };
+    const defenseProfile = {
+      ...softwareProfile,
+      sectorCode: "ST",
+      industry: "Defense software",
+    };
+    const withoutAward = scoreGrantOpportunity({
+      opportunity: direct,
+      profile: defenseProfile,
+      evidence: [],
+    });
+    expect(withoutAward.eligible).toBe(false);
+    expect(withoutAward.hardDisqualifiers.join(" ")).toMatch(/Direct to Phase II.*Phase I/i);
+
+    const withAward = scoreGrantOpportunity({
+      opportunity: direct,
+      profile: defenseProfile,
+      evidence: [{ slotKey: "federal_award_letter" }],
+    });
+    expect(withAward.eligible).toBe(true);
+  });
+
+  it("blocks the real Choose Iowa and Grown & Certified farm grants for software", () => {
+    for (const [title, funderName] of [
+      ["Choose Iowa Value-Added Grant", "Iowa Department of Agriculture and Land Stewardship"],
+      [
+        "NYS Grown & Certified Research and Development Grant",
+        "New York State Department of Agriculture and Markets",
+      ],
+    ] as const) {
+      const score = scoreGrantOpportunity({
+        opportunity: {
+          ...openFederal,
+          id: title,
+          title,
+          funderName,
+          agency: "",
+          summaryText: title,
+        },
+        profile: softwareProfile,
+        evidence: [],
+      });
+      expect(score.eligible, title).toBe(false);
+      expect(score.hardDisqualifiers.join(" "), title).toMatch(/farming, agriculture/i);
+    }
+  });
+
+  it("does not blanket-gate USDA rural business grants or non-health CDC names", () => {
+    for (const [id, title, funderName] of [
+      ["usda-rural", "USDA Rural Business Development Grant", "USDA"],
+      ["kitty-fund", "Kitty Fund Mompreneur Business Grant", "Founders First CDC"],
+      [
+        "green-business",
+        "Green Business Network Equipment Grant",
+        "Colorado Department of Public Health and Environment",
+      ],
+    ] as const) {
+      const score = scoreGrantOpportunity({
+        opportunity: { ...openFederal, id, title, funderName, agency: "", summaryText: title },
+        profile: softwareProfile,
+        evidence: [],
+      });
+      expect(score.eligible, title).toBe(true);
+    }
+  });
+
+  it("does not treat military spouse, veteran or greenhouse-gas grants as defense or farm work", () => {
+    for (const [id, title, agency] of [
+      ["military-spouse", "Military Spouse Business Grant", "Bob Woodruff Foundation"],
+      ["combat-veteran", "Combat Veterans Small Business Grant", "Private Foundation"],
+      ["greenhouse-gas", "Greenhouse Gas Reduction Grant", "State Energy Office"],
+    ] as const) {
+      const score = scoreGrantOpportunity({
+        opportunity: { ...openFederal, id, title, agency, summaryText: title },
+        profile: softwareProfile,
+        evidence: [],
+      });
+      expect(score.eligible, title).toBe(true);
+    }
+  });
+
+  it("unlocks each domain from full industry words and keeps unrelated security words out", () => {
+    const nih = {
+      ...openFederal,
+      id: "nih",
+      title: "NIH BRAIN Initiative Clinical Trials",
+      agency: "National Institutes of Health",
+    };
+    const health = scoreGrantOpportunity({
+      opportunity: nih,
+      profile: { ...softwareProfile, industry: "Biomedical engineering" },
+      evidence: [],
+    });
+    expect(health.eligible).toBe(true);
+
+    const chooseIowa = {
+      ...openFederal,
+      id: "choose-iowa",
+      title: "Choose Iowa Value-Added Grant",
+      funderName: "Iowa Department of Agriculture and Land Stewardship",
+      agency: "",
+    };
+    const agriculture = scoreGrantOpportunity({
+      opportunity: chooseIowa,
+      profile: { ...softwareProfile, industry: "Farms" },
+      evidence: [],
+    });
+    expect(agriculture.eligible).toBe(true);
+
+    const teacher = {
+      ...openFederal,
+      id: "teacher",
+      title: "STEM Teacher Externships",
+      agency: "Education",
+    };
+    const education = scoreGrantOpportunity({
+      opportunity: teacher,
+      profile: { ...softwareProfile, industry: "Teachers" },
+      evidence: [],
+    });
+    expect(education.eligible).toBe(true);
+
+    const defense = scoreGrantOpportunity({
+      opportunity: openFederal,
+      profile: { ...softwareProfile, industry: "Cybersecurity" },
+      evidence: [],
+    });
+    expect(defense.eligible).toBe(true);
+    const housingSecurity = scoreGrantOpportunity({
+      opportunity: openFederal,
+      profile: { ...softwareProfile, industry: "Housing security" },
+      evidence: [],
+    });
+    expect(housingSecurity.eligible).toBe(false);
+  });
+
+  it("lets a health founder see a DoD medical topic while a software founder cannot", () => {
+    const dodMedical = {
+      ...openFederal,
+      id: "dod-medical",
+      title: "DoD Peer Reviewed Medical Research Program",
+      agency: "Department of Defense",
+      summaryText: "Medical research funding.",
+    };
+    expect(
+      scoreGrantOpportunity({ opportunity: dodMedical, profile: softwareProfile, evidence: [] })
+        .eligible,
+    ).toBe(false);
+    expect(
+      scoreGrantOpportunity({
+        opportunity: dodMedical,
+        profile: { ...softwareProfile, industry: "Biomedical engineering" },
+        evidence: [],
+      }).eligible,
+    ).toBe(true);
+  });
+
+  it("keeps plain Phase II non-SBIR grants and catches Phase II with a Phase I requirement", () => {
+    const restaurant = scoreGrantOpportunity({
+      opportunity: {
+        ...openFederal,
+        id: "phase-two-restaurant",
+        title: "Phase II Restaurant Expansion Grant",
+        agency: "Local foundation",
+        summaryText: "Expansion support for restaurants.",
+      },
+      profile: softwareProfile,
+      evidence: [],
+    });
+    expect(restaurant.eligible).toBe(true);
+
+    const defenseProfile = { ...softwareProfile, industry: "Defense software" };
+    const phaseTwo = {
+      ...openFederal,
+      id: "sbir-phase-two",
+      title: "SBIR Phase II Open Topic",
+      summaryText: "Applicants must have completed Phase I research.",
+    };
+    expect(
+      scoreGrantOpportunity({ opportunity: phaseTwo, profile: defenseProfile, evidence: [] })
+        .eligible,
+    ).toBe(false);
+    for (const slotKey of ["phase_i_award", "sbir_phase_i"]) {
+      expect(
+        scoreGrantOpportunity({
+          opportunity: phaseTwo,
+          profile: defenseProfile,
+          evidence: [{ slotKey }],
+        }).eligible,
+        slotKey,
+      ).toBe(true);
+    }
+    expect(
+      scoreGrantOpportunity({
+        opportunity: phaseTwo,
+        profile: defenseProfile,
+        evidence: [{ slotKey: "phase_ii_award" }],
+      }).eligible,
+    ).toBe(false);
+  });
+
+  it("keeps a county program away from a known outside city", () => {
+    const greene = scoreGrantOpportunity({
+      opportunity: {
+        ...opportunity,
+        id: "ia-greene-county-small-business-grant",
+        title: "Greene County Small Business Community Grant Program",
+        summaryText: "Local small-business grant support for businesses in Greene County, Iowa.",
+        categories: [],
+        geographicScope: {
+          level: "local_county",
+          allowedStates: ["IA"],
+          allowedCities: ["Jefferson"],
+          allowedCounties: ["Greene County"],
+        },
+      },
+      profile: softwareProfile,
+      evidence: [],
+    });
+    expect(greene.eligible).toBe(false);
+    expect(greene.hardDisqualifiers.join(" ")).toMatch(/Greene County/);
+  });
+});
+
 describe("Autopilot three-item gate", () => {
   it("requires project name, photo ID, and at least one Vault document", () => {
     expect(evaluateAutopilotGate({ projectName: "", evidence: [] })).toEqual({

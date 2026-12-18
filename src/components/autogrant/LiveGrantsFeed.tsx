@@ -525,7 +525,16 @@ export function LiveGrantsFeed({
 
   const scoreById = useMemo(() => {
     if (!profile) return new Map<string, GrantScore>();
-    const scoringProfile = { ...profile, sectorCode: profile.sector };
+    const scoringProfile = {
+      ...profile,
+      sectorCode: profile.sector,
+      ...(profile.problemStatement === undefined
+        ? {}
+        : { problemStatement: profile.problemStatement }),
+      ...(profile.solutionArchitecture === undefined
+        ? {}
+        : { solutionArchitecture: profile.solutionArchitecture }),
+    };
     return new Map(
       [...grants, ...matchingPoolGrants].map((grant) => {
         const opportunity =
@@ -676,8 +685,13 @@ export function LiveGrantsFeed({
         !suppressedIds.has(grant.id) &&
         !("directoryOnly" in grant && grant.directoryOnly) &&
         !score?.eligible &&
-        !score?.hardDisqualifiers.some((reason) =>
-          reason.startsWith("Restricted to founders matching:"),
+        !score?.hardDisqualifiers.some(
+          (reason) =>
+            reason.startsWith("Restricted to founders matching:") ||
+            reason.startsWith("This program is for ") ||
+            reason.startsWith("This program serves founders") ||
+            reason.startsWith("This Direct to Phase II") ||
+            reason.startsWith("This program pays only after a federal SBIR/STTR Phase I"),
         )
       );
     })

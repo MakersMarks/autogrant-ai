@@ -199,10 +199,25 @@ describe("city and county grant matching", () => {
       (grant) => grant.id === "ia-greene-county-small-business-grant",
     )!;
     expect(grantMatchesLocation(greene, "Jefferson, IA")).toBe(true);
-    // Without a county, a city-level location cannot rule out the county area.
-    expect(grantMatchesLocation(greene, "Davenport, IA")).toBe(true);
+    // A known outside city does not prove the applicant is in Greene County.
+    expect(grantMatchesLocation(greene, "Davenport, IA")).toBe(false);
+    expect(grantMatchesLocation(greene, "Cedar Rapids, IA")).toBe(false);
+    expect(grantMatchesLocation(greene, "Iowa")).toBe(false);
     expect(grantMatchesLocation(greene, "Davenport, Scott County, IA")).toBe(false);
     expect(grantMatchesLocation(greene, "Jefferson, Greene County, IA")).toBe(true);
+  });
+
+  it("fails closed for a county-only program until the county is known", () => {
+    const countyOnly = {
+      geographicScope: {
+        level: "local_county" as const,
+        allowedStates: ["IA"],
+        allowedCounties: ["Greene County"],
+      },
+    };
+    expect(grantMatchesLocation(countyOnly, "Iowa")).toBe(false);
+    expect(grantMatchesLocation(countyOnly, "Jefferson, IA")).toBe(false);
+    expect(grantMatchesLocation(countyOnly, "Jefferson, Greene County, IA")).toBe(true);
   });
 
   it("does not hide a grant when the applicant has not entered a city yet", () => {
@@ -220,7 +235,7 @@ describe("city and county grant matching", () => {
     expect(isOtherCityOnly("City of New York Small Business Grant", "York, PA")).toBe(true);
   });
 
-  it("does not reject a county-possible program when only the city is known", () => {
+  it("rejects a known outside city when the county is unknown", () => {
     const result = evaluateHonestEligibility(
       {
         status: "open",
@@ -228,9 +243,10 @@ describe("city and county grant matching", () => {
         counties: ["Greene County"],
         states: ["IA"],
       },
-      { state: "Iowa", city: "Davenport" },
+      { state: "Iowa", city: "Cedar Rapids" },
     );
-    expect(result.eligible).toBe(true);
+    expect(result.eligible).toBe(false);
+    expect(result.disqualifierReasons.join(" ")).toContain("Restricted to businesses in");
   });
 
   it("lets a matching county satisfy a city-or-county program", () => {

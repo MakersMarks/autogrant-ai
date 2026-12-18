@@ -21,6 +21,11 @@
  *    rows from source on the next run. A curated row is never dropped here;
  *  - a homepage is not a program page, so it is never used as a key.
  */
+import {
+  isArticlePath,
+  isJunkProgramPage,
+} from "../supabase/functions/_shared/listing-quality.mjs";
+
 export const KEEPER_PRIORITY = Object.freeze({
   // First-party crawls with a hand-verified source list: newest, most specific.
   local_program_crawler: 0,
@@ -184,6 +189,46 @@ export async function readGrantRows(supabase) {
     if (page.length < PAGE_SIZE) break;
   }
   return rows;
+}
+
+/**
+ * Remove stored privacy, sign-in, help and article pages that old crawls saved
+ * as grant rows. Only non-bulk rows are read, so the federal extract is never
+ * touched. Runs nightly after the crawlers write.
+ */
+export async function removeJunkPages(supabase, { dryRun = false, sampleSize = 10 } = {}) {
+  const rows = await readGrantRows(supabase);
+  // Definite junk pages are removed from every crawler. Article paths are
+  // removed only for discovery rows that are rebuilt from source: a curated
+  // grant can legitimately live under a funder's /news/ or /articles/ section.
+  const junk = rows.filter(
+    (row) =>
+      isJunkProgramPage(row.portal_url, row.title) ||
+      (REMOVABLE_SYSTEMS.has(row.source_system) && isArticlePath(row.portal_url)),
+  );
+  const junkIds = junk.map((row) => row.id);
+
+  let removed = 0;
+  if (!dryRun) {
+    for (let index = 0; index < junkIds.length; index += 100) {
+      const chunk = junkIds.slice(index, index + 100);
+      const { error } = await supabase.from("site_grants").delete().in("id", chunk);
+      if (error) throw new Error(`Could not remove junk rows: ${error.message}`);
+      removed += chunk.length;
+    }
+  }
+
+  return {
+    scanned: rows.length,
+    junk: junkIds.length,
+    removed,
+    dryRun,
+    sample: junk.slice(0, sampleSize).map((row) => ({
+      id: row.id,
+      title: row.title,
+      url: row.portal_url,
+    })),
+  };
 }
 
 /**

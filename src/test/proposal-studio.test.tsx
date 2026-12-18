@@ -541,6 +541,85 @@ describe("Proposal studio document selection", () => {
     expect(screen.getByText(/Draft all required \(2 left\)/)).toBeInTheDocument();
   });
 
+  it("shows the funder's criteria, asks for proof, and drafts from those criteria when the notice lists no prompts", async () => {
+    seedLegalFact();
+    serverFns.analyzeGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      extractionStatus: "full",
+      formatting: { submissionMedium: "portal_text_fields" },
+      aiDraftableDocuments: [],
+      extractedPrompts: [],
+      rubricCriteria: [
+        {
+          criterion: "Innovation and creativity",
+          weightPercent: 25,
+          evidenceQuote: "Innovation and creativity (25 points)",
+        },
+      ],
+    });
+    serverFns.draftDocumentStep.mockImplementation(
+      async ({ data }: { data: { requiredSections?: { title: string }[] } }) => {
+        const sections = (data.requiredSections ?? []).map((section) => ({
+          title: section.title,
+          body: body(section.title),
+        }));
+        return {
+          done: true,
+          total: sections.length,
+          drafted: sections,
+          applicationId: "app-1",
+          fileName: "Portal Responses",
+        };
+      },
+    );
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Read the notice and show the rubric" }));
+    await screen.findByText("Required documents");
+    expect(screen.getAllByText("Innovation and creativity").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/25%/).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant summary" }));
+    expect(screen.getByText("What you're judged on")).toBeInTheDocument();
+    expect(screen.getByText("Innovation and creativity")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
+    const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
+    expect(
+      await within(dialog).findByText(/The funder scores “Innovation and creativity”/),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("Funder criterion: Innovation and creativity"),
+    ).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Message Stark"), {
+      target: { value: "What does this funder score?" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(serverFns.copilotChat).toHaveBeenCalled());
+    const chat = serverFns.copilotChat.mock.calls.at(-1)?.[0] as {
+      data: { studio: { criteria?: { criterion: string; weightPercent?: number }[] } };
+    };
+    expect(chat.data.studio.criteria).toEqual([
+      { criterion: "Innovation and creativity", weightPercent: 25 },
+    ]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close Stark" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Proposal documents" }));
+    fireEvent.click(screen.getByRole("button", { name: /Draft all required \(1 left\)/ }));
+    await waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalled());
+    const draft = serverFns.draftDocumentStep.mock.calls.at(-1)?.[0] as {
+      data: {
+        requiredSections?: { title: string }[];
+        requirements?: { rubricCriteria?: { criterion: string }[] };
+      };
+    };
+    expect(draft.data.requiredSections).toEqual([{ title: "Innovation and creativity" }]);
+    expect(draft.data.requirements?.rubricCriteria?.map((item) => item.criterion)).toEqual([
+      "Innovation and creativity",
+    ]);
+  });
+
   it("uses the notice's exact questions as editor boxes, limits and Stark questions", async () => {
     seedLegalFact();
     const questionOne = "Describe your target market and how this $10,000 will increase capacity.";

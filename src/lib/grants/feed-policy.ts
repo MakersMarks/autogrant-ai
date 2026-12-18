@@ -1,4 +1,5 @@
 import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
+import { isJunkGrantListing, isJunkListingTitle } from "@/lib/grants/listing-quality";
 import {
   isNonDilutiveProgramId,
   isNonDilutiveText,
@@ -25,7 +26,11 @@ export function isNonDilutiveListing(
   title: string,
   ...text: Array<string | null | undefined>
 ): boolean {
-  return isNonDilutiveTitle(title) && isNonDilutiveText(text.filter(Boolean).join(" "));
+  return (
+    !isJunkListingTitle(title) &&
+    isNonDilutiveTitle(title) &&
+    isNonDilutiveText(text.filter(Boolean).join(" "))
+  );
 }
 
 /**
@@ -39,13 +44,22 @@ export function isNonDilutiveGrant(grant: {
   requiresRepayment?: boolean | undefined;
   isDilutive?: boolean | undefined;
   summaryText?: string | undefined;
+  summary_text?: string | null | undefined;
+  sourceUrl?: string | undefined;
+  portalUrl?: string | undefined;
+  portal_url?: string | null | undefined;
+  directApplyUrl?: string | undefined;
+  direct_apply_url?: string | null | undefined;
+  officialApplicationUrl?: string | undefined;
+  official_application_url?: string | null | undefined;
 }): boolean {
   return (
     isNonDilutiveProgramId(grant.id) &&
+    !isJunkGrantListing(grant) &&
     grant.requiresRepayment !== true &&
     grant.isDilutive !== true &&
     isNonDilutiveTitle(grant.title) &&
-    isNonDilutiveText(grant.summaryText)
+    isNonDilutiveText(grant.summaryText ?? grant.summary_text ?? "")
   );
 }
 

@@ -3,18 +3,50 @@ import { describe, expect, it } from "vitest";
 import { mapSiteGrantsForFeed, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 
 describe("site grant mapping", () => {
-  it("marks a state SBIR/STTR matching grant as needing a prior federal award", () => {
+  it("marks a state SBIR/STTR matching grant and Direct to Phase II as needing a prior federal award", () => {
     const mapped = mapSiteGrantsForFeed([
       row({ id: "sbir-match", title: "Iowa SBIR / STTR State Matching Grant" }),
       row({ id: "plain", title: "Iowa Business Grant" }),
+      row({ id: "direct-phase-two", title: "DoD Direct to Phase II Open Topic" }),
       row({ id: "sbir-solicitation", title: "SBIR Phase I Solicitation" }),
     ]);
 
     expect(mapped.find((grant) => grant.id === "sbir-match")?.requiresPriorFederalAward).toBe(true);
     expect(mapped.find((grant) => grant.id === "plain")?.requiresPriorFederalAward).toBeUndefined();
+    expect(mapped.find((grant) => grant.id === "direct-phase-two")?.requiresPriorFederalAward).toBe(
+      true,
+    );
     expect(
       mapped.find((grant) => grant.id === "sbir-solicitation")?.requiresPriorFederalAward,
     ).toBeUndefined();
+  });
+
+  it("drops privacy, sign-in, help and article pages before they can reach the feed", () => {
+    const mapped = mapSiteGrantsForFeed([
+      row({
+        id: "privacy-page",
+        title: "Arts Council Santa Cruz County Privacy Policy",
+        portal_url: "https://arts.org/privacy-policy",
+      }),
+      row({
+        id: "sign-in-page",
+        title: "HUBZone Program By SBA (Grantaura LLC v3.5 Sign In Privacy Policy Help)",
+      }),
+      row({
+        id: "listicle",
+        title: "15 Federal and State Programs for Immigrant Business Owners",
+      }),
+      row({
+        id: "privacy-clean-title",
+        title: "Arts Council Santa Cruz County",
+        portal_url: "https://arts.org/privacy-policy",
+      }),
+      row({ id: "hubzone", title: "HUBZone Program By SBA" }),
+      row({ id: "home-repair", title: "Home Repair Grant Program" }),
+      row({ id: "real-grant", title: "Small Business Equipment Grant" }),
+    ]);
+
+    expect(mapped.map((grant) => grant.id)).toEqual(["home-repair", "real-grant"]);
   });
 
   it("keeps an all-tags rule on a Black women's program in the database copy", () => {

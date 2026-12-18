@@ -21,6 +21,9 @@
 // them is an open application by itself, so discovered rows stay directory-only.
 
 import { isNonDilutiveText, isNonDilutiveTitle } from "./repayable-policy.mjs";
+import { isArticlePath, isJunkProgramPage } from "./listing-quality.mjs";
+
+export { isJunkProgramPage };
 
 export const SOURCE_SYSTEMS = Object.freeze({
   awards: "usaspending_discovery",
@@ -811,10 +814,6 @@ export function foundationLeadToSiteGrant(lead, situation, nowIso) {
 // 3. Live program pages (keyless web search, fetched and checked)
 // ---------------------------------------------------------------------------
 
-/** Titles that describe an article about grants rather than a program. */
-const LISTICLE_TITLE =
-  /\b\d+\s+(?:options|grants|programs|ways|places|funders|resources)\b|\btop\s+\d+\b|\bthe\s+best\s+grants\b|\bgrants?\s+for\b[^.]{0,60}\b(?:options|programs|guide)\b|what'?s still running|\bguide to\b|\bhow to find\b|\bfunding guide\b|\b20\d\d\b[^.]{0,20}\bguide\b|\bhow to get\b|\bhow do i get\b|\bfree money\b|\bfree grant tips\b|\ball grants\b|^\s*home\b|\bgrants?\s+(?:in|for)\b[^.]{0,30}\b(?:state|city|county|programs?|new york|ohio|texas|florida|california)\b/iu;
-
 /**
  * Application platforms a funder links to instead of hosting its own form. One of
  * these is an application route; a page full of other people's programs is not.
@@ -836,9 +835,6 @@ const SUBMISSION_PORTALS = [
 function isSubmissionPortal(domain) {
   return SUBMISSION_PORTALS.some((portal) => domain === portal || domain.endsWith(`.${portal}`));
 }
-
-/** Path segments that host articles, not program pages. */
-const ARTICLE_PATH = /\/(?:blog|news|articles?|stories|insights)\//iu;
 
 /** Result domains that are never a funder's own program page. */
 const NOISE_DOMAINS = [
@@ -995,7 +991,7 @@ export function isNoiseSearchHost(host) {
 
 /** True for a URL that lives under an article path rather than a program page. */
 export function isArticleUrl(url) {
-  return ARTICLE_PATH.test(String(url ?? ""));
+  return isArticlePath(url);
 }
 
 export function parseSearchLinks(html, limit = 10) {
@@ -1019,6 +1015,7 @@ export function parseSearchLinks(html, limit = 10) {
     }
     if (isNoiseSearchHost(host)) continue;
     if (isArticleUrl(href)) continue;
+    if (isJunkProgramPage(href)) continue;
     const key = href.replace(/[?#].*$/u, "").replace(/\/+$/u, "");
     if (seen.has(key)) continue;
     seen.add(key);
@@ -1099,6 +1096,13 @@ function bestQuoteSnippet(text) {
 
 export function verifyProgramPage(html, url = "", nowIso = new Date().toISOString()) {
   const raw = String(html ?? "");
+  const title = programTitleFromPage(raw);
+  if (isJunkProgramPage(url, title)) {
+    return { ok: false, reason: "privacy policy, sign-in, help, certification or article page, not a program" };
+  }
+  if (isArticleUrl(url)) {
+    return { ok: false, reason: "article path, not a program page" };
+  }
   const text = decodeEntities(raw);
   if (text.length < MIN_PAGE_TEXT) return { ok: false, reason: "page too small to judge" };
   if (!GRANT_SIGNALS.test(text)) return { ok: false, reason: "no funding language" };
@@ -1118,10 +1122,7 @@ export function verifyProgramPage(html, url = "", nowIso = new Date().toISOStrin
   ) {
     return { ok: false, reason: "program hub, not one program" };
   }
-  const title = programTitleFromPage(raw);
   if (title.length < 4) return { ok: false, reason: "no usable title" };
-  if (LISTICLE_TITLE.test(title))
-    return { ok: false, reason: "article about grants, not a program" };
   const routes = applicationRouteSummary(raw, url);
   if (!routes.own && !routes.portal) {
     return { ok: false, reason: "no application route on the funder's own domain" };
@@ -1749,6 +1750,9 @@ export function admissionProblem(row) {
   if (row.title.length > 160) return "title too long";
   if (!cleanText(row.funder_name, 160)) return "no named funder";
   if (!/^https:\/\//u.test(String(row.portal_url ?? ""))) return "source must be https";
+  if (isJunkProgramPage(row.portal_url, row.title)) {
+    return "privacy, sign-in, help, certification or article page, not a grant program";
+  }
   if (row.is_free_to_apply !== true) return "page charges an application fee";
   // A stated deadline or amount is published only when the row records that it
   // was read off the funder's page on a date, so nothing is ever inferred.

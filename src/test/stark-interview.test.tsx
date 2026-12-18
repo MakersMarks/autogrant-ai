@@ -125,17 +125,19 @@ describe("StarkInterview", () => {
     );
 
     let clicks = 0;
-    while (clicks < 12) {
+    let sawInnovation = false;
+    while (clicks < 15) {
       const button = screen.queryByRole("button", { name: "Not sure" });
       if (!button) break;
+      if (screen.queryAllByText(/Innovation and creativity/).length > 0) sawInnovation = true;
       fireEvent.click(button);
       clicks += 1;
     }
 
     expect(clicks).toBeGreaterThan(3);
+    expect(sawInnovation).toBe(true);
     expect(screen.queryByRole("button", { name: "Not sure" })).toBeNull();
     expect(screen.getByText(/now has a saved answer or a Not sure/)).toBeInTheDocument();
-    expect(screen.getByText(/Innovation and creativity/)).toBeInTheDocument();
   });
 
   it("keeps Draft locked until the legal status fact is saved", () => {
@@ -157,7 +159,11 @@ describe("StarkInterview", () => {
     expect(screen.getByText(/What is your legal status/)).toBeInTheDocument();
     expect(onDraft).not.toHaveBeenCalled();
 
-    viewport.rerender(view("Legal status and EIN: Iowa LLC, registered May 2026"));
+    viewport.rerender(
+      view(
+        "Legal status and EIN: Iowa LLC, registered May 2026\nCriterion evidence — Innovation and creativity: We won a local award in 2026.",
+      ),
+    );
     const open = screen.getByRole("button", { name: "Draft with these answers" });
     expect(open).toBeEnabled();
     fireEvent.click(open);

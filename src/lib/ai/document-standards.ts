@@ -1,4 +1,5 @@
 import {
+  cleanCriterionText,
   documentSpecs,
   isNarrativeFunderPrompt,
   narrativePromptSections,
@@ -371,6 +372,38 @@ export function requiredDocumentsFromNotice(
         ? [...byType.values()].filter((item) => item.type !== promptDocument.type)
         : []),
       promptDocument,
+    ];
+  }
+  // Some notices publish only the funder's scoring criteria. Those criteria
+  // still define what the reviewer scores, so draft one document with a
+  // section for each scored subject instead of returning an empty packet.
+  const criteriaHeadings = [
+    ...new Set(
+      (bom?.rubricCriteria ?? [])
+        .map((criterion) =>
+          typeof criterion?.criterion === "string" ? cleanCriterionText(criterion.criterion) : "",
+        )
+        .filter(Boolean),
+    ),
+  ].slice(0, 10);
+  if (byType.size === 0 && criteriaHeadings.length > 0) {
+    const type: DocumentType =
+      bom?.formatting.submissionMedium === "portal_text_fields"
+        ? "portal_answers"
+        : "funder_requested";
+    return [
+      {
+        type,
+        label: documentSpecs[type].label,
+        noticeTitle: "Application scored on the funder's criteria",
+        headings: criteriaHeadings,
+        wordLimits: {},
+        characterLimits: {},
+        prompts: {},
+        pageLimits: {},
+        fileFormats: [],
+        assumed: false,
+      },
     ];
   }
   if (options.verifiedOnly) return [...byType.values()];

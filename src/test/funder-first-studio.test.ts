@@ -1,4 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/ai/ai.server", () => ({
+  generateWithGemini: vi.fn(async () => {
+    throw new Error("AI offline");
+  }),
+  generateCopilotWithTools: vi.fn(),
+}));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+
+import { extractGrantRequirements } from "@/lib/ai/ai.functions";
 import { requiredDocumentsFromNotice } from "@/lib/ai/document-standards";
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
@@ -17,6 +27,59 @@ describe("funder-sourced Studio", () => {
     expect(requiredDocumentsFromNotice(notice, "institutional", { verifiedOnly: true })).toEqual(
       [],
     );
+  });
+
+  it("keeps published criteria from the full-text pass when the AI review fails", async () => {
+    const criteriaOnly = [
+      "REVIEW CRITERIA",
+      "Nature of the venture (30 points).",
+      "Key personnel and qualifications (20 points).",
+      "Work plan and budget (20 points).",
+      "Priority (10 points).",
+      "This program supports new businesses in Iowa.",
+      "Applications are reviewed by a panel of local reviewers.",
+    ].join("\n");
+    const bom = await extractGrantRequirements({
+      grantId: "criteria-only",
+      grantTitle: "Criteria Only Grant",
+      sources: [{ url: "https://example.org/grant", text: criteriaOnly }],
+    });
+    expect(bom.rubricCriteria?.map((item) => item.criterion)).toEqual([
+      "Nature of the venture",
+      "Key personnel and qualifications",
+      "Work plan and budget",
+      "Priority",
+    ]);
+  });
+
+  it("uses published criteria as the document outline when no document is named", () => {
+    expect(
+      requiredDocumentsFromNotice(
+        {
+          ...notice,
+          rubricCriteria: [
+            {
+              criterion: "Community impact (30 points)",
+              weightPercent: 30,
+              evidenceQuote: "Community impact (30 points)",
+            },
+            {
+              criterion: "Team experience",
+              weightPercent: 20,
+              evidenceQuote: "Team experience (20 points)",
+            },
+          ],
+        },
+        "institutional",
+        { verifiedOnly: true },
+      ),
+    ).toMatchObject([
+      {
+        type: "portal_answers",
+        headings: ["Community impact", "Team experience"],
+        assumed: false,
+      },
+    ]);
   });
 
   it("uses even one source question and its published limits", () => {

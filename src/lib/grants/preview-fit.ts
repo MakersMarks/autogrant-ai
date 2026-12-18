@@ -745,8 +745,8 @@ export type PreviewFilters = {
 /**
  * A town or county restriction, checked against the place the visitor gave.
  *
- * The same rule as the grant feed: a known mismatch hides the programme, and an
- * unknown place keeps it, because the visitor may still qualify.
+ * The same rule as the grant feed: a local program stays out unless the visitor
+ * names a matching town or county.
  */
 function placeFits(row: PreviewProgram, location: string | undefined): boolean {
   const cities = (row.cities ?? []).filter(Boolean);
@@ -762,10 +762,9 @@ function placeFits(row: PreviewProgram, location: string | undefined): boolean {
   // match list instead of being offered to the whole country.
   if (!cityKnown && !countyKnown) return false;
   if (cities.length && counties.length) {
-    // A town or county match is enough. Hide only when both are known and both
-    // rule the applicant out.
-    if (cityKnown && countyKnown && !cityOk && !countyOk) return false;
-    return true;
+    // A town or county match is enough. A known town outside the list does not
+    // prove the county is inside, so it does not qualify without the county.
+    return cityOk || countyOk;
   }
   if (cities.length) return cityKnown && cityOk;
   return countyKnown && countyOk;

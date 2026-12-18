@@ -1,6 +1,15 @@
 import { coreDocSlots, sectorName, vaultSlotLabel, type UnifiedGrant } from "@/lib/grants";
 import { AUTOPILOT_REQUIREMENTS } from "@/lib/autopilot-readiness";
 import {
+  listingRequiresPriorFederalAward,
+  mentionsDirectToPhaseTwo,
+} from "@/lib/grants/prior-award";
+import {
+  detectProgramDomains,
+  domainMismatchReason,
+  profileMatchesProgramDomain,
+} from "@/lib/grants/program-domain";
+import {
   evaluateHonestEligibility,
   demographicRequirementMatches,
   entityMode,
@@ -27,6 +36,8 @@ export type GrantScoringProfile = {
   fundingPurpose: string;
   fundingGoal: string;
   location: string;
+  problemStatement?: string | undefined;
+  solutionArchitecture?: string | undefined;
   demographics: readonly string[];
   monthsInBusiness?: number | null;
   demographicTags?: readonly string[] | null;
@@ -66,6 +77,8 @@ export type ScoringOpportunity = {
   id: string;
   title: string;
   grantTier?: "Federal" | "State" | "Local" | "Foundation";
+  agency?: string | undefined;
+  funderName?: string | undefined;
   eligibility?: string[];
   categories?: string[];
   numberOfAwards?: number | null;
@@ -90,7 +103,7 @@ export type ScoringOpportunity = {
   requiredDocuments?: readonly string[];
   geographicScope?: UnifiedGrant["geographicScope"];
   geographicRestriction?: LiveGrant["geographicRestriction"];
-  summaryText?: string;
+  summaryText?: string | undefined;
   requiredEvidence?: Requirement[];
   competitionMetrics?: CompetitionMetrics;
   status?: "open" | "closed" | "unknown" | string;
@@ -464,9 +477,17 @@ export function industryTagsMatchProfile(
 }
 
 function hasFederalAwardEvidence(evidence: readonly GrantScoringEvidence[]): boolean {
-  return evidence.some((document) =>
-    /sbir|sttr|phase.?i|federal.award/i.test(`${document.slotKey} ${document.categoryTag ?? ""}`),
-  );
+  return evidence.some((document) => {
+    // Normalise underscores and hyphens so `phase_i_award` and `sbir_phase_i`
+    // read as words. A Phase II record alone is not proof of Phase I work.
+    const text = `${document.slotKey} ${document.categoryTag ?? ""}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+    if (/\bphase\s*(?:i|1)\b|\bfederal award\b/.test(text)) return true;
+    if (/\bphase\s*(?:ii|2)\b/.test(text)) return false;
+    return /\b(?:sbir|sttr)\b/.test(text);
+  });
 }
 
 function tenureRange(profile: GrantScoringProfile) {
@@ -833,9 +854,47 @@ export function scoreGrantOpportunity(input: {
     );
   }
 
-  if (opportunity.requiresPriorFederalAward && !hasFederalAwardEvidence(evidence)) {
+  // Hard domain gate: a missing industry tag must never let a DoD topic, an NIH
+  // clinical trial, a farm grant or a teacher program match a general business
+  // profile. The founder's existing sector and industry unlock the domain.
+  const domains = detectProgramDomains({
+    title: opportunity.title,
+    funderName: opportunity.funderName,
+    agency: opportunity.agency,
+    categories: opportunity.categories,
+  });
+  const countryCode = parseLocation(profile.location).countryCode;
+  const subjectDomains = domains.filter((domain) => domain !== "international");
+  let blockedDomain: (typeof domains)[number] | null = null;
+  if (
+    domains.includes("international") &&
+    !profileMatchesProgramDomain("international", profile, countryCode)
+  ) {
+    blockedDomain = "international";
+  } else if (
+    subjectDomains.length > 0 &&
+    !subjectDomains.some((domain) => profileMatchesProgramDomain(domain, profile, countryCode))
+  ) {
+    blockedDomain = subjectDomains[0] ?? null;
+  }
+  if (blockedDomain) {
+    hardDisqualifiers.push(domainMismatchReason(blockedDomain));
+  } else if (domains.length) {
+    eligibilityReasons.push(
+      `The profile's sector or industry matches this ${domains.join(" and ")} program.`,
+    );
+  }
+
+  const requiresPriorFederalAward = listingRequiresPriorFederalAward({
+    title: opportunity.title,
+    summaryText: opportunity.summaryText,
+    requiresPriorFederalAward: opportunity.requiresPriorFederalAward,
+  });
+  if (requiresPriorFederalAward && !hasFederalAwardEvidence(evidence)) {
     hardDisqualifiers.push(
-      "This program pays only after a federal SBIR/STTR Phase I award; add the federal award letter to the Vault to confirm eligibility.",
+      mentionsDirectToPhaseTwo(`${opportunity.title} ${opportunity.summaryText ?? ""}`)
+        ? "This Direct to Phase II program requires a completed Phase I SBIR/STTR award; add the federal award letter to the Vault to confirm eligibility."
+        : "This program pays only after a federal SBIR/STTR Phase I award; add the federal award letter to the Vault to confirm eligibility.",
     );
   }
   if (opportunity.requiresPrototype) {
@@ -1173,6 +1232,8 @@ export function scoringInputFromLiveGrant(grant: LiveGrant): ScoringOpportunity 
   return {
     id: grant.id,
     title: grant.title,
+    agency: grant.agency,
+    summaryText: grant.description,
     grantTier: grant.grantTier ?? "Federal",
     eligibility: grant.eligibility,
     categories: grant.categories,
@@ -1206,6 +1267,7 @@ export function scoringInputFromUnifiedGrant(grant: UnifiedGrant): ScoringOpport
   return {
     id: grant.id,
     title: grant.title,
+    funderName: grant.funderName,
     grantTier:
       grant.grantTier ??
       (grant.poolTier === "state_territory"

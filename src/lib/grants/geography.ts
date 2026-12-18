@@ -72,12 +72,11 @@ export function grantMatchesLocation(
     !allowedCounties.length || (countyKnown && placeNameMatches(allowedCounties, parsed.county));
 
   if (allowedCities.length && allowedCounties.length) {
-    // A city or county match is enough. Only hide when both parts are known and
-    // both rule the applicant out; an unknown part could still qualify.
-    if (cityKnown && countyKnown && !cityOk && !countyOk) return false;
-    return true;
+    // A city or county match is enough. If neither matches, a known outside
+    // city or an unknown place does not confirm the applicant is in the area.
+    return cityOk || countyOk;
   }
   if (allowedCities.length) return !cityKnown || cityOk;
-  if (allowedCounties.length) return !countyKnown || countyOk;
+  if (allowedCounties.length) return countyKnown && countyOk;
   return true;
 }
