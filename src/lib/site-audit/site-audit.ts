@@ -177,7 +177,7 @@ export const SITE_AUDIT_DEFAULT_MAX_PAGES = 80;
 export const SITE_AUDIT_DEFAULT_CHUNK_SIZE = 1;
 export const SITE_AUDIT_CONCURRENCY = 6;
 export const SITE_AUDIT_TIMEOUT_MS = 8000;
-const SITE_AUDIT_MAX_HTML_CHARS = 1_200_000;
+export const SITE_AUDIT_MAX_HTML_CHARS = 1_200_000;
 
 export function issueTypeInfo(
   type: string,
@@ -288,43 +288,211 @@ function isCrawlablePage(url: URL): boolean {
   return !NON_HTML_FILE.test(url.pathname);
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  mdash: "—",
+  ndash: "–",
+};
+const HEX_ENTITY_RE = /&#x([0-9a-f]+);/giu;
+const DEC_ENTITY_RE = /&#(\d+);/gu;
+const NAMED_ENTITY_RE = /&([a-z]+);/giu;
+const WHITESPACE_RE = /\s+/gu;
+const SPECIAL_BLOCK_CLOSE: Record<string, RegExp> = {
+  script: /<\/script\s*>/giu,
+  style: /<\/style\s*>/giu,
+  noscript: /<\/noscript\s*>/giu,
+  template: /<\/template\s*>/giu,
+  svg: /<\/svg\s*>/giu,
+  title: /<\/title\s*>/giu,
+};
+
+function decodeCodePoint(raw: number): string {
+  try {
+    return Number.isFinite(raw) && raw > 0 ? String.fromCodePoint(raw) : " ";
+  } catch {
+    return " ";
+  }
+}
+
 function decodeEntities(value: string): string {
-  const named: Record<string, string> = {
-    amp: "&",
-    lt: "<",
-    gt: ">",
-    quot: '"',
-    apos: "'",
-    nbsp: " ",
-    mdash: "—",
-    ndash: "–",
-  };
-  const codePoint = (raw: number) => {
-    try {
-      return Number.isFinite(raw) && raw > 0 ? String.fromCodePoint(raw) : " ";
-    } catch {
-      return " ";
-    }
-  };
+  if (value.indexOf("&") < 0) return value;
   return value
-    .replace(/&#x([0-9a-f]+);/giu, (_, hex: string) => codePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/gu, (_, dec: string) => codePoint(Number.parseInt(dec, 10)))
-    .replace(/&([a-z]+);/giu, (match, name: string) => named[name.toLowerCase()] ?? match);
+    .replace(HEX_ENTITY_RE, (_, hex: string) => decodeCodePoint(Number.parseInt(hex, 16)))
+    .replace(DEC_ENTITY_RE, (_, dec: string) => decodeCodePoint(Number.parseInt(dec, 10)))
+    .replace(NAMED_ENTITY_RE, (match, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? match);
 }
 
 function cleanText(value: string): string {
-  return decodeEntities(value).replace(/\s+/gu, " ").trim();
+  return decodeEntities(value).replace(WHITESPACE_RE, " ").trim();
 }
 
-function parseAttributes(raw: string): Record<string, string> {
+// JavaScript whitespace, used for both HTML attributes and visible-text words.
+function isSpaceCode(code: number): boolean {
+  if (code === 32 || (code >= 9 && code <= 13)) return true;
+  if (code < 127) return false;
+  return (
+    code === 160 ||
+    code === 5760 ||
+    (code >= 8192 && code <= 8202) ||
+    code === 8232 ||
+    code === 8233 ||
+    code === 8239 ||
+    code === 8287 ||
+    code === 12288 ||
+    code === 65279
+  );
+}
+
+function isAsciiAlnum(code: number): boolean {
+  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function countWordsInString(text: string): number {
+  let count = 0;
+  let inWord = false;
+  let hasAlnum = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (isSpaceCode(code)) {
+      if (inWord && hasAlnum) count += 1;
+      inWord = false;
+      hasAlnum = false;
+    } else {
+      inWord = true;
+      if (isAsciiAlnum(code)) hasAlnum = true;
+    }
+  }
+  return count + (inWord && hasAlnum ? 1 : 0);
+}
+
+function countWordsInHtml(html: string, start: number, end: number): number {
+  let count = 0;
+  let inWord = false;
+  let hasAlnum = false;
+  for (let index = start; index < end; index += 1) {
+    const code = html.charCodeAt(index);
+    if (isSpaceCode(code)) {
+      if (inWord && hasAlnum) count += 1;
+      inWord = false;
+      hasAlnum = false;
+    } else {
+      inWord = true;
+      if (isAsciiAlnum(code)) hasAlnum = true;
+    }
+  }
+  return count + (inWord && hasAlnum ? 1 : 0);
+}
+
+function findTagEnd(html: string, from: number): number {
+  let index = from;
+  while (index < html.length) {
+    const code = html.charCodeAt(index);
+    if (code === 62) return index;
+    if (code === 34 || code === 39) {
+      const quoteEnd = html.indexOf(code === 34 ? '"' : "'", index + 1);
+      if (quoteEnd < 0) return -1;
+      index = quoteEnd + 1;
+      continue;
+    }
+    index += 1;
+  }
+  return -1;
+}
+
+function findTagClose(
+  html: string,
+  from: number,
+  name: string,
+): { start: number; end: number } | null {
+  const pattern = SPECIAL_BLOCK_CLOSE[name];
+  if (!pattern) return null;
+  pattern.lastIndex = from;
+  const match = pattern.exec(html);
+  if (!match) return null;
+  return { start: match.index, end: match.index + match[0].length };
+}
+
+const WANTED_META_ATTRS: Record<string, true> = { name: true, content: true };
+const WANTED_LINK_ATTRS: Record<string, true> = { rel: true, href: true };
+const WANTED_HREF_ATTR: Record<string, true> = { href: true };
+const WANTED_ALT_ATTR: Record<string, true> = { alt: true };
+const MAX_WANTED_ATTR_LENGTH = 7;
+
+/** Read only the named attributes; all other attribute values are skipped. */
+function parseWantedAttributes(
+  html: string,
+  start: number,
+  end: number,
+  wanted: Record<string, true>,
+): Record<string, string> {
   const attrs: Record<string, string> = {};
-  const re = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gu;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(raw)) !== null) {
-    const name = (match[1] ?? "").toLowerCase();
-    if (!name) continue;
-    const value = match[2] ?? match[3] ?? match[4] ?? "";
-    if (!(name in attrs)) attrs[name] = cleanText(value);
+  let index = start;
+  while (index < end) {
+    while (index < end) {
+      const code = html.charCodeAt(index);
+      if (isSpaceCode(code) || code === 47 || code === 61) index += 1;
+      else break;
+    }
+    if (index >= end) break;
+    const nameStart = index;
+    while (index < end) {
+      const code = html.charCodeAt(index);
+      if (isSpaceCode(code) || code === 61 || code === 47 || code === 62) break;
+      index += 1;
+    }
+    const nameEnd = index;
+    while (index < end && isSpaceCode(html.charCodeAt(index))) index += 1;
+    let valueStart = -1;
+    let valueEnd = -1;
+    if (index < end && html.charCodeAt(index) === 61) {
+      index += 1;
+      while (index < end && isSpaceCode(html.charCodeAt(index))) index += 1;
+      if (index < end) {
+        const quote = html.charCodeAt(index);
+        if (quote === 34 || quote === 39) {
+          index += 1;
+          const close = html.indexOf(quote === 34 ? '"' : "'", index);
+          if (close >= 0 && close < end) {
+            valueStart = index;
+            valueEnd = close;
+            index = close + 1;
+          } else {
+            valueStart = index;
+            valueEnd = end;
+            index = end;
+          }
+        } else {
+          valueStart = index;
+          while (index < end) {
+            const code = html.charCodeAt(index);
+            if (
+              isSpaceCode(code) ||
+              code === 34 ||
+              code === 39 ||
+              code === 61 ||
+              code === 60 ||
+              code === 62 ||
+              code === 96
+            ) {
+              break;
+            }
+            index += 1;
+          }
+          valueEnd = index;
+        }
+      }
+    }
+    if (nameEnd - nameStart <= MAX_WANTED_ATTR_LENGTH) {
+      const name = html.slice(nameStart, nameEnd).toLowerCase();
+      if (wanted[name] && !(name in attrs)) {
+        attrs[name] = valueStart >= 0 ? cleanText(html.slice(valueStart, valueEnd)) : "";
+      }
+    }
   }
   return attrs;
 }
@@ -342,75 +510,187 @@ export type ParsedHtmlDocument = {
   links: string[];
 };
 
+/**
+ * Parse the audit fields in one pass over the document. Skipped blocks are
+ * jumped over by index instead of rebuilding the whole HTML string, and plain
+ * text is word-counted in place, so large pages use much less CPU.
+ */
 export function parseHtmlDocument(html: string, pageUrl: string): ParsedHtmlDocument {
-  const cleaned = html
-    .replace(/<!--[\s\S]*?-->/gu, " ")
-    .replace(/<(script|style|noscript|template|svg)\b[^>]*>[\s\S]*?<\/\1\s*>/giu, " ");
-  const attrChunk = String.raw`((?:[^>"']|"[^"]*"|'[^']*')*)`;
-
-  const titleMatch = new RegExp(`<title\\b[^>]*>([\\s\\S]*?)<\\/title\\s*>`, "iu").exec(cleaned);
-  const title = titleMatch ? cleanText(titleMatch[1] ?? "").slice(0, 320) || null : null;
-
+  const length = html.length;
+  let title: string | null = null;
+  let titleSeen = false;
   let metaDescription: string | null = null;
   let robotsMeta = "";
-  for (const match of cleaned.matchAll(new RegExp(`<meta\\b${attrChunk}>`, "giu"))) {
-    const attrs = parseAttributes(match[1] ?? "");
-    const name = (attrs["name"] ?? "").toLowerCase();
-    if (name === "description" && metaDescription === null && (attrs["content"] ?? "").trim()) {
-      metaDescription = (attrs["content"] ?? "").trim().slice(0, 500);
-    }
-    if (name === "robots" && !robotsMeta) robotsMeta = (attrs["content"] ?? "").toLowerCase();
-  }
-
   let canonicalUrl: string | null = null;
-  for (const match of cleaned.matchAll(new RegExp(`<link\\b${attrChunk}>`, "giu"))) {
-    const attrs = parseAttributes(match[1] ?? "");
-    const rel = (attrs["rel"] ?? "").toLowerCase().split(/\s+/u);
-    if (!rel.includes("canonical") || !attrs["href"]) continue;
-    canonicalUrl = resolveAuditUrl(attrs["href"], pageUrl);
-    if (canonicalUrl) break;
-  }
-
-  const headingLevels: number[] = [];
-  for (const match of cleaned.matchAll(/<h([1-6])\b[^>]*>/giu)) {
-    headingLevels.push(Number(match[1]));
-  }
+  let h1Count = 0;
+  let previousHeading = 0;
   let headingSkip = false;
-  for (let index = 1; index < headingLevels.length; index += 1) {
-    if ((headingLevels[index] ?? 0) > (headingLevels[index - 1] ?? 0) + 1) headingSkip = true;
-  }
-
   let imagesTotal = 0;
   let imagesMissingAlt = 0;
-  for (const match of cleaned.matchAll(new RegExp(`<img\\b${attrChunk}>`, "giu"))) {
-    const attrs = parseAttributes(match[1] ?? "");
-    imagesTotal += 1;
-    if (!("alt" in attrs)) imagesMissingAlt += 1;
-  }
-
   const links = new Set<string>();
-  for (const match of cleaned.matchAll(new RegExp(`<a\\b${attrChunk}>`, "giu"))) {
-    const attrs = parseAttributes(match[1] ?? "");
-    const resolved = resolveAuditUrl(attrs["href"] ?? "", pageUrl);
-    if (resolved) links.add(resolved);
-  }
+  const resolvedHrefs = new Map<string, string | null>();
+  let wordCount = 0;
+  let headClosed = false;
 
-  // Count visible body text only. The document head holds the title and meta,
-  // which search engines show separately from the page body.
-  const bodyHtml = /<\/head\s*>/iu.test(cleaned)
-    ? cleaned.replace(/^[\s\S]*?<\/head\s*>/iu, "")
-    : cleaned;
-  const visibleText = cleanText(bodyHtml.replace(/<[^>]*>/gu, " "));
-  const wordCount = visibleText
-    ? visibleText.split(" ").filter((word) => /[A-Za-z0-9]/u.test(word)).length
-    : 0;
+  const addVisibleText = (start: number, end: number) => {
+    if (start >= end) return;
+    const amp = html.indexOf("&", start);
+    if (amp >= 0 && amp < end) {
+      wordCount += countWordsInString(decodeEntities(html.slice(start, end)));
+      return;
+    }
+    wordCount += countWordsInHtml(html, start, end);
+  };
+
+  let pos = 0;
+  while (pos < length) {
+    const lt = html.indexOf("<", pos);
+    if (lt < 0) {
+      addVisibleText(pos, length);
+      break;
+    }
+    if (lt > pos) addVisibleText(pos, lt);
+
+    const first = html.charCodeAt(lt + 1);
+    if (first === 33 && html.charCodeAt(lt + 2) === 45 && html.charCodeAt(lt + 3) === 45) {
+      const commentEnd = html.indexOf("-->", lt + 4);
+      if (commentEnd >= 0) {
+        pos = commentEnd + 3;
+        continue;
+      }
+      const tagEnd = findTagEnd(html, lt + 4);
+      if (tagEnd >= 0) {
+        pos = tagEnd + 1;
+        continue;
+      }
+      addVisibleText(lt, length);
+      break;
+    }
+
+    if (first === 47) {
+      let index = lt + 2;
+      const nameStart = index;
+      while (index < length && isAsciiAlnum(html.charCodeAt(index))) index += 1;
+      const name = html.slice(nameStart, index).toLowerCase();
+      const tagEnd = findTagEnd(html, index);
+      if (tagEnd < 0) {
+        addVisibleText(lt, length);
+        break;
+      }
+      if (name === "head" && !headClosed) {
+        let onlySpace = true;
+        for (let at = index; at < tagEnd; at += 1) {
+          if (!isSpaceCode(html.charCodeAt(at))) {
+            onlySpace = false;
+            break;
+          }
+        }
+        if (onlySpace) {
+          wordCount = 0;
+          headClosed = true;
+        }
+      }
+      pos = tagEnd + 1;
+      continue;
+    }
+
+    const isLetter = (first >= 65 && first <= 90) || (first >= 97 && first <= 122);
+    if (!isLetter) {
+      if (first === 33 || first === 63) {
+        const tagEnd = findTagEnd(html, lt + 2);
+        if (tagEnd >= 0) {
+          pos = tagEnd + 1;
+          continue;
+        }
+      }
+      addVisibleText(lt, lt + 1);
+      pos = lt + 1;
+      continue;
+    }
+
+    let index = lt + 1;
+    const nameStart = index;
+    while (index < length && isAsciiAlnum(html.charCodeAt(index))) index += 1;
+    const nameEnd = index;
+    const name = html.slice(nameStart, nameEnd).toLowerCase();
+    const tagEnd = findTagEnd(html, nameEnd);
+    if (tagEnd < 0) {
+      addVisibleText(lt, length);
+      break;
+    }
+
+    if (name === "title" && !titleSeen) {
+      titleSeen = true;
+      const close = findTagClose(html, tagEnd + 1, "title");
+      if (close) {
+        const raw = html.slice(tagEnd + 1, close.start);
+        title = cleanText(raw).slice(0, 320) || null;
+        addVisibleText(tagEnd + 1, close.start);
+        pos = close.end;
+        continue;
+      }
+      pos = tagEnd + 1;
+      continue;
+    }
+
+    if (
+      name === "script" ||
+      name === "style" ||
+      name === "noscript" ||
+      name === "template" ||
+      name === "svg"
+    ) {
+      const close = findTagClose(html, tagEnd + 1, name);
+      pos = close ? close.end : tagEnd + 1;
+      continue;
+    }
+
+    if (name === "meta" && (metaDescription === null || !robotsMeta)) {
+      const attrs = parseWantedAttributes(html, nameEnd, tagEnd, WANTED_META_ATTRS);
+      const metaName = (attrs["name"] ?? "").toLowerCase();
+      const content = attrs["content"] ?? "";
+      if (metaName === "description" && metaDescription === null && content.trim()) {
+        metaDescription = content.trim().slice(0, 500);
+      }
+      if (metaName === "robots" && !robotsMeta) robotsMeta = content.toLowerCase();
+    } else if (name === "link" && !canonicalUrl) {
+      const attrs = parseWantedAttributes(html, nameEnd, tagEnd, WANTED_LINK_ATTRS);
+      const rel = (attrs["rel"] ?? "").toLowerCase().split(/\s+/u);
+      if (rel.includes("canonical") && attrs["href"]) {
+        canonicalUrl = resolveAuditUrl(attrs["href"], pageUrl);
+      }
+    } else if (name === "img") {
+      imagesTotal += 1;
+      const attrs = parseWantedAttributes(html, nameEnd, tagEnd, WANTED_ALT_ATTR);
+      if (!("alt" in attrs)) imagesMissingAlt += 1;
+    } else if (name === "a") {
+      const attrs = parseWantedAttributes(html, nameEnd, tagEnd, WANTED_HREF_ATTR);
+      const href = attrs["href"] ?? "";
+      let resolved = resolvedHrefs.get(href);
+      if (resolved === undefined) {
+        resolved = resolveAuditUrl(href, pageUrl);
+        resolvedHrefs.set(href, resolved);
+      }
+      if (resolved) links.add(resolved);
+    } else if (name.length === 2 && name.charCodeAt(0) === 104) {
+      const levelCode = name.charCodeAt(1);
+      if (levelCode >= 49 && levelCode <= 54) {
+        const level = levelCode - 48;
+        if (level === 1) h1Count += 1;
+        if (previousHeading > 0 && level > previousHeading + 1) headingSkip = true;
+        previousHeading = level;
+      }
+    }
+
+    pos = tagEnd + 1;
+  }
 
   return {
     title,
     metaDescription,
     canonicalUrl,
     robotsMeta,
-    h1Count: headingLevels.filter((level) => level === 1).length,
+    h1Count,
     headingSkip,
     wordCount,
     imagesTotal,

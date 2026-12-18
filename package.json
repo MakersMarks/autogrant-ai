@@ -17,6 +17,7 @@
     "connect:builds": "node scripts/connect-workers-builds.mjs",
     "check:deploy": "node scripts/check-deploy-current.mjs",
     "check:credentials": "node scripts/check-credentials.mjs",
+    "check:audit-parse": "node scripts/check-site-audit-parse.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",

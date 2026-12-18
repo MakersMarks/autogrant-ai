@@ -23,9 +23,8 @@ import { businessFor, OTHER_BUSINESS_KEY, sortedBusinessOptions } from "@/lib/gr
 const HOME_TRADES = ["bakery", "retail", "salon", "professional", "construction"] as const;
 
 const homeTradeKeys = new Set<string>(HOME_TRADES);
-const OTHER_TRADE_OPTIONS = sortedBusinessOptions().filter(
-  (type) => !homeTradeKeys.has(type.key) && type.key !== "any",
-);
+const ALL_TRADE_OPTIONS = sortedBusinessOptions().filter((type) => type.key !== "any");
+const OTHER_TRADE_OPTIONS = ALL_TRADE_OPTIONS.filter((type) => !homeTradeKeys.has(type.key));
 
 const steps = [
   {
@@ -67,81 +66,108 @@ export function LandingPage({
       <section className="bg-[#062e2f] text-white">
         <div className="mx-auto grid max-w-[90rem] lg:grid-cols-[1.05fr_0.95fr]">
           <div className="px-6 py-8 sm:py-20 lg:py-24 lg:pl-[max(1.5rem,calc((100vw-72rem)/2+1.5rem))] lg:pr-14">
-            <span className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-teal-200">
-              No loan. You keep full ownership.
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-teal-200">
+                No loan. You keep full ownership.
+              </span>
+              <span className="inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-300/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-200">
+                Always free. No credit card.
+              </span>
+            </div>
             <h1 className="mt-5 font-display text-4xl font-bold leading-[0.95] tracking-tight sm:mt-7 sm:text-6xl lg:text-7xl">
               GRANT MONEY
               <br />
               FOR YOUR BUSINESS.
             </h1>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-teal-50/75 sm:mt-6 sm:text-base">
-              See grants that fit your business, and write the application with AutoGrant.
+              Microgrants up to $25,000 and state grants up to $1,000,000. Find your fit in under 2
+              minutes.
             </p>
-            {/* Look around, or answer two questions and see real matches. Both
-                paths stay open to a visitor with no account; neither opens the
+            <p className="mt-2 max-w-md text-xs leading-relaxed text-teal-100/70 sm:text-sm">
+              No fee if you win. You keep full ownership of your business.
+            </p>
+            {/* Look around, or take the quiz and see real matches. Both paths
+                stay open to a visitor with no account; neither opens the
                 sign-in dialog. */}
             <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-9">
+              <a
+                href="/discover-profile"
+                onClick={() =>
+                  trackEvent("get_started_click", { properties: { placement: "hero" } })
+                }
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 shadow-lg shadow-amber-900/20 transition hover:bg-amber-200 sm:w-auto"
+              >
+                Take the 2-min quiz
+                <ArrowRight className="h-4 w-4" />
+              </a>
               <button
                 type="button"
                 onClick={() => {
                   trackLovableEvent("grant_directory_opened", { source: "landing" });
                   explore();
                 }}
-                className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 shadow-lg shadow-amber-900/20 transition hover:bg-amber-200"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-teal-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-teal-400"
               >
                 Explore grants
-                <ArrowRight className="h-4 w-4" />
               </button>
               <a
-                href="/discover-profile"
-                onClick={() =>
-                  trackEvent("get_started_click", { properties: { placement: "hero" } })
-                }
-                className="hidden items-center gap-2 rounded-full bg-teal-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-teal-400 sm:inline-flex"
-              >
-                Get started
-              </a>
-              <a
                 href="/trust"
-                className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 px-5 py-3 text-sm font-semibold text-teal-100 transition hover:bg-teal-400/10"
+                className="hidden items-center gap-2 rounded-full border border-teal-400/30 px-5 py-3 text-sm font-semibold text-teal-100 transition hover:bg-teal-400/10 sm:inline-flex"
               >
                 Learn more
               </a>
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-teal-100/60">Or start with your trade:</span>
-              {HOME_TRADES.map((key) => (
-                <a
-                  key={key}
-                  href={`/discover-profile?trade=${key}`}
-                  className="rounded-full border border-teal-400/30 px-3 py-1 font-semibold text-teal-100 transition hover:bg-teal-400/10"
-                >
-                  {businessFor(key).label}
-                </a>
-              ))}
-              <label className="inline-flex items-center gap-1.5">
-                <span className="sr-only">Not on the list? Pick another trade</span>
+              <span className="hidden text-teal-100/60 sm:inline">Or start with your trade:</span>
+              <div className="hidden flex-wrap items-center gap-2 sm:flex">
+                {HOME_TRADES.map((key) => (
+                  <a
+                    key={key}
+                    href={`/discover-profile?trade=${key}`}
+                    className="rounded-full border border-teal-400/30 px-3 py-1 font-semibold text-teal-100 transition hover:bg-teal-400/10"
+                  >
+                    {businessFor(key).label}
+                  </a>
+                ))}
+              </div>
+              <label className="w-full sm:hidden">
+                <span className="sr-only">Pick your trade to start the quiz</span>
                 <select
-                  aria-label="Not on the list? Pick another trade"
+                  aria-label="Pick your trade to start the quiz"
                   defaultValue=""
                   onChange={(event) => {
                     const key = event.target.value;
-                    if (key === OTHER_BUSINESS_KEY) {
-                      window.location.assign(`/discover-profile?trade=${OTHER_BUSINESS_KEY}`);
-                    } else if (key) {
-                      window.location.assign(`/discover-profile?trade=${key}`);
-                    }
+                    if (key) window.location.assign(`/discover-profile?trade=${key}`);
+                  }}
+                  className="min-h-9 w-full rounded-full border border-teal-400/30 bg-[#062e2f] px-4 py-1.5 text-xs font-semibold text-teal-100"
+                >
+                  <option value="">Pick your trade to start</option>
+                  {ALL_TRADE_OPTIONS.map((type) => (
+                    <option key={type.key} value={type.key}>
+                      {type.label}
+                    </option>
+                  ))}
+                  <option value={OTHER_BUSINESS_KEY}>Other — type your business</option>
+                </select>
+              </label>
+              <label className="hidden items-center gap-1.5 sm:inline-flex">
+                <span className="sr-only">Pick another trade</span>
+                <select
+                  aria-label="Pick another trade"
+                  defaultValue=""
+                  onChange={(event) => {
+                    const key = event.target.value;
+                    if (key) window.location.assign(`/discover-profile?trade=${key}`);
                   }}
                   className="min-h-8 rounded-full border border-teal-400/30 bg-[#062e2f] px-2 py-1 text-xs font-semibold text-teal-100"
                 >
-                  <option value="">Not listed? Pick another trade</option>
+                  <option value="">More trades</option>
                   {OTHER_TRADE_OPTIONS.map((type) => (
                     <option key={type.key} value={type.key}>
                       {type.label}
                     </option>
                   ))}
-                  <option value={OTHER_BUSINESS_KEY}> Other - type your business</option>
+                  <option value={OTHER_BUSINESS_KEY}>Other — type your business</option>
                 </select>
               </label>
             </div>

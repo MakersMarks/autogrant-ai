@@ -202,6 +202,33 @@ describe("site audit HTML parsing", () => {
     expect(doc.wordCount).toBe(7);
   });
 
+  it("skips hidden blocks, quoted tag ends and duplicate links", () => {
+    const html = [
+      "<html><head>",
+      `<meta content="A useful > description &amp; more" name="description">`,
+      `<link rel="canonical" href="/page?x=1&amp;y=2">`,
+      "</head><body>",
+      "<h1>Main</h1><h3>Jump</h3>",
+      `<a href="/about?x=1&amp;y=2">About</a><a href="/about?x=1&amp;y=2">Again</a>`,
+      `<img src="/a.png" alt=""><img src="/b.png">`,
+      "<!-- <h1>Hidden</h1> -->",
+      "<script>var hidden = '<h1>No</h1>';</script>",
+      "<style>body { color: red; }</style>",
+      "<p>Two &amp; words.</p>",
+      "</body></html>",
+    ].join("");
+    const doc = parseHtmlDocument(html, "https://example.test/page");
+    expect(doc.title).toBeNull();
+    expect(doc.metaDescription).toBe("A useful > description & more");
+    expect(doc.canonicalUrl).toBe("https://example.test/page?x=1&y=2");
+    expect(doc.h1Count).toBe(1);
+    expect(doc.headingSkip).toBe(true);
+    expect(doc.imagesTotal).toBe(2);
+    expect(doc.imagesMissingAlt).toBe(1);
+    expect(doc.links).toEqual(["https://example.test/about?x=1&y=2"]);
+    expect(doc.wordCount).toBe(6);
+  });
+
   it("reads robots groups for the audit user agent", () => {
     const parsed = parseRobotsTxt(
       "User-agent: *\nDisallow: /private\nAllow: /\nSitemap: https://example.test/sitemap.xml\n",

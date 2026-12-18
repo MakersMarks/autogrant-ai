@@ -20,7 +20,6 @@ import {
   checkedLabel,
   closeLabel,
   documentsFor,
-  einStatusLabel,
   eligibilityLine,
   fundingFormLabel,
   localToday,
@@ -636,9 +635,6 @@ export function PublicGrantsPreview({
                     </h3>
                     <p className="mt-1 text-xs text-slate-500">
                       {grant.funder_name || "Funder listed on the record"} · {regionLabel(grant)}
-                      {grant.origin === "federal"
-                        ? " · Live from Grants.gov"
-                        : " · Checked program"}
                     </p>
                     <p className="mt-1 text-xs font-medium text-slate-700">
                       {eligibilityLine(grant)}
@@ -659,9 +655,7 @@ export function PublicGrantsPreview({
                         : "Amount not listed"}
                     </p>
                     <p className="text-xs text-slate-600">
-                      {grant.review_reason
-                        ? "Under review. " + grant.review_reason
-                        : closeLabel(grant.close_date, today, grant.is_rolling === true)}
+                      {closeLabel(grant.close_date, today, grant.is_rolling === true)}
                     </p>
                   </div>
                 </div>
@@ -673,10 +667,6 @@ export function PublicGrantsPreview({
                   <div>
                     <dt className="inline font-semibold text-slate-700">Money: </dt>
                     <dd className="inline">{fundingFormLabel(grant)}</dd>
-                  </div>
-                  <div>
-                    <dt className="inline font-semibold text-slate-700">EIN: </dt>
-                    <dd className="inline">{einStatusLabel(grant.ein_status)}</dd>
                   </div>
                   <div>
                     <dt className="inline font-semibold text-slate-700">Files to upload: </dt>
@@ -741,10 +731,8 @@ export function PublicGrantsPreview({
                       </p>
                       <p className="text-[11px] text-slate-600">
                         {regionLabel(grant)} ·{" "}
-                        {grant.review_reason
-                          ? "Under review. " + grant.review_reason
-                          : closeLabel(grant.close_date, today, grant.is_rolling === true)}{" "}
-                        · {restrictionLine(grant) ?? eligibilityLine(grant)}
+                        {closeLabel(grant.close_date, today, grant.is_rolling === true)} ·{" "}
+                        {restrictionLine(grant) ?? eligibilityLine(grant)}
                       </p>
                       {grant.source_url && (
                         <a
