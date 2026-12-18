@@ -34,7 +34,7 @@ export function GrantsIndexPage({
   hubs: GrantsIndexHub[];
   states: StateHub[];
 }) {
-  const title = "Small Business Grants by Owner, Trade and State | AutoGrant AI";
+  const title = "Small Business Grants by Trade and State | AutoGrant AI";
   const description =
     "Browse checked small business grants by owner group, industry and state. See the amount, deadline and the funder's own application page on every listing.";
   return (

@@ -3,7 +3,7 @@ import { GrantsIndexPage, type GrantsIndexHub } from "@/components/marketing/Gra
 import { hubLeadRows, publishedHubs, stateHubs } from "@/lib/grants/public-hubs";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
-const TITLE = "Small Business Grants by Owner, Trade and State | AutoGrant AI";
+const TITLE = "Small Business Grants by Trade and State | AutoGrant AI";
 const DESCRIPTION =
   "Browse checked small business grants by owner group, by industry and by state. Amounts, deadlines and the funder's own application page on every listing.";
 

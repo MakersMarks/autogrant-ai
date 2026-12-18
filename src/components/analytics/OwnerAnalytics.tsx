@@ -6,9 +6,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { acknowledgeOwnerAlerts, loadAnalytics } from "@/lib/analytics/analytics.functions";
 import type { OwnerAlert, OwnerInbox } from "@/lib/analytics/owner-alert";
 import {
+  OUR_SITE_LABEL,
   channelConversion,
   funnelReport,
   grantLeaderboard,
+  ourSiteHost,
   trafficReport,
   type AnalyticsEvent,
   type AnalyticsRange,
@@ -123,7 +125,9 @@ function List({
         <ul className="mt-1.5 space-y-1">
           {items.slice(0, 5).map((item) => (
             <li key={item.key} className="flex items-baseline justify-between gap-3 text-xs">
-              <span className="min-w-0 truncate text-slate-700">{item.key}</span>
+              <span className="min-w-0 truncate text-slate-700" title={item.key}>
+                {item.key}
+              </span>
               <span className={`shrink-0 text-slate-500 ${num}`}>
                 {item.count}
                 {total > 0 ? ` · ${Math.round((item.count / total) * 100)}%` : ""} {unit}
@@ -357,7 +361,8 @@ export function OwnerAnalytics() {
                 Executive Board Intelligence
               </h1>
               <p className="mt-1 text-xs text-teal-50/70">
-                AutoGrant AI · counts of stored records, last {days} days. Not estimates.
+                AutoGrant AI · <span data-testid="board-site">{ourSiteHost()}</span> · counts of
+                stored records, last {days} days. Not estimates.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 print:hidden">
@@ -979,9 +984,11 @@ export function OwnerAnalytics() {
               <div className="mt-3" data-testid="traffic-by-site">
                 <MixList title="Visits by site" items={traffic.sites} total={traffic.visits} />
                 <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
-                  Each session counts once, under the address that served it. A visit stored before
-                  the site was recorded says “Not recorded”. Lovable&apos;s own dashboard counts
-                  page loads its own way, so its total can differ from this table.
+                  Each session counts once, under the site that served it. Visits from the
+                  Cloudflare Worker and the Lovable publish count as {OUR_SITE_LABEL}. Any other
+                  address is listed by its host name. A visit stored before the site was recorded
+                  says “Not recorded”. Lovable&apos;s own dashboard counts page loads its own way,
+                  so its total can differ from this table.
                 </p>
               </div>
               {channels.length ? (

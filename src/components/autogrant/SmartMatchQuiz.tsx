@@ -91,14 +91,48 @@ export function SmartMatchQuiz() {
             description: "Answer a few questions about your business and see grants that fit.",
           })}
         />
-        <div className="mx-auto max-w-lg space-y-3">
+        <div className="mx-auto max-w-lg space-y-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
             Grant match quiz
           </p>
           <h1 className="font-display text-2xl font-bold text-slate-900">
             See which grants fit your business
           </h1>
-          <p className="text-sm text-slate-600">Ten short questions. No account needed. Loading…</p>
+          <p className="text-sm leading-relaxed text-slate-600">
+            Answer a few short questions about your business. No account is needed to see your
+            matches. The quiz takes about two minutes. Loading…
+          </p>
+          <h2 className="pt-2 font-display text-lg font-bold text-slate-900">How the quiz works</h2>
+          <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-slate-600">
+            <li>Pick the state where your business operates.</li>
+            <li>Pick your trade or business type.</li>
+            <li>Answer short questions about your business.</li>
+            <li>See the checked grants that fit your answers.</li>
+          </ol>
+          <h2 className="pt-2 font-display text-lg font-bold text-slate-900">
+            What your matches show
+          </h2>
+          <p className="text-sm leading-relaxed text-slate-600">
+            Matches come from federal, state and local programs. Some matches come from foundations.
+            AutoGrant lists grants and prizes only. It never lists loans or equity.
+          </p>
+          <p className="text-sm leading-relaxed text-slate-600">
+            Each match shows the award amount, the deadline and the funder&apos;s own application
+            page. Programs that do not fit your business are left out.
+          </p>
+          <p className="text-sm leading-relaxed text-slate-600">
+            You do not need to upload a document or share a tax number to see your matches. You can
+            open any program to read its rules and its form.
+          </p>
+          <p className="text-sm leading-relaxed text-slate-600">
+            You need an account only to save answers or draft a grant. You can also browse the full
+            grant directory by owner group, trade or state.
+          </p>
+          <p className="text-sm font-semibold text-teal-800">
+            <a href="/grants" className="underline underline-offset-4">
+              Browse the full grant directory
+            </a>
+          </p>
         </div>
       </main>
     );

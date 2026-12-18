@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  OUR_SITE_LABEL,
   channelFor,
   cleanProperties,
   funnelReport,
@@ -124,11 +125,11 @@ describe("traffic report", () => {
 
     expect(report.visits).toBe(3);
     expect(report.sites).toEqual([
-      { key: "Cloudflare Worker", count: 1 },
-      { key: "Lovable", count: 1 },
+      { key: OUR_SITE_LABEL, count: 2 },
       { key: "Not recorded", count: 1 },
     ]);
-    expect(siteName("autogrant-ai.lovable.app")).toBe("Lovable");
+    expect(siteName("autogrant-ai.lovable.app")).toBe(OUR_SITE_LABEL);
+    expect(siteName("makersmarks-autogrant-ai.example.workers.dev")).toBe(OUR_SITE_LABEL);
     expect(siteName("autogrant.example.com")).toBe("autogrant.example.com");
     expect(siteName("")).toBe("Not recorded");
   });

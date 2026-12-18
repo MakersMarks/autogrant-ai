@@ -6,6 +6,8 @@
  * says so instead of guessing.
  */
 
+import { SITE_URL } from "@/lib/seo";
+
 export type AnalyticsEventType = "pageview" | "funnel_step" | "grant_interaction" | "draft_action";
 
 export type AnalyticsEventInput = {
@@ -214,17 +216,37 @@ export function channelConversion(events: readonly AnalyticsEvent[]): ChannelCon
     .sort((a, b) => b.visits - a.visits || a.channel.localeCompare(b.channel));
 }
 
+/** The public address of our site, without the protocol. */
+export function ourSiteHost(): string {
+  try {
+    return new URL(SITE_URL).hostname.replace(/^www\./u, "").toLowerCase();
+  } catch {
+    return "makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev";
+  }
+}
+
+/** The one row name for visits served by any address of our app. */
+export const OUR_SITE_LABEL = "Our site (AutoGrant AI)";
+
 /**
- * The plain name of the site that served a visit, from the stored host. Two
- * deployments of the same app write to one table, so the owner reads one number
- * and sees how much of it came from each place.
+ * The plain name of the site that served a visit, from the stored host.
+ * Every address of our app (the Cloudflare Worker, the Lovable publish and
+ * the public domain) ties back to our site, so the owner reads one number for
+ * AutoGrant AI. Any other host is shown by its own name.
  */
 export function siteName(host: string | null | undefined): string {
-  const value = (host ?? "").trim().toLowerCase();
+  const value = (host ?? "").trim().toLowerCase().replace(/:\d+$/u, "");
   if (!value) return "Not recorded";
-  if (value.endsWith("lovable.app") || value === "lovable.dev") return "Lovable";
-  if (value.endsWith("workers.dev")) return "Cloudflare Worker";
-  return value;
+  const bare = value.replace(/^www\./u, "");
+  if (
+    bare.endsWith(".workers.dev") ||
+    bare.endsWith(".lovable.app") ||
+    bare === "lovable.dev" ||
+    bare === ourSiteHost()
+  ) {
+    return OUR_SITE_LABEL;
+  }
+  return bare;
 }
 
 export type TrafficReport = {
