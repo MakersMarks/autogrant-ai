@@ -44,9 +44,20 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
   {
     key: "auto",
     label: "Auto repair or detailing",
-    words: ["auto", "automotive", "repair shop", "mechanic", "car wash", "detailing", "tire"],
+    words: [
+      "auto",
+      "automotive",
+      "repair shop",
+      "car repair",
+      "mechanic",
+      "garage",
+      "diesel",
+      "car wash",
+      "detailing",
+      "tire",
+    ],
     excluded:
-      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bmanufactur|\bagricultur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b|\bexport\b/iu,
+      /\bmarine\b|\bfisher|\bsbir\b|\bsttr\b|\btechnology\b|\bsoftware\b|\blife sciences\b|\bmanufactur|\bagricultur|\bfarm(?:er|ing)?\b|\bexport\b|\bchild ?care\b|\bdaycare\b|\bpreschool\b|\b(?:long covid|healthy child(?:ren|hood)?|child development|early childhood)\b|\b(?:salons?|barber(?:shop)?s?|beauty|cosmetolog\w*|esthetician\w*|hair stylist\w*|nail (?:tech\w*|salons?)|spa)\b|\b(?:restaurants?|food (?:business(?:es)?|services?|trucks?|systems?|processing|and beverage)|catering|bakery|bakeries|grocery|supermarket)\b/iu,
   },
   {
     key: "childcare",
@@ -317,8 +328,13 @@ export function applicantAllowsForProfit(row: PreviewProgram): boolean {
 
 /** Test two: this business's trade is not excluded by the program's topic. */
 export function tradeFits(row: PreviewProgram, business: PreviewBusiness): boolean {
+  return tradeFitsText(tradeText(row), business);
+}
+
+/** The same trade test against any program's own title, summary and rules. */
+export function tradeFitsText(text: string, business: PreviewBusiness): boolean {
   if (!business.excluded) return true;
-  return !business.excluded.test(tradeText(row));
+  return !business.excluded.test(text);
 }
 
 const OWNER_LABELS: Record<string, string> = {

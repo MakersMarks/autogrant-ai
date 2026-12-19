@@ -9,6 +9,8 @@ import {
   domainMismatchReason,
   profileMatchesProgramDomain,
 } from "@/lib/grants/program-domain";
+import { businessForIndustry, tradeFitsText } from "@/lib/grants/preview-fit";
+import { businessStageFromLifecycle } from "@/lib/business-stage";
 import {
   isNonBusinessFederalNotice,
   isResearchOnlyFederalListing,
@@ -907,6 +909,70 @@ export function scoreGrantOpportunity(input: {
     eligibilityReasons.push(
       `The profile industry matches the program's target industries: ${industryTags.join(", ")}.`,
     );
+  }
+
+  // Trade fit: the program's own words must fit the saved industry. The public
+  // preview has used these trade rules for years; the signed-in feed also reads
+  // the title, summary and stated requirements, so a salon-suite or restaurant
+  // disaster program cannot match a garage just because both sit in the broad
+  // "other services" sector. The founder's story is not read here.
+  const tradeProgramText = [
+    opportunity.title,
+    opportunity.funderName,
+    ...(opportunity.categories ?? []),
+    opportunity.summaryText,
+    ...(opportunity.prerequisites ?? []),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const trade = businessForIndustry(profile.industry);
+  if (!tradeFitsText(tradeProgramText, trade)) {
+    hardDisqualifiers.push(
+      `This program's own description is for a different kind of business, not ${profile.industry || "this profile"}.`,
+    );
+  }
+  const requirementsText = [
+    opportunity.title,
+    opportunity.summaryText,
+    ...(opportunity.prerequisites ?? []),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  // A program that pays a college, city or partner, not the applicant, is not a
+  // direct grant match even when its applicant list includes for-profit firms.
+  if (
+    /\b(?:money|award|grant|funds?)\s+go(?:es|ing)?\s+to\s+(?:a|an|the)\s+[^.]{0,80}\bnot\s+to\s+(?:you|the (?:business|company|applicant))\b/iu.test(
+      requirementsText,
+    ) ||
+    /\bnot (?:paid|given) to (?:you|the applicant|the business)\b/iu.test(requirementsText)
+  ) {
+    hardDisqualifiers.push(
+      "This program pays another organization, not the applicant, so it is not a direct grant match.",
+    );
+  }
+
+  // A pre-launch founder cannot use disaster relief (it needs a business that
+  // was registered and operating before the event) or a program whose own
+  // requirements say the business must already be operating.
+  if (businessStageFromLifecycle(profile.lifecycleStage) === "pre_launch") {
+    if (
+      /\b(?:disaster relief|disaster recovery|declared disaster|qualifying disaster|natural disaster|after (?:a )?(?:qualifying )?disaster|uninsured losses|disaster[- ]affected)\b/iu.test(
+        requirementsText,
+      )
+    ) {
+      hardDisqualifiers.push(
+        "This program is disaster relief for a business that was already open when a disaster happened. The profile is pre-launch.",
+      );
+    }
+    if (
+      /\b(?:actively operating|already operating|currently operating|not an idea|must be (?:currently )?operating|business must be (?:open|operating)|registered before the disaster|existing business only)\b/iu.test(
+        requirementsText,
+      )
+    ) {
+      hardDisqualifiers.push(
+        "This program requires a business that is already operating. The profile is pre-launch.",
+      );
+    }
   }
 
   // Hard domain gate: a missing industry tag must never let a DoD topic, an NIH

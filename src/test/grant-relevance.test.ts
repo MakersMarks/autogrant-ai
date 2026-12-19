@@ -101,6 +101,43 @@ describe("business basics in grant relevance", () => {
       relevanceBucket(topicalRelevance({ title: "Small Business Garage Equipment Grant" }, story)),
     ).toBe(2);
   });
+
+  it("keeps a grant that names the saved industry above a story-only match", () => {
+    const solarStory =
+      "I fix cars and plan to install solar panels, efficient lighting and EV chargers for clean energy.";
+    const ranked = rankByTopicalRelevance(
+      [
+        { id: "energy", title: "Business Energy Retrofit", fit: 50, days: 5 },
+        { id: "garage", title: "Automotive Repair Equipment Grant", fit: 40, days: 30 },
+      ],
+      {
+        profileText: "auto repair",
+        storyText: solarStory,
+        target: (grant) => ({ title: grant.title }),
+        fitScore: (grant) => grant.fit,
+        daysLeft: (grant) => grant.days,
+      },
+    );
+    expect(ranked.map((grant) => grant.id)).toEqual(["garage", "energy"]);
+  });
+
+  it("lets the story choose between two grants that do not name the industry", () => {
+    const solarStory = "I fix cars and plan to install solar panels and clean energy upgrades.";
+    const ranked = rankByTopicalRelevance(
+      [
+        { id: "generic", title: "Small Business Boost", fit: 45, days: 5 },
+        { id: "energy", title: "Clean Energy Upgrade Grant", fit: 40, days: 40 },
+      ],
+      {
+        profileText: "auto repair",
+        storyText: solarStory,
+        target: (grant) => ({ title: grant.title }),
+        fitScore: (grant) => grant.fit,
+        daysLeft: (grant) => grant.days,
+      },
+    );
+    expect(ranked[0]?.id).toBe("energy");
+  });
 });
 
 describe("stale listings", () => {

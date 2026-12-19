@@ -3206,7 +3206,9 @@
       ],
       "demographicSetAsides": [],
       "summaryText": "Grants of $2,500 to $25,000 for energy improvements at businesses with 100 employees or fewer in northeast Minnesota.",
-      "prerequisites": [],
+      "prerequisites": [
+        "Located in the Iron Range Resources & Rehabilitation service area (Aitkin, Cook, Crow Wing, Itasca, Koochiching, Lake or St. Louis County)"
+      ],
       "id": "mn-business-energy-retrofit",
       "openDate": "2026-07-01",
       "title": "Business Energy Retrofit",
@@ -3214,9 +3216,18 @@
       "funderType": "government",
       "awardCeiling": 25000,
       "geographicScope": {
-        "level": "state_specific",
+        "level": "local_county",
         "allowedStates": [
           "MN"
+        ],
+        "allowedCounties": [
+          "Aitkin",
+          "Cook",
+          "Crow Wing",
+          "Itasca",
+          "Koochiching",
+          "Lake",
+          "St. Louis"
         ]
       },
       "applicationMethod": "online_portal",
@@ -3225,7 +3236,7 @@
       "maxEmployees": 100,
       "sourceUrl": "https://mn.gov/irrrb/",
       "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses in MN; 100 employees or fewer.",
+      "eligibilityLine": "For-profit businesses in the Iron Range Resources & Rehabilitation service area of northeast Minnesota; 100 employees or fewer.",
       "requiresStrictDemographic": false
     },
     {

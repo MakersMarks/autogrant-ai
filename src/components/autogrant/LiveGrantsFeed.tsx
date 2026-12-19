@@ -668,11 +668,10 @@ export function LiveGrantsFeed({
   // this work. Ranking by fit alone put coral-reef and drug-research NOFOs
   // beside software programs at the same score.
   const allEligibleGrants = rankByTopicalRelevance([...shown, ...eligiblePoolGrants], {
-    // Industry and the founder's own story carry the ranking; purpose words like
-    // "credits" and "hosting" would otherwise pull in any listing that uses them.
-    profileText:
-      [profileIndustry.trim(), profile?.businessStory?.trim() ?? ""].filter(Boolean).join(" ") ||
-      profilePurpose,
+    // The saved industry ranks first. The founder's own story breaks ties inside
+    // the same bucket, so it helps find grants without outranking the trade.
+    profileText: profileIndustry.trim() || profilePurpose,
+    ...(profile?.businessStory?.trim() ? { storyText: profile.businessStory.trim() } : {}),
     target: (grant) => {
       const extra = grant as {
         categories?: readonly string[] | null;

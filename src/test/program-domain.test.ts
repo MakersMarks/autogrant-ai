@@ -66,6 +66,25 @@ describe("program domains", () => {
     expect(detectProgramDomains({ title: "Restaurant Equipment Grant" })).toContain("hospitality");
   });
 
+  it("recognizes food systems, healthy child development and long COVID programs", () => {
+    expect(
+      detectProgramDomains({
+        title: "CSFS: Industrial innovation in food systems - implementation",
+      }),
+    ).toContain("agriculture");
+    expect(
+      detectProgramDomains({
+        title: "Community Solutions for Healthy Child Development",
+        funderName: "Minnesota Department of Health",
+      }),
+    ).toContain("health");
+    expect(
+      detectProgramDomains({
+        title: "The Long COVID and Related Conditions: Network and Capacity Building Grant",
+      }),
+    ).toContain("health");
+  });
+
   it("gates energy work without hiding general energy-bill relief", () => {
     expect(detectProgramDomains({ title: "Small Business Energy Relief Grant" })).not.toContain(
       "energy",

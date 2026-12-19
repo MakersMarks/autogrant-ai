@@ -287,21 +287,38 @@ export function rankByTopicalRelevance<T>(
   grants: readonly T[],
   options: {
     profileText: string;
+    /** Extra words from the founder's own story. They rank after the saved industry. */
+    storyText?: string;
     target: (grant: T) => RelevanceTarget;
     fitScore?: (grant: T) => number | undefined;
     daysLeft?: (grant: T) => number | null | undefined;
   },
 ): T[] {
+  const story = options.storyText?.trim() ?? "";
+  const combinedText = story
+    ? [options.profileText.trim(), story].filter(Boolean).join(" ")
+    : options.profileText;
+  const hasStory = combinedText !== options.profileText;
   const relevance = new Map<T, number>();
+  const industryRelevance = new Map<T, number>();
   const stale = new Map<T, boolean>();
   for (const grant of grants) {
     const target = options.target(grant);
-    relevance.set(grant, topicalRelevance(target, options.profileText));
+    relevance.set(grant, topicalRelevance(target, combinedText));
+    if (hasStory) industryRelevance.set(grant, topicalRelevance(target, options.profileText));
     stale.set(grant, isStaleListing(target.title));
   }
   return [...grants].sort((a, b) => {
     // A closed FY2011 cycle is never a better match than a live one.
     if (stale.get(a) !== stale.get(b)) return stale.get(a) ? 1 : -1;
+    // The saved industry stays primary. Story words only break ties inside the
+    // same industry bucket, so they help find grants without outranking the trade.
+    if (hasStory) {
+      const industryDiff =
+        relevanceBucket(industryRelevance.get(b) ?? 0) -
+        relevanceBucket(industryRelevance.get(a) ?? 0);
+      if (industryDiff !== 0) return industryDiff;
+    }
     const bucketDiff =
       relevanceBucket(relevance.get(b) ?? 0) - relevanceBucket(relevance.get(a) ?? 0);
     if (bucketDiff !== 0) return bucketDiff;

@@ -41,12 +41,12 @@ const DEFENSE_TOPIC =
   /\b(?:anti[- ]?submarine|submarine warfare|subsea warfare|undersea warfare|collapsible drones?|unmanned (?:air|sea|underwater) (?:systems?|vehicles?|drones?)|mobile sea[- ]based launch|sea[- ]based launch|b-?52|bomber|missile guidance|missiles?|weapons?|munitions?|ballistic|hypersonic|radar|electronic warfare|cyber warfare|lethal|torpedo|sonar|naval fleet|fleet warfare|battlefield|national security|defense research|defense technology|military (?:research|technology|hardware|systems?|operations?|contracts?|solicitations?|topics?))\b/iu;
 
 const HEALTH_FUNDER =
-  /\b(?:national institutes? of health|nih|hhs|health and human services|centers? for disease control|food and drug administration|fda|health resources and services|hrsa|substance abuse and mental health|samhsa|centers? for medicare|medicaid|national cancer institute|nci|ninds|nhlbi|niddk)\b/iu;
+  /\b(?:national institutes? of health|nih|hhs|health and human services|centers? for disease control|food and drug administration|fda|health resources and services|hrsa|substance abuse and mental health|samhsa|centers? for medicare|medicaid|national cancer institute|nci|ninds|nhlbi|niddk|(?:state\s+)?(?:department|dept\.?)\s+of\s+(?:public\s+)?health)\b/iu;
 const HEALTH_TOPIC =
-  /\b(?:clinical trials?|medical research|biomedic\w*|biotech\w*|biomanufactur\w*|pharmaceutic\w*|pharmac(?:y|ies|ist\w*)|prescription drugs?|therap\w*|diagnos\w*|vaccines?|oncology|cancers?|hiv(?:\s*(?:\/|and)\s*aids)?|alzheimer'?s?|dementia|neuroscience|brain initiative|genom\w*|patients?|hospitals?|diseases?|drug discovery|medical devices?|health benefits management|medical scientists?|physicians?|nurs\w*|dental|dentist\w*|behavioral health|mental health|substance use|public health|telehealth|healthcare|health care|medical|medicare|medicaid)\b/iu;
+  /\b(?:clinical trials?|medical research|biomedic\w*|biotech\w*|biomanufactur\w*|pharmaceutic\w*|pharmac(?:y|ies|ist\w*)|prescription drugs?|therap\w*|diagnos\w*|vaccines?|oncology|cancers?|hiv(?:\s*(?:\/|and)\s*aids)?|alzheimer'?s?|dementia|neuroscience|brain initiative|genom\w*|patients?|hospitals?|diseases?|drug discovery|medical devices?|health benefits management|medical scientists?|physicians?|nurs\w*|dental|dentist\w*|behavioral health|mental health|substance use|public health|telehealth|healthcare|health care|medical|medicare|medicaid|long covid|post[- ]covid|healthy child(?:ren|hood)?|child development|early childhood development)\b/iu;
 
 const AGRICULTURE_TOPIC =
-  /\b(?:farms?|farmers?|farming|ranch(?:es?|ing)?|agricultur\w*|agri[- ]?business\w*|agribusiness\w*|crops?|livestock|dairy|orchards?|vineyards?|greenhouse\s+(?:farms?|growers?|nursery|production)|aquaculture|forestry|food processing|food production|agricultural commodities?|agricultural producers?|growing (?:crops|food)|specialty crops?)\b/iu;
+  /\b(?:farms?|farmers?|farming|ranch(?:es?|ing)?|agricultur\w*|agri[- ]?business\w*|agribusiness\w*|crops?|livestock|dairy|orchards?|vineyards?|greenhouse\s+(?:farms?|growers?|nursery|production)|aquaculture|forestry|food processing|food production|food manufactur\w*|food systems?|food (?:and|&) beverage|agricultural commodities?|agricultural producers?|growing (?:crops|food)|specialty crops?)\b/iu;
 const AGRICULTURE_FUNDER =
   /\b(?:usda|u\.?\s*s\.?\s+department of agriculture|department of agriculture|agriculture and (?:land stewardship|markets|consumer services|forestry))\b/iu;
 const AGRICULTURE_FUNDER_TOPIC =
@@ -100,7 +100,7 @@ const DEFENSE_PROFILE =
 const HEALTH_PROFILE =
   /\b(?:health(?:care)?|medical|medicin\w*|biomed\w*|biotech\w*|biomanufactur\w*|clinical|pharma\w*|therap\w*|diagnos\w*|nurs\w*|dent(?:al|ist\w*)|mental health|behavioral health|patients?|hospitals?|clinics?|life sciences?|genom\w*|telehealth|medtech|healthtech)\b/iu;
 const AGRICULTURE_PROFILE =
-  /\b(?:farms?|farmers?|farming|ranch(?:es?|ing)?|agricultur\w*|agri[- ]?business\w*|agribusiness\w*|agri[- ]?food|ag(?:ri)?tech|ag[- ]?tech|crops?|livestock|dairy|orchards?|vineyards?|aquaculture|food processing|food production|food manufacturing|farm-to-table)\b/iu;
+  /\b(?:farms?|farmers?|farming|ranch(?:es?|ing)?|agricultur\w*|agri[- ]?business\w*|agribusiness\w*|agri[- ]?food|ag(?:ri)?tech|ag[- ]?tech|crops?|livestock|dairy|orchards?|vineyards?|aquaculture|food processing|food production|food manufacturing|food systems?|food (?:and|&) beverage|farm-to-table)\b/iu;
 const EDUCATION_PROFILE =
   /\b(?:educat\w*|teachers?|teaching|schools?|tutors?|tutoring|curricul\w*|k[-–]?12|colleges?|universit(?:y|ies)|students?|academic|edtech|child ?care|daycare|preschool|early childhood)\b/iu;
 
