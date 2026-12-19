@@ -75,6 +75,34 @@ describe("topicalRelevance", () => {
   });
 });
 
+describe("business basics in grant relevance", () => {
+  const story =
+    "I am a mechanic in Minnesota. For 7 years I fixed cars and trucks. Customers told me to open my own garage. I went to college for mechanical and diesel engines.";
+
+  it("ranks a grant that names the story's trade above a salon program", () => {
+    const grants = [
+      { id: "salon", title: "Salon Suite Small Business Grant", fit: 50, days: 5 },
+      { id: "garage", title: "Small Business Garage Equipment Grant", fit: 40, days: 30 },
+    ];
+    const ranked = rankByTopicalRelevance(grants, {
+      profileText: ["auto repair", story].join(" "),
+      target: (grant) => ({ title: grant.title }),
+      fitScore: (grant) => grant.fit,
+      daysLeft: (grant) => grant.days,
+    });
+    expect(ranked[0]?.id).toBe("garage");
+  });
+
+  it("connects a story about cars and trucks to automotive grant wording", () => {
+    expect(topicalRelevance({ title: "Automotive Repair Business Grant" }, story)).toBeGreaterThan(
+      0,
+    );
+    expect(
+      relevanceBucket(topicalRelevance({ title: "Small Business Garage Equipment Grant" }, story)),
+    ).toBe(2);
+  });
+});
+
 describe("stale listings", () => {
   it("reads the fiscal year out of a title", () => {
     expect(listingYear("Regional Ecosystem Prediction Program FY12")).toBe(2012);

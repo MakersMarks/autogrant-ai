@@ -2318,6 +2318,7 @@ function IndexComponent() {
                       sector: intake.sector_code,
                       projectName: intake.project_name,
                       industry: intake.industry,
+                      businessStory,
                       lifecycleStage: intake.lifecycle_stage,
                       location: intake.location,
                       entityType: intake.entity_type,

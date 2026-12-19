@@ -2,8 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import type { Database } from "@/integrations/supabase/types";
 import {
+  saveIntakeProfile,
   saveOnboardingProfile,
   stripUnsavedProfileDefaults,
+  type IntakeProfileSave,
   type OnboardingProfileSave,
 } from "@/lib/onboarding-save";
 
@@ -149,5 +151,133 @@ describe("onboarding profile save", () => {
     await expect(
       saveOnboardingProfile({ client, userId: "user-1", profile, calibrate: vi.fn() }),
     ).rejects.toThrow("row rejected");
+  });
+});
+
+const intake: IntakeProfileSave = {
+  project_name: "Mercer Auto & Diesel",
+  industry: "auto repair",
+  lifecycle_stage: "Idea / Pre-Launch",
+  sector_code: "BC",
+  entity_type: "Sole Proprietor / Creator",
+  funding_goal: "30000",
+  demographics: [],
+  location: "St. Cloud, Minnesota",
+  funding_purpose: "Equipment & Machinery",
+  voice_sample: "  I am a mechanic and I fix cars and trucks.  ",
+};
+
+function fakeIntakeClient(options: { existingSample?: string; profile?: string } = {}) {
+  const row: Record<string, unknown> = {
+    id: "user-1",
+    voice_sample: options.existingSample ?? "Old story",
+    voice_profile: options.profile ?? "Old style description",
+  };
+  const upsert = vi.fn((values: Record<string, unknown>) => {
+    Object.assign(row, values);
+    return {
+      select: () => ({ single: async () => ({ data: { ...row }, error: null }) }),
+    };
+  });
+  const update = vi.fn((values: Record<string, unknown>) => {
+    Object.assign(row, values);
+    return {
+      eq: () => ({
+        select: () => ({ single: async () => ({ data: { ...row }, error: null }) }),
+        then: (resolve: (value: unknown) => unknown) =>
+          Promise.resolve({ error: null }).then(resolve),
+      }),
+    };
+  });
+  const maybeSingle = vi.fn(async () => ({
+    data: { voice_sample: options.existingSample ?? "Old story" },
+    error: null,
+  }));
+  const select = vi.fn(() => ({ eq: () => ({ maybeSingle }) }));
+  const from = vi.fn((_table: "profiles") => ({ select, upsert, update }));
+  return { client: { from } as unknown as SupabaseClient<Database>, upsert, update };
+}
+
+describe("profile page intake save", () => {
+  it("reruns voice calibration when the business story changed", async () => {
+    const { client, upsert, update } = fakeIntakeClient();
+    const calibrate = vi.fn(async () => "Plain, short sentences.");
+
+    const saved = await saveIntakeProfile({
+      client,
+      userId: "user-1",
+      intake,
+      calibrate,
+      now: "2026-12-19T00:00:00.000Z",
+    });
+
+    expect(upsert.mock.calls[0]?.[0]).toMatchObject({
+      id: "user-1",
+      voice_sample: "I am a mechanic and I fix cars and trucks.",
+      onboarded: true,
+      updated_at: "2026-12-19T00:00:00.000Z",
+    });
+    expect(calibrate).toHaveBeenCalledWith("I am a mechanic and I fix cars and trucks.");
+    expect(update).toHaveBeenCalledOnce();
+    expect(update.mock.calls[0]?.[0]).toMatchObject({ voice_profile: "Plain, short sentences." });
+    expect(saved.calibrated).toBe(true);
+    expect(saved.row.voice_profile).toBe("Plain, short sentences.");
+  });
+
+  it("does not recalibrate when the story did not change", async () => {
+    const story = "I am a mechanic and I fix cars and trucks.";
+    const { client, update } = fakeIntakeClient({ existingSample: story, profile: "Kept style" });
+    const calibrate = vi.fn(async () => "New style");
+
+    const saved = await saveIntakeProfile({
+      client,
+      userId: "user-1",
+      intake: { ...intake, voice_sample: story },
+      calibrate,
+    });
+
+    expect(calibrate).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(saved.calibrated).toBe(true);
+    expect(saved.row.voice_profile).toBe("Kept style");
+  });
+
+  it("clears the old style description when the story is cleared", async () => {
+    const { client, upsert, update } = fakeIntakeClient();
+    const calibrate = vi.fn(async () => "New style");
+
+    const saved = await saveIntakeProfile({
+      client,
+      userId: "user-1",
+      intake: { ...intake, voice_sample: "   " },
+      calibrate,
+    });
+
+    expect(upsert.mock.calls[0]?.[0]).toMatchObject({ voice_sample: "", voice_profile: "" });
+    expect(calibrate).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(saved.calibrated).toBe(false);
+    expect(saved.row.voice_profile).toBe("");
+  });
+
+  it("clears a stale style description when calibration fails", async () => {
+    const { client, update } = fakeIntakeClient();
+    const calibrate = vi.fn(async () => {
+      throw new Error("model unavailable");
+    });
+
+    const saved = await saveIntakeProfile({
+      client,
+      userId: "user-1",
+      intake,
+      calibrate,
+    });
+
+    expect(calibrate).toHaveBeenCalledOnce();
+    expect(update).toHaveBeenCalledOnce();
+    expect(update.mock.calls[0]?.[0]).toMatchObject({ voice_profile: "" });
+    expect(saved.calibrated).toBe(false);
+    expect(saved.row.voice_sample).toBe("I am a mechanic and I fix cars and trucks.");
+    expect(saved.row.voice_profile).toBe("");
   });
 });

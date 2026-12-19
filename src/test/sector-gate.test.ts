@@ -97,6 +97,20 @@ describe("profile sector matching", () => {
     expect(profileSectorCodes(constructionProfile)).toContain("23");
   });
 
+  it("reads the founder's trade from Business basics when the industry label is vague", () => {
+    const vague = { industry: "Local services", sectorCode: "BC" };
+    const withStory = {
+      ...vague,
+      story: "I am a mechanic in Minnesota. I fix cars and trucks and want to open my own garage.",
+    };
+    expect(profileSectorCodes(vague)).not.toContain("81");
+    expect(profileSectorCodes(withStory)).toContain("81");
+    const lock = sectorLockForListing({ title: "Automotive Repair Shop Equipment Grant" });
+    expect(lock?.codes).toContain("81");
+    expect(sectorLockMatchesProfile(lock, vague)).toBe(false);
+    expect(sectorLockMatchesProfile(lock, withStory)).toBe(true);
+  });
+
   it("hides construction, restaurant and cleaning listings from a salon", () => {
     const locks = [
       sectorLockForListing({ title: "Construction and trades: Department of Labor award record" }),

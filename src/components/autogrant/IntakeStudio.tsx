@@ -123,7 +123,7 @@ export function IntakeStudio({
         />
         <span className="block text-[11px] leading-relaxed">
           We use this to find grants, ask follow-ups and match your voice in drafts. You can change
-          it here at any time.
+          it here at any time. Save to apply it.
         </span>
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -10,7 +10,7 @@ import { assessDraftReadiness } from "@/lib/drafting/readiness";
 import { replaceUngroundedFigures, type UngroundedFigure } from "@/lib/drafting/figure-grounding";
 import { unsupportedClaims, type ClaimFinding } from "@/lib/drafting/claim-check";
 import { toneSampleFromFounder } from "@/lib/drafting/tone-sample";
-import { stripUnsavedProfileDefaults } from "@/lib/onboarding-save";
+import { saveIntakeProfile, stripUnsavedProfileDefaults } from "@/lib/onboarding-save";
 import {
   ensureDraftJob,
   readJobSections,
@@ -2064,26 +2064,20 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
     return performCopilotVaultDelete(context.supabase, context.userId, data.documentId);
   });
 
+const VOICE_CALIBRATION_PROMPT =
+  "You analyze writing style. Respond with 2-3 sentences describing tone, sentence length, vocabulary level and quirks, so another writer can imitate it. No preamble.";
+
 export const saveIntake = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => intakeSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { voice_sample, ...intake } = data;
-    const { data: profile, error } = await context.supabase
-      .from("profiles")
-      .upsert({
-        ...intake,
-        ...(voice_sample === undefined ? {} : { voice_sample }),
-        id: context.userId,
-        // Saving the intake form is a real answer, including Sector "BC".
-        // Without this flag the row still looks like an untouched default row.
-        onboarded: true,
-        updated_at: new Date().toISOString(),
-      })
-      .select()
-      .single();
-    if (error) throw new Error("Your intake profile could not be saved.");
-    return profile;
+    const saved = await saveIntakeProfile({
+      client: context.supabase,
+      userId: context.userId,
+      intake: data,
+      calibrate: (sample) => generateWithGemini(VOICE_CALIBRATION_PROMPT, sample),
+    });
+    return saved.row;
   });
 
 type EligibilityFactsClient = {
@@ -2926,10 +2920,7 @@ export const calibrateVoice = createServerFn({ method: "POST" })
     return { sample };
   })
   .handler(async ({ data, context }) => {
-    const profileText = await generateWithGemini(
-      "You analyze writing style. Respond with 2-3 sentences describing tone, sentence length, vocabulary level and quirks, so another writer can imitate it. No preamble.",
-      data.sample,
-    );
+    const profileText = await generateWithGemini(VOICE_CALIBRATION_PROMPT, data.sample);
     // The raw sample is stored alongside the description so drafting can
     // measure it directly rather than relying on the description alone.
     const { error } = await context.supabase

@@ -958,6 +958,7 @@ export function scoutKeywords(p: {
   entityType?: string | null;
   problemStatement?: string | null;
   solutionArchitecture?: string | null;
+  businessStory?: string | null | undefined;
   fundingGoal?: string | null;
   demographics?: readonly string[] | null;
 }): string[] {
@@ -966,7 +967,8 @@ export function scoutKeywords(p: {
   const safePurpose = typeof p.fundingPurpose === "string" ? p.fundingPurpose : "";
   const safeProblem = typeof p.problemStatement === "string" ? p.problemStatement : "";
   const safeSolution = typeof p.solutionArchitecture === "string" ? p.solutionArchitecture : "";
-  const text = `${safeIndustry} ${safePurpose} ${safeProblem} ${safeSolution}`;
+  const safeStory = typeof p.businessStory === "string" ? p.businessStory : "";
+  const text = `${safeIndustry} ${safePurpose} ${safeProblem} ${safeSolution} ${safeStory}`;
   const ind = safeIndustry
     .trim()
     .replace(/[^\w\s&-]/g, " ")
@@ -1038,7 +1040,7 @@ export function scoutKeywords(p: {
     domainKeywords.push("cultural preservation", "performing arts", "youth mentorship");
   }
 
-  const anchors = `${safeProjectName} ${safeProblem} ${safeSolution}`
+  const anchors = `${safeProjectName} ${safeProblem} ${safeSolution} ${safeStory}`
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s-]/gu, " ")
     .split(/\s+/u)

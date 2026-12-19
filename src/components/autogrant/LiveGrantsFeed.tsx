@@ -201,6 +201,7 @@ export function LiveGrantsFeed({
             entityType: profileEntityType,
             problemStatement: profileProblem,
             solutionArchitecture: profileSolution,
+            businessStory: profile?.businessStory,
             fundingGoal: profile?.fundingGoal,
             demographics: profile?.demographics,
           })
@@ -213,6 +214,7 @@ export function LiveGrantsFeed({
       profileEntityType,
       profileProblem,
       profileSolution,
+      profile?.businessStory,
       profile?.fundingGoal,
       profile?.demographics,
     ],
@@ -290,6 +292,7 @@ export function LiveGrantsFeed({
       profile?.industry,
       profile?.sector,
       profile?.problemStatement,
+      profile?.businessStory,
     );
     // Narrow in Postgres first: the applicant's state plus national programs,
     // and only programs that have not already closed. Scoring still happens in
@@ -333,6 +336,7 @@ export function LiveGrantsFeed({
 
       const profileText = [
         profile?.industry,
+        profile?.businessStory,
         profile?.sector,
         profile?.problemStatement,
         profile?.solutionArchitecture,
@@ -376,6 +380,7 @@ export function LiveGrantsFeed({
     registryStateCode,
     profile?.location,
     profile?.industry,
+    profile?.businessStory,
     profile?.sector,
     profile?.problemStatement,
     profile?.solutionArchitecture,
@@ -462,6 +467,7 @@ export function LiveGrantsFeed({
         ]);
         const liveProfileText = [
           profile?.industry,
+          profile?.businessStory,
           profile?.sector,
           profile?.problemStatement,
           profile?.solutionArchitecture,
@@ -505,6 +511,7 @@ export function LiveGrantsFeed({
       profile?.lifecycleStage,
       profile?.location,
       profile?.industry,
+      profile?.businessStory,
       profile?.problemStatement,
       profile?.solutionArchitecture,
       profile?.projectName,
@@ -661,9 +668,11 @@ export function LiveGrantsFeed({
   // this work. Ranking by fit alone put coral-reef and drug-research NOFOs
   // beside software programs at the same score.
   const allEligibleGrants = rankByTopicalRelevance([...shown, ...eligiblePoolGrants], {
-    // Industry carries the ranking; purpose words like "credits" and "hosting"
-    // would otherwise pull in any listing that happens to use them.
-    profileText: profileIndustry.trim() || profilePurpose,
+    // Industry and the founder's own story carry the ranking; purpose words like
+    // "credits" and "hosting" would otherwise pull in any listing that uses them.
+    profileText:
+      [profileIndustry.trim(), profile?.businessStory?.trim() ?? ""].filter(Boolean).join(" ") ||
+      profilePurpose,
     target: (grant) => {
       const extra = grant as {
         categories?: readonly string[] | null;

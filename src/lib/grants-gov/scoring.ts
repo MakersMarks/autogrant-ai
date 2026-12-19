@@ -48,6 +48,8 @@ export type GrantScoringProfile = {
   location: string;
   problemStatement?: string | undefined;
   solutionArchitecture?: string | undefined;
+  /** The founder's own story from Business basics. It is never an eligibility fact. */
+  businessStory?: string | undefined;
   demographics: readonly string[];
   monthsInBusiness?: number | null;
   demographicTags?: readonly string[] | null;
@@ -472,10 +474,10 @@ function profileHasPhrase(profileText: string, phrase: string): boolean {
 
 export function industryTagsMatchProfile(
   tags: readonly string[],
-  profile: Pick<GrantScoringProfile, "industry" | "sectorCode">,
+  profile: Pick<GrantScoringProfile, "industry" | "sectorCode" | "businessStory">,
 ): boolean {
   const profileText = normalize(
-    `${profile.industry} ${profile.sectorCode} ${sectorName(profile.sectorCode)}`,
+    `${profile.industry} ${profile.sectorCode} ${sectorName(profile.sectorCode)} ${profile.businessStory ?? ""}`,
   );
   const profileTokens = new Set(profileText.split(" ").filter(Boolean));
   return tags.some((tag) => {
@@ -899,11 +901,11 @@ export function scoreGrantOpportunity(input: {
     hardDisqualifiers.push(
       `This program targets ${industryTags.join(", ")}; the profile industry (${
         profile.industry || "not stated"
-      }) is outside those target industries.`,
+      }) and business basics are outside those target industries.`,
     );
   } else if (industryTags.length) {
     eligibilityReasons.push(
-      `The profile industry matches the program's target industries: ${industryTags.join(", ")}.`,
+      `The profile industry or business basics match the program's target industries: ${industryTags.join(", ")}.`,
     );
   }
 
@@ -952,6 +954,7 @@ export function scoreGrantOpportunity(input: {
       industry: profile.industry,
       sectorCode: profile.sectorCode,
       ...(profile.naicsCode ? { naicsCode: profile.naicsCode } : {}),
+      ...(profile.businessStory?.trim() ? { story: profile.businessStory } : {}),
     })
   ) {
     if (!blockedDomain) hardDisqualifiers.push(sectorMismatchReason(sectorLock));
