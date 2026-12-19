@@ -6,7 +6,7 @@ Public site: https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev
 
 ## What it does
 
-- Discover: search live federal opportunities from Grants.gov, together with curated state, local, corporate and foundation programs. Results are filtered by the applicant's location, business stage and funding goal. SAM.gov entity checks and Simpler.Grants.gov search are used where those integrations are enabled.
+- Discover: search live federal opportunities from Grants.gov, together with curated state, local, corporate and foundation programs. Results are filtered by the applicant's location, business stage and funding goal. Simpler.Grants.gov search is used where that integration is enabled.
 - Draft: turn one saved profile and Vault into proposal sections, a budget and an executive summary. The draft follows the requirements and rubric the funder published.
 - Win: track requirements, budgets and deadlines in the same workspace, then file on the funder's own portal. The user stays in control of submission.
 

@@ -257,3 +257,142 @@ export function samRegistrationSignals(
     nextStep: federalAwardsReady ? "ready_for_federal_awards" : "renew_before_applying",
   };
 }
+
+const BUSINESS_SUFFIXES = new Set([
+  "co",
+  "company",
+  "corp",
+  "corporation",
+  "inc",
+  "incorporated",
+  "limited",
+  "llc",
+  "llp",
+  "lp",
+  "ltd",
+  "pc",
+  "pllc",
+]);
+
+/** Compare business names without punctuation, case or common legal suffixes. */
+export function samBusinessNameMatch(
+  samName: string | null | undefined,
+  profileName: string | null | undefined,
+): boolean | null {
+  const clean = (value: string | null | undefined) => {
+    const words = (value ?? "")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/gu, "")
+      .toLowerCase()
+      .replace(/&/gu, " and ")
+      .replace(/[^a-z0-9]+/gu, " ")
+      .trim()
+      .split(/\s+/u)
+      .filter(Boolean);
+    while (words.length > 1 && BUSINESS_SUFFIXES.has(words[words.length - 1] ?? "")) {
+      words.pop();
+    }
+    return words.join(" ");
+  };
+  const left = clean(samName);
+  const right = clean(profileName);
+  if (!left || !right) return null;
+  return left === right;
+}
+
+/** Compare the SAM state code with a state code or a saved location string. */
+export function samStateMatch(
+  samState: string | null | undefined,
+  profileState: string | null | undefined,
+): boolean | null {
+  const left = (samState ?? "").trim().toUpperCase();
+  const right = (profileState ?? "").trim().toUpperCase();
+  if (!left || !right) return null;
+  if (left === right) return true;
+  if (left.length === 2) {
+    return new RegExp(`(^|[^A-Z])${left}([^A-Z]|$)`, "u").test(right);
+  }
+  return false;
+}
+
+/**
+ * True when the registration purpose covers federal assistance awards, false
+ * when it covers contracts only, and null when the text does not say.
+ */
+export function samPurposeSupportsAssistance(purpose: string | null | undefined): boolean | null {
+  const text = (purpose ?? "").trim().toLowerCase();
+  if (!text) return null;
+  if (
+    /\b(?:all awards|federal assistance|financial assistance|assistance awards?|grants?)\b/u.test(
+      text,
+    )
+  ) {
+    return true;
+  }
+  if (/\bcontracts?\b/u.test(text)) return false;
+  return null;
+}
+
+export type SamBackendFlag =
+  | "unverified"
+  | "expired_or_inactive"
+  | "expires_before_deadline"
+  | "renewal_due_soon"
+  | "legal_name_mismatch"
+  | "state_mismatch"
+  | "purpose_not_assistance";
+
+export type SamBackendProfile = {
+  legalName?: string | null;
+  state?: string | null;
+};
+
+export type SamBackendReview = {
+  signals: SamBackendSignals;
+  supportsFederalAssistance: boolean | null;
+  legalNameMatch: boolean | null;
+  stateMatch: boolean | null;
+  flags: SamBackendFlag[];
+  nextStep: SamBackendNextStep;
+};
+
+/** One backend-only review for identity, purpose, renewal and deadline checks. */
+export function samBackendReview(
+  result: SamLookupResult,
+  options: {
+    now?: Date | string;
+    deadline?: string | null;
+    profile?: SamBackendProfile | null;
+  } = {},
+): SamBackendReview {
+  const signals = samRegistrationSignals(result, {
+    ...(options.now === undefined ? {} : { now: options.now }),
+    ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
+  });
+  const entity = "entity" in result ? result.entity : null;
+  const supportsFederalAssistance = entity
+    ? samPurposeSupportsAssistance(entity.purposeOfRegistration)
+    : null;
+  const legalNameMatch = entity
+    ? samBusinessNameMatch(entity.legalName, options.profile?.legalName)
+    : null;
+  const stateMatch = entity ? samStateMatch(entity.state, options.profile?.state) : null;
+  const flags: SamBackendFlag[] = [];
+  if (signals.nextStep === "verify_registration") flags.push("unverified");
+  if (result.status === "expired" || result.status === "inactive") {
+    flags.push("expired_or_inactive");
+  }
+  if (signals.expiresBeforeDeadline === true) flags.push("expires_before_deadline");
+  if (signals.renewalDueSoon) flags.push("renewal_due_soon");
+  if (legalNameMatch === false) flags.push("legal_name_mismatch");
+  if (stateMatch === false) flags.push("state_mismatch");
+  if (supportsFederalAssistance === false) flags.push("purpose_not_assistance");
+  return {
+    signals,
+    supportsFederalAssistance,
+    legalNameMatch,
+    stateMatch,
+    flags,
+    nextStep: signals.nextStep,
+  };
+}

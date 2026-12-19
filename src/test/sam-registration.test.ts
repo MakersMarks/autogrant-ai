@@ -3,8 +3,12 @@ import {
   SAM_REGISTRATION_UI_VISIBLE,
   isValidSamUei,
   parseSamEntityResponse,
+  samBackendReview,
+  samBusinessNameMatch,
+  samPurposeSupportsAssistance,
   samRegistrationSignals,
   samRegistrationVerdict,
+  samStateMatch,
 } from "@/lib/grants/sam-registration";
 
 describe("SAM.gov registration helpers", () => {
@@ -144,5 +148,69 @@ describe("SAM.gov registration helpers", () => {
       federalAwardsReady: false,
       nextStep: "verify_registration",
     });
+  });
+
+  it("compares business names and states for backend identity checks", () => {
+    expect(samBusinessNameMatch("Mercer Auto & Diesel LLC", "Mercer Auto and Diesel")).toBe(true);
+    expect(samBusinessNameMatch("Mercer Auto LLC", "Mercer Diesel")).toBe(false);
+    expect(samBusinessNameMatch(null, "Mercer Auto")).toBeNull();
+    expect(samStateMatch("MN", "St. Cloud, MN")).toBe(true);
+    expect(samStateMatch("MN", "Iowa")).toBe(false);
+    expect(samStateMatch(null, "MN")).toBeNull();
+  });
+
+  it("reads whether the registration purpose covers federal assistance", () => {
+    expect(samPurposeSupportsAssistance("Federal Assistance Awards")).toBe(true);
+    expect(samPurposeSupportsAssistance("All Awards")).toBe(true);
+    expect(samPurposeSupportsAssistance("Contracts")).toBe(false);
+    expect(samPurposeSupportsAssistance("Family owned business")).toBeNull();
+    expect(samPurposeSupportsAssistance(null)).toBeNull();
+  });
+
+  it("builds one backend review for renewal and identity checks", () => {
+    const result = parseSamEntityResponse(
+      {
+        entityData: [
+          {
+            entityRegistration: {
+              ueiSAM: "WM1KQNQGV7M9",
+              legalBusinessName: "Mercer Auto & Diesel LLC",
+              registrationStatus: "Active",
+              registrationExpirationDate: "2027-01-07",
+              purposeOfRegistrationDesc: "Federal Assistance Awards",
+            },
+            physicalAddress: { stateOrProvinceCode: "MN" },
+          },
+        ],
+      },
+      { uei: "WM1KQNQGV7M9" },
+    );
+    const good = samBackendReview(result, {
+      now: "2026-12-19",
+      deadline: "2027-01-01",
+      profile: { legalName: "Mercer Auto and Diesel", state: "St. Cloud, MN" },
+    });
+    expect(good).toMatchObject({
+      supportsFederalAssistance: true,
+      legalNameMatch: true,
+      stateMatch: true,
+      nextStep: "ready_for_federal_awards",
+    });
+    expect(good.flags).toEqual(["renewal_due_soon"]);
+
+    const mismatched = samBackendReview(result, {
+      now: "2026-12-19",
+      deadline: "2027-02-15",
+      profile: { legalName: "Another Shop LLC", state: "IA" },
+    });
+    expect(mismatched.nextStep).toBe("renew_before_applying");
+    expect(mismatched.flags).toEqual(
+      expect.arrayContaining([
+        "expires_before_deadline",
+        "renewal_due_soon",
+        "legal_name_mismatch",
+        "state_mismatch",
+      ]),
+    );
   });
 });

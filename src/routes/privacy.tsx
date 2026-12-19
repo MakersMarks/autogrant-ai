@@ -83,8 +83,8 @@ function PrivacyPage() {
               We save your business name and address. We also save your industry and entity type.
             </li>
             <li>
-              Your profile can hold a formation date, EIN, UEI, employee count and revenue. It also
-              holds your funding goal and purpose.
+              Your profile can hold a formation date, EIN, federal registration number, employee
+              count and revenue. It also holds your funding goal and purpose.
             </li>
             <li>
               You can choose to share owner facts in your profile. These can include race, ethnicity

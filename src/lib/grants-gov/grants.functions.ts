@@ -30,7 +30,11 @@ import { stateRegistry } from "@/lib/grants/sources/state-registry";
 import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
 import { fetchSbirSolicitations } from "./sbir-search.server";
 import { parseGrantsGovSearchResponse } from "./search-response";
-import { SAM_UEI_PATTERN, parseSamEntityResponse } from "@/lib/grants/sam-registration";
+import {
+  SAM_UEI_PATTERN,
+  parseSamEntityResponse,
+  samBackendReview,
+} from "@/lib/grants/sam-registration";
 
 const GRANTS_GOV_API = "https://api.grants.gov/v1/api";
 const SIMPLER_GRANTS_API = "https://api.simpler.grants.gov";
@@ -985,13 +989,30 @@ export const verifySamRegistration = createServerFn({ method: "POST" })
           .trim()
           .regex(/^[A-Z0-9]{5}$/i)
           .optional(),
+        deadline: z.string().trim().max(40).optional(),
+        legalName: z.string().trim().max(200).optional(),
+        state: z.string().trim().max(60).optional(),
       })
       .refine((value) => !!value.uei || !!value.cageCode, "Enter a UEI or CAGE code.")
       .parse(input),
   )
   .handler(async ({ data }) => {
+    const reviewOptions = {
+      ...(data.deadline ? { deadline: data.deadline } : {}),
+      ...(data.legalName || data.state
+        ? {
+            profile: {
+              ...(data.legalName ? { legalName: data.legalName } : {}),
+              ...(data.state ? { state: data.state } : {}),
+            },
+          }
+        : {}),
+    };
     const apiKey = process.env["SAM_GOV_API_KEY"];
-    if (!apiKey) return { status: "not_configured" as const };
+    if (!apiKey) {
+      const result = { status: "not_configured" as const };
+      return { ...result, review: samBackendReview(result, reviewOptions) };
+    }
 
     const url = new URL("https://api.sam.gov/entity-information/v3/entities");
     url.searchParams.set("api_key", apiKey);
@@ -1000,7 +1021,10 @@ export const verifySamRegistration = createServerFn({ method: "POST" })
       url.searchParams.set("cageCode", data.cageCode.toUpperCase());
     }
     const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
-    if (response.status === 404) return { status: "not_found" as const };
+    if (response.status === 404) {
+      const result = { status: "not_found" as const };
+      return { ...result, review: samBackendReview(result, reviewOptions) };
+    }
     if (response.status === 401 || response.status === 403) {
       throw new Error("SAM.gov rejected the server API key. Check its permissions and rate limit.");
     }
@@ -1009,7 +1033,8 @@ export const verifySamRegistration = createServerFn({ method: "POST" })
     }
 
     const payload: unknown = await response.json();
-    return parseSamEntityResponse(payload, data);
+    const result = parseSamEntityResponse(payload, data);
+    return { ...result, review: samBackendReview(result, reviewOptions) };
   });
 
 export const summarizeGrant = createServerFn({ method: "POST" })
