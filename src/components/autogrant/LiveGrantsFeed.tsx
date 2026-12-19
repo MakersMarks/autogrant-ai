@@ -1294,7 +1294,7 @@ export function LiveGrantsFeed({
           className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-teal-800 bg-[#062e2f] px-3 py-2 text-xs font-semibold text-teal-100"
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden />
-          Filters and registration check
+          Filters
         </button>
       </div>
       <div className="hidden sm:block">
@@ -1308,7 +1308,7 @@ export function LiveGrantsFeed({
       <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>
         <DrawerContent className="max-h-[88dvh]">
           <DrawerHeader className="text-left">
-            <DrawerTitle>Filters and registration check</DrawerTitle>
+            <DrawerTitle>Filters</DrawerTitle>
             <DrawerDescription className="text-xs text-muted-foreground">
               Narrow the feed without leaving the list.
             </DrawerDescription>
