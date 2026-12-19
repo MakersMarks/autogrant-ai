@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  LOVABLE_SITE_HOST,
+  LOVABLE_SITE_LABEL,
   OUR_SITE_LABEL,
   PREVIEW_SITE_LABEL,
   channelFor,
@@ -11,6 +13,7 @@ import {
   isAnalyticsOwner,
   isOurSiteHost,
   ourSiteHost,
+  ourSiteHosts,
   sanitizeEvent,
   siteName,
   siteVisitSummary,
@@ -105,15 +108,17 @@ describe("traffic report", () => {
     expect(report.devices).toEqual([{ key: "mobile", count: 2 }]);
   });
 
-  it("ties only our real site host to our site and names every other host", () => {
+  it("ties both live sites to our site and names every other host", () => {
     const real = ourSiteHost();
+    expect(ourSiteHosts()).toEqual([real, LOVABLE_SITE_HOST]);
     expect(isOurSiteHost(real)).toBe(true);
     expect(isOurSiteHost(`www.${real}`)).toBe(true);
-    expect(isOurSiteHost("autograntai.lovable.app")).toBe(false);
+    expect(isOurSiteHost(LOVABLE_SITE_HOST)).toBe(true);
     expect(isOurSiteHost("makersmarks-autogrant-ai.example.workers.dev")).toBe(false);
+    expect(isOurSiteHost("id-preview--abc.lovable.app")).toBe(false);
     expect(isOurSiteHost("")).toBe(false);
     expect(siteName(real)).toBe(OUR_SITE_LABEL);
-    expect(siteName("autograntai.lovable.app")).toBe("autograntai.lovable.app");
+    expect(siteName(LOVABLE_SITE_HOST)).toBe(LOVABLE_SITE_LABEL);
     expect(siteName("makersmarks-autogrant-ai.example.workers.dev")).toBe(
       "makersmarks-autogrant-ai.example.workers.dev",
     );
@@ -131,7 +136,7 @@ describe("traffic report", () => {
       event({
         id: "3",
         sessionId: "session-0002",
-        properties: { site: "autograntai.lovable.app" },
+        properties: { site: LOVABLE_SITE_HOST },
       }),
       event({ id: "4", sessionId: "session-0003", properties: {} }),
       event({
@@ -151,16 +156,23 @@ describe("traffic report", () => {
     expect(report.sites).toEqual(
       expect.arrayContaining([
         { key: OUR_SITE_LABEL, count: 1 },
-        { key: "autograntai.lovable.app", count: 1 },
+        { key: LOVABLE_SITE_LABEL, count: 1 },
         { key: "Not recorded", count: 1 },
         { key: PREVIEW_SITE_LABEL, count: 2 },
       ]),
     );
 
     const summary = siteVisitSummary(events);
-    expect(summary[0]).toEqual({
+    expect(summary.filter((row) => row.counted)).toHaveLength(2);
+    expect(summary.find((row) => row.host === real)).toEqual({
       host: real,
       label: OUR_SITE_LABEL,
+      sessions: 1,
+      counted: true,
+    });
+    expect(summary.find((row) => row.host === LOVABLE_SITE_HOST)).toEqual({
+      host: LOVABLE_SITE_HOST,
+      label: LOVABLE_SITE_LABEL,
       sessions: 1,
       counted: true,
     });
@@ -168,12 +180,6 @@ describe("traffic report", () => {
       host: "",
       label: PREVIEW_SITE_LABEL,
       sessions: 2,
-      counted: false,
-    });
-    expect(summary.find((row) => row.label === "autograntai.lovable.app")).toEqual({
-      host: "autograntai.lovable.app",
-      label: "autograntai.lovable.app",
-      sessions: 1,
       counted: false,
     });
     expect(summary.find((row) => row.label === "Not recorded")).toEqual({

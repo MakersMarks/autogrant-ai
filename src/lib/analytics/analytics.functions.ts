@@ -6,8 +6,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   isAnalyticsOwner,
   isOurSiteHost,
+  isPreviewHost,
   isTestAccountEmail,
-  ourSiteHost,
+  ourSiteHosts,
   sanitizeEvent,
   siteVisitSummary,
   type AnalyticsEvent,
@@ -208,6 +209,9 @@ export const recordAnalytics = createServerFn({ method: "POST" })
     try {
       const request = getRequest();
       const host = (request?.headers.get("host") ?? "").trim().toLowerCase();
+      // A Lovable preview build or a local dev address is testing, not real
+      // use, so its events are dropped at the door and never stored.
+      if (isPreviewHost(host)) return { recorded: 0, reason: "" };
       if (/^[a-z0-9.-]{3,120}$/u.test(host)) site = host;
       const token = request?.headers.get("authorization")?.replace(/^Bearer\s+/iu, "") ?? "";
       const header = request?.headers.get("cf-ipcountry")?.toUpperCase() ?? "";
@@ -383,8 +387,9 @@ export const loadAnalytics = createServerFn({ method: "POST" })
         .map(rowToEvent)
         .filter((event): event is AnalyticsEvent => event !== null)
         .filter((event) => !event.userId || !excludedUserIds.has(event.userId));
-      // Every traffic number on the board counts only visits served by the real
-      // site address. Other hosts are listed so the owner sees what was left out.
+      // Every traffic number on the board counts only visits served by our two
+      // live sites. Preview builds, other hosts and untagged visits are listed
+      // so the owner sees what was left out.
       const siteVisits = siteVisitSummary(allEvents);
       const events = allEvents.filter((event) =>
         isOurSiteHost(String(event.properties?.["site"] ?? "")),
@@ -402,7 +407,7 @@ export const loadAnalytics = createServerFn({ method: "POST" })
         reason: "",
         events,
         siteVisits,
-        siteHost: ourSiteHost(),
+        siteHosts: ourSiteHosts(),
         founders,
         applications,
         signups,

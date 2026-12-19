@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  LOVABLE_SITE_HOST,
+  LOVABLE_SITE_LABEL,
   OUR_SITE_LABEL,
   PREVIEW_SITE_LABEL,
   ourSiteHost,
@@ -68,7 +70,7 @@ type LoadResult = {
     sessions: number;
     counted: boolean;
   }>;
-  siteHost?: string;
+  siteHosts?: string[];
   founders?: {
     total: number;
     newInWindow: number;
@@ -573,7 +575,7 @@ describe("OwnerAnalytics", () => {
     expect(within(panel).getByText(/55 pages checked/)).toBeInTheDocument();
   });
 
-  it("ties the board to the real site and lists visits that are not counted", async () => {
+  it("ties the board to both live sites and lists visits that are not counted", async () => {
     const real = ourSiteHost();
     load.mockResolvedValue({
       ok: true,
@@ -582,24 +584,35 @@ describe("OwnerAnalytics", () => {
       events: [
         event("a", "page_view", { properties: { site: real } }),
         event("b", "page_view", { properties: { site: real } }),
+        event("c", "page_view", { properties: { site: LOVABLE_SITE_HOST } }),
       ],
       siteVisits: [
         { host: real, label: OUR_SITE_LABEL, sessions: 2, counted: true },
+        { host: LOVABLE_SITE_HOST, label: LOVABLE_SITE_LABEL, sessions: 1, counted: true },
         { host: "", label: PREVIEW_SITE_LABEL, sessions: 5, counted: false },
         { host: "", label: "Not recorded", sessions: 3, counted: false },
       ],
     });
     render(<OwnerAnalytics />);
 
-    await waitFor(() => expect(screen.getByTestId("stat-visits")).toHaveTextContent("2"));
-    expect(screen.getByTestId("board-site")).toHaveTextContent(real);
-    expect(screen.getByTestId("health-site")).toHaveTextContent(`Traffic: ${real} only`);
+    await waitFor(() => expect(screen.getByTestId("stat-visits")).toHaveTextContent("3"));
+    expect(screen.getByTestId("board-site")).toHaveTextContent(`${real} + ${LOVABLE_SITE_HOST}`);
+    expect(screen.getByTestId("health-site")).toHaveTextContent(
+      "Traffic: live sites only · previews not counted",
+    );
     const bySite = screen.getByTestId("traffic-by-site");
     expect(within(bySite).getByText(/2 sessions · counted/)).toBeTruthy();
+    expect(within(bySite).getByText(/1 session · counted/)).toBeTruthy();
     expect(within(bySite).getByText(/5 sessions · not counted/)).toBeTruthy();
     expect(within(bySite).getByText(/3 sessions · not counted/)).toBeTruthy();
+    expect(within(bySite).getByText(LOVABLE_SITE_LABEL)).toBeTruthy();
     expect(within(bySite).getByText(PREVIEW_SITE_LABEL)).toBeTruthy();
-    expect(within(bySite).getByText(/counts only visits served by/)).toBeTruthy();
+    expect(screen.getByTestId("site-counted-total")).toHaveTextContent(
+      "Total counted: 3 visits across our two live sites.",
+    );
+    expect(
+      within(bySite).getByText(/counts only visits served by our two live sites/),
+    ).toBeTruthy();
   });
 
   it("asks a signed-out visitor to sign in first", async () => {

@@ -40,7 +40,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 import { recordAnalytics, loadAnalytics, ownerAccess } from "@/lib/analytics/analytics.functions";
-import { ourSiteHost } from "@/lib/analytics/events";
+import { LOVABLE_SITE_HOST, ourSiteHost } from "@/lib/analytics/events";
 import { findEquipmentPrice, getSearchBudget } from "@/lib/prices/price.functions";
 
 // Handler tests supply already-verified middleware context; real role grants
@@ -177,7 +177,7 @@ describe("private analytics", () => {
     await call(recordAnalytics, { events: [{ ...input, userId: "someone-else" }] });
     expect(state.insert.mock.calls[0]?.[0]?.[0]?.user_id).toBeNull();
   });
-  it("counts only rows served by the real site and lists the rest as not counted", async () => {
+  it("counts only rows served by our two live sites and lists the rest as not counted", async () => {
     const real = ourSiteHost();
     const row = (id: string, site?: string) => ({
       id,
@@ -191,20 +191,22 @@ describe("private analytics", () => {
     state.page.mockResolvedValue({
       data: [
         row("a", real),
-        row("b", "autograntai.lovable.app"),
+        row("b", LOVABLE_SITE_HOST),
         row("c", "id-preview--abc.lovable.app"),
         row("d"),
+        row("e", "preview--autograntai.lovable.app"),
       ],
       error: null,
     });
     const result = await call(loadAnalytics, { days: 30 }, context("magoneesupport@gmail.com"));
     expect(result.ok).toBe(true);
-    expect(result.events.map((event: { id: string }) => event.id)).toEqual(["a"]);
+    expect(result.events.map((event: { id: string }) => event.id)).toEqual(["a", "b"]);
     const visits = result.siteVisits ?? [];
-    expect(visits.find((row) => row.counted)).toMatchObject({ host: real, sessions: 1 });
-    expect(visits.find((row) => row.label === "autograntai.lovable.app")).toMatchObject({
+    expect(visits.filter((row) => row.counted)).toHaveLength(2);
+    expect(visits.find((row) => row.host === real)).toMatchObject({ sessions: 1, counted: true });
+    expect(visits.find((row) => row.host === LOVABLE_SITE_HOST)).toMatchObject({
       sessions: 1,
-      counted: false,
+      counted: true,
     });
     expect(visits.find((row) => row.label === "Not recorded")).toMatchObject({
       sessions: 1,
@@ -213,6 +215,14 @@ describe("private analytics", () => {
     expect(visits.filter((row) => !row.counted).reduce((sum, row) => sum + row.sessions, 0)).toBe(
       3,
     );
+  });
+  it("drops preview build events at the door instead of storing them", async () => {
+    state.request = new Request("https://id-preview--abc.lovable.app", {
+      headers: { host: "id-preview--abc.lovable.app" },
+    });
+    const result = await call(recordAnalytics, { events: [input] });
+    expect(result).toEqual({ recorded: 0, reason: "" });
+    expect(state.insert).not.toHaveBeenCalled();
   });
   it("reads beyond the first 1000 rows", async () => {
     const row = {

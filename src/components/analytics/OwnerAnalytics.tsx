@@ -9,7 +9,7 @@ import {
   channelConversion,
   funnelReport,
   grantLeaderboard,
-  ourSiteHost,
+  ourSiteHosts,
   trafficReport,
   type AnalyticsEvent,
   type AnalyticsRange,
@@ -56,7 +56,7 @@ type LoadResult = {
   reason: string;
   events: AnalyticsEvent[];
   siteVisits?: SiteVisitSummary[];
-  siteHost?: string;
+  siteHosts?: string[];
   founders?: FounderSummary | null;
   applications?: ApplicationSummary | null;
   signups?: SignupRow[] | null;
@@ -364,8 +364,9 @@ export function OwnerAnalytics() {
                 Executive Board Intelligence
               </h1>
               <p className="mt-1 text-xs text-teal-50/70">
-                AutoGrant AI · <span data-testid="board-site">{ourSiteHost()}</span> · counts of
-                visits to this site and records stored by it, last {days} days. Not estimates.
+                AutoGrant AI · <span data-testid="board-site">{ourSiteHosts().join(" + ")}</span> ·
+                counts of visits to our live sites and records stored by them, last {days} days. Not
+                estimates.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 print:hidden">
@@ -407,7 +408,7 @@ export function OwnerAnalytics() {
               {result?.emailAlerts ? "Email alerts: On" : "Email alerts: Off"}
             </span>
             <span data-testid="health-test-accounts">Test accounts: left out of every number</span>
-            <span data-testid="health-site">Traffic: {ourSiteHost()} only</span>
+            <span data-testid="health-site">Traffic: live sites only · previews not counted</span>
             <span>AI usage: Not tracked</span>
           </div>
         </div>
@@ -561,7 +562,7 @@ export function OwnerAnalytics() {
               <Kpi
                 label="Visitors"
                 value={String(kpis?.visits ?? traffic.visits)}
-                hint={`${traffic.pageviews} pageviews · ${traffic.viewsPerVisit.toFixed(2)} per visit`}
+                hint={`${traffic.pageviews} pageviews · ${traffic.viewsPerVisit.toFixed(2)} per visit · sessions, not unique people`}
                 testId="stat-visits"
               />
               <Kpi
@@ -991,7 +992,7 @@ export function OwnerAnalytics() {
                   <ul className="mt-1.5 space-y-1.5">
                     {siteVisits.slice(0, 6).map((row) => (
                       <li
-                        key={row.counted ? "our-site" : row.host || row.label}
+                        key={row.host || row.label}
                         className="flex items-baseline justify-between gap-3 text-xs"
                       >
                         <span
@@ -1019,10 +1020,18 @@ export function OwnerAnalytics() {
                     not shown.
                   </p>
                 ) : null}
-                <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
-                  Every traffic number on this page counts only visits served by {ourSiteHost()}.
-                  Visits from other addresses, Lovable preview builds and visits stored before the
-                  site was recorded are listed here and are not counted.
+                <p
+                  className="mt-1.5 text-[11px] font-semibold text-slate-700"
+                  data-testid="site-counted-total"
+                >
+                  Total counted: {traffic.visits} visit{traffic.visits === 1 ? "" : "s"} across our
+                  two live sites.
+                </p>
+                <p className="mt-1 text-[11px] leading-snug text-slate-500">
+                  Every traffic number on this page counts only visits served by our two live sites:{" "}
+                  {ourSiteHosts().join(" and ")}. Visits from Lovable preview builds, other
+                  addresses and visits stored before the site was recorded are listed here and are
+                  not counted.
                 </p>
               </div>
               {channels.length ? (

@@ -219,6 +219,9 @@ export function channelConversion(events: readonly AnalyticsEvent[]): ChannelCon
 /** The real public address of our site (the Cloudflare Worker). */
 const REAL_SITE_HOST = "makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev";
 
+/** The Lovable publish of the same app, which is also a live site. */
+export const LOVABLE_SITE_HOST = "autograntai.lovable.app";
+
 function bareHost(host: string | null | undefined): string {
   return (host ?? "")
     .trim()
@@ -258,27 +261,36 @@ export function ourSiteHost(): string {
   return REAL_SITE_HOST;
 }
 
-/** The one row name for visits served by our real site. */
+/** The row name for visits served by our main live site. */
 export const OUR_SITE_LABEL = "Our site (AutoGrant AI)";
+
+/** The row name for visits served by the Lovable publish. */
+export const LOVABLE_SITE_LABEL = "Our site · Lovable publish";
 
 /** The label for a Lovable editor preview build, which is not the live site. */
 export const PREVIEW_SITE_LABEL = "Lovable preview (not the live site)";
 
-/** True only for the one public address of our real site. */
+/** Both live addresses of our site: the Cloudflare Worker and the Lovable publish. */
+export function ourSiteHosts(): string[] {
+  return [...new Set([ourSiteHost(), LOVABLE_SITE_HOST])];
+}
+
+/** True for either live address of our site. A preview build is never counted. */
 export function isOurSiteHost(host: string | null | undefined): boolean {
   const bare = bareHost(host);
-  return Boolean(bare) && bare === ourSiteHost();
+  return Boolean(bare) && (bare === ourSiteHost() || bare === LOVABLE_SITE_HOST);
 }
 
 /**
  * The plain name of the site that served a visit, from the stored host.
- * Only our own public address ties back to our site. A Lovable preview build
- * gets its own label, and any other host is shown by its own name.
+ * Our two live addresses tie back to our site. A Lovable preview build gets
+ * its own label, and any other host is shown by its own name.
  */
 export function siteName(host: string | null | undefined): string {
   const bare = bareHost(host);
   if (!bare) return "Not recorded";
   if (bare === ourSiteHost()) return OUR_SITE_LABEL;
+  if (bare === LOVABLE_SITE_HOST) return LOVABLE_SITE_LABEL;
   if (isPreviewHost(bare)) return PREVIEW_SITE_LABEL;
   return bare;
 }
@@ -286,17 +298,17 @@ export function siteName(host: string | null | undefined): string {
 export type SiteVisitSummary = {
   /** The stored host, or "" when the event has no site or is a preview build. */
   host: string;
-  /** Plain label: our site, a preview build, the host name, or "Not recorded". */
+  /** Plain label: our site, the Lovable publish, a preview build, the host name, or "Not recorded". */
   label: string;
   sessions: number;
-  /** True only for the one public address of our real site. */
+  /** True for our two live sites; false for preview builds and other hosts. */
   counted: boolean;
 };
 
 /**
- * One row per site address for the first event of each session. Only the row
- * for our own public address is counted in the traffic numbers; every other
- * row is listed so the owner can see what was left out.
+ * One row per site address for the first event of each session. Only the rows
+ * for our two live sites are counted in the traffic numbers; every other row
+ * is listed so the owner can see what was left out.
  */
 export function siteVisitSummary(events: readonly AnalyticsEvent[]): SiteVisitSummary[] {
   const firstBySession = new Map<string, AnalyticsEvent>();
@@ -308,9 +320,9 @@ export function siteVisitSummary(events: readonly AnalyticsEvent[]): SiteVisitSu
     const host = bareHost(String(event.properties?.["site"] ?? ""));
     const counted = isOurSiteHost(host);
     const preview = !counted && isPreviewHost(host);
-    const key = counted ? "our-site" : preview ? "preview" : host || "not-recorded";
+    const key = counted ? host : preview ? "preview" : host || "not-recorded";
     const row = rows.get(key) ?? {
-      host: counted ? ourSiteHost() : preview ? "" : host,
+      host: counted ? host : preview ? "" : host,
       label: siteName(host),
       sessions: 0,
       counted,
