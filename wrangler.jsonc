@@ -8,7 +8,10 @@
   // build output, so nothing below .output is committed.
   "main": ".output/server/index.mjs",
   "compatibility_date": "2026-11-29",
-  "compatibility_flags": ["nodejs_compat"],
+  // global_fetch_strictly_public sends the audit's fetch of our own public
+  // address out to Cloudflare's front door. Without it, a Worker that fetches
+  // its own hostname gets a 404 (error 1042) before the Worker runs.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // Runtime variables live on the Worker in the dashboard, not here; without
   // keep_vars, `wrangler deploy` deletes every variable this file does not
   // declare. See "Keep the dashboard and wrangler.jsonc in step" in README.md.

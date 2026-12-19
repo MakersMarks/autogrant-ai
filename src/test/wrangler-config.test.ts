@@ -12,6 +12,7 @@ type WranglerConfig = {
   assets?: { binding?: string; directory?: string };
   no_bundle?: boolean;
   keep_vars?: boolean;
+  compatibility_flags?: string[];
 };
 
 // The file uses only full-line `//` comments, so removing those lines is enough
@@ -42,5 +43,9 @@ describe("wrangler.jsonc", () => {
 
   it("keeps dashboard-managed variables instead of deleting them on deploy", () => {
     expect(readConfig().keep_vars).toBe(true);
+  });
+
+  it("lets the site audit fetch our own public address", () => {
+    expect(readConfig().compatibility_flags).toContain("global_fetch_strictly_public");
   });
 });
