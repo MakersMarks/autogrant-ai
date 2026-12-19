@@ -5,8 +5,11 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   isAnalyticsOwner,
+  isOurSiteHost,
   isTestAccountEmail,
+  ourSiteHost,
   sanitizeEvent,
+  siteVisitSummary,
   type AnalyticsEvent,
   type AnalyticsEventInput,
 } from "./events";
@@ -376,10 +379,16 @@ export const loadAnalytics = createServerFn({ method: "POST" })
         admin,
         rows.map((row) => String(row["user_id"] ?? "")),
       );
-      const events = rows
+      const allEvents = rows
         .map(rowToEvent)
         .filter((event): event is AnalyticsEvent => event !== null)
         .filter((event) => !event.userId || !excludedUserIds.has(event.userId));
+      // Every traffic number on the board counts only visits served by the real
+      // site address. Other hosts are listed so the owner sees what was left out.
+      const siteVisits = siteVisitSummary(allEvents);
+      const events = allEvents.filter((event) =>
+        isOurSiteHost(String(event.properties?.["site"] ?? "")),
+      );
       const [founders, applications, inbox, signups] = await Promise.all([
         readFounders(admin, since, excludedUserIds),
         readApplications(admin, excludedUserIds),
@@ -392,6 +401,8 @@ export const loadAnalytics = createServerFn({ method: "POST" })
         status: 200,
         reason: "",
         events,
+        siteVisits,
+        siteHost: ourSiteHost(),
         founders,
         applications,
         signups,

@@ -6,7 +6,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { acknowledgeOwnerAlerts, loadAnalytics } from "@/lib/analytics/analytics.functions";
 import type { OwnerAlert, OwnerInbox } from "@/lib/analytics/owner-alert";
 import {
-  OUR_SITE_LABEL,
   channelConversion,
   funnelReport,
   grantLeaderboard,
@@ -14,6 +13,7 @@ import {
   trafficReport,
   type AnalyticsEvent,
   type AnalyticsRange,
+  type SiteVisitSummary,
 } from "@/lib/analytics/events";
 import { draftQualityReport } from "@/lib/analytics/draft-quality";
 import { stallReport } from "@/lib/analytics/stall-report";
@@ -55,6 +55,8 @@ type LoadResult = {
   status?: number;
   reason: string;
   events: AnalyticsEvent[];
+  siteVisits?: SiteVisitSummary[];
+  siteHost?: string;
   founders?: FounderSummary | null;
   applications?: ApplicationSummary | null;
   signups?: SignupRow[] | null;
@@ -302,6 +304,7 @@ export function OwnerAnalytics() {
   }
 
   const traffic = result?.ok ? trafficReport(result.events, days) : null;
+  const siteVisits = result?.siteVisits ?? [];
   const funnel = result?.ok ? funnelReport(result.events) : null;
   const demand = result?.ok ? grantLeaderboard(result.events) : [];
   const quality = result?.ok ? draftQualityReport(result.events) : null;
@@ -362,7 +365,7 @@ export function OwnerAnalytics() {
               </h1>
               <p className="mt-1 text-xs text-teal-50/70">
                 AutoGrant AI · <span data-testid="board-site">{ourSiteHost()}</span> · counts of
-                stored records, last {days} days. Not estimates.
+                visits to this site and records stored by it, last {days} days. Not estimates.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 print:hidden">
@@ -404,6 +407,7 @@ export function OwnerAnalytics() {
               {result?.emailAlerts ? "Email alerts: On" : "Email alerts: Off"}
             </span>
             <span data-testid="health-test-accounts">Test accounts: left out of every number</span>
+            <span data-testid="health-site">Traffic: {ourSiteHost()} only</span>
             <span>AI usage: Not tracked</span>
           </div>
         </div>
@@ -982,13 +986,43 @@ export function OwnerAnalytics() {
                 fired the quiz finish event.
               </p>
               <div className="mt-3" data-testid="traffic-by-site">
-                <MixList title="Visits by site" items={traffic.sites} total={traffic.visits} />
+                <p className={rowLabel}>Visits by site</p>
+                {siteVisits.length ? (
+                  <ul className="mt-1.5 space-y-1.5">
+                    {siteVisits.slice(0, 6).map((row) => (
+                      <li
+                        key={row.counted ? "our-site" : row.host || row.label}
+                        className="flex items-baseline justify-between gap-3 text-xs"
+                      >
+                        <span
+                          className="min-w-0 truncate text-slate-700"
+                          title={row.host || row.label}
+                        >
+                          {row.label}
+                          {row.counted && row.host ? (
+                            <span className="text-slate-400"> · {row.host}</span>
+                          ) : null}
+                        </span>
+                        <span className={`shrink-0 text-slate-500 ${num}`}>
+                          {row.sessions} session{row.sessions === 1 ? "" : "s"} ·{" "}
+                          {row.counted ? "counted" : "not counted"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1 text-xs text-slate-500">No visits recorded yet.</p>
+                )}
+                {siteVisits.length > 6 ? (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {siteVisits.length - 6} more address{siteVisits.length - 6 === 1 ? "" : "es"}{" "}
+                    not shown.
+                  </p>
+                ) : null}
                 <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
-                  Each session counts once, under the site that served it. Visits from the
-                  Cloudflare Worker and the Lovable publish count as {OUR_SITE_LABEL}. Any other
-                  address is listed by its host name. A visit stored before the site was recorded
-                  says “Not recorded”. Lovable&apos;s own dashboard counts page loads its own way,
-                  so its total can differ from this table.
+                  Every traffic number on this page counts only visits served by {ourSiteHost()}.
+                  Visits from other addresses, Lovable preview builds and visits stored before the
+                  site was recorded are listed here and are not counted.
                 </p>
               </div>
               {channels.length ? (

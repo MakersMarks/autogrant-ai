@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AnalyticsEvent } from "@/lib/analytics/events";
+import {
+  OUR_SITE_LABEL,
+  PREVIEW_SITE_LABEL,
+  ourSiteHost,
+  type AnalyticsEvent,
+} from "@/lib/analytics/events";
 
 const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
 
@@ -57,6 +62,13 @@ type LoadResult = {
   status?: number;
   reason: string;
   events: AnalyticsEvent[];
+  siteVisits?: Array<{
+    host: string;
+    label: string;
+    sessions: number;
+    counted: boolean;
+  }>;
+  siteHost?: string;
   founders?: {
     total: number;
     newInWindow: number;
@@ -559,6 +571,35 @@ describe("OwnerAnalytics", () => {
     expect(within(panel).getByText("Fixed since the last audit")).toBeInTheDocument();
     expect(within(panel).getByText("Missing title tag")).toBeInTheDocument();
     expect(within(panel).getByText(/55 pages checked/)).toBeInTheDocument();
+  });
+
+  it("ties the board to the real site and lists visits that are not counted", async () => {
+    const real = ourSiteHost();
+    load.mockResolvedValue({
+      ok: true,
+      configured: true,
+      reason: "",
+      events: [
+        event("a", "page_view", { properties: { site: real } }),
+        event("b", "page_view", { properties: { site: real } }),
+      ],
+      siteVisits: [
+        { host: real, label: OUR_SITE_LABEL, sessions: 2, counted: true },
+        { host: "", label: PREVIEW_SITE_LABEL, sessions: 5, counted: false },
+        { host: "", label: "Not recorded", sessions: 3, counted: false },
+      ],
+    });
+    render(<OwnerAnalytics />);
+
+    await waitFor(() => expect(screen.getByTestId("stat-visits")).toHaveTextContent("2"));
+    expect(screen.getByTestId("board-site")).toHaveTextContent(real);
+    expect(screen.getByTestId("health-site")).toHaveTextContent(`Traffic: ${real} only`);
+    const bySite = screen.getByTestId("traffic-by-site");
+    expect(within(bySite).getByText(/2 sessions · counted/)).toBeTruthy();
+    expect(within(bySite).getByText(/5 sessions · not counted/)).toBeTruthy();
+    expect(within(bySite).getByText(/3 sessions · not counted/)).toBeTruthy();
+    expect(within(bySite).getByText(PREVIEW_SITE_LABEL)).toBeTruthy();
+    expect(within(bySite).getByText(/counts only visits served by/)).toBeTruthy();
   });
 
   it("asks a signed-out visitor to sign in first", async () => {

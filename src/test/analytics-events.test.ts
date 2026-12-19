@@ -2,14 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import {
   OUR_SITE_LABEL,
+  PREVIEW_SITE_LABEL,
   channelFor,
   cleanProperties,
   funnelReport,
   grantLeaderboard,
   growthSuggestions,
   isAnalyticsOwner,
+  isOurSiteHost,
+  ourSiteHost,
   sanitizeEvent,
   siteName,
+  siteVisitSummary,
   trafficReport,
   type AnalyticsEvent,
 } from "@/lib/analytics/events";
@@ -101,37 +105,83 @@ describe("traffic report", () => {
     expect(report.devices).toEqual([{ key: "mobile", count: 2 }]);
   });
 
-  it("counts each session under the site that served it", () => {
+  it("ties only our real site host to our site and names every other host", () => {
+    const real = ourSiteHost();
+    expect(isOurSiteHost(real)).toBe(true);
+    expect(isOurSiteHost(`www.${real}`)).toBe(true);
+    expect(isOurSiteHost("autograntai.lovable.app")).toBe(false);
+    expect(isOurSiteHost("makersmarks-autogrant-ai.example.workers.dev")).toBe(false);
+    expect(isOurSiteHost("")).toBe(false);
+    expect(siteName(real)).toBe(OUR_SITE_LABEL);
+    expect(siteName("autograntai.lovable.app")).toBe("autograntai.lovable.app");
+    expect(siteName("makersmarks-autogrant-ai.example.workers.dev")).toBe(
+      "makersmarks-autogrant-ai.example.workers.dev",
+    );
+    expect(siteName("id-preview--abc.lovable.app")).toBe(PREVIEW_SITE_LABEL);
+    expect(siteName("preview--autograntai.lovable.app")).toBe(PREVIEW_SITE_LABEL);
+    expect(siteName("autogrant.example.com")).toBe("autogrant.example.com");
+    expect(siteName("")).toBe("Not recorded");
+  });
+
+  it("counts each session under the site that served it and lists what is not counted", () => {
+    const real = ourSiteHost();
     const events = [
-      event({
-        id: "1",
-        sessionId: "session-0001",
-        properties: { site: "makersmarks-autogrant-ai.example.workers.dev" },
-      }),
-      event({
-        id: "2",
-        sessionId: "session-0001",
-        properties: { site: "makersmarks-autogrant-ai.example.workers.dev" },
-      }),
+      event({ id: "1", sessionId: "session-0001", properties: { site: real } }),
+      event({ id: "2", sessionId: "session-0001", properties: { site: real } }),
       event({
         id: "3",
         sessionId: "session-0002",
-        properties: { site: "autogrant-ai.lovable.app" },
+        properties: { site: "autograntai.lovable.app" },
       }),
       event({ id: "4", sessionId: "session-0003", properties: {} }),
+      event({
+        id: "5",
+        sessionId: "session-0004",
+        properties: { site: "id-preview--abc.lovable.app" },
+      }),
+      event({
+        id: "6",
+        sessionId: "session-0005",
+        properties: { site: "id-preview-123--abc.lovable.app" },
+      }),
     ];
 
     const report = trafficReport(events, 7);
+    expect(report.visits).toBe(5);
+    expect(report.sites).toEqual(
+      expect.arrayContaining([
+        { key: OUR_SITE_LABEL, count: 1 },
+        { key: "autograntai.lovable.app", count: 1 },
+        { key: "Not recorded", count: 1 },
+        { key: PREVIEW_SITE_LABEL, count: 2 },
+      ]),
+    );
 
-    expect(report.visits).toBe(3);
-    expect(report.sites).toEqual([
-      { key: OUR_SITE_LABEL, count: 2 },
-      { key: "Not recorded", count: 1 },
-    ]);
-    expect(siteName("autogrant-ai.lovable.app")).toBe(OUR_SITE_LABEL);
-    expect(siteName("makersmarks-autogrant-ai.example.workers.dev")).toBe(OUR_SITE_LABEL);
-    expect(siteName("autogrant.example.com")).toBe("autogrant.example.com");
-    expect(siteName("")).toBe("Not recorded");
+    const summary = siteVisitSummary(events);
+    expect(summary[0]).toEqual({
+      host: real,
+      label: OUR_SITE_LABEL,
+      sessions: 1,
+      counted: true,
+    });
+    expect(summary.find((row) => row.label === PREVIEW_SITE_LABEL)).toEqual({
+      host: "",
+      label: PREVIEW_SITE_LABEL,
+      sessions: 2,
+      counted: false,
+    });
+    expect(summary.find((row) => row.label === "autograntai.lovable.app")).toEqual({
+      host: "autograntai.lovable.app",
+      label: "autograntai.lovable.app",
+      sessions: 1,
+      counted: false,
+    });
+    expect(summary.find((row) => row.label === "Not recorded")).toEqual({
+      host: "",
+      label: "Not recorded",
+      sessions: 1,
+      counted: false,
+    });
   });
 
   it("classifies AI, social and marketing sources", () => {

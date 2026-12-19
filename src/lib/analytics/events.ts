@@ -216,37 +216,114 @@ export function channelConversion(events: readonly AnalyticsEvent[]): ChannelCon
     .sort((a, b) => b.visits - a.visits || a.channel.localeCompare(b.channel));
 }
 
-/** The public address of our site, without the protocol. */
-export function ourSiteHost(): string {
-  try {
-    return new URL(SITE_URL).hostname.replace(/^www\./u, "").toLowerCase();
-  } catch {
-    return "makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev";
-  }
+/** The real public address of our site (the Cloudflare Worker). */
+const REAL_SITE_HOST = "makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev";
+
+function bareHost(host: string | null | undefined): string {
+  return (host ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/u, "")
+    .replace(/^www\./u, "");
 }
 
-/** The one row name for visits served by any address of our app. */
+/** True for a Lovable editor preview build or a local dev address. */
+export function isPreviewHost(host: string | null | undefined): boolean {
+  const bare = bareHost(host);
+  if (!bare) return false;
+  return (
+    bare.startsWith("id-preview-") ||
+    bare.startsWith("preview--") ||
+    bare === "localhost" ||
+    bare.endsWith(".lovableproject.com") ||
+    bare.endsWith(".lovableproject-dev.com") ||
+    bare.endsWith(".lovable.dev") ||
+    bare === "lovable.dev" ||
+    bare.endsWith(".freebuff.site")
+  );
+}
+
+/**
+ * The public address of our real site, without the protocol. A Lovable copy
+ * or a preview build never becomes the site address, so the owner board ties
+ * to the Cloudflare Worker even when it is opened on another copy.
+ */
+export function ourSiteHost(): string {
+  try {
+    const host = bareHost(new URL(SITE_URL).hostname);
+    if (host && !isPreviewHost(host) && !host.endsWith(".lovable.app")) return host;
+  } catch {
+    // Fall through to the Worker address.
+  }
+  return REAL_SITE_HOST;
+}
+
+/** The one row name for visits served by our real site. */
 export const OUR_SITE_LABEL = "Our site (AutoGrant AI)";
+
+/** The label for a Lovable editor preview build, which is not the live site. */
+export const PREVIEW_SITE_LABEL = "Lovable preview (not the live site)";
+
+/** True only for the one public address of our real site. */
+export function isOurSiteHost(host: string | null | undefined): boolean {
+  const bare = bareHost(host);
+  return Boolean(bare) && bare === ourSiteHost();
+}
 
 /**
  * The plain name of the site that served a visit, from the stored host.
- * Every address of our app (the Cloudflare Worker, the Lovable publish and
- * the public domain) ties back to our site, so the owner reads one number for
- * AutoGrant AI. Any other host is shown by its own name.
+ * Only our own public address ties back to our site. A Lovable preview build
+ * gets its own label, and any other host is shown by its own name.
  */
 export function siteName(host: string | null | undefined): string {
-  const value = (host ?? "").trim().toLowerCase().replace(/:\d+$/u, "");
-  if (!value) return "Not recorded";
-  const bare = value.replace(/^www\./u, "");
-  if (
-    bare.endsWith(".workers.dev") ||
-    bare.endsWith(".lovable.app") ||
-    bare === "lovable.dev" ||
-    bare === ourSiteHost()
-  ) {
-    return OUR_SITE_LABEL;
-  }
+  const bare = bareHost(host);
+  if (!bare) return "Not recorded";
+  if (bare === ourSiteHost()) return OUR_SITE_LABEL;
+  if (isPreviewHost(bare)) return PREVIEW_SITE_LABEL;
   return bare;
+}
+
+export type SiteVisitSummary = {
+  /** The stored host, or "" when the event has no site or is a preview build. */
+  host: string;
+  /** Plain label: our site, a preview build, the host name, or "Not recorded". */
+  label: string;
+  sessions: number;
+  /** True only for the one public address of our real site. */
+  counted: boolean;
+};
+
+/**
+ * One row per site address for the first event of each session. Only the row
+ * for our own public address is counted in the traffic numbers; every other
+ * row is listed so the owner can see what was left out.
+ */
+export function siteVisitSummary(events: readonly AnalyticsEvent[]): SiteVisitSummary[] {
+  const firstBySession = new Map<string, AnalyticsEvent>();
+  for (const event of [...events].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    if (!firstBySession.has(event.sessionId)) firstBySession.set(event.sessionId, event);
+  }
+  const rows = new Map<string, SiteVisitSummary>();
+  for (const event of firstBySession.values()) {
+    const host = bareHost(String(event.properties?.["site"] ?? ""));
+    const counted = isOurSiteHost(host);
+    const preview = !counted && isPreviewHost(host);
+    const key = counted ? "our-site" : preview ? "preview" : host || "not-recorded";
+    const row = rows.get(key) ?? {
+      host: counted ? ourSiteHost() : preview ? "" : host,
+      label: siteName(host),
+      sessions: 0,
+      counted,
+    };
+    row.sessions += 1;
+    rows.set(key, row);
+  }
+  return [...rows.values()].sort(
+    (a, b) =>
+      Number(b.counted) - Number(a.counted) ||
+      b.sessions - a.sessions ||
+      a.label.localeCompare(b.label),
+  );
 }
 
 export type TrafficReport = {
