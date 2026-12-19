@@ -6,6 +6,14 @@
  * It never quotes a fee or a wait time, and it never claims a funder accepts a
  * substitute. Only the document keys the product already uses are listed.
  */
+import { SAM_REGISTRATION_UI_VISIBLE } from "./sam-registration";
+
+const SAM_DOCUMENT_KEYS = new Set([
+  "sam_registration_record",
+  "sam_gov_registration",
+  "uei_number",
+]);
+
 const DOCUMENT_ADVICE: Record<string, string> = {
   ein: "Get the EIN confirmation letter from the IRS. The IRS issues an EIN at no cost.",
   ein_letter: "Get the EIN confirmation letter from the IRS. The IRS issues an EIN at no cost.",
@@ -93,12 +101,15 @@ const DOCUMENT_ALTERNATIVE: Record<string, string> = {
 
 /** How the owner gets one document, or null when the key is not known. */
 export function documentAdvice(key: string): string | null {
-  return DOCUMENT_ADVICE[key.trim().toLowerCase()] ?? null;
+  const clean = key.trim().toLowerCase();
+  if (!SAM_REGISTRATION_UI_VISIBLE && SAM_DOCUMENT_KEYS.has(clean)) return null;
+  return DOCUMENT_ADVICE[clean] ?? null;
 }
 
 /** Plain steps, possible alternatives, and verified official links for one file. */
 export function documentHelp(key: string): DocumentHelp | null {
   const clean = key.trim().toLowerCase();
+  if (!SAM_REGISTRATION_UI_VISIBLE && SAM_DOCUMENT_KEYS.has(clean)) return null;
   const advice = DOCUMENT_ADVICE[clean];
   if (!advice) return null;
   return {

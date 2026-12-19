@@ -14,6 +14,8 @@
  * Deeper questions are keyed by the tag an answer sets, so a path opens only
  * when it can actually change the matches.
  */
+import { SAM_REGISTRATION_UI_VISIBLE } from "@/lib/grants/sam-registration";
+
 export type YesNoOption = {
   value: string;
   label: string;
@@ -97,7 +99,7 @@ const STARTER: Omit<YesNoQuestion, "id">[] = [
     tag: "f_federal",
     category: "Where the money comes from",
     question: "Are you willing to apply for federal funding?",
-    helper: "Federal awards are often larger. They need a SAM.gov registration and a UEI.",
+    helper: "Federal awards are often larger. They may need extra registrations.",
   },
   {
     tag: "technology_business",
@@ -311,7 +313,7 @@ const FOLLOW_UP_DOCUMENTS: Record<string, readonly string[]> = {
   "Does the business have a UEI from SAM.gov?": ["uei_number"],
 };
 
-export const FOLLOW_UP_QUESTION_BANK: readonly YesNoQuestion[] = Object.entries(FOLLOW_UPS).flatMap(
+const ALL_FOLLOW_UPS: readonly YesNoQuestion[] = Object.entries(FOLLOW_UPS).flatMap(
   ([tag, prompts]) =>
     prompts.map((prompt, followUpIndex) => {
       const skipForTags = FOLLOW_UP_SKIP_FOR_TAGS[prompt];
@@ -329,6 +331,17 @@ export const FOLLOW_UP_QUESTION_BANK: readonly YesNoQuestion[] = Object.entries(
       };
     }),
 );
+
+export function buildFollowUpQuestionBank(
+  includeSam: boolean = SAM_REGISTRATION_UI_VISIBLE,
+): readonly YesNoQuestion[] {
+  if (includeSam) return ALL_FOLLOW_UPS;
+  return ALL_FOLLOW_UPS.filter(
+    (question) => !/\bsam\.gov\b|\buei\b|\bcage\b/iu.test(question.question),
+  );
+}
+
+export const FOLLOW_UP_QUESTION_BANK: readonly YesNoQuestion[] = buildFollowUpQuestionBank();
 
 export const YES_NO_QUESTION_BANK: readonly YesNoQuestion[] = [
   ...STARTER_QUESTIONS,

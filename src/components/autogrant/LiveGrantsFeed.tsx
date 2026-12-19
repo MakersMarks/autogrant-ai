@@ -102,6 +102,7 @@ import { getGrantFitSignals } from "@/lib/grants/fit-feedback.functions";
 import type { AppliedGrant } from "@/lib/grants/applied";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { SamRegistrationCheck } from "@/components/autogrant/SamRegistrationCheck";
+import { SAM_REGISTRATION_UI_VISIBLE } from "@/lib/grants/sam-registration";
 import { FunderResearchLinks } from "@/components/autogrant/FunderResearchLinks";
 import { useSavedGrants } from "@/hooks/useSavedGrants";
 import { Button } from "@/components/ui/button";
@@ -1077,7 +1078,7 @@ export function LiveGrantsFeed({
       >
         Clear all filters
       </button>
-      {signedIn && showAdvancedCompliance && (
+      {SAM_REGISTRATION_UI_VISIBLE && signedIn && showAdvancedCompliance && (
         <div className="mt-3">
           <SamRegistrationCheck />
         </div>
@@ -1968,7 +1969,7 @@ export function LiveGrantsFeed({
                         {score.vaultReadiness.missing.map(vaultSlotLabel).join(", ")}.
                       </p>
                     ) : null}
-                    {score?.requiresSamWarning && (
+                    {SAM_REGISTRATION_UI_VISIBLE && score?.requiresSamWarning && (
                       <p>
                         This grant needs an active SAM.gov and UEI registration. Start at least 10
                         business days early. IRS checks or ID checks can take longer.

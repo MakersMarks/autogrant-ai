@@ -41,7 +41,7 @@ describe("EIN rule for one grant", () => {
 
 describe("base facts and documents a grant names", () => {
   it("names the info a real directory row states", () => {
-    const info = infoNeeds({
+    const record = {
       title: "Ulster County Entrepreneur Employment Grant",
       prerequisites: [
         "A for-profit business with five or fewer employees, counting the owners",
@@ -52,10 +52,12 @@ describe("base facts and documents a grant names", () => {
         allowedStates: ["NY"],
         allowedCounties: ["Ulster County"],
       },
-    });
+    };
+    const info = infoNeeds(record, { includeSam: true });
     expect(info.map((item) => item.key)).toEqual(
       expect.arrayContaining(["uei", "employees", "location"]),
     );
+    expect(infoNeeds(record).map((item) => item.key)).not.toContain("uei");
     const employees = info.find((item) => item.key === "employees");
     expect(employees?.label).toBe("How many people you employ");
     expect(employees?.evidence).toContain("five or fewer employees");
@@ -146,8 +148,22 @@ describe("base facts and documents a grant names", () => {
 
     const ulster = rows.find((row) => row.id === "ulster-county-entrepreneur-employment-grant");
     expect(ulster?.ein_status).toBe("not_stated");
-    expect(ulster?.info_needs).toEqual(expect.arrayContaining(["SAM.gov registration (UEI)"]));
+    expect(ulster?.info_needs ?? []).not.toEqual(
+      expect.arrayContaining(["SAM.gov registration (UEI)"]),
+    );
     expect(ulster?.documents).not.toEqual(expect.arrayContaining(["SAM.gov registration record"]));
+  });
+
+  it("hides SAM.gov needs in the UI and keeps them available to the backend", () => {
+    const record = { requiredDocuments: ["sam_registration_record"] };
+    expect(
+      grantNeeds(record).documents.some((item) => item.key === "sam_registration_record"),
+    ).toBe(false);
+    expect(
+      grantNeeds(record, null, { includeSam: true }).documents.some(
+        (item) => item.key === "sam_registration_record",
+      ),
+    ).toBe(true);
   });
 });
 

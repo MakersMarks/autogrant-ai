@@ -136,10 +136,14 @@ describe("draft eligibility gate", () => {
     );
   });
 
-  it("blocks a federal program when the saved answer says there is no UEI", () => {
+  it("keeps the SAM.gov UEI gate in the backend only", () => {
     const federal = pool({ poolTier: "federal", title: "Federal small business grant" });
+    const grant = grantFromPool(federal, "BC");
+    expect(draftVerdict(grant, owner, { ...saved, hasUei: false }, "hair salon").status).not.toBe(
+      "blocked",
+    );
     expect(
-      draftVerdict(grantFromPool(federal, "BC"), owner, { ...saved, hasUei: false }, "hair salon")
+      draftVerdict(grant, owner, { ...saved, hasUei: false }, "hair salon", { includeSam: true })
         .status,
     ).toBe("blocked");
   });

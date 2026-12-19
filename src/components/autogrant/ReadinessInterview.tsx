@@ -8,6 +8,12 @@ import {
   readinessTrackFor,
   readinessTrackLabel,
 } from "@/lib/drafting/readiness-interview";
+import { SAM_REGISTRATION_UI_VISIBLE } from "@/lib/grants/sam-registration";
+
+function readinessCopyVisible(name: string, note: string, alternative = ""): boolean {
+  if (SAM_REGISTRATION_UI_VISIBLE) return true;
+  return !/\bsam\.gov\b|\buei\b|\bcage\b/iu.test(`${name} ${note} ${alternative}`);
+}
 
 function factLabel(line: string) {
   const colon = line.indexOf(":");
@@ -50,7 +56,17 @@ export function ReadinessInterview({
   );
   const track = useMemo(() => readinessTrackFor(stage, entityType), [stage, entityType]);
   const questions = useMemo(() => readinessQuestionsFor(track), [track]);
-  const documents = useMemo(() => readinessDocumentsFor(track), [track]);
+  const documents = useMemo(
+    () =>
+      readinessDocumentsFor(track).filter((document) =>
+        readinessCopyVisible(document.name, document.note, document.alternative),
+      ),
+    [track],
+  );
+  const sources = useMemo(
+    () => readinessSources.filter((source) => readinessCopyVisible(source.label, source.note)),
+    [],
+  );
   const answeredCount = questions.filter((question) =>
     savedLabels.has(question.label.toLowerCase()),
   ).length;
@@ -250,7 +266,7 @@ export function ReadinessInterview({
           Where to find the data
         </summary>
         <ul className="mt-2 space-y-1.5">
-          {readinessSources.map((source) => (
+          {sources.map((source) => (
             <li key={source.url} className="text-[11px] leading-relaxed">
               <a
                 href={source.url}

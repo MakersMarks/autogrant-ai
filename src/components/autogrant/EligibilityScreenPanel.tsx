@@ -15,6 +15,7 @@ import { draftVerdictForFacts } from "@/lib/grants/draft-fit";
 import type { Grant } from "@/lib/grants";
 import { loadQuizAnswers } from "@/lib/quiz/storage";
 import { EinHelpButton } from "@/components/EinHelpButton";
+import { SAM_REGISTRATION_UI_VISIBLE } from "@/lib/grants/sam-registration";
 
 /**
  * Ask the eligibility questions once and save the answers on the account.
@@ -282,19 +283,21 @@ export function EligibilityScreenPanel({
               </select>
             </label>
 
-            <label className="space-y-1 text-xs">
-              <span className="block font-medium">SAM.gov UEI</span>
-              <select
-                aria-label="SAM.gov UEI"
-                value={boolValue(facts.hasUei)}
-                onChange={(event) => update("hasUei", boolChange(event.target.value))}
-                className={`${field} w-full`}
-              >
-                <option value="">Not stated</option>
-                <option value="yes">Yes, active registration</option>
-                <option value="no">No UEI</option>
-              </select>
-            </label>
+            {SAM_REGISTRATION_UI_VISIBLE && (
+              <label className="space-y-1 text-xs">
+                <span className="block font-medium">SAM.gov UEI</span>
+                <select
+                  aria-label="SAM.gov UEI"
+                  value={boolValue(facts.hasUei)}
+                  onChange={(event) => update("hasUei", boolChange(event.target.value))}
+                  className={`${field} w-full`}
+                >
+                  <option value="">Not stated</option>
+                  <option value="yes">Yes, active registration</option>
+                  <option value="no">No UEI</option>
+                </select>
+              </label>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2">

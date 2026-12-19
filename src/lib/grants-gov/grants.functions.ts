@@ -30,7 +30,7 @@ import { stateRegistry } from "@/lib/grants/sources/state-registry";
 import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
 import { fetchSbirSolicitations } from "./sbir-search.server";
 import { parseGrantsGovSearchResponse } from "./search-response";
-import { SAM_UEI_PATTERN, samRegistrationVerdict } from "@/lib/grants/sam-registration";
+import { SAM_UEI_PATTERN, parseSamEntityResponse } from "@/lib/grants/sam-registration";
 
 const GRANTS_GOV_API = "https://api.grants.gov/v1/api";
 const SIMPLER_GRANTS_API = "https://api.simpler.grants.gov";
@@ -1008,46 +1008,8 @@ export const verifySamRegistration = createServerFn({ method: "POST" })
       throw new Error(`SAM.gov status check failed (${response.status}). Try again later.`);
     }
 
-    const payload = (await response.json()) as { entityData?: Array<Record<string, unknown>> };
-    if (!Array.isArray(payload.entityData)) {
-      throw new Error(
-        "SAM.gov returned an unexpected response; the registration was not verified.",
-      );
-    }
-    const match = payload.entityData.find((entity) => {
-      const registration = entity["entityRegistration"] as Record<string, unknown> | undefined;
-      const entityUei = String(registration?.["ueiSAM"] ?? entity["ueiSAM"] ?? "").toUpperCase();
-      const entityCage = String(
-        registration?.["cageCode"] ?? entity["cageCode"] ?? "",
-      ).toUpperCase();
-      return (
-        (!data.uei || entityUei === data.uei.toUpperCase()) &&
-        (!data.cageCode || entityCage === data.cageCode.toUpperCase())
-      );
-    });
-    if (!match) {
-      return {
-        status:
-          data.uei && data.cageCode ? ("identifier_mismatch" as const) : ("not_found" as const),
-      };
-    }
-    const registration = match["entityRegistration"] as Record<string, unknown> | undefined;
-    const verdict = samRegistrationVerdict(
-      registration?.["registrationStatus"] ?? registration?.["samExtractCode"],
-    );
-    if (verdict === "active") {
-      return {
-        status: "active" as const,
-        expirationDate:
-          typeof registration?.["registrationExpirationDate"] === "string"
-            ? (registration["registrationExpirationDate"] as string)
-            : null,
-      };
-    }
-    if (verdict === "expired" || verdict === "inactive") {
-      return { status: verdict };
-    }
-    return { status: "unknown" as const };
+    const payload: unknown = await response.json();
+    return parseSamEntityResponse(payload, data);
   });
 
 export const summarizeGrant = createServerFn({ method: "POST" })

@@ -44,6 +44,7 @@ import {
   type DocumentIntakeRequest,
 } from "@/components/autogrant/DocumentIntakeDialog";
 import type { VaultUploadResult } from "@/lib/vault-intake";
+import { SAM_REGISTRATION_UI_VISIBLE } from "@/lib/grants/sam-registration";
 
 type PendingVaultIntake = DocumentIntakeRequest & {
   id: string;
@@ -740,7 +741,9 @@ function IndexComponent() {
     ).map((requirement) => ({ key: requirement.key, name: requirement.name, required: true }));
     return [
       ...new Map(
-        [...coreVaultSlots, ...CUSTOM_DOC_SLOTS, ...industrySlots].map((slot) => [slot.key, slot]),
+        [...coreVaultSlots, ...CUSTOM_DOC_SLOTS, ...industrySlots]
+          .filter((slot) => SAM_REGISTRATION_UI_VISIBLE || slot.key !== "sam_registration_record")
+          .map((slot) => [slot.key, slot]),
       ).values(),
     ];
   }, [coreVaultSlots, intake?.entity_type, intake?.industry]);

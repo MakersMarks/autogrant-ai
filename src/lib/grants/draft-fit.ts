@@ -53,6 +53,7 @@ export function draftVerdictForFacts(
   facts: OwnerFacts,
   grant: Pick<Grant, "id" | "title" | "funder" | "eligibilityReason" | "screen">,
   industry: string,
+  options: { includeSam?: boolean } = {},
 ): EligibilityVerdict {
   const business = businessForIndustry(industry);
   const fits = tradeFits(
@@ -80,7 +81,7 @@ export function draftVerdictForFacts(
       code: "different_trade",
     };
   }
-  return screenEligibility(facts, grant.screen ?? { title: grant.title });
+  return screenEligibility(facts, grant.screen ?? { title: grant.title }, options);
 }
 
 /** The same verdict from a saved profile and the owner's saved answers. */
@@ -89,6 +90,7 @@ export function draftVerdict(
   profile: Record<string, unknown> | null | undefined,
   saved: unknown,
   industry: string,
+  options: { includeSam?: boolean } = {},
 ): EligibilityVerdict {
   const lifecycle = profile?.["lifecycle_stage"];
   if (
@@ -104,5 +106,5 @@ export function draftVerdict(
       missing: [],
     };
   }
-  return draftVerdictForFacts(factsFromSaved(profile, saved), grant, industry);
+  return draftVerdictForFacts(factsFromSaved(profile, saved), grant, industry, options);
 }

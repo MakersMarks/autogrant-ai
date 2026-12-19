@@ -1,4 +1,18 @@
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
+import { SAM_REGISTRATION_UI_VISIBLE } from "./sam-registration";
+
+export type GrantNeedsOptions = { includeSam?: boolean };
+
+const SAM_INFO_KEYS = new Set(["uei"]);
+const SAM_DOCUMENT_KEYS = new Set([
+  "sam_registration_record",
+  "sam_gov_registration",
+  "uei_number",
+]);
+
+function showsSam(options: GrantNeedsOptions): boolean {
+  return options.includeSam ?? SAM_REGISTRATION_UI_VISIBLE;
+}
 
 /**
  * What each grant needs from the founder, read only from that grant's own
@@ -324,7 +338,8 @@ const INFO_RULES: ReadonlyArray<{
 ];
 
 /** Base facts the grant names, with the sentence that names each one. */
-export function infoNeeds(record: GrantNeedsRecord): InfoNeed[] {
+export function infoNeeds(record: GrantNeedsRecord, options: GrantNeedsOptions = {}): InfoNeed[] {
+  const showSam = showsSam(options);
   const sentences = recordSentences(record);
   const needs: InfoNeed[] = [];
   const seen = new Set<string>();
@@ -335,6 +350,7 @@ export function infoNeeds(record: GrantNeedsRecord): InfoNeed[] {
   };
 
   for (const rule of INFO_RULES) {
+    if (!showSam && SAM_INFO_KEYS.has(rule.key)) continue;
     const found = firstMatch(sentences, [rule.pattern]);
     if (found) {
       add({
@@ -346,7 +362,7 @@ export function infoNeeds(record: GrantNeedsRecord): InfoNeed[] {
     }
   }
 
-  if ((record.screen?.federal || record.screen?.requiresUei) && !seen.has("uei")) {
+  if (showSam && (record.screen?.federal || record.screen?.requiresUei) && !seen.has("uei")) {
     add({
       key: "uei",
       label: "SAM.gov registration (UEI)",
@@ -566,10 +582,13 @@ function vaultTagsFor(key: string, ...extra: Array<string | null | undefined>): 
 export function documentNeeds(
   record: GrantNeedsRecord,
   notice?: GrantNeedsNotice | null,
+  options: GrantNeedsOptions = {},
 ): DocumentNeed[] {
+  const showSam = showsSam(options);
   const out: DocumentNeed[] = [];
   const seen = new Set<string>();
   const add = (need: DocumentNeed) => {
+    if (!showSam && SAM_DOCUMENT_KEYS.has(need.key)) return;
     const id = `${need.kind}:${need.key}`;
     if (seen.has(id)) return;
     seen.add(id);
@@ -655,10 +674,14 @@ export function documentNeeds(
 }
 
 /** Everything a founder needs for one grant, from its own checked record. */
-export function grantNeeds(record: GrantNeedsRecord, notice?: GrantNeedsNotice | null): GrantNeeds {
+export function grantNeeds(
+  record: GrantNeedsRecord,
+  notice?: GrantNeedsNotice | null,
+  options: GrantNeedsOptions = {},
+): GrantNeeds {
   return {
     ein: einNeed(record),
-    info: infoNeeds(record),
-    documents: documentNeeds(record, notice),
+    info: infoNeeds(record, options),
+    documents: documentNeeds(record, notice, options),
   };
 }

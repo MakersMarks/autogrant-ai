@@ -1,4 +1,5 @@
 import { parseLocation } from "@/lib/grants-gov/rules";
+import { SAM_REGISTRATION_UI_VISIBLE } from "./sam-registration";
 
 /**
  * The eligibility screen that runs before a draft.
@@ -185,7 +186,12 @@ function ownerLabel(owner: OwnerType): string {
  * program; a rule the facts cannot answer yet returns "unknown" and asks for
  * exactly those answers. Nothing is inferred from a missing field.
  */
-export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): EligibilityVerdict {
+export function screenEligibility(
+  facts: OwnerFacts,
+  program: ScreenProgram,
+  options: { includeSam?: boolean } = {},
+): EligibilityVerdict {
+  const includeSam = options.includeSam ?? SAM_REGISTRATION_UI_VISIBLE;
   const missing: Array<keyof OwnerFacts> = [];
   if (program.allowsForProfit === false) {
     return {
@@ -307,14 +313,16 @@ export function screenEligibility(facts: OwnerFacts, program: ScreenProgram): El
     }
   }
 
-  if ((program.requiresUei || program.federal) && facts.hasUei === null) missing.push("hasUei");
-  if (program.requiresUei && facts.hasUei === false) {
-    return {
-      status: "blocked",
-      reason: "The program needs an active SAM.gov registration (UEI).",
-      missing: [],
-      code: "needs_uei",
-    };
+  if (includeSam) {
+    if ((program.requiresUei || program.federal) && facts.hasUei === null) missing.push("hasUei");
+    if (program.requiresUei && facts.hasUei === false) {
+      return {
+        status: "blocked",
+        reason: "The program needs an active SAM.gov registration (UEI).",
+        missing: [],
+        code: "needs_uei",
+      };
+    }
   }
 
   if (program.requiresEin && facts.hasEin === null) missing.push("hasEin");
@@ -463,7 +471,11 @@ export function factsWithVaultEin(
   return { facts: { ...facts, hasEin: true }, fromVault: true };
 }
 
-export function missingFacts(facts: OwnerFacts): Array<keyof OwnerFacts> {
+export function missingFacts(
+  facts: OwnerFacts,
+  options: { includeSam?: boolean } = {},
+): Array<keyof OwnerFacts> {
+  const includeSam = options.includeSam ?? SAM_REGISTRATION_UI_VISIBLE;
   const missing: Array<keyof OwnerFacts> = [];
   if (!facts.entityType.trim()) missing.push("entityType");
   if (facts.hasEin === null) missing.push("hasEin");
@@ -472,6 +484,6 @@ export function missingFacts(facts: OwnerFacts): Array<keyof OwnerFacts> {
   if (!facts.state) missing.push("state");
   if (!facts.city) missing.push("city");
   if (!facts.ownerType) missing.push("ownerType");
-  if (facts.hasUei === null) missing.push("hasUei");
+  if (includeSam && facts.hasUei === null) missing.push("hasUei");
   return missing;
 }

@@ -1,4 +1,5 @@
 import { BUSINESS_CATEGORY_CHOICES } from "@/lib/grants/business-categories";
+import { SAM_REGISTRATION_UI_VISIBLE } from "@/lib/grants/sam-registration";
 import type { QuizAnswers, QuizOption, QuizQuestion, QuizSection } from "./types";
 
 /**
@@ -821,7 +822,11 @@ const drafts: Draft[] = [
   boolean("e_awards", "evidence", "Do you have prior awards or recognition?"),
 ];
 
-export const questions: QuizQuestion[] = drafts.map((draft, index) => ({
+const visibleDrafts = SAM_REGISTRATION_UI_VISIBLE
+  ? drafts
+  : drafts.filter((draft) => draft.id !== "f_sam" && draft.id !== "f_uei");
+
+export const questions: QuizQuestion[] = visibleDrafts.map((draft, index) => ({
   ...draft,
   priority: index + 1,
 }));

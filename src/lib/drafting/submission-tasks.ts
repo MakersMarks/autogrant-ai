@@ -66,7 +66,13 @@ function due(deadline: string | null | undefined, days: number, today: string): 
 
 const HAS = (text: string, pattern: RegExp) => pattern.test(text);
 
-export function buildNoticeTasks(input: NoticeTaskInput): NoticeTask[] {
+import { SAM_REGISTRATION_UI_VISIBLE } from "@/lib/grants/sam-registration";
+
+export function buildNoticeTasks(
+  input: NoticeTaskInput,
+  options: { includeSam?: boolean } = {},
+): NoticeTask[] {
+  const includeSam = options.includeSam ?? SAM_REGISTRATION_UI_VISIBLE;
   const text = (input.noticeText ?? "").toLowerCase();
   const today = input.today ?? isoToday();
   const deadline = input.deadline?.slice(0, 10) ?? null;
@@ -78,7 +84,7 @@ export function buildNoticeTasks(input: NoticeTaskInput): NoticeTask[] {
     tasks.push(task);
   };
 
-  if (HAS(text, /\bsam\.gov\b|\bunique entity id\b|\buei\b/)) {
+  if (includeSam && HAS(text, /\bsam\.gov\b|\bunique entity id\b|\buei\b/)) {
     add({
       key: "registration:sam",
       label: "Activate SAM.gov registration and keep the UEI handy",
@@ -114,7 +120,9 @@ export function buildNoticeTasks(input: NoticeTaskInput): NoticeTask[] {
       key: "form:sf424",
       label: "Complete the application form (SF-424)",
       kind: "form",
-      hint: "The portal asks for your legal name, address and UEI exactly as registered.",
+      hint: includeSam
+        ? "The portal asks for your legal name, address and UEI exactly as registered."
+        : "The portal asks for your legal name and address exactly as registered.",
       ...(due(deadline, 7, today) ? { dueDate: due(deadline, 7, today) } : {}),
       required: true,
     });

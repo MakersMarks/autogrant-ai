@@ -3,6 +3,7 @@ import {
   FOLLOW_UP_QUESTION_BANK,
   STARTER_QUESTIONS,
   YES_NO_QUESTION_BANK,
+  buildFollowUpQuestionBank,
 } from "@/data/yesNoQuestionBank";
 import {
   MAX_FOLLOW_UPS,
@@ -43,9 +44,18 @@ describe("Smart Match question bank", () => {
   it("keeps a factual deeper question per path, with unique ids", () => {
     // The bank holds facts only. A question about whether help would be nice
     // was cut: it never changed a match.
-    expect(FOLLOW_UP_QUESTION_BANK).toHaveLength(40);
+    expect(buildFollowUpQuestionBank(true)).toHaveLength(40);
     expect(new Set(YES_NO_QUESTION_BANK.map((question) => question.id)).size).toBe(
       YES_NO_QUESTION_BANK.length,
+    );
+  });
+
+  it("keeps SAM.gov and UEI follow-up questions out of the UI", () => {
+    expect(
+      FOLLOW_UP_QUESTION_BANK.some((question) => /\bsam\.gov\b|\buei\b/iu.test(question.question)),
+    ).toBe(false);
+    expect(STARTER_QUESTIONS.find((question) => question.tag === "f_federal")?.helper).not.toMatch(
+      /sam\.gov|\buei\b/iu,
     );
   });
 
@@ -182,7 +192,9 @@ describe("Smart Match question bank", () => {
   });
 
   it("skips a federal readiness question a Vault document already answers", () => {
-    const sam = FOLLOW_UP_QUESTION_BANK.find((question) => /SAM\.gov/u.test(question.question));
+    const sam = buildFollowUpQuestionBank(true).find((question) =>
+      /SAM\.gov/u.test(question.question),
+    );
     expect(sam?.satisfiedByDocument).toContain("sam_gov_registration");
     const sequence = buildQuestionSequence(
       new Set(["f_federal"]),
@@ -190,5 +202,8 @@ describe("Smart Match question bank", () => {
       {},
     );
     expect(sequence.some((question) => question.id === sam!.id)).toBe(false);
+    expect(sequence.some((question) => /\bsam\.gov\b|\buei\b/iu.test(question.question))).toBe(
+      false,
+    );
   });
 });

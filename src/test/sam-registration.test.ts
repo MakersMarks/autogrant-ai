@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { isValidSamUei, samRegistrationVerdict } from "@/lib/grants/sam-registration";
+import {
+  SAM_REGISTRATION_UI_VISIBLE,
+  isValidSamUei,
+  parseSamEntityResponse,
+  samRegistrationSignals,
+  samRegistrationVerdict,
+} from "@/lib/grants/sam-registration";
 
 describe("SAM.gov registration helpers", () => {
+  it("keeps the SAM.gov feature out of the front end for now", () => {
+    expect(SAM_REGISTRATION_UI_VISIBLE).toBe(false);
+  });
+
   it("accepts valid UEIs that contain Q and rejects I or O", () => {
     expect(isValidSamUei("WM1KQNQGV7M9")).toBe(true);
     expect(isValidSamUei("UE9QJD4KK1L6")).toBe(true);
@@ -21,5 +31,118 @@ describe("SAM.gov registration helpers", () => {
     expect(samRegistrationVerdict("I")).toBe("inactive");
     expect(samRegistrationVerdict("Submitted")).toBe("unknown");
     expect(samRegistrationVerdict(undefined)).toBe("unknown");
+  });
+
+  it("reads the verified entity identity and status for backend use", () => {
+    const result = parseSamEntityResponse(
+      {
+        entityData: [
+          {
+            entityRegistration: {
+              ueiSAM: "WM1KQNQGV7M9",
+              cageCode: "1A2B3",
+              legalBusinessName: "Mercer Auto & Diesel LLC",
+              registrationStatus: "Active",
+              registrationExpirationDate: "2027-01-07",
+              purposeOfRegistrationDesc: "Federal Assistance Awards",
+            },
+            physicalAddress: {
+              city: "St. Cloud",
+              stateOrProvinceCode: "MN",
+              countryCode: "USA",
+            },
+            naicsCode: ["811111", "811198"],
+          },
+        ],
+      },
+      { uei: "wm1kqnqgv7m9" },
+    );
+    expect(result).toMatchObject({
+      status: "active",
+      expirationDate: "2027-01-07",
+      entity: {
+        uei: "WM1KQNQGV7M9",
+        cageCode: "1A2B3",
+        legalName: "Mercer Auto & Diesel LLC",
+        purposeOfRegistration: "Federal Assistance Awards",
+        city: "St. Cloud",
+        state: "MN",
+        country: "USA",
+        naicsCodes: ["811111", "811198"],
+      },
+    });
+  });
+
+  it("reports a missing record or a UEI/CAGE mismatch", () => {
+    expect(parseSamEntityResponse({ entityData: [] }, { uei: "WM1KQNQGV7M9" })).toEqual({
+      status: "not_found",
+    });
+    expect(
+      parseSamEntityResponse(
+        {
+          entityData: [
+            {
+              entityRegistration: {
+                ueiSAM: "WM1KQNQGV7M9",
+                cageCode: "ZZZZZ",
+                registrationStatus: "A",
+              },
+            },
+          ],
+        },
+        { uei: "WM1KQNQGV7M9", cageCode: "1A2B3" },
+      ),
+    ).toEqual({ status: "identifier_mismatch" });
+  });
+
+  it("throws on a response that is not a SAM.gov entity list", () => {
+    expect(() => parseSamEntityResponse({ error: "bad" }, { uei: "WM1KQNQGV7M9" })).toThrow(
+      /unexpected response/u,
+    );
+  });
+
+  it("turns status and expiry into backend signals for a federal deadline", () => {
+    const active = parseSamEntityResponse(
+      {
+        entityData: [
+          {
+            entityRegistration: {
+              ueiSAM: "WM1KQNQGV7M9",
+              registrationStatus: "Active",
+              registrationExpirationDate: "2027-01-07",
+            },
+          },
+        ],
+      },
+      { uei: "WM1KQNQGV7M9" },
+    );
+    expect(
+      samRegistrationSignals(active, { now: "2026-12-19", deadline: "2027-01-01" }),
+    ).toMatchObject({
+      federalAwardsReady: true,
+      renewalDueSoon: true,
+      expiresBeforeDeadline: false,
+      nextStep: "ready_for_federal_awards",
+    });
+    expect(
+      samRegistrationSignals(active, { now: "2026-12-19", deadline: "2027-02-15" }),
+    ).toMatchObject({
+      federalAwardsReady: false,
+      expiresBeforeDeadline: true,
+      nextStep: "renew_before_applying",
+    });
+    expect(
+      samRegistrationSignals(
+        { status: "expired", expirationDate: "2026-11-01", entity: {} as never },
+        { now: "2026-12-19" },
+      ),
+    ).toMatchObject({
+      federalAwardsReady: false,
+      nextStep: "renew_before_applying",
+    });
+    expect(samRegistrationSignals({ status: "not_found" }, { now: "2026-12-19" })).toMatchObject({
+      federalAwardsReady: false,
+      nextStep: "verify_registration",
+    });
   });
 });

@@ -11,9 +11,21 @@ const notice = `Applicants must hold an active SAM.gov registration and UEI. Com
 Attach two letters of support. A 1:1 match is required. W-9 required.`;
 
 const tasks = (input: Parameters<typeof buildNoticeTasks>[0] = {}) =>
-  buildNoticeTasks({ deadline: "2027-03-31", today: "2026-12-12", ...input });
+  buildNoticeTasks({ deadline: "2027-03-31", today: "2026-12-12", ...input }, { includeSam: true });
 
 describe("notice submission tasks", () => {
+  it("hides the SAM.gov task from the default task list", () => {
+    const list = buildNoticeTasks({
+      deadline: "2027-03-31",
+      today: "2026-12-12",
+      noticeText: notice,
+    });
+    expect(list.map((task) => task.key)).not.toContain("registration:sam");
+    const sf424 = list.find((task) => task.key === "form:sf424");
+    expect(sf424?.hint).not.toMatch(/UEI/u);
+    expect(list.map((task) => task.key)).toContain("form:sf424");
+  });
+
   it("turns the forms, letters and registrations the notice names into tasks", () => {
     const labels = tasks({ noticeText: notice }).map((task) => task.label);
     expect(labels).toContain("Activate SAM.gov registration and keep the UEI handy");

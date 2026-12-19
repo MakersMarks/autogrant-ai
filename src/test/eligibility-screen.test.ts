@@ -76,15 +76,25 @@ describe("eligibility screen", () => {
     expect(verdict.missing).toContain("ownerType");
   });
 
-  it("asks for the UEI for a federal notice and blocks when there is none", () => {
+  it("keeps the SAM.gov UEI gate in the backend only", () => {
     expect(
       screenEligibility(facts({ hasUei: null }), { title: "Federal", federal: true }).missing,
+    ).not.toContain("hasUei");
+    expect(
+      screenEligibility(facts({ hasUei: false }), { title: "Federal", federal: true }).status,
+    ).toBe("eligible");
+    expect(
+      screenEligibility(
+        facts({ hasUei: null }),
+        { title: "Federal", federal: true },
+        { includeSam: true },
+      ).missing,
     ).toContain("hasUei");
-    const blocked = screenEligibility(facts({ hasUei: false }), {
-      title: "Federal",
-      federal: true,
-      requiresUei: true,
-    });
+    const blocked = screenEligibility(
+      facts({ hasUei: false }),
+      { title: "Federal", federal: true, requiresUei: true },
+      { includeSam: true },
+    );
     expect(blocked.status).toBe("blocked");
     expect(blocked.reason).toContain("SAM.gov");
   });
@@ -122,7 +132,8 @@ describe("eligibility screen", () => {
 
   it("names the facts that are still missing", () => {
     expect(missingFacts(EMPTY_OWNER_FACTS)).toContain("hasEin");
-    expect(missingFacts(EMPTY_OWNER_FACTS)).toContain("hasUei");
+    expect(missingFacts(EMPTY_OWNER_FACTS)).not.toContain("hasUei");
+    expect(missingFacts(EMPTY_OWNER_FACTS, { includeSam: true })).toContain("hasUei");
     expect(missingFacts(facts())).toEqual([]);
   });
 });
