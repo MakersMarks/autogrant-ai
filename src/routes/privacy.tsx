@@ -74,14 +74,14 @@ function PrivacyPage() {
           <h2 className={heading}>What we collect</h2>
           <p className={body}>We collect only what the app needs to work.</p>
           <ul className={list}>
-            <li>
-              Account: your name, sign-in email and password. Supabase handles your sign-in.
-            </li>
+            <li>Account: your name, sign-in email and password. Supabase handles your sign-in.</li>
             <li>
               You can also save a phone number and a notification email. We store your email opt-in
               choice.
             </li>
-            <li>We save your business name and address. We also save your industry and entity type.</li>
+            <li>
+              We save your business name and address. We also save your industry and entity type.
+            </li>
             <li>
               Your profile can hold a formation date, EIN, UEI, employee count and revenue. It also
               holds your funding goal and purpose.
@@ -103,9 +103,7 @@ function PrivacyPage() {
               Drafts, saved applications, tasks, notes and budgets stay in your account. Some data,
               like quiz answers, stays on your device.
             </li>
-            <li>
-              Stark chat stays in your browser or app storage. It clears when you sign out.
-            </li>
+            <li>Stark chat stays in your browser or app storage. It clears when you sign out.</li>
             <li>
               If you tap the location button, we get your device coordinates. We send them to the
               U.S. Census Bureau. It finds your city, county and state. We do not save your raw
@@ -120,8 +118,8 @@ function PrivacyPage() {
               and date. AutoGrant does not check deposits with a bank.
             </li>
             <li>
-              When you look up a price, we log your search text. We also log the month and if a price
-              was found. This log has no account ID.
+              When you look up a price, we log your search text. We also log the month and if a
+              price was found. This log has no account ID.
             </li>
             <li>
               Shared prices include the product, store, link, price and date. They also include the
@@ -136,7 +134,9 @@ function PrivacyPage() {
               We record usage events when you use the site or app. An event can hold the page path,
               event name and a few step details. It can also hold the referrer, campaign tags,
               country and device type. Signed-in events also store your account ID. Each browser tab
-              gets a random session ID.
+              gets a random session ID. Each browser also saves a random visitor ID in local
+              storage. We use it to tell a new visitor from a returning one. It does not come from
+              your device or your location. We do not store your IP address.
             </li>
             <li>
               A signed-in account can try to open our analytics page. If that happens, we flag the
@@ -344,17 +344,14 @@ function PrivacyPage() {
           <h2 className={heading}>Children&apos;s privacy</h2>
           <p className={body}>
             AutoGrant is for adults who run a business or nonprofit. It is not for children under
-            13.
-            We do not knowingly collect data from children. If a child made an account, email us so
-            we can remove it.
+            13. We do not knowingly collect data from children. If a child made an account, email us
+            so we can remove it.
           </p>
         </section>
 
         <section className="space-y-3">
           <h2 className={heading}>Changes</h2>
-          <p className={body}>
-            We will post changes on this page and update the date above.
-          </p>
+          <p className={body}>We will post changes on this page and update the date above.</p>
         </section>
 
         <section className="space-y-3">

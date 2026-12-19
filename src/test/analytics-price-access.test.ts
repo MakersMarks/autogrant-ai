@@ -48,6 +48,14 @@ import { findEquipmentPrice, getSearchBudget } from "@/lib/prices/price.function
 type TestResponse = {
   events: { id: string }[];
   siteVisits?: Array<{ host: string; label: string; sessions: number; counted: boolean }>;
+  visitors?: {
+    visitors: number;
+    newVisitors: number;
+    returningVisitors: number;
+    newVisits: number;
+    returningVisits: number;
+    unknownVisits: number;
+  };
   reason?: string;
   security?: unknown;
   ok?: boolean;
@@ -78,6 +86,7 @@ beforeEach(() => {
     update: state.update,
     select: () => chain,
     gte: () => chain,
+    lt: () => chain,
     order: () => chain,
     in: () => chain,
     limit: async () => ({
@@ -215,6 +224,41 @@ describe("private analytics", () => {
     expect(visits.filter((row) => !row.counted).reduce((sum, row) => sum + row.sessions, 0)).toBe(
       3,
     );
+  });
+  it("tells new visitors from returning ones using earlier stored browser ids", async () => {
+    const real = ourSiteHost();
+    const now = new Date().toISOString();
+    const row = (id: string, visitorId?: string) => ({
+      id,
+      session_id: `session-${id}`,
+      event_type: "pageview",
+      event_name: "page_view",
+      path: "/",
+      created_at: now,
+      properties: { site: real, ...(visitorId ? { visitorId } : {}) },
+    });
+    state.page
+      .mockResolvedValueOnce({
+        data: [row("a", "visitor-aaa"), row("b", "visitor-bbb"), row("c", "visitor-bbb"), row("d")],
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: [row("old", "visitor-aaa")], error: null });
+    const result = await call(loadAnalytics, { days: 30 }, context("magoneesupport@gmail.com"));
+    expect(result.ok).toBe(true);
+    expect(result.visitors).toEqual({
+      visitors: 2,
+      newVisitors: 1,
+      returningVisitors: 1,
+      newVisits: 2,
+      returningVisits: 1,
+      unknownVisits: 1,
+    });
+  });
+  it("stores a browser visitor id with the event", async () => {
+    await call(recordAnalytics, { events: [{ ...input, visitorId: "visitor-abc" }] });
+    expect(state.insert.mock.calls[0]?.[0]?.[0]?.properties).toMatchObject({
+      visitorId: "visitor-abc",
+    });
   });
   it("drops preview build events at the door instead of storing them", async () => {
     state.request = new Request("https://id-preview--abc.lovable.app", {

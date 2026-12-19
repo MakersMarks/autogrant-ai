@@ -18,6 +18,7 @@ import {
   siteName,
   siteVisitSummary,
   trafficReport,
+  visitorReport,
   type AnalyticsEvent,
 } from "@/lib/analytics/events";
 
@@ -66,6 +67,21 @@ describe("analytics event cleaning", () => {
     expect(
       sanitizeEvent({ sessionId: "session-0001", eventType: "pageview", eventName: "  " }),
     ).toBeNull();
+  });
+
+  it("keeps a valid browser visitor id and drops a bad one", () => {
+    const base = {
+      sessionId: "session-0001",
+      eventType: "pageview",
+      eventName: "page_view",
+      path: "/",
+    };
+    expect(sanitizeEvent({ ...base, visitorId: "visitor-0001" })).toMatchObject({
+      visitorId: "visitor-0001",
+    });
+    const bad = sanitizeEvent({ ...base, visitorId: "x" });
+    expect(bad).toBeTruthy();
+    expect(bad?.visitorId).toBeUndefined();
   });
 
   it("drops arrays and oversized property bags", () => {
@@ -227,6 +243,46 @@ describe("funnel and demand", () => {
     ]);
     expect(demand[0]).toEqual({ name: "Amber Grant", views: 2, saves: 0, drafts: 0 });
     expect(demand[1]).toEqual({ name: "Galaxy Grant", views: 1, saves: 1, drafts: 0 });
+  });
+
+  it("counts different browsers and tells new visitors from returning ones", () => {
+    const events = [
+      event({ id: "1", sessionId: "session-0001", visitorId: "visitor-aaa" }),
+      event({ id: "2", sessionId: "session-0001", visitorId: "visitor-aaa" }),
+      event({ id: "3", sessionId: "session-0002", visitorId: "visitor-aaa" }),
+      event({ id: "4", sessionId: "session-0003", visitorId: "visitor-bbb" }),
+      event({
+        id: "5",
+        sessionId: "session-0004",
+        visitorId: "visitor-ccc",
+        createdAt: "2026-12-10T12:00:00.000Z",
+      }),
+    ];
+    expect(visitorReport(events, ["visitor-ccc"])).toEqual({
+      visitors: 3,
+      newVisitors: 2,
+      returningVisitors: 1,
+      newVisits: 3,
+      returningVisits: 1,
+      unknownVisits: 0,
+    });
+  });
+
+  it("counts visits with no browser id as unknown, never as new or returning", () => {
+    const events = [
+      event({ id: "1", sessionId: "session-0001" }),
+      event({ id: "2", sessionId: "session-0002" }),
+      event({ id: "3", sessionId: "session-0003", visitorId: "visitor-aaa" }),
+      event({ id: "4", sessionId: "session-0003", visitorId: "visitor-aaa" }),
+    ];
+    expect(visitorReport(events)).toEqual({
+      visitors: 1,
+      newVisitors: 1,
+      returningVisitors: 0,
+      newVisits: 1,
+      returningVisits: 0,
+      unknownVisits: 2,
+    });
   });
 
   it("says there is not enough data instead of inventing advice", () => {

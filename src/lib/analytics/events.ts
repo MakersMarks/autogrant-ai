@@ -12,6 +12,8 @@ export type AnalyticsEventType = "pageview" | "funnel_step" | "grant_interaction
 
 export type AnalyticsEventInput = {
   sessionId: string;
+  /** Random id saved in the browser that survives across visits, when known. */
+  visitorId?: string | null;
   userId?: string | null;
   eventType: AnalyticsEventType;
   eventName: string;
@@ -40,6 +42,7 @@ const EVENT_TYPES: readonly AnalyticsEventType[] = [
 ];
 
 const SESSION_ID = /^[A-Za-z0-9_-]{8,64}$/u;
+const VISITOR_ID = /^[A-Za-z0-9_-]{8,64}$/u;
 const MAX_TEXT = 300;
 const MAX_PROPERTIES = 16;
 const MAX_PROPERTY_KEYS = 240;
@@ -74,6 +77,15 @@ export function cleanProperties(value: unknown): Record<string, string | number 
 }
 
 /**
+ * A browser visitor id, or null. Only an id the tracker could have made is kept;
+ * any other value is dropped, never stored.
+ */
+export function cleanVisitorId(value: unknown): string | null {
+  const raw = text(value, 64);
+  return VISITOR_ID.test(raw) ? raw : null;
+}
+
+/**
  * A stored event, or null. The function accepts untrusted input from a browser
  * and keeps only the fields the table allows.
  */
@@ -82,6 +94,7 @@ export function sanitizeEvent(value: unknown): AnalyticsEventInput | null {
   const input = value as Record<string, unknown>;
   const sessionId = text(input["sessionId"], 64);
   if (!SESSION_ID.test(sessionId)) return null;
+  const visitorId = cleanVisitorId(input["visitorId"]);
   const eventType = text(input["eventType"], 32) as AnalyticsEventType;
   if (!EVENT_TYPES.includes(eventType)) return null;
   const eventName = text(input["eventName"], 80);
@@ -90,6 +103,7 @@ export function sanitizeEvent(value: unknown): AnalyticsEventInput | null {
   const userId = text(input["userId"], 64);
   return {
     sessionId,
+    ...(visitorId ? { visitorId } : {}),
     ...(userId ? { userId } : {}),
     eventType,
     eventName,
@@ -336,6 +350,64 @@ export function siteVisitSummary(events: readonly AnalyticsEvent[]): SiteVisitSu
       b.sessions - a.sessions ||
       a.label.localeCompare(b.label),
   );
+}
+
+export type VisitorReport = {
+  /** Different browser ids seen in the window. One person on two browsers counts twice. */
+  visitors: number;
+  /** Browser ids seen for the first time in the window. */
+  newVisitors: number;
+  /** Browser ids that also visited before the window. */
+  returningVisitors: number;
+  /** Visits by new visitors in the window. */
+  newVisits: number;
+  /** Visits by visitors who also came before the window. */
+  returningVisits: number;
+  /** Visits with no browser id, so new or returning is not known. */
+  unknownVisits: number;
+};
+
+/**
+ * New and returning visitors from the random id the tracker saves in each
+ * browser. A visitor is returning when the same id appears in events stored
+ * before the window. A visit with no id is counted as unknown, never guessed.
+ */
+export function visitorReport(
+  events: readonly AnalyticsEvent[],
+  priorVisitorIds: Iterable<string> = [],
+): VisitorReport {
+  const seenBefore = new Set(priorVisitorIds);
+  const sessionVisitor = new Map<string, string | null>();
+  for (const event of [...events].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    const id = event.visitorId ?? null;
+    if (!sessionVisitor.has(event.sessionId) || (!sessionVisitor.get(event.sessionId) && id)) {
+      sessionVisitor.set(event.sessionId, id);
+    }
+  }
+  const fresh = new Set<string>();
+  const back = new Set<string>();
+  let newVisits = 0;
+  let returningVisits = 0;
+  let unknownVisits = 0;
+  for (const visitor of sessionVisitor.values()) {
+    if (!visitor) {
+      unknownVisits += 1;
+    } else if (seenBefore.has(visitor)) {
+      back.add(visitor);
+      returningVisits += 1;
+    } else {
+      fresh.add(visitor);
+      newVisits += 1;
+    }
+  }
+  return {
+    visitors: fresh.size + back.size,
+    newVisitors: fresh.size,
+    returningVisitors: back.size,
+    newVisits,
+    returningVisits,
+    unknownVisits,
+  };
 }
 
 export type TrafficReport = {

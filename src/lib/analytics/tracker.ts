@@ -1,12 +1,14 @@
 import type { AnalyticsEventInput, AnalyticsEventType } from "./events";
 
 /**
- * First-party tracking. A session id lives in sessionStorage, marketing words
- * are read once from the landing URL, and events leave in small batches.
- * Calls are fire-and-forget: a slow network never blocks a page or a button.
+ * First-party tracking. A session id lives in sessionStorage, a visitor id
+ * lives in localStorage across visits, marketing words are read once from the
+ * landing URL, and events leave in small batches. Calls are fire-and-forget:
+ * a slow network never blocks a page or a button.
  */
 
 const SESSION_KEY = "autogrant.analytics.session.v1";
+const VISITOR_KEY = "autogrant.analytics.visitor.v1";
 const UTM_KEY = "autogrant.analytics.utm.v1";
 const TEST_KEY = "autogrant.analytics.test.v1";
 
@@ -57,6 +59,24 @@ export function analyticsSessionId(): string {
     if (saved && /^[A-Za-z0-9_-]{8,64}$/u.test(saved)) return saved;
     const created = crypto.randomUUID().replace(/-/gu, "");
     window.sessionStorage.setItem(SESSION_KEY, created);
+    return created;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The random id of this browser, kept in localStorage so later visits by the
+ * same browser share it. It is not derived from the device or its location.
+ * Each site origin has its own storage, so the two live sites keep separate ids.
+ */
+export function analyticsVisitorId(): string {
+  if (!browser()) return "";
+  try {
+    const saved = window.localStorage.getItem(VISITOR_KEY);
+    if (saved && /^[A-Za-z0-9_-]{8,64}$/u.test(saved)) return saved;
+    const created = crypto.randomUUID().replace(/-/gu, "");
+    window.localStorage.setItem(VISITOR_KEY, created);
     return created;
   } catch {
     return "";
@@ -124,6 +144,7 @@ export function trackEvent(
   if (!browser() || testRun()) return;
   const sessionId = analyticsSessionId();
   if (!sessionId) return;
+  const visitorId = analyticsVisitorId();
   const utm = readUtm();
   const properties = {
     ...(options.properties ?? {}),
@@ -131,6 +152,7 @@ export function trackEvent(
   };
   queue.push({
     sessionId,
+    ...(visitorId ? { visitorId } : {}),
     eventType: options.type ?? eventTypeFor(name),
     eventName: name,
     path: window.location.pathname + window.location.search,

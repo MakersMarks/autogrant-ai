@@ -14,6 +14,7 @@ import {
   type AnalyticsEvent,
   type AnalyticsRange,
   type SiteVisitSummary,
+  type VisitorReport,
 } from "@/lib/analytics/events";
 import { draftQualityReport } from "@/lib/analytics/draft-quality";
 import { stallReport } from "@/lib/analytics/stall-report";
@@ -57,6 +58,7 @@ type LoadResult = {
   events: AnalyticsEvent[];
   siteVisits?: SiteVisitSummary[];
   siteHosts?: string[];
+  visitors?: VisitorReport | null;
   founders?: FounderSummary | null;
   applications?: ApplicationSummary | null;
   signups?: SignupRow[] | null;
@@ -305,6 +307,7 @@ export function OwnerAnalytics() {
 
   const traffic = result?.ok ? trafficReport(result.events, days) : null;
   const siteVisits = result?.siteVisits ?? [];
+  const visitors = result?.visitors ?? null;
   const funnel = result?.ok ? funnelReport(result.events) : null;
   const demand = result?.ok ? grantLeaderboard(result.events) : [];
   const quality = result?.ok ? draftQualityReport(result.events) : null;
@@ -562,7 +565,7 @@ export function OwnerAnalytics() {
               <Kpi
                 label="Visitors"
                 value={String(kpis?.visits ?? traffic.visits)}
-                hint={`${traffic.pageviews} pageviews · ${traffic.viewsPerVisit.toFixed(2)} per visit · sessions, not unique people`}
+                hint={`${traffic.pageviews} pageviews · ${traffic.viewsPerVisit.toFixed(2)} per visit · one count per browser session`}
                 testId="stat-visits"
               />
               <Kpi
@@ -607,6 +610,44 @@ export function OwnerAnalytics() {
               </span>
               <span>Pageviews: {traffic.pageviews}</span>
             </p>
+
+            {visitors ? (
+              <section
+                aria-label="New and returning visitors"
+                data-testid="visitors-panel"
+                className="space-y-1.5"
+              >
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Kpi
+                    label="Different browsers"
+                    value={String(visitors.visitors)}
+                    hint={`rough count of different people in the last ${days} days`}
+                    testId="stat-people"
+                  />
+                  <Kpi
+                    label="New visitors"
+                    value={String(visitors.newVisitors)}
+                    hint={`first seen in the last ${days} days · ${visitors.newVisits} visit${visitors.newVisits === 1 ? "" : "s"}`}
+                    testId="stat-new-visitors"
+                  />
+                  <Kpi
+                    label="Returning visitors"
+                    value={String(visitors.returningVisitors)}
+                    hint={`seen before this window · ${visitors.returningVisits} visit${visitors.returningVisits === 1 ? "" : "s"}`}
+                    testId="stat-returning-visitors"
+                  />
+                </div>
+                <p className="text-[11px] leading-snug text-slate-500" data-testid="visitor-note">
+                  {visitors.unknownVisits
+                    ? `${visitors.unknownVisits} visit${visitors.unknownVisits === 1 ? "" : "s"} in this window ${visitors.unknownVisits === 1 ? "has" : "have"} no browser id, so new or returning is not known for ${visitors.unknownVisits === 1 ? "it" : "them"}. `
+                    : ""}
+                  Each browser gets a random id that is saved in it. No IP address and no device
+                  location are stored. The two live sites save separate browser ids, so one person
+                  who visits both sites can count twice. A cleared browser or a private window also
+                  gets a new id.
+                </p>
+              </section>
+            ) : null}
 
             {/* Tier 2 — where quiz visitors stop. */}
             <section className={card} aria-label="Quiz drop-off">

@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
+  cleanVisitorId,
   isAnalyticsOwner,
   isOurSiteHost,
   isPreviewHost,
@@ -11,6 +12,7 @@ import {
   ourSiteHosts,
   sanitizeEvent,
   siteVisitSummary,
+  visitorReport,
   type AnalyticsEvent,
   type AnalyticsEventInput,
 } from "./events";
@@ -162,8 +164,10 @@ async function ownerAccountIds(
 }
 
 function rowToEvent(row: Record<string, unknown>): AnalyticsEvent | null {
+  const properties = (row["properties"] ?? {}) as Record<string, unknown>;
   const clean = sanitizeEvent({
     sessionId: row["session_id"],
+    visitorId: properties["visitorId"],
     userId: row["user_id"],
     eventType: row["event_type"],
     eventName: row["event_name"],
@@ -247,6 +251,7 @@ export const recordAnalytics = createServerFn({ method: "POST" })
           utm_content: event.utmContent ?? null,
           properties: {
             ...(event.properties ?? {}),
+            ...(event.visitorId ? { visitorId: event.visitorId } : {}),
             ...(country ? { country } : {}),
             ...(site ? { site } : {}),
           },
@@ -394,6 +399,7 @@ export const loadAnalytics = createServerFn({ method: "POST" })
       const events = allEvents.filter((event) =>
         isOurSiteHost(String(event.properties?.["site"] ?? "")),
       );
+      const visitors = visitorReport(events, await priorVisitorIds(admin, since));
       const [founders, applications, inbox, signups] = await Promise.all([
         readFounders(admin, since, excludedUserIds),
         readApplications(admin, excludedUserIds),
@@ -408,6 +414,7 @@ export const loadAnalytics = createServerFn({ method: "POST" })
         events,
         siteVisits,
         siteHosts: ourSiteHosts(),
+        visitors,
         founders,
         applications,
         signups,
@@ -432,6 +439,35 @@ export const loadAnalytics = createServerFn({ method: "POST" })
       };
     }
   });
+
+/**
+ * Visitor ids that already appeared in events stored before the window, from
+ * our live sites only. Bounded to 10,000 older rows so a report stays fast.
+ */
+async function priorVisitorIds(admin: LooseClient, before: string): Promise<Set<string>> {
+  const ids = new Set<string>();
+  try {
+    for (let offset = 0; offset < 10_000; offset += 1_000) {
+      const { data: page, error } = await admin
+        .from("analytics_events")
+        .select("properties")
+        .lt("created_at", before)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + 999);
+      if (error) break;
+      for (const row of (page ?? []) as Array<Record<string, unknown>>) {
+        const properties = (row?.["properties"] ?? {}) as Record<string, unknown>;
+        if (!isOurSiteHost(String(properties["site"] ?? ""))) continue;
+        const id = cleanVisitorId(properties["visitorId"]);
+        if (id) ids.add(id);
+      }
+      if (!page || page.length < 1_000) break;
+    }
+  } catch {
+    // No older history could be read: every visitor in the window reads as new.
+  }
+  return ids;
+}
 
 /**
  * Founder profiles, read on the server with the service role. A failed read

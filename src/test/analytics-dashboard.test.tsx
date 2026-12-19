@@ -71,6 +71,14 @@ type LoadResult = {
     counted: boolean;
   }>;
   siteHosts?: string[];
+  visitors?: {
+    visitors: number;
+    newVisitors: number;
+    returningVisitors: number;
+    newVisits: number;
+    returningVisits: number;
+    unknownVisits: number;
+  } | null;
   founders?: {
     total: number;
     newInWindow: number;
@@ -173,6 +181,40 @@ describe("OwnerAnalytics", () => {
     expect(screen.getByText(/Trade · 3 sessions/)).toBeTruthy();
     expect(screen.getByText("Bakery or cafe")).toBeTruthy();
     expect(screen.getByText("Iowa")).toBeTruthy();
+  });
+
+  it("shows different browsers and new vs returning visitors, and says what is unknown", async () => {
+    load.mockResolvedValue({
+      ok: true,
+      configured: true,
+      reason: "",
+      events: [event("a", "page_view"), event("b", "page_view")],
+      visitors: {
+        visitors: 3,
+        newVisitors: 2,
+        returningVisitors: 1,
+        newVisits: 2,
+        returningVisits: 1,
+        unknownVisits: 4,
+      },
+    });
+    render(<OwnerAnalytics />);
+
+    await waitFor(() => expect(screen.getByTestId("stat-people")).toHaveTextContent("3"));
+    expect(screen.getByTestId("stat-new-visitors")).toHaveTextContent("2");
+    expect(screen.getByTestId("stat-returning-visitors")).toHaveTextContent("1");
+    expect(screen.getByTestId("stat-new-visitors").closest("div")).toHaveTextContent(
+      "first seen in the last 30 days · 2 visits",
+    );
+    expect(screen.getByTestId("stat-returning-visitors").closest("div")).toHaveTextContent(
+      "seen before this window · 1 visit",
+    );
+    expect(screen.getByTestId("visitor-note")).toHaveTextContent(
+      "4 visits in this window have no browser id",
+    );
+    expect(screen.getByTestId("visitor-note")).toHaveTextContent(
+      "No IP address and no device location are stored.",
+    );
   });
 
   it("shows a real zero and the honest not-enough-data line for an empty table", async () => {
