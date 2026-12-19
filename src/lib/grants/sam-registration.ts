@@ -315,6 +315,18 @@ export function samStateMatch(
   return false;
 }
 
+const SAM_FRONT_END_TERMS = /\b(?:sam(?:\.gov)?|uei|cage)\b|unique entity (?:id|identifier)/iu;
+
+/**
+ * Source records can still list SAM.gov or a UEI. Hide those lines from public
+ * displays while the feature is off, but keep them for backend logic.
+ */
+export function visibleSamTextLines<T extends string>(lines: readonly T[] | null | undefined): T[] {
+  const list = lines ?? [];
+  if (SAM_REGISTRATION_UI_VISIBLE) return [...list];
+  return list.filter((line) => !SAM_FRONT_END_TERMS.test(line));
+}
+
 /**
  * True when the registration purpose covers federal assistance awards, false
  * when it covers contracts only, and null when the text does not say.

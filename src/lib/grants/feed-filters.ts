@@ -1,6 +1,7 @@
 import type { UnifiedGrant } from "@/lib/grants";
 import { grantAwardScaleSignals, isLastChance, matchesAmount } from "@/lib/grants-gov/rules";
 import { sectorCodesForText } from "@/lib/grants/sector-gate";
+import { visibleSamTextLines } from "@/lib/grants/sam-registration";
 
 type SearchableGrant = {
   title?: string | null;
@@ -24,7 +25,7 @@ export function matchesGrantQuery(grant: SearchableGrant, query: string | null |
     grant.funderName ?? grant.funder ?? "",
     grant.summaryText ?? "",
     grant.deadline ?? "",
-    ...(grant.prerequisites ?? []),
+    ...visibleSamTextLines(grant.prerequisites),
     ...(grant.industryTags ?? []),
   ]
     .join(" ")

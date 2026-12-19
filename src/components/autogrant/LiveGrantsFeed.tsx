@@ -52,6 +52,7 @@ import {
 } from "@/lib/grants/feed-policy";
 import { filterProgramDirectories, partitionDirectoriesByFit } from "@/lib/grants/directory-filter";
 import { matchesPoolFilters, poolDaysLeft } from "@/lib/grants/feed-filters";
+import { visibleSamTextLines } from "@/lib/grants/sam-registration";
 import { mapSiteGrantsForFeed, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 import { hasIndustryTopics, industryTopicTerms } from "@/lib/grants/topic-search";
 import { stateFundingPortals } from "@/lib/grants/sources/state-portals";
@@ -1488,6 +1489,7 @@ export function LiveGrantsFeed({
                     grant.geographicScope.level === "state_specific"
                       ? (grant.geographicScope.allowedStates ?? [])
                       : [];
+                  const prerequisites = visibleSamTextLines(grant.prerequisites);
                   return (
                     <article
                       key={grant.id}
@@ -1517,13 +1519,13 @@ export function LiveGrantsFeed({
                         {grant.funderName}
                         {grant.summaryText ? ` · ${grant.summaryText}` : ""}
                       </p>
-                      {grant.prerequisites && grant.prerequisites.length > 0 && (
+                      {prerequisites.length > 0 && (
                         <details className="text-[11px] text-teal-200/70">
                           <summary className="cursor-pointer font-medium text-teal-100/80">
                             What this funder requires
                           </summary>
                           <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                            {grant.prerequisites.slice(0, 6).map((item) => (
+                            {prerequisites.slice(0, 6).map((item) => (
                               <li key={item}>{item}</li>
                             ))}
                           </ul>
@@ -1649,6 +1651,7 @@ export function LiveGrantsFeed({
               : grant.eligibleEntityTypes.map((entity) => entity.replaceAll("_", " ")).join(", ");
             const isClosed = !isLiveGrant && grant.status === "closed";
             const isDirectory = !isLiveGrant && grant.directoryOnly;
+            const visiblePrerequisites = visibleSamTextLines(grant.prerequisites);
             // Each checked record states its own EIN rule, base facts and files.
             const needs: GrantNeeds | null = isLiveGrant
               ? null
@@ -1930,11 +1933,11 @@ export function LiveGrantsFeed({
                         )}
                       </div>
                     )}
-                    {!isLiveGrant && grant.prerequisites && grant.prerequisites.length > 0 && (
+                    {!isLiveGrant && visiblePrerequisites.length > 0 && (
                       <div>
                         <strong className="text-teal-100/80">What they require:</strong>
                         <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                          {grant.prerequisites.slice(0, 6).map((item) => (
+                          {visiblePrerequisites.slice(0, 6).map((item) => (
                             <li key={item}>{item}</li>
                           ))}
                         </ul>

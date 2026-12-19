@@ -9,6 +9,7 @@ import {
   samRegistrationSignals,
   samRegistrationVerdict,
   samStateMatch,
+  visibleSamTextLines,
 } from "@/lib/grants/sam-registration";
 
 describe("SAM.gov registration helpers", () => {
@@ -148,6 +149,16 @@ describe("SAM.gov registration helpers", () => {
       federalAwardsReady: false,
       nextStep: "verify_registration",
     });
+  });
+
+  it("hides source requirement lines that name a hidden SAM or UEI rule", () => {
+    expect(
+      visibleSamTextLines([
+        "A for-profit business with five or fewer employees",
+        "A full SAM.gov registration with a Unique Entity ID; the process can start before the deadline",
+        "Provide your UEI",
+      ]),
+    ).toEqual(["A for-profit business with five or fewer employees"]);
   });
 
   it("compares business names and states for backend identity checks", () => {

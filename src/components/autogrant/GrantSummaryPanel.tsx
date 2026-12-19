@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { Grant } from "@/lib/grants";
 import { summarizeGrantListing } from "@/lib/grants-gov/grants.functions";
 import { grantNeeds } from "@/lib/grants/grant-needs";
+import { visibleSamTextLines } from "@/lib/grants/sam-registration";
 import { GrantNeedsPanel } from "./GrantNeedsPanel";
 
 type SummaryGrant = Grant & {
@@ -44,7 +45,7 @@ export function GrantSummaryPanel({ grant }: { grant: SummaryGrant }) {
     (grant.eligibleEntityTypes?.length
       ? grant.eligibleEntityTypes.map((value) => value.replaceAll("_", " ")).join(", ")
       : "Not stated in the saved listing.");
-  const requirements = grant.prerequisites ?? [];
+  const requirements = visibleSamTextLines(grant.prerequisites);
   const summaryText = grant.summaryText?.trim() ?? "";
   const needs = grantNeeds({
     title: grant.title,
