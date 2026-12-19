@@ -186,6 +186,19 @@ export function parseSamEntityResponse(
 export type SamBackendNextStep =
   "ready_for_federal_awards" | "renew_before_applying" | "verify_registration";
 
+/** True when a grant record is federal money that needs a federal registration. */
+export function isFederalGrantTarget(input: {
+  grantId?: string | null | undefined;
+  poolTier?: string | null | undefined;
+  tier?: string | null | undefined;
+}): boolean {
+  const id = input.grantId?.trim() ?? "";
+  if (/^\d+$/u.test(id) || /^sbir-/iu.test(id)) return true;
+  const pool = (input.poolTier ?? "").trim().toLowerCase();
+  if (pool === "federal" || pool === "federal_innovation") return true;
+  return /\bfederal\b/iu.test(input.tier ?? "");
+}
+
 export type SamBackendSignals = {
   federalAwardsReady: boolean;
   renewalDueSoon: boolean;
@@ -369,6 +382,41 @@ export type SamBackendReview = {
 };
 
 /** One backend-only review for identity, purpose, renewal and deadline checks. */
+export type SamReviewIssue = {
+  code: SamBackendFlag;
+  /** One plain sentence the applicant can act on. No hidden feature labels. */
+  message: string;
+  /** True when this issue stops a federal application from being submission-ready. */
+  blocksSubmission: boolean;
+};
+
+/** Plain wording for each backend review flag, shared by draft and submission checks. */
+export const SAM_REVIEW_MESSAGES: Record<SamBackendFlag, string> = {
+  unverified:
+    "AutoGrant could not confirm your federal registration. Check that it is active before you submit.",
+  expired_or_inactive:
+    "Your federal registration is expired or inactive. Renew or activate it before you submit.",
+  expires_before_deadline:
+    "Your federal registration expires before this grant closes. Renew it before you submit.",
+  renewal_due_soon: "Your federal registration expires within 60 days. Start the renewal now.",
+  legal_name_mismatch:
+    "Your saved legal name does not match the name on your federal registration. Make them match before you submit.",
+  state_mismatch:
+    "Your saved state does not match the address on your federal registration. Correct it before you submit.",
+  purpose_not_assistance:
+    "Your federal registration does not cover federal assistance awards. Update it before you submit.",
+};
+
+/** Turn one backend review into actionable issues for the draft or submission check. */
+export function samReviewIssues(review: SamBackendReview | null | undefined): SamReviewIssue[] {
+  if (!review) return [];
+  return review.flags.map((code) => ({
+    code,
+    message: SAM_REVIEW_MESSAGES[code],
+    blocksSubmission: code !== "renewal_due_soon",
+  }));
+}
+
 export function samBackendReview(
   result: SamLookupResult,
   options: {

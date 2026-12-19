@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   SAM_REGISTRATION_UI_VISIBLE,
+  isFederalGrantTarget,
   isValidSamUei,
   parseSamEntityResponse,
   samBackendReview,
@@ -8,6 +9,7 @@ import {
   samPurposeSupportsAssistance,
   samRegistrationSignals,
   samRegistrationVerdict,
+  samReviewIssues,
   samStateMatch,
   visibleSamTextLines,
 } from "@/lib/grants/sam-registration";
@@ -223,5 +225,54 @@ describe("SAM.gov registration helpers", () => {
         "state_mismatch",
       ]),
     );
+  });
+
+  it("recognizes federal grant targets from the tier, pool or id", () => {
+    expect(isFederalGrantTarget({ tier: "[Federal]" })).toBe(true);
+    expect(isFederalGrantTarget({ poolTier: "federal" })).toBe(true);
+    expect(isFederalGrantTarget({ poolTier: "federal_innovation" })).toBe(true);
+    expect(isFederalGrantTarget({ grantId: "123456" })).toBe(true);
+    expect(isFederalGrantTarget({ grantId: "sbir-topic-abc" })).toBe(true);
+    expect(
+      isFederalGrantTarget({
+        grantId: "awesome-foundation",
+        poolTier: "foundation",
+        tier: "[Foundation]",
+      }),
+    ).toBe(false);
+  });
+
+  it("turns review flags into plain issues with no hidden feature labels", () => {
+    const result = parseSamEntityResponse(
+      {
+        entityData: [
+          {
+            entityRegistration: {
+              ueiSAM: "WM1KQNQGV7M9",
+              registrationStatus: "Expired",
+              registrationExpirationDate: "2026-11-01",
+            },
+          },
+        ],
+      },
+      { uei: "WM1KQNQGV7M9" },
+    );
+    const issues = samReviewIssues(
+      samBackendReview(result, { now: "2026-12-19", deadline: "2027-01-15" }),
+    );
+    expect(issues.map((issue) => issue.code)).toEqual(
+      expect.arrayContaining([
+        "expired_or_inactive",
+        "expires_before_deadline",
+        "renewal_due_soon",
+      ]),
+    );
+    expect(issues.find((issue) => issue.code === "expired_or_inactive")?.blocksSubmission).toBe(
+      true,
+    );
+    expect(issues.find((issue) => issue.code === "renewal_due_soon")?.blocksSubmission).toBe(false);
+    expect(
+      issues.every((issue) => !/\b(?:sam\.gov|uei|cage)\b|unique entity/iu.test(issue.message)),
+    ).toBe(true);
   });
 });

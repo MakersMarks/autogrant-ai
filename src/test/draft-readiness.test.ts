@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assessDraftReadiness, cityFromLocation } from "@/lib/drafting/readiness";
+import type { SamBackendReview } from "@/lib/grants/sam-registration";
 
 const profile = { project_name: "AutoGrant", location: "Davenport, IA" };
 
@@ -112,6 +113,39 @@ describe("pre-draft readiness", () => {
     const fallback = assessDraftReadiness({ profile, evidence: [] });
     expect(fallback.outline.source).toBe("default");
     expect(fallback.outline.sections).toHaveLength(6);
+  });
+
+  it("surfaces a federal registration review as a pre-draft warning", () => {
+    const review: SamBackendReview = {
+      signals: {
+        federalAwardsReady: false,
+        renewalDueSoon: false,
+        expiresBeforeDeadline: true,
+        daysUntilExpiry: 10,
+        nextStep: "renew_before_applying",
+      },
+      supportsFederalAssistance: true,
+      legalNameMatch: true,
+      stateMatch: false,
+      flags: ["expires_before_deadline", "state_mismatch"],
+      nextStep: "renew_before_applying",
+    };
+    const result = assessDraftReadiness({
+      profile,
+      evidence: [],
+      federal: true,
+      federalRegistration: review,
+    });
+    const warning = result.warnings.find((item) => item.id === "federal-registration");
+    expect(warning?.severity).toBe("check");
+    expect(warning?.detail).toContain("expires before this grant closes");
+    expect(warning?.detail).toContain("saved state does not match");
+    expect(result.ready).toBe(true);
+    expect(
+      assessDraftReadiness({ profile, evidence: [], federalRegistration: review }).warnings.map(
+        (item) => item.id,
+      ),
+    ).not.toContain("federal-registration");
   });
 
   it("reads a city only from a real location line", () => {

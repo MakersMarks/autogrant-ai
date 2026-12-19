@@ -1,4 +1,5 @@
 import { findBracketPlaceholders } from "@/lib/drafting/draft-placeholders";
+import { samReviewIssues, type SamBackendReview } from "@/lib/grants/sam-registration";
 
 export interface ProposalDraft {
   id: string;
@@ -59,6 +60,8 @@ export function proposalStatusBlockers(input: {
   narrative: string;
   attestations?: ProposalStatusAttestations;
   externalSubmissionConfirmed?: boolean;
+  /** Backend-only review for a federal application, when one could run. */
+  federalRegistration?: SamBackendReview | null;
 }): string[] {
   const currentStatus = input.currentStatus.split("::", 1)[0]!.trim().toLowerCase();
   const blockers: string[] = [];
@@ -76,6 +79,13 @@ export function proposalStatusBlockers(input: {
       blockers.push("All human review confirmations are required.");
     }
     blockers.push(...proposalPreflightBlockers(input.narrative));
+    if (input.federalRegistration) {
+      blockers.push(
+        ...samReviewIssues(input.federalRegistration)
+          .filter((issue) => issue.blocksSubmission)
+          .map((issue) => issue.message),
+      );
+    }
   }
 
   if (

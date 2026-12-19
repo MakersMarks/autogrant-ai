@@ -333,6 +333,12 @@ function ProposalStudioForGrant({
             grantId: grant.id,
             summaryText: grant.summaryText ?? "",
             prerequisites: grant.prerequisites ?? [],
+            tier: grant.tier,
+            ...(grant.closeDate
+              ? { closeDate: grant.closeDate }
+              : /^\d{4}-\d{2}-\d{2}$/u.test(grant.deadline)
+                ? { closeDate: grant.deadline }
+                : {}),
             ...(parsedBOM ? { requirements: parsedBOM } : {}),
           },
         }),

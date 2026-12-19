@@ -2370,6 +2370,7 @@ function IndexComponent() {
                         500,
                       ),
                     deadline: federal.closeDate,
+                    closeDate: federal.closeDate,
                     officialUrl: federal.url,
                     guidelinesUrl: federal.url,
                     screen: { title: federal.title, federal: true, requiresUei: true },

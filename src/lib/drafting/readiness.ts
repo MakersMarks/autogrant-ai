@@ -6,6 +6,7 @@ import {
   type FunderRequirements,
   type ProposalOutlineSource,
 } from "@/lib/ai/proposal-policy";
+import { samReviewIssues, type SamBackendReview } from "@/lib/grants/sam-registration";
 
 /**
  * The private half of drafting.
@@ -28,7 +29,8 @@ export type DraftReadinessId =
   | "identity-numbers"
   | "address-mismatch"
   | "funder-prompts"
-  | "unreadable-file";
+  | "unreadable-file"
+  | "federal-registration";
 
 export type DraftReadinessWarning = {
   id: DraftReadinessId;
@@ -42,6 +44,9 @@ export type DraftReadinessInput = {
   profile: Record<string, unknown> | null;
   evidence: readonly { name: string; text: string }[];
   unreadable?: readonly { name: string; reason: string }[] | undefined;
+  /** True for a federal grant when the server has a registration review. */
+  federal?: boolean | undefined;
+  federalRegistration?: SamBackendReview | null | undefined;
   grant?:
     | {
         requirements?:
@@ -191,6 +196,16 @@ export function assessDraftReadiness(input: DraftReadinessInput): {
         .join(
           "; ",
         )}${unreadable.length > 3 ? ` (+${unreadable.length - 3} more)` : ""}. Those files were not used as evidence.`,
+    });
+  }
+
+  const registrationIssues = input.federal ? samReviewIssues(input.federalRegistration) : [];
+  if (registrationIssues.length > 0) {
+    warnings.push({
+      id: "federal-registration",
+      severity: "check",
+      title: "Your federal registration needs attention",
+      detail: registrationIssues.map((issue) => issue.message).join(" "),
     });
   }
 

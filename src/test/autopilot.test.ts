@@ -7,6 +7,7 @@ import {
   proposalPreflightBlockers,
   proposalStatusBlockers,
 } from "@/lib/autopilot";
+import type { SamBackendReview } from "@/lib/grants/sam-registration";
 
 const row = (status: string) => ({
   id: "application-id",
@@ -94,6 +95,56 @@ describe("application tracker status adapter", () => {
         narrative: "A reviewed proposal.",
       }),
     ).toContain("All human review confirmations are required.");
+  });
+
+  it("blocks federal submission-ready status when the backend registration review finds a problem", () => {
+    const attestations = {
+      accuracy: true,
+      funderRules: true,
+      requirements: true,
+      auditReviewed: true,
+      freshEyes: true,
+    };
+    const review: SamBackendReview = {
+      signals: {
+        federalAwardsReady: false,
+        renewalDueSoon: false,
+        expiresBeforeDeadline: true,
+        daysUntilExpiry: 10,
+        nextStep: "renew_before_applying",
+      },
+      supportsFederalAssistance: true,
+      legalNameMatch: false,
+      stateMatch: true,
+      flags: ["expires_before_deadline", "legal_name_mismatch"],
+      nextStep: "renew_before_applying",
+    };
+    const blockers = proposalStatusBlockers({
+      currentStatus: "draft",
+      nextStatus: "submission_ready",
+      narrative: "A reviewed proposal.",
+      attestations,
+      federalRegistration: review,
+    });
+    expect(blockers.join(" ")).toContain("expires before this grant closes");
+    expect(blockers.join(" ")).toContain("legal name does not match");
+
+    const renewalOnly: SamBackendReview = {
+      ...review,
+      signals: { ...review.signals, expiresBeforeDeadline: false, renewalDueSoon: true },
+      flags: ["renewal_due_soon"],
+      nextStep: "ready_for_federal_awards",
+      legalNameMatch: true,
+    };
+    expect(
+      proposalStatusBlockers({
+        currentStatus: "draft",
+        nextStatus: "submission_ready",
+        narrative: "A reviewed proposal.",
+        attestations,
+        federalRegistration: renewalOnly,
+      }),
+    ).toEqual([]);
   });
 
   it("requires a ready status and explicit manual submission confirmation", () => {

@@ -32,9 +32,10 @@ import { fetchSbirSolicitations } from "./sbir-search.server";
 import { parseGrantsGovSearchResponse } from "./search-response";
 import {
   SAM_UEI_PATTERN,
-  parseSamEntityResponse,
+  isFederalGrantTarget,
   samBackendReview,
 } from "@/lib/grants/sam-registration";
+import { fetchSamLookup } from "./sam-review.server";
 
 const GRANTS_GOV_API = "https://api.grants.gov/v1/api";
 const SIMPLER_GRANTS_API = "https://api.simpler.grants.gov";
@@ -351,6 +352,21 @@ type SiteGrantSearch = {
 };
 
 const registryGrants = [...stateRegistry, ...localRegistry, ...corporateRegistry];
+
+/** True when a saved application points at federal money, including SBIR topics. */
+export function isFederalGrantReference(grantId: string | null | undefined): boolean {
+  const id = grantId?.trim() ?? "";
+  if (!id) return false;
+  if (isFederalGrantTarget({ grantId: id })) return true;
+  const listed = registryGrants.find((grant) => grant.id === id);
+  return Boolean(
+    listed &&
+    (listed.grantTier === "Federal" ||
+      String(listed.poolTier ?? "")
+        .toLowerCase()
+        .startsWith("federal")),
+  );
+}
 
 const NO_KEYWORD_MATCH_NOTE =
   "No program in these directories mentions those words; these match the applicant's location and stage instead.";
@@ -1008,32 +1024,10 @@ export const verifySamRegistration = createServerFn({ method: "POST" })
           }
         : {}),
     };
-    const apiKey = process.env["SAM_GOV_API_KEY"];
-    if (!apiKey) {
-      const result = { status: "not_configured" as const };
-      return { ...result, review: samBackendReview(result, reviewOptions) };
-    }
-
-    const url = new URL("https://api.sam.gov/entity-information/v3/entities");
-    url.searchParams.set("api_key", apiKey);
-    if (data.uei) url.searchParams.set("ueiSAM", data.uei.toUpperCase());
-    if (!data.uei && data.cageCode) {
-      url.searchParams.set("cageCode", data.cageCode.toUpperCase());
-    }
-    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
-    if (response.status === 404) {
-      const result = { status: "not_found" as const };
-      return { ...result, review: samBackendReview(result, reviewOptions) };
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw new Error("SAM.gov rejected the server API key. Check its permissions and rate limit.");
-    }
-    if (!response.ok) {
-      throw new Error(`SAM.gov status check failed (${response.status}). Try again later.`);
-    }
-
-    const payload: unknown = await response.json();
-    const result = parseSamEntityResponse(payload, data);
+    const result = await fetchSamLookup({
+      ...(data.uei ? { uei: data.uei } : {}),
+      ...(data.cageCode ? { cageCode: data.cageCode } : {}),
+    });
     return { ...result, review: samBackendReview(result, reviewOptions) };
   });
 

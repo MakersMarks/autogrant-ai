@@ -7,6 +7,8 @@ import { getRequest } from "@tanstack/react-start/server";
 import { draftJobOnEdge } from "@/lib/drafting/edge-draft";
 import { assembleNarrative, draftJobKey, planSections } from "@/lib/drafting/section-plan";
 import { assessDraftReadiness } from "@/lib/drafting/readiness";
+import { extractDocumentFacts } from "@/lib/document-facts";
+import { parseApplicationPlan } from "@/lib/application-plan";
 import { replaceUngroundedFigures, type UngroundedFigure } from "@/lib/drafting/figure-grounding";
 import { unsupportedClaims, type ClaimFinding } from "@/lib/drafting/claim-check";
 import { toneSampleFromFounder } from "@/lib/drafting/tone-sample";
@@ -44,7 +46,13 @@ import {
   stateFromLocation,
   stateNameFromCode,
 } from "@/lib/grants-gov/rules";
-import { getSiteGrantDetails, searchSiteGrantListings } from "@/lib/grants-gov/grants.functions";
+import {
+  getSiteGrantDetails,
+  isFederalGrantReference,
+  searchSiteGrantListings,
+} from "@/lib/grants-gov/grants.functions";
+import { isFederalGrantTarget, type SamBackendReview } from "@/lib/grants/sam-registration";
+import { reviewFederalRegistration } from "@/lib/grants-gov/sam-review.server";
 import {
   programGuidanceForProgram,
   winnerResearchForProgram,
@@ -132,7 +140,13 @@ const grantSchema = z.object({
   /** Sets the writing register: federal money is technical, private money is mission-led. */
   funderType: z.enum(["government", "corporate", "private_foundation", "nonprofit"]).optional(),
   /** The money pool. It separates a federal program from a state one. */
-  poolTier: z.enum(["federal", "state_territory", "corporate_diversity", "foundation"]).optional(),
+  poolTier: z
+    .enum(["federal", "federal_innovation", "state_territory", "corporate_diversity", "foundation"])
+    .optional(),
+  /** Display tier such as "[Federal]", used by server-side federal checks. */
+  tier: z.string().max(100).optional(),
+  /** A real ISO close date, used by server-side registration checks. */
+  closeDate: z.string().max(40).optional(),
 });
 
 type ApplicantProfile = Tables<"profiles">;
@@ -202,6 +216,58 @@ async function loadApplicantProfile(
   if (!allowMissingProfile && !profile)
     throw new Error("Save your intake profile before drafting.");
   return profileContextFromRow(profile);
+}
+
+type ProfileReader = Parameters<typeof loadApplicantProfile>[0];
+
+/**
+ * Read the saved registration identifier from the profile or the founder's own
+ * Vault evidence. The applicant never types it into a SAM screen.
+ */
+async function reviewFederalDraftRegistration(
+  profile: ApplicantProfileContext | null,
+  evidence: readonly { text: string }[],
+  deadline: string | null | undefined,
+): Promise<SamBackendReview | null> {
+  const savedUei = typeof profile?.uei === "string" ? profile.uei.trim() : "";
+  const fromEvidence = evidence
+    .flatMap((document) => extractDocumentFacts(document.text))
+    .find((fact) => fact.key === "uei")?.value;
+  const uei = savedUei || fromEvidence || "";
+  if (!uei) return null;
+  return reviewFederalRegistration({
+    uei,
+    deadline: deadline ?? null,
+    legalName: profile?.legal_name ?? null,
+    state: profile?.state_code ?? profile?.location ?? null,
+  });
+}
+
+/** Run the backend registration review for a federal tracker application. */
+async function reviewFederalSubmissionRegistration(
+  supabase: ProfileReader,
+  userId: string,
+  application: { grant_id: string | null; plan?: unknown },
+): Promise<SamBackendReview | null> {
+  if (!isFederalGrantReference(application.grant_id)) return null;
+  const profile = await loadApplicantProfile(supabase, userId, true);
+  if (!profile) return null;
+  const plan = parseApplicationPlan(application.plan);
+  let deadline = plan.deadline ?? null;
+  if (!deadline && application.grant_id) {
+    try {
+      const grant = await getSiteGrantDetails(application.grant_id);
+      deadline = grant.deadline ?? null;
+    } catch {
+      // The deadline is optional for this review; status and identity still run.
+    }
+  }
+  return reviewFederalRegistration({
+    uei: profile.uei,
+    deadline,
+    legalName: profile.legal_name,
+    state: profile.state_code ?? profile.location ?? null,
+  });
 }
 
 async function readVaultDocumentText(
@@ -1867,17 +1933,25 @@ export const executeCopilotAction = createServerFn({ method: "POST" })
     if (data.type === "update_application_status") {
       const { data: application, error: readError } = await context.supabase
         .from("applications")
-        .select("id, status, narrative")
+        .select("id, status, narrative, grant_id, plan")
         .eq("id", data.applicationId)
         .eq("user_id", context.userId)
         .maybeSingle();
       if (readError || !application)
         throw new Error("That application could not be found in your tracker.");
+      const federalRegistration =
+        data.newStatus === "submission_ready"
+          ? await reviewFederalSubmissionRegistration(context.supabase, context.userId, {
+              grant_id: application.grant_id,
+              plan: application.plan,
+            })
+          : null;
       const blockers = proposalStatusBlockers({
         currentStatus: application.status,
         nextStatus: data.newStatus,
         narrative: application.narrative,
         externalSubmissionConfirmed: Boolean(data.confirmationReceipt),
+        ...(federalRegistration ? { federalRegistration } : {}),
       });
       if (blockers.length) throw new Error(blockers.join(" "));
       const status =
@@ -3150,7 +3224,22 @@ export const checkDraftReadiness = createServerFn({ method: "POST" })
       true,
       true,
     );
-    return assessDraftReadiness({ profile, evidence, unreadable, grant: data });
+    const federal = isFederalGrantTarget({
+      grantId: data.grantId,
+      poolTier: data.poolTier,
+      tier: data.tier,
+    });
+    const federalRegistration = federal
+      ? await reviewFederalDraftRegistration(profile, evidence, data.closeDate)
+      : null;
+    return assessDraftReadiness({
+      profile,
+      evidence,
+      unreadable,
+      grant: data,
+      ...(federal ? { federal: true } : {}),
+      ...(federalRegistration ? { federalRegistration } : {}),
+    });
   });
 
 /** The caller's own token is forwarded to the Edge function, so it keeps the user's RLS. */
@@ -3548,13 +3637,20 @@ export const updateApplicationStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: application, error: readError } = await context.supabase
       .from("applications")
-      .select("id, status, narrative")
+      .select("id, status, narrative, grant_id, plan")
       .eq("id", data.applicationId)
       .eq("user_id", context.userId)
       .maybeSingle();
     if (readError || !application)
       throw new Error("That application could not be found in your tracker.");
 
+    const federalRegistration =
+      data.status === "submission_ready"
+        ? await reviewFederalSubmissionRegistration(context.supabase, context.userId, {
+            grant_id: application.grant_id,
+            plan: application.plan,
+          })
+        : null;
     const blockers = proposalStatusBlockers({
       currentStatus: application.status,
       nextStatus: data.status,
@@ -3563,6 +3659,7 @@ export const updateApplicationStatus = createServerFn({ method: "POST" })
       ...(data.externalSubmissionConfirmed === undefined
         ? {}
         : { externalSubmissionConfirmed: data.externalSubmissionConfirmed }),
+      ...(federalRegistration ? { federalRegistration } : {}),
     });
     if (blockers.length) throw new Error(blockers.join(" "));
 
