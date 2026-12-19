@@ -292,6 +292,8 @@ export function rankByTopicalRelevance<T>(
     target: (grant: T) => RelevanceTarget;
     fitScore?: (grant: T) => number | undefined;
     daysLeft?: (grant: T) => number | null | undefined;
+    /** True when repeated founder feedback says this grant is a poor fit. */
+    demoted?: (grant: T) => boolean;
   },
 ): T[] {
   const story = options.storyText?.trim() ?? "";
@@ -302,11 +304,13 @@ export function rankByTopicalRelevance<T>(
   const relevance = new Map<T, number>();
   const industryRelevance = new Map<T, number>();
   const stale = new Map<T, boolean>();
+  const demoted = new Map<T, boolean>();
   for (const grant of grants) {
     const target = options.target(grant);
     relevance.set(grant, topicalRelevance(target, combinedText));
     if (hasStory) industryRelevance.set(grant, topicalRelevance(target, options.profileText));
     stale.set(grant, isStaleListing(target.title));
+    demoted.set(grant, options.demoted?.(grant) === true);
   }
   return [...grants].sort((a, b) => {
     // A closed FY2011 cycle is never a better match than a live one.
@@ -322,6 +326,10 @@ export function rankByTopicalRelevance<T>(
     const bucketDiff =
       relevanceBucket(relevance.get(b) ?? 0) - relevanceBucket(relevance.get(a) ?? 0);
     if (bucketDiff !== 0) return bucketDiff;
+    // A grant that many founders in the same sector marked as a poor fit moves
+    // below better-fit grants in the same relevance bucket. It stays visible.
+    const demotedDiff = Number(demoted.get(a) ?? false) - Number(demoted.get(b) ?? false);
+    if (demotedDiff !== 0) return demotedDiff;
     const fitDiff = (options.fitScore?.(b) ?? 0) - (options.fitScore?.(a) ?? 0);
     if (fitDiff !== 0) return fitDiff;
     return (options.daysLeft?.(a) ?? 9999) - (options.daysLeft?.(b) ?? 9999);

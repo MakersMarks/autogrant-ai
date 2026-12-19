@@ -8,6 +8,7 @@ import {
   parseHiddenGrants,
   restoreGrant,
   saveHiddenGrants,
+  setHiddenGrantFeedback,
   type HiddenGrant,
 } from "./hidden";
 
@@ -59,6 +60,16 @@ describe("parseHiddenGrants", () => {
   it("caps long titles", () => {
     const raw = JSON.stringify([entry("long", { title: "x".repeat(400) })]);
     expect(parseHiddenGrants(raw)[0]?.title).toHaveLength(200);
+  });
+
+  it("keeps a valid feedback reason and drops an unknown one", () => {
+    const raw = JSON.stringify([
+      entry("with-reason", { feedback: "trade" }),
+      entry("bad-reason", { feedback: "not_real" as never }),
+    ]);
+    const parsed = parseHiddenGrants(raw);
+    expect(parsed[0]?.feedback).toBe("trade");
+    expect(parsed[1]?.feedback).toBeUndefined();
   });
 });
 
@@ -133,5 +144,17 @@ describe("hideGrant and restoreGrant", () => {
   it("builds a lookup set of hidden ids", () => {
     expect([...hiddenGrantIds([entry("a"), entry("b")])]).toEqual(["a", "b"]);
     expect(hiddenGrantIds([]).size).toBe(0);
+  });
+
+  it("adds feedback to an existing not-a-fit entry", () => {
+    const grants = hideGrant([], { id: "a", title: "A" }, "not_a_fit");
+    const updated = setHiddenGrantFeedback(grants, "a", "location");
+    expect(updated[0]?.feedback).toBe("location");
+    const applied = setHiddenGrantFeedback(
+      hideGrant([], { id: "b", title: "B" }, "already_applied"),
+      "b",
+      "location",
+    );
+    expect(applied[0]?.feedback).toBeUndefined();
   });
 });

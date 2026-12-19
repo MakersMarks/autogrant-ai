@@ -1,9 +1,13 @@
+import { isFitFeedbackReason, type FitFeedbackReason } from "./fit-feedback";
+
 export type HiddenReason = "not_a_fit" | "already_applied";
 
 export type HiddenGrant = {
   id: string;
   title: string;
   reason: HiddenReason;
+  /** Why it was not a fit, chosen after hiding. */
+  feedback?: FitFeedbackReason;
   /** ISO timestamp of the decision. */
   at: string;
 };
@@ -52,6 +56,7 @@ function parseHiddenGrant(value: unknown): HiddenGrant | null {
   const id = typeof rawId === "string" ? rawId.trim() : "";
   const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
   const at = typeof rawAt === "string" ? rawAt : "";
+  const rawFeedback = record["feedback"];
   if (!id || !title) return null;
   if (!REASONS.includes(reason as HiddenReason)) return null;
   if (Number.isNaN(Date.parse(at))) return null;
@@ -59,6 +64,7 @@ function parseHiddenGrant(value: unknown): HiddenGrant | null {
     id,
     title: title.slice(0, MAX_TITLE_LENGTH),
     reason: reason as HiddenReason,
+    ...(isFitFeedbackReason(rawFeedback) ? { feedback: rawFeedback } : {}),
     at,
   };
 }
@@ -117,14 +123,27 @@ export function hideGrant(
   grant: { id: string; title: string },
   reason: HiddenReason,
   now: Date = new Date(),
+  feedback?: FitFeedbackReason,
 ): HiddenGrant[] {
   const entry: HiddenGrant = {
     id: grant.id,
     title: grant.title.trim().slice(0, MAX_TITLE_LENGTH),
     reason,
+    ...(reason === "not_a_fit" && feedback ? { feedback } : {}),
     at: now.toISOString(),
   };
   return [entry, ...grants.filter((item) => item.id !== grant.id)].slice(0, MAX_HIDDEN);
+}
+
+/** Add the chosen reason to an existing "not a fit" entry. */
+export function setHiddenGrantFeedback(
+  grants: readonly HiddenGrant[],
+  id: string,
+  feedback: FitFeedbackReason,
+): HiddenGrant[] {
+  return grants.map((grant) =>
+    grant.id === id && grant.reason === "not_a_fit" ? { ...grant, feedback } : grant,
+  );
 }
 
 export function restoreGrant(grants: readonly HiddenGrant[], id: string): HiddenGrant[] {

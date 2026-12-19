@@ -87,9 +87,18 @@ import {
   loadHiddenGrants,
   restoreGrant,
   saveHiddenGrants,
+  setHiddenGrantFeedback,
   type HiddenGrant,
   type HiddenReason,
 } from "@/lib/grants/hidden";
+import {
+  FIT_FEEDBACK_CHOICES,
+  fitFeedbackLabel,
+  isGrantDemotedByFeedback,
+  type FitFeedbackReason,
+  type FitFeedbackSignal,
+} from "@/lib/grants/fit-feedback";
+import { getGrantFitSignals } from "@/lib/grants/fit-feedback.functions";
 import type { AppliedGrant } from "@/lib/grants/applied";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { SamRegistrationCheck } from "@/components/autogrant/SamRegistrationCheck";
@@ -261,6 +270,12 @@ export function LiveGrantsFeed({
   const [sbirGrants, setSbirGrants] = useState<UnifiedGrant[]>([]);
   const [sbirError, setSbirError] = useState("");
   const [poolError, setPoolError] = useState("");
+  const [fitSignals, setFitSignals] = useState<Record<string, FitFeedbackSignal>>({});
+  const [fitFeedbackTarget, setFitFeedbackTarget] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const fitFeedbackSector = profile ? scoutCategories(profile.sector, profileIndustry) : "";
 
   const matchingPoolGrants = useMemo(() => {
     // Directory rows and registry programs are only listed when AutoGrant can
@@ -514,6 +529,22 @@ export function LiveGrantsFeed({
     void run();
   }, [run]);
 
+  // Repeated "Not a fit" reasons from other founders lower the rank of a poor
+  // fit for the same sector. The feed still works if this read is unavailable.
+  useEffect(() => {
+    if (!signedIn) return;
+    let active = true;
+    void getGrantFitSignals()
+      .then((result) => {
+        if (!active || !result?.ok) return;
+        setFitSignals(Object.fromEntries(result.signals.map((signal) => [signal.grantId, signal])));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [signedIn]);
+
   useEffect(() => {
     if (!fetchedAt) return;
     setFreshnessNow(new Date());
@@ -676,6 +707,10 @@ export function LiveGrantsFeed({
     },
     fitScore: (grant) => scoreById.get(grant.id)?.fitScore,
     daysLeft: (grant) => ("daysLeft" in grant ? grant.daysLeft : undefined),
+    demoted: (grant) => {
+      const signal = fitSignals[grant.id];
+      return signal ? isGrantDemotedByFeedback(signal, fitFeedbackSector) : false;
+    },
   });
 
   // Report the match this feed lists first, so the Proposal Studio can offer it
@@ -778,7 +813,32 @@ export function LiveGrantsFeed({
         ? { scope: current.scope, entries: hideGrant(current.entries, grant, reason) }
         : current,
     );
-    trackLovableEvent("grant_match_hidden", { reason });
+    trackLovableEvent("grant_match_hidden", {
+      reason,
+      grantId: grant.id,
+      grantName: grant.title,
+    });
+    if (reason === "not_a_fit") setFitFeedbackTarget(grant);
+  };
+  const answerFitFeedback = (feedback: FitFeedbackReason) => {
+    const target = fitFeedbackTarget;
+    if (!target) return;
+    setHiddenState((current) =>
+      current.scope === scopeKey
+        ? {
+            scope: current.scope,
+            entries: setHiddenGrantFeedback(current.entries, target.id, feedback),
+          }
+        : current,
+    );
+    trackLovableEvent("grant_not_a_fit", {
+      grantId: target.id,
+      grantName: target.title,
+      reason: feedback,
+      sector: fitFeedbackSector,
+      ...(userState ? { state: userState } : {}),
+    });
+    setFitFeedbackTarget(null);
   };
   const restoreMatch = (id: string) => {
     setHiddenState((current) =>
@@ -786,6 +846,7 @@ export function LiveGrantsFeed({
         ? { scope: current.scope, entries: restoreGrant(current.entries, id) }
         : current,
     );
+    if (fitFeedbackTarget?.id === id) setFitFeedbackTarget(null);
     trackLovableEvent("grant_match_restored");
   };
 
@@ -1118,7 +1179,12 @@ export function LiveGrantsFeed({
                     {entry.title}
                   </span>
                   <span className="text-[10px] text-teal-200/60">
-                    {entry.reason === "already_applied" ? "Applied elsewhere" : "Not a fit"} ·{" "}
+                    {entry.reason === "already_applied"
+                      ? "Applied elsewhere"
+                      : entry.feedback
+                        ? `Not a fit · ${fitFeedbackLabel(entry.feedback)}`
+                        : "Not a fit"}
+                    {" · "}
                     {entry.at.slice(0, 10)}
                   </span>
                   <button
@@ -2136,6 +2202,45 @@ export function LiveGrantsFeed({
           )}
         </DrawerContent>
       </Drawer>
+      {fitFeedbackTarget && (
+        <section
+          role="region"
+          aria-label="Why this grant was not a fit"
+          className="fixed bottom-3 left-3 right-3 z-40 mx-auto max-w-lg space-y-2 rounded-xl border border-amber-700/70 bg-[#062e2f] p-3 shadow-xl sm:left-auto sm:right-4 sm:w-[26rem]"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-amber-200">
+                Why is “{fitFeedbackTarget.title}” not a fit?
+              </p>
+              <p className="text-[11px] text-teal-200/70">
+                Pick one reason. The grant stays hidden. Your answer helps your matches and other
+                founders.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Close fit feedback"
+              onClick={() => setFitFeedbackTarget(null)}
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-teal-200/70 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {FIT_FEEDBACK_CHOICES.map((choice) => (
+              <button
+                key={choice.code}
+                type="button"
+                onClick={() => answerFitFeedback(choice.code)}
+                className="rounded-full border border-teal-700 bg-[#0b3d3a] px-2.5 py-1.5 text-[11px] font-semibold text-teal-50 hover:border-amber-300"
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

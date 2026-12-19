@@ -26,6 +26,11 @@ vi.mock("@/integrations/supabase/client", () => {
 
 vi.mock("@/lib/grants-gov/grants.functions", () => serverFns);
 
+const fitSignalFn = vi.hoisted(() => vi.fn(async () => ({ ok: true, signals: [] as unknown[] })));
+vi.mock("@/lib/grants/fit-feedback.functions", () => ({
+  getGrantFitSignals: fitSignalFn,
+}));
+
 vi.mock("@/components/autogrant/SamRegistrationCheck", () => ({
   SamRegistrationCheck: () => null,
 }));
@@ -696,6 +701,49 @@ describe("Live grants feed effects", () => {
     expect(issueUrl.searchParams.get("title")).toBe("Grant listing issue: Sample Grant & Awards");
     expect(issueUrl.searchParams.get("body")).toContain("Grant ID: sample-grant");
     expect(issueUrl.searchParams.get("body")).toContain("https://example.org/apply");
+  });
+
+  it("asks why a grant was not a fit and stores the reason", async () => {
+    serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
+      pools: { State: [], Local: [], Corporate: [], Foundation: [fixedAwardGrant] },
+    });
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Hide Fixed Amount Test Grant — not a fit" }),
+    );
+    expect(
+      screen.getByRole("region", { name: "Why this grant was not a fit" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Not my type of work" }));
+    expect(
+      screen.queryByRole("region", { name: "Why this grant was not a fit" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Not a fit · Not my type of work/)).toBeInTheDocument();
+    const stored = JSON.parse(
+      window.localStorage.getItem(HIDDEN_GRANTS_STORAGE_KEY) ?? "[]",
+    ) as Array<{ id: string; feedback?: string }>;
+    expect(stored[0]?.id).toBe("test-fixed-award-grant");
+    expect(stored[0]?.feedback).toBe("trade");
   });
 
   it("narrows pool cards and program directories with every visible filter", async () => {

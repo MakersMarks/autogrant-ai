@@ -21,6 +21,8 @@ import { stallReport } from "@/lib/analytics/stall-report";
 import { DraftQualityPanel } from "./DraftQualityPanel";
 import { LearningPanel } from "./LearningPanel";
 import { StallPanel } from "./StallPanel";
+import { FitFeedbackPanel } from "./FitFeedbackPanel";
+import { fitFeedbackReport } from "@/lib/grants/fit-feedback";
 import { WeeklyBriefPanel } from "./WeeklyBriefPanel";
 import { SiteAuditPanel } from "./SiteAuditPanel";
 import { FoundationReviewPanel } from "./FoundationReviewPanel";
@@ -312,6 +314,7 @@ export function OwnerAnalytics() {
   const demand = result?.ok ? grantLeaderboard(result.events) : [];
   const quality = result?.ok ? draftQualityReport(result.events) : null;
   const stalls = result?.ok ? stallReport(result.events) : null;
+  const fitFeedback = result?.ok ? fitFeedbackReport(result.events) : null;
   const proposals = result?.ok ? ruleProposals(result.events) : [];
   const founders = result?.founders ?? null;
   const applications = result?.applications ?? null;
@@ -786,6 +789,8 @@ export function OwnerAnalytics() {
             <DraftQualityPanel quality={quality} proposals={proposals} />
 
             <StallPanel report={stalls} />
+
+            <FitFeedbackPanel report={fitFeedback} />
 
             <WeeklyBriefPanel />
 

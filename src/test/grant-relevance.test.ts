@@ -202,4 +202,21 @@ describe("rankByTopicalRelevance", () => {
     );
     expect(ranked.map((grant) => grant.id)).toEqual(["better", "fast", "slow"]);
   });
+
+  it("moves a grant with repeated poor-fit feedback below a better match", () => {
+    const ranked = rankByTopicalRelevance(
+      [
+        { id: "poor-fit", title: "Software Grants", fit: 52, days: 3 },
+        { id: "good-fit", title: "Software Grants", fit: 40, days: 30 },
+      ],
+      {
+        profileText: SAAS,
+        target: (grant) => ({ title: grant.title }),
+        fitScore: (grant) => grant.fit,
+        daysLeft: (grant) => grant.days,
+        demoted: (grant) => grant.id === "poor-fit",
+      },
+    );
+    expect(ranked.map((grant) => grant.id)).toEqual(["good-fit", "poor-fit"]);
+  });
 });
