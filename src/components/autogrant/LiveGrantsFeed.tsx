@@ -1300,7 +1300,7 @@ export function LiveGrantsFeed({
       <div className="hidden sm:block">
         <details className="rounded-lg border border-teal-800 bg-[#062e2f] p-3">
           <summary className="cursor-pointer text-xs font-semibold text-teal-100">
-            More Filters & Registration Check
+            More filters
           </summary>
           {filterControls}
         </details>
