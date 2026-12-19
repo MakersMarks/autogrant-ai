@@ -121,7 +121,9 @@ export function matchesAmount(
   max: number,
 ): boolean {
   if (!min && !max) return true;
-  if (g.awardCeiling === null) return false;
+  // A missing or zero ceiling means the amount is unknown or varies. It cannot
+  // be confirmed inside a chosen range, so leave it out while a range is set.
+  if (g.awardCeiling === null || g.awardCeiling <= 0) return false;
   return (!min || g.awardCeiling >= min) && (!max || g.awardCeiling <= max);
 }
 

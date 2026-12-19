@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { verifySamRegistration } from "@/lib/grants-gov/grants.functions";
 import { Button } from "@/components/ui/button";
+import { isValidSamUei, SAM_CAGE_PATTERN } from "@/lib/grants/sam-registration";
 
 export function SamRegistrationCheck() {
   const verify = useServerFn(verifySamRegistration);
@@ -13,14 +14,28 @@ export function SamRegistrationCheck() {
 
   const check = async (event: FormEvent) => {
     event.preventDefault();
+    const cleanUei = uei.trim().toUpperCase();
+    const cleanCage = cageCode.trim().toUpperCase();
+    if (cleanUei && !isValidSamUei(cleanUei)) {
+      setMessage(
+        "A UEI has 12 letters and numbers. It never uses the letters I or O. Check the number on SAM.gov.",
+      );
+      setIsError(true);
+      return;
+    }
+    if (cleanCage && !SAM_CAGE_PATTERN.test(cleanCage)) {
+      setMessage("A CAGE code has 5 letters and numbers. Check the code on SAM.gov.");
+      setIsError(true);
+      return;
+    }
     setBusy(true);
     setMessage("");
     setIsError(false);
     try {
       const result = await verify({
         data: {
-          ...(uei.trim() ? { uei: uei.trim() } : {}),
-          ...(cageCode.trim() ? { cageCode: cageCode.trim() } : {}),
+          ...(cleanUei ? { uei: cleanUei } : {}),
+          ...(cleanCage ? { cageCode: cleanCage } : {}),
         },
       });
       if (result.status === "not_configured") {
@@ -35,13 +50,17 @@ export function SamRegistrationCheck() {
         setMessage(
           "SAM.gov says this registration is expired. Renew it before you apply if the notice asks for an active registration.",
         );
+      } else if (result.status === "inactive") {
+        setMessage(
+          "SAM.gov says this registration is not active. Renew or activate it before you apply if the notice asks for an active registration.",
+        );
       } else if (result.status === "identifier_mismatch") {
         setMessage(
           "SAM.gov found a record. But the UEI and CAGE code did not point to the same business. Check both on SAM.gov.",
         );
       } else if (result.status === "not_found") {
         setMessage(
-          "SAM.gov found no registration for this UEI. Check the number and status on SAM.gov.",
+          "SAM.gov found no registration for this UEI or CAGE code. Check the number and status on SAM.gov.",
         );
       } else {
         setMessage(
@@ -49,9 +68,14 @@ export function SamRegistrationCheck() {
         );
       }
     } catch (error) {
+      const raw = error instanceof Error ? error.message : "";
+      const formatProblem =
+        /invalid_string|validation|expected/i.test(raw) && /uei|cage/i.test(raw);
       setIsError(true);
       setMessage(
-        error instanceof Error ? error.message : "Could not verify the SAM.gov registration.",
+        formatProblem
+          ? "Check the UEI or CAGE code format. A UEI has 12 letters and numbers, with no I or O. A CAGE code has 5 letters or numbers."
+          : raw || "Could not verify the SAM.gov registration.",
       );
     } finally {
       setBusy(false);

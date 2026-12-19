@@ -51,6 +51,7 @@ import {
   isProgramDirectoryGrant,
 } from "@/lib/grants/feed-policy";
 import { filterProgramDirectories, partitionDirectoriesByFit } from "@/lib/grants/directory-filter";
+import { matchesPoolFilters, poolDaysLeft } from "@/lib/grants/feed-filters";
 import { mapSiteGrantsForFeed, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 import { hasIndustryTopics, industryTopicTerms } from "@/lib/grants/topic-search";
 import { stateFundingPortals } from "@/lib/grants/sources/state-portals";
@@ -130,17 +131,6 @@ const NO_APPLIED_GRANTS: readonly AppliedGrant[] = [];
  * put the applicant's sector in the feed, small enough to stay one cheap query.
  */
 const TOPIC_ROW_BUDGET = 400;
-
-/** Days until a curated program closes, or null for a rolling program. */
-function poolDaysLeft(grant: UnifiedGrant, todayIso: string): number | null {
-  if (grant.isRolling) return null;
-  const close = grant.closeDate?.slice(0, 10);
-  if (!close) return null;
-  const closeMs = Date.parse(`${close}T00:00:00Z`);
-  const todayMs = Date.parse(`${todayIso}T00:00:00Z`);
-  if (!Number.isFinite(closeMs) || !Number.isFinite(todayMs)) return null;
-  return Math.ceil((closeMs - todayMs) / 86_400_000);
-}
 
 export function LiveGrantsFeed({
   signedIn,
@@ -635,23 +625,22 @@ export function LiveGrantsFeed({
     if (suppressedIds.has(grant.id)) return false;
     if (savedOnly && !savedIds.has(grant.id)) return false;
     if (!isActionableGrant(grant, score?.eligible === true)) return false;
-    // The award and deadline controls must act on every source. They used to
-    // change only the federal results, so "under $5,000" left the corporate and
-    // foundation cards untouched.
+    // Every visible control acts on every source, not only on federal results.
+    // Keyword, sector, eligibility, award and deadline used to leave pool cards
+    // untouched, so a filter could show the same list after a change.
     if (
-      !matchesAmount(
-        { awardCeiling: grant.awardCeiling ?? null },
-        Number(minAmt) || 0,
-        Number(maxAmt) || 0,
-      )
+      !matchesPoolFilters(grant, {
+        keyword,
+        category,
+        eligibility,
+        minAmt: Number(minAmt) || 0,
+        maxAmt: Number(maxAmt) || 0,
+        deadline,
+        awardScaleOnly,
+        todayIso: todayDate,
+      })
     ) {
       return false;
-    }
-    if (deadline !== "any") {
-      const days = poolDaysLeft(grant, todayDate);
-      if (days === null) return false;
-      if (deadline === "last" && !isLastChance(days)) return false;
-      if ((deadline === "30" || deadline === "90") && days > Number(deadline)) return false;
     }
     if (tierFilter === "All") return true;
     const tier =
@@ -705,7 +694,18 @@ export function LiveGrantsFeed({
   const programDirectories = filterProgramDirectories(
     matchingPoolGrants
       .filter(isProgramDirectoryGrant)
-      .filter((grant) => !savedOnly || savedIds.has(grant.id)),
+      .filter((grant) => !savedOnly || savedIds.has(grant.id))
+      .filter((grant) =>
+        matchesPoolFilters(grant, {
+          category,
+          eligibility,
+          minAmt: Number(minAmt) || 0,
+          maxAmt: Number(maxAmt) || 0,
+          deadline,
+          awardScaleOnly,
+          todayIso: todayDate,
+        }),
+      ),
     { query: keyword, tier: tierFilter },
   );
   // The scorer already knows why a program cannot qualify (no prior federal
@@ -714,9 +714,15 @@ export function LiveGrantsFeed({
   const { fitting: fittingDirectories } = partitionDirectoriesByFit(programDirectories, (id) =>
     scoreById.get(id),
   );
-  const lastChanceCount = grants.filter(
-    (g) => isLastChance(g.daysLeft) && !suppressedIds.has(g.id),
-  ).length;
+  const lastChanceCount =
+    grants.filter((g) => isLastChance(g.daysLeft) && !suppressedIds.has(g.id)).length +
+    matchingPoolGrants.filter(
+      (grant) =>
+        !suppressedIds.has(grant.id) &&
+        (!savedOnly || savedIds.has(grant.id)) &&
+        isActionableGrant(grant, scoreById.get(grant.id)?.eligible === true) &&
+        isLastChance(poolDaysLeft(grant, todayDate)),
+    ).length;
 
   const openReader = async (g: LiveGrant) => {
     trackLovableEvent("grant_details_opened", {
@@ -1201,6 +1207,7 @@ export function LiveGrantsFeed({
               onClick={() => {
                 keywordRef.current = "";
                 setKeyword("");
+                void run(scout);
               }}
               className="ag-dissolve absolute right-1.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-teal-200/70 transition hover:bg-white/10 hover:text-white"
             >

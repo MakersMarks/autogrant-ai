@@ -1,4 +1,5 @@
 import type { UnifiedGrant } from "@/lib/grants";
+import { matchesGrantQuery } from "@/lib/grants/feed-filters";
 
 export type DirectoryTierFilter =
   "All" | "Federal" | "State" | "Local" | "Corporate" | "Foundation";
@@ -6,7 +7,9 @@ export type DirectoryTierFilter =
 type DirectoryEntry = {
   title: string;
   funder?: string;
+  summaryText?: string;
   prerequisites?: readonly string[];
+  industryTags?: readonly string[];
   grantTier?: UnifiedGrant["grantTier"];
   poolTier?: string;
 };
@@ -63,14 +66,9 @@ export function filterProgramDirectories<T extends DirectoryEntry>(
   entries: readonly T[],
   filter: { query?: string; tier?: DirectoryTierFilter },
 ): T[] {
-  const tokens = (filter.query ?? "").toLowerCase().split(/\s+/u).filter(Boolean);
   const tier = filter.tier ?? "All";
   return entries.filter((entry) => {
     if (tier !== "All" && directoryTier(entry) !== tier) return false;
-    if (!tokens.length) return true;
-    const haystack = [entry.title, entry.funder ?? "", ...(entry.prerequisites ?? [])]
-      .join(" ")
-      .toLowerCase();
-    return tokens.every((token) => haystack.includes(token));
+    return matchesGrantQuery(entry, filter.query);
   });
 }

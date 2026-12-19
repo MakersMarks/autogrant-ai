@@ -30,6 +30,7 @@ import { stateRegistry } from "@/lib/grants/sources/state-registry";
 import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
 import { fetchSbirSolicitations } from "./sbir-search.server";
 import { parseGrantsGovSearchResponse } from "./search-response";
+import { SAM_UEI_PATTERN, samRegistrationVerdict } from "@/lib/grants/sam-registration";
 
 const GRANTS_GOV_API = "https://api.grants.gov/v1/api";
 const SIMPLER_GRANTS_API = "https://api.simpler.grants.gov";
@@ -978,11 +979,7 @@ export const verifySamRegistration = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z
       .object({
-        uei: z
-          .string()
-          .trim()
-          .regex(/^[A-HJ-NPR-Z0-9]{12}$/i)
-          .optional(),
+        uei: z.string().trim().regex(SAM_UEI_PATTERN).optional(),
         cageCode: z
           .string()
           .trim()
@@ -1035,10 +1032,10 @@ export const verifySamRegistration = createServerFn({ method: "POST" })
       };
     }
     const registration = match["entityRegistration"] as Record<string, unknown> | undefined;
-    const registrationStatus = String(
-      registration?.["registrationStatus"] ?? registration?.["samExtractCode"] ?? "",
-    ).toUpperCase();
-    if (registrationStatus === "A") {
+    const verdict = samRegistrationVerdict(
+      registration?.["registrationStatus"] ?? registration?.["samExtractCode"],
+    );
+    if (verdict === "active") {
       return {
         status: "active" as const,
         expirationDate:
@@ -1047,7 +1044,9 @@ export const verifySamRegistration = createServerFn({ method: "POST" })
             : null,
       };
     }
-    if (registrationStatus === "E") return { status: "expired" as const };
+    if (verdict === "expired" || verdict === "inactive") {
+      return { status: verdict };
+    }
     return { status: "unknown" as const };
   });
 

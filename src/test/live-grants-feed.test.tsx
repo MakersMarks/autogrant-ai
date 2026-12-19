@@ -697,4 +697,111 @@ describe("Live grants feed effects", () => {
     expect(issueUrl.searchParams.get("body")).toContain("Grant ID: sample-grant");
     expect(issueUrl.searchParams.get("body")).toContain("https://example.org/apply");
   });
+
+  it("narrows pool cards and program directories with every visible filter", async () => {
+    serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
+      pools: { State: [], Local: [], Corporate: [], Foundation: [fixedAwardGrant] },
+    });
+    serverFns.siteGrantRows = [
+      {
+        id: "funder-directory",
+        title: "Funder Directory",
+        pool_tier: "state_territory",
+        grant_tier: "State",
+        funder_name: "Example Funder",
+        funder_type: "government",
+        award_floor: 0,
+        award_ceiling: 0,
+        min_months_in_business: 0,
+        eligible_states: ["ALL"],
+        application_time_minutes: null,
+        deadline: "Check Current Cycle",
+        open_date: null,
+        close_date: null,
+        is_rolling: false,
+        cost_sharing_required: false,
+        cost_sharing_percentage: null,
+        eligible_entity_types: ["for_profit"],
+        demographic_set_asides: [],
+        geographic_restriction: "national",
+        geographic_scope: null,
+        application_method: "online_portal",
+        direct_apply_url: "https://example.org/programs",
+        official_application_url: "https://example.org/programs",
+        portal_url: "https://example.org/programs",
+        source_solicitation_url: null,
+        is_free_to_apply: true,
+        directory_only: true,
+        summary_text: "Browse the current programs.",
+        prerequisites: [],
+        status: "closed",
+      },
+    ];
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
+    const directory = await screen.findByLabelText("Program directory: Funder Directory", {
+      selector: "article",
+    });
+    expect(directory).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Search grants"), { target: { value: "Browse" } });
+    await waitFor(() =>
+      expect(screen.queryByText("Fixed Amount Test Grant")).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByLabelText("Program directory: Funder Directory", { selector: "article" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Sector"), { target: { value: "HL" } });
+    await waitFor(() =>
+      expect(screen.queryByText("Fixed Amount Test Grant")).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByLabelText("Program directory: Funder Directory", { selector: "article" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("No grants match these filters")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Sector"), { target: { value: "BC" } });
+    expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Eligibility"), {
+      target: { value: "12|13|99|25" },
+    });
+    await waitFor(() =>
+      expect(screen.queryByText("Fixed Amount Test Grant")).not.toBeInTheDocument(),
+    );
+
+    fireEvent.change(screen.getByLabelText("Eligibility"), {
+      target: { value: "23|22|99|25" },
+    });
+    expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Under $25k" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByLabelText("Program directory: Funder Directory", { selector: "article" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("Fixed Amount Test Grant")).toBeInTheDocument();
+  });
 });
