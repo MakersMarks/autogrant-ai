@@ -104,8 +104,6 @@ export type SectorProfile = {
   industry?: string | null | undefined;
   sectorCode?: string | null | undefined;
   naicsCode?: string | null | undefined;
-  /** The founder's own story from Business basics. It adds trade words only. */
-  story?: string | null | undefined;
 };
 
 const SECTOR_LABELS: Record<string, string> = {
@@ -323,12 +321,6 @@ export function profileSectorCodes(profile: SectorProfile): string[] {
       if (match.test(industry)) add(sector.code);
     }
     for (const code of sectorCodesForText(industry)) add(code);
-  }
-  // A story only unlocks the clear trade patterns it names ("I am a mechanic"),
-  // so a vague industry label does not hide the founder's own trade.
-  const story = String(profile.story ?? "").trim();
-  if (story) {
-    for (const code of sectorCodesForText(story)) add(code);
   }
 
   // Federal sector codes with one clear industry meaning help when the

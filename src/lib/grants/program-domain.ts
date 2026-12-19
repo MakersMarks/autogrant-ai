@@ -33,8 +33,6 @@ export type ProgramDomainProfile = {
   industry: string;
   problemStatement?: string | undefined;
   solutionArchitecture?: string | undefined;
-  /** The founder's own story from Business basics. It adds domain words only. */
-  businessStory?: string | undefined;
 };
 
 const DEFENSE_FUNDER =
@@ -186,7 +184,6 @@ function profileDomainText(profile: ProgramDomainProfile): string {
     sectorName(profile.sectorCode),
     profile.problemStatement,
     profile.solutionArchitecture,
-    profile.businessStory,
   ]
     .filter(Boolean)
     .join(" ");
