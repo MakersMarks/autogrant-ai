@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-20T17:11:27.551Z",
+  "syncedAt": "2026-12-20T21:26:11.817Z",
   "sources": {
     "co-denver-business-impact-opportunity": {
       "funder": "Denver Economic Development & Opportunity",
@@ -70,8 +70,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "co-denver-business-impact-opportunity:https://denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Economic-Development-Opportunity/Business-Support/Fund-and-Finance-Your-Business/Business-Impact-Opportunity-Fund-RD-4",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
@@ -144,8 +144,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "md-baltimore-facade-improvement:https://baltimoredevelopment.com/business-support/property-improvement-grants/facade-improvement-grant-fig",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
@@ -293,8 +293,8 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "mi-kalamazoo-micro-enterprise:https://unitedforscmi.org/battle-creek-kalamazoo/kalamazoo-micro-enterprise-grants/",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
@@ -367,8 +367,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "mn-minneapolis-facade-improvement:https://www.minneapolismn.gov/business-services/business-assistance/financing-developers/great-streets/facade-improvement-matching-grant",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
@@ -590,8 +590,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "pa-philadelphia-catalyst-fund:https://www.phila.gov/programs/the-catalyst-fund",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
@@ -664,8 +664,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "sc-greenville-opportunity:https://www.greenvillesc.gov/2793/OpportUnity-Community-Development-Grant",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
@@ -738,8 +738,8 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "sc-greenville-local-roots:https://www.greenvillecityedc.org/local-roots-grant-program",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
@@ -888,8 +888,8 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "tn-johnson-city-downtown-micro-grant:https://www.downtownjctn.com/micro-grant",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
@@ -962,8 +962,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "va-newport-news-facade-improvement:https://www.nnva.gov/628/Facade-Improvement-Grant-Program",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
@@ -1037,8 +1037,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "wa-seattle-storefront-security:https://www.seattle.gov/economic-development/grants-and-funding/back-to-business/storefront-security-fund",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
@@ -1111,8 +1111,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "wi-madison-facade-improvement:https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "open"
         }
       ]
@@ -1185,8 +1185,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "az-page-facade-improvement:https://choosepage.com/facade",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "open"
         }
       ]
@@ -1259,8 +1259,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "ar-conway-downtown-revitalization:https://conwayarkansas.org/conway-downtown-revitalization-grant-application",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
@@ -1333,8 +1333,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "ca-mission-viejo-thrives:https://www.missionviejo.gov/news/mission-viejo-thrives-grant-program",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
@@ -1407,8 +1407,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "fl-lake-worth-beach-commercial-facade:https://www.lakeworthbeachcra.org/resources/commercial_grant_applications.php",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "open"
         }
       ]
@@ -1481,8 +1481,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "ky-fort-thomas-grow-grant:https://fortthomasky.org/2026/12/01/2027-grow-grant-application-now-available",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "open"
         }
       ]
@@ -1555,8 +1555,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "ny-columbia-county-microenterprise:https://columbiaedc.com/grow-here/microenterprise",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "closed"
         }
       ]
@@ -1630,8 +1630,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "tx-brownsville-biglift:https://brownsvillecic.com/community-development/biglift",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "open"
         }
       ]
@@ -1704,8 +1704,8 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "il-woodstock-route47-business-relief:https://www.woodstockroute47project.org/business-relief-fund",
-          "last_synced_at": "2026-12-20T17:11:27.551Z",
-          "updated_at": "2026-12-20T17:11:27.551Z",
+          "last_synced_at": "2026-12-20T21:26:11.817Z",
+          "updated_at": "2026-12-20T21:26:11.817Z",
           "status": "unknown"
         }
       ]
