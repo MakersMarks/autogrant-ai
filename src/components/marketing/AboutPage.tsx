@@ -1,12 +1,4 @@
-import {
-  ArrowRight,
-  Building2,
-  FileText,
-  FolderArchive,
-  Mail,
-  Search,
-  Sparkles,
-} from "lucide-react";
+import { Building2, FileText, FolderArchive, Mail, Search, Sparkles } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { pageGraph } from "@/lib/seo";
@@ -45,12 +37,9 @@ export function AboutPage() {
       />
       <MarketingHeader active="about" />
 
-      <section className="bg-[#062e2f] text-white">
+      <section className="border-b border-[#C59B27]/40 bg-[#062e2f] text-white">
         <div className="mx-auto max-w-6xl px-6 py-16 sm:py-20">
-          <span className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-teal-200">
-            About AutoGrant AI
-          </span>
-          <h1 className="mt-6 max-w-4xl font-display text-4xl font-bold leading-[1.02] tracking-tight sm:text-5xl lg:text-6xl">
+          <h1 className="max-w-4xl text-balance font-editorial text-4xl font-semibold leading-[1.04] tracking-[-0.02em] sm:text-5xl lg:text-6xl">
             You should not need to pay a grant writer to get funding.
           </h1>
           <div className="mt-6 max-w-2xl space-y-4 text-base leading-relaxed text-teal-50/75">
@@ -67,14 +56,13 @@ export function AboutPage() {
           <div className="mt-8 flex flex-wrap gap-3">
             <a
               href="/?signin=1"
-              className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 transition hover:bg-amber-200"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#F7F5EF] px-6 py-3 text-sm font-bold text-[#0A2E23] transition hover:bg-white"
             >
               Start your grant package
-              <ArrowRight className="h-4 w-4" />
             </a>
             <a
               href="#how-we-help"
-              className="inline-flex items-center rounded-full border border-teal-300/40 px-6 py-3 text-sm font-semibold text-white transition hover:bg-teal-400/10"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-white/25 px-6 py-3 text-sm font-semibold text-white transition hover:border-white/50"
             >
               How we help
             </a>
@@ -84,19 +72,14 @@ export function AboutPage() {
 
       <section id="how-we-help" className="scroll-mt-20 bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-6xl px-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
-            How we help you apply
-          </p>
-          <h2 className="mt-4 max-w-2xl font-display text-3xl font-bold tracking-tight sm:text-4xl">
+          <h2 className="max-w-2xl text-balance font-editorial text-3xl font-semibold leading-tight tracking-[-0.015em] sm:text-4xl">
             We do the paperwork so you can run your business.
           </h2>
           <div className="mt-12 grid gap-8 md:grid-cols-3">
             {helpItems.map(({ icon: Icon, title, body }) => (
-              <div key={title} className="border-t-2 border-slate-900/90 pt-6">
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-700 ring-1 ring-teal-700/10">
-                  <Icon className="h-5 w-5" aria-hidden />
-                </span>
-                <h3 className="mt-5 font-display text-xl font-bold">{title}</h3>
+              <div key={title} className="border-t-2 border-[#0A2E23] pt-6">
+                <Icon className="h-5 w-5 text-[#0A2E23]" aria-hidden />
+                <h3 className="mt-4 font-editorial text-xl font-semibold">{title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">{body}</p>
               </div>
             ))}
@@ -111,10 +94,7 @@ export function AboutPage() {
       <section className="border-y border-slate-200 bg-slate-50 py-16 sm:py-20">
         <div className="mx-auto grid max-w-6xl gap-10 px-6 lg:grid-cols-[0.9fr_1.1fr]">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
-              About the creator
-            </p>
-            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+            <h2 className="text-balance font-editorial text-3xl font-semibold leading-tight tracking-[-0.015em] sm:text-4xl">
               I&apos;m Jeremiah Daniels.
             </h2>
             <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-600">
@@ -160,10 +140,7 @@ export function AboutPage() {
               <Sparkles className="h-5 w-5" aria-hidden />
             </span>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
-                Tell us what to fix
-              </p>
-              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+              <h2 className="text-balance font-editorial text-3xl font-semibold leading-tight tracking-[-0.015em] sm:text-4xl">
                 We read every note.
               </h2>
               <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
@@ -189,7 +166,7 @@ export function AboutPage() {
       <section className="bg-[#062e2f] py-14 text-white">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-6 sm:flex-row sm:items-center">
           <div>
-            <h2 className="font-display text-2xl font-bold sm:text-3xl">
+            <h2 className="font-editorial text-2xl font-semibold sm:text-3xl">
               Ready to put the paperwork in one place?
             </h2>
             <p className="mt-2 text-sm text-teal-50/70">
@@ -198,10 +175,9 @@ export function AboutPage() {
           </div>
           <a
             href="/?signin=1"
-            className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-900 transition hover:bg-amber-200"
+            className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#F7F5EF] px-6 py-3 text-sm font-bold text-[#0A2E23] transition hover:bg-white"
           >
             Start your grant package
-            <ArrowRight className="h-4 w-4" />
           </a>
         </div>
       </section>

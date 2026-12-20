@@ -334,7 +334,7 @@ export function PublicGrantsPreview({
             can and the list keeps the rest. */}
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 py-2.5 sm:p-6">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold leading-tight text-slate-900 sm:text-2xl">
+            <h2 className="font-editorial text-lg font-semibold leading-tight text-slate-900 sm:text-2xl">
               Live grant directory
             </h2>
             <p className="mt-1 hidden text-sm text-slate-600 sm:block">
@@ -756,7 +756,7 @@ export function PublicGrantsPreview({
             className={`${mobilePanel === "prices" ? "block" : "hidden"} border-t border-slate-200 px-4 py-5 sm:px-6 md:block`}
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-display text-base font-bold text-slate-900">
+              <h3 className="font-editorial text-base font-semibold text-slate-900">
                 {`Starter pack for ${business.label}`}
               </h3>
               <p className="text-[11px] text-slate-500">Read from the store page. Not estimates.</p>

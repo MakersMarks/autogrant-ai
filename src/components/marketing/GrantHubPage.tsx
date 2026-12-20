@@ -29,7 +29,7 @@ function GrantRow({ row, today }: { row: PreviewProgram; today: string }) {
     <article className="border-t border-slate-200 py-5">
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:gap-6">
         <div className="min-w-0">
-          <h3 className="font-display text-lg font-bold leading-snug text-slate-900">
+          <h3 className="font-editorial text-lg font-semibold leading-snug text-slate-900">
             {row.source_url ? (
               <a
                 href={row.source_url}
@@ -132,7 +132,7 @@ export function GrantHubPage({
               Grants
             </a>
           </nav>
-          <h1 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-5xl">
+          <h1 className="mt-4 font-editorial text-3xl font-semibold tracking-tight sm:text-5xl">
             {heading}
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-teal-50/80 sm:text-base">
@@ -148,7 +148,7 @@ export function GrantHubPage({
       <div className="mx-auto max-w-4xl px-6 py-10 sm:py-14">
         {groups.map((group) => (
           <section key={group.key} className="mb-12">
-            <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+            <h2 className="font-editorial text-2xl font-semibold tracking-tight text-slate-900">
               {group.heading}
             </h2>
             <p className="mt-2 text-sm text-slate-600">{group.note}</p>
@@ -167,7 +167,7 @@ export function GrantHubPage({
         ))}
 
         <section className="rounded-2xl bg-slate-50 p-6 sm:p-8">
-          <h2 className="font-display text-xl font-bold text-slate-900">
+          <h2 className="font-editorial text-xl font-semibold text-slate-900">
             See the programs that fit your own business
           </h2>
           <p className="mt-2 text-sm text-slate-600">
@@ -192,7 +192,7 @@ export function GrantHubPage({
         </section>
 
         <section className="mt-10">
-          <h2 className="font-display text-xl font-bold text-slate-900">More grant pages</h2>
+          <h2 className="font-editorial text-xl font-semibold text-slate-900">More grant pages</h2>
           <ul className="mt-4 flex flex-wrap gap-2">
             {related.map((item) => (
               <li key={item.href}>

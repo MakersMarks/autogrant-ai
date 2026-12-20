@@ -25,13 +25,7 @@ const KIND_SECTIONS: { kind: PublicHubKind; heading: string }[] = [
   { kind: "amount", heading: "By award size" },
 ];
 
-export function GrantsIndexPage({
-  hubs,
-  states,
-}: {
-  hubs: GrantsIndexHub[];
-  states: StateHub[];
-}) {
+export function GrantsIndexPage({ hubs, states }: { hubs: GrantsIndexHub[]; states: StateHub[] }) {
   const title = "Small Business Grants by Trade and State | AutoGrant AI";
   const description =
     "Browse checked small business grants by owner group, industry and state. See the amount, deadline and the funder's own application page on every listing.";
@@ -49,7 +43,7 @@ export function GrantsIndexPage({
       <MarketingHeader />
       <section className="bg-[#062e2f] text-white">
         <div className="mx-auto max-w-5xl px-6 py-12 sm:py-16">
-          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-5xl">
+          <h1 className="font-editorial text-3xl font-semibold tracking-tight sm:text-5xl">
             Small business grants, sorted the way you search.
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-teal-50/80 sm:text-base">
@@ -57,8 +51,8 @@ export function GrantsIndexPage({
             the funder&apos;s amount, deadline and application link. No account and no paywall.
           </p>
           <p className="mt-4 text-xs text-teal-100/60">
-            Directory checked {checkedLabel(hubCheckedDate).replace("Checked ", "")}. A program appears only
-            when its page states an amount and a current window.
+            Directory checked {checkedLabel(hubCheckedDate).replace("Checked ", "")}. A program
+            appears only when its page states an amount and a current window.
           </p>
           <a
             href="/discover-profile"
@@ -76,14 +70,14 @@ export function GrantsIndexPage({
           if (!rows.length) return null;
           return (
             <section key={section.kind} className="mb-12">
-              <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+              <h2 className="font-editorial text-2xl font-semibold tracking-tight text-slate-900">
                 {section.heading}
               </h2>
               <ul className="mt-6 grid gap-4 sm:grid-cols-2">
                 {rows.map((hub) => (
                   <li key={hub.slug} className="border-t-2 border-slate-900/80 pt-4">
                     <a href={`/grants/${hub.slug}`} className="group block">
-                      <h3 className="font-display text-lg font-bold text-slate-900 group-hover:text-teal-800">
+                      <h3 className="font-editorial text-lg font-semibold text-slate-900 group-hover:text-teal-800">
                         {hub.heading}
                       </h3>
                       <p className="mt-1 text-sm text-slate-600">{hub.description}</p>
@@ -99,7 +93,7 @@ export function GrantsIndexPage({
         })}
 
         <section className="mt-12">
-          <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+          <h2 className="font-editorial text-2xl font-semibold tracking-tight text-slate-900">
             By state
           </h2>
           <p className="mt-2 text-sm text-slate-600">
@@ -123,7 +117,7 @@ export function GrantsIndexPage({
         </section>
 
         <section className="mt-12 rounded-2xl bg-slate-50 p-6 sm:p-8">
-          <h2 className="font-display text-xl font-bold text-slate-900">
+          <h2 className="font-editorial text-xl font-semibold text-slate-900">
             How this list is checked
           </h2>
           <p className="mt-2 text-sm text-slate-600">

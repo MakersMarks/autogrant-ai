@@ -16,6 +16,8 @@ const QUIZ_HREF = "/discover-profile";
 const activeDesktopLink =
   "relative inline-flex font-semibold text-[#0A2E23] after:absolute after:inset-x-0 after:-bottom-1.5 after:h-0.5 after:rounded-full after:bg-[#C59B27]";
 
+const footerLink = "transition hover:text-[#E8CD7C]";
+
 export function MarketingHeader({ active }: { active?: "about" | "trust" | "try" }) {
   // Below md, the header shows only the logo, a compact Get Started button and
   // the menu toggle. Links live in the drawer with 48px tap rows.
@@ -26,15 +28,15 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
     "flex min-h-12 items-center rounded-lg px-3 text-sm font-medium text-slate-700 transition hover:bg-[#F8FAF9] hover:text-[#0A2E23]";
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[#0A2E23]/10 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-50 border-b border-[#0A2E23]/10 bg-[#F7F5EF]/92 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           to="/"
-          className="shrink-0 whitespace-nowrap font-display text-base font-bold tracking-tight text-[#0A2E23] sm:text-lg"
+          className="shrink-0 whitespace-nowrap font-editorial text-lg font-semibold tracking-[-0.01em] text-[#0A2E23] sm:text-xl"
         >
-          AutoGrant <span className="text-[#8A6A12]">AI</span>
+          AutoGrant AI
         </Link>
-        <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
+        <nav className="hidden items-center gap-7 text-sm font-medium text-slate-700 md:flex">
           <Link
             to="/about"
             className={
@@ -55,7 +57,7 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
             Trust
           </a>
           <a href="/?signin=1" className="inline-flex transition hover:text-[#0A2E23]">
-            Login
+            Log in
           </a>
           <a
             href={QUIZ_HREF}
@@ -88,7 +90,7 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
       {menuOpen && (
         <div
           id="marketing-mobile-menu"
-          className="border-t border-[#0A2E23]/10 bg-white px-4 pb-4 pt-2 md:hidden"
+          className="border-t border-[#0A2E23]/10 bg-[#F7F5EF] px-4 pb-4 pt-2 md:hidden"
         >
           <Link
             to="/about"
@@ -112,7 +114,7 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
             Trust
           </a>
           <a href="/?signin=1" onClick={close} className={mobileLink}>
-            Login
+            Log in
           </a>
         </div>
       )}
@@ -123,35 +125,39 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
 export function MarketingFooter() {
   return (
     <>
-      <footer className="border-t border-[#C59B27]/35 bg-[#0A2E23] py-7 text-white/65">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs sm:flex-row sm:px-6 sm:text-left">
-          <p className="max-w-full break-words">
-            © 2026 AutoGrant AI · Built by Magonee · Grants and prizes only.
-          </p>
-          <nav className="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:w-auto sm:gap-x-6">
-            <Link to="/about" className="transition hover:text-[#E8CD7C]">
+      <footer className="border-t border-[#C59B27]/35 bg-[#0A2E23] text-white/70">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto] md:items-start">
+          <div>
+            <p className="font-editorial text-xl font-semibold text-white">AutoGrant AI</p>
+            <p className="mt-2 max-w-xs text-xs leading-relaxed text-white/65">
+              Grants and prizes only. Built by Magonee in Iowa.
+            </p>
+            <p className="mt-1 text-xs text-white/50">© 2026 AutoGrant AI</p>
+          </div>
+          <nav className="flex max-w-md flex-wrap gap-x-6 gap-y-3 text-xs md:justify-end">
+            <Link to="/about" className={footerLink}>
               About
             </Link>
-            <Link to="/discover-profile" className="transition hover:text-[#E8CD7C]">
+            <Link to="/discover-profile" className={footerLink}>
               Grant match quiz
             </Link>
-            <a href="/grants" className="transition hover:text-[#E8CD7C]">
+            <a href="/grants" className={footerLink}>
               Grants by owner, trade &amp; state
             </a>
-            <a href="/?try=1" className="transition hover:text-[#E8CD7C]">
+            <a href="/?try=1" className={footerLink}>
               Browse grants
             </a>
-            <Link to="/trust" className="transition hover:text-[#E8CD7C]">
+            <Link to="/trust" className={footerLink}>
               Trust
             </Link>
-            <Link to="/privacy" className="transition hover:text-[#E8CD7C]">
+            <Link to="/privacy" className={footerLink}>
               Privacy &amp; AI use
             </Link>
-            <Link to="/terms" className="transition hover:text-[#E8CD7C]">
+            <Link to="/terms" className={footerLink}>
               Terms of use
             </Link>
-            <a href="/?signin=1" className="transition hover:text-[#E8CD7C]">
-              Login
+            <a href="/?signin=1" className={footerLink}>
+              Log in
             </a>
           </nav>
         </div>
