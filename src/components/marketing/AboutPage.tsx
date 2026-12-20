@@ -9,7 +9,7 @@ const helpItems = [
   {
     icon: Search,
     title: "Find grants",
-    body: "See live grants from Grants.gov. See state, local, corporate and foundation programs checked by hand. We list grants and prizes only, never a loan or debt.",
+    body: "Search live federal grants from Grants.gov and state, local, corporate and foundation programs checked by hand. Filter by your trade, your state and your owner group.",
   },
   {
     icon: FileText,
@@ -37,9 +37,9 @@ export function AboutPage() {
       />
       <MarketingHeader active="about" />
 
-      <section className="border-b border-[#C59B27]/40 bg-[#062e2f] text-white">
+      <section id="main-content" className="border-b border-[#C59B27]/40 bg-[#062e2f] text-white">
         <div className="mx-auto max-w-6xl px-6 py-16 sm:py-20">
-          <h1 className="max-w-4xl text-balance font-editorial text-4xl font-semibold leading-[1.04] tracking-[-0.02em] sm:text-5xl lg:text-6xl">
+          <h1 className="max-w-4xl text-balance font-headline text-4xl font-bold leading-[1.04] tracking-[-0.02em] sm:text-5xl lg:text-6xl">
             You should not need to pay a grant writer to get funding.
           </h1>
           <div className="mt-6 max-w-2xl space-y-4 text-base leading-relaxed text-teal-50/75">
@@ -62,8 +62,12 @@ export function AboutPage() {
             </a>
             <a
               href="#how-we-help"
-              className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-white/25 px-6 py-3 text-sm font-semibold text-white transition hover:border-white/50"
+              className="ag-trace inline-flex min-h-[48px] items-center justify-center overflow-hidden rounded-lg border border-white/25 px-6 py-3 text-sm font-semibold text-white transition hover:border-white/50"
             >
+              <span className="ag-trace-line ag-trace-top" aria-hidden />
+              <span className="ag-trace-line ag-trace-right" aria-hidden />
+              <span className="ag-trace-line ag-trace-bottom" aria-hidden />
+              <span className="ag-trace-line ag-trace-left" aria-hidden />
               How we help
             </a>
           </div>
@@ -72,14 +76,14 @@ export function AboutPage() {
 
       <section id="how-we-help" className="scroll-mt-20 bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-6xl px-6">
-          <h2 className="max-w-2xl text-balance font-editorial text-3xl font-semibold leading-tight tracking-[-0.015em] sm:text-4xl">
+          <h2 className="max-w-2xl text-balance font-headline text-3xl font-semibold leading-tight tracking-[-0.015em] sm:text-4xl">
             We do the paperwork so you can run your business.
           </h2>
           <div className="mt-12 grid gap-8 md:grid-cols-3">
             {helpItems.map(({ icon: Icon, title, body }) => (
               <div key={title} className="border-t-2 border-[#0A2E23] pt-6">
                 <Icon className="h-5 w-5 text-[#0A2E23]" aria-hidden />
-                <h3 className="mt-4 font-editorial text-xl font-semibold">{title}</h3>
+                <h3 className="mt-4 font-headline text-xl font-semibold">{title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">{body}</p>
               </div>
             ))}
@@ -94,7 +98,7 @@ export function AboutPage() {
       <section className="border-y border-slate-200 bg-slate-50 py-16 sm:py-20">
         <div className="mx-auto grid max-w-6xl gap-10 px-6 lg:grid-cols-[0.9fr_1.1fr]">
           <div>
-            <h2 className="text-balance font-editorial text-3xl font-semibold leading-tight tracking-[-0.015em] sm:text-4xl">
+            <h2 className="text-balance font-headline text-3xl font-semibold leading-tight tracking-[-0.015em] sm:text-4xl">
               I&apos;m Jeremiah Daniels.
             </h2>
             <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-600">
@@ -104,30 +108,23 @@ export function AboutPage() {
           </div>
           <div className="space-y-4 text-base leading-relaxed text-slate-600">
             <p>
-              I&apos;m Jeremiah Daniels. I started Magonee. I was the first in my family to go to
-              college. I went to the University of Iowa. I was in the Tippie program. I grew up in
-              New York. I worked my way through school, hotel work and early business ventures. I
-              kept my dream of owning a business, even when life was hard.
+              I started Magonee. I grew up in New York and was the first in my family to go to
+              college. I went to the University of Iowa, where I was in the Tippie program. I worked
+              my way through school with hotel work and a few early business ventures. The dream of
+              owning a business stayed with me, even when money was tight.
             </p>
             <p>
-              In college, I entered pitch and innovation contests to get money for my ideas. When
-              you work a full-time job just to pay bills, it takes your money and your time. You
-              come home tired. You do not want to spend three or four more hours a day on one grant.
-              Then you get turned down and never learn why.
+              In college, I entered pitch and innovation contests to get money for my ideas. I
+              learned how much time one application takes when you already work full time. After a
+              long shift, finding three or four more hours is hard. When a grant is denied, you
+              often never learn why.
             </p>
             <p>
-              That money is meant to help you start a business. Yet it is far too hard to find and
-              apply for. That is why I built AutoGrant AI.
-            </p>
-            <p>
-              You should not spend hours searching or guessing what went wrong. AutoGrant helps you
-              find real grants that fit. You enter your info and documents once. We help you put the
-              application together, so you do not miss pieces or trip on confusing rules. Then you
-              have a clean package ready to go.
-            </p>
-            <p>
-              You should not have to give up your nights and weekends for a fair shot at funding.
-              That is what we are fixing.
+              That money exists to help people start and grow a business. It should not be this hard
+              to find or apply for. I built AutoGrant AI to help owners find real grants that fit.
+              You tell your story once and build one complete application. We help you catch the
+              rules you might miss. You should not have to give up your nights and weekends for a
+              fair shot at funding.
             </p>
           </div>
         </div>
@@ -140,7 +137,7 @@ export function AboutPage() {
               <Sparkles className="h-5 w-5" aria-hidden />
             </span>
             <div>
-              <h2 className="text-balance font-editorial text-3xl font-semibold leading-tight tracking-[-0.015em] sm:text-4xl">
+              <h2 className="text-balance font-headline text-3xl font-semibold leading-tight tracking-[-0.015em] sm:text-4xl">
                 We read every note.
               </h2>
               <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
@@ -160,25 +157,6 @@ export function AboutPage() {
               </p>
             </div>
           </div>
-        </div>
-      </section>
-
-      <section className="bg-[#062e2f] py-14 text-white">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-6 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="font-editorial text-2xl font-semibold sm:text-3xl">
-              Ready to put the paperwork in one place?
-            </h2>
-            <p className="mt-2 text-sm text-teal-50/70">
-              Set up your profile, find a program and start a draft.
-            </p>
-          </div>
-          <a
-            href="/?signin=1"
-            className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#F7F5EF] px-6 py-3 text-sm font-bold text-[#0A2E23] transition hover:bg-white"
-          >
-            Start your grant package
-          </a>
         </div>
       </section>
 

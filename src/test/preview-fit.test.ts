@@ -177,8 +177,8 @@ describe("plain words and dates", () => {
 
   it("shows a real date, and a day count only inside ninety days", () => {
     expect(closeLabel("2028-05-01", "2026-12-10")).toBe("Closes May 1, 2028");
-    expect(closeLabel("2026-12-21", "2026-12-10")).toBe("Closes Dec 21, 2026 · in 11 days");
-    expect(closeLabel("2026-12-10", "2026-12-10")).toBe("Closes today · Dec 10, 2026");
+    expect(closeLabel("2026-12-21", "2026-12-10")).toBe("Closes Dec 21, 2026 (11 days left)");
+    expect(closeLabel("2026-12-10", "2026-12-10")).toBe("Closes today, Dec 10, 2026");
     expect(closeLabel(null, "2026-12-10")).toBe("Deadline not stated");
   });
 

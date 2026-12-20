@@ -6,8 +6,9 @@ import {
   dedupePreviewRows,
   type PreviewProgram,
 } from "../../lib/grants/preview-ranking";
-import { directoryPreviewPrograms, directoryUpdatedAt } from "../../lib/grants/directory";
+import { directoryUpdatedAt } from "../../lib/grants/directory";
 import { getLiveFederalPreview } from "../../lib/grants-gov/public-federal";
+import { getPublicDirectory } from "../../lib/grants/public-directory.functions";
 import { getPublicStarterPack, type PublicPackItem } from "../../lib/prices/public-pack.functions";
 import { US_STATE_OPTIONS } from "../../lib/intake-choices";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
@@ -47,6 +48,7 @@ import {
 type PreviewLoad = {
   rows: PreviewProgram[];
   federalFailed: boolean;
+  checkedDate: string;
 };
 
 type DodRow = {
@@ -124,18 +126,23 @@ async function loadDodPreview(): Promise<PreviewProgram[]> {
 async function readPool(
   loadFederal: () => Promise<PreviewProgram[]>,
   loadDod: () => Promise<PreviewProgram[]>,
+  loadDirectory: () => Promise<{ rows: PreviewProgram[]; checkedDate: string }>,
 ): Promise<PreviewLoad> {
-  const [federalResult, curatedResult, dodResult] = await Promise.allSettled([
+  const [federalResult, directoryResult, dodResult] = await Promise.allSettled([
     loadFederal(),
-    Promise.resolve(directoryPreviewPrograms()),
+    loadDirectory(),
     loadDod(),
   ]);
-  const curated = curatedResult.status === "fulfilled" ? curatedResult.value : [];
+  const directory =
+    directoryResult.status === "fulfilled"
+      ? directoryResult.value
+      : { rows: [], checkedDate: directoryUpdatedAt.slice(0, 10) };
   const federal = federalResult.status === "fulfilled" ? federalResult.value : [];
   const dod = dodResult.status === "fulfilled" ? dodResult.value : [];
   return {
-    rows: dedupePreviewRows([...federal, ...dod, ...curated]),
+    rows: dedupePreviewRows([...federal, ...dod, ...directory.rows]),
     federalFailed: federalResult.status === "rejected",
+    checkedDate: directory.checkedDate,
   };
 }
 
@@ -184,6 +191,7 @@ export function PublicGrantsPreview({
 }) {
   const [rows, setRows] = useState<PreviewProgram[] | null>(null);
   const [load, setLoad] = useState<PreviewLoad | null>(null);
+  const [checkedDate, setCheckedDate] = useState(directoryUpdatedAt.slice(0, 10));
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   /** True when a typed word matches no program, so the field shakes once. */
@@ -218,6 +226,7 @@ export function PublicGrantsPreview({
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, true, onClose);
   const loadFederal = useServerFn(getLiveFederalPreview);
+  const loadDirectory = useServerFn(getPublicDirectory);
   const loadPack = useServerFn(getPublicStarterPack);
   const business = businessFromInput(businessKey, businessDescription);
   const businessOptions = useMemo(() => sortedBusinessOptions(), []);
@@ -225,10 +234,15 @@ export function PublicGrantsPreview({
 
   useEffect(() => {
     let active = true;
-    readPool(async () => (await loadFederal()).rows, loadDodPreview)
+    readPool(
+      async () => (await loadFederal()).rows,
+      loadDodPreview,
+      () => loadDirectory(),
+    )
       .then((result) => {
         if (!active) return;
         setLoad(result);
+        setCheckedDate(result.checkedDate);
         setRows(result.rows);
       })
       .catch((cause: unknown) => {
@@ -239,7 +253,7 @@ export function PublicGrantsPreview({
     return () => {
       active = false;
     };
-  }, [loadFederal]);
+  }, [loadFederal, loadDirectory]);
 
   // One pack per trade, and the typed trade is read on the server, so "Other"
   // finds a real pack instead of holding back every price.
@@ -326,7 +340,7 @@ export function PublicGrantsPreview({
       aria-modal="true"
       aria-label="Live grant directory preview"
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/60 outline-none sm:items-start sm:overflow-y-auto sm:p-8"
+      className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#C59B27] sm:items-start sm:overflow-y-auto sm:p-8"
     >
       <div className="flex h-[100dvh] w-full max-w-3xl flex-col bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
         {/* On a phone every fixed row steals height from the program list, so
@@ -334,7 +348,7 @@ export function PublicGrantsPreview({
             can and the list keeps the rest. */}
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 py-2.5 sm:p-6">
           <div className="min-w-0">
-            <h2 className="font-editorial text-lg font-semibold leading-tight text-slate-900 sm:text-2xl">
+            <h2 className="font-headline text-lg font-semibold leading-tight text-slate-900 sm:text-2xl">
               Live grant directory
             </h2>
             <p className="mt-1 hidden text-sm text-slate-600 sm:block">
@@ -603,7 +617,7 @@ export function PublicGrantsPreview({
                 : "None of the open programs publish a maximum award."}
             </p>
           )}
-          <p className="hidden sm:block">{`Directory checked ${checkedLabel(directoryUpdatedAt).replace("Checked ", "")}. Dates are shown as your own calendar dates.`}</p>
+          <p className="hidden sm:block">{`Directory checked ${checkedLabel(checkedDate).replace("Checked ", "")}. Dates are shown as your own calendar dates.`}</p>
           {stateUnverified && (
             <p className="font-medium text-amber-800">
               {`We have not verified ${stateName(state)} yet. The nationwide programs below are open to you; local ${stateName(
@@ -756,7 +770,7 @@ export function PublicGrantsPreview({
             className={`${mobilePanel === "prices" ? "block" : "hidden"} border-t border-slate-200 px-4 py-5 sm:px-6 md:block`}
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-editorial text-base font-semibold text-slate-900">
+              <h3 className="font-headline text-base font-semibold text-slate-900">
                 {`Starter pack for ${business.label}`}
               </h3>
               <p className="text-[11px] text-slate-500">Read from the store page. Not estimates.</p>

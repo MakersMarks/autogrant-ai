@@ -46,7 +46,7 @@ export function StorageNotice() {
       <button
         type="button"
         onClick={accept}
-        className="min-h-10 shrink-0 rounded-lg bg-[#0A2E23] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#124435]"
+        className="min-h-11 shrink-0 rounded-lg bg-[#0A2E23] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#124435] sm:min-h-10"
       >
         OK
       </button>

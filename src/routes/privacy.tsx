@@ -3,25 +3,26 @@ import { MarketingFooter, MarketingHeader } from "@/components/marketing/Marketi
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 /**
- * The public statement on AI use and data. It is linked from every marketing
- * footer, and it says in plain words what is collected, who receives it, how
- * long we keep it, how to delete an account, and who answers for the facts in
- * a document. It makes no price or outcome claim.
+ * Public privacy policy. It follows the order used by grant and application
+ * platforms: who we are, what we collect, how we use and share it, cookies,
+ * retention, security, rights, state notices, children, changes and contact.
+ * It names categories of data and providers, not internal systems or schemas.
  */
 export const Route = createFileRoute("/privacy")({
   staticData: { sitemap: true },
   head: () => ({
     meta: [
-      { title: "Privacy and AI Use | AutoGrant AI" },
+      { title: "Privacy Policy | AutoGrant AI" },
       {
         name: "description",
         content:
-          "What data AutoGrant AI collects, who receives it, how long we keep it, how to delete your account, and how we use AI.",
+          "How AutoGrant AI collects, uses, shares and protects personal information, and the privacy rights and choices you have.",
       },
-      { property: "og:title", content: "Privacy and AI Use | AutoGrant AI" },
+      { property: "og:title", content: "Privacy Policy | AutoGrant AI" },
       {
         property: "og:description",
-        content: "What data we collect, who receives it, how long we keep it and how to delete it.",
+        content:
+          "How we collect, use, share and protect personal information, and the rights you have.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${SITE_URL}/privacy` },
@@ -36,158 +37,173 @@ export const Route = createFileRoute("/privacy")({
   component: PrivacyPage,
 });
 
-const heading = "font-editorial text-lg font-semibold text-slate-900";
+const heading = "font-headline text-lg font-semibold text-slate-900";
+const subheading = "pt-2 text-sm font-bold text-slate-900";
 const body = "text-sm leading-relaxed text-slate-700";
-const list = "list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-700";
+const list = "list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-700";
+const nestedList = "mt-1 list-disc space-y-1 pl-5";
 
 function PrivacyPage() {
   return (
     <div className="min-h-screen bg-white text-slate-900">
       <MarketingHeader />
-      <main className="mx-auto max-w-3xl space-y-8 px-6 py-12">
-        <header className="space-y-2">
-          <h1 className="font-editorial text-3xl font-semibold tracking-[-0.01em]">
-            Privacy and AI use
-          </h1>
-          <p className="text-sm text-slate-600">Last updated 17 December 2026.</p>
-          <p className={body}>This policy covers our website, iPhone app and Android app.</p>
+      <main id="main-content" className="mx-auto max-w-3xl space-y-9 px-6 py-12">
+        <header className="space-y-3">
+          <h1 className="font-headline text-3xl font-bold tracking-[-0.01em]">Privacy Policy</h1>
+          <p className="text-sm text-slate-600">Last updated 20 December 2026.</p>
+          <p className={body}>This page tells you how we handle your data.</p>
           <p className={body}>
-            It explains what data we collect, who gets it and how to delete it.
+            It covers our website, our iPhone app and our Android app. It also lists your choices
+            and rights.
           </p>
         </header>
 
         <section className="space-y-3">
-          <h2 className={heading}>Who we are</h2>
+          <h2 className={heading}>1. Who we are</h2>
           <p className={body}>
-            AutoGrant AI is a grant search and drafting tool for small businesses and nonprofits.
+            AutoGrant AI helps small businesses find grants and write grant papers. Magonee runs
+            this service from Iowa.
           </p>
-          <p className={body}>Email us with any question about this policy.</p>
+          <p className={body}>
+            Magonee decides how we use your data. Email us if you have a question or a request.
+          </p>
           <p className={body}>
             <a href="mailto:magoneesupport@gmail.com" className="underline">
               magoneesupport@gmail.com
             </a>
           </p>
-          <p className={body}>
-            We do not sell your data. We have no ads, no ad tracking and no in-app purchases.
-          </p>
         </section>
 
         <section className="space-y-3">
-          <h2 className={heading}>What we collect</h2>
-          <p className={body}>We collect only what the app needs to work.</p>
+          <h2 className={heading}>2. What we collect</h2>
+          <p className={body}>We collect the data listed below.</p>
+
+          <h3 className={subheading}>Data you give us</h3>
           <ul className={list}>
-            <li>Account: your name, sign-in email and password. Supabase handles your sign-in.</li>
             <li>
-              You can also save a phone number and a notification email. We store your email opt-in
-              choice.
+              <strong>Account details.</strong> Your name, sign-in email and password. Our sign-in
+              provider handles your password.
             </li>
             <li>
-              We save your business name and address. We also save your industry and entity type.
+              <strong>Contact details.</strong> A phone number or alert email if you add one. We
+              also keep your email opt-in choice.
             </li>
             <li>
-              Your profile can hold your start date and your EIN. It can hold your federal ID,
-              employee count and revenue. It also holds your funding goal and purpose.
+              <strong>Business details.</strong> Your business name and address. Your trade, entity
+              type and start date. Your tax ID or EIN. Your worker count and revenue. Your funding
+              goal and its purpose.
             </li>
             <li>
-              You can choose to share owner facts in your profile. These can include race, ethnicity
-              and gender. They can also include LGBTQ+ status.
-              <ul className={list}>
+              <strong>Owner facts.</strong> You choose if we store these facts. You can change or
+              remove them at any time.
+              <ul className={nestedList}>
+                <li>Race, ethnicity or gender</li>
+                <li>LGBTQ+ status</li>
                 <li>Disability status</li>
                 <li>Veteran status</li>
                 <li>Low-income or rural status</li>
               </ul>
             </li>
             <li>
-              Vault files: the documents and photos you upload. We store each file&apos;s name, type
-              and size. We read the text or image to help your draft.
+              <strong>Vault files.</strong> Documents and photos you upload, with each file&apos;s
+              name, type and size. We read the text or image when you ask us to use that file.
             </li>
             <li>
-              Drafts, saved applications, tasks, notes and budgets stay in your account. Some data,
-              like quiz answers, stays on your device.
-            </li>
-            <li>Stark chat stays in your browser or app storage. It clears when you sign out.</li>
-            <li>
-              If you tap the location button, we get your device coordinates. We send them to the
-              U.S. Census Bureau. It finds your city, county and state. We do not save your raw
-              coordinates in your account.
+              <strong>Your work.</strong> We store drafts, tasks, notes, budgets and quiz answers.
+              We also store deposits you record. We keep messages you send our assistant.
             </li>
             <li>
-              Bank details are optional: bank name, account type and your last 4 digits. This covers
-              the account and routing numbers. We do not store full numbers and have no bank link.
+              <strong>Bank details.</strong> Bank name, account type and the last four digits of an
+              account. We do not store full account or routing numbers. We do not link to your bank.
             </li>
             <li>
-              You can also record deposits you received yourself. That includes the amount, source
-              and date. AutoGrant does not check deposits with a bank.
+              <strong>Support access.</strong> You can let a support person view your account. Then
+              we store their email, the request and the last time they had access.
+            </li>
+          </ul>
+
+          <h3 className={subheading}>Data we collect on our own</h3>
+          <ul className={list}>
+            <li>
+              <strong>Usage data.</strong> We log pages you visit and the steps you take. We also
+              log the site that sent you, your country and your device type. If you are signed in,
+              the event also holds your account ID. We do not store your IP address in these events.
             </li>
             <li>
-              When you look up a price, we log your search text. We also log the month and if a
-              price was found. This log has no account ID.
+              <strong>Browser IDs.</strong> Each browser tab gets a random session ID. Your browser
+              keeps a random visitor ID too. We do not use them to learn about your device or where
+              you are.
             </li>
             <li>
-              Shared prices include the product, store, link, price and date. They also include the
-              industry and no account ID.
+              <strong>Server logs.</strong> Our host keeps basic request logs. These logs can hold
+              your IP address, browser, time and web address.
             </li>
             <li>
-              If you grant support access, we store that person&apos;s email. We store any status
-              request and the last access time. They can read your profile, tracker and saved bank
-              details. They cannot see your Vault files or password.
+              <strong>Price lookups.</strong> When you look up a price, we store your search words.
+              We also store the month and if we found a price. A shared price lists the item, store,
+              link, price, date and trade. It has no account ID.
             </li>
             <li>
-              We record usage events when you use the site or app. An event can hold the page path,
-              event name and a few step details. It can also hold the referrer, campaign tags,
-              country and device type. Signed-in events also store your account ID. Each browser tab
-              gets a random session ID. Each browser also saves a random visitor ID in local
-              storage. We use it to tell a new visitor from a returning one. It does not come from
-              your device or your location. We do not store your IP address.
+              <strong>Security records.</strong> If a signed-in account tries to open a locked page,
+              we record the email, time, path and browser. We also record the account ID. We alert
+              our owner.
+            </li>
+          </ul>
+
+          <h3 className={subheading}>Data from other sources</h3>
+          <ul className={list}>
+            <li>
+              <strong>Location lookup.</strong> If you tap the location button, we get your device
+              coordinates and send them to the <strong>U.S. Census Bureau</strong>. It returns your
+              city, county and state. We do not save your raw coordinates in your account.
             </li>
             <li>
-              A signed-in account can try to open our analytics page. If that happens, we flag the
-              account. We store your email, account ID, time, path and browser text. We alert the
-              owner by email and in the owner inbox.
+              <strong>Public data.</strong> We show local need figures from public data. We also
+              read public funder pages and public award records. We read public records like IRS 990
+              filings too.
             </li>
           </ul>
         </section>
 
         <section className="space-y-3">
-          <h2 className={heading}>How we use it</h2>
+          <h2 className={heading}>3. How we use your data</h2>
+          <p className={body}>We use your data in these ways:</p>
+          <ul className={list}>
+            <li>Create and run your account, and save your work between visits.</li>
+            <li>Match you with grants, draft papers and check your facts.</li>
+            <li>Store and read Vault files only when you ask us to use them.</li>
+            <li>Show local need figures and run price lookups you request.</li>
+            <li>Count visits, find where people get stuck, and make the service better.</li>
+            <li>Protect the service, stop misuse and answer your support requests.</li>
+            <li>Meet legal duties, enforce our terms and answer lawful requests.</li>
+          </ul>
           <p className={body}>
-            Your data runs your account and saves your work. We use it to match grants, draft text,
-            check facts and keep your Vault.
+            Phone reminders run on your device only. AutoGrant does not send email grant alerts yet.
           </p>
           <p className={body}>
-            Phone reminders run on your device only. AutoGrant does not send email alerts yet.
-          </p>
-          <p className={body}>
-            We use usage events to count visits and find blocks in the flow. We do not put your
-            messages in usage events. We do not put Vault text in usage events either. We do not put
-            quiz answers in usage events.
-          </p>
-          <p className={body}>
-            Security records help us guard the owner page. We use support data to answer your
-            request. We do not sell your data. We do not use it for ads or tracking across apps.
+            We do not use your data for ads. We do not sell your data. We do not track you across
+            other apps or sites.
           </p>
         </section>
 
         <section className="space-y-3">
-          <h2 className={heading}>AI and providers</h2>
+          <h2 className={heading}>4. AI features and providers</h2>
           <p className={body}>
-            AutoGrant sends data to an AI provider only when you ask for help. That help can be a
-            draft, a notice read, a review or a Stark answer. We send only the facts and files that
-            request needs. That can be your profile, budget, notice text, chat text or attached
-            Vault files.
+            We use AI to write drafts, read grant notices, review your work and answer assistant
+            questions. We send data to an AI provider only when you ask for that help.
           </p>
           <p className={body}>
-            We do not keep the request except for the draft or message you save. We do not use your
-            data to train our own models.
+            We share only what the request needs. That can include profile facts and budget details.
+            It can also include notice text, messages and Vault files you attach. We do not use your
+            data to train our own models. We keep only the draft or message you save.
           </p>
           <ul className={list}>
             <li>
-              <strong>Google AI Studio.</strong> It handles some drafts and image reads. It receives
-              the facts and files it needs.
+              <strong>Google AI Studio.</strong> It handles some drafts and image reads.
             </li>
             <li>
-              <strong>OpenRouter.</strong> It sends AI text to model makers.
-              <ul className={list}>
+              <strong>OpenRouter.</strong> It sends each request to a model company.
+              <ul className={nestedList}>
                 <li>Anthropic and Claude</li>
                 <li>OpenAI</li>
                 <li>Google</li>
@@ -196,181 +212,258 @@ function PrivacyPage() {
               </ul>
             </li>
             <li>
-              <strong>Lovable AI gateway.</strong> It is a backup for AI requests. It receives the
-              facts and files that request needs.
+              <strong>Lovable AI gateway.</strong> It acts as a backup path for AI requests.
             </li>
           </ul>
           <p className={body}>
-            We do not control how long a provider keeps data or if it trains on it. Each
-            provider&apos;s own terms apply. Check their terms before you send private data. Do not
-            upload anything you cannot share with a third-party AI provider.
+            Each provider has its own privacy terms. We do not control how long it keeps data or if
+            it trains on it. Check those terms before you send private data. Do not upload anything
+            you cannot share with an AI provider.
           </p>
           <p className={body}>
-            Dictation uses the speech service in your browser or phone. Your audio goes to that
-            service, not to AutoGrant. We do not store audio.
+            Dictation uses the speech service in your browser or phone. We do not receive or store
+            your audio.
+          </p>
+          <p className={body}>
+            AI output can be wrong. You must check every fact, date and number before you send it.
+            Some funders ask whether you used AI. Check the notice and tell them if it asks.
           </p>
         </section>
 
-        <section id="third-parties" className="space-y-3 scroll-mt-20">
-          <h2 className={heading}>Other providers</h2>
+        <section id="third-parties" className="scroll-mt-20 space-y-3">
+          <h2 className={heading}>5. How we share data</h2>
+          <p className={body}>
+            We share your data only in the ways listed below. We do not sell it.
+          </p>
           <ul className={list}>
             <li>
-              <strong>Supabase.</strong> It runs sign-in, the database and Vault file storage. It
-              stores your account and app data for us.
+              <strong>Service providers.</strong> Companies that host, secure, store or support the
+              service. They may use the data only to provide those services for us.
             </li>
             <li>
-              <strong>Cloudflare.</strong> It hosts this site and its server. It keeps standard
-              request logs. These logs can include your IP address, browser, time and URL.
+              <strong>AI providers.</strong> As described in section 4, when you use an AI feature.
             </li>
             <li>
-              <strong>U.S. Census Bureau.</strong> It gets your coordinates when you tap the
-              location button. It returns your city, county and state.
+              <strong>Legal and safety reasons.</strong> If the law, a court order or a valid
+              request requires it. We may also share data to keep people safe.
             </li>
             <li>
-              <strong>Census Reporter.</strong> It gets your state and county for local need
-              figures. It returns public data from the Census Bureau.
+              <strong>Business changes.</strong> If we merge, sell or reorganize, data may pass to
+              the new owner. This page will still apply until it is updated.
             </li>
             <li>
-              <strong>Brave Search and Exa.</strong> They get your price lookup text or the
-              owner&apos;s research query. They do not get your account ID or Vault files.
+              <strong>At your direction.</strong> For example, when you open a funder&apos;s site.
+              Funder sites have their own privacy practices.
+            </li>
+          </ul>
+          <p className={body}>Our main service providers are:</p>
+          <ul className={list}>
+            <li>
+              <strong>Supabase.</strong> It runs sign-in, our database and private file storage.
+            </li>
+            <li>
+              <strong>Cloudflare.</strong> It runs our website and server logs.
+            </li>
+            <li>
+              <strong>U.S. Census Bureau</strong> and <strong>Census Reporter</strong>. They help
+              with location lookup and public local data.
+            </li>
+            <li>
+              <strong>Brave Search</strong> and <strong>Exa</strong>. They run price lookup and
+              research searches. They do not get your account ID or Vault files.
+            </li>
+            <li>
+              <strong>Resend.</strong> It sends security alert emails to our owner.
+            </li>
+            <li>
+              <strong>Google Fonts.</strong> It loads font files for our public pages.
+            </li>
+            <li>
+              <strong>Apple</strong> and <strong>Google</strong>. They run reminders, location,
+              sharing and file saves. We do not include ad or crash reporting tools.
             </li>
             <li>
               <strong>Store pages.</strong> Our server reads public store pages to check a price. No
-              account data goes with that request.
-            </li>
-            <li>
-              <strong>Resend.</strong> It sends security alert emails to the owner. The email lists
-              the flagged email, account ID, time, path and browser text.
-            </li>
-            <li>
-              <strong>Google Fonts.</strong> Our public pages load fonts from Google. Google gets
-              the request data, such as your IP address and browser.
-            </li>
-            <li>
-              <strong>Apple and Google phone services.</strong> Your phone handles reminders,
-              location, sharing and file saves. AutoGrant has no ad or crash reporting SDK.
-            </li>
-            <li>
-              <strong>Funder sites.</strong> Links to funder sites open on those sites. Their own
-              privacy rules apply.
+              account data is sent.
             </li>
           </ul>
         </section>
 
-        <section id="retention" className="space-y-3 scroll-mt-20">
-          <h2 className={heading}>How long we keep data</h2>
+        <section className="space-y-3">
+          <h2 className={heading}>6. Cookies and browser storage</h2>
           <p className={body}>
-            We keep your account data, Vault files, tracker and drafts until you delete them. You
-            can delete a Vault file at any time. You can delete any other saved item in the app.
+            We use small IDs in your browser storage. They keep you signed in and remember your
+            choices. They also save your notice choice and count visits. The assistant chat stays in
+            your browser until you sign out.
           </p>
           <p className={body}>
-            When you delete your account, we remove your sign-in account and its metadata. We also
-            remove your profile, tracker, drafts and Vault files and records. We remove the account
-            ID from your usage events. Those events stay only as anonymous counts.
-          </p>
-          <p className={body}>
-            Price lookup logs and shared prices have no account ID. They stay in the shared tables.
-            Local phone reminders stay on your device until you turn them off.
-          </p>
-          <p className={body}>
-            Stark chat in your browser clears when you sign out. Other local data stays until you
-            clear site or app data.
-          </p>
-          <p className={body}>
-            Supabase and Cloudflare keep backups and logs for their own set periods. Copies can stay
-            there for a short time after deletion. We do not set those backup periods. Alert records
-            stay so the owner can review them.
+            We do not use ad cookies. We do not track you across other sites. You can clear or block
+            cookies and storage in your browser or phone settings. Some features, such as staying
+            signed in, may stop working.
           </p>
         </section>
 
-        <section id="delete-account" className="space-y-3 scroll-mt-20">
-          <h2 className={heading}>Delete your account</h2>
+        <section id="retention" className="scroll-mt-20 space-y-3">
+          <h2 className={heading}>7. How long we keep data</h2>
           <p className={body}>
-            Sign in and open Settings. Open Delete account and type DELETE to confirm. Press the
-            final button to finish. This is permanent and cannot be undone.
+            We keep your data while you use the service. You can delete it at any time. You can
+            delete a Vault file, draft or other saved item too.
           </p>
           <p className={body}>
-            It removes your sign-in, profile, tracker, drafts and Vault files. It also removes the
-            account link from your usage events.
+            When you delete your account, we remove your sign-in, profile, tracker, drafts and Vault
+            files. We also remove your account ID from usage events. The events stay as counts with
+            no name or ID.
           </p>
           <p className={body}>
-            If you cannot sign in, email us from your sign-in email. We will confirm the request and
-            delete the account within 30 days. Provider backups keep copies for a short time. Local
-            data on your device can stay after deletion. Clear site or app data to remove it.
+            Price lookup records and shared prices have no account ID, so they remain. Security
+            records stay so our owner can review them. Local data on your device stays until you
+            clear it.
+          </p>
+          <p className={body}>
+            Our providers keep backups and logs for their own limited periods. Copies may remain for
+            a short time after deletion.
           </p>
         </section>
 
         <section className="space-y-3">
-          <h2 className={heading}>What you should not upload</h2>
-          <p className={body}>
-            Do not upload your Social Security number. Do not upload a full bank account or routing
-            number. Do not upload a password or private material you cannot share. The Vault stores
-            what you give it. Remove a file when you no longer need it.
-          </p>
-        </section>
-
-        <section className="space-y-3">
-          <h2 className={heading}>Security and data location</h2>
+          <h2 className={heading}>8. How we keep data safe</h2>
           <p className={body}>
             We use HTTPS in transit and private storage for Vault files. Access rules limit your
-            data to your account. No system is fully secure. Use a strong password and keep it
-            private.
+            data to your account. No system is fully secure.
           </p>
           <p className={body}>
-            Our providers process data in the United States and other countries. Your data can move
-            across borders for these services. We do not sell your data.
+            Use a strong password and keep it private. Tell us at once if you think someone else can
+            access your account.
+          </p>
+        </section>
+
+        <section id="your-rights" className="scroll-mt-20 space-y-3">
+          <h2 className={heading}>9. Your privacy rights</h2>
+          <p className={body}>
+            You may have rights under the law where you live. You can ask us to:
+          </p>
+          <ul className={list}>
+            <li>Tell you what data we hold and give you a copy.</li>
+            <li>Fix data that is wrong or incomplete.</li>
+            <li>Delete your data, except where the law lets us keep it.</li>
+            <li>Stop some uses of your data, or limit them.</li>
+            <li>Not treat you differently if you use your rights.</li>
+          </ul>
+          <p className={body}>
+            You can delete your account in Settings at any time. Open Delete account and type DELETE
+            to confirm. This is permanent and cannot be undone.
+          </p>
+          <p className={body}>
+            You can also email us from your sign-in email to make a request. We may need to verify
+            your identity first. You can name another person to ask for you. Give us your written
+            permission first. We will answer within 30 days. The law may allow us more time.
+          </p>
+          <p className={body}>
+            We need some data to run the service. If you do not give it, we may not be able to offer
+            every feature.
           </p>
         </section>
 
         <section className="space-y-3">
-          <h2 className={heading}>AI writes, you answer for the facts</h2>
+          <h2 className={heading}>10. State privacy notices</h2>
+          <h3 className={subheading}>California residents</h3>
           <p className={body}>
-            AutoGrant uses an AI model to write and to read notices. The model can be wrong. You are
-            in charge of every fact and number in a document. That includes dates, partners and
-            credentials. Read every draft before you submit it. Fill every bracket with your own
-            value.
+            If you live in California, you have more rights under state law. The law is the{" "}
+            <strong>California Consumer Privacy Act</strong> (CCPA).
           </p>
           <p className={body}>
-            Some funders ask applicants to say if they used AI to prepare a proposal, and how. Check
-            the rules in the notice. If the notice asks, say so in the place it names. AutoGrant
-            does not submit anything to a funder for you.
+            You can ask to see, fix, delete or limit the use of your data. You can say no to the
+            sale or sharing of your data. We do not sell your data.
+          </p>
+          <p className={body}>In the last 12 months, we collected these kinds of data:</p>
+          <ul className={list}>
+            <li>Name and contact details</li>
+            <li>Account and business details</li>
+            <li>Bank details you choose to add</li>
+            <li>Order and price data</li>
+            <li>Pages and actions on our site</li>
+            <li>Location data you share</li>
+            <li>Owner facts you add</li>
+            <li>Data used to match grants</li>
+          </ul>
+          <p className={body}>
+            We use and share it as described above. We do not sell or share your data for ads. We do
+            not pay you for your data. We do not sell or share data of children under 16.
+          </p>
+          <h3 className={subheading}>Other U.S. states</h3>
+          <p className={body}>
+            Other states with privacy laws give you similar rights. Send your request to our email.
+            If we say no, you can reply and ask us to check again.
+          </p>
+          <h3 className={subheading}>Outside the United States</h3>
+          <p className={body}>
+            We process data in the United States. Our providers may work in other countries too.
+            Your data can move across borders for these services.
           </p>
           <p className={body}>
-            AutoGrant does not decide who can apply, the award amount or the deadline. Those come
-            from the funder&apos;s official notice. It is not legal, tax or investment advice, and
-            it does not guarantee an award.
+            If you live in Europe, the UK or Switzerland, you may have more rights. You can ask us
+            to restrict or object to some uses. You can take back your consent at any time. You can
+            also file a complaint with a local regulator.
+          </p>
+          <p className={body}>
+            We rely on your consent and our contract with you. We also rely on our own business
+            interests.
+          </p>
+          <h3 className={subheading}>Do Not Track</h3>
+          <p className={body}>
+            We do not track you across other sites. So we do not change our data use when a browser
+            sends Do Not Track.
           </p>
         </section>
 
         <section className="space-y-3">
-          <h2 className={heading}>Children&apos;s privacy</h2>
+          <h2 className={heading}>11. Children&apos;s privacy</h2>
           <p className={body}>
-            AutoGrant is for adults who run a business or nonprofit. It is not for children under
-            13. We do not knowingly collect data from children. If a child made an account, email us
-            so we can remove it.
+            AutoGrant AI is for adults who own or run a business or nonprofit. It is not for
+            children under 13. We do not collect data from children on purpose. If a child made an
+            account, email us so we can remove it.
           </p>
         </section>
 
         <section className="space-y-3">
-          <h2 className={heading}>Changes</h2>
-          <p className={body}>We will post changes on this page and update the date above.</p>
+          <h2 className={heading}>12. What not to upload</h2>
+          <p className={body}>
+            Do not upload your Social Security number. Do not upload a full bank account or routing
+            number. Do not upload a password or anything you cannot share. Remove a Vault file when
+            you no longer need it.
+          </p>
         </section>
 
         <section className="space-y-3">
-          <h2 className={heading}>Where to read more</h2>
+          <h2 className={heading}>13. Other sites</h2>
           <p className={body}>
-            The{" "}
+            Our pages link to funder sites and other outside sites. Their own privacy rules apply
+            when you visit them. We are not responsible for those sites.
+          </p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className={heading}>14. Changes to this page</h2>
+          <p className={body}>
+            We may update this page from time to time. We will post the new version here and change
+            the date above. We will give extra notice if a change is important.
+          </p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className={heading}>15. Contact us</h2>
+          <p className={body}>
+            Email us if you have a question or a request. Read our{" "}
             <Link to="/trust" className="underline">
               Trust page
             </Link>{" "}
-            lists our data sources and what we do not claim.
+            for our data sources and what we do not claim.
           </p>
+          <p className={body}>AutoGrant AI is run by Magonee in Iowa, USA.</p>
           <p className={body}>
-            The{" "}
-            <Link to="/about" className="underline">
-              About page
-            </Link>{" "}
-            has our support contact.
+            <a href="mailto:magoneesupport@gmail.com" className="underline">
+              magoneesupport@gmail.com
+            </a>
           </p>
         </section>
       </main>

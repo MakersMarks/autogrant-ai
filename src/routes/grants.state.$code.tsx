@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { GrantHubPage } from "@/components/marketing/GrantHubPage";
 import { stateHubFor, stateHubGroups, stateHubs, type HubGroup } from "@/lib/grants/public-hubs";
+import { getPublicDirectory } from "@/lib/grants/public-directory.functions";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 type StateLoaderData = {
@@ -9,17 +10,35 @@ type StateLoaderData = {
   name: string;
   groups: HubGroup[];
   today: string;
+  checkedDate: string;
+  related: Array<{ href: string; label: string }>;
 };
 
 export const Route = createFileRoute("/grants/state/$code")({
   staticData: { sitemap: false },
-  loader: ({ params }): StateLoaderData => {
+  loader: async ({ params }): Promise<StateLoaderData> => {
     const state = stateHubFor(params.code);
     if (!state) throw notFound();
     const today = new Date().toISOString().slice(0, 10);
-    const groups = stateHubGroups(state.code, today);
+    const directory = await getPublicDirectory();
+    const groups = stateHubGroups(state.code, today, directory.rows);
     if (groups.length === 0) throw notFound();
-    return { slug: params.code, code: state.code, name: state.name, groups, today };
+    const others = stateHubs(today, directory.rows).filter((item) => item.code !== state.code);
+    return {
+      slug: params.code,
+      code: state.code,
+      name: state.name,
+      groups,
+      today,
+      checkedDate: directory.checkedDate,
+      related: [
+        { href: "/grants", label: "All grant pages" },
+        ...others.map((item) => ({
+          href: `/grants/state/${item.slug}`,
+          label: `${item.name} grants`,
+        })),
+      ],
+    };
   },
   head: ({ loaderData }) => {
     const name = loaderData?.name ?? "Your state";
@@ -52,23 +71,17 @@ export const Route = createFileRoute("/grants/state/$code")({
 
 function StateRoute() {
   const data = Route.useLoaderData();
-  const others = stateHubs(data.today).filter((state) => state.code !== data.code);
   const heading = `${data.name} Small Business Grants`;
   return (
     <GrantHubPage
       path={`/grants/state/${data.slug}`}
       heading={heading}
       description={`Checked ${data.name} small business grants and the national programs open to a business in ${data.name}, with the funder's own amount and deadline.`}
-      intro={`The first list holds every checked program that names ${data.name} as the place the business must be. The second list holds the national programs open to a business in ${data.name}. Each row shows the amount, the deadline and the funder's own page.`}
+      intro={`The first list holds checked programs that name ${data.name} as the place the business must be. The second list holds national programs open to a business in ${data.name}.`}
       groups={data.groups}
       today={data.today}
-      related={[
-        { href: "/grants", label: "All grant pages" },
-        ...others.map((state) => ({
-          href: `/grants/state/${state.slug}`,
-          label: `${state.name} grants`,
-        })),
-      ]}
+      checkedDate={data.checkedDate}
+      related={data.related}
     />
   );
 }

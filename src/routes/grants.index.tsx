@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GrantsIndexPage, type GrantsIndexHub } from "@/components/marketing/GrantsIndexPage";
-import { hubLeadRows, publishedHubs, stateHubs } from "@/lib/grants/public-hubs";
+import { hubListedCount, publishedHubs, stateHubs } from "@/lib/grants/public-hubs";
+import { getPublicDirectory } from "@/lib/grants/public-directory.functions";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 const TITLE = "Small Business Grants by Trade and State | AutoGrant AI";
@@ -9,16 +10,23 @@ const DESCRIPTION =
 
 export const Route = createFileRoute("/grants/")({
   staticData: { sitemap: true },
-  loader: () => {
+  loader: async () => {
     const today = new Date().toISOString().slice(0, 10);
-    const hubs: GrantsIndexHub[] = publishedHubs(today).map((hub) => ({
+    const directory = await getPublicDirectory();
+    const rows = directory.rows;
+    const hubs: GrantsIndexHub[] = publishedHubs(today, rows).map((hub) => ({
       slug: hub.slug,
       heading: hub.heading,
       description: hub.description,
-      count: hubLeadRows(hub, today).length,
+      count: hubListedCount(hub, today, rows),
       kind: hub.kind,
     }));
-    return { hubs, states: stateHubs(today) };
+    return {
+      hubs,
+      states: stateHubs(today, rows),
+      checkedDate: directory.checkedDate,
+      total: rows.length,
+    };
   },
   head: () => ({
     meta: [
@@ -42,6 +50,6 @@ export const Route = createFileRoute("/grants/")({
 });
 
 function GrantsIndexRoute() {
-  const { hubs, states } = Route.useLoaderData();
-  return <GrantsIndexPage hubs={hubs} states={states} />;
+  const { hubs, states, checkedDate, total } = Route.useLoaderData();
+  return <GrantsIndexPage hubs={hubs} states={states} checkedDate={checkedDate} total={total} />;
 }

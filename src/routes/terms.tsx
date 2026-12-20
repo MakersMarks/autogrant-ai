@@ -35,7 +35,7 @@ export const Route = createFileRoute("/terms")({
   component: TermsPage,
 });
 
-const heading = "font-editorial text-lg font-semibold text-slate-900";
+const heading = "font-headline text-lg font-semibold text-slate-900";
 const body = "text-sm leading-relaxed text-slate-700";
 const list = "list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-700";
 
@@ -43,9 +43,9 @@ function TermsPage() {
   return (
     <div className="min-h-screen bg-white text-slate-900">
       <MarketingHeader />
-      <main className="mx-auto max-w-3xl space-y-8 px-6 py-12">
+      <main id="main-content" className="mx-auto max-w-3xl space-y-8 px-6 py-12">
         <header className="space-y-2">
-          <h1 className="font-editorial text-3xl font-semibold tracking-[-0.01em]">Terms of use</h1>
+          <h1 className="font-headline text-3xl font-bold tracking-[-0.01em]">Terms of use</h1>
           <p className="text-sm text-slate-600">Last updated 20 December 2026.</p>
           <p className={body}>
             These terms cover our website, iPhone app and Android app. By using AutoGrant AI, you

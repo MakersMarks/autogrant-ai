@@ -21,7 +21,7 @@
 @theme inline {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Space Grotesk", ui-sans-serif, sans-serif;
-  --font-editorial: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-headline: "Archivo", "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -152,6 +152,34 @@
 
   html {
     scrollbar-color: rgba(10, 46, 35, 0.35) transparent;
+    -webkit-tap-highlight-color: rgba(197, 155, 39, 0.25);
+  }
+
+  h1 {
+    text-wrap: balance;
+  }
+
+  a,
+  button,
+  [role="button"],
+  input,
+  select,
+  textarea,
+  summary {
+    touch-action: manipulation;
+  }
+
+  [role="dialog"] {
+    overscroll-behavior: contain;
+  }
+
+  /* Keep phone form text at 16px so iOS does not zoom the page on focus. */
+  @media (max-width: 640px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -172,15 +200,329 @@
     color: #0a2e23;
   }
 
+  /* Brass ring for dark surfaces, with a dark halo so it also shows on white. */
   :focus-visible {
     outline: 2px solid #c59b27;
     outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(10, 46, 35, 0.45);
   }
 
   input,
   textarea,
   select {
     caret-color: #0b3d3a;
+  }
+}
+
+/*
+ * Marketing micro-interactions. Each one changes transform or opacity only,
+ * works on keyboard focus where it makes sense, and turns off under
+ * prefers-reduced-motion. CursorRing checks the media queries in script.
+ */
+
+/* Letter roll: each letter rolls up to a copy of itself, one beat apart. */
+.ag-roll {
+  display: inline-flex;
+  overflow: hidden;
+  line-height: 1.15;
+  vertical-align: bottom;
+}
+
+.ag-roll-space {
+  display: inline-block;
+  width: 0.28em;
+}
+
+.ag-roll-letter {
+  position: relative;
+  display: inline-block;
+  height: 1.15em;
+  overflow: hidden;
+}
+
+.ag-roll-letter > span {
+  display: block;
+  transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(var(--ag-i, 0) * 16ms);
+}
+
+.ag-roll-letter > span + span {
+  position: absolute;
+  inset: 0;
+  transform: translateY(105%);
+}
+
+.ag-roll-trigger:hover .ag-roll-letter > span:first-child,
+.ag-roll-trigger:focus-visible .ag-roll-letter > span:first-child {
+  transform: translateY(-105%);
+}
+
+.ag-roll-trigger:hover .ag-roll-letter > span + span,
+.ag-roll-trigger:focus-visible .ag-roll-letter > span + span {
+  transform: translateY(0);
+}
+
+/* Arrow relay: one arrow leaves as the next slides in behind it. */
+.ag-arrow {
+  position: relative;
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  overflow: hidden;
+}
+
+.ag-arrow > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition:
+    transform 360ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 360ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.ag-arrow > svg + svg {
+  transform: translateX(-130%);
+  opacity: 0;
+}
+
+.ag-arrow-trigger:hover .ag-arrow > svg:first-child,
+.ag-arrow-trigger:focus-visible .ag-arrow > svg:first-child {
+  transform: translateX(130%);
+  opacity: 0;
+}
+
+.ag-arrow-trigger:hover .ag-arrow > svg + svg,
+.ag-arrow-trigger:focus-visible .ag-arrow > svg + svg {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+/* Square fill: a brass square grows from the corner to fill the control. */
+.ag-square-toggle {
+  position: relative;
+  overflow: hidden;
+}
+
+.ag-square-toggle > .ag-square-fill {
+  position: absolute;
+  inset: 0;
+  background-color: #c59b27;
+  transform: scale(0);
+  transform-origin: bottom left;
+  transition: transform 280ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.ag-square-toggle[aria-expanded="true"] > .ag-square-fill {
+  transform: scale(1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ag-square-toggle:hover > .ag-square-fill {
+    transform: scale(1);
+  }
+}
+
+.ag-square-toggle > svg {
+  position: relative;
+  z-index: 1;
+}
+
+/* Tracing line: four brass edges draw around the box in order. */
+.ag-trace {
+  position: relative;
+}
+
+.ag-trace > .ag-trace-line {
+  position: absolute;
+  z-index: 20;
+  background-color: #c59b27;
+  pointer-events: none;
+  transition: transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.ag-trace > .ag-trace-top {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.ag-trace > .ag-trace-right {
+  top: 0;
+  right: 0;
+  width: 2px;
+  height: 100%;
+  transform: scaleY(0);
+  transform-origin: center top;
+  transition-delay: 90ms;
+}
+
+.ag-trace > .ag-trace-bottom {
+  bottom: 0;
+  right: 0;
+  width: 100%;
+  height: 2px;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition-delay: 180ms;
+}
+
+.ag-trace > .ag-trace-left {
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  height: 100%;
+  transform: scaleY(0);
+  transform-origin: center bottom;
+  transition-delay: 270ms;
+}
+
+.ag-trace:hover > .ag-trace-line,
+.ag-trace:focus-within > .ag-trace-line {
+  transform: scale(1);
+}
+
+/* Lift and tilt: the preview card floats and leans a little on hover. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .ag-lift-tilt {
+    transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .ag-lift-tilt:hover,
+  .ag-lift-tilt:focus-within {
+    transform: translateY(-5px) rotate(-0.35deg);
+  }
+}
+
+/* Brackets: square brackets slide in around a link on hover or focus. */
+.ag-brackets {
+  position: relative;
+}
+
+.ag-brackets::before,
+.ag-brackets::after {
+  position: absolute;
+  top: 50%;
+  color: #c59b27;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 240ms ease;
+}
+
+.ag-brackets::before {
+  content: "[";
+  left: -0.75em;
+  transform: translate(0.25em, -50%);
+}
+
+.ag-brackets::after {
+  content: "]";
+  right: -0.75em;
+  transform: translate(-0.25em, -50%);
+}
+
+.ag-brackets:hover::before,
+.ag-brackets:hover::after,
+.ag-brackets:focus-visible::before,
+.ag-brackets:focus-visible::after {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* Pen underline: a loose ink line draws under a link on hover or focus. */
+.ag-pen-link {
+  position: relative;
+}
+
+.ag-pen-link .ag-pen-ink {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.34rem;
+  width: 100%;
+  height: 0.4rem;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 100ms linear;
+}
+
+.ag-pen-link .ag-pen-ink path {
+  fill: none;
+  stroke: #c59b27;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 480ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.ag-pen-link:hover .ag-pen-ink,
+.ag-pen-link:focus-visible .ag-pen-ink {
+  opacity: 1;
+}
+
+.ag-pen-link:hover .ag-pen-ink path,
+.ag-pen-link:focus-visible .ag-pen-ink path {
+  stroke-dashoffset: 0;
+}
+
+/* Selection hop: a newly picked trade pill gives one small hop. */
+@keyframes ag-selection-hop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-5px) scale(1.04);
+  }
+  65% {
+    transform: translateY(1px) scale(0.99);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ag-trade-pill[aria-pressed="true"] {
+  animation: ag-selection-hop 280ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Plus to cross: the accordion plus turns into a close mark. */
+.ag-plus-icon {
+  transition: transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.group[data-state="open"] > .ag-plus-icon {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-roll-letter > span,
+  .ag-arrow > svg,
+  .ag-square-toggle > .ag-square-fill,
+  .ag-trace > .ag-trace-line,
+  .ag-brackets::before,
+  .ag-brackets::after,
+  .ag-pen-link .ag-pen-ink,
+  .ag-pen-link .ag-pen-ink path,
+  .ag-lift-tilt,
+  .ag-plus-icon {
+    transition: none;
+  }
+
+  .ag-lift-tilt:hover,
+  .ag-lift-tilt:focus-within {
+    transform: none;
+  }
+
+  .ag-trade-pill[aria-pressed="true"] {
+    animation: none;
   }
 }
 

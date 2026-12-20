@@ -354,7 +354,7 @@ export const PUBLIC_HUBS: readonly PublicHub[] = [
 ];
 
 /** How many programs open to any business a hub page lists. */
-export const OPEN_ROW_CAP = 8;
+export const OPEN_ROW_CAP = 12;
 
 export type HubGroup = {
   key: "lead" | "open" | "in-state" | "national";
@@ -390,8 +390,12 @@ function hubDirectory(day: string): readonly PreviewProgram[] {
   return cachedDirectory.rows;
 }
 
-function hubBaseRows(hub: PublicHub, today: string): PreviewProgram[] {
-  return hubDirectory(today).filter((row) => {
+function hubBaseRows(
+  hub: PublicHub,
+  today: string,
+  rows: readonly PreviewProgram[] = hubDirectory(today),
+): PreviewProgram[] {
+  return rows.filter((row) => {
     if (hub.maxAward !== undefined) {
       if (!isMicrograntAmount(row.amount_max)) return false;
       if ((row.amount_max ?? 0) > hub.maxAward) return false;
@@ -456,10 +460,11 @@ function taggedForOwner(
 export function hubLeadRows(
   hub: PublicHub,
   today = new Date().toISOString().slice(0, 10),
+  rows: readonly PreviewProgram[] = hubDirectory(today),
 ): PreviewProgram[] {
-  const rows = hubBaseRows(hub, today);
-  if (!hub.leadPattern && !hub.owner?.length) return rows.sort(byClosing);
-  return rows
+  const base = hubBaseRows(hub, today, rows);
+  if (!hub.leadPattern && !hub.owner?.length) return base.sort(byClosing);
+  return base
     .filter((row) => {
       if (hub.owner?.length && taggedForOwner(hub.owner, row)) return true;
       return hub.leadPattern ? hub.leadPattern.test(rowText(row)) : false;
@@ -471,9 +476,10 @@ export function hubLeadRows(
 export function hubOpenRows(
   hub: PublicHub,
   today = new Date().toISOString().slice(0, 10),
+  directory: readonly PreviewProgram[] = hubDirectory(today),
 ): { rows: PreviewProgram[]; more: number } {
-  const lead = new Set(hubLeadRows(hub, today).map((row) => row.id));
-  const rows = hubBaseRows(hub, today)
+  const lead = new Set(hubLeadRows(hub, today, directory).map((row) => row.id));
+  const rows = hubBaseRows(hub, today, directory)
     .filter((row) => !lead.has(row.id) && restrictionLine(row) === null)
     // "Open to any small business" must also mean anywhere in the country. A
     // program fenced to one state belongs on that state's page, not here.
@@ -489,8 +495,9 @@ export function hubOpenRows(
 export function hubGroups(
   hub: PublicHub,
   today = new Date().toISOString().slice(0, 10),
+  rows: readonly PreviewProgram[] = hubDirectory(today),
 ): HubGroup[] {
-  const lead = hubLeadRows(hub, today);
+  const lead = hubLeadRows(hub, today, rows);
   if (lead.length < MIN_LEAD_ROWS) return [];
   const groups: HubGroup[] = [
     {
@@ -511,7 +518,7 @@ export function hubGroups(
     },
   ];
   if (hub.kind !== "amount") {
-    const open = hubOpenRows(hub, today);
+    const open = hubOpenRows(hub, today, rows);
     if (open.rows.length) {
       groups.push({
         key: "open",
@@ -530,8 +537,11 @@ export function hubBySlug(slug: string): PublicHub | undefined {
   return PUBLIC_HUBS.find((hub) => hub.slug === key);
 }
 
-export function publishedHubs(today = new Date().toISOString().slice(0, 10)): PublicHub[] {
-  return PUBLIC_HUBS.filter((hub) => hubGroups(hub, today).length > 0);
+export function publishedHubs(
+  today = new Date().toISOString().slice(0, 10),
+  rows: readonly PreviewProgram[] = hubDirectory(today),
+): PublicHub[] {
+  return PUBLIC_HUBS.filter((hub) => hubGroups(hub, today, rows).length > 0);
 }
 
 export type StateHub = {
@@ -568,11 +578,13 @@ function stateFits(region: PreviewRegion, code: string): boolean {
  * state. A page with no state program would repeat the national list under 50
  * names, which helps no founder and no search engine.
  */
-export function stateHubs(today = new Date().toISOString().slice(0, 10)): StateHub[] {
-  const rows = hubDirectory(today);
+export function stateHubs(
+  today = new Date().toISOString().slice(0, 10),
+  directory: readonly PreviewProgram[] = hubDirectory(today),
+): StateHub[] {
   const scoped = new Map<string, number>();
   let national = 0;
-  for (const row of rows) {
+  for (const row of directory) {
     const region = regionFor(row);
     if (region.scope === "nationwide") {
       national += 1;
@@ -594,8 +606,8 @@ export function stateHubs(today = new Date().toISOString().slice(0, 10)): StateH
 export function stateHubGroups(
   code: string,
   today = new Date().toISOString().slice(0, 10),
+  rows: readonly PreviewProgram[] = hubDirectory(today),
 ): HubGroup[] {
-  const rows = hubDirectory(today);
   const stateRows = rows.filter((row) => stateFits(regionFor(row), code)).sort(byClosing);
   const nationalRows = rows.filter((row) => regionFor(row).scope === "nationwide").sort(byClosing);
   return [
@@ -616,12 +628,24 @@ export function stateHubGroups(
 }
 
 /** Every public hub path, for the sitemap. No empty page is listed. */
-export function publicHubPaths(today = new Date().toISOString().slice(0, 10)): string[] {
+export function publicHubPaths(
+  today = new Date().toISOString().slice(0, 10),
+  rows: readonly PreviewProgram[] = hubDirectory(today),
+): string[] {
   return [
     "/grants",
-    ...publishedHubs(today).map((hub) => `/grants/${hub.slug}`),
-    ...stateHubs(today).map((hub) => `/grants/state/${hub.slug}`),
+    ...publishedHubs(today, rows).map((hub) => `/grants/${hub.slug}`),
+    ...stateHubs(today, rows).map((hub) => `/grants/state/${hub.slug}`),
   ];
+}
+
+/** How many rows a hub page lists today: its lead rows plus the open list. */
+export function hubListedCount(
+  hub: PublicHub,
+  today = new Date().toISOString().slice(0, 10),
+  rows: readonly PreviewProgram[] = hubDirectory(today),
+): number {
+  return hubGroups(hub, today, rows).reduce((total, group) => total + group.rows.length, 0);
 }
 
 /** The date the directory was last checked, for the page and its structured data. */

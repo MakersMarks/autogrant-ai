@@ -7,6 +7,7 @@ import {
   stateHubs,
   type HubGroup,
 } from "@/lib/grants/public-hubs";
+import { getPublicDirectory } from "@/lib/grants/public-directory.functions";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 type HubLoaderData = {
@@ -16,17 +17,30 @@ type HubLoaderData = {
   intro: string;
   groups: HubGroup[];
   today: string;
+  checkedDate: string;
+  related: Array<{ href: string; label: string }>;
 };
 
 export const Route = createFileRoute("/grants/$slug")({
   // Each hub path is listed in the sitemap by hand, because a parameterized
   // route cannot be expanded from the route tree alone.
   staticData: { sitemap: false },
-  loader: ({ params }): HubLoaderData => {
+  loader: async ({ params }): Promise<HubLoaderData> => {
     const hub = hubBySlug(params.slug);
     const today = new Date().toISOString().slice(0, 10);
-    const groups = hub ? hubGroups(hub, today) : [];
+    const directory = await getPublicDirectory();
+    const rows = directory.rows;
+    const groups = hub ? hubGroups(hub, today, rows) : [];
     if (!hub || groups.length === 0) throw notFound();
+    const siblings = publishedHubs(today, rows).filter((item) => item.slug !== hub.slug);
+    const related = [
+      { href: "/grants", label: "All grant pages" },
+      ...siblings.map((item) => ({ href: `/grants/${item.slug}`, label: item.heading })),
+      ...stateHubs(today, rows).map((state) => ({
+        href: `/grants/state/${state.slug}`,
+        label: `${state.name} grants`,
+      })),
+    ];
     return {
       slug: hub.slug,
       heading: hub.heading,
@@ -34,6 +48,8 @@ export const Route = createFileRoute("/grants/$slug")({
       intro: hub.intro,
       groups,
       today,
+      checkedDate: directory.checkedDate,
+      related,
     };
   },
   head: ({ loaderData }) => {
@@ -68,15 +84,6 @@ export const Route = createFileRoute("/grants/$slug")({
 
 function HubRoute() {
   const data = Route.useLoaderData();
-  const siblings = publishedHubs(data.today).filter((hub) => hub.slug !== data.slug);
-  const related = [
-    { href: "/grants", label: "All grant pages" },
-    ...siblings.map((hub) => ({ href: `/grants/${hub.slug}`, label: hub.heading })),
-    ...stateHubs(data.today).map((state) => ({
-      href: `/grants/state/${state.slug}`,
-      label: `${state.name} grants`,
-    })),
-  ];
   return (
     <GrantHubPage
       path={`/grants/${data.slug}`}
@@ -85,7 +92,8 @@ function HubRoute() {
       intro={data.intro}
       groups={data.groups}
       today={data.today}
-      related={related}
+      checkedDate={data.checkedDate}
+      related={data.related}
     />
   );
 }

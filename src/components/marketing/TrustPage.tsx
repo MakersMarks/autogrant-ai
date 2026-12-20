@@ -74,9 +74,9 @@ export function TrustPage() {
       />
       <MarketingHeader active="trust" />
 
-      <section className="border-b border-[#C59B27]/40 bg-[#062e2f] text-white">
+      <section id="main-content" className="border-b border-[#C59B27]/40 bg-[#062e2f] text-white">
         <div className="mx-auto max-w-4xl px-6 py-14 sm:py-20">
-          <h1 className="text-balance max-w-3xl font-editorial text-4xl font-semibold leading-[1.06] tracking-[-0.02em] sm:text-5xl">
+          <h1 className="text-balance max-w-3xl font-headline text-4xl font-bold leading-[1.06] tracking-[-0.02em] sm:text-5xl">
             What AutoGrant AI does, in plain facts.
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-relaxed text-teal-50/75">
@@ -84,7 +84,8 @@ export function TrustPage() {
             the page says so.
           </p>
           <p className="mt-4 text-xs font-medium text-teal-200/80">
-            {directoryProgramCount} programs checked. Updated {writtenDate(directoryUpdatedAt)}.
+            {directoryProgramCount} programs checked by hand. Updated{" "}
+            {writtenDate(directoryUpdatedAt)}.
           </p>
         </div>
       </section>
@@ -95,9 +96,7 @@ export function TrustPage() {
             <section key={title} className="border-t-2 border-[#0A2E23] pt-6">
               <div className="flex items-center gap-3">
                 <Icon className="h-5 w-5 shrink-0 text-[#0A2E23]" aria-hidden />
-                <h2 className="font-editorial text-2xl font-semibold tracking-[-0.01em]">
-                  {title}
-                </h2>
+                <h2 className="font-headline text-2xl font-semibold tracking-[-0.01em]">{title}</h2>
               </div>
               <ul className="mt-4 space-y-2">
                 {lines.map((line) => (
@@ -116,17 +115,11 @@ export function TrustPage() {
           >
             <div className="flex items-center gap-3">
               <ShieldCheck className="h-5 w-5 shrink-0 text-[#0A2E23]" aria-hidden />
-              <h2 className="font-editorial text-2xl font-semibold tracking-[-0.01em]">
+              <h2 className="font-headline text-2xl font-semibold tracking-[-0.01em]">
                 Funding you do not repay
               </h2>
             </div>
-            <p className="mt-4 text-sm leading-relaxed text-slate-600">
-              AutoGrant uses grants and prizes only. We leave out loans, guarantees, equity,
-              royalties and offtake deals. A program that must be repaid, or takes part of your
-              business, is not in this plan.
-            </p>
-
-            <h3 className="mt-6 font-editorial text-lg font-semibold">
+            <h3 className="mt-5 font-headline text-lg font-semibold">
               What it can and cannot pay for
             </h3>
             <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
@@ -181,9 +174,7 @@ export function TrustPage() {
               </table>
             </div>
 
-            <h3 className="mt-6 font-editorial text-lg font-semibold">
-              Grants and prizes that fit
-            </h3>
+            <h3 className="mt-6 font-headline text-lg font-semibold">Grants and prizes that fit</h3>
             <div className="mt-3 grid gap-3 lg:grid-cols-3">
               <article className="rounded-xl border border-slate-200 p-4">
                 <p className="text-[11px] font-semibold text-teal-800">Best fit</p>
@@ -269,7 +260,7 @@ export function TrustPage() {
               </article>
             </div>
 
-            <h3 className="mt-6 font-editorial text-lg font-semibold">What is excluded</h3>
+            <h3 className="mt-6 font-headline text-lg font-semibold">What is excluded</h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
               We leave out loans and loan guarantees. We also leave out equity and royalties. We
               leave out offtake prepayments too. You must repay them, or they take a share of your
@@ -279,7 +270,7 @@ export function TrustPage() {
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
               <div>
-                <h3 className="font-editorial text-lg font-semibold">Next steps, in order</h3>
+                <h3 className="font-headline text-lg font-semibold">Next steps, in order</h3>
                 <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-slate-600">
                   <li>
                     Check the current SBIR/STTR topics at the agencies that fund your technology.
@@ -297,7 +288,7 @@ export function TrustPage() {
                 </ol>
               </div>
               <div>
-                <h3 className="font-editorial text-lg font-semibold">Before you apply</h3>
+                <h3 className="font-headline text-lg font-semibold">Before you apply</h3>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-600">
                   <li>
                     A grant you do not repay still has rules. You must follow rules for spending,
@@ -330,7 +321,7 @@ export function TrustPage() {
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-7">
-            <h2 className="font-editorial text-xl font-semibold">What we do not claim</h2>
+            <h2 className="font-headline text-xl font-semibold">What we do not claim</h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
               AutoGrant AI helps you write grant papers. It does not give legal advice or promise an
               award. You review and edit every draft, then submit on the funder&apos;s own portal.

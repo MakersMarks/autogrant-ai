@@ -18,7 +18,7 @@ export function EinHelpButton() {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex items-center gap-1.5 rounded-full border border-teal-700/25 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900 transition hover:bg-teal-100"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-teal-700/25 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900 transition hover:bg-teal-100 sm:min-h-0"
       >
         {open ? "Hide EIN help" : "Get a free EIN"}
       </button>
@@ -26,15 +26,14 @@ export function EinHelpButton() {
         <div className="mt-2 rounded-xl border border-teal-200 bg-teal-50/70 p-3 text-xs leading-relaxed text-teal-950">
           <p>
             An EIN is your business tax ID. The IRS gives it to you free at IRS.gov. An EIN does not
-            create a tax bill by itself. With no profit, you usually owe no
-            federal income tax. But you may still need to file a return. Your state may charge a
-            yearly fee.
+            create a tax bill by itself. With no profit, you usually owe no federal income tax. But
+            you may still need to file a return. Your state may charge a yearly fee.
           </p>
           <a
             href={IRS_EIN_URL}
             target="_blank"
             rel="noreferrer noopener"
-            className="mt-2 inline-flex items-center gap-1 font-semibold text-teal-800 underline"
+            className="mt-2 inline-flex min-h-11 items-center gap-1 font-semibold text-teal-800 underline sm:min-h-0"
           >
             Apply free at IRS.gov
             <ExternalLink className="h-3 w-3" aria-hidden />

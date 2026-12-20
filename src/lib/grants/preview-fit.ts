@@ -687,8 +687,8 @@ export function closeLabel(
   });
   if (left === null) return `Closes ${written}`;
   if (left < 0) return "Closed — check the next cycle";
-  if (left === 0) return `Closes today · ${written}`;
-  if (left <= 90) return `Closes ${written} · in ${left} day${left === 1 ? "" : "s"}`;
+  if (left === 0) return `Closes today, ${written}`;
+  if (left <= 90) return `Closes ${written} (${left} day${left === 1 ? "" : "s"} left)`;
   return `Closes ${written}`;
 }
 
@@ -758,12 +758,7 @@ export type MatchSection = "match" | "hard" | "no";
 /** The legal setup a guest can name. This is finer than the five applicant
  * types stored on a grant, so the entity rule below maps between them. */
 export type LegalEntity =
-  | "not_registered"
-  | "sole_proprietor"
-  | "llc"
-  | "corporation"
-  | "partnership"
-  | "nonprofit";
+  "not_registered" | "sole_proprietor" | "llc" | "corporation" | "partnership" | "nonprofit";
 
 export const LEGAL_ENTITY_LABELS: Record<LegalEntity, string> = {
   not_registered: "not registered yet",
@@ -1045,9 +1040,9 @@ function ownerIsUnknown(owner: OwnerFilter): boolean {
 function audienceIsPartnerOnly(row: PreviewProgram): boolean {
   return Boolean(
     row.audience_note &&
-      /not (?:to|for) (?:one|a single) (?:small )?business|training and workforce partners|awards? go(?:es)? to/iu.test(
-        row.audience_note,
-      ),
+    /not (?:to|for) (?:one|a single) (?:small )?business|training and workforce partners|awards? go(?:es)? to/iu.test(
+      row.audience_note,
+    ),
   );
 }
 
@@ -1121,7 +1116,10 @@ export function classifyGuest(
     }
   } else if (
     !applicantAllowsForProfit(row) &&
-    !(filters.entityType === "nonprofit" && /nonprofit|501|charit/iu.test(row.eligibility_line ?? ""))
+    !(
+      filters.entityType === "nonprofit" &&
+      /nonprofit|501|charit/iu.test(row.eligibility_line ?? "")
+    )
   ) {
     notEligible = {
       readiness: "not_eligible",
@@ -1203,7 +1201,8 @@ export function classifyGuest(
   }
   const documents = documentsFor(row);
   if (documents.length) {
-    const docNames = documents.length <= 2 ? documents.join(" and ") : documents.slice(0, 3).join(", ");
+    const docNames =
+      documents.length <= 2 ? documents.join(" and ") : documents.slice(0, 3).join(", ");
     fix ??= {
       readiness: "fix",
       reason:
