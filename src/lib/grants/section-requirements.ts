@@ -15,6 +15,7 @@
 import { looksLikeHeading, splitDocumentSections } from "./document-text";
 import { extractLimitStatements } from "./admin-requirements";
 import { cleanCriterionText } from "@/lib/ai/proposal-policy";
+import { isProfileOrChoiceField } from "./application-form";
 
 export type SectionPrompt = {
   question: string;
@@ -435,6 +436,8 @@ function looksLikePrompt(value: string) {
   // A fragment left by a page break starts mid-sentence, in lowercase.
   if (!/^[A-Z0-9“"'(]/u.test(sentence)) return false;
   if (ADMINISTRATIVE_SIGNAL.test(sentence)) return false;
+  // Profile fields and choice questions are form controls, not essays.
+  if (isProfileOrChoiceField(sentence)) return false;
   if (NOT_A_PROMPT.test(sentence)) return false;
   if (PROGRAM_FAQ.test(sentence)) return false;
   if (PROGRAM_INFO_QUESTION.test(sentence)) return false;
@@ -463,6 +466,7 @@ function looksLikeBlockPrompt(value: string) {
   const sentence = cleanPrompt(value);
   if (sentence.length < 15 || sentence.length > 1900) return false;
   if (!/^[A-Z0-9“"'(]/u.test(sentence)) return false;
+  if (isProfileOrChoiceField(sentence)) return false;
   if (NOT_A_PROMPT.test(sentence) || PROGRAM_INFO_QUESTION.test(sentence)) return false;
   if (QUESTION_START.test(sentence) || IMPERATIVE_START.test(sentence)) return true;
   return (
@@ -619,6 +623,7 @@ export function extractSectionRequirements(
   const perQuestionLimits = findPerQuestionLimits(text);
 
   const pushPrompt = (question: string, quote: string, context: string, section: string) => {
+    if (isProfileOrChoiceField(question)) return;
     if (prompts.length >= maxPrompts) {
       omitted.prompts += 1;
       return;

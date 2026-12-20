@@ -53,6 +53,7 @@ const PORTAL_NAMES: ReadonlyArray<{ pattern: RegExp; name: string }> = [
   { pattern: /(?:^|\.)alchemer\.com$/iu, name: "Alchemer" },
   { pattern: /(?:^|\.)seamlessdocs\.com$/iu, name: "SeamlessDocs" },
   { pattern: /(?:^|\.)civicplus\.com$/iu, name: "CivicPlus" },
+  { pattern: /(?:^|\.)tally\.so$/iu, name: "Tally" },
   { pattern: /(?:^|\.)hub\.nashville\.gov$/iu, name: "hubNashville" },
   { pattern: /(?:^|\.)njeda\.com$/iu, name: "NJEDA" },
   { pattern: /(?:^|\.)business\.ca\.gov$/iu, name: "California STEP portal" },
@@ -139,7 +140,43 @@ function isLoginWall(html: string, url: string, text: string): boolean {
 }
 
 const SKIP_LABEL =
-  /^(?:search|search products|search our site|search the site|subscribe|newsletter|sign ?in|log ?in|password|forgot password|first name|last name|full name|applicant name|contact name|email|email address|applicant email|contact email|phone|phone number|contact phone number|applicant phone|street address|address|property address|city|state|state \/ province|postal \/ zip code|zip code|country|name of business|organization name|business name|card number|expiration date|security code|cvv|captcha|do not fill.*|#+|title|website|instagram handle.*)$/iu;
+  /^(?:search|search products|search our site|search the site|subscribe|newsletter|sign ?in|log ?in|password|forgot password|first name|last name|full name|applicant name|contact name|email|email address|applicant email|contact email|phone|phone number|contact phone number|applicant phone|street address|address|property address|city|state|state \/ province|postal \/ zip code|zip code|country|name of business|organization name|business name|card number|expiration date|security code|cvv|captcha|do not fill.*|#+|title|website|instagram handle.*|ig handle.*|select your business industry.*|primary client contact.*)$/iu;
+
+/**
+ * Profile, contact and choice fields are stored facts or form options, not
+ * essay questions. Tally, Google Forms and HTML forms all use this same list,
+ * and the notice merger uses it too, so a question picked up from page text is
+ * never turned into a drafting section.
+ */
+const PROFILE_OR_CHOICE_FIELD: readonly RegExp[] = [
+  /^(?:what(?:'s| is) your (?:full |first |last )?name|your (?:full |first |last )?name|full name|first name|last name|applicant name|contact name)\b/iu,
+  /^(?:email|e-mail)(?: address)?\b/iu,
+  /^(?:phone|mobile|telephone)(?: number)?\b/iu,
+  /^(?:ig|instagram)\s*(?:handle|username)\b/iu,
+  /^(?:select|choose)\s+(?:your|the)\s+(?:business\s+)?(?:industry|sector|state|country|category|role)\b/iu,
+  /^(?:what\s+(?:year|month|date)|when)\b.*\b(?:establish(?:ed)?|founded|started|began|begun|begin|beginning|open(?:ed)?|launched|incorporated)\b/iu,
+  /^what\s+(?:city|town|state|county|zip(?:\s*code)?|postal\s*code)\b/iu,
+  /^what\s+(?:is|was|are)\s+your\s+(?:current\s+)?(?:monthly|annual|yearly|average)?\s*(?:revenue|income|sales|profit|employees|number of employees)\b/iu,
+  /^what\s+(?:is|was)\s+your\s+(?:age(?:\s+range)?|gender(?:\s+identification)?|race|ethnicity)\b/iu,
+  /^what\s+(?:race|gender|ethnicity)\b/iu,
+  /^where\s+(?:do|are)\s+you\s+(?:currently\s+)?(?:live|reside|located|based)\b/iu,
+  /^which\s+of\s+the\s+(?:below|following)\s+(?:best\s+)?describes\s+you\b/iu,
+  /^how\s+did\s+you\s+hear\s+(?:about|of)\b/iu,
+  /^what\s+is\s+your\s+preferred\s+(?:language|pronouns|name|contact)\b/iu,
+  /^which\s+(?:digital\s+|accounting\s+|bookkeeping\s+)?(?:accounting\s+|bookkeeping\s+)?system\b/iu,
+  /^(?:do|does)\s+you\s+(?:currently\s+)?(?:have|own|operate)\b/iu,
+  /^(?:is|are)\s+your\s+(?:business|company|organization)\b/iu,
+];
+
+export function isProfileOrChoiceField(value: string): boolean {
+  const label = cleanText(value)
+    .replace(/^(?:\*|required)\s*/iu, "")
+    .replace(/\s*(?:\*|required)$/iu, "")
+    .trim();
+  if (!label) return false;
+  if (SKIP_LABEL.test(label)) return true;
+  return PROFILE_OR_CHOICE_FIELD.some((pattern) => pattern.test(label));
+}
 
 const NARRATIVE_START =
   /^(?:please\s+)?(?:describe|explain|tell|provide|list|outline|discuss|detail|share|summari[sz]e|identify|how|what|why|who|when|where|which|in what way)\b/iu;
@@ -147,6 +184,7 @@ const NARRATIVE_START =
 const NARRATIVE_SIGNAL = /\b(?:describe|explain|tell us|share|outline|summari[sz]e|estimate)\b/iu;
 
 function isNarrativeLabel(text: string): boolean {
+  if (isProfileOrChoiceField(text)) return false;
   if (NARRATIVE_START.test(text)) return true;
   if (/\?$/u.test(text)) return true;
   return text.length >= 40 && NARRATIVE_SIGNAL.test(text);
@@ -203,9 +241,12 @@ function extractHtmlQuestions(html: string): ApplicationFormQuestion[] {
     }
     // A label with no control is often a heading, not a field.
     if (!control) continue;
-    const isChoice = ["radio", "checkbox", "select"].includes(control.type);
-    const narrative = control.tag === "textarea" || (!isChoice && isNarrativeLabel(text));
-    if (isChoice && !isNarrativeLabel(text)) continue;
+    // A choice field is never an essay question, even when its label starts
+    // with "What" or "Which". Profile fields are stored facts, not prompts.
+    if (["radio", "checkbox", "select"].includes(control.type)) continue;
+    if (isProfileOrChoiceField(text)) continue;
+    const narrative = control.tag === "textarea" || isNarrativeLabel(text);
+    if (!narrative) continue;
     const key = text.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -275,10 +316,122 @@ function extractGoogleFormQuestions(html: string): ApplicationFormQuestion[] | n
     seen.add(key);
     // Type 1 is a paragraph answer. A short text (0) can also ask for a
     // sentence; multiple choice, checkbox, dropdown and scale answers cannot.
-    const narrative = type === 1 || (type === 0 && isNarrativeLabel(title));
+    const narrative =
+      !isProfileOrChoiceField(title) &&
+      (type === 1 || (type === 0 && isNarrativeLabel(title)));
     questions.push({ question: title, narrative, required: false });
   }
   return questions.length ? questions : null;
+}
+
+function recordOf(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+const TALLY_STYLE_KEYS = new Set([
+  "tag",
+  "color",
+  "font-weight",
+  "font-style",
+  "font-family",
+  "text-decoration",
+  "class",
+  "href",
+  "target",
+  "rel",
+]);
+
+/** Tally stores question text in nested style runs; keep only the text. */
+function tallySchemaText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (!Array.isArray(value)) return "";
+  if (
+    value.length >= 1 &&
+    typeof value[0] === "string" &&
+    TALLY_STYLE_KEYS.has(value[0])
+  )
+    return "";
+  return value
+    .map(tallySchemaText)
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** Find the form's blocks array inside Tally's Next.js load data. */
+function findTallyBlocks(value: unknown, depth = 0): unknown[] | null {
+  if (!value || typeof value !== "object" || depth > 6) return null;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findTallyBlocks(item, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  const blocks = record["blocks"];
+  if (
+    Array.isArray(blocks) &&
+    blocks.some((item) => recordOf(item)?.["type"] === "TITLE")
+  )
+    return blocks as unknown[];
+  for (const child of Object.values(record)) {
+    const found = findTallyBlocks(child, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * Read written-answer questions from a public Tally form. Only a TEXTAREA
+ * directly after a question title counts as an essay prompt. Short text,
+ * email, phone, choice, checkbox and dropdown blocks stay out.
+ */
+function extractTallyFormQuestions(
+  html: string,
+  url: string,
+): ApplicationFormQuestion[] | null {
+  let host = "";
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (!/(?:^|\.)tally\.so$/iu.test(host)) return null;
+  const script = /<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/iu.exec(html);
+  if (!script) return null;
+  let data: unknown;
+  try {
+    data = JSON.parse(script[1] ?? "");
+  } catch {
+    return null;
+  }
+  const blocks = findTallyBlocks(data);
+  if (!blocks) return null;
+  const questions: ApplicationFormQuestion[] = [];
+  const seen = new Set<string>();
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = recordOf(blocks[index]);
+    const next = recordOf(blocks[index + 1]);
+    if (!block || !next) continue;
+    if (block["type"] !== "TITLE" || block["groupType"] !== "QUESTION") continue;
+    if (next["type"] !== "TEXTAREA") continue;
+    const payload = recordOf(block["payload"]);
+    if (!payload) continue;
+    const schema = payload["safeHTMLSchema"];
+    let title = cleanText(tallySchemaText(schema));
+    if (!title && typeof payload["title"] === "string") title = cleanText(payload["title"]);
+    title = trimLabel(title);
+    if (title.length < 3 || title.length > 500) continue;
+    if (SKIP_LABEL.test(title) || isProfileOrChoiceField(title)) continue;
+    const key = title.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const nextPayload = recordOf(next["payload"]);
+    questions.push({ question: title, narrative: true, required: nextPayload?.["isRequired"] === true });
+  }
+  return questions;
 }
 
 function looksLikeJavaScriptOnly(text: string, questions: ApplicationFormQuestion[]): boolean {
@@ -295,6 +448,16 @@ export function extractApplicationForm(html: string, url: string): ApplicationFo
   const text = visibleText(html);
   if (isLoginWall(html, url, text)) {
     return { url, gate: "login_required", portal, questions: [], prompts: [] };
+  }
+  const tally = extractTallyFormQuestions(html, url);
+  if (tally) {
+    return {
+      url,
+      gate: "public_form",
+      portal,
+      questions: tally,
+      prompts: tally.filter((item) => item.narrative).map((item) => item.question),
+    };
   }
   const google = extractGoogleFormQuestions(html);
   if (google) {
@@ -335,6 +498,51 @@ export function applicationFormText(reading: ApplicationFormReading): string {
 }
 
 /** One plain sentence for a form AutoGrant could not open. */
+/**
+ * Find public Tally forms embedded in a funder page. Tally embeds arrive as an
+ * iframe with data-tally-src, sometimes behind a query string; the form id is
+ * enough to fetch the public form directly.
+ */
+export function discoverEmbeddedFormLinks(
+  html: string,
+  baseUrl: string,
+  limit = 8,
+): Array<{ url: string; label: string }> {
+  const links: Array<{ url: string; label: string }> = [];
+  const seen = new Set<string>();
+  let baseKey = "";
+  try {
+    const base = new URL(baseUrl);
+    base.hash = "";
+    baseKey = base.toString();
+  } catch {
+    return links;
+  }
+  const add = (raw: string) => {
+    if (links.length >= limit) return;
+    try {
+      const resolved = new URL(decodeEntities(raw.trim()), baseUrl);
+      if (!/(?:^|\.)tally\.so$/iu.test(resolved.hostname)) return;
+      if (!/^\/(?:embed|r)\/[A-Za-z0-9]+/u.test(resolved.pathname)) return;
+      resolved.search = "";
+      resolved.hash = "";
+      const url = resolved.toString();
+      if (seen.has(url) || url === baseKey) return;
+      seen.add(url);
+      links.push({ url, label: "Application form (Tally)" });
+    } catch {
+      // Ignore malformed embed addresses.
+    }
+  };
+  for (const match of html.matchAll(/(?:data-tally-src|src)=["']([^"']+)["']/giu)) {
+    add(match[1] ?? "");
+  }
+  for (const match of html.matchAll(/https?:\/\/tally\.so\/(?:embed|r)\/[A-Za-z0-9]+/giu)) {
+    add(match[0]);
+  }
+  return links;
+}
+
 export function applicationFormNote(reading: ApplicationFormReading): string | null {
   if (reading.gate === "login_required") {
     const portal = reading.portal ? ` on ${reading.portal}` : "";

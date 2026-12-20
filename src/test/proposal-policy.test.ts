@@ -60,6 +60,38 @@ describe("Narrative funder prompts", () => {
     expect(prompts.map((prompt) => prompt.maxWords)).toEqual([400, 400, undefined]);
     expect(prompts.at(-1)?.maxPages).toBe(2);
   });
+
+  it("drops profile, contact and choice questions from form and Tally pages", () => {
+    const prompts = narrativeFunderPrompts([
+      { question: "Full Name" },
+      { question: "Email" },
+      { question: "IG Handle" },
+      { question: "What Year Was Your Business Established? (If Applicable)" },
+      { question: "What City Do You Currently Reside In?" },
+      { question: "What Is Your Current Monthly Revenue?" },
+      { question: "Which Of The Below Describes You Best?" },
+      { question: "How Did You Hear About The Legacy Grant?" },
+      { question: "What is your age range?" },
+      { question: "What is your gender identification?" },
+      { question: "Select Your Business Industry:" },
+      { question: "What Will You Use This Grant For?" },
+      {
+        question:
+          "Briefly describe your business idea or the business you are building. (What problem does it solve? What will you offer?) 250 words max",
+        maxWords: 250,
+      },
+      {
+        question:
+          "If selected, how would you use the $1,000 grant to move your business forward in the next 90 days? 250 words max",
+        maxWords: 250,
+      },
+    ]);
+    expect(prompts.map((prompt) => prompt.question)).toEqual([
+      "What Will You Use This Grant For?",
+      "Briefly describe your business idea or the business you are building. (What problem does it solve? What will you offer?) 250 words max",
+      "If selected, how would you use the $1,000 grant to move your business forward in the next 90 days? 250 words max",
+    ]);
+  });
 });
 
 describe("Institutional synthesis rules", () => {

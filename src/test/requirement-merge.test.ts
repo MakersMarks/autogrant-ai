@@ -104,6 +104,44 @@ describe("mergeRequirementBOMs", () => {
     ]);
   });
 
+  it("drops profile and choice fields from form text and AI output", () => {
+    const formFields = [
+      "First Name",
+      "IG Handle",
+      "What Year Was Your Business Established? (If Applicable)",
+      "What City Do You Currently Reside In?",
+      "What Is Your Current Monthly Revenue?",
+      "Which Of The Below Describes You Best?",
+      "How Did You Hear About The Legacy Grant?",
+      "Select Your Business Industry:",
+    ];
+    const merged = mergeRequirementBOMs({
+      grantId: "grant-1",
+      grantTitle: "Community Business Grant",
+      parts: [
+        {
+          ...base,
+          formatting: { submissionMedium: "portal_text_fields" },
+          extractedPrompts: [
+            ...formFields.map((question) => ({ question, evidenceQuote: question })),
+            {
+              question: "What Will You Use This Grant For?",
+              evidenceQuote: "What Will You Use This Grant For?",
+            },
+            {
+              question: "Describe the customers you serve and where they live.",
+              evidenceQuote: "Describe the customers you serve and where they live.",
+            },
+          ],
+        },
+      ],
+    });
+    expect(merged.extractedPrompts?.map((item) => item.question)).toEqual([
+      "What Will You Use This Grant For?",
+      "Describe the customers you serve and where they live.",
+    ]);
+  });
+
   it("merges the same question from two sources and keeps its stated limit", () => {
     const mergedPrompt = mergeRequirementBOMs({
       grantId: "grant-1",

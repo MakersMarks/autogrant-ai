@@ -3,6 +3,7 @@ import { htmlToText, normalizeDocumentText } from "@/lib/grants/document-text";
 import {
   applicationFormNote,
   applicationFormText,
+  discoverEmbeddedFormLinks,
   extractApplicationForm,
   type ApplicationFormReading,
 } from "@/lib/grants/application-form";
@@ -106,7 +107,14 @@ export function discoverGrantDocumentLinks(
   limit = MAX_DISCOVERED_DOCUMENT_LINKS,
 ): Array<{ url: string; label: string }> {
   const discovered: Array<{ url: string; label: string }> = [];
-  const seen = new Set<string>([baseUrl]);
+  const seen = new Set<string>();
+  try {
+    const base = new URL(baseUrl);
+    base.hash = "";
+    seen.add(base.toString());
+  } catch {
+    seen.add(baseUrl);
+  }
   for (const match of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/giu)) {
     const href = match[1];
     if (!href) continue;
@@ -120,7 +128,10 @@ export function discoverGrantDocumentLinks(
       continue;
     }
     try {
-      const resolved = assertPublicHttpsUrl(new URL(href, baseUrl).toString()).toString();
+      const target = new URL(href, baseUrl);
+      // #form and # are links on the same page, not more documents to fetch.
+      target.hash = "";
+      const resolved = assertPublicHttpsUrl(target.toString()).toString();
       if (seen.has(resolved)) continue;
       seen.add(resolved);
       discovered.push({ url: resolved, label: label || resolved.split("/").pop() || resolved });
@@ -361,7 +372,14 @@ export async function readGrantDocumentFromUrl(value: string): Promise<GrantSour
 
   if (!html) return assemble(documents, notes);
 
-  const links = discoverGrantDocumentLinks(html, primary.url ?? value);
+  const mergedLinks = new Map<string, { url: string; label: string }>();
+  for (const link of [
+    ...discoverGrantDocumentLinks(html, primary.url ?? value),
+    ...discoverEmbeddedFormLinks(html, primary.url ?? value),
+  ]) {
+    if (!mergedLinks.has(link.url)) mergedLinks.set(link.url, link);
+  }
+  const links = [...mergedLinks.values()];
   const attempted = links.slice(0, MAX_LINKED_DOCUMENTS);
   const { documents: linkedDocuments, read } = await readLinkedDocuments(
     attempted,

@@ -11,6 +11,8 @@
  * same result, and the check costs no model call.
  */
 
+import { findBracketPlaceholders } from "./draft-placeholders";
+
 export type UngroundedFigure = {
   /** The figure as it appears in the draft. */
   figure: string;
@@ -121,4 +123,62 @@ export function replaceUngroundedFigures(
     text = text.replace(pattern, placeholderFor(item.raw));
   }
   return { text, replaced: found.map(({ figure, context }) => ({ figure, context })) };
+}
+
+function normalizeKnownText(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/\s+/gu, " ")
+    .replace(/(\d),(\d)/gu, "$1$2")
+    .replace(/\$\s+/gu, "$")
+    .trim();
+}
+
+function knownValueFor(
+  inner: string,
+  sourceText: string,
+  sourceNumbers: ReadonlySet<number>,
+): string | null {
+  if (!/\d/u.test(inner)) return null;
+  const clean = inner.replace(/^\$\s+/u, "$").trim();
+  const normalized = normalizeKnownText(clean);
+  const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  if (new RegExp(`(^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, "u").test(sourceText)) return clean;
+  // A profile can store 30000 without a dollar sign while the writer formats
+  // it as [$30,000]. Match the numeric value for a pure amount placeholder.
+  if (/^\$?\d[\d,]*(?:\.\d+)?$/u.test(clean)) {
+    const value = Number(clean.replace(/[$,]/gu, ""));
+    if (Number.isFinite(value) && sourceNumbers.has(value)) return clean;
+  }
+  return null;
+}
+
+/**
+ * Fill a bracketed placeholder when the fact is already in the supplied
+ * sources. The writer sometimes brackets a known amount or tenure (for example
+ * [$30,000] or [7 years]); those are not missing facts. Unknown shapes such as
+ * [$X,XXX], [N clients], [X months] and [Month Year] stay bracketed so the
+ * founder still sees what is missing.
+ */
+export function fillKnownPlaceholders(
+  draft: string,
+  sources: readonly string[],
+): { text: string; filled: string[] } {
+  const sourceText = normalizeKnownText(sources.filter(Boolean).join("\n"));
+  const sourceNumbers = new Set<number>();
+  for (const match of sourceText.matchAll(/\$?\s?\d[\d,]*(?:\.\d+)?/gu)) {
+    const value = Number((match[0] ?? "").replace(/[$\s,]/gu, ""));
+    if (Number.isFinite(value)) sourceNumbers.add(value);
+  }
+  const filled: string[] = [];
+  let text = draft;
+  for (const placeholder of findBracketPlaceholders(draft)) {
+    const inner = placeholder.slice(1, -1).trim();
+    const value = knownValueFor(inner, sourceText, sourceNumbers);
+    if (!value || !text.includes(placeholder)) continue;
+    const pattern = new RegExp(placeholder.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), "gu");
+    text = text.replace(pattern, value);
+    filled.push(placeholder);
+  }
+  return { text, filled };
 }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { readApplicationPlan, seedApplicationDeadline } from "@/lib/application-plan";
-import { grantFromPool } from "@/lib/grants/draft-grant";
+import { grantFromPool, grantFromSavedProposal } from "@/lib/grants/draft-grant";
 import type { UnifiedGrant } from "@/lib/grants";
 
 const pooledGrant: UnifiedGrant = {
@@ -96,5 +96,44 @@ describe("grantFromPool", () => {
 
     expect(grant.guidelinesUrl).toBe("https://example.org/program-guidelines");
     expect(grant.officialUrl).toBe("https://example.org/apply");
+  });
+});
+
+describe("grantFromSavedProposal", () => {
+  it("uses the checked directory row when the saved grant is in the directory", () => {
+    const grant = grantFromSavedProposal(
+      {
+        grantId: pooledGrant.id,
+        grantTitle: "Old saved title",
+        funder: "Old funder",
+        amount: "$1",
+      },
+      [pooledGrant],
+      "BC",
+    );
+    expect(grant.title).toBe(pooledGrant.title);
+    expect(grant.funder).toBe("Verizon");
+    expect(grant.officialUrl).toBe("https://example.org/apply");
+    expect(grant.deadline).toBe("2026-12-31");
+  });
+
+  it("falls back to the saved title, funder and amount for a grant outside the directory", () => {
+    const grant = grantFromSavedProposal(
+      {
+        grantId: "federal-123",
+        grantTitle: "Saved Federal Grant",
+        funder: "Example Agency",
+        amount: "$50,000",
+      },
+      [],
+      "BC",
+    );
+    expect(grant).toMatchObject({
+      id: "federal-123",
+      title: "Saved Federal Grant",
+      funder: "Example Agency",
+      amount: "$50,000",
+      tier: "[Saved]",
+    });
   });
 });

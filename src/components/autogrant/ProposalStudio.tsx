@@ -36,6 +36,8 @@ import { evaluateProposalRedTeam, redTeamFindingIsProblem } from "@/lib/ai/red-t
 import { trackEvent } from "@/lib/analytics/tracker";
 import { draftSignal } from "@/lib/analytics/export-signal";
 import { writerDraftText } from "@/lib/drafting/writer-text";
+import { restoreSavedDraftDocuments } from "@/lib/drafting/saved-draft";
+import { auditBudgetFor } from "@/lib/drafting/audit-budget";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
 import { isScaffoldBody, standardTemplate } from "@/lib/ai/standard-template";
 import { useFounderVoice } from "./use-founder-voice";
@@ -194,6 +196,8 @@ type ProposalStudioProps = {
   availableEvidenceIds?: readonly string[];
   vaultAttachments?: readonly { fileName: string; storagePath: string }[];
   applicant?: PackageApplicant;
+  /** A saved tracker draft for this grant, so reopening updates it in place. */
+  savedDraft?: { applicationId: string; narrative: string } | undefined;
   initialView?: ProposalStudioView;
   onAskMissingDetails?: (context?: string, details?: BudgetLineDetails) => void;
   onClose: () => void;
@@ -212,6 +216,7 @@ function ProposalStudioForGrant({
   availableEvidenceIds = [],
   vaultAttachments = [],
   applicant,
+  savedDraft,
   ownerId,
   initialView,
   onAskMissingDetails,
@@ -633,6 +638,35 @@ function ProposalStudioForGrant({
       setParseBusy(false);
     }
   };
+
+  const restoredApplication = useRef(false);
+  // A saved application opened again keeps its tracker row and its text. Wait
+  // for the notice read so the saved text lands under the document the notice
+  // asks for, then never overwrite the founder's current edits.
+  useEffect(() => {
+    if (restoredApplication.current || !savedDraft) return;
+    if (!readChecked) return;
+    if (appId || Object.keys(docs).length > 0) {
+      restoredApplication.current = true;
+      return;
+    }
+    if (!parsedBOM && canReadNotice && !parseError) return;
+    const restored = restoreSavedDraftDocuments(
+      savedDraft.narrative,
+      requiredDocuments,
+      defaultDocumentType(grant),
+    );
+    const restoredTypes = Object.keys(restored) as DocumentType[];
+    if (!restoredTypes.length) {
+      restoredApplication.current = true;
+      return;
+    }
+    setDocs(restored);
+    setAppId(savedDraft.applicationId);
+    setType(restoredTypes[0]!);
+    restoredApplication.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- restore once per saved application
+  }, [savedDraft, readChecked, parsedBOM, parseError, canReadNotice, requiredDocuments]);
 
   const autoReadAttempted = useRef(false);
   // A new grant with a public link is read as soon as the studio opens. The
@@ -1355,41 +1389,32 @@ function ProposalStudioForGrant({
             })),
         ]
     : [];
-  const auditFor = (proposalText: string) =>
-    proposalText
-      ? evaluateProposalRedTeam({
-          proposalText,
-          bom,
-          availableEvidenceIds,
-          // The facts this screen can see. The copilot audit adds the full Vault
-          // text; here the notice quotes and the budget give the same check.
-          sourceFacts: [
-            ...(applicant ? [JSON.stringify(applicant)] : []),
-            ...(bom.extractedPrompts ?? []).map((item) => item.evidenceQuote),
-            ...(bom.rubricCriteria ?? []).map((item) => item.evidenceQuote),
-            ...(bom.formatting.evidenceQuote ? [bom.formatting.evidenceQuote] : []),
-            ...budgetLineItems.map((item) => `${item.label}: ${item.amount}`),
-            ...(budgetCalculation?.valid
-              ? [String(budgetCalculation.grantRequest), String(budgetCalculation.requiredMatch)]
-              : []),
-            ...(budgetInput?.awardCeiling != null ? [String(budgetInput.awardCeiling)] : []),
-          ],
-          budget: {
-            matchRequired: budgetInput?.costSharingPercentage != null,
-            ...(budgetCalculation?.valid
-              ? {
-                  requestedAmount: budgetCalculation.grantRequest,
-                  requiredMatchAmount: budgetCalculation.requiredMatch,
-                }
-              : {}),
-            ...(budgetInput?.awardCeiling != null ? { ceiling: budgetInput.awardCeiling } : {}),
-            ...(budgetInput?.costSharingPercentage != null
-              ? { matchRate: budgetInput.costSharingPercentage / 100 }
-              : {}),
-            ...(budgetLineItems.length ? { lineItems: budgetLineItems } : {}),
-          },
-        })
-      : null;
+  const auditFor = (proposalText: string) => {
+    if (!proposalText) return null;
+    return evaluateProposalRedTeam({
+      proposalText,
+      bom,
+      availableEvidenceIds,
+      // The facts this screen can see. The copilot audit adds the full Vault
+      // text; here the notice quotes and the budget give the same check.
+      sourceFacts: [
+        ...(applicant ? [JSON.stringify(applicant)] : []),
+        ...(bom.extractedPrompts ?? []).map((item) => item.evidenceQuote),
+        ...(bom.rubricCriteria ?? []).map((item) => item.evidenceQuote),
+        ...(bom.formatting.evidenceQuote ? [bom.formatting.evidenceQuote] : []),
+        ...budgetLineItems.map((item) => `${item.label}: ${item.amount}`),
+        ...(budgetCalculation?.valid
+          ? [String(budgetCalculation.grantRequest), String(budgetCalculation.requiredMatch)]
+          : []),
+        ...(budgetInput?.awardCeiling != null ? [String(budgetInput.awardCeiling)] : []),
+      ],
+      budget: auditBudgetFor({
+        budgetInput,
+        budgetCalculation,
+        lineItems: budgetLineItems,
+      }),
+    });
+  };
   const audit = auditFor(auditProposalText);
   // Findings sent to the learning loop come from the writer's unedited draft.
   const writerAudit = auditFor(writerAuditText);

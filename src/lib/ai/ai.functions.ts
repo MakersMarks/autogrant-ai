@@ -9,7 +9,12 @@ import { assembleNarrative, draftJobKey, planSections } from "@/lib/drafting/sec
 import { assessDraftReadiness } from "@/lib/drafting/readiness";
 import { extractDocumentFacts } from "@/lib/document-facts";
 import { parseApplicationPlan } from "@/lib/application-plan";
-import { replaceUngroundedFigures, type UngroundedFigure } from "@/lib/drafting/figure-grounding";
+import {
+  fillKnownPlaceholders,
+  replaceUngroundedFigures,
+  type UngroundedFigure,
+} from "@/lib/drafting/figure-grounding";
+import { isProfileOrChoiceField } from "@/lib/grants/application-form";
 import { unsupportedClaims, type ClaimFinding } from "@/lib/drafting/claim-check";
 import { toneSampleFromFounder } from "@/lib/drafting/tone-sample";
 import { saveIntakeProfile, stripUnsavedProfileDefaults } from "@/lib/onboarding-save";
@@ -2885,7 +2890,18 @@ export const loadGrantRequirements = createServerFn({ method: "POST" })
       return null;
     }
     assertRequirementsForGrant(parsedBom, data.grantId);
-    return parsedBom;
+    // Older saved reads may still carry profile or choice labels from a form.
+    // Hide them at load time as well as during a fresh read.
+    return {
+      ...parsedBom,
+      ...(parsedBom.extractedPrompts
+        ? {
+            extractedPrompts: parsedBom.extractedPrompts.filter(
+              (prompt) => !isProfileOrChoiceField(prompt.question),
+            ),
+          }
+        : {}),
+    };
   });
 
 /**
@@ -3053,6 +3069,24 @@ const documentRequestSchema = grantSchema.extend({
 
 type DraftContext = { supabase: SupabaseClient; userId: string };
 
+/** One tracker row per applicant and program, even when the client forgets its id. */
+async function findExistingApplicationForGrant(
+  context: DraftContext,
+  grantKey: string,
+): Promise<string | undefined> {
+  if (!grantKey.trim()) return undefined;
+  const { data, error } = await context.supabase
+    .from("applications")
+    .select("id")
+    .eq("user_id", context.userId)
+    .eq("grant_id", grantKey)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`Could not check your saved applications: ${error.message}`);
+  return data?.id ?? undefined;
+}
+
 /**
  * Everything a draft needs before the first word is written: the evidence, the
  * frozen prompt and the job that holds the sections. `ensureDraftJob` is keyed
@@ -3073,6 +3107,13 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     requiredSections: requestedSections,
     ...grant
   } = data;
+  // Reopening a saved grant must update its tracker row instead of adding a
+  // second draft for the same applicant and program.
+  const resolvedGrantKey = grant.grantId || grant.title;
+  let resolvedApplicationId = applicationId;
+  if (!resolvedApplicationId) {
+    resolvedApplicationId = await findExistingApplicationForGrant(context, resolvedGrantKey);
+  }
   // A founder's record, lien or tax balance is not volunteered to a funder.
   // It is released only when the notice itself asks about that topic, which is
   // the one case where omitting it would be the bigger risk.
@@ -3174,7 +3215,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
           grantId: grant.grantId,
           title: grant.title,
         }),
-        applicationId,
+        resolvedApplicationId,
         plan,
         request,
       ),
@@ -3193,13 +3234,17 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     plan,
     type,
     grant,
-    applicationId,
+    applicationId: resolvedApplicationId,
     requirementDocument,
     projectName: profile.project_name,
     voiceProfile: profile.voice_profile,
     // Exactly what the writer was allowed to know. Used to keep an invented
-    // number out of the saved file.
-    groundingFacts: [request.prompt],
+    // number out of the saved file and to fill a bracket for a known fact.
+    groundingFacts: [
+      request.prompt,
+      ...factsForDraft,
+      ...(budgetJustificationText ? [budgetJustificationText] : []),
+    ],
   };
 }
 
@@ -3271,10 +3316,11 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
     .filter((section) => section.status === "complete" && (section.content ?? "").trim())
     .sort((left, right) => left.idx - right.idx)
     .map((section) => {
-      const checked = replaceUngroundedFigures(
+      const known = fillKnownPlaceholders(
         (section.content ?? "").trim(),
         setup.groundingFacts,
       );
+      const checked = replaceUngroundedFigures(known.text, setup.groundingFacts);
       figureReplacements.push(...checked.replaced);
       const wording = stripInflatedWording(checked.text);
       inflatedRemovals.push(...wording.removed);
@@ -3291,6 +3337,12 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
       "A section was empty after the evidence check. Review the source facts before continuing.",
     );
   const narrative = assembleNarrative(sections);
+  const fileName = documentFileName(
+    type,
+    projectName,
+    grant.title,
+    requirementDocument?.documentTitle,
+  );
   const path = `${context.userId}/${type}-${crypto.randomUUID()}.txt`;
   const bytes = new TextEncoder().encode(narrative);
   const { error: uploadError } = await context.supabase.storage
@@ -3298,29 +3350,57 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
     .upload(path, bytes, { contentType: "text/plain" });
   if (uploadError)
     throw new Error("Document generated but could not be saved in your private Vault.");
-  const fileName = documentFileName(
-    type,
-    projectName,
-    grant.title,
-    requirementDocument?.documentTitle,
-  );
-  const { data: document, error } = await context.supabase
-    .from("vault_documents")
-    .insert({
-      user_id: context.userId,
-      file_name: fileName,
-      storage_path: path,
-      slot_key: `${type}-${crypto.randomUUID()}`,
-      mime_type: "text/plain",
-      size_bytes: bytes.length,
-      category_tag: "generated",
-      ...(grant.grantId ? { grant_id: grant.grantId } : {}),
-    })
-    .select("id, file_name")
-    .single();
-  if (error) {
-    await context.supabase.storage.from("vault").remove([path]);
-    throw new Error("Document could not be indexed in your Vault.");
+  // A regenerated draft updates the current generated file for this grant, so
+  // reopening an application does not leave duplicate Vault copies behind.
+  const { data: existingDocuments } = grant.grantId
+    ? await context.supabase
+        .from("vault_documents")
+        .select("id, storage_path")
+        .eq("user_id", context.userId)
+        .eq("grant_id", grant.grantId)
+        .eq("category_tag", "generated")
+        .eq("file_name", fileName)
+        .order("created_at", { ascending: false })
+        .limit(1)
+    : { data: null };
+  const previousDocument = existingDocuments?.[0];
+  let document: { id: string; file_name: string } | null = null;
+  if (previousDocument) {
+    const { data: updatedDocument, error: updateError } = await context.supabase
+      .from("vault_documents")
+      .update({ storage_path: path, mime_type: "text/plain", size_bytes: bytes.length })
+      .eq("id", previousDocument.id)
+      .eq("user_id", context.userId)
+      .select("id, file_name")
+      .maybeSingle();
+    if (updateError || !updatedDocument) {
+      await context.supabase.storage.from("vault").remove([path]);
+      throw new Error("Document could not be indexed in your Vault.");
+    }
+    document = updatedDocument;
+    if (previousDocument.storage_path && previousDocument.storage_path !== path) {
+      await context.supabase.storage.from("vault").remove([previousDocument.storage_path]);
+    }
+  } else {
+    const { data: insertedDocument, error: insertError } = await context.supabase
+      .from("vault_documents")
+      .insert({
+        user_id: context.userId,
+        file_name: fileName,
+        storage_path: path,
+        slot_key: `${type}-${crypto.randomUUID()}`,
+        mime_type: "text/plain",
+        size_bytes: bytes.length,
+        category_tag: "generated",
+        ...(grant.grantId ? { grant_id: grant.grantId } : {}),
+      })
+      .select("id, file_name")
+      .single();
+    if (insertError || !insertedDocument) {
+      await context.supabase.storage.from("vault").remove([path]);
+      throw new Error("Document could not be indexed in your Vault.");
+    }
+    document = insertedDocument;
   }
   let appId = applicationId;
   if (appId) {
@@ -3347,22 +3427,39 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
     if (upErr || !updatedApplication)
       throw new Error("Saved to Vault, but the tracker could not be updated.");
   } else {
-    const { data: app, error: insErr } = await context.supabase
-      .from("applications")
-      .insert({
-        user_id: context.userId,
-        grant_id: grant.grantId || grant.title,
-        name: grant.title,
-        funder: grant.funder,
-        amount: grant.amount,
-        narrative,
-        status: "draft",
-      })
-      .select("id")
-      .single();
-    if (insErr || !app) throw new Error("Saved to Vault, but the tracker could not be updated.");
-    appId = app.id;
+    const expectedGrantId = grant.grantId || grant.title;
+    const existingAppId = await findExistingApplicationForGrant(context, expectedGrantId);
+    if (existingAppId) {
+      const { data: updatedApplication, error: upErr } = await context.supabase
+        .from("applications")
+        .update({ narrative, status: "draft" })
+        .eq("id", existingAppId)
+        .eq("user_id", context.userId)
+        .select("id")
+        .maybeSingle();
+      if (upErr || !updatedApplication)
+        throw new Error("Saved to Vault, but the tracker could not be updated.");
+      appId = existingAppId;
+    } else {
+      const { data: app, error: insErr } = await context.supabase
+        .from("applications")
+        .insert({
+          user_id: context.userId,
+          grant_id: expectedGrantId,
+          name: grant.title,
+          funder: grant.funder,
+          amount: grant.amount,
+          narrative,
+          status: "draft",
+        })
+        .select("id")
+        .single();
+      if (insErr || !app)
+        throw new Error("Saved to Vault, but the tracker could not be updated.");
+      appId = app.id;
+    }
   }
+  if (!document) throw new Error("Document could not be indexed in your Vault.");
   return {
     sections,
     fileName: document.file_name,
@@ -3522,21 +3619,42 @@ export const saveProposalDraft = createServerFn({ method: "POST" })
         .maybeSingle();
       if (error || !application) throw new Error("The edited proposal could not be saved.");
     } else {
-      const { data: application, error } = await context.supabase
-        .from("applications")
-        .insert({
-          user_id: context.userId,
-          grant_id: data.grantId,
-          name: data.title,
-          funder: data.funder,
-          amount: data.amount,
-          narrative: data.narrative,
-          status: "draft",
-        })
-        .select("id")
-        .single();
-      if (error || !application) throw new Error("The edited proposal could not be saved.");
-      applicationId = application.id;
+      // Saving without an id must still reuse the saved row for this grant.
+      const existingId = await findExistingApplicationForGrant(context, data.grantId);
+      if (existingId) {
+        const { data: application, error } = await context.supabase
+          .from("applications")
+          .update({
+            narrative: data.narrative,
+            grant_id: data.grantId,
+            name: data.title,
+            funder: data.funder,
+            amount: data.amount,
+            status: "draft",
+          })
+          .eq("id", existingId)
+          .eq("user_id", context.userId)
+          .select("id")
+          .maybeSingle();
+        if (error || !application) throw new Error("The edited proposal could not be saved.");
+        applicationId = existingId;
+      } else {
+        const { data: application, error } = await context.supabase
+          .from("applications")
+          .insert({
+            user_id: context.userId,
+            grant_id: data.grantId,
+            name: data.title,
+            funder: data.funder,
+            amount: data.amount,
+            narrative: data.narrative,
+            status: "draft",
+          })
+          .select("id")
+          .single();
+        if (error || !application) throw new Error("The edited proposal could not be saved.");
+        applicationId = application.id;
+      }
     }
     if (data.budgetJustification?.trim()) {
       const path = `${context.userId}/budget-${crypto.randomUUID()}.txt`;

@@ -106,6 +106,8 @@ interface ApplicationTrackerProps {
   onDeleteProposal?: (id: string) => Promise<void>;
   /** Saves an edited draft text to the application record. */
   onEditProposal?: ((id: string, narrative: string) => Promise<void>) | undefined;
+  /** Reopens this saved application in the proposal studio. */
+  onOpenStudio?: ((proposal: ProposalDraft) => void) | undefined;
   /** Signed-in user id so the saved-opportunity list matches the grants feed. */
   savedScope?: string | undefined;
   /** The founder's two-letter state, so the calendar shows only their openings. */
@@ -120,6 +122,7 @@ export const ApplicationTracker = ({
   onStatusChange,
   onDeleteProposal,
   onEditProposal,
+  onOpenStudio,
   savedScope,
   state,
   readGrantDetails,
@@ -822,20 +825,31 @@ export const ApplicationTracker = ({
               <pre className="text-sm whitespace-pre-wrap text-teal-100/80 font-sans max-h-60 overflow-y-auto p-2 bg-[#0b3d3a] rounded border border-teal-800">
                 {selectedProposal.generatedContent}
               </pre>
-              {onEditProposal && (
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const sections = splitDraftSections(selectedProposal.generatedContent);
-                      setDraftSections(sections.length > 1 ? sections : null);
-                      setDraftEdit(selectedProposal.generatedContent);
-                      setStatusError("");
-                    }}
-                    className="rounded border border-teal-700 px-3 py-1.5 text-xs text-teal-100 hover:border-slate-400"
-                  >
-                    Edit draft text
-                  </button>
+              {(onEditProposal || onOpenStudio) && (
+                <div className="flex flex-wrap justify-end gap-2">
+                  {onOpenStudio && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenStudio(selectedProposal)}
+                      className="rounded border border-teal-500 bg-teal-800/60 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                    >
+                      Open in Proposal Studio
+                    </button>
+                  )}
+                  {onEditProposal && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const sections = splitDraftSections(selectedProposal.generatedContent);
+                        setDraftSections(sections.length > 1 ? sections : null);
+                        setDraftEdit(selectedProposal.generatedContent);
+                        setStatusError("");
+                      }}
+                      className="rounded border border-teal-700 px-3 py-1.5 text-xs text-teal-100 hover:border-slate-400"
+                    >
+                      Edit draft text
+                    </button>
+                  )}
                 </div>
               )}
             </div>

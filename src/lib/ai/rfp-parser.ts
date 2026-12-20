@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { documentTypes, isRestrictedDocumentRequest } from "./proposal-policy";
+import { isProfileOrChoiceField } from "@/lib/grants/application-form";
 
 export const administrativeRequirementSchema = z.object({
   id: z.string().min(1).max(200),
@@ -846,7 +847,11 @@ export function mergeRequirementBOMs(input: {
   const parts = input.parts.filter((part) => part.grantId === input.grantId);
   const extractedPrompts = mergePromptDuplicates(
     uniqueBy(
-      parts.flatMap((part) => part.extractedPrompts ?? []),
+      parts
+        .flatMap((part) => part.extractedPrompts ?? [])
+        // The AI pass can repeat profile and choice labels it sees on a form.
+        // They are stored facts or options, never narrative sections.
+        .filter((item) => !isProfileOrChoiceField(item.question)),
       (item) => normalizeMergeKey(item.question),
     ),
   );

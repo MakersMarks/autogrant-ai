@@ -2,6 +2,7 @@ import { z } from "zod";
 import { normalizeLegalEntityType } from "@/lib/legal-entity";
 import { intakeForDraft } from "@/lib/grants-gov/sensitive-questions";
 import { wordCount } from "@/lib/text/word-count";
+import { isProfileOrChoiceField } from "@/lib/grants/application-form";
 
 export type SectionSpec = {
   title: string;
@@ -58,24 +59,36 @@ const YES_NO_ELIGIBILITY_QUESTION =
 export function isNarrativeFunderPrompt(question: string): boolean {
   const text = question.trim();
   if (text.length < 15) return false;
+  if (isProfileOrChoiceField(text)) return false;
   if (FORM_FIELD_LABEL.test(text)) return false;
   if (PROFILE_ONLY_QUESTION.test(text)) return false;
   if (YES_NO_ELIGIBILITY_QUESTION.test(text)) return false;
-  if (/\?$/u.test(text)) return true;
+  // A form reader can append the limit to the question text. Strip that
+  // suffix before checking for a question mark, so "...in the next 90 days?
+  // 250 words max" stays a question.
+  const core =
+    text
+      .replace(
+        /\s*\(?\s*(?:(?:no more than|max(?:imum)?\.?|up to)\s+)?\d[\d,]*\s*(?:words?|characters?|chars?)(?:\s*(?:max(?:imum)?|limit))?\s*\)?\s*$/iu,
+        "",
+      )
+      .trim() || text;
+  if (/\?$/u.test(core)) return true;
+  if (isProfileOrChoiceField(core)) return false;
   if (
-    /^(?:how|what|why|who|when|where|which)\b/iu.test(text) &&
-    /\b(?:you|your|yours)\b/iu.test(text)
+    /^(?:how|what|why|who|when|where|which)\b/iu.test(core) &&
+    /\b(?:you|your|yours)\b/iu.test(core)
   )
     return true;
   if (
     /\b(?:describe|explain|provide|discuss|identify|outline|summari[sz]e|propose|justify|detail|list|include|state|tell us|articulate|demonstrate)\b/iu.test(
-      text,
+      core,
     ) &&
-    /\b(?:you|your|yours)\b/iu.test(text)
+    /\b(?:you|your|yours)\b/iu.test(core)
   )
     return true;
   return /^(?:describe|explain|provide|discuss|identify|outline|summarize|summarise|propose|justify|detail|list|include|state|tell us|articulate|demonstrate)\b/iu.test(
-    text,
+    core,
   );
 }
 

@@ -42,6 +42,14 @@ describe("ApplicationTracker", () => {
     expect(screen.queryByText(/Submission confirmation:/)).toBeNull();
   });
 
+  it("offers a way back into the proposal studio for a saved application", () => {
+    const onOpenStudio = vi.fn();
+    render(<ApplicationTracker proposals={[proposal]} onOpenStudio={onOpenStudio} />);
+    fireEvent.click(screen.getByRole("button", { name: /Community Grant/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Open in Proposal Studio" }));
+    expect(onOpenStudio).toHaveBeenCalledWith(proposal);
+  });
+
   it("saves a deadline and tasks to the application and clears the next task when done", () => {
     render(<ApplicationTracker proposals={[proposal]} />);
     fireEvent.click(screen.getByRole("button", { name: /Community Grant/ }));

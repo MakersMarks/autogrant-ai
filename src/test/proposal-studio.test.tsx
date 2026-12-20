@@ -1628,4 +1628,43 @@ describe("Proposal studio document selection", () => {
     ).toBeInTheDocument();
     expect(within(dialog).getByText(/That is all I need for now/)).toBeInTheDocument();
   });
+
+  it("reopens a saved application with its text and tracker id, then updates it in place", async () => {
+    seedLegalFact();
+    serverFns.loadGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      formatting: { submissionMedium: "pdf_upload" as const },
+      aiDraftableDocuments: [
+        {
+          documentType: "statement_of_need" as const,
+          requiredHeadings: ["Community & Market Need", "Target Population"],
+          evidenceQuote: "Submit a statement of need with these two sections.",
+        },
+      ],
+    });
+    render(
+      <ProposalStudio
+        grant={grant}
+        voiceCalibrated
+        savedDraft={{
+          applicationId: "saved-app-1",
+          narrative:
+            "## 1. Community & Market Need\n\nWe serve 120 families in Cedar Rapids.\n\n## 2. Target Population\n\nLocal families and students.",
+        }}
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+
+    expect(await screen.findByText(/1 of 1 drafted/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open Statement of Need" }));
+    expect((await screen.findAllByDisplayValue(/We serve 120 families/)).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /^Regenerate/ }));
+
+    await waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalled());
+    const input = serverFns.draftDocumentStep.mock.calls.at(-1)?.[0] as {
+      data: { applicationId?: string };
+    };
+    expect(input.data.applicationId).toBe("saved-app-1");
+  });
 });

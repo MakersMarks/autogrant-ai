@@ -110,7 +110,7 @@ import { normalizeLegalEntityType } from "../lib/legal-entity";
 import { ProposalStudio, type ProposalStudioView } from "@/components/autogrant/ProposalStudio";
 import { DeadlineStrip } from "@/components/autogrant/DeadlineStrip";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
-import { grantFromPool, grantFromSaved } from "@/lib/grants/draft-grant";
+import { grantFromPool, grantFromSaved, grantFromSavedProposal } from "@/lib/grants/draft-grant";
 import { directoryPrograms } from "@/lib/grants/directory";
 import { useOpeningPrograms } from "@/hooks/useOpeningPrograms";
 import { programOpenings } from "@/lib/grants/openings";
@@ -539,6 +539,10 @@ function IndexComponent() {
   const [vaultOriginFilter, setVaultOriginFilter] = useState("all");
   const [pendingIntake, setPendingIntake] = useState<PendingVaultIntake | null>(null);
   const [proposals, setProposals] = useState<ProposalDraft[]>([]);
+  const latestProposal = useMemo(
+    () => [...proposals].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null,
+    [proposals],
+  );
   // Opening days for the founder's state, so the header notices and the
   // tracker calendar read one list.
   const deadlineState = useMemo(
@@ -551,6 +555,17 @@ function IndexComponent() {
     intake?.location ?? "",
     deadlineState ?? "",
   );
+  // Reopen a saved draft in the studio, with its tracker row and text loaded.
+  const openSavedProposal = (proposal: ProposalDraft, view: ProposalStudioView = "documents") => {
+    const grant = grantFromSavedProposal(
+      proposal,
+      openingPrograms,
+      intake?.sector_code || selectedSector || "BC",
+    );
+    setSelectedGrant(grant);
+    setStudioInitialView(view);
+    setStudioOpen(true);
+  };
   const openingItems = useMemo(
     () => programOpenings(openingPrograms, { state: deadlineState }),
     [deadlineState, openingPrograms],
@@ -664,9 +679,11 @@ function IndexComponent() {
     }
     changeWorkspaceView("Studio");
     if (!selectedGrant) {
-      if (proposals.length > 0) {
-        changeWorkspaceView("Tracker");
-        setStatusMessage("Open the saved application in the tracker to continue.");
+      if (latestProposal) {
+        openSavedProposal(
+          latestProposal,
+          step === "build" ? "requirements" : step === "summary" ? "summary" : "audit",
+        );
       } else {
         setStatusMessage("Choose a grant first, then open this step in the proposal studio.");
       }
@@ -1607,10 +1624,6 @@ function IndexComponent() {
   };
 
   const totalAwarded = useMemo(() => recordedAwardedTotal(bankDeposits), [bankDeposits]);
-  const latestProposal = useMemo(
-    () => [...proposals].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null,
-    [proposals],
-  );
   const activeProposal = selectedGrant
     ? proposals.find((proposal) => proposal.grantId === selectedGrant.id)
     : latestProposal;
@@ -2670,7 +2683,7 @@ function IndexComponent() {
                 }
                 description={
                   latestProposal
-                    ? `You started ${latestProposal.grantTitle}. Open it in the Tracker to finish the draft. Or choose another grant to start a new proposal.`
+                    ? `You started ${latestProposal.grantTitle}. Continue it in the studio, or choose another grant to start a new proposal.`
                     : !intakeComplete
                       ? "Complete the required profile fields first. Then pick a grant to start a proposal."
                       : "A new proposal opens with the documents, budget, and audit for that grant. Find what you started under the Tracker."
@@ -2678,7 +2691,9 @@ function IndexComponent() {
                 action={
                   <>
                     {latestProposal ? (
-                      <Button onClick={() => setCockpitView("Tracker")}>Open my application</Button>
+                      <Button onClick={() => openSavedProposal(latestProposal)}>
+                        Open in Proposal Studio
+                      </Button>
                     ) : !intakeComplete ? (
                       <Button onClick={() => setCockpitView("Profile")}>Open my profile</Button>
                     ) : topMatch ? (
@@ -2719,6 +2734,7 @@ function IndexComponent() {
             <ApplicationTracker
               openingPrograms={openingPrograms}
               proposals={proposals}
+              onOpenStudio={(proposal) => openSavedProposal(proposal)}
               savedScope={userSession?.user.id}
               state={settingsStateCode}
               readGrantDetails={async (grantId) => {
@@ -3315,6 +3331,14 @@ function IndexComponent() {
       {studioOpen && selectedGrant && (
         <ProposalStudio
           grant={selectedGrant}
+          {...(activeProposal?.generatedContent.trim()
+            ? {
+                savedDraft: {
+                  applicationId: activeProposal.id,
+                  narrative: activeProposal.generatedContent,
+                },
+              }
+            : {})}
           {...(grantUserId ? { ownerId: grantUserId } : {})}
           {...(studioInitialView ? { initialView: studioInitialView } : {})}
           voiceCalibrated={!!voiceProfile}

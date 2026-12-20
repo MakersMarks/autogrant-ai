@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { replaceUngroundedFigures, ungroundedFigures } from "@/lib/drafting/figure-grounding";
+import {
+  fillKnownPlaceholders,
+  replaceUngroundedFigures,
+  ungroundedFigures,
+} from "@/lib/drafting/figure-grounding";
 
 describe("ungroundedFigures", () => {
   it("keeps a drafted figure that appears in a supplied fact", () => {
@@ -56,5 +60,39 @@ describe("ungroundedFigures", () => {
     const found = ungroundedFigures("We will reach 1,200 customers. Again, 1,200 customers.", []);
     expect(found).toHaveLength(1);
     expect(found[0]?.figure).toBe("1,200");
+  });
+});
+
+describe("fillKnownPlaceholders", () => {
+  it("fills brackets when the exact fact is already in the supplied sources", () => {
+    const result = fillKnownPlaceholders(
+      "We request [$30,000] and have [7 years] of experience. We still need [X months], [Month Year] and [$X,XXX].",
+      [
+        "Funding goal: $30,000.",
+        "Proof notes: I worked as a mechanic for 7 years.",
+        "Award: $1,000.",
+      ],
+    );
+    expect(result.text).toBe(
+      "We request $30,000 and have 7 years of experience. We still need [X months], [Month Year] and [$X,XXX].",
+    );
+    expect(result.filled).toEqual(["[$30,000]", "[7 years]"]);
+  });
+
+  it("fills a formatted amount from a plain profile number and a grant award", () => {
+    const result = fillKnownPlaceholders(
+      "The business needs [$30,000] and asks for [$1,000].",
+      ["activeIntake funding goal 30000", "Grant amount: $1,000"],
+    );
+    expect(result.text).toBe("The business needs $30,000 and asks for $1,000.");
+  });
+
+  it("never fills an unknown placeholder shape", () => {
+    const result = fillKnownPlaceholders("We serve [N clients] in [City] with [$X,XXX].", [
+      "City: St. Cloud",
+      "Goal: $30,000",
+    ]);
+    expect(result.text).toBe("We serve [N clients] in [City] with [$X,XXX].");
+    expect(result.filled).toEqual([]);
   });
 });
