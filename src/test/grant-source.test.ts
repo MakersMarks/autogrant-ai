@@ -3,6 +3,7 @@ import {
   assertPublicHttpsUrl,
   discoverGrantDocumentLinks,
   grantsGovAttachmentUrl,
+  readableGrantDocumentUrl,
   grantsGovOpportunityIdFromUrl,
   parseGrantsGovOpportunity,
   readGrantDocumentFromUrl,
@@ -124,6 +125,36 @@ describe("discoverGrantDocumentLinks", () => {
     expect(links).toEqual([]);
   });
 
+  it("finds an Official Rules link hosted in Google Docs and keeps one copy", () => {
+    const links = discoverGrantDocumentLinks(
+      `
+        <a href="https://docs.google.com/document/d/1AbC_d-123/edit?usp=drivesdk">Official Rules</a>
+        <a href="https://docs.google.com/document/d/1AbC_d-123/edit?usp=sharing">Official Rules</a>
+      `,
+      "https://example.org/grant",
+    );
+    expect(links).toEqual([
+      {
+        url: "https://docs.google.com/document/d/1AbC_d-123/edit?usp=drivesdk",
+        label: "Official Rules",
+      },
+    ]);
+  });
+
+  it("turns a Google Doc or Sheet into its plain-text export link", () => {
+    expect(
+      readableGrantDocumentUrl(
+        "https://docs.google.com/document/d/1AbC_d-123/edit?usp=sharing",
+      ).toString(),
+    ).toBe("https://docs.google.com/document/d/1AbC_d-123/export?format=txt");
+    expect(
+      readableGrantDocumentUrl("https://docs.google.com/spreadsheets/d/Sheet_9/edit#gid=0").toString(),
+    ).toBe("https://docs.google.com/spreadsheets/d/Sheet_9/export?format=csv");
+    expect(readableGrantDocumentUrl("https://example.org/rules").toString()).toBe(
+      "https://example.org/rules",
+    );
+  });
+
   it("finds eligibility, FAQ, scoring, rules and how-to-apply pages but not privacy pages", () => {
     const links = discoverGrantDocumentLinks(
       `
@@ -193,6 +224,40 @@ describe("readGrantDocumentFromUrl linked pages", () => {
       "https://example.gov/guidelines",
       "https://example.gov/eligibility",
       "https://example.gov/requirements",
+    ]);
+  });
+
+  it("reads an Official Rules Google Doc through its plain-text export link", async () => {
+    const requested: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        requested.push(url);
+        if (url === "https://example.org/grant") {
+          return new Response(
+            '<html><body><h1>Example grant</h1><a href="https://docs.google.com/document/d/1AbC_d-123/edit?usp=sharing">Official Rules</a></body></html>',
+            { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
+          );
+        }
+        if (url === "https://docs.google.com/document/d/1AbC_d-123/export?format=txt") {
+          return new Response("OFFICIAL RULES\nMaximum score of 12 points.", {
+            status: 200,
+            headers: { "content-type": "text/plain; charset=utf-8" },
+          });
+        }
+        return new Response("not found", { status: 404 });
+      }),
+    );
+
+    const result = await readGrantDocumentFromUrl("https://example.org/grant");
+
+    expect(result.documents).toHaveLength(2);
+    expect(result.documents[1]?.label).toBe("Official Rules");
+    expect(result.text).toContain("Maximum score of 12 points.");
+    expect(requested).toEqual([
+      "https://example.org/grant",
+      "https://docs.google.com/document/d/1AbC_d-123/export?format=txt",
     ]);
   });
 });

@@ -61,6 +61,29 @@ function isPrivateIpv6(hostname: string) {
 }
 
 /** Allow only public HTTPS sources; blocks loopback, link-local, and private ranges. */
+/**
+ * Google Docs and Sheets posed as ordinary links hold rules and worksheets.
+ * Read their plain-text export so the rules are not lost behind a viewer page.
+ */
+export function readableGrantDocumentUrl(value: string): URL {
+  const url = assertPublicHttpsUrl(value);
+  if (url.hostname.toLowerCase() === "docs.google.com") {
+    const doc = url.pathname.match(/^\/document\/d\/([A-Za-z0-9_-]+)/u);
+    if (doc?.[1]) {
+      return assertPublicHttpsUrl(
+        `https://docs.google.com/document/d/${doc[1]}/export?format=txt`,
+      );
+    }
+    const sheet = url.pathname.match(/^\/spreadsheets\/d\/([A-Za-z0-9_-]+)/u);
+    if (sheet?.[1]) {
+      return assertPublicHttpsUrl(
+        `https://docs.google.com/spreadsheets/d/${sheet[1]}/export?format=csv`,
+      );
+    }
+  }
+  return url;
+}
+
 export function assertPublicHttpsUrl(value: string): URL {
   let url: URL;
   try {
@@ -121,7 +144,7 @@ export function discoverGrantDocumentLinks(
     const label = labelFromHtml(match[2] ?? "");
     const signal = `${href} ${label}`;
     if (
-      !/\.pdf(?:$|[?#])|guideline|nofo|notice|instructions|application|\bapply\b|solicitation|rfp|funding opportunity|program guide|eligib|qualif|requirement|criteria|scoring|rubric|faq|frequently asked|how to apply|grant rules|award terms|funding terms|terms and conditions|checklist|deadline|timeline|budget (?:template|worksheet|workbook)|worksheet|workbook/iu.test(
+      !/\.pdf(?:$|[?#])|guideline|nofo|notice|instructions|application|\bapply\b|solicitation|rfp|funding opportunity|program guide|eligib|qualif|requirement|criteria|scoring|rubric|faq|frequently asked|how to apply|grant rules|official rules|\brules\b|award terms|funding terms|terms and conditions|checklist|deadline|timeline|budget (?:template|worksheet|workbook)|worksheet|workbook/iu.test(
         signal,
       )
     ) {
@@ -132,8 +155,11 @@ export function discoverGrantDocumentLinks(
       // #form and # are links on the same page, not more documents to fetch.
       target.hash = "";
       const resolved = assertPublicHttpsUrl(target.toString()).toString();
-      if (seen.has(resolved)) continue;
+      // Two sharing links for the same Google Doc are one document.
+      const canonical = readableGrantDocumentUrl(resolved).toString();
+      if (seen.has(canonical) || seen.has(resolved)) continue;
       seen.add(resolved);
+      seen.add(canonical);
       discovered.push({ url: resolved, label: label || resolved.split("/").pop() || resolved });
     } catch {
       continue;
@@ -206,7 +232,7 @@ async function readOneUrl(value: string): Promise<{
   html: string | null;
   form: ApplicationFormReading | null;
 }> {
-  const url = assertPublicHttpsUrl(value);
+  const url = readableGrantDocumentUrl(value);
   const { response, url: finalUrl } = await fetchWithRedirects(url);
   const contentType = response.headers.get("content-type") ?? "";
   const kind = kindFor(contentType, finalUrl.toString());
@@ -436,7 +462,7 @@ export async function readGrantDocumentFromUrl(value: string): Promise<GrantSour
         sameHost = false;
       }
       const directDocument =
-        /\.(?:pdf|docx?|xlsx?)(?:$|[?#])|tally\.so|docs\.google\.com\/forms|forms\.gle/iu.test(
+        /\.(?:pdf|docx?|xlsx?)(?:$|[?#])|tally\.so|docs\.google\.com\/(?:forms|document\/d|spreadsheets\/d)|forms\.gle/iu.test(
           link.url,
         );
       if (!sameHost && !directDocument) continue;
