@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkFigureGrounding,
   fillKnownPlaceholders,
   replaceUngroundedFigures,
   ungroundedFigures,
@@ -38,15 +39,30 @@ describe("ungroundedFigures", () => {
     expect(found).toEqual([]);
   });
 
-  it("replaces an unsupported number with a placeholder shaped like it", () => {
-    const result = replaceUngroundedFigures(
-      "We will reach 1,200 customers, earn $96,000 and hold a 38% margin in 2025.",
-      ["The farm is in Cascade, Iowa."],
-    );
-    expect(result.text).toBe(
-      "We will reach [N] customers, earn [$X,XXX] and hold a [N]% margin in [Year].",
-    );
+  it("flags an unsupported number without replacing it with a placeholder", () => {
+    const draft = "We will reach 1,200 customers, earn $96,000 and hold a 38% margin in 2025.";
+    const result = replaceUngroundedFigures(draft, ["The farm is in Cascade, Iowa."]);
+    expect(result.text).toBe(draft);
+    expect(result.text).not.toContain("[N]");
     expect(result.replaced.map((item) => item.figure)).toEqual(["$96,000", "38%", "1,200", "2025"]);
+    const check = checkFigureGrounding(draft, ["The farm is in Cascade, Iowa."]);
+    expect(check.ok).toBe(false);
+    expect(check.text).toBe(draft);
+    expect(check.unsupported.map((item) => item.figure)).toEqual([
+      "$96,000",
+      "38%",
+      "1,200",
+      "2025",
+    ]);
+    expect(check.error).toContain("Unsupported figures");
+  });
+
+  it("passes a draft whose figures are all grounded", () => {
+    const draft = "We seek $18,000 for equipment in 2026.";
+    const check = checkFigureGrounding(draft, ["Request: $18,000.", "Award year 2026."]);
+    expect(check.ok).toBe(true);
+    expect(check.unsupported).toEqual([]);
+    expect(check.error).toBe("");
   });
 
   it("leaves a draft alone when every number is supported", () => {

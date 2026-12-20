@@ -484,3 +484,28 @@ describe("placeholder sections", () => {
     expect(headings.some((heading) => /project narrative/iu.test(heading))).toBe(true);
   });
 });
+
+describe("scan limits", () => {
+  it("counts questions over the scan limit instead of dropping them silently", () => {
+    const notice = Array.from(
+      { length: 5 },
+      (_, index) =>
+        `Describe your project for community group ${index + 1} and explain who benefits from the work.`,
+    ).join("\n");
+    const report = extractSectionRequirements(notice, { maxPrompts: 2 });
+
+    expect(report.prompts).toHaveLength(2);
+    expect(report.omitted.prompts).toBe(3);
+  });
+
+  it("counts criteria over the 150-row scan limit", () => {
+    const criteria = Array.from(
+      { length: 155 },
+      (_, index) => `Scored subject ${index + 1} (1 point).`,
+    ).join("\n");
+    const report = extractSectionRequirements(`REVIEW CRITERIA\n${criteria}`);
+
+    expect(report.criteria).toHaveLength(150);
+    expect(report.omitted.criteria).toBe(5);
+  });
+});

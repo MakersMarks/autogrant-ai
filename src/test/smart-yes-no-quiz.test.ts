@@ -14,20 +14,48 @@ import {
 } from "@/hooks/useSmartYesNoQuiz";
 
 describe("Smart Match question bank", () => {
-  it("asks ten shared questions, each one only once", () => {
-    expect(STARTER_QUESTIONS).toHaveLength(10);
+  it("asks nine shared questions, each one only once", () => {
+    expect(STARTER_QUESTIONS).toHaveLength(9);
     const prompts = STARTER_QUESTIONS.map((question) => question.question);
-    expect(new Set(prompts).size).toBe(10);
+    expect(new Set(prompts).size).toBe(9);
     expect(
       YES_NO_QUESTION_BANK.filter((question) => /owns 51%/u.test(question.question)),
     ).toHaveLength(1);
   });
 
   it("starts with the business, not with who the founder is", () => {
-    expect(STARTER_QUESTIONS[0]?.tag).toBe("pre_launch");
+    expect(STARTER_QUESTIONS[0]?.tag).toBe("legal_entity");
     const tags = STARTER_QUESTIONS.map((question) => question.tag);
-    expect(tags.indexOf("minority_owned")).toBeGreaterThanOrEqual(8);
+    expect(tags.indexOf("minority_owned")).toBeGreaterThanOrEqual(7);
     expect(tags.indexOf("owner_traits")).toBe(tags.indexOf("minority_owned") + 1);
+  });
+
+  it("asks legal setup once and keeps pre-launch inside the age question", () => {
+    const legal = STARTER_QUESTIONS.find((question) => question.tag === "legal_entity");
+    expect(legal?.options?.map((option) => option.value)).toEqual([
+      "not_registered",
+      "sole_proprietor",
+      "llc",
+      "corporation",
+      "partnership",
+      "nonprofit",
+    ]);
+    expect(legal?.options?.find((option) => option.value === "sole_proprietor")?.label).toBe(
+      "Sole proprietor or DBA",
+    );
+    expect(legal?.options?.find((option) => option.value === "not_registered")?.label).toBe(
+      "Not registered yet",
+    );
+    expect(STARTER_QUESTIONS.some((question) => question.tag === "pre_launch")).toBe(false);
+    expect(STARTER_QUESTIONS.some((question) => question.tag === "nonprofit_501c3")).toBe(false);
+    const age = STARTER_QUESTIONS.find((question) => question.tag === "early_stage");
+    expect(age?.options?.find((option) => option.value === "not_open")?.tags).toEqual([
+      "pre_launch",
+      "under_one_year",
+    ]);
+    expect(
+      FOLLOW_UP_QUESTION_BANK.some((question) => /legal structure/iu.test(question.question)),
+    ).toBe(false);
   });
 
   it("asks ownership once and the other groups as a second multi-answer question", () => {
@@ -44,7 +72,7 @@ describe("Smart Match question bank", () => {
   it("keeps a factual deeper question per path, with unique ids", () => {
     // The bank holds facts only. A question about whether help would be nice
     // was cut: it never changed a match.
-    expect(buildFollowUpQuestionBank(true)).toHaveLength(40);
+    expect(buildFollowUpQuestionBank(true)).toHaveLength(39);
     expect(new Set(YES_NO_QUESTION_BANK.map((question) => question.id)).size).toBe(
       YES_NO_QUESTION_BANK.length,
     );
@@ -113,15 +141,18 @@ describe("Smart Match question bank", () => {
       "equipment_purchase",
       "research_development",
     ]);
+    const legal = STARTER_QUESTIONS.find((question) => question.tag === "legal_entity")!;
+    expect(applyChoiceAnswer([], legal, ["not_registered"])).toEqual(["entity_not_registered"]);
+    expect(applyChoiceAnswer([], legal, ["sole_proprietor"])).toEqual(["entity_sole_proprietor"]);
   });
 
   it("asks every shared question before any deeper question", () => {
     const sequence = buildQuestionSequence(new Set(["black_owned", "women_owned"]), new Set(), {});
-    // Nine shared questions, because the saved Black tag already answers who
+    // Eight shared questions, because the saved Black tag already answers who
     // owns 51% or more, and three deeper ones: the whole tail is capped at three.
-    expect(sequence).toHaveLength(12);
+    expect(sequence).toHaveLength(11);
     const firstDeeper = sequence.findIndex((question) => question.parentTag);
-    expect(firstDeeper).toBe(9);
+    expect(firstDeeper).toBe(8);
     expect(sequence.slice(firstDeeper).every((question) => question.parentTag)).toBe(true);
   });
 
@@ -142,9 +173,17 @@ describe("Smart Match question bank", () => {
       MAX_GUEST_QUESTIONS,
     );
     expect(MAX_GUEST_QUESTIONS).toBe(10);
-    expect(sequence).toHaveLength(10);
-    // No deeper question: the shared ten fill the sitting.
+    expect(sequence).toHaveLength(STARTER_QUESTIONS.length);
     expect(sequence.every((question) => !question.parentTag)).toBe(true);
+    // A deeper question can fill the tenth slot, but never goes past ten.
+    const withPath = buildQuestionSequence(
+      new Set(["black_owned", "women_owned"]),
+      new Set(),
+      {},
+      new Set(),
+      MAX_GUEST_QUESTIONS,
+    );
+    expect(withPath).toHaveLength(MAX_GUEST_QUESTIONS);
   });
 
   it("asks no more than 15 questions in one guest sitting", () => {

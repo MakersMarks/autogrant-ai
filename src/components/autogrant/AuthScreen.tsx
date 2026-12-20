@@ -9,6 +9,7 @@ import {
 } from "@/lib/auth/provider-availability";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { isNativeApp } from "@/lib/native/platform";
+import { returnAfterPasswordSignIn, safeSameOriginNextPath } from "@/lib/start-draft-handoff";
 
 const GOOGLE_G = (
   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
@@ -47,9 +48,11 @@ export function AuthScreen({
   initialRecovery?: boolean;
   initialError?: string;
   onRecovered?: (() => void) | undefined;
-  /** Canonical same-origin return path validated by the login route. */
+  /** Canonical same-origin return path, validated here before any redirect. */
   nextPath?: string;
 } = {}) {
+  const returnPath =
+    typeof window === "undefined" ? "/" : safeSameOriginNextPath(nextPath, window.location.origin);
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -101,8 +104,8 @@ export function AuthScreen({
     setPendingProvider(provider);
     const outcome =
       provider === "google"
-        ? await startGoogleSignIn(new URL(nextPath, window.location.origin).href)
-        : await startAppleSignIn(new URL(nextPath, window.location.origin).href);
+        ? await startGoogleSignIn(new URL(returnPath, window.location.origin).href)
+        : await startAppleSignIn(new URL(returnPath, window.location.origin).href);
     setPendingProvider(null);
 
     const label = provider === "google" ? "Google" : "Apple";
@@ -136,7 +139,7 @@ export function AuthScreen({
           email: cleanEmail,
           password,
           options: {
-            emailRedirectTo: new URL(nextPath, window.location.origin).href,
+            emailRedirectTo: new URL(returnPath, window.location.origin).href,
             // The owner's signup list reads this name; nothing else uses it.
             data: { full_name: name.trim() },
           },
@@ -150,7 +153,7 @@ export function AuthScreen({
         } else {
           trackLovableEvent("sign_up_completed");
           if (!data.session) setInfo("Check your email to confirm your account, then log in.");
-          else if (nextPath !== "/") window.location.assign(nextPath);
+          else returnAfterPasswordSignIn(returnPath);
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -158,7 +161,7 @@ export function AuthScreen({
           password,
         });
         if (error) setError(error.message);
-        else if (nextPath !== "/") window.location.assign(nextPath);
+        else returnAfterPasswordSignIn(returnPath);
       }
     } catch {
       setError("Couldn't reach the sign-in service. Check your connection and try again.");
@@ -177,7 +180,7 @@ export function AuthScreen({
     setBusy(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: new URL(nextPath, window.location.origin).href,
+        redirectTo: new URL(returnPath, window.location.origin).href,
       });
       if (error) {
         setError(

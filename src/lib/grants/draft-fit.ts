@@ -1,4 +1,3 @@
-import { businessStageFromLifecycle } from "@/lib/business-stage";
 import type { Grant, UnifiedGrant } from "@/lib/grants";
 import {
   factsFromSaved,
@@ -8,7 +7,7 @@ import {
   type ScreenProgram,
 } from "@/lib/grants/eligibility-screen";
 import { businessForIndustry, tradeFits } from "@/lib/grants/preview-fit";
-import { einNeed } from "@/lib/grants/grant-needs";
+import { einNeed, recordRequiresOperatingBusiness } from "@/lib/grants/grant-needs";
 
 /**
  * The rules a pooled program publishes, in the shape the eligibility screen
@@ -26,6 +25,10 @@ export function screenProgramForPool(pool: UnifiedGrant): ScreenProgram {
     Boolean,
   );
   const grantsGov = pool.poolTier === "federal";
+  const requiresOperatingBusiness = recordRequiresOperatingBusiness({
+    summaryText: pool.summaryText,
+    prerequisites: pool.prerequisites,
+  });
 
   return {
     title: pool.title,
@@ -33,6 +36,7 @@ export function screenProgramForPool(pool: UnifiedGrant): ScreenProgram {
     ...(cities.length ? { cities } : {}),
     ...(setAsides.length ? { setAsides } : {}),
     ...(pool.minMonthsInBusiness ? { minMonthsInBusiness: pool.minMonthsInBusiness } : {}),
+    ...(requiresOperatingBusiness ? { requiresOperatingBusiness: true } : {}),
     ...(pool.maxEmployees ? { maxEmployees: pool.maxEmployees } : {}),
     ...(pool.minEmployees ? { minEmployees: pool.minEmployees } : {}),
     ...(pool.eligibleEntityTypes.length && !pool.eligibleEntityTypes.includes("for_profit")
@@ -49,9 +53,27 @@ export function screenProgramForPool(pool: UnifiedGrant): ScreenProgram {
  * first so a program for another industry is named even while facts are
  * missing; then every published rule the record carries is checked.
  */
+type EligibilityGrant = Pick<
+  Grant,
+  "id" | "title" | "funder" | "eligibilityReason" | "screen" | "summaryText" | "prerequisites"
+>;
+
+/** A program's published operating rule, whether stored on its screen or its words. */
+function screenForGrant(grant: EligibilityGrant): ScreenProgram {
+  const base = grant.screen ?? { title: grant.title };
+  if (base.requiresOperatingBusiness || base.minMonthsInBusiness !== undefined) return base;
+  return recordRequiresOperatingBusiness({
+    summaryText: grant.summaryText,
+    prerequisites: grant.prerequisites,
+    eligibilityLine: grant.eligibilityReason,
+  })
+    ? { ...base, requiresOperatingBusiness: true }
+    : base;
+}
+
 export function draftVerdictForFacts(
   facts: OwnerFacts,
-  grant: Pick<Grant, "id" | "title" | "funder" | "eligibilityReason" | "screen">,
+  grant: EligibilityGrant,
   industry: string,
   options: { includeSam?: boolean } = {},
 ): EligibilityVerdict {
@@ -81,30 +103,16 @@ export function draftVerdictForFacts(
       code: "different_trade",
     };
   }
-  return screenEligibility(facts, grant.screen ?? { title: grant.title }, options);
+  return screenEligibility(facts, screenForGrant(grant), options);
 }
 
 /** The same verdict from a saved profile and the owner's saved answers. */
 export function draftVerdict(
-  grant: Pick<Grant, "id" | "title" | "funder" | "eligibilityReason" | "screen">,
+  grant: EligibilityGrant,
   profile: Record<string, unknown> | null | undefined,
   saved: unknown,
   industry: string,
   options: { includeSam?: boolean } = {},
 ): EligibilityVerdict {
-  const lifecycle = profile?.["lifecycle_stage"];
-  if (
-    (grant.id === "shophand-small-business-boost-grant" ||
-      grant.id === "shophand-small-business-boost") &&
-    typeof lifecycle === "string" &&
-    businessStageFromLifecycle(lifecycle) === "pre_launch"
-  ) {
-    return {
-      status: "blocked",
-      reason:
-        "Shophand requires an actively operating business. Apply in a future round once you have launched.",
-      missing: [],
-    };
-  }
   return draftVerdictForFacts(factsFromSaved(profile, saved), grant, industry, options);
 }

@@ -289,7 +289,7 @@ describe("OwnerAnalytics", () => {
     });
     render(<OwnerAnalytics />);
 
-    expect(await screen.findByText("What AutoGrant learned")).toBeTruthy();
+    expect(await screen.findByText("Owner-approved writing rules")).toBeTruthy();
     expect(await screen.findByText("Waiting for your yes")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Yes, apply this rule" }));
 

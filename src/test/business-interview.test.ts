@@ -82,6 +82,24 @@ describe("business interview", () => {
     });
   });
 
+  it("prefills funding goal, capital use, and guest identity answers", () => {
+    expect(
+      quizAnswersFromProfile({
+        entity_type: "Sole Proprietor / Creator",
+        funding_goal: "25000",
+        funding_purpose: "Equipment & Machinery",
+        demographics: ["Women-Owned", "black_owned", "rural_business"],
+      }),
+    ).toMatchObject({
+      b_entity: "sole_proprietor",
+      c_goal: 25000,
+      c_use: ["equipment"],
+      i_ownership: "black",
+      i_woman: true,
+      b_rural: true,
+    });
+  });
+
   it("uses a quiz answer instead of asking the same permit or document question", () => {
     const questions = businessFollowUpQuestionsFor({
       story: "I run a bakery and want to open a second location.",

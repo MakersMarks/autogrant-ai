@@ -58,7 +58,7 @@ DRAFT THE APPLICATION
 - Answer a short interview about your work, the need and your plan.
 - AutoGrant drafts sections from your answers, budget and Vault files.
 - Match the funder's tone: technical for federal and SBIR/STTR notices, mission-led for foundations and corporate funders.
-- See brackets where a fact is missing. The draft audit flags numbers that do not trace to your evidence and long paragraphs with no clear detail.
+- Missing facts are asked in Stark's interview or block the section; finished drafts carry no placeholders. The draft audit flags numbers that do not trace to your evidence and long paragraphs with no clear detail.
 - Build an itemized budget and look up listed prices on public store pages. AutoGrant does not guess prices.
 - Export a TXT file, a PDF or a full application ZIP with documents, budget and checklists.
 
@@ -134,7 +134,7 @@ DRAFT THE APPLICATION
 - Answer a short interview about your work, the need and your plan.
 - AutoGrant drafts sections from your answers, budget and Vault files.
 - Match the funder's tone: technical for federal and SBIR/STTR notices, mission-led for foundations and corporate funders.
-- See brackets where a fact is missing. The draft audit flags numbers that do not trace to your evidence and long paragraphs with no clear detail.
+- Missing facts are asked in Stark's interview or block the section; finished drafts carry no placeholders. The draft audit flags numbers that do not trace to your evidence and long paragraphs with no clear detail.
 - Build an itemized budget and look up listed prices on public store pages. AutoGrant does not guess prices.
 - Export a TXT file, a PDF or a full application ZIP with documents, budget and checklists.
 
@@ -362,7 +362,7 @@ Account deletion:
 Settings > Delete account > type DELETE > Delete account permanently. This deletes the sign-in account and its metadata, business profile, application tracker, drafts and Vault files and records. It also removes the account ID from usage events, so they stay only as anonymous counts.
 
 Data and AI:
-The Privacy and AI use page at https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/privacy lists the data collected, third parties, retention and deletion steps. AutoGrant sends only the facts, documents and notice text needed for each request to an AI provider. AI drafts can be wrong and may show bracketed placeholders. The app does not submit applications, does not guarantee awards and is not legal or tax advice. Users review and submit on the funder's site. There are no ads, no in-app purchases and no public user-generated content.
+The Privacy and AI use page at https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/privacy lists the data collected, third parties, retention and deletion steps. AutoGrant sends only the facts, documents and notice text needed for each request to an AI provider. AI drafts can be wrong. Missing facts stop the draft or are asked as questions; finished drafts carry no placeholders. The app does not submit applications, does not guarantee awards and is not legal or tax advice. Users review and submit on the funder's site. There are no ads, no in-app purchases and no public user-generated content.
 
 Permissions:
 - Notifications: local grant deadline reminders only.

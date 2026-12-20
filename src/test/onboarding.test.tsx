@@ -329,4 +329,30 @@ describe("Priority 5 onboarding qualifier", () => {
     fireEvent.click(screen.getByRole("button", { name: "Client support access" }));
     expect(onRequestSupport).toHaveBeenCalledOnce();
   });
+
+  it("prefills a guest legal setup into a new account's first step", () => {
+    window.sessionStorage.setItem(
+      "autogrant.smartQuizSitting.v1",
+      JSON.stringify({
+        owner: "guest",
+        answers: {},
+        tags: ["entity_not_registered", "women_owned"],
+      }),
+    );
+    render(
+      <Onboarding
+        initial={{ ...initial, entity_type: "", demographics: [] }}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Not registered yet" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    // A sole proprietor and an unregistered business stay separate choices.
+    expect(
+      screen.getByRole("button", { name: "Sole Proprietor / Creator" }),
+    ).toBeInTheDocument();
+  });
 });

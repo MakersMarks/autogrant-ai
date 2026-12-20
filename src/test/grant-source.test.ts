@@ -113,8 +113,13 @@ describe("discoverGrantDocumentLinks", () => {
     expect(links[0]?.label).toContain("NOFO");
   });
 
-  it("honors the document limit", () => {
-    expect(discoverGrantDocumentLinks(html, "https://example.gov/grants", 1)).toHaveLength(1);
+  it("honors the document limit and reports the links past it", () => {
+    let omitted = 0;
+    const links = discoverGrantDocumentLinks(html, "https://example.gov/grants", 1, (count) => {
+      omitted = count;
+    });
+    expect(links).toHaveLength(1);
+    expect(omitted).toBe(2);
   });
 
   it("never returns the page it was called with", () => {
@@ -259,6 +264,33 @@ describe("readGrantDocumentFromUrl linked pages", () => {
       "https://example.org/grant",
       "https://docs.google.com/document/d/1AbC_d-123/export?format=txt",
     ]);
+  });
+});
+
+describe("reader limits", () => {
+  it("returns every reader limit with a read and reports no false limit hit", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response("<html><body><h1>Simple notice</h1><p>Describe your project.</p></body></html>", {
+            status: 200,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          }),
+      ),
+    );
+
+    const result = await readGrantDocumentFromUrl("https://example.gov/simple");
+
+    expect(result.limits.maxLinkedDocuments).toBe(25);
+    expect(result.limits.maxDiscoveredLinks).toBe(40);
+    expect(result.limits.maxSourceCharacters).toBe(3_000_000);
+    expect(result.limits.maxSourceBytes).toBe(25_000_000);
+    expect(result.limits.maxHtmlBytes).toBe(6_000_000);
+    expect(result.limits.maxPrompts).toBe(250);
+    expect(result.limits.maxCriteria).toBe(150);
+    expect(result.limits.maxNarrativePrompts).toBe(40);
+    expect(result.limits.limitHits).toBeUndefined();
   });
 });
 

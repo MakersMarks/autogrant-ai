@@ -9,6 +9,8 @@
 
 import { readinessTrackFor, type ReadinessTrack } from "@/lib/drafting/readiness-interview";
 import { parseLocation } from "@/lib/grants-gov/rules";
+import { standardizedDemographicTags } from "@/lib/grants-gov/scoring";
+import type { QuizAnswers } from "@/lib/quiz/types";
 
 export type BusinessFollowUp = {
   id: string;
@@ -43,14 +45,44 @@ const ENTITY_QUIZ_VALUES: Record<string, string> = {
   "LLC / Corp registered": "llc",
   "Sole Proprietor / Creator": "sole_proprietor",
   "501(c)(3) Nonprofit": "501c3",
+  "Partnership": "partnership",
   "Fiscal Sponsorship": "fiscal_sponsorship",
   "Faith-Based Church": "faith_based",
 };
 
+const CAPITAL_QUIZ_VALUES: Record<string, string> = {
+  "Equipment & Machinery": "equipment",
+  "Working Capital & Payroll": "working_capital",
+  "Real Estate / Rent": "real_estate",
+  "R&D / Prototype": "r_and_d",
+  "Community Program": "community_program",
+};
+
+const RACE_BY_TAG: Record<string, string> = {
+  black_owned: "black",
+  hispanic_owned: "hispanic",
+  asian_owned: "asian",
+  indigenous_owned: "native",
+  pacific_islander_owned: "pacific",
+  mena_owned: "mena",
+};
+
+function capitalUseFromPurpose(purpose: string): string | null {
+  const exact = CAPITAL_QUIZ_VALUES[purpose.trim()];
+  if (exact) return exact;
+  if (/equipment|machinery|build[- ]?out/iu.test(purpose)) return "equipment";
+  if (/working capital|payroll/iu.test(purpose)) return "working_capital";
+  if (/real estate|rent/iu.test(purpose)) return "real_estate";
+  if (/r&d|prototype|research/iu.test(purpose)) return "r_and_d";
+  if (/community program|community service/iu.test(purpose)) return "community_program";
+  return null;
+}
+
 /**
- * Seed the quiz with answers the wizard already has. This keeps the quiz from
- * asking for the name, entity, industry, stage, or location a second time, and
- * it still lets the quiz branch on the entity (for example, nonprofit questions).
+ * Seed the quiz with answers the wizard or the guest sitting already has. This
+ * keeps the quiz from asking for the name, entity, industry, stage, location,
+ * funding goal, capital use, or identity facts a second time, and it still lets
+ * the quiz branch on the entity (for example, nonprofit questions).
  */
 export function quizAnswersFromProfile(input: {
   entity_type?: string | null;
@@ -58,8 +90,11 @@ export function quizAnswersFromProfile(input: {
   location?: string | null;
   industry?: string | null;
   lifecycle_stage?: string | null;
-}): Record<string, string> {
-  const answers: Record<string, string> = {};
+  funding_goal?: string | null;
+  funding_purpose?: string | null;
+  demographics?: readonly string[];
+}): QuizAnswers {
+  const answers: QuizAnswers = {};
   const entity = ENTITY_QUIZ_VALUES[(input.entity_type ?? "").trim()];
   if (entity) answers["b_entity"] = entity;
   if (input.project_name?.trim()) answers["b_business_name"] = input.project_name.trim();
@@ -72,6 +107,29 @@ export function quizAnswersFromProfile(input: {
     answers["b_stage"] =
       track === "pre_launch" ? "pre_launch" : track === "established" ? "established" : "startup";
   }
+  const digits = (input.funding_goal ?? "").replace(/[^\d]/gu, "");
+  if (digits && Number(digits) > 0) answers["c_goal"] = Number(digits);
+  const purpose = (input.funding_purpose ?? "").trim();
+  const use = purpose ? capitalUseFromPurpose(purpose) : null;
+  if (use) answers["c_use"] = [use];
+
+  // Identity facts the guest Smart Match quiz already collected. Mapping them
+  // to the main quiz ids makes the adaptive quiz skip the same questions.
+  const tags = new Set([
+    ...standardizedDemographicTags(input.demographics ?? []),
+    ...(input.demographics ?? []),
+  ]);
+  const races = [...tags].map((tag) => RACE_BY_TAG[tag]).filter(Boolean) as string[];
+  if (races.length === 1) answers["i_ownership"] = races[0]!;
+  else if (races.length > 1) answers["i_ownership"] = "multi";
+  if (tags.has("women_owned") || tags.has("woman_owned")) answers["i_woman"] = true;
+  if (tags.has("veteran_owned")) answers["i_veteran"] = true;
+  if (tags.has("lgbtq_owned")) answers["i_lgbtq"] = true;
+  if (tags.has("disability_owned")) answers["i_disability"] = true;
+  if (tags.has("immigrant_owned")) answers["i_immigrant"] = true;
+  if (tags.has("student_founder") || tags.has("student")) answers["i_student"] = true;
+  if (tags.has("rural_business") || tags.has("rural")) answers["b_rural"] = true;
+  if (tags.has("hubzone_or_low_income")) answers["b_hubzone"] = true;
   return answers;
 }
 

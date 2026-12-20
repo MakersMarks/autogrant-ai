@@ -3,10 +3,10 @@ import type { AnalyticsEvent } from "./events";
 /**
  * What the drafts suggest changing, in plain words.
  *
- * This is the whole of AutoGrant's learning loop, and it stops here on purpose:
- * the site reads its own results and proposes one rule. A person reads it,
- * changes the rule, and runs the baseline drafts. Nothing changes by itself, so
- * a bad week of data can never rewrite the writer.
+ * This is the owner-approved writing-rule loop, and it stops here on purpose:
+ * the site reads its own results and proposes one rule. The owner reads it,
+ * approves or rejects the rule, and runs the baseline drafts. Nothing changes
+ * by itself, so a bad week of data can never rewrite the writer.
  */
 
 export type RuleProposal = {
@@ -37,7 +37,7 @@ const CODE_INFO: Record<string, CodeInfo> = {
   figures_not_in_supplied_facts: {
     label: "A number with no source",
     suggestion:
-      "Tighten the figure rule: a number the founder did not supply becomes a placeholder. Re-run the baseline drafts.",
+      "Tighten the figure rule: a number the founder did not supply must be removed or asked for, never invented. Re-run the baseline drafts.",
   },
   banned_terms_found: {
     label: "Inflated wording",
@@ -105,43 +105,55 @@ const REVIEW_QUALITY_CODES = new Set([
  * every action on one draft counts once for a finding. Older events without a
  * draft id fall back to their own event id.
  */
-const DRAFT_EVIDENCE_EVENTS = new Set([
+export const DRAFT_EVIDENCE_EVENTS = new Set([
   "application_package_exported",
   "proposal_sections_saved",
   "proposal_section_regenerated",
   "proposal_edits_discarded",
+  "proposal_document_generated",
+  "proposal_summary_generated",
 ]);
 
-function draftKey(event: AnalyticsEvent): string {
+/** True when an event carries draft finding counts only. */
+export function isDraftEvidenceEvent(event: AnalyticsEvent): boolean {
+  return DRAFT_EVIDENCE_EVENTS.has(event.eventName);
+}
+
+export function draftKey(event: AnalyticsEvent): string {
   const draftId = event.properties?.["draft_id"];
   return typeof draftId === "string" && draftId.trim()
     ? `draft:${draftId.trim()}`
     : `event:${event.id}`;
 }
 
+/** Finding codes carried by one event, counted once per draft by the callers. */
+export function findingCodesInEvent(event: AnalyticsEvent): Set<string> {
+  const seen = new Set<string>();
+  const weak = event.properties?.["weak_criteria"];
+  if (typeof weak === "number" && weak > 0) seen.add("weak_criteria");
+  for (const key of ["problem_codes", "review_codes"] as const) {
+    const raw = event.properties?.[key];
+    if (typeof raw !== "string") continue;
+    for (const part of raw.split(",")) {
+      const code = part.trim();
+      if (!code) continue;
+      if (key === "review_codes" && !REVIEW_QUALITY_CODES.has(code)) continue;
+      seen.add(code);
+    }
+  }
+  return seen;
+}
+
 /** The most common findings across drafts, with one suggested rule each. */
 export function ruleProposals(events: readonly AnalyticsEvent[], limit = 3): RuleProposal[] {
   const draftsByCode = new Map<string, Set<string>>();
   for (const event of events) {
-    if (!DRAFT_EVIDENCE_EVENTS.has(event.eventName)) continue;
-    const seen = new Set<string>();
+    if (!isDraftEvidenceEvent(event)) continue;
     // A scored criterion under 60 is stored as a count, not a code, so it is
-    // counted here from that number. One draft counts once, however many
-    // criteria were weak.
-    const weak = event.properties?.["weak_criteria"];
-    if (typeof weak === "number" && weak > 0) seen.add("weak_criteria");
-    for (const key of ["problem_codes", "review_codes"] as const) {
-      const raw = event.properties?.[key];
-      if (typeof raw !== "string") continue;
-      for (const part of raw.split(",")) {
-        const code = part.trim();
-        if (!code) continue;
-        if (key === "review_codes" && !REVIEW_QUALITY_CODES.has(code)) continue;
-        seen.add(code);
-      }
-    }
+    // counted from that number. One draft counts once, however many criteria
+    // were weak.
     const key = draftKey(event);
-    for (const code of seen) {
+    for (const code of findingCodesInEvent(event)) {
       const drafts = draftsByCode.get(code) ?? new Set<string>();
       drafts.add(key);
       draftsByCode.set(code, drafts);

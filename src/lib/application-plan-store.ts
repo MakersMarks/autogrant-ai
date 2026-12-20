@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import {
   hasApplicationPlan,
   parseApplicationPlan,
@@ -52,9 +53,26 @@ export async function persistApplicationPlan(
   const userId = data.user?.id;
   // A visitor has no account row to write to; the preview is browser-only.
   if (!userId) return;
+  // Never erase a budget saved from another device when this cache only holds
+  // the deadline and task list. An explicit budget clear uses saveBudgetRecord.
+  let payload = { ...plan } as NonNullable<Json>;
+  if (!plan.budget) {
+    const { data: existing } = await supabase
+      .from("applications")
+      .select("plan")
+      .eq("id", applicationId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    const stored = parseApplicationPlan(existing?.plan);
+    if (stored.budget)
+      payload = {
+        ...(payload as Record<string, unknown>),
+        budget: stored.budget,
+      } as NonNullable<Json>;
+  }
   const { error: writeError } = await supabase
     .from("applications")
-    .update({ plan })
+    .update({ plan: payload })
     .eq("id", applicationId)
     .eq("user_id", userId);
   if (writeError) {

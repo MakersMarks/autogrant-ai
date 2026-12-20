@@ -14,7 +14,7 @@ describe("pre-draft readiness", () => {
   it("is ready with an intake and no evidence, and says the draft is intake-only", () => {
     const result = assessDraftReadiness({ profile, evidence: [] });
     expect(result.ready).toBe(true);
-    expect(result.warnings.map((warning) => warning.id)).toEqual(["no-evidence", "funder-prompts"]);
+    expect(result.warnings.map((warning) => warning.id)).toEqual(["no-evidence"]);
   });
 
   it("says so when cleaning left nothing usable, instead of implying evidence exists", () => {
@@ -75,7 +75,15 @@ describe("pre-draft readiness", () => {
     const result = assessDraftReadiness({
       profile,
       evidence: [{ name: "plan.txt", text: "We serve 40 families." }],
-      grant: { requirements: { extractedPrompts: [], rubricCriteria: [] } },
+      grant: {
+        requirements: {
+          aiDraftableDocuments: [
+            { documentType: "project_narrative", requiredHeadings: ["Need"] },
+          ],
+          extractedPrompts: [],
+          rubricCriteria: [],
+        },
+      },
     });
     const warning = result.warnings.find((item) => item.id === "funder-prompts");
     expect(warning?.detail).toBe(
@@ -111,8 +119,8 @@ describe("pre-draft readiness", () => {
       sections: ["Community Need", "Approach"],
     });
     const fallback = assessDraftReadiness({ profile, evidence: [] });
-    expect(fallback.outline.source).toBe("default");
-    expect(fallback.outline.sections).toHaveLength(6);
+    expect(fallback.outline.source).toBe("none");
+    expect(fallback.outline.sections).toHaveLength(0);
   });
 
   it("surfaces a federal registration review as a pre-draft warning", () => {

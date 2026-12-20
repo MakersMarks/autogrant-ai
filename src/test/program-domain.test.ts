@@ -80,6 +80,19 @@ describe("program domains", () => {
     ).toContain("health");
     expect(
       detectProgramDomains({
+        title:
+          "Ruth L. Kirschstein National Research Service Award (NRSA) Individual Postdoctoral Fellowship (Parent F32)",
+        agency: "National Institutes of Health",
+      }),
+    ).toContain("health");
+    expect(
+      detectProgramDomains({
+        title: "Green Business Network Equipment Grant",
+        funderName: "Colorado Department of Public Health and Environment",
+      }),
+    ).not.toContain("health");
+    expect(
+      detectProgramDomains({
         title: "The Long COVID and Related Conditions: Network and Capacity Building Grant",
       }),
     ).toContain("health");

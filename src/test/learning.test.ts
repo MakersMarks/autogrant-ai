@@ -4,6 +4,7 @@ import {
   LEARNING_MIN_DRAFTS,
   approvedInstructions,
   learningReport,
+  ruleProof,
 } from "@/lib/analytics/learning";
 import type { AnalyticsEvent } from "@/lib/analytics/events";
 
@@ -61,7 +62,8 @@ describe("what AutoGrant learned", () => {
       "an_unknown_code",
     ]);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain("bracketed placeholder");
+    expect(lines[0]).toContain("do not add a bracket");
+    expect(lines[0]).not.toContain("bracketed placeholder");
   });
 
   it("has one plain instruction for every rule it can propose", () => {
@@ -77,6 +79,9 @@ describe("what AutoGrant learned", () => {
     ]) {
       const [line] = approvedInstructions([code]);
       expect(line?.length ?? 0, code).toBeGreaterThan(40);
+      expect(line, code).not.toMatch(
+        /bracketed placeholder|placeholder instead|\[\$X,XXX\]|\[N clients\]|\[Month Year\]/i,
+      );
     }
   });
 
@@ -121,6 +126,37 @@ describe("what AutoGrant learned", () => {
     expect(items[0]?.id).toBe("long_sentences");
     expect(items[0]?.why).toContain("buries the point");
     expect(approvedInstructions(["long_sentences"])[0]).toContain("one clear idea");
+  });
+
+  it("reports whether an approved rule lowered the finding rate", () => {
+    const event = (id: string, createdAt: string, code = "") => ({
+      ...exported(code, id),
+      createdAt,
+    });
+    const events = [
+      event("b1", "2026-12-01T10:00:00.000Z", "paragraphs_without_detail"),
+      event("b2", "2026-12-02T10:00:00.000Z"),
+      event("a1", "2026-12-05T10:00:00.000Z"),
+      event("a2", "2026-12-06T10:00:00.000Z"),
+      event("a3", "2026-12-07T10:00:00.000Z"),
+    ];
+    const proof = ruleProof(events, "paragraphs_without_detail", "2026-12-04T00:00:00.000Z");
+    expect(proof.status).toBe("proven_drop");
+    expect(proof.beforeDrafts).toBe(2);
+    expect(proof.afterDrafts).toBe(3);
+    expect(proof.summary).toContain("fell from 50%");
+    const notProven = ruleProof(
+      [
+        event("b1", "2026-12-01T10:00:00.000Z", "paragraphs_without_detail"),
+        event("a1", "2026-12-05T10:00:00.000Z", "paragraphs_without_detail"),
+        event("a2", "2026-12-06T10:00:00.000Z", "paragraphs_without_detail"),
+        event("a3", "2026-12-07T10:00:00.000Z", "paragraphs_without_detail"),
+      ],
+      "paragraphs_without_detail",
+      "2026-12-04T00:00:00.000Z",
+    );
+    expect(notProven.status).toBe("not_proven");
+    expect(notProven.summary).toContain("not fall");
   });
 
   it("keeps a humanization rule for a bullet-heavy draft", () => {

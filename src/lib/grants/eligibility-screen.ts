@@ -1,4 +1,5 @@
 import { parseLocation } from "@/lib/grants-gov/rules";
+import { businessStageFromLifecycle } from "@/lib/business-stage";
 import { SAM_REGISTRATION_UI_VISIBLE } from "./sam-registration";
 
 /**
@@ -24,6 +25,8 @@ export type OwnerFacts = {
   hasUei: boolean | null;
   /** Precise operating age when the profile states months; never required in the form. */
   monthsInBusiness?: number | null;
+  /** Saved business stage, so a pre-launch answer can meet a published operating rule. */
+  lifecycleStage?: string;
 };
 
 export const EMPTY_OWNER_FACTS: OwnerFacts = {
@@ -36,6 +39,7 @@ export const EMPTY_OWNER_FACTS: OwnerFacts = {
   ownerType: "",
   hasUei: null,
   monthsInBusiness: null,
+  lifecycleStage: "",
 };
 
 export const OWNER_TYPE_OPTIONS: ReadonlyArray<{ value: OwnerType; label: string }> = [
@@ -56,6 +60,7 @@ export const OWNER_FACT_LABELS: Record<keyof OwnerFacts, string> = {
   ownerType: "owner type",
   hasUei: "SAM.gov UEI",
   monthsInBusiness: "months in business",
+  lifecycleStage: "business stage",
 };
 
 /** The published rules a program carries, when the data states them. */
@@ -74,6 +79,8 @@ export type ScreenProgram = {
   /** A published cap on years in business or employees. */
   maxYearsInBusiness?: number;
   minMonthsInBusiness?: number;
+  /** The program states the Applicant must already be operating. */
+  requiresOperatingBusiness?: boolean;
   maxEmployees?: number;
   minEmployees?: number;
   /** False when the published applicant list leaves out for-profit businesses. */
@@ -202,6 +209,19 @@ export function screenEligibility(
     };
   }
 
+  const preLaunch =
+    typeof facts.lifecycleStage === "string" &&
+    businessStageFromLifecycle(facts.lifecycleStage) === "pre_launch";
+  if (program.requiresOperatingBusiness && preLaunch) {
+    return {
+      status: "blocked",
+      reason:
+        "This program requires an actively operating business. Apply in a future round once you have launched.",
+      missing: [],
+      code: "requires_operating_business",
+    };
+  }
+
   const state = facts.state.trim().toUpperCase();
   const scoped = (program.states ?? []).filter(
     (code) => Boolean(code) && code.toUpperCase() !== "ALL",
@@ -278,6 +298,14 @@ export function screenEligibility(
     const months =
       facts.monthsInBusiness ??
       (facts.yearsInBusiness === null ? null : facts.yearsInBusiness * 12);
+    if (preLaunch) {
+      return {
+        status: "blocked",
+        reason: `This program requires a business that has operated for at least ${program.minMonthsInBusiness} months. Apply in a future round once you have launched.`,
+        missing: [],
+        code: "too_new",
+      };
+    }
     if (months === null) missing.push("yearsInBusiness");
     else if (months < program.minMonthsInBusiness) {
       return {
@@ -387,6 +415,7 @@ export function factsFromProfile(profile: Record<string, unknown> | null | undef
     ownerType,
     hasUei: uei ? true : null,
     monthsInBusiness: months,
+    lifecycleStage: String(profile["lifecycle_stage"] ?? ""),
   };
 }
 
@@ -425,6 +454,7 @@ export function factsFromSaved(
       number(input["monthsInBusiness"]) ??
       base.monthsInBusiness ??
       (years === null ? null : years * 12),
+    ...(base.lifecycleStage ? { lifecycleStage: base.lifecycleStage } : {}),
   };
 }
 

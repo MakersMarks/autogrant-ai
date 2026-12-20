@@ -8,6 +8,14 @@ export type EquipmentBudgetItem = {
   milestone?: string;
   /** Where the unit price came from: store, link and the date it was read. */
   priceSource?: string;
+  /** Applicant's own quote or documented basis when no store page was read. */
+  basis?: string;
+  /** True when AutoGrant suggested this item; it is a suggestion, not a fact. */
+  suggested?: boolean;
+  /** True for an AutoGrant planning line added to fill an award gap. */
+  planningEstimate?: boolean;
+  /** Applicant confirmed this line now uses their own quote or documented estimate. */
+  estimateConfirmed?: boolean;
 };
 
 export type InstitutionalBudgetItem = {
@@ -16,6 +24,12 @@ export type InstitutionalBudgetItem = {
   amount: number;
   purpose?: string;
   milestone?: string;
+  /** True when AutoGrant suggested this item; it is a suggestion, not a fact. */
+  suggested?: boolean;
+  /** True for an AutoGrant planning line added to fill an award gap. */
+  planningEstimate?: boolean;
+  /** Applicant confirmed this line now uses their own quote or documented estimate. */
+  estimateConfirmed?: boolean;
 };
 
 export const federalBudgetCategoryNames = [
@@ -72,6 +86,13 @@ export function formatMoney(value: number) {
 }
 const withoutFinalPeriod = (value?: string) => (value ?? "").trim().replace(/\.$/u, "");
 
+/** True when a basis is still the automatic split that Maximize Grant writes. */
+export function isAutoPlanningBasis(basis: string | undefined): boolean {
+  return /^Estimate:\s*\d+%\s+share of the \$[\d,]+(?:\.\d{2})? remaining project cost\.?$/iu.test(
+    (basis ?? "").trim(),
+  );
+}
+
 export function calculateBudget(input: BudgetInput): BudgetCalculation {
   const errors: string[] = [];
   let equipmentTotal = 0;
@@ -102,6 +123,23 @@ export function calculateBudget(input: BudgetInput): BudgetCalculation {
         errors.push(`Equipment item ${row}: project purpose is required for a nonzero cost.`);
       if (lineTotal > 0 && !item.milestone?.trim())
         errors.push(`Equipment item ${row}: project milestone is required for a nonzero cost.`);
+      const priceBasis = item.priceSource?.trim() || item.basis?.trim() || "";
+      if (lineTotal > 0 && !priceBasis)
+        errors.push(
+          `Equipment item ${row}: add a store basis or your own quote or documented basis.`,
+        );
+      if (lineTotal > 0 && item.planningEstimate)
+        errors.push(
+          `Equipment item ${row}: planning estimate must be replaced with your own quote or documented basis and confirmed before the budget is complete.`,
+        );
+      if (
+        lineTotal > 0 &&
+        item.estimateConfirmed &&
+        (!item.basis?.trim() || isAutoPlanningBasis(item.basis))
+      )
+        errors.push(
+          `Equipment item ${row}: replace the automatic planning basis with your own quote or documented estimate.`,
+        );
       equipmentTotal += money(lineTotal);
     });
 
@@ -120,6 +158,18 @@ export function calculateBudget(input: BudgetInput): BudgetCalculation {
         errors.push(`Institutional item ${row}: project purpose is required for a nonzero cost.`);
       if (item.amount > 0 && !item.milestone?.trim())
         errors.push(`Institutional item ${row}: project milestone is required for a nonzero cost.`);
+      if (item.amount > 0 && item.planningEstimate)
+        errors.push(
+          `Institutional item ${row}: planning estimate must be replaced with your own quote or documented basis and confirmed before the budget is complete.`,
+        );
+      if (
+        item.amount > 0 &&
+        item.estimateConfirmed &&
+        isAutoPlanningBasis(item.basis)
+      )
+        errors.push(
+          `Institutional item ${row}: replace the automatic planning basis with your own quote or documented estimate.`,
+        );
       institutionalTotal += money(item.amount);
     });
   if (input.track === "federal" && input.federalCosts) {
@@ -245,7 +295,7 @@ export function buildBudgetJustification(
         `Equipment — ${formatMoney(calculation.equipmentTotal)}`,
         ...equipment.map(
           (item) =>
-            `${item.vendor}: ${item.quantity} unit(s) at ${formatMoney(item.unitCost)} each, plus ${formatMoney(item.freight)} freight and ${formatMoney(item.tax)} tax; line total ${formatMoney(item.total)}. Purpose: ${withoutFinalPeriod(item.purpose)}. Milestone: ${withoutFinalPeriod(item.milestone)}.${item.priceSource ? ` Basis: ${withoutFinalPeriod(item.priceSource)}.` : ""}`,
+            `${item.vendor}: ${item.quantity} unit(s) at ${formatMoney(item.unitCost)} each, plus ${formatMoney(item.freight)} freight and ${formatMoney(item.tax)} tax; line total ${formatMoney(item.total)}. Purpose: ${withoutFinalPeriod(item.purpose)}. Milestone: ${withoutFinalPeriod(item.milestone)}.${item.priceSource?.trim() ? ` Basis: ${withoutFinalPeriod(item.priceSource)}.` : item.basis?.trim() ? ` Basis: ${withoutFinalPeriod(item.basis)}.` : ""}${item.planningEstimate ? " Planning estimate (not final)." : item.estimateConfirmed ? " Applicant-confirmed estimate." : ""}`,
         ),
       ].join("\n\n"),
     );
@@ -274,7 +324,7 @@ export function buildBudgetJustification(
           heading,
           ...items.map(
             (item) =>
-              `${budgetCategoryLabel(item.category)} (${item.basis}): ${formatMoney(item.amount)}. Purpose: ${withoutFinalPeriod(item.purpose)}. Milestone: ${withoutFinalPeriod(item.milestone)}.`,
+              `${budgetCategoryLabel(item.category)} (${item.basis}): ${formatMoney(item.amount)}. Purpose: ${withoutFinalPeriod(item.purpose)}. Milestone: ${withoutFinalPeriod(item.milestone)}.${item.planningEstimate ? " Planning estimate (not final)." : item.estimateConfirmed ? " Applicant-confirmed estimate." : ""}`,
           ),
         ].join("\n\n"),
       );
@@ -475,6 +525,9 @@ export function maximizeBudgetToCeiling(input: BudgetInput, ceiling: number): Bu
       amount,
       purpose: item.purpose,
       milestone: item.milestone,
+      suggested: true,
+      planningEstimate: true,
+      estimateConfirmed: false,
     });
   });
   if (!added.length) return unchanged;
@@ -496,4 +549,233 @@ export function maximizeBudgetToCeiling(input: BudgetInput, ceiling: number): Bu
     expanded = withLines(added);
   }
   return { expanded, added, amountAdded: gap };
+}
+
+/** What the Funder's rules say about a required budget. */
+export type FunderBudgetRules = {
+  budgetRequired?: boolean | null;
+  requiredDocuments?: readonly {
+    type?: string | undefined;
+    documentType?: string | undefined;
+    label?: string | undefined;
+    documentTitle?: string | undefined;
+    name?: string | undefined;
+  }[];
+  administrativeRequirements?: readonly {
+    category?: string | undefined;
+    label?: string | undefined;
+    requirement?: string | undefined;
+  }[];
+  costSharingPercentage?: number | null;
+  matchRequired?: boolean | null;
+};
+
+/** True only when the Funder asks for a budget, budget justification, or match. */
+export function budgetRequiredByFunder(rules: FunderBudgetRules): boolean {
+  if (rules.budgetRequired === true) return true;
+  if (rules.budgetRequired === false) return false;
+  if ((rules.costSharingPercentage ?? 0) > 0 || rules.matchRequired === true) return true;
+  for (const document of rules.requiredDocuments ?? []) {
+    const type = `${document.documentType ?? document.type ?? ""}`.toLowerCase();
+    const text = `${document.label ?? ""} ${document.documentTitle ?? ""} ${document.name ?? ""}`;
+    if (type === "budget_justification" || type.includes("budget")) return true;
+    if (/\bbudget\b/iu.test(text)) return true;
+  }
+  for (const requirement of rules.administrativeRequirements ?? []) {
+    const category = (requirement.category ?? "").toLowerCase();
+    const text = `${requirement.label ?? ""} ${requirement.requirement ?? ""}`;
+    if (category === "budget") return true;
+    if (/\b(?:no|not)\s+(?:a\s+)?(?:matching\s+funds?|match(?:ing)?\s+(?:requirement|funds?|cost)|cost\s+shar(?:e|ing))\b/iu.test(text))
+      continue;
+    if (
+      /\b(?:budget(?:\s+(?:justification|narrative|proposal|worksheet|template))?|cost\s+proposal|matching\s+funds?|match(?:ing)?\s+(?:requirement|funds?|cost)|cost\s+shar(?:e|ing))\b/iu.test(
+        text,
+      )
+    )
+      return true;
+  }
+  return false;
+}
+
+export type BudgetGateBlockerCode =
+  | "missing-budget"
+  | "invalid-budget"
+  | "planning-estimate"
+  | "missing-basis"
+  | "missing-line-detail"
+  | "match-shortfall"
+  | "over-ceiling"
+  | "exact-award-mismatch";
+
+export type BudgetGateBlocker = { code: BudgetGateBlockerCode; message: string };
+
+export type BudgetGateTerms = {
+  awardCeiling?: number | null;
+  exactAward?: number | null;
+  matchPercentage?: number | null;
+  matchRequired?: boolean | null;
+};
+
+export type BudgetGateStatus = {
+  required: boolean;
+  ready: boolean;
+  complete: boolean;
+  blockers: BudgetGateBlocker[];
+  warnings: string[];
+};
+
+function budgetBlockerCode(error: string): BudgetGateBlockerCode {
+  if (/planning estimate|automatic planning basis/i.test(error)) return "planning-estimate";
+  if (/store basis|documented basis|documented estimate|quote or documented/i.test(error))
+    return "missing-basis";
+  if (/exceeds the entered award ceiling/i.test(error)) return "over-ceiling";
+  if (/^This program awards /i.test(error)) return "exact-award-mismatch";
+  if (/vendor|quantity|unit cost|freight|tax|purpose|milestone|category|basis|amount/i.test(error))
+    return "missing-line-detail";
+  return "invalid-budget";
+}
+
+/**
+ * The one budget gate for Generate and export. When the Funder does not require
+ * a budget, an absent budget never blocks. When it does, every line, price
+ * basis, planning estimate, cap, exact award, and match rule must pass.
+ */
+export function budgetGateStatus(params: {
+  budget?: BudgetInput | null;
+  input?: BudgetInput | null;
+  calculation?: BudgetCalculation | null;
+  required: boolean;
+  rules?: BudgetGateTerms | undefined;
+}): BudgetGateStatus {
+  const input = params.budget ?? params.input ?? null;
+  const calculation = input ? (params.calculation ?? calculateBudget(input)) : null;
+  const blockers: BudgetGateBlocker[] = [];
+  const add = (code: BudgetGateBlockerCode, message: string) => {
+    if (!blockers.some((blocker) => blocker.message === message)) blockers.push({ code, message });
+  };
+  const hasCode = (code: BudgetGateBlockerCode) => blockers.some((b) => b.code === code);
+
+  if (!params.required) {
+    return {
+      required: false,
+      ready: true,
+      complete: Boolean(input && calculation?.valid),
+      blockers: [],
+      warnings: input && calculation && !calculation.valid ? calculation.errors : [],
+    };
+  }
+
+  if (!input || !calculation) {
+    add(
+      "missing-budget",
+      "This Funder requires a budget. Build and confirm it before you generate or export.",
+    );
+    return { required: true, ready: false, complete: false, blockers, warnings: [] };
+  }
+
+  for (const error of calculation.errors) add(budgetBlockerCode(error), error);
+
+  const rules = params.rules ?? {};
+  const ceiling = "awardCeiling" in rules ? rules.awardCeiling : input.awardCeiling;
+  if (
+    !hasCode("over-ceiling") &&
+    ceiling !== null &&
+    ceiling !== undefined &&
+    isNonnegativeFinite(ceiling) &&
+    Number.isFinite(calculation.grantRequest) &&
+    calculation.grantRequest > ceiling + 0.004
+  ) {
+    add(
+      "over-ceiling",
+      `Grant request ${formatMoney(calculation.grantRequest)} exceeds the award ceiling ${formatMoney(ceiling)}.`,
+    );
+  }
+
+  const exact = "exactAward" in rules ? rules.exactAward : input.exactAward;
+  if (
+    !hasCode("exact-award-mismatch") &&
+    exact !== null &&
+    exact !== undefined &&
+    isNonnegativeFinite(exact) &&
+    Number.isFinite(calculation.grantRequest)
+  ) {
+    const gap = money(exact - calculation.grantRequest);
+    if (Math.abs(gap) >= 0.01) {
+      add(
+        "exact-award-mismatch",
+        `This program awards ${formatMoney(exact)}. The request is ${formatMoney(calculation.grantRequest)}, so the budget is ${formatMoney(Math.abs(gap))} ${gap > 0 ? "short" : "over"}.`,
+      );
+    }
+  }
+
+  const neededMatch = rules.matchPercentage;
+  const actualMatch = input.costSharingPercentage;
+  if (
+    typeof neededMatch === "number" &&
+    Number.isFinite(neededMatch) &&
+    neededMatch > 0 &&
+    (!(actualMatch ?? 0) || (actualMatch ?? 0) + 0.0001 < neededMatch)
+  ) {
+    add(
+      "match-shortfall",
+      `This Funder requires a ${neededMatch}% match. Add at least ${neededMatch}% cost share before you generate or export.`,
+    );
+  } else if (
+    rules.matchRequired === true &&
+    !((actualMatch ?? 0) > 0)
+  ) {
+    add(
+      "match-shortfall",
+      "This Funder requires matching funds. Add the required match percentage and match amount.",
+    );
+  }
+
+  return {
+    required: true,
+    ready: blockers.length === 0,
+    complete: blockers.length === 0,
+    blockers,
+    warnings: [],
+  };
+}
+
+function stableNumber(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** Stable value the studio can compare before and after a draft to spot a stale budget. */
+export function budgetFingerprint(input: BudgetInput | null | undefined): string {
+  if (!input) return "";
+  return JSON.stringify({
+    track: input.track ?? "small_business",
+    equipment: input.equipment.map((item) => ({
+      vendor: item.vendor,
+      quantity: stableNumber(item.quantity),
+      unitCost: stableNumber(item.unitCost),
+      freight: stableNumber(item.freight),
+      tax: stableNumber(item.tax),
+      purpose: item.purpose ?? "",
+      milestone: item.milestone ?? "",
+      priceSource: item.priceSource ?? "",
+      basis: item.basis ?? "",
+      suggested: Boolean(item.suggested),
+      planningEstimate: Boolean(item.planningEstimate),
+      estimateConfirmed: Boolean(item.estimateConfirmed),
+    })),
+    institutional: input.institutional.map((item) => ({
+      category: item.category,
+      basis: item.basis,
+      amount: stableNumber(item.amount),
+      purpose: item.purpose ?? "",
+      milestone: item.milestone ?? "",
+      suggested: Boolean(item.suggested),
+      planningEstimate: Boolean(item.planningEstimate),
+      estimateConfirmed: Boolean(item.estimateConfirmed),
+    })),
+    federalCosts: input.federalCosts ?? null,
+    awardCeiling: stableNumber(input.awardCeiling),
+    costSharingPercentage: stableNumber(input.costSharingPercentage),
+    exactAward: stableNumber(input.exactAward),
+    requestStrategy: input.requestStrategy ?? null,
+  });
 }

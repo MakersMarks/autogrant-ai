@@ -43,21 +43,40 @@ export type YesNoQuestion = {
 
 const STARTER: Omit<YesNoQuestion, "id">[] = [
   {
-    tag: "nonprofit_501c3",
+    // One legal-setup answer replaces the old nonprofit-only starter and the
+    // pre-launch legal-structure follow-up. It sets the entity rule matching
+    // uses, and it does not call a sole proprietor unregistered.
+    tag: "legal_entity",
     category: "Your business",
-    question: "Is the organization a 501(c)(3) nonprofit?",
-    helper: "Most programs here are for for-profit businesses. This picks the right list for you.",
-  },
-  {
-    tag: "pre_launch",
-    category: "Your business",
-    question: "Has the business not started selling yet?",
-    helper: "Keeps pre-revenue programs in your matches.",
+    question: "How is the business set up today?",
+    helper:
+      "Pick the closest. A sole proprietor or DBA is a different fact from a business that is not registered yet.",
+    options: [
+      {
+        value: "not_registered",
+        label: "Not registered yet",
+        tags: ["entity_not_registered"],
+      },
+      {
+        value: "sole_proprietor",
+        label: "Sole proprietor or DBA",
+        tags: ["entity_sole_proprietor"],
+      },
+      { value: "llc", label: "LLC", tags: ["entity_llc"] },
+      { value: "corporation", label: "Corporation", tags: ["entity_corporation"] },
+      { value: "partnership", label: "Partnership", tags: ["entity_partnership"] },
+      {
+        value: "nonprofit",
+        label: "Nonprofit (501(c)(3))",
+        tags: ["entity_nonprofit"],
+      },
+    ],
   },
   {
     // One question splits new businesses from established ones, because funders
     // set different rules: some want 12 months of trading before they will read
-    // an application.
+    // an application. "Not open yet" sets pre_launch, so no separate pre-launch
+    // question is needed.
     tag: "early_stage",
     category: "Your business",
     question: "How long has the business been open?",
@@ -179,7 +198,6 @@ const STARTER: Omit<YesNoQuestion, "id">[] = [
  */
 const FOLLOW_UPS: Record<string, readonly string[]> = {
   pre_launch: [
-    "Have you chosen the business's legal structure yet?",
     "Do you have a prototype or initial service offering?",
     "Are you planning to launch in the next 12 months?",
   ],
@@ -284,9 +302,8 @@ const FOLLOW_UP_CATEGORY: Record<string, string> = {
  * never a personal question.
  */
 const ASK_ORDER = [
-  "pre_launch",
+  "legal_entity",
   "early_stage",
-  "nonprofit_501c3",
   "c_use",
   "f_federal",
   "technology_business",

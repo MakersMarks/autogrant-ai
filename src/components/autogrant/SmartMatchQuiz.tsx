@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
-import { useSmartYesNoQuiz } from "@/hooks/useSmartYesNoQuiz";
+import { useSmartYesNoQuiz, type GuestMatch } from "@/hooks/useSmartYesNoQuiz";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
 import { JsonLd } from "@/components/marketing/JsonLd";
@@ -41,7 +41,7 @@ export function SmartMatchQuiz() {
     matchCount,
     matchCountError,
     guest,
-    guestMatches = [],
+    guestGroups = { fitsNow: [], fixFirst: [], notEligible: [] },
     guestReady,
     guestSetup = { state: "", businessKey: "", businessDescription: "" },
     chooseGuestSetup,
@@ -310,7 +310,7 @@ export function SmartMatchQuiz() {
                     What kind of business do you run?
                   </h1>
                   <p className="mt-1.5 text-sm leading-6 text-slate-600">
-                    Pick the closest trade. Ten short questions follow.
+                    Pick the closest trade. Up to ten short questions follow.
                   </p>
                   <div role="radiogroup" aria-label="Kind of business" className="mt-4 grid gap-2">
                     {sortedBusinessOptions().map((type) => {
@@ -442,57 +442,64 @@ export function SmartMatchQuiz() {
                 Your matches
               </h1>
               <p className="mt-1.5 text-sm text-slate-600">
-                {matchCount} checked programs fit your answers. A match is not a promise of money.
-                The funder decides.
+                {guest ? guestGroups.fitsNow.length : matchCount} checked programs fit your
+                answers. A match is not a promise of money. The funder decides.
               </p>
-              {guest && guestMatches.length > 0 && (
-                <ul className="mt-3 space-y-2 text-left">
-                  {guestMatches.map((match) => (
-                    <li
-                      key={match.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50 p-3"
-                    >
-                      <p className="text-sm font-semibold text-slate-900">{match.title}</p>
-                      <p className="mt-0.5 text-xs text-slate-600">
-                        {[match.funder, match.region].filter(Boolean).join(" · ")}
-                      </p>
-                      <p className="mt-1 text-xs font-semibold text-teal-800">{match.deadline}</p>
-                      {match.audienceNote && (
-                        <p className="mt-1 text-xs font-semibold text-amber-800">
-                          {match.audienceNote}
-                        </p>
-                      )}
-                      {match.reason && (
-                        <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                          {match.reason}
-                        </p>
-                      )}
-                      {/* The first choice keeps the founder in AutoGrant. The
-                          funder's own page stays a quiet second link. */}
-                      <a
-                        href={`/?grant=${encodeURIComponent(match.id)}&draft=1`}
-                        className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-amber-300 px-3 py-2 text-xs font-bold text-slate-900 shadow-sm hover:bg-amber-200"
-                      >
-                        Start Draft with AutoGrant →
-                      </a>
-                      {match.url && (
-                        <a
-                          href={match.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-1.5 inline-block text-[11px] font-semibold text-slate-500 underline underline-offset-4"
-                        >
-                          Or read the funder&apos;s page
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {guest && guestMatches.length === 0 && (
-                <p className="mt-3 text-sm text-slate-600">
-                  No checked program fits those answers yet. Try another state or business type.
+              {guest && guestGroups.fixFirst.length > 0 && (
+                <p className="mt-1 text-xs font-semibold text-amber-800">
+                  {guestGroups.fixFirst.length} need a fix first.
                 </p>
+              )}
+              {guest && guestGroups.notEligible.length > 0 && (
+                <p className="mt-0.5 text-xs text-slate-600">
+                  {guestGroups.notEligible.length} are not eligible.
+                </p>
+              )}
+              {guest &&
+                guestGroups.fitsNow.length +
+                  guestGroups.fixFirst.length +
+                  guestGroups.notEligible.length ===
+                  0 && (
+                  <p className="mt-3 text-sm text-slate-600">
+                    No checked program fits those answers yet. Try another state or business type.
+                  </p>
+                )}
+              {guest && guestGroups.fitsNow.length > 0 && (
+                <section aria-label="Fits now" className="mt-4 text-left">
+                  <h2 className="text-sm font-bold text-teal-900">Fits now</h2>
+                  <ul className="mt-2 space-y-2">
+                    {guestGroups.fitsNow.map((match) => (
+                      <GuestMatchCard key={match.id} match={match} readiness="fit" />
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {guest && guestGroups.fixFirst.length > 0 && (
+                <section aria-label="Fix this first" className="mt-4 text-left">
+                  <h2 className="text-sm font-bold text-amber-900">Fix this first</h2>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                    These programs fit your trade and place. Finish the named step before you
+                    start a draft.
+                  </p>
+                  <ul className="mt-2 space-y-2">
+                    {guestGroups.fixFirst.map((match) => (
+                      <GuestMatchCard key={match.id} match={match} readiness="fix" />
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {guest && guestGroups.notEligible.length > 0 && (
+                <section aria-label="Not eligible" className="mt-4 text-left">
+                  <h2 className="text-sm font-bold text-slate-700">Not eligible</h2>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                    The Funder&apos;s own rule excludes your answers. No draft can change this.
+                  </p>
+                  <ul className="mt-2 space-y-2">
+                    {guestGroups.notEligible.map((match) => (
+                      <GuestMatchCard key={match.id} match={match} readiness="not_eligible" />
+                    ))}
+                  </ul>
+                </section>
               )}
               {guest ? (
                 <>
@@ -672,5 +679,54 @@ function ChoiceAnswer({
         Continue
       </button>
     </div>
+  );
+}
+
+/** One guest program card, in its readiness group. Only a fit gets a draft link. */
+function GuestMatchCard({
+  match,
+  readiness,
+}: {
+  match: GuestMatch;
+  readiness: "fit" | "fix" | "not_eligible";
+}) {
+  const reason = readiness === "fit" ? match.reason : (match.readinessReason ?? match.reason);
+  return (
+    <li className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <p className="text-sm font-semibold text-slate-900">{match.title}</p>
+      <p className="mt-0.5 text-xs text-slate-600">
+        {[match.funder, match.region].filter(Boolean).join(" · ")}
+      </p>
+      <p className="mt-1 text-xs font-semibold text-teal-800">{match.deadline}</p>
+      {readiness === "fix" && match.missing && (
+        <p className="mt-1 text-xs font-semibold text-amber-800">Needs: {match.missing}</p>
+      )}
+      {readiness === "not_eligible" && (
+        <p className="mt-1 text-xs font-semibold text-slate-700">Not eligible</p>
+      )}
+      {match.audienceNote && (
+        <p className="mt-1 text-xs font-semibold text-amber-800">{match.audienceNote}</p>
+      )}
+      {reason && <p className="mt-1 text-xs leading-relaxed text-slate-600">{reason}</p>}
+      {/* Only a program the guest fits now can open a draft. A fix or a no stays read-only. */}
+      {readiness === "fit" && (
+        <a
+          href={`/?grant=${encodeURIComponent(match.id)}&draft=1`}
+          className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-amber-300 px-3 py-2 text-xs font-bold text-slate-900 shadow-sm hover:bg-amber-200"
+        >
+          Start Draft with AutoGrant →
+        </a>
+      )}
+      {match.url && (
+        <a
+          href={match.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-1.5 inline-block text-[11px] font-semibold text-slate-500 underline underline-offset-4"
+        >
+          {readiness === "fit" ? "Or read the funder's page" : "Read the Funder's rule"}
+        </a>
+      )}
+    </li>
   );
 }

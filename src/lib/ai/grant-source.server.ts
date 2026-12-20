@@ -7,6 +7,11 @@ import {
   extractApplicationForm,
   type ApplicationFormReading,
 } from "@/lib/grants/application-form";
+import {
+  READER_LIMITS,
+  readerLimitReport,
+  type ReaderLimitsReport,
+} from "@/lib/grants/dossier-state";
 
 /**
  * Full-document reader for grant notices.
@@ -20,11 +25,11 @@ import {
  * When it is hit, the package says so and the UI must show the truncation.
  */
 
-export const MAX_TOTAL_SOURCE_CHARACTERS = 3_000_000;
-export const MAX_SOURCE_BYTES = 25_000_000;
-export const MAX_HTML_BYTES = 6_000_000;
-export const MAX_LINKED_DOCUMENTS = 25;
-export const MAX_DISCOVERED_DOCUMENT_LINKS = 40;
+export const MAX_TOTAL_SOURCE_CHARACTERS = READER_LIMITS.totalSourceCharacters;
+export const MAX_SOURCE_BYTES = READER_LIMITS.sourceBytes;
+export const MAX_HTML_BYTES = READER_LIMITS.htmlBytes;
+export const MAX_LINKED_DOCUMENTS = READER_LIMITS.linkedDocuments;
+export const MAX_DISCOVERED_DOCUMENT_LINKS = READER_LIMITS.discoveredDocumentLinks;
 
 export type GrantSourceKind = "html" | "pdf" | "docx" | "text" | "image";
 
@@ -43,6 +48,8 @@ export type GrantSourcePackage = {
   characters: number;
   truncated: boolean;
   notes: string[];
+  /** Every reader cap, plus the notes that show a cap was reached. */
+  limits: ReaderLimitsReport;
 };
 
 const BLOCKED_HOST =
@@ -127,9 +134,11 @@ function labelFromHtml(value: string) {
 export function discoverGrantDocumentLinks(
   html: string,
   baseUrl: string,
-  limit = MAX_DISCOVERED_DOCUMENT_LINKS,
+  limit: number = MAX_DISCOVERED_DOCUMENT_LINKS,
+  onOverflow?: (omitted: number) => void,
 ): Array<{ url: string; label: string }> {
   const discovered: Array<{ url: string; label: string }> = [];
+  let omitted = 0;
   const seen = new Set<string>();
   try {
     const base = new URL(baseUrl);
@@ -160,12 +169,16 @@ export function discoverGrantDocumentLinks(
       if (seen.has(canonical) || seen.has(resolved)) continue;
       seen.add(resolved);
       seen.add(canonical);
+      if (discovered.length >= limit) {
+        omitted += 1;
+        continue;
+      }
       discovered.push({ url: resolved, label: label || resolved.split("/").pop() || resolved });
     } catch {
       continue;
     }
-    if (discovered.length >= limit) break;
   }
+  if (omitted > 0) onOverflow?.(omitted);
   return discovered;
 }
 
@@ -396,6 +409,7 @@ function assemble(
     characters,
     truncated,
     notes,
+    limits: readerLimitReport(notes),
   };
 }
 
@@ -412,11 +426,24 @@ export async function readGrantDocumentFromUrl(value: string): Promise<GrantSour
   if (!html) return assemble(documents, notes);
 
   const mergedLinks = new Map<string, { url: string; label: string }>();
+  let primaryOverflow = 0;
   for (const link of [
-    ...discoverGrantDocumentLinks(html, primary.url ?? value),
+    ...discoverGrantDocumentLinks(
+      html,
+      primary.url ?? value,
+      MAX_DISCOVERED_DOCUMENT_LINKS,
+      (omitted) => {
+        primaryOverflow = omitted;
+      },
+    ),
     ...discoverEmbeddedFormLinks(html, primary.url ?? value),
   ]) {
     if (!mergedLinks.has(link.url)) mergedLinks.set(link.url, link);
+  }
+  if (primaryOverflow > 0) {
+    notes.push(
+      `This page listed at least ${MAX_DISCOVERED_DOCUMENT_LINKS + primaryOverflow} candidate links; AutoGrant considered the first ${MAX_DISCOVERED_DOCUMENT_LINKS}. Open any other linked rules or upload them for a complete check.`,
+    );
   }
   const links = [...mergedLinks.values()];
   const attempted = links.slice(0, MAX_LINKED_DOCUMENTS);

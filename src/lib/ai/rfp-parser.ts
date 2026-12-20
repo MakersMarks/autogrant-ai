@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { documentTypes, isRestrictedDocumentRequest } from "./proposal-policy";
 import { isProfileOrChoiceField } from "@/lib/grants/application-form";
+import {
+  detectOpenProposalAllowed,
+  detectRubricExpected,
+  evaluateDossier,
+} from "@/lib/grants/dossier-state";
 
 export const administrativeRequirementSchema = z.object({
   id: z.string().min(1).max(200),
@@ -49,6 +54,24 @@ export const grantRequirementBOMSchema = z.object({
   summaryText: z.string().trim().max(8000).optional(),
   extractionStatus: z.enum(["full", "partial", "portal_only"]).optional(),
   extractionNotes: z.array(z.string().max(500)).max(40).optional(),
+  /** One clear state for the whole Funder dossier, with named missing parts. */
+  dossierState: z.enum(["verified", "partial", "blocked"]).optional(),
+  dossierMissing: z.array(z.string().max(500)).max(40).optional(),
+  openProposalAllowed: z.boolean().optional(),
+  rubricPublished: z.boolean().optional(),
+  readerLimits: z
+    .object({
+      maxLinkedDocuments: z.number().int().positive(),
+      maxDiscoveredLinks: z.number().int().positive(),
+      maxSourceCharacters: z.number().int().positive(),
+      maxSourceBytes: z.number().int().positive(),
+      maxHtmlBytes: z.number().int().positive(),
+      maxPrompts: z.number().int().positive(),
+      maxCriteria: z.number().int().positive(),
+      maxNarrativePrompts: z.number().int().positive(),
+      limitHits: z.array(z.string().max(500)).max(30).optional(),
+    })
+    .optional(),
   extractedPrompts: z
     .array(
       z.object({
@@ -586,6 +609,8 @@ export function verifyExtractedRequirements(
     (formattingHasRequirements && !formattingValuesVerified ? 1 : 0);
   const notes = [...(bom.extractionNotes ?? [])];
   const sourceText = verifiedSources.map((source) => source.text).join(" ");
+  const openProposalAllowed =
+    bom.openProposalAllowed === true || detectOpenProposalAllowed(sourceText);
   const accessLimited =
     /sign[ -]?in required|log[ -]?in required|authentication required|account required|portal access only/iu.test(
       sourceText,
@@ -609,8 +634,9 @@ export function verifyExtractedRequirements(
     evidence.length > 0 ||
     documents.length > 0 ||
     administrativeRequirements.length > 0 ||
-    verifiedFormattingHasRequirements;
-  if (!hasActionableFindings && verifiedSources.length > 0 && !accessLimited) {
+    verifiedFormattingHasRequirements ||
+    openProposalAllowed;
+  if (!hasActionableFindings && openProposalAllowed === false && verifiedSources.length > 0 && !accessLimited) {
     notes.push(
       "The public source was readable, but no exact application prompt or scoring criterion could be verified. Read the funder's official application instructions in the portal.",
     );
@@ -621,6 +647,22 @@ export function verifyExtractedRequirements(
       : hasActionableFindings
         ? "partial"
         : "portal_only";
+  const dossier = evaluateDossier({
+    grantTitle: bom.grantTitle,
+    extractionStatus,
+    extractionNotes: notes,
+    coverage: bom.coverage,
+    sourceDocuments: bom.sourceDocuments,
+    sourceText,
+    extractedPrompts: prompts,
+    rubricCriteria: criteria,
+    aiDraftableDocuments: documents,
+    userRequiredEvidence: evidence,
+    administrativeRequirements,
+    formatting,
+    openProposalAllowed,
+    rubricExpected: detectRubricExpected(sourceText),
+  });
 
   return {
     ...bom,
@@ -632,17 +674,30 @@ export function verifyExtractedRequirements(
     formatting,
     extractionStatus,
     extractionNotes: notes,
+    openProposalAllowed,
+    rubricPublished: dossier.rubricPublished,
+    dossierState: dossier.state,
+    ...(dossier.missing.length ? { dossierMissing: dossier.missing } : {}),
+    readerLimits: dossier.readerLimits,
   };
 }
 
 export function requirementChecklistFileName(input: {
   grantTitle: string;
   extractionStatus?: GrantRequirementBOM["extractionStatus"];
+  dossierState?: GrantRequirementBOM["dossierState"];
 }): string {
-  const status =
-    input.extractionStatus === "full"
-      ? "Verified"
+  const state =
+    input.dossierState ??
+    (input.extractionStatus === "full"
+      ? "verified"
       : input.extractionStatus === "partial"
+        ? "partial"
+        : "blocked");
+  const status =
+    state === "verified"
+      ? "Verified"
+      : state === "partial"
         ? "Partially Verified"
         : "Source Checklist (portal-only)";
   const title =
@@ -659,20 +714,33 @@ export function portalOnlyRequirements(input: {
   guidelinesUrl?: string;
   note: string;
 }): GrantRequirementBOM {
+  const extractionNotes = [
+    input.note,
+    "Verify exact prompt wording and rubric weights directly in the funder's official guidelines before submitting.",
+  ];
+  const dossier = evaluateDossier({
+    grantTitle: input.grantTitle,
+    extractionStatus: "portal_only",
+    extractionNotes,
+    openProposalAllowed: false,
+    rubricExpected: false,
+  });
   return {
     grantId: input.grantId,
     grantTitle: input.grantTitle,
     ...(input.guidelinesUrl ? { guidelinesUrl: input.guidelinesUrl } : {}),
     extractionStatus: "portal_only",
-    extractionNotes: [
-      input.note,
-      "Verify exact prompt wording and rubric weights directly in the funder's official guidelines before submitting.",
-    ],
+    extractionNotes,
     extractedPrompts: [],
     rubricCriteria: [],
     formatting: { submissionMedium: "not_stated" },
     aiDraftableDocuments: [],
     userRequiredEvidence: [],
+    openProposalAllowed: false,
+    rubricPublished: false,
+    dossierState: dossier.state,
+    ...(dossier.missing.length ? { dossierMissing: dossier.missing } : {}),
+    readerLimits: dossier.readerLimits,
   };
 }
 
@@ -885,6 +953,8 @@ export function mergeRequirementBOMs(input: {
   sourceDocuments?: GrantRequirementBOM["sourceDocuments"];
   notes?: readonly string[];
   guidelinesUrl?: string;
+  openProposalAllowed?: boolean;
+  sourceText?: string;
 }): GrantRequirementBOM {
   // Never merge a section extracted for another grant into this checklist.
   const parts = input.parts.filter((part) => part.grantId === input.grantId);
@@ -1067,6 +1137,38 @@ export function mergeRequirementBOMs(input: {
     }
   }
 
+  const openProposalAllowed =
+    input.openProposalAllowed === true ||
+    parts.some((part) => part.openProposalAllowed === true) ||
+    detectOpenProposalAllowed(input.sourceText ?? "");
+  const inheritedBlocked = parts
+    .filter((part) => part.dossierState === "blocked")
+    .flatMap((part) => part.dossierMissing ?? []);
+  const dossier = evaluateDossier({
+    grantTitle: input.grantTitle,
+    extractionStatus,
+    extractionNotes: notes,
+    coverage: input.coverage,
+    sourceDocuments: cappedSourceDocuments,
+    sourceText: input.sourceText,
+    extractedPrompts: cappedPrompts,
+    rubricCriteria: cappedCriteria,
+    aiDraftableDocuments: cappedDocuments,
+    userRequiredEvidence: cappedEvidence,
+    administrativeRequirements: cappedAdministrative ?? [],
+    formatting,
+    openProposalAllowed,
+    rubricExpected:
+      detectRubricExpected(input.sourceText ?? "") ||
+      cappedCriteria.length > 0 ||
+      parts.some(
+        (part) =>
+          part.rubricPublished === true ||
+          (part.dossierMissing ?? []).some((item) => /scoring criteria|rubric/iu.test(item)),
+      ),
+    extraBlockedReasons: inheritedBlocked,
+  });
+
   return {
     grantId: input.grantId,
     grantTitle: input.grantTitle,
@@ -1089,6 +1191,11 @@ export function mergeRequirementBOMs(input: {
         }
       : {}),
     ...(cappedSourceDocuments ? { sourceDocuments: cappedSourceDocuments } : {}),
+    openProposalAllowed: dossier.openProposalAllowed,
+    rubricPublished: dossier.rubricPublished,
+    dossierState: dossier.state,
+    ...(dossier.missing.length ? { dossierMissing: dossier.missing } : {}),
+    readerLimits: dossier.readerLimits,
   };
 }
 

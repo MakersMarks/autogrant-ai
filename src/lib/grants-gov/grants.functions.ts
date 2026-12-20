@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
@@ -36,6 +37,35 @@ import {
   samBackendReview,
 } from "@/lib/grants/sam-registration";
 import { fetchSamLookup } from "./sam-review.server";
+import { directoryPrograms } from "@/lib/grants/directory";
+import { grantNeeds } from "@/lib/grants/grant-needs";
+import {
+  OWNER_FACT_LABELS,
+  screenEligibility,
+  type OwnerFacts,
+  type OwnerType,
+  type ScreenProgram,
+} from "@/lib/grants/eligibility-screen";
+import {
+  scoreGrantOpportunity,
+  scoringInputFromUnifiedGrant,
+  MAX_FIT_SCORE,
+  type GrantScore,
+  type GrantScoringEvidence,
+  type GrantScoringProfile,
+  type ScoringOpportunity,
+} from "./scoring";
+import {
+  goNoGoDecision,
+  step2ListingFromGrant,
+  type GrantApplicationPreview,
+  type Step2GrantLike,
+  type Step2Listing,
+} from "@/lib/grants/step2-verdict";
+import { mapSiteGrantToUnified, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
+import { extractSectionRequirements } from "@/lib/grants/section-requirements";
+import { extractAdministrativeRequirementsReport } from "@/lib/grants/admin-requirements";
+import { readGrantDocumentFromUrl, readGrantsGovOpportunity } from "@/lib/ai/grant-source.server";
 
 const GRANTS_GOV_API = "https://api.grants.gov/v1/api";
 const SIMPLER_GRANTS_API = "https://api.simpler.grants.gov";
@@ -1088,37 +1118,490 @@ export const summarizeGrantListing = createServerFn({ method: "POST" })
     return { summary: text };
   });
 
+type FitProfileRow = {
+  project_name?: string | null;
+  entity_type?: string | null;
+  sector_code?: string | null;
+  industry?: string | null;
+  lifecycle_stage?: string | null;
+  funding_purpose?: string | null;
+  funding_goal?: string | null;
+  location?: string | null;
+  demographics?: string[] | null;
+  months_in_business?: number | null;
+  annual_revenue?: number | null;
+  employee_count?: number | null;
+  income_band?: string | null;
+  naics_code?: string | null;
+  ein?: string | null;
+  uei?: string | null;
+  voice_sample?: string | null;
+};
+
+type FitEvidenceRow = {
+  slot_key?: string | null;
+  category_tag?: string | null;
+  grant_id?: string | null;
+};
+
+async function loadFitProfile(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<{ row: FitProfileRow; evidence: GrantScoringEvidence[] }> {
+  const profileResult = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", userId)
+    .maybeSingle();
+  if (profileResult.error) throw new Error("Could not read your intake profile.");
+  if (!profileResult.data) throw new Error("Save your intake profile before checking fit.");
+  const row = profileResult.data as unknown as FitProfileRow;
+  const evidenceResult = (await supabase
+    .from("vault_documents")
+    .select("slot_key, category_tag, grant_id")
+    .eq("user_id", userId)) as unknown as {
+    data: FitEvidenceRow[] | null;
+    error: { message: string } | null;
+  };
+  const evidence: GrantScoringEvidence[] = evidenceResult.error
+    ? []
+    : (evidenceResult.data ?? [])
+        .filter((doc) => Boolean(doc.slot_key))
+        .map((doc) => ({
+          slotKey: String(doc.slot_key),
+          ...(doc.category_tag ? { categoryTag: doc.category_tag } : {}),
+          ...(doc.grant_id ? { grantId: doc.grant_id } : {}),
+        }));
+  return { row, evidence };
+}
+
+function scoringProfileFromRow(row: FitProfileRow): GrantScoringProfile {
+  return {
+    projectName: row.project_name ?? "",
+    entityType: row.entity_type ?? "",
+    sectorCode: row.sector_code ?? "",
+    industry: row.industry ?? "",
+    lifecycleStage: row.lifecycle_stage ?? "",
+    fundingPurpose: row.funding_purpose ?? "",
+    fundingGoal: row.funding_goal ?? "",
+    location: row.location ?? "",
+    demographics: row.demographics ?? [],
+    ...(row.months_in_business !== null && row.months_in_business !== undefined
+      ? { monthsInBusiness: row.months_in_business }
+      : {}),
+    ...(row.annual_revenue !== null && row.annual_revenue !== undefined
+      ? { annualRevenue: row.annual_revenue }
+      : {}),
+    ...(row.employee_count !== null && row.employee_count !== undefined
+      ? { employeeCount: row.employee_count }
+      : {}),
+    ...(row.income_band ? { incomeBand: row.income_band } : {}),
+    ...(row.naics_code ? { naicsCode: row.naics_code } : {}),
+    ...(row.voice_sample?.trim() ? { businessStory: row.voice_sample } : {}),
+  };
+}
+
+function ownerFactsFromRow(row: FitProfileRow, evidence: readonly GrantScoringEvidence[]): OwnerFacts {
+  const identifiers = evidence.map((doc) => `${doc.slotKey} ${doc.categoryTag ?? ""}`).join(" ");
+  const months =
+    typeof row.months_in_business === "number" && row.months_in_business >= 0
+      ? row.months_in_business
+      : null;
+  const place = parseLocation(row.location ?? "");
+  const tags = (row.demographics ?? []).map((tag) => String(tag).toLowerCase());
+  let ownerType: OwnerType = "";
+  if (tags.some((tag) => /women|woman|female|wosb/.test(tag))) ownerType = "woman";
+  else if (tags.some((tag) => /veteran/.test(tag))) ownerType = "veteran";
+  else if (tags.some((tag) => /minority|black|hispanic|asian|indigenous|pacific|mena/.test(tag))) {
+    ownerType = "minority";
+  } else if (tags.length) ownerType = "none";
+  const hasEin =
+    Boolean(row.ein?.trim()) || /\bein\b|(?:^|[_-])ein(?:[_-]|$)/iu.test(identifiers);
+  const hasUei =
+    Boolean(row.uei?.trim()) || /\bsam\b|\buei\b|unique entity/iu.test(identifiers);
+  return {
+    entityType: row.entity_type ?? "",
+    hasEin: hasEin ? true : null,
+    yearsInBusiness: months === null ? null : Math.floor(months / 12),
+    employeeCount: row.employee_count ?? null,
+    state: place.stateCode,
+    city: place.city,
+    ownerType,
+    hasUei: hasUei ? true : null,
+    monthsInBusiness: months,
+    lifecycleStage: row.lifecycle_stage ?? "",
+  };
+}
+
+function screenProgramForOpportunity(
+  opportunity: ScoringOpportunity,
+  needs: ReturnType<typeof grantNeeds> | null,
+): ScreenProgram {
+  const scope = opportunity.geographicScope;
+  const states = [...(scope?.allowedStates ?? []), ...(opportunity.eligibleStates ?? [])].filter(
+    (code) => code && !["ALL", "US", "NATIONAL"].includes(code.toUpperCase()),
+  );
+  const text = [
+    opportunity.title,
+    opportunity.summaryText ?? "",
+    ...(opportunity.prerequisites ?? []),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return {
+    title: opportunity.title,
+    federal: opportunity.grantTier === "Federal",
+    ...(states.length ? { states: [...new Set(states)] } : {}),
+    ...(scope?.allowedCities?.length ? { cities: scope.allowedCities } : {}),
+    ...(typeof opportunity.minMonthsInBusiness === "number"
+      ? { minMonthsInBusiness: opportunity.minMonthsInBusiness }
+      : {}),
+    ...(typeof opportunity.maxEmployees === "number"
+      ? { maxEmployees: opportunity.maxEmployees }
+      : {}),
+    ...(typeof opportunity.minEmployees === "number"
+      ? { minEmployees: opportunity.minEmployees }
+      : {}),
+    ...(/\b(?:actively operating|already operating|currently operating|not an idea|existing business only)\b/iu.test(
+      text,
+    )
+      ? { requiresOperatingBusiness: true }
+      : {}),
+    ...(needs?.ein.status === "required" ? { requiresEin: true } : {}),
+  };
+}
+
+type ResolvedAuditGrant = {
+  opportunity: ScoringOpportunity;
+  listing: Step2Listing;
+  needs: ReturnType<typeof grantNeeds> | null;
+};
+
+function auditGrantFromUnified(
+  grant: UnifiedGrant,
+  listingGrant: Step2GrantLike = grant,
+): ResolvedAuditGrant {
+  const needs = grantNeeds({
+    ...grant,
+    screen: grant.poolTier === "federal" ? { federal: true, requiresUei: true } : null,
+  });
+  return { opportunity: scoringInputFromUnifiedGrant(grant), listing: step2ListingFromGrant(listingGrant), needs };
+}
+
+async function resolveAuditGrant(
+  supabase: SupabaseClient,
+  data: { id: string; title: string },
+): Promise<ResolvedAuditGrant> {
+  if (/^\d+$/u.test(data.id)) {
+    const d = await detail(data.id);
+    assertNonDilutiveFederalDetail(d);
+    const days = daysUntil(d.responseDate);
+    const closed = days !== null && days < 0;
+    const summaryText = [d.description, d.eligibilityNotes].filter(Boolean).join(" ");
+    const prerequisites = d.eligibilityNotes ? [d.eligibilityNotes] : [];
+    const title = d.title || data.title;
+    const opportunity: ScoringOpportunity = {
+      id: data.id,
+      title,
+      agency: d.agencyName,
+      grantTier: "Federal",
+      eligibility: d.eligibility,
+      categories: d.categories,
+      awardFloor: d.awardFloor,
+      awardCeiling: d.awardCeiling,
+      numberOfAwards: d.numberOfAwards,
+      costSharePercentage: null,
+      costSharingRequired: Boolean(d.costSharing),
+      prerequisites,
+      summaryText,
+      ...(closed ? { status: "closed" } : {}),
+    };
+    const listing = step2ListingFromGrant({
+      id: data.id,
+      title,
+      summaryText: d.description,
+      eligibilityNotes: d.eligibilityNotes,
+      prerequisites,
+      costSharingRequired: d.costSharing === null ? null : Boolean(d.costSharing),
+      awardFloor: d.awardFloor,
+      awardCeiling: d.awardCeiling,
+      grantTier: "Federal",
+      funderName: d.agencyName,
+      url: d.moreInfoUrl ?? `https://www.grants.gov/search-results-detail/${data.id}`,
+      ...(closed ? { status: "closed" } : {}),
+    });
+    const needs = grantNeeds({
+      title,
+      summaryText,
+      prerequisites,
+      screen: { federal: true, requiresUei: true },
+    });
+    return { opportunity, listing, needs };
+  }
+  const curated = [...directoryPrograms, ...registryGrants].find((grant) => grant.id === data.id);
+  if (curated) return auditGrantFromUnified(curated);
+
+  const siteResult = await supabase
+    .from("site_grants")
+    .select("*")
+    .eq("id", data.id)
+    .maybeSingle();
+  if (siteResult.error) {
+    throw new Error("Could not read this program record. Try again.");
+  }
+  if (siteResult.data) {
+    const raw = siteResult.data as unknown as SiteGrantRow;
+    const grant = mapSiteGrantToUnified({ ...raw, title: raw.title || data.title });
+    if (!isNonDilutiveGrant(grant)) {
+      throw new Error(
+        "This program is a loan, guarantee, royalty, or equity arrangement, not a non-dilutive grant. AutoGrant does not recommend it.",
+      );
+    }
+    return auditGrantFromUnified(grant, {
+      ...grant,
+      costSharingRequired: raw.cost_sharing_required ?? null,
+    });
+  }
+  throw new Error(
+    "This program is not in the checked directory or the program table. Refresh the matched grants feed and try again.",
+  );
+}
+
+/**
+ * Deterministic Go / No-Go check. It reads the signed-in profile and Vault,
+ * then runs the same scoring and eligibility rules as the feed. It never asks
+ * a model to guess a verdict.
+ */
+export async function auditGrantFitForUser(input: {
+  supabase: SupabaseClient;
+  userId: string;
+  grant: { id: string; title: string };
+}) {
+  const { row, evidence } = await loadFitProfile(input.supabase, input.userId);
+  const profile = scoringProfileFromRow(row);
+  const { opportunity, listing, needs } = await resolveAuditGrant(input.supabase, input.grant);
+  const baseScore = scoreGrantOpportunity({ opportunity, profile, evidence });
+  const screening = screenEligibility(
+    ownerFactsFromRow(row, evidence),
+    screenProgramForOpportunity(opportunity, needs),
+  );
+  const extraBlockers =
+    screening.status === "blocked" && screening.reason ? [screening.reason] : [];
+  const newBlockers = extraBlockers.filter(
+    (reason) => !baseScore.hardDisqualifiers.includes(reason),
+  );
+  const score: GrantScore =
+    newBlockers.length > 0
+      ? {
+          ...baseScore,
+          eligible: false,
+          fitScore: 0,
+          hardDisqualifiers: [...baseScore.hardDisqualifiers, ...newBlockers],
+          fitBreakdown: {
+            operatingStage: 0,
+            awardAndMatchBurden: 0,
+            demographicAndGeographicPriority: 0,
+            eligibilityMatch: 0,
+            vaultReadiness: 0,
+          },
+        }
+      : baseScore;
+  const screeningGaps =
+    screening.status === "unknown"
+      ? screening.missing
+          .map((key) => OWNER_FACT_LABELS[key])
+          .filter((label) => Boolean(label))
+      : [];
+  const decision = goNoGoDecision({ listing, score, screeningGaps });
+  return {
+    verdict: decision.verdict,
+    label: decision.label,
+    summary: decision.summary,
+    reasons: [...decision.blockers, ...decision.cautions],
+    blockers: decision.blockers,
+    cautions: decision.cautions,
+    costSharing: decision.costShare.required,
+    costShareLabel: decision.costShare.label,
+    costShareDetail: decision.costShare.detail,
+    effortLabel: decision.effort.label,
+    fitScore: score.fitScore,
+    maxFitScore: MAX_FIT_SCORE,
+    alignmentLabel: decision.alignmentLabel,
+    canStartDraft: decision.canStartDraft,
+  };
+}
+
 export const auditGrantFit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) =>
     z
       .object({
-        id: z.string().regex(/^\d+$/),
-        title: z.string().max(500),
+        id: z.string().trim().min(1).max(200),
+        title: z.string().trim().min(1).max(500),
       })
       .parse(i),
   )
-  .handler(async ({ data }) => {
-    const d = await detail(data.id);
-    assertNonDilutiveFederalDetail(d);
-    const { generateWithGemini } = await import("@/lib/ai/ai.server");
-    const verdict: "GO" | "CAUTION" | "NO-GO" =
-      d.eligibility.length === 0 && !d.eligibilityNotes ? "CAUTION" : "GO";
-    const report = await generateWithGemini(
-      "Provide a concise Go / No-Go fit check based strictly on the listing facts provided. Do not invent eligibility rules or requirements not present in the listing.",
-      JSON.stringify({
-        id: data.id,
-        title: data.title,
-        eligibility: d.eligibility,
-        eligibilityNotes: d.eligibilityNotes,
-        awardFloor: d.awardFloor,
-        awardCeiling: d.awardCeiling,
-        costSharing: d.costSharing,
-      }),
-    );
+  .handler(async ({ data, context }) =>
+    auditGrantFitForUser({
+      supabase: context.supabase as unknown as SupabaseClient,
+      userId: context.userId,
+      grant: data,
+    }),
+  );
+
+/** Read-only preview of the notice's questions, rubric, and attachments. */
+export const previewGrantRequirements = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z
+      .object({
+        id: z.string().trim().min(1).max(200),
+        title: z.string().trim().min(1).max(500),
+        officialUrl: z.string().trim().url().max(2048).optional(),
+        grantsGovId: z.string().trim().regex(/^\d{3,}$/u).max(20).optional(),
+      })
+      .parse(i),
+  )
+  .handler(async ({ data }): Promise<GrantApplicationPreview> => {
+    const empty = (
+      readStatus: GrantApplicationPreview["readStatus"],
+      notes: string[],
+    ): GrantApplicationPreview => ({
+      grantId: data.id,
+      readStatus,
+      prompts: [],
+      criteria: [],
+      administrativeItems: [],
+      notes: [...new Set(notes)].slice(0, 20),
+    });
+    const grantsGovId =
+      data.grantsGovId ?? (/^\d{3,}$/u.test(data.id) ? data.id : undefined);
+    let source: Awaited<ReturnType<typeof readGrantDocumentFromUrl>>;
+    try {
+      if (grantsGovId) {
+        source = await readGrantsGovOpportunity(grantsGovId);
+      } else if (data.officialUrl) {
+        source = await readGrantDocumentFromUrl(data.officialUrl);
+      } else {
+        return empty("unreadable", [
+          "This listing has no public page to read. Open the funder's page.",
+        ]);
+      }
+    } catch (error) {
+      return empty("unreadable", [
+        error instanceof Error ? error.message : "The public page could not be read.",
+        "AutoGrant could not read the public notice. Open the funder's page.",
+      ]);
+    }
+    const text = source.text.trim();
+    if (!text) return empty("unreadable", source.notes);
+    const section = extractSectionRequirements(text, { maxPrompts: 60, maxDocuments: 20 });
+    const admin = extractAdministrativeRequirementsReport(text, {
+      maxPerCategory: 12,
+      maxTotal: 60,
+    });
+    const trailingLimit = /\s*\b\d[\d,]*\s*(?:words?|characters?)\s*(?:max(?:imum)?|limit)\s*$/iu;
+    const prompts: GrantApplicationPreview["prompts"] = section.prompts.slice(0, 40).map((item) => {
+      const question = item.question.replace(trailingLimit, "").trim() || item.question;
+      return {
+        question,
+        ...(item.maxWords ? { maxWords: item.maxWords } : {}),
+        ...(item.maxCharacters ? { maxCharacters: item.maxCharacters } : {}),
+        ...(item.maxPages ? { maxPages: item.maxPages } : {}),
+        ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
+        ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
+      };
+    });
+    const criteria: GrantApplicationPreview["criteria"] = section.criteria.slice(0, 30).map((item) => ({
+      criterion: item.criterion,
+      ...(item.weightPercent !== undefined ? { weightPercent: item.weightPercent } : {}),
+      ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
+      ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
+    }));
+    const allowedCategories = new Set([
+      "attachment",
+      "length",
+      "format",
+      "deadline",
+      "submission",
+      "budget",
+    ]);
+    const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim();
+    const promptQuestions = section.prompts.map((item) => normalize(item.question));
+    const deadlineDates = (text: string) =>
+      [
+        ...text.matchAll(
+          /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/giu,
+        ),
+      ].map((match) => `${match[1]!.toLowerCase()} ${Number(match[2])} ${match[3]}`);
+    const seenDeadlineDates = new Set<string>();
+    const seenAdmin = new Set<string>();
+    const administrativeItems: GrantApplicationPreview["administrativeItems"] = admin.items
+      .filter((item) => {
+        if (!allowedCategories.has(item.category)) return false;
+        const requirement = normalize(item.requirement);
+        const quote = normalize(item.evidenceQuote ?? "");
+        if (item.category === "length") {
+          if (requirement.includes("form question:") || quote.includes("form question:")) {
+            return false;
+          }
+          if (
+            promptQuestions.some(
+              (question) =>
+                question.length > 10 &&
+                (question.includes(requirement) || requirement.includes(question)),
+            )
+          ) {
+            return false;
+          }
+        }
+        if (item.category === "deadline") {
+          if (/\bnot a deadline\b/iu.test(requirement)) return false;
+          const dates = deadlineDates(item.requirement);
+          if (dates.some((date) => seenDeadlineDates.has(date))) return false;
+          for (const date of dates) seenDeadlineDates.add(date);
+        }
+        const key = `${item.category}:${normalize(item.label)}:${requirement}`;
+        if (seenAdmin.has(key)) return false;
+        seenAdmin.add(key);
+        return true;
+      })
+      .slice(0, 30)
+      .map((item) => ({
+        id: item.id,
+        category: item.category,
+        label: item.label,
+        requirement: item.requirement,
+        ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
+        ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
+      }));
+    const notes = [...source.notes];
+    if (source.truncated) notes.push("Part of the notice was not read. Check the full official notice.");
+    if (!prompts.length && !criteria.length && !administrativeItems.length) {
+      notes.push(
+        "AutoGrant found no written questions or limits on these public pages. Open the official notice to check.",
+      );
+    }
     return {
-      verdict,
-      costSharing: Boolean(d.costSharing),
-      report,
+      grantId: data.id,
+      readStatus: source.truncated ? "partial" : "read",
+      prompts,
+      criteria,
+      administrativeItems,
+      ...(section.period
+        ? {
+            periodOfPerformance: {
+              ...(section.period.months ? { months: section.period.months } : {}),
+              evidenceQuote: section.period.evidenceQuote,
+            },
+          }
+        : {}),
+      sourceDocuments: source.documents.map((doc) => ({
+        label: doc.label,
+        ...(doc.url ? { url: doc.url } : {}),
+        ...(doc.kind ? { kind: doc.kind } : {}),
+        characters: doc.characters,
+      })),
+      notes: [...new Set(notes)].slice(0, 20),
     };
   });

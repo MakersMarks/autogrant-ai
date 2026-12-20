@@ -8,6 +8,7 @@ import {
   type SectionSpec,
 } from "./proposal-policy";
 import type { GrantRequirementBOM } from "./rfp-parser";
+import type { DossierState } from "@/lib/grants/dossier-state";
 
 type NoticeDocument = GrantRequirementBOM["aiDraftableDocuments"][number];
 type Section = { title: string; body: string };
@@ -570,11 +571,26 @@ export function checkPackage(input: {
   required: readonly RequiredDocument[];
   bom?: GrantRequirementBOM | null | undefined;
   hasValidBudget: boolean;
+  dossierState?: DossierState | null | undefined;
+  dossierMissing?: readonly string[] | undefined;
 }): PackageReadiness {
   const blocking: string[] = [];
   const warnings: string[] = [];
   const missing: RequiredDocument[] = [];
   const checks: DocumentCheck[] = [];
+
+  const dossierState = input.dossierState ?? input.bom?.dossierState;
+  if (dossierState && dossierState !== "verified") {
+    const missingParts = (input.dossierMissing ?? input.bom?.dossierMissing ?? [])
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const detail = missingParts.slice(0, 5).join(" ");
+    blocking.push(
+      dossierState === "blocked"
+        ? `The Funder dossier is blocked: ${detail || "the official notice could not be read."} Open the Funder portal or upload the notice, then read it again.`
+        : `The Funder dossier is partial: ${detail || "some required parts were not found."} Upload or paste the missing notice, then read it again.`,
+    );
+  }
 
   for (const document of input.required) {
     const drafted = input.documents[document.type];

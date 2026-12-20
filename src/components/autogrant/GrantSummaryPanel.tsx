@@ -7,6 +7,12 @@ import { summarizeGrantListing } from "@/lib/grants-gov/grants.functions";
 import { grantNeeds } from "@/lib/grants/grant-needs";
 import { visibleSamTextLines } from "@/lib/grants/sam-registration";
 import { GrantNeedsPanel } from "./GrantNeedsPanel";
+import { ApplicationRequirementsPreview } from "./ApplicationRequirementsPreview";
+import {
+  costShareObligation,
+  effortTier,
+  step2ListingFromGrant,
+} from "@/lib/grants/step2-verdict";
 
 type SummaryGrant = Grant & {
   eligibleEntityTypes?: readonly string[];
@@ -47,6 +53,9 @@ export function GrantSummaryPanel({ grant }: { grant: SummaryGrant }) {
       : "Not stated in the saved listing.");
   const requirements = visibleSamTextLines(grant.prerequisites);
   const summaryText = grant.summaryText?.trim() ?? "";
+  const listing = step2ListingFromGrant(grant);
+  const costShare = costShareObligation(listing);
+  const effort = effortTier(listing);
   const needs = grantNeeds({
     title: grant.title,
     summaryText: grant.summaryText,
@@ -100,6 +109,21 @@ export function GrantSummaryPanel({ grant }: { grant: SummaryGrant }) {
         <Fact label="Funder" value={grant.funder ?? ""} />
         <Fact label="Who can apply" value={eligibility} />
       </div>
+
+      {costShare.required && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+          {costShare.label} {costShare.detail}
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        <span className="font-semibold text-foreground">Estimated effort:</span> {effort.label}
+      </p>
+      <ApplicationRequirementsPreview
+        grantId={grant.id}
+        title={grant.title}
+        officialUrl={officialUrl}
+        grantsGovId={/^\d{3,}$/u.test(grant.id) ? grant.id : undefined}
+      />
 
       <GrantNeedsPanel needs={needs} />
 

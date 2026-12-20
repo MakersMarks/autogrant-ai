@@ -40,8 +40,10 @@ const DEFENSE_FUNDER =
 const DEFENSE_TOPIC =
   /\b(?:anti[- ]?submarine|submarine warfare|subsea warfare|undersea warfare|collapsible drones?|unmanned (?:air|sea|underwater) (?:systems?|vehicles?|drones?)|mobile sea[- ]based launch|sea[- ]based launch|b-?52|bomber|missile guidance|missiles?|weapons?|munitions?|ballistic|hypersonic|radar|electronic warfare|cyber warfare|lethal|torpedo|sonar|naval fleet|fleet warfare|battlefield|national security|defense research|defense technology|military (?:research|technology|hardware|systems?|operations?|contracts?|solicitations?|topics?))\b/iu;
 
-const HEALTH_FUNDER =
-  /\b(?:national institutes? of health|nih|hhs|health and human services|centers? for disease control|food and drug administration|fda|health resources and services|hrsa|substance abuse and mental health|samhsa|centers? for medicare|medicaid|national cancer institute|nci|ninds|nhlbi|niddk|(?:state\s+)?(?:department|dept\.?)\s+of\s+(?:public\s+)?health)\b/iu;
+const FEDERAL_HEALTH_FUNDER =
+  /\b(?:national institutes? of health|nih|hhs|health and human services|centers? for disease control|food and drug administration|fda|health resources and services|hrsa|substance abuse and mental health|samhsa|centers? for medicare|medicaid|national cancer institute|nci|ninds|nhlbi|niddk)\b/iu;
+const STATE_HEALTH_FUNDER =
+  /\b(?:state\s+)?(?:department|dept\.?)\s+of\s+(?:public\s+)?health\b/iu;
 const HEALTH_TOPIC =
   /\b(?:clinical trials?|medical research|biomedic\w*|biotech\w*|biomanufactur\w*|pharmaceutic\w*|pharmac(?:y|ies|ist\w*)|prescription drugs?|therap\w*|diagnos\w*|vaccines?|oncology|cancers?|hiv(?:\s*(?:\/|and)\s*aids)?|alzheimer'?s?|dementia|neuroscience|brain initiative|genom\w*|patients?|hospitals?|diseases?|drug discovery|medical devices?|health benefits management|medical scientists?|physicians?|nurs\w*|dental|dentist\w*|behavioral health|mental health|substance use|public health|telehealth|healthcare|health care|medical|medicare|medicaid|long covid|post[- ]covid|healthy child(?:ren|hood)?|child development|early childhood development)\b/iu;
 
@@ -120,9 +122,10 @@ export function detectProgramDomains(input: ProgramDomainText): ProgramDomain[] 
     domains.push("defense");
   }
   if (
-    HEALTH_FUNDER.test(funderAndAgency) ||
     HEALTH_TOPIC.test(title) ||
-    HEALTH_TOPIC.test(categories)
+    HEALTH_TOPIC.test(categories) ||
+    FEDERAL_HEALTH_FUNDER.test(funderAndAgency) ||
+    (STATE_HEALTH_FUNDER.test(funderAndAgency) && HEALTH_TOPIC.test(summary))
   ) {
     domains.push("health");
   }

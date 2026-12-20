@@ -41,8 +41,23 @@ import { auditBudgetFor } from "@/lib/drafting/audit-budget";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
 import { isScaffoldBody, standardTemplate } from "@/lib/ai/standard-template";
 import { useFounderVoice } from "./use-founder-voice";
-import { buildBudgetJustification, type BudgetInput, BudgetCalculation } from "@/lib/budget";
+import {
+  budgetGateStatus,
+  budgetRequiredByFunder,
+  buildBudgetJustification,
+  calculateBudget,
+  type BudgetInput,
+  type BudgetCalculation,
+} from "@/lib/budget";
 import { loadBudget, loadRecentBudget, saveBudget } from "@/lib/budget-store";
+import { loadBudgetRecord } from "@/lib/budget-record";
+import { evaluateDossier, readerLimitNotes } from "@/lib/grants/dossier-state";
+import {
+  generateGateBlockers,
+  packageGateBlockers,
+  type GateFixTarget,
+} from "@/lib/drafting/generate-gate";
+import { StarkInterview } from "./StarkInterview";
 import {
   checkDocument,
   checkPackage,
@@ -238,16 +253,55 @@ function ProposalStudioForGrant({
   const [budgetInput, setBudgetInput] = useState<BudgetInput | null>(null);
   // This grant keeps its own budget. A new grant starts from the last one, so
   // applying to several funders does not mean typing the same lines again.
-  const [seedBudget] = useState<{ input: BudgetInput | null; reused: boolean }>(() => {
+  const [seedBudget, setSeedBudget] = useState<{ input: BudgetInput | null; reused: boolean }>(() => {
     const saved = ownerId ? loadBudget(ownerId, grant.id) : null;
     if (saved) return { input: saved, reused: false };
     const recent = ownerId ? loadRecentBudget(ownerId, grant.id) : null;
     return { input: recent?.input ?? null, reused: Boolean(recent) };
   });
+  const [budgetHydrated, setBudgetHydrated] = useState(false);
+  const [applicantApproved, setApplicantApproved] = useState(false);
+  const [savedEligibility, setSavedEligibility] = useState<unknown>(null);
   useEffect(() => {
     if (!ownerId || !budgetInput) return;
     saveBudget(ownerId, grant.id, budgetInput);
   }, [ownerId, grant.id, budgetInput]);
+  // The tracker copy is the source of truth across devices. Load it once on
+  // open; the browser cache still paints the first frame when the account is
+  // offline or the grant is new.
+  useEffect(() => {
+    let active = true;
+    void loadBudgetRecord(grant.id)
+      .then((record) => {
+        if (!active || !record) return;
+        setAppId((previous) => previous ?? record.applicationId);
+        setSeedBudget({ input: record.input, reused: false });
+        setBudgetInput(record.input);
+        setBudgetCalculation(calculateBudget(record.input));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setBudgetHydrated(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [grant.id]);
+  useEffect(() => {
+    let active = true;
+    void supabase.auth
+      ?.getSession?.()
+      .then((session) => {
+        if (active)
+          setSavedEligibility(
+            session?.data?.session?.user?.user_metadata?.["grant_eligibility"] ?? null,
+          );
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
   const [budgetCalculation, setBudgetCalculation] = useState<BudgetCalculation | null>(null);
   const [solicitationText, setSolicitationText] = useState("");
   const [guidelinesUrl, setGuidelinesUrl] = useState(
@@ -317,7 +371,7 @@ function ProposalStudioForGrant({
     ready: boolean;
     warnings: DraftReadinessWarning[];
     outline?: {
-      source: "notice-headings" | "notice-prompts" | "notice-criteria" | "default";
+      source: "notice-headings" | "notice-prompts" | "notice-criteria" | "open-proposal" | "none";
       sections: string[];
     };
   } | null>(null);
@@ -819,6 +873,57 @@ function ProposalStudioForGrant({
   const deadlinePassed = grantDeadlinePassed(grant);
   const deadlineMessage = `The stated deadline (${grant.deadline}) has passed. Check the funder page for a new cycle before you draft.`;
   const starkTrack = readinessTrackFor(applicant?.lifecycleStage, applicant?.entityType);
+  const grantMatch = (grant as { costSharingPercentage?: number }).costSharingPercentage ?? null;
+  const budgetRequired = budgetRequiredByFunder({
+    requiredDocuments: parsedBOM?.aiDraftableDocuments ?? [],
+    administrativeRequirements: parsedBOM?.administrativeRequirements ?? [],
+    costSharingPercentage: grantMatch ?? (grant.costSharingRequired ? 1 : null),
+    matchRequired: grant.costSharingRequired ?? null,
+  });
+  const budgetStatus = budgetGateStatus({
+    budget: budgetInput,
+    required: budgetRequired,
+    rules: {
+      matchRequired: grant.costSharingRequired ?? null,
+      matchPercentage: grantMatch,
+    },
+  });
+  const dossier = useMemo(() => {
+    if (!parsedBOM) return null;
+    if (parsedBOM.dossierState) {
+      return { state: parsedBOM.dossierState, missing: parsedBOM.dossierMissing ?? [] };
+    }
+    const evaluated = evaluateDossier(parsedBOM);
+    return { state: evaluated.state, missing: evaluated.missing };
+  }, [parsedBOM]);
+  const eligibilityBlocked = useMemo(() => {
+    const verdict = draftVerdict(
+      grant,
+      {
+        entity_type: applicant?.entityType ?? "",
+        lifecycle_stage: applicant?.lifecycleStage ?? "",
+        location: applicant?.location ?? "",
+        demographics: applicant?.demographics ?? [],
+      },
+      savedEligibility,
+      applicant?.industry ?? "",
+    );
+    return verdict.status === "blocked" ? verdict.reason : null;
+  }, [grant, applicant, savedEligibility]);
+  const generateBlockers = generateGateBlockers({
+    dossierState: dossier?.state ?? null,
+    dossierMissing: dossier?.missing ?? [],
+    requirements: parsedBOM,
+    deadlinePassed,
+    readChecked,
+    eligibilityReason: eligibilityBlocked,
+    track: starkTrack,
+    factsText: proofFacts,
+    budgetRequired,
+    budgetStatus,
+    preflightWarnings: preflight?.warnings ?? [],
+  });
+  const generateReady = generateBlockers.length === 0;
   const sourceQuestions = useMemo(
     () =>
       (parsedBOM?.extractedPrompts ?? [])
@@ -883,6 +988,12 @@ function ProposalStudioForGrant({
       });
       return;
     }
+    if (!generateReady) {
+      const message = `Not ready to draft yet. ${generateBlockers[0]!.message}`;
+      setDraftError(message);
+      toast.error(message);
+      return;
+    }
     setBusy(true);
     setDraftError("");
     try {
@@ -903,22 +1014,27 @@ function ProposalStudioForGrant({
         // New model text replaces whatever the founder had edited here.
         founderVoice.recordGenerated(type, sections);
         setDocs((d) => ({ ...d, [type]: { sections, fileName } }));
-        if (r.figureReplacements.length) {
-          toast.warning(
-            `${r.figureReplacements.length} number${r.figureReplacements.length === 1 ? "" : "s"} had no source in your intake, budget or Vault files. ${r.figureReplacements.length === 1 ? "It is" : "They are"} now ${r.figureReplacements.length === 1 ? "a placeholder" : "placeholders"} such as [$X,XXX] — fill ${r.figureReplacements.length === 1 ? "it" : "them"} in before you submit.`,
-          );
-        }
-        if (r.inflatedRemovals.length) {
+        trackEvent("proposal_document_generated", {
+          properties: draftSignal({
+            documents: Object.keys(docs).length + (current ? 0 : 1),
+            text: sections
+              .map((section) => `## ${section.title}\n${section.body}`)
+              .join("\n\n"),
+            audit: writerAudit,
+            draftId: r.applicationId ?? draftId,
+          }),
+        });
+        if (r.inflatedRemovals?.length) {
           toast.warning(
             `Rewrote inflated wording in plain words: ${r.inflatedRemovals.join(", ")}. Read each sentence again and check it still says what you mean.`,
           );
         }
-        if (r.inflatedFlags.length) {
+        if (r.inflatedFlags?.length) {
           toast.warning(
             `Write these in your own words: ${r.inflatedFlags.join(", ")}. A synonym would change what the sentence means.`,
           );
         }
-        if (r.claimChecks.length) {
+        if (r.claimChecks?.length) {
           toast.warning(
             `${r.claimChecks.length} claim${r.claimChecks.length === 1 ? "" : "s"} need${r.claimChecks.length === 1 ? "s" : ""} proof: ${r.claimChecks
               .map((item) => `“${item.claim}”`)
@@ -975,6 +1091,12 @@ function ProposalStudioForGrant({
       toast.error(message);
       return;
     }
+    if (!generateReady) {
+      const message = `Not ready to draft yet. ${generateBlockers[0]!.message}`;
+      setDraftError(message);
+      toast.error(message);
+      return;
+    }
     setBusy(true);
     setDraftError("");
     const drafts = { ...docs };
@@ -1018,6 +1140,13 @@ function ProposalStudioForGrant({
     setDirty(false);
     setBusy(false);
     onSaved();
+    trackEvent("proposal_document_generated", {
+      properties: {
+        documents: pending.length,
+        draft_id: applicationId ?? draftId,
+        grant_id: grant.id,
+      },
+    });
     const check = checkPackage({
       documents: drafts,
       required: requiredDocuments,
@@ -1155,6 +1284,11 @@ function ProposalStudioForGrant({
     }
     if (scaffoldLeft(Object.values(docs).flatMap((doc) => doc?.sections ?? []))) {
       trackEvent("package_export_refused", { properties: { reason: "scaffold_text" } });
+      return;
+    }
+    if (packageBlockers.length > 0) {
+      trackEvent("package_export_refused", { properties: { reason: "gate_blocked" } });
+      toast.error(`Not ready yet: ${packageBlockers[0]!.message}`);
       return;
     }
     const documents = Object.values(docs).flatMap((doc) => (doc ? [doc] : []));
@@ -1418,6 +1552,166 @@ function ProposalStudioForGrant({
   const audit = auditFor(auditProposalText);
   // Findings sent to the learning loop come from the writer's unedited draft.
   const writerAudit = auditFor(writerAuditText);
+  const packageBlockers = packageGateBlockers({
+    readiness,
+    dossierState: dossier?.state ?? null,
+    requirements: parsedBOM,
+    audit,
+    budgetRequired,
+    budgetStatus,
+    openPlaceholders,
+    scaffoldSections,
+    applicantApproved,
+  });
+  useEffect(() => {
+    setApplicantApproved(false);
+  }, [draftText, budgetInput]);
+  const fixBlocker = (fix: GateFixTarget) => {
+    if (fix === "budget") setView("budget");
+    else if (fix === "audit") setView("audit");
+    else if (fix === "interview" || fix === "documents") {
+      setOpenDoc(null);
+      setView("documents");
+    } else setView("requirements");
+  };
+  const fixLabel = (fix: GateFixTarget) =>
+    fix === "budget"
+      ? "Open budget"
+      : fix === "audit"
+        ? "Open audit"
+        : fix === "interview"
+          ? "Answer questions"
+          : fix === "eligibility"
+            ? "Check eligibility"
+            : fix === "profile"
+              ? "Review profile"
+              : fix === "documents"
+                ? "Open documents"
+                : "Open notice";
+  const dossierLimitNotes = parsedBOM
+    ? [
+        ...new Set([
+          ...(parsedBOM.readerLimits?.limitHits ?? []),
+          ...readerLimitNotes(parsedBOM.coverage?.notes),
+        ]),
+      ]
+    : [];
+  const dossierPanel = parsedBOM ? (
+    <section className="rounded-xl border border-border bg-background p-4 space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="text-sm font-bold">Funder dossier</h4>
+        <span
+          className={`text-xs font-semibold ${
+            dossier?.state === "verified"
+              ? "text-success"
+              : dossier?.state === "blocked"
+                ? "text-destructive"
+                : "text-amber-700"
+          }`}
+        >
+          {dossier?.state === "verified"
+            ? "Verified"
+            : dossier?.state === "blocked"
+              ? "Blocked"
+              : "Partial"}
+        </span>
+      </div>
+      {dossier?.state === "verified" ? (
+        <p className="text-xs text-muted-foreground">
+          The notice gave a usable structure, limits and rules. Missing facts are asked in Stark&apos;s
+          interview or stop the draft; AutoGrant does not fill them with guesses.
+        </p>
+      ) : (
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-amber-800">Still missing</p>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {(dossier?.missing ?? []).slice(0, 8).map((item) => (
+              <li key={item} className="text-xs text-amber-800">
+                {item}
+              </li>
+            ))}
+          </ul>
+          <p className="text-[11px] text-muted-foreground">
+            Read or upload the full notice, or open the Funder portal, before drafting.
+          </p>
+        </div>
+      )}
+      {parsedBOM.openProposalAllowed && (
+        <p className="text-xs text-muted-foreground">
+          Open proposal: this notice permits your own format. AutoGrant uses its standard sections.
+          The notice allows this.
+        </p>
+      )}
+      {parsedBOM.rubricPublished === false ||
+      (parsedBOM.rubricCriteria?.length ?? 0) === 0 ? (
+        <p className="text-xs text-amber-800">
+          The notice did not publish a scoring rubric. AutoGrant will not invent criteria or weights.
+        </p>
+      ) : null}
+      {dossierLimitNotes.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-semibold">Reader limits</p>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {dossierLimitNotes.map((note) => (
+              <li key={note} className="text-[11px] text-amber-800">
+                {note}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  ) : null;
+  const generateGatePanel = generateBlockers.length > 0 ? (
+    <section
+      role="alert"
+      className="w-full rounded-xl border border-amber-600/40 bg-amber-50 p-4 space-y-2"
+    >
+      <h4 className="text-sm font-bold text-amber-900">Not ready yet</h4>
+      <ul className="space-y-1.5">
+        {generateBlockers.map((blocker) => (
+          <li
+            key={`${blocker.id}-${blocker.message}`}
+            className="flex flex-wrap items-start justify-between gap-2 text-xs text-amber-900"
+          >
+            <span className="min-w-0 flex-1">{blocker.message}</span>
+            <button
+              type="button"
+              onClick={() => fixBlocker(blocker.fix)}
+              className="shrink-0 rounded-lg border border-amber-700/40 px-2 py-1 text-[11px] font-semibold"
+            >
+              {fixLabel(blocker.fix)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ) : null;
+  const packageGatePanel = packageBlockers.length > 0 ? (
+    <section
+      role="alert"
+      className="w-full rounded-xl border border-amber-600/40 bg-amber-50 p-4 space-y-2"
+    >
+      <h4 className="text-sm font-bold text-amber-900">Export is locked until these are fixed</h4>
+      <ul className="space-y-1.5">
+        {packageBlockers.map((blocker) => (
+          <li
+            key={`${blocker.id}-${blocker.message}`}
+            className="flex flex-wrap items-start justify-between gap-2 text-xs text-amber-900"
+          >
+            <span className="min-w-0 flex-1">{blocker.message}</span>
+            <button
+              type="button"
+              onClick={() => fixBlocker(blocker.fix)}
+              className="shrink-0 rounded-lg border border-amber-700/40 px-2 py-1 text-[11px] font-semibold"
+            >
+              {fixLabel(blocker.fix)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ) : null;
   exportedSignal.current = draftSignal({
     documents: Object.keys(docs).length,
     text: auditProposalText,
@@ -1603,7 +1897,7 @@ function ProposalStudioForGrant({
       </div>
       <button
         type="button"
-        disabled={busy || !requiredDocuments.length || deadlinePassed || parseBusy}
+        disabled={busy || !requiredDocuments.length || deadlinePassed || parseBusy || !generateReady}
         onClick={() => void draftRequired()}
         className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
       >
@@ -1618,6 +1912,15 @@ function ProposalStudioForGrant({
       <div className="min-w-0 flex-1 space-y-1">
         <p className="text-xs font-semibold">{nextStep.title}</p>
         <p className="text-xs text-muted-foreground">{nextStep.body}</p>
+        {packageGatePanel}
+        <label className="flex items-start gap-2 text-[11px] text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={applicantApproved}
+            onChange={(event) => setApplicantApproved(event.target.checked)}
+          />
+          I reviewed every document and budget line, and I approve this draft for export.
+        </label>
         <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
           <input
             type="checkbox"
@@ -1775,7 +2078,9 @@ function ProposalStudioForGrant({
               ? "Outline: the notice's own questions"
               : preflight.outline.source === "notice-criteria"
                 ? "Outline: one section per criterion the funder scores"
-                : "Outline: standard six-part proposal (the notice lists no headings)"}
+                : preflight.outline.source === "open-proposal"
+                  ? "Outline: open proposal (the notice permits your own format)"
+                  : "Outline: waiting for a verified notice structure"}
           {" — "}
           {preflight.outline.sections.join(" · ")}
         </p>
@@ -1799,9 +2104,9 @@ function ProposalStudioForGrant({
         </ul>
       )}
       <p className="text-[11px] text-muted-foreground">
-        AutoGrant writes in your business&apos;s voice. A bracket marks a fact that is still
-        missing. Fill each bracket with your own number or date before you paste it. Check the
-        funder&apos;s word limit first.
+        AutoGrant writes in your business&apos;s voice. It does not use bracketed placeholders.
+        A missing fact stops the draft or appears as a question for you to answer with a real
+        number, date or place. Check the funder&apos;s word limit first.
       </p>
     </section>
   ) : null;
@@ -1908,8 +2213,20 @@ function ProposalStudioForGrant({
             </>
           )}
           {view === "documents" && nextStepPanel}
+          {view === "documents" && !openDoc && generateGatePanel}
           {view === "documents" && !openDoc && parsedBOM && (
             <>
+              <StarkInterview
+                track={starkTrack}
+                factsText={proofFacts}
+                criteria={parsedBOM.rubricCriteria}
+                prompts={parsedBOM.extractedPrompts}
+                storageKey={grant.id}
+                onSaveFact={saveReadinessFact}
+                onDraft={() => void draftRequired()}
+                draftBusy={busy}
+                onAskHelp={() => setStarkOpen(true)}
+              />
               {funderQuestionsPanel}
               {rubricPanel}
             </>
@@ -1968,6 +2285,7 @@ function ProposalStudioForGrant({
           {view === "requirements" && (
             <>
               {eligibilityPanel}
+              {dossierPanel}
               {rubricPanel}
               {noticePanel}
               <details className="rounded-xl border border-border bg-background px-4 py-3">
@@ -1985,23 +2303,35 @@ function ProposalStudioForGrant({
             </>
           )}
           <div className={view === "budget" ? "" : "hidden"}>
-            <BudgetBuilder
-              key={grant.id}
-              awardCeiling={grant.awardCeiling ?? null}
-              exactAward={
-                grant.awardFloor && grant.awardCeiling && grant.awardFloor === grant.awardCeiling
-                  ? grant.awardCeiling
-                  : null
-              }
-              initialInput={seedBudget.input}
-              initialFromOtherGrant={seedBudget.reused}
-              industry={applicant?.industry ?? null}
-              onAskMissingDetails={onAskMissingDetails}
-              onChange={(input, calculation) => {
-                setBudgetInput(input);
-                setBudgetCalculation(calculation);
-              }}
-            />
+            {budgetHydrated ? (
+              <BudgetBuilder
+                key={grant.id}
+                awardCeiling={grant.awardCeiling ?? null}
+                exactAward={
+                  grant.awardFloor && grant.awardCeiling && grant.awardFloor === grant.awardCeiling
+                    ? grant.awardCeiling
+                    : null
+                }
+                initialInput={seedBudget.input}
+                initialFromOtherGrant={seedBudget.reused}
+                industry={applicant?.industry ?? null}
+                applicationId={appId}
+                grantRecord={{
+                  id: grant.id,
+                  title: grant.title,
+                  funder: grant.funder,
+                  amount: grant.amount,
+                }}
+                onApplicationId={(id) => setAppId((previous) => previous ?? id)}
+                onAskMissingDetails={onAskMissingDetails}
+                onChange={(input, calculation) => {
+                  setBudgetInput(input);
+                  setBudgetCalculation(calculation);
+                }}
+              />
+            ) : (
+              <p className="text-xs text-muted-foreground">Loading your saved budget…</p>
+            )}
           </div>
           {view === "summary" && (
             <FinalSummaryPanel
@@ -2479,6 +2809,17 @@ function ProposalStudioForGrant({
                   </p>
                 )}
               </div>
+              {packageGatePanel}
+              <label className="flex items-start gap-2 rounded-xl border border-border bg-background p-4 text-xs">
+                <input
+                  type="checkbox"
+                  checked={applicantApproved}
+                  onChange={(event) => setApplicantApproved(event.target.checked)}
+                />
+                <span>
+                  I reviewed every document and budget line, and I approve this draft for export.
+                </span>
+              </label>
               <SubmissionTasksPanel
                 grantId={grant.id}
                 title={grant.title}
@@ -2490,9 +2831,7 @@ function ProposalStudioForGrant({
                 }))}
                 wordLimits={noticeWordLimits}
                 pageLimits={noticePageLimits}
-                budgetRequired={requiredDocuments.some(
-                  (document) => document.type === "budget_justification",
-                )}
+                budgetRequired={budgetRequired}
                 noticeText={solicitationText || noticeText || ""}
                 costShare={grant.costSharingRequired === true}
                 portalUrl={grant.portalUrl ?? grant.officialUrl}
@@ -2639,6 +2978,7 @@ function ProposalStudioForGrant({
           ) : view === "audit" ? (
             <div className="space-y-3">
               {preflightPanel}
+              {packageGatePanel}
               {audit ? (
                 <div className="space-y-5">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -2966,29 +3306,44 @@ function ProposalStudioForGrant({
               />
             </>
           ) : view === "documents" && openDoc ? (
-            <EmptyState
-              icon={FileText}
-              title={`No ${documentSpecs[type].label.toLowerCase()} draft yet`}
-              description={`This document has ${
-                requiredDocuments.find((document) => document.type === type)?.headings.length ??
-                documentSpecs[type].sections.length
-              } sections: ${(
-                requiredDocuments.find((document) => document.type === type)?.headings ??
-                documentSpecs[type].sections.map((s) => s.title)
-              ).join(
-                " · ",
-              )}. Generate it from your intake and Vault documents, or insert the standard template and write your own answers.`}
-              action={
-                <button
-                  type="button"
-                  onClick={() => setView("requirements")}
-                  className="rounded-lg border border-border px-4 py-2 text-xs font-semibold"
-                >
-                  Read the grant requirements
-                </button>
-              }
-              className="mx-auto max-w-2xl"
-            />
+            <>
+              {parsedBOM && (
+                <StarkInterview
+                  track={starkTrack}
+                  factsText={proofFacts}
+                  criteria={parsedBOM.rubricCriteria}
+                  prompts={parsedBOM.extractedPrompts}
+                  storageKey={grant.id}
+                  onSaveFact={saveReadinessFact}
+                  onDraft={() => void run()}
+                  draftBusy={busy}
+                  onAskHelp={() => setStarkOpen(true)}
+                />
+              )}
+              <EmptyState
+                icon={FileText}
+                title={`No ${documentSpecs[type].label.toLowerCase()} draft yet`}
+                description={`This document has ${
+                  requiredDocuments.find((document) => document.type === type)?.headings.length ??
+                  documentSpecs[type].sections.length
+                } sections: ${(
+                  requiredDocuments.find((document) => document.type === type)?.headings ??
+                  documentSpecs[type].sections.map((s) => s.title)
+                ).join(
+                  " · ",
+                )}. Generate it from your intake and Vault documents, or insert the standard template and write your own answers.`}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setView("requirements")}
+                    className="rounded-lg border border-border px-4 py-2 text-xs font-semibold"
+                  >
+                    Read the grant requirements
+                  </button>
+                }
+                className="mx-auto max-w-2xl"
+              />
+            </>
           ) : null}
         </div>
         {view === "documents" && openDoc && progress?.type === type && (
@@ -3040,9 +3395,15 @@ function ProposalStudioForGrant({
                 </p>
               </div>
             )}
+            {generateGatePanel}
             <button
               disabled={
-                busy || !currentDocumentVerified || deadlinePassed || parseBusy || !readChecked
+                busy ||
+                !currentDocumentVerified ||
+                deadlinePassed ||
+                parseBusy ||
+                !readChecked ||
+                !generateReady
               }
               onClick={() => {
                 if (current) {
@@ -3122,9 +3483,9 @@ function ProposalStudioForGrant({
                 )}
               </p>
             )}
-            {!readiness.ready && (
+            {packageBlockers.length > 0 && (
               <p className="w-full text-[11px] text-amber-700">
-                Export is blocked until: {readiness.blocking[0]}
+                Export is blocked until: {packageBlockers[0]!.message}
               </p>
             )}
           </div>

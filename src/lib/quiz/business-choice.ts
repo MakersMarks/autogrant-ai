@@ -14,6 +14,8 @@ import {
  * leaking into another account's profile on a shared browser.
  */
 const KEY = "autogrant.quizBusiness.v1";
+/** The one tab-scoped sitting key for the public Smart Match quiz. */
+export const SMART_QUIZ_SITTING_KEY = "autogrant.smartQuizSitting.v1";
 
 export type QuizBusinessChoice = {
   key: string;
@@ -90,6 +92,29 @@ export function saveQuizBusiness(choice: QuizBusinessChoice): void {
     );
   } catch {
     // A blocked store must not break the quiz.
+  }
+}
+
+/**
+ * The identity tags a guest already gave in this tab. Onboarding uses them to
+ * pre-fill a new account and to skip the same identity questions later.
+ * It returns nothing when the saved sitting belongs to a signed-in account.
+ */
+export function loadGuestQuizTags(): string[] {
+  const store = storage();
+  if (!store) return [];
+  try {
+    const raw = store.getItem(SMART_QUIZ_SITTING_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+    const record = parsed as { owner?: unknown; tags?: unknown };
+    if (record.owner !== "guest") return [];
+    return Array.isArray(record.tags)
+      ? record.tags.filter((tag): tag is string => typeof tag === "string")
+      : [];
+  } catch {
+    return [];
   }
 }
 

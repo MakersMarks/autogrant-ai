@@ -22,8 +22,13 @@ export const loadLearning = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const owner = await verifiedOwner(context as unknown as LooseContext);
     if (!owner.ok) return { ok: false as const, approvedIds: [] as string[], reason: owner.reason };
-    const { ownerRuleIds } = await import("./learning.server");
-    return { ok: true as const, approvedIds: await ownerRuleIds(), reason: "" };
+    const { ownerRuleIds, ownerRuleApprovalTimes } = await import("./learning.server");
+    return {
+      ok: true as const,
+      approvedIds: await ownerRuleIds(),
+      approvedAt: await ownerRuleApprovalTimes(),
+      reason: "",
+    };
   });
 
 const decisionInput = z.object({

@@ -7,13 +7,17 @@ import { getRequest } from "@tanstack/react-start/server";
 import { draftJobOnEdge } from "@/lib/drafting/edge-draft";
 import { assembleNarrative, draftJobKey, planSections } from "@/lib/drafting/section-plan";
 import { assessDraftReadiness } from "@/lib/drafting/readiness";
+import { readinessTrackFor } from "@/lib/drafting/readiness-interview";
+import { generateGateBlockers } from "@/lib/drafting/generate-gate";
+import { findBracketPlaceholders } from "@/lib/drafting/draft-placeholders";
+import { budgetGateStatus, budgetRequiredByFunder, type BudgetInput } from "@/lib/budget";
+import { evaluateDossier } from "@/lib/grants/dossier-state";
+import { draftVerdictForFacts } from "@/lib/grants/draft-fit";
+import { factsFromSaved } from "@/lib/grants/eligibility-screen";
+import { grantDeadlinePassed } from "@/lib/grants";
 import { extractDocumentFacts } from "@/lib/document-facts";
 import { parseApplicationPlan } from "@/lib/application-plan";
-import {
-  fillKnownPlaceholders,
-  replaceUngroundedFigures,
-  type UngroundedFigure,
-} from "@/lib/drafting/figure-grounding";
+import { checkFigureGrounding } from "@/lib/drafting/figure-grounding";
 import { isProfileOrChoiceField } from "@/lib/grants/application-form";
 import { unsupportedClaims, type ClaimFinding } from "@/lib/drafting/claim-check";
 import { toneSampleFromFounder } from "@/lib/drafting/tone-sample";
@@ -152,6 +156,11 @@ const grantSchema = z.object({
   tier: z.string().max(100).optional(),
   /** A real ISO close date, used by server-side registration checks. */
   closeDate: z.string().max(40).optional(),
+  /** Calendar deadline text from the grant record, when it has one. */
+  deadline: z.string().max(80).optional(),
+  /** Funder match rule carried by the record, used by the budget gate. */
+  costSharingRequired: z.boolean().optional(),
+  costSharingPercentage: z.number().min(0).max(100).optional(),
 });
 
 type ApplicantProfile = Tables<"profiles">;
@@ -1416,7 +1425,7 @@ Saved User Context:
 ${profileSummary}
 EIN fact rule: Never infer that the founder lacks an EIN from "Entity type: Not registered yet", lifecycle stage, or a blank EIN field. An EIN can exist before state registration. If any earlier founder message says they have an EIN, accept it as true and never ask again or say they may not have one. A missing saved EIN only means no EIN document is stored yet. You may offer to save the EIN letter.
 Identity fact rule: Never infer race, ethnicity, nationality, or another protected identity from a name, country of birth, photo, or language. Use only self-identified demographics saved in the profile. If the founder did not state a detail, do not add it to a reply or draft.
-Founder fact rule: Never write facts the founder did not state. Do not invent enrollments, quotes, customer groups, revenue, deadlines, or commitments. Ask, or leave a clearly marked placeholder.
+Founder fact rule: Never write facts the founder did not state. Do not invent enrollments, quotes, customer groups, revenue, deadlines, or commitments. Ask for the fact. Never add a placeholder or a bracket.
 Grant fit rule: Before you recommend a grant, check its own eligibility line and every prerequisite against the saved profile and the founder's messages. Say plainly when a rule is not met or not known. A program that requires an actively operating business does not fit a pre-launch founder. Never call a program open when a required step's date has passed. Use only the eligibility line, prerequisites, deadline, and status shown in tool results. Do not add reasons, requirements, or future rounds that are not in the tool result. If the founder names a grant that is not in the current grant list or tool results, say plainly that it is not in the current list and you cannot confirm its status. Do not describe its rounds, say it may open later, or suggest waiting for a new round from memory. You may share an official page link only when a tool or FAQ result gives it.
 State rules rule: Never state state licensing hours, fees, exam scores, or registration rules from memory. Call search_grant_faq or fetch the official state regulator page. For Iowa hair rules, use the verified Iowa FAQ note when it is supplied, and cite its official DIAL link.
 Vault files that cannot be read are reported by search_vault and review_vault_documents. Do not guess their contents.
@@ -2509,6 +2518,7 @@ export async function extractGrantRequirements(input: {
     grantId: input.grantId,
     grantTitle: input.grantTitle,
     parts: mergedParts,
+    sourceText: fullText,
     administrativeRequirements,
     coverage,
     ...(input.sourceDocuments ? { sourceDocuments: input.sourceDocuments } : {}),
@@ -2865,44 +2875,52 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
  * applicant pays for another read. A missing or unreadable file returns null
  * and the panel says the notice is not read yet.
  */
+async function loadSavedRequirementsForGrant(
+  context: DraftContext,
+  grantId: string,
+): Promise<GrantRequirementBOM | null> {
+  if (!grantId.trim()) return null;
+  const slotKey = await grantRequirementsSlotKey(grantId);
+  const { data: saved, error } = await context.supabase
+    .from("vault_documents")
+    .select("storage_path")
+    .eq("user_id", context.userId)
+    .eq("slot_key", slotKey)
+    .maybeSingle();
+  if (error || !saved) return null;
+  const { data: file, error: downloadError } = await context.supabase.storage
+    .from("vault")
+    .download(saved.storage_path);
+  if (downloadError || !file) return null;
+  let parsedBom: GrantRequirementBOM;
+  try {
+    const parsed = grantRequirementBOMSchema.safeParse(JSON.parse(await file.text()));
+    if (!parsed.success) return null;
+    parsedBom = parsed.data;
+  } catch {
+    return null;
+  }
+  assertRequirementsForGrant(parsedBom, grantId);
+  // Older saved reads may still carry profile or choice labels from a form.
+  // Hide them at load time as well as during a fresh read.
+  return {
+    ...parsedBom,
+    ...(parsedBom.extractedPrompts
+      ? {
+          extractedPrompts: parsedBom.extractedPrompts.filter(
+            (prompt) => !isProfileOrChoiceField(prompt.question),
+          ),
+        }
+      : {}),
+  };
+}
+
 export const loadGrantRequirements = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ grantId: z.string().trim().min(1).max(200) }).parse(input))
-  .handler(async ({ data, context }) => {
-    const slotKey = await grantRequirementsSlotKey(data.grantId);
-    const { data: saved, error } = await context.supabase
-      .from("vault_documents")
-      .select("storage_path")
-      .eq("user_id", context.userId)
-      .eq("slot_key", slotKey)
-      .maybeSingle();
-    if (error || !saved) return null;
-    const { data: file, error: downloadError } = await context.supabase.storage
-      .from("vault")
-      .download(saved.storage_path);
-    if (downloadError || !file) return null;
-    let parsedBom: GrantRequirementBOM;
-    try {
-      const parsed = grantRequirementBOMSchema.safeParse(JSON.parse(await file.text()));
-      if (!parsed.success) return null;
-      parsedBom = parsed.data;
-    } catch {
-      return null;
-    }
-    assertRequirementsForGrant(parsedBom, data.grantId);
-    // Older saved reads may still carry profile or choice labels from a form.
-    // Hide them at load time as well as during a fresh read.
-    return {
-      ...parsedBom,
-      ...(parsedBom.extractedPrompts
-        ? {
-            extractedPrompts: parsedBom.extractedPrompts.filter(
-              (prompt) => !isProfileOrChoiceField(prompt.question),
-            ),
-          }
-        : {}),
-    };
-  });
+  .handler(async ({ data, context }) =>
+    loadSavedRequirementsForGrant(context as unknown as DraftContext, data.grantId),
+  );
 
 /**
  * The notice text AutoGrant read, for the founder to read in the studio. It is
@@ -3107,6 +3125,13 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     requiredSections: requestedSections,
     ...grant
   } = data;
+  // The saved Vault checklist is the source of truth on the server too, so a
+  // caller cannot strip a prompt, rubric or dossier warning from the request.
+  const savedRequirements = grant.grantId
+    ? await loadSavedRequirementsForGrant(context, grant.grantId).catch(() => null)
+    : null;
+  const requirements = savedRequirements ?? grant.requirements ?? null;
+  if (requirements) assertRequirementsForGrant(requirements, grant.grantId);
   // Reopening a saved grant must update its tracker row instead of adding a
   // second draft for the same applicant and program.
   const resolvedGrantKey = grant.grantId || grant.title;
@@ -3123,22 +3148,115 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     grant.summaryText ?? "",
     grant.eligibilityReason ?? "",
     ...(grant.prerequisites ?? []),
-    grant.requirements ? JSON.stringify(grant.requirements) : "",
+    requirements ? JSON.stringify(requirements) : "",
   ].join("\n");
   const askedTopics = disclosureTopics(opportunityText);
   const askedDisclosures = (disclosureNotes ?? [])
     .filter((note) => askedTopics.includes(note.topic))
     .map((note) => note.text);
   const factsForDraft = [...(selfReportedFacts ?? []), ...askedDisclosures];
+
+  const track = readinessTrackFor(profile.lifecycle_stage ?? "", profile.entity_type ?? "");
+  const factsText = [
+    ...factsForDraft,
+    profile.project_name ?? "",
+    profile.industry ?? "",
+    profile.funding_purpose ?? "",
+    profile.location ?? "",
+  ]
+    .filter((value) => value.trim().length > 0)
+    .join("\n");
+  const { data: authInfo } = await context.supabase.auth.getUser();
+  const eligibilityFacts = factsFromSaved(
+    profile,
+    authInfo.user?.user_metadata?.["grant_eligibility"],
+  );
+  const eligibility = draftVerdictForFacts(
+    eligibilityFacts,
+    {
+      id: grant.grantId || grant.title,
+      title: grant.title,
+      funder: grant.funder,
+      eligibilityReason: grant.eligibilityReason,
+      ...(grant.summaryText !== undefined ? { summaryText: grant.summaryText } : {}),
+      ...(grant.prerequisites !== undefined ? { prerequisites: grant.prerequisites } : {}),
+    },
+    profile.industry || sectorName(profile.sector_code),
+  );
+  const budgetRequired = budgetRequiredByFunder({
+    requiredDocuments: requirements?.aiDraftableDocuments ?? [],
+    administrativeRequirements: requirements?.administrativeRequirements ?? [],
+    costSharingPercentage:
+      grant.costSharingPercentage ?? (grant.costSharingRequired ? 1 : null),
+    matchRequired: grant.costSharingRequired ?? null,
+  });
+  let savedBudget: BudgetInput | null = null;
+  if (resolvedApplicationId) {
+    const { data: applicationPlanRow } = await context.supabase
+      .from("applications")
+      .select("plan")
+      .eq("id", resolvedApplicationId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    savedBudget = parseApplicationPlan(applicationPlanRow?.plan).budget ?? null;
+  }
+  const budgetStatus = budgetGateStatus({
+    budget: savedBudget,
+    required: budgetRequired,
+    rules: {
+      matchRequired: grant.costSharingRequired ?? null,
+      matchPercentage: grant.costSharingPercentage ?? null,
+    },
+  });
+  const dossier = requirements
+    ? requirements.dossierState
+      ? { state: requirements.dossierState, missing: requirements.dossierMissing ?? [] }
+      : (() => {
+          const evaluated = evaluateDossier(
+            requirements as unknown as Parameters<typeof evaluateDossier>[0],
+          );
+          return { state: evaluated.state, missing: evaluated.missing };
+        })()
+    : null;
+  const preflight = assessDraftReadiness({
+    profile,
+    evidence,
+    grant: requirements ? { requirements } : {},
+  });
+  const gateBlockers = generateGateBlockers({
+    dossierState: dossier?.state ?? null,
+    dossierMissing: dossier?.missing ?? [],
+    requirements,
+    deadlinePassed: grantDeadlinePassed({
+      deadline: grant.closeDate ?? grant.deadline ?? "",
+    }),
+    readChecked: true,
+    eligibilityReason: eligibility.status === "blocked" ? eligibility.reason : null,
+    track,
+    factsText,
+    budgetRequired,
+    budgetStatus,
+    preflightWarnings: preflight.warnings,
+  });
+  if (gateBlockers.length > 0) {
+    throw new Error(
+      `Not ready to draft yet. ${gateBlockers
+        .slice(0, 3)
+        .map((blocker) => blocker.message)
+        .join(" ")}`,
+    );
+  }
+
   const grantContext = {
     ...grant,
+    ...(requirements ? { requirements } : {}),
     ...(budgetJustificationText ? { budgetJustificationText } : {}),
     ...(factsForDraft.length ? { selfReportedFacts: factsForDraft } : {}),
   };
   const requirementTypes: string[] = [type];
   if (type === "institutional") requirementTypes.push("project_narrative");
   if (type === "portal_answers") requirementTypes.push("short_answers");
-  const requirementDocument = grant.requirements?.aiDraftableDocuments.find((document) =>
+  const requirementDocument = requirements?.aiDraftableDocuments.find((document) =>
     requirementTypes.includes(document.documentType),
   );
   if (
@@ -3238,8 +3356,8 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     requirementDocument,
     projectName: profile.project_name,
     voiceProfile: profile.voice_profile,
-    // Exactly what the writer was allowed to know. Used to keep an invented
-    // number out of the saved file and to fill a bracket for a known fact.
+    // Exactly what the writer was allowed to know. Used to reject an invented
+    // number before the file is saved.
     groundingFacts: [
       request.prompt,
       ...factsForDraft,
@@ -3308,7 +3426,7 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
   } = setup;
   const rows = await readJobSections(context.supabase as unknown as LedgerDatabase, jobId);
   validatePlan(plan, rows);
-  const figureReplacements: UngroundedFigure[] = [];
+  const figureReplacements: Array<{ figure: string; context: string }> = [];
   const inflatedRemovals: string[] = [];
   const inflatedFlags: string[] = [];
   const claimChecks: ClaimFinding[] = [];
@@ -3316,12 +3434,11 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
     .filter((section) => section.status === "complete" && (section.content ?? "").trim())
     .sort((left, right) => left.idx - right.idx)
     .map((section) => {
-      const known = fillKnownPlaceholders(
+      const checked = checkFigureGrounding(
         (section.content ?? "").trim(),
         setup.groundingFacts,
       );
-      const checked = replaceUngroundedFigures(known.text, setup.groundingFacts);
-      figureReplacements.push(...checked.replaced);
+      if (!checked.ok) throw new Error(checked.error);
       const wording = stripInflatedWording(checked.text);
       inflatedRemovals.push(...wording.removed);
       inflatedFlags.push(...wording.flagged);
@@ -3335,6 +3452,11 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
   if (sections.some((section) => !section.body.trim()))
     throw new Error(
       "A section was empty after the evidence check. Review the source facts before continuing.",
+    );
+  const brackets = sections.flatMap((section) => findBracketPlaceholders(section.body));
+  if (brackets.length > 0)
+    throw new Error(
+      `AI output contained a bracketed placeholder (${brackets[0]}). No document was saved.`,
     );
   const narrative = assembleNarrative(sections);
   const fileName = documentFileName(

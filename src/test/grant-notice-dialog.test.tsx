@@ -1,6 +1,17 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/grants-gov/grants.functions", () => ({
+  previewGrantRequirements: vi.fn(async () => ({
+    grantId: "grant-1",
+    readStatus: "unreadable",
+    prompts: [],
+    criteria: [],
+    administrativeItems: [],
+    notes: [],
+  })),
+}));
+
 import { GrantNoticeDialog, type NoticeTarget } from "@/components/autogrant/GrantNoticeDialog";
 import type { Grant } from "@/lib/grants";
 import type { NeedNotice } from "@/lib/grants/notices";

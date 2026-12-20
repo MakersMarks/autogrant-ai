@@ -1,14 +1,16 @@
 import type { AnalyticsEvent } from "./events";
-import { ruleProposals } from "./rule-proposals";
+import {
+  draftKey,
+  findingCodesInEvent,
+  isDraftEvidenceEvent,
+  ruleProposals,
+} from "./rule-proposals";
 
 /**
- * What AutoGrant learned from its own drafts, and the one change it asks the
- * owner to approve.
- *
- * The catalogue is fixed and reviewed. The site picks the rules its own counts
- * point at, shows the evidence, and waits: the writer prompt changes only when
- * the owner says yes. Each rule is written so it can never ask the writer for a
- * fact the founder did not supply.
+ * Owner-approved writing rules. The catalogue is fixed and reviewed. The site
+ * picks the rules its own counts point at, shows the evidence, and waits: the
+ * writer prompt changes only when the owner says yes. Each rule is written so
+ * it can never ask the writer for a fact the founder did not supply.
  */
 
 /** A rule the site may adopt, with the exact words the writer receives. */
@@ -34,16 +36,16 @@ const RULES: Record<string, LearningRule> = {
       "add one line to the writer prompt: a long paragraph needs one supplied figure, one named detail, or one stated measure",
     why: "A reviewer skims for a number or a name. A paragraph without one reads as filler, and filler scores low.",
     instruction:
-      "Every paragraph longer than three sentences must carry one figure from the supplied facts, one named place, partner or document, or one stated way to measure the change. Never invent a figure to meet this rule: use a bracketed placeholder instead.",
+      "Every paragraph longer than three sentences must carry one figure from the supplied facts, one named place, partner or document, or one stated way to measure the change. Never invent a figure to meet this rule. If a required fact is missing, do not write the claim and do not add a bracket. The studio must ask for the fact or block that section. Leave out a nonessential detail. Never invent it.",
   },
   figures_not_in_supplied_facts: {
     id: "figures_not_in_supplied_facts",
     learned: "a figure the founder did not supply",
     change:
-      "make the figure rule stricter: any number with no supplied source becomes a placeholder",
+      "make the figure rule stricter: any number with no supplied source must be removed or asked for, never invented",
     why: "A number a reviewer cannot check is the fastest way to lose trust in the whole application.",
     instruction:
-      "Use a figure only when it appears in the supplied intake answers, budget or Vault evidence. Every other number becomes a bracketed placeholder shaped like the finished sentence.",
+      "Use a figure only when it appears in the supplied intake answers, budget or Vault evidence. If a required fact is missing, do not write the claim and do not add a bracket. The studio must ask for the fact or block that section. Leave out a nonessential detail. Never invent it.",
   },
   banned_terms_found: {
     id: "banned_terms_found",
@@ -92,7 +94,7 @@ const RULES: Record<string, LearningRule> = {
       "ask the writer to answer each criterion in order: need, approach, evidence, and the measure",
     why: "A reviewer scores one criterion at a time. An answer that skips the measure, or the evidence behind it, loses points even when the writing is clear.",
     instruction:
-      "For every scored criterion, answer in this order: the need, your approach, the evidence that the approach can work, and how the funder will measure the change. Use only the supplied facts. When a fact is missing, write a bracketed placeholder instead of a general claim about what could work.",
+      "For every scored criterion, answer in this order: the need, your approach, the evidence that the approach can work, and how the funder will measure the change. Use only the supplied facts. If a required fact is missing, do not write the claim and do not add a bracket. The studio must ask for the fact or block that section. Leave out a nonessential detail. Never invent it.",
   },
 };
 
@@ -100,6 +102,20 @@ const RULES: Record<string, LearningRule> = {
 export const LEARNING_MIN_DRAFTS = 3;
 
 export type LearningStatus = "collecting" | "waiting" | "approved";
+
+export type RuleProofStatus = "no_baseline" | "collecting" | "proven_drop" | "not_proven";
+
+export type RuleProof = {
+  status: RuleProofStatus;
+  beforeDrafts: number;
+  beforeHits: number;
+  afterDrafts: number;
+  afterHits: number;
+  rateBefore: number | null;
+  rateAfter: number | null;
+  /** One plain sentence for the owner page. */
+  summary: string;
+};
 
 export type LearningItem = {
   id: string;
@@ -113,7 +129,105 @@ export type LearningItem = {
   drafts: number;
   /** collecting: too few; waiting: ready for a yes; approved: in the writer prompt. */
   status: LearningStatus;
+  /** Before/after proof for an approved rule. */
+  proof?: RuleProof;
 };
+
+/** Percent as a whole number for a plain before/after sentence. */
+function percent(rate: number) {
+  return `${Math.round(rate * 100)}%`;
+}
+
+/**
+ * Before/after check for one approved rule. Drafts are grouped by the time
+ * they were first seen. A rule is proven only when the finding rate falls on
+ * at least three later drafts; otherwise the report says "not proven".
+ */
+export function ruleProof(
+  events: readonly AnalyticsEvent[],
+  code: string,
+  approvedAt?: string | Date | null,
+): RuleProof {
+  const approvalTime =
+    approvedAt instanceof Date
+      ? approvedAt.getTime()
+      : typeof approvedAt === "string" && approvedAt.trim()
+        ? Date.parse(approvedAt)
+        : Number.NaN;
+  const empty = (summary: string, status: RuleProofStatus = "collecting"): RuleProof => ({
+    status,
+    beforeDrafts: 0,
+    beforeHits: 0,
+    afterDrafts: 0,
+    afterHits: 0,
+    rateBefore: null,
+    rateAfter: null,
+    summary,
+  });
+  if (!Number.isFinite(approvalTime)) {
+    return empty("Not proven yet. The approval time was not recorded.");
+  }
+  const firstSeen = new Map<string, number>();
+  const hitSeen = new Map<string, number>();
+  for (const event of events) {
+    if (!isDraftEvidenceEvent(event)) continue;
+    const at = Date.parse(event.createdAt);
+    if (!Number.isFinite(at)) continue;
+    const key = draftKey(event);
+    const prior = firstSeen.get(key);
+    if (prior === undefined || at < prior) firstSeen.set(key, at);
+    if (findingCodesInEvent(event).has(code)) {
+      const firstHit = hitSeen.get(key);
+      if (firstHit === undefined || at < firstHit) hitSeen.set(key, at);
+    }
+  }
+  const belongsAfter = (time: number | undefined) =>
+    time !== undefined && time >= approvalTime;
+  const beforeDrafts = [...firstSeen.values()].filter(
+    (time) => time < approvalTime,
+  ).length;
+  const afterDrafts = [...firstSeen.values()].filter((time) => belongsAfter(time)).length;
+  const beforeHits = [...firstSeen.keys()].filter((key) => {
+    const seen = firstSeen.get(key);
+    const hit = hitSeen.get(key);
+    return seen !== undefined && seen < approvalTime && hit !== undefined && hit < approvalTime;
+  }).length;
+  const afterHits = [...firstSeen.keys()].filter((key) => {
+    const seen = firstSeen.get(key);
+    const hit = hitSeen.get(key);
+    return belongsAfter(seen) && belongsAfter(hit);
+  }).length;
+  const rateBefore = beforeDrafts ? beforeHits / beforeDrafts : null;
+  const rateAfter = afterDrafts ? afterHits / afterDrafts : null;
+  const base = { beforeDrafts, beforeHits, afterDrafts, afterHits, rateBefore, rateAfter };
+  if (!beforeDrafts || beforeHits === 0) {
+    return {
+      ...base,
+      status: "no_baseline",
+      summary:
+        "Not proven yet. The baseline needs at least one draft with this finding before approval.",
+    };
+  }
+  if (afterDrafts < LEARNING_MIN_DRAFTS) {
+    return {
+      ...base,
+      status: "collecting",
+      summary: `Not proven yet. It needs ${LEARNING_MIN_DRAFTS} drafts after approval; ${afterDrafts} so far.`,
+    };
+  }
+  if (rateBefore !== null && rateAfter !== null && rateAfter < rateBefore) {
+    return {
+      ...base,
+      status: "proven_drop",
+      summary: `The finding rate fell from ${percent(rateBefore)} before approval to ${percent(rateAfter)} after approval (${beforeDrafts} before, ${afterDrafts} after).`,
+    };
+  }
+  return {
+    ...base,
+    status: "not_proven",
+    summary: `Not proven. The finding rate did not fall (${rateBefore === null ? "unknown" : percent(rateBefore)} before, ${rateAfter === null ? "unknown" : percent(rateAfter)} after).`,
+  };
+}
 
 /**
  * The rules the counts point at, with the owner's decisions applied.
@@ -124,6 +238,7 @@ export type LearningItem = {
 export function learningReport(
   events: readonly AnalyticsEvent[],
   approvedIds: readonly string[] = [],
+  approvalTimes: Readonly<Record<string, string>> = {},
 ): LearningItem[] {
   const approved = new Set(approvedIds);
   const items: LearningItem[] = [];
@@ -142,6 +257,9 @@ export function learningReport(
         : drafts >= LEARNING_MIN_DRAFTS
           ? "waiting"
           : "collecting",
+      ...(approved.has(rule.id)
+        ? { proof: ruleProof(events, rule.id, approvalTimes[rule.id]) }
+        : {}),
     });
   }
   return items.sort((a, b) => b.drafts - a.drafts || a.id.localeCompare(b.id));

@@ -17,6 +17,7 @@ const budget = (overrides: Partial<BudgetInput> = {}): BudgetInput => ({
       tax: 5,
       purpose: "Purchase lab supplies for the pilot.",
       milestone: "Complete the first 20 pilot tests.",
+      basis: "Vendor quote Q-104",
     },
   ],
   institutional: [
@@ -47,10 +48,11 @@ describe("budget justification basis", () => {
     );
   });
 
-  it("adds no basis line when the price was typed by hand", () => {
+  it("cites the applicant quote basis when no store page was read", () => {
     const input = budget();
     const justification = buildBudgetJustification(input, calculateBudget(input));
-    expect(justification).not.toContain("Basis:");
+    expect(justification).toContain("Basis: Vendor quote Q-104.");
+    expect(justification).not.toContain("price read");
   });
 });
 
@@ -182,6 +184,101 @@ describe("budget calculations", () => {
     });
     expect(buildBudgetJustification(atCeiling, calculateBudget(atCeiling))).not.toContain(
       "intentionally",
+    );
+  });
+
+  it("blocks an unreplaced Maximize Grant planning line", () => {
+    const input = budget({
+      institutional: [
+        {
+          category: "Local launch marketing",
+          basis: "Estimate: 30% share of the $1,000.00 remaining project cost.",
+          amount: 1000,
+          purpose: "Reach local customers.",
+          milestone: "Month 2: first local outreach.",
+          suggested: true,
+          planningEstimate: true,
+          estimateConfirmed: false,
+        },
+      ],
+    });
+    const result = calculateBudget(input);
+    expect(result.valid).toBe(false);
+    expect(result.errors.join(" ")).toContain(
+      "planning estimate must be replaced with your own quote or documented basis and confirmed",
+    );
+  });
+
+  it("accepts a planning line after the applicant replaces and confirms the basis", () => {
+    const planning = budget({
+      institutional: [
+        {
+          category: "Local launch marketing",
+          basis: "Estimate: 30% share of the $1,000.00 remaining project cost.",
+          amount: 1000,
+          purpose: "Reach local customers.",
+          milestone: "Month 2: first local outreach.",
+          suggested: true,
+          planningEstimate: true,
+          estimateConfirmed: false,
+        },
+      ],
+    });
+    const replaced = {
+      ...planning,
+      institutional: planning.institutional.map((item) => ({
+        ...item,
+        basis: "Vendor quote M-2026, dated December 18, 2026.",
+        planningEstimate: false,
+        estimateConfirmed: true,
+      })),
+    };
+    expect(calculateBudget(replaced).valid).toBe(true);
+    expect(buildBudgetJustification(replaced, calculateBudget(replaced))).toContain(
+      "Applicant-confirmed estimate.",
+    );
+  });
+
+  it("rejects a confirmation that still carries the automatic split basis", () => {
+    const input = budget({
+      institutional: [
+        {
+          category: "Local launch marketing",
+          basis: "Estimate: 30% share of the $1,000.00 remaining project cost.",
+          amount: 1000,
+          purpose: "Reach local customers.",
+          milestone: "Month 2: first local outreach.",
+          planningEstimate: false,
+          estimateConfirmed: true,
+        },
+      ],
+    });
+    const result = calculateBudget(input);
+    expect(result.valid).toBe(false);
+    expect(result.errors.join(" ")).toContain(
+      "replace the automatic planning basis with your own quote or documented estimate",
+    );
+  });
+
+  it("requires a store basis or the applicant's own quote on an equipment line", () => {
+    const input = budget({
+      equipment: [
+        {
+          vendor: "Vendor",
+          quantity: 1,
+          unitCost: 10,
+          freight: 0,
+          tax: 0,
+          purpose: "Buy the item.",
+          milestone: "Month 1.",
+        },
+      ],
+      institutional: [],
+    });
+    const result = calculateBudget(input);
+    expect(result.valid).toBe(false);
+    expect(result.errors.join(" ")).toContain(
+      "add a store basis or your own quote or documented basis",
     );
   });
 

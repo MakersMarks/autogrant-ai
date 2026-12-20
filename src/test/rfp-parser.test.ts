@@ -408,4 +408,59 @@ describe("grant requirement checklist validation", () => {
     expect(result.extractedPrompts).toHaveLength(1);
     expect(result.guidelinesUrl).toBe(url);
   });
+
+  it("records an open proposal only when the notice explicitly permits it", () => {
+    const url = "https://funder.gov/open";
+    const empty = {
+      formatting: { submissionMedium: "not_stated" },
+      aiDraftableDocuments: [],
+      userRequiredEvidence: [],
+      extractedPrompts: [],
+      rubricCriteria: [],
+    };
+    const open = parseGrantRequirementResponse({
+      grantId: "grant-open",
+      grantTitle: "Open Proposal Grant",
+      raw: JSON.stringify(empty),
+      sources: [
+        {
+          url,
+          text: "Open proposal: applicants may submit a proposal in their own format and describe the priorities they will address.",
+        },
+      ],
+    });
+    const closed = parseGrantRequirementResponse({
+      grantId: "grant-closed",
+      grantTitle: "Closed Format Grant",
+      raw: JSON.stringify(empty),
+      sources: [
+        {
+          url,
+          text: "The program overview describes who the funder is and the general application process for local businesses.",
+        },
+      ],
+    });
+
+    expect(open.openProposalAllowed).toBe(true);
+    expect(open.dossierState).toBe("verified");
+    expect(closed.openProposalAllowed).toBe(false);
+    expect(closed.dossierState).toBe("blocked");
+  });
+
+  it("marks a portal-only fallback blocked with a plain reason", () => {
+    const result = parseGrantRequirementResponse({
+      grantId: "grant-portal",
+      grantTitle: "Portal Grant",
+      raw: "not valid JSON",
+      sources: [
+        {
+          url: "https://funder.gov/apply",
+          text: "Sign in required. Full instructions are available after creating an applicant account on the portal.",
+        },
+      ],
+    });
+
+    expect(result.dossierState).toBe("blocked");
+    expect(result.dossierMissing?.join(" ")).toMatch(/account|portal|invalid JSON/iu);
+  });
 });

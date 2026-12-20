@@ -1,6 +1,15 @@
 // src/routes/index.tsx
 import { loadSelectedGrant, saveSelectedGrant } from "@/lib/selected-grant";
 import { scopeQuizStorage } from "@/lib/quiz/storage";
+import {
+  clearPendingGrant,
+  clearStartDraftFromUrl,
+  currentReturnPath,
+  grantIdFromStartDraftSearch,
+  loadPendingGrant,
+  savePendingGrant,
+  startDraftStage,
+} from "@/lib/start-draft-handoff";
 import React, { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ApplicationTracker } from "../components/ApplicationTracker";
@@ -291,9 +300,12 @@ function RootGate() {
     if (entryParams.get("signin") === "1") {
       setShowAuth(true);
     }
-    // A quiz card's "Start Draft" needs an account. Ask for it now, then the
-    // workspace opens that grant's studio once the session arrives.
-    if (entryParams.get("grant") && entryParams.get("draft") === "1") {
+    // A quiz card's "Start Draft" needs an account. Save the grant before the
+    // visitor leaves for a provider, and ask for sign-in now. The workspace
+    // opens that grant's studio once the session and profile are ready.
+    const entryGrantId = grantIdFromStartDraftSearch(window.location.search);
+    if (entryGrantId) savePendingGrant(entryGrantId);
+    if (entryGrantId || loadPendingGrant()) {
       setShowAuth(true);
     }
     supabase.auth.getSession().then(({ data: { session: current } }) => {
@@ -369,6 +381,7 @@ function RootGate() {
       {showAuth && (
         <AuthModal
           initialError={authError}
+          nextPath={currentReturnPath()}
           onClose={() => {
             setShowAuth(false);
             setAuthError("");
@@ -393,6 +406,12 @@ function IndexComponent() {
   const [intake, setIntake] = useState<Intake | null>(null);
   /** The saved profile has been read. Until then the intake form must not save. */
   const [profileLoaded, setProfileLoaded] = useState(false);
+  /** The name of a pending Start Draft grant, shown while the profile is incomplete. */
+  const [pendingGrantTitle, setPendingGrantTitle] = useState("");
+  const [showQuestionnaire, setShowQuestionnaire] = useState(false);
+  // A first-run wizard must not be a trap. "Finish later" closes it, and this
+  // flag stops a background profile reload from reopening it in the same visit.
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [businessStory, setBusinessStory] = useState("");
   const [businessAnswers, setBusinessAnswers] = useState<BusinessAnswer[]>([]);
   const [drafting, setDrafting] = useState(false);
@@ -429,59 +448,85 @@ function IndexComponent() {
     setStudioInitialView(undefined);
   }, [grantUserId]);
 
-  // "Start Draft with AutoGrant" on a quiz card arrives as ?grant=<id>&draft=1.
-  // The program loads from the checked directory once the profile is known. The
-  // same profile and eligibility checks as the normal button apply here too.
+  // "Start Draft with AutoGrant" on a quiz card arrives as ?grant=<id>&draft=1,
+  // or as a pending grant saved before sign-in. The program loads from the
+  // checked directory once the profile is known. The same profile and
+  // eligibility checks as the normal button apply here too. Keep the pending
+  // grant and the query until the grant opens or is refused.
   const deepDraftGrant = useRef<string | null>(null);
   useEffect(() => {
     if (!grantUserId || !profileLoaded || typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const grantId = params.get("grant");
-    if (!grantId || deepDraftGrant.current === grantId) return;
+    const fromUrl = grantIdFromStartDraftSearch(window.location.search);
+    if (fromUrl) savePendingGrant(fromUrl);
+    const pending = fromUrl ? { grantId: fromUrl } : loadPendingGrant();
+    const grantId = pending?.grantId ?? null;
+    if (!grantId) {
+      deepDraftGrant.current = null;
+      return;
+    }
+    const stage = startDraftStage({
+      hasGrant: true,
+      onboardingOpen: showQuestionnaire && !onboardingDismissed,
+      missingProfileFields: missingProfileFields(intake).length,
+      eligibilityBlocked: false,
+    });
+    // A new account finishes onboarding first. The effect runs again when the
+    // wizard closes or saves, then opens the grant or sends the Applicant to
+    // the Profile page with the pending grant still intact.
+    if (stage === "onboarding") return;
     const program = directoryPrograms.find((row) => row.id === grantId);
-    if (!program) return;
-    deepDraftGrant.current = grantId;
+    if (!program) {
+      if (deepDraftGrant.current === grantId) return;
+      deepDraftGrant.current = grantId;
+      clearPendingGrant();
+      clearStartDraftFromUrl();
+      setPendingGrantTitle("");
+      setCockpitView("Grants");
+      setStatusMessage("That grant is no longer in the directory.");
+      return;
+    }
     const grant = grantFromPool(program, intake?.sector_code ?? "");
-    const wantsDraft = params.get("draft") === "1";
-    if (wantsDraft) {
-      const missing = missingProfileFields(intake);
-      if (missing.length > 0) {
-        window.history.replaceState({}, "", window.location.pathname);
-        setCockpitView("Profile");
-        setStatusMessage(
-          `Complete these profile fields before you open the proposal studio: ${missing.join(", ")}.`,
-        );
-        return;
-      }
-      const verdict = draftVerdict(
-        grant,
-        intake as unknown as Record<string, unknown>,
-        userSession?.user.user_metadata?.["grant_eligibility"],
-        intake?.industry ?? "",
+    setPendingGrantTitle(grant.title);
+    if (stage === "profile") {
+      // Do not clear the query or the stored grant. Saving the profile runs
+      // this effect again and opens the same grant.
+      setCockpitView("Profile");
+      setStatusMessage(
+        `Finish your profile to open ${grant.title}. Still needed: ${missingProfileFields(intake).join(", ")}.`,
       );
-      if (verdict.status === "blocked") {
-        window.history.replaceState({}, "", window.location.pathname);
-        setCockpitView("Grants");
-        setStatusMessage(`${grant.title}: ${verdict.reason}`);
-        trackEvent("draft_blocked", {
-          properties: {
-            grantName: grant.title,
-            grantId: grant.id,
-            reason: verdict.reason,
-            reason_code: verdict.code ?? "other",
-          },
-        });
-        return;
-      }
+      return;
     }
+    if (deepDraftGrant.current === grantId) return;
+    deepDraftGrant.current = grantId;
+    const verdict = draftVerdict(
+      grant,
+      intake as unknown as Record<string, unknown>,
+      userSession?.user.user_metadata?.["grant_eligibility"],
+      intake?.industry ?? "",
+    );
+    if (verdict.status === "blocked") {
+      clearPendingGrant();
+      clearStartDraftFromUrl();
+      setPendingGrantTitle("");
+      setCockpitView("Grants");
+      setStatusMessage(`${grant.title}: ${verdict.reason}`);
+      trackEvent("draft_blocked", {
+        properties: {
+          grantName: grant.title,
+          grantId: grant.id,
+          reason: verdict.reason,
+          reason_code: verdict.code ?? "other",
+        },
+      });
+      return;
+    }
+    clearPendingGrant();
+    clearStartDraftFromUrl();
+    setPendingGrantTitle("");
     setSelectedGrant(grant);
-    if (wantsDraft) {
-      setStudioInitialView("documents");
-      setStudioOpen(true);
-    }
-    // A clean address, so a reload does not open the studio again.
-    window.history.replaceState({}, "", window.location.pathname);
-  }, [grantUserId, profileLoaded, intake, userSession]);
+    setStudioInitialView("documents");
+    setStudioOpen(true);
+  }, [grantUserId, profileLoaded, intake, userSession, showQuestionnaire, onboardingDismissed]);
 
   useEffect(() => {
     if (!grantUserId) return;
@@ -694,10 +739,6 @@ function IndexComponent() {
     );
     setStudioOpen(true);
   };
-  const [showQuestionnaire, setShowQuestionnaire] = useState(false);
-  // A first-run wizard must not be a trap. "Finish later" closes it, and this
-  // flag stops a background profile reload from reopening it in the same visit.
-  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [settingsName, setSettingsName] = useState("");
   const [settingsEmail, setSettingsEmail] = useState("");
   const [settingsPhone, setSettingsPhone] = useState("");
@@ -1668,6 +1709,7 @@ function IndexComponent() {
       {showAuth && (
         <AuthModal
           recovery={showRecovery}
+          nextPath={currentReturnPath()}
           onClose={() => {
             setShowAuth(false);
             setShowRecovery(false);
@@ -2272,6 +2314,9 @@ function IndexComponent() {
                 role="alert"
                 className="border border-amber-700 bg-amber-950/40 rounded-xl p-4 text-xs text-amber-200"
               >
+                {pendingGrantTitle && (
+                  <p className="font-semibold">Finish your profile to open {pendingGrantTitle}.</p>
+                )}
                 Fill in these profile fields before drafting: {profileMissingFields.join(", ")}.
               </section>
             )}

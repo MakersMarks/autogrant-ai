@@ -7,10 +7,13 @@ export function AuthModal({
   onClose,
   recovery = false,
   initialError = "",
+  nextPath = "/",
 }: {
   onClose: () => void;
   recovery?: boolean;
   initialError?: string;
+  /** Same-origin path to return to after sign-in, such as a Start Draft link. */
+  nextPath?: string;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   useDialogFocus(containerRef, true, onClose);
@@ -32,7 +35,12 @@ export function AuthModal({
       >
         Close
       </button>
-      <AuthScreen initialRecovery={recovery} initialError={initialError} onRecovered={onClose} />
+      <AuthScreen
+        initialRecovery={recovery}
+        initialError={initialError}
+        onRecovered={onClose}
+        nextPath={nextPath}
+      />
     </div>
   );
 }

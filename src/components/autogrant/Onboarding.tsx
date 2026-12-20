@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { sectorName } from "@/lib/grants";
 import {
   CAPITAL_CHOICES,
@@ -34,7 +34,9 @@ import {
   saveQuizNotes,
 } from "@/lib/quiz/storage";
 import type { QuizAnswers } from "@/lib/quiz/types";
-import { loadQuizBusiness, quizBusiness } from "@/lib/quiz/business-choice";
+import { loadGuestQuizTags, loadQuizBusiness, quizBusiness } from "@/lib/quiz/business-choice";
+import { legalEntityFromTags, legalEntityProfileValue } from "@/lib/grants/preview-fit";
+import { identityTagsOnly } from "@/lib/grants-gov/scoring";
 
 export type ProfileInput = {
   project_name?: string;
@@ -49,6 +51,19 @@ export type ProfileInput = {
   voice_sample?: string;
   business_answers?: BusinessAnswer[];
 };
+
+/** The guest legal setup includes a partnership, so Step 1 shows it too. */
+const ONBOARDING_ENTITY_CHOICES: readonly Choice[] = ENTITY_CHOICES.some(
+  (choice) => choice.value === "Partnership",
+)
+  ? ENTITY_CHOICES
+  : [
+      ...ENTITY_CHOICES,
+      {
+        value: "Partnership",
+        help: "Two or more people own the registered business together.",
+      },
+    ];
 
 const ONBOARDING_DRAFT_PREFIX = "autogrant.onboardingDraft:";
 const ONBOARDING_STEP_PREFIX = "autogrant.onboardingStep:";
@@ -174,6 +189,11 @@ export function Onboarding({
         ? `${choice.city.trim()}, ${choice.state}`
         : choice.state
       : "";
+    // A guest legal-setup or identity answer in this tab carries into the new
+    // profile when the saved profile has no answer yet. A saved profile wins.
+    const guestTags = loadGuestQuizTags();
+    const guestEntity = legalEntityFromTags(guestTags);
+    const guestIdentity = identityTagsOnly(guestTags);
     return mergeOnboardingDraft(
       {
         ...initial,
@@ -181,6 +201,10 @@ export function Onboarding({
         lifecycle_stage: initial.lifecycle_stage ?? "",
         location: initial.location?.trim() || quizLocation,
         funding_purpose: initial.funding_purpose ?? "",
+        entity_type:
+          initial.entity_type?.trim() || (guestEntity ? legalEntityProfileValue(guestEntity) : ""),
+        demographics:
+          initial.demographics?.length > 0 ? initial.demographics : guestIdentity,
         voice_sample: initial.voice_sample ?? "",
         business_answers: initial.business_answers ?? [],
       },
@@ -212,9 +236,16 @@ export function Onboarding({
   const [quizAnswers, setQuizAnswers] = useState<QuizAnswers>(() => ({
     ...loadQuizAnswers(),
     // The profile is the current answer. An older quiz sitting must not put a
-    // stale entity, stage, industry, name, or location back into the quiz.
+    // stale entity, stage, industry, name, location, goal, capital use, or
+    // identity fact back into the quiz.
     ...quizAnswersFromProfile(p),
   }));
+  // The wizard already asked sector in Step 2, so the adaptive quiz must not
+  // ask the finer sector question again before the review step.
+  const quizSkipIds = useMemo(
+    () => new Set<string>(p.sector_code?.trim() ? ["b_sector"] : []),
+    [p.sector_code],
+  );
 
   // The quiz is the only demographic intake: it asks the 51% ownership question
   // once and branches from there, then hands matching tags, profile fill-ins and
@@ -525,7 +556,7 @@ export function Onboarding({
             {choiceList(
               "What is your business entity type?",
               "The legal type of your business. Pick the closest one. You can change it later.",
-              ENTITY_CHOICES,
+              ONBOARDING_ENTITY_CHOICES,
               "entity_type",
             )}
           </div>
@@ -562,14 +593,16 @@ export function Onboarding({
             </label>
           </div>
         )}
-        {step === 4 && <QuizStep answers={quizAnswers} onChange={applyQuiz} />}
+        {step === 4 && (
+          <QuizStep answers={quizAnswers} onChange={applyQuiz} skipQuestionIds={quizSkipIds} />
+        )}
         {step === 5 && (
           <div className="space-y-5">
             <div>
-              <h2 className="text-xl font-display font-bold">Details that shape your matches</h2>
+              <h2 className="text-xl font-display font-bold">Review your details</h2>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                Everything is on one page. We do not hide any question behind a Next button, so you
-                will not miss one.
+                These facts come from your earlier answers. Change any that are wrong. We do not
+                ask the same fact twice.
               </p>
             </div>
             {qualifierCards.map((card, index) => (

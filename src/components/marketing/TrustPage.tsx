@@ -211,7 +211,7 @@ export function TrustPage() {
                     <li>U.S. small business</li>
                     <li>A new technology and a research plan</li>
                     <li>A topic the agency is asking for</li>
-                    <li>The agency&apos;s registration rules and application format</li>
+                    <li>The agency&apos;s sign-up rules and form layout</li>
                     <li>Some agencies ask you to pay part of the cost. Read the notice.</li>
                   </ul>
                 </details>
@@ -293,7 +293,7 @@ export function TrustPage() {
                     Write the research story and the plan to sell the product. Add the costs before
                     the window closes.
                   </li>
-                  <li>Complete the federal registration the agency asks for. It can take time.</li>
+                  <li>Complete the sign-up steps the agency asks for. They can take time.</li>
                   <li>Apply for the matched grants and prizes for daily costs and growth.</li>
                   <li>
                     Do not sell part of your business or take a loan if you want to keep full

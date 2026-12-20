@@ -171,6 +171,35 @@ function firstMatch(
   return null;
 }
 
+const OPERATING_NOT_REQUIRED =
+  /\b(?:(?:does|do|will)\s+not\s+(?:need|have|require)\s+(?:to\s+)?(?:be\s+)?operat(?:e|ing)|(?:is|are)\s+not\s+required\s+to\s+(?:be\s+)?operat(?:e|ing)|no\s+need\s+to\s+(?:be\s+)?operat(?:e|ing))\b/iu;
+
+const OPERATING_REQUIRED: readonly RegExp[] = [
+  /\b(?:already|actively|currently)\s+operating\b/iu,
+  /\boperating\s+(?:u\.?s\.?\s+)?(?:for[- ]profit\s+)?business(?:es)?\s+(?:with|that|which|and|for|in)\b/iu,
+  /\b(?:business|company|applicant|organization)\s+(?:must|shall|should|needs?\s+to)\s+be\s+(?:already\s+|actively\s+|currently\s+)?operating\b/iu,
+  /\b(?:must|shall|should|needs?\s+to)\s+be\s+(?:an?\s+)?(?:already\s+|actively\s+|currently\s+)?operating\s+(?:business|company)\b/iu,
+  /\bopen\s+and\s+operating\b/iu,
+];
+
+/**
+ * True only when the program's own checked words say the Applicant must
+ * already be operating. The rule comes from the record, never from a grant ID,
+ * so every program with the same published rule gets the same gate.
+ */
+export function recordRequiresOperatingBusiness(
+  record: Pick<
+    GrantNeedsRecord,
+    "summaryText" | "eligibilityLine" | "eligibilityReason" | "prerequisites"
+  >,
+): boolean {
+  for (const sentence of recordSentences(record)) {
+    if (OPERATING_NOT_REQUIRED.test(sentence)) continue;
+    if (OPERATING_REQUIRED.some((pattern) => pattern.test(sentence))) return true;
+  }
+  return false;
+}
+
 /** Does this grant's own checked text ask for an EIN? */
 export function einNeed(record: GrantNeedsRecord): EinNeed {
   const sentences = recordSentences(record);

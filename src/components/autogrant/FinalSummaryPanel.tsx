@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { generateExecutiveSummary } from "@/lib/ai/ai.functions";
 import { grantDeadlinePassed, type Grant } from "@/lib/grants";
+import { trackEvent } from "@/lib/analytics/tracker";
 
 export type FinalSummaryLimit = {
   maxWords?: number;
@@ -164,6 +165,12 @@ export function FinalSummaryPanel({
                 },
               });
               setNarrative(result.narrative);
+              trackEvent("proposal_summary_generated", {
+                properties: {
+                  grant_id: grant.id,
+                  words: result.narrative.trim().split(/\s+/u).filter(Boolean).length,
+                },
+              });
               onSummarySaved?.();
             } catch (e) {
               setError(e instanceof Error ? e.message : "The summary could not be written.");

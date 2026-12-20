@@ -106,7 +106,7 @@ describe("funder-sourced Studio", () => {
     ]);
   });
 
-  it("blocks pre-launch drafting for both Shophand listings", () => {
+  it("blocks pre-launch drafting for both Shophand listings from their published operating rule", () => {
     for (const id of ["shophand-small-business-boost", "shophand-small-business-boost-grant"]) {
       expect(
         draftVerdict(
@@ -115,6 +115,9 @@ describe("funder-sourced Studio", () => {
             title: "Shophand Small Business Boost Grant",
             funder: "Shophand",
             eligibilityReason: "",
+            summaryText:
+              "Shophand awards cash to a U.S. for-profit business that is already operating.",
+            prerequisites: ["Actively operating business"],
           },
           { lifecycle_stage: "Idea / Pre-Launch", entity_type: "Sole Proprietor / Creator" },
           null,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ownerFits, restrictionLine } from "@/lib/grants/preview-fit";
 import { directoryPrograms } from "@/lib/grants/directory";
-import { guestMatchList, ownersFromTags } from "@/hooks/useSmartYesNoQuiz";
+import { guestMatchList, guestReadinessGroups, ownersFromTags } from "@/hooks/useSmartYesNoQuiz";
 
 /** Only the set-aside line matters to these tests. */
 type Row = Parameters<typeof ownerFits>[0];
@@ -167,5 +167,21 @@ describe("owner tag matching", () => {
     expect(ownersFromTags(["women_owned"])).toEqual(["woman"]);
     expect(ownersFromTags(["immigrant_owned"])).toEqual(["immigrant"]);
     expect(ownersFromTags(["refugee_owned"])).toEqual(["immigrant"]);
+  });
+
+  it("keeps an unregistered guest out of the fits list for a for-profit-only program", () => {
+    const groups = guestReadinessGroups(
+      "IA",
+      "bakery",
+      ["entity_not_registered", "under_one_year"],
+      "",
+      "",
+      "not_registered",
+    );
+    expect(groups.fitsNow.map((match) => match.id)).not.toContain(
+      "shophand-small-business-boost-grant",
+    );
+    const other = [...groups.fixFirst, ...groups.notEligible].map((match) => match.id);
+    expect(other).toContain("shophand-small-business-boost-grant");
   });
 });

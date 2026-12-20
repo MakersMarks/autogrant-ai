@@ -55,23 +55,30 @@ import {
 } from "@/lib/grants-gov/rules";
 import { identityTagsOnly, standardizedDemographicTags } from "@/lib/grants-gov/scoring";
 import { directoryPreviewPrograms } from "@/lib/grants/directory";
-import { dedupePreviewRows } from "@/lib/grants/preview-ranking";
+import { dedupePreviewRows, type PreviewProgram } from "@/lib/grants/preview-ranking";
 import {
   applyFilters,
+  applyGuestFilters,
   businessForIndustry,
   businessFromInput,
   closeLabel,
   eligibilityLine,
+  legalEntityFromTags,
+  legalEntityProfileValue,
   localToday,
   OTHER_BUSINESS_KEY,
   regionLabel,
+  type GuestReadiness,
+  type LegalEntity,
   type OwnerType,
+  type PreviewFilters,
 } from "@/lib/grants/preview-fit";
 import {
   loadQuizBusiness,
   quizBusiness,
   saveQuizBusiness,
   skippedIndustryQuestions,
+  SMART_QUIZ_SITTING_KEY,
 } from "@/lib/quiz/business-choice";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { trackEvent } from "@/lib/analytics/tracker";
@@ -346,6 +353,7 @@ function isSatisfied(
   // question from being asked again on every visit.
   const canonical = standardizedDemographicTags([...tags]);
   if (canonical.includes(question.tag)) return true;
+  if (question.tag === "legal_entity" && legalEntityFromTags([...tags]) !== null) return true;
   // Any ethnic group is an answer to "who owns 51% or more", so one saved group
   // also covers the minority-owned answer.
   return question.tag === "minority_owned" && canonical.some((tag) => MINORITY_TAGS.includes(tag));
@@ -361,7 +369,7 @@ function isSatisfied(
  * The sitting carries its owner so a shared browser does not hand one
  * applicant's answers to the next account that signs in.
  */
-const SITTING_KEY = "autogrant.smartQuizSitting.v1";
+const SITTING_KEY = SMART_QUIZ_SITTING_KEY;
 const GUEST_OWNER = "guest";
 
 type SavedSitting = { owner: string; answers: Record<string, string | string[]>; tags: string[] };
@@ -573,38 +581,74 @@ export function ownersFromTags(tags: readonly string[]): OwnerType[] {
  * A program that wants more months is hidden; an unstated age hides nothing.
  */
 function monthsFromTags(tags: readonly string[]): number | null {
+  // "Not open yet" also sets under_one_year. Pre-launch is zero months, so a
+  // program that wants an operating business is a real no.
+  if (tags.includes("pre_launch")) return 0;
   if (tags.includes("under_one_year")) return 6;
   if (tags.includes("early_stage")) return 18;
   if (tags.includes("over_three_years")) return 48;
   return null;
 }
 
+/** The shared published filters for one guest sitting. */
+function guestPreviewFilters(
+  state: string,
+  businessKey: string,
+  tags: readonly string[],
+  businessDescription = "",
+  city = "",
+  entityOverride?: LegalEntity | null,
+): PreviewFilters {
+  if (!state || !businessKey) throw new Error("Choose a state and a business type first.");
+  if (businessKey === OTHER_BUSINESS_KEY && !businessDescription.trim()) {
+    throw new Error("Type your business in your own words first.");
+  }
+  const entity =
+    entityOverride !== undefined ? entityOverride : legalEntityFromTags(tags);
+  const months = monthsFromTags(tags);
+  return {
+    business: businessFromInput(businessKey, businessDescription),
+    state,
+    // A town makes city-fenced programs accurate: one for Davenport is not a
+    // match for a founder in Cedar Rapids.
+    ...(city.trim() ? { location: `${city.trim()}, ${state}` } : {}),
+    ...(months === null ? {} : { monthsInBusiness: months }),
+    owner: ownersFromTags(tags),
+    matchRequired: "any",
+    fundingForm: "any",
+    closesThisMonth: false,
+    sort: "closing",
+    // undefined keeps the older public preview. Hook callers pass null or a
+    // legal shape, so the entity rule is always checkable there.
+    ...(entity === undefined ? {} : { entityType: entity }),
+  };
+}
+
+/**
+ * Legacy list used by callers that did not collect a legal setup. It keeps the
+ * old rule for those callers; the live quiz always passes an entity value.
+ */
 function filteredGuestMatches(
   state: string,
   businessKey: string,
   tags: readonly string[],
   businessDescription = "",
   city = "",
+  entityOverride?: LegalEntity | null,
 ) {
-  if (!state || !businessKey) throw new Error("Choose a state and a business type first.");
-  if (businessKey === OTHER_BUSINESS_KEY && !businessDescription.trim()) {
-    throw new Error("Type your business in your own words first.");
-  }
   const rows = dedupePreviewRows(directoryPreviewPrograms());
-  const { matches } = applyFilters(rows, {
-    business: businessFromInput(businessKey, businessDescription),
+  const filters = guestPreviewFilters(
     state,
-    // A town makes city-fenced programs accurate: one for Davenport is not a
-    // match for a founder in Cedar Rapids.
-    ...(city.trim() ? { location: `${city.trim()}, ${state}` } : {}),
-    ...(monthsFromTags(tags) === null ? {} : { monthsInBusiness: monthsFromTags(tags) }),
-    owner: ownersFromTags(tags),
-    matchRequired: "any",
-    fundingForm: "any",
-    closesThisMonth: false,
-    sort: "closing",
-  });
-  return matches;
+    businessKey,
+    tags,
+    businessDescription,
+    city,
+    entityOverride,
+  );
+  if (entityOverride === undefined && legalEntityFromTags(tags) === null) {
+    return applyFilters(rows, filters).matches;
+  }
+  return applyGuestFilters(rows, filters).fitsNow;
 }
 
 export function guestMatchCount(
@@ -613,8 +657,16 @@ export function guestMatchCount(
   tags: readonly string[] = [],
   businessDescription = "",
   city = "",
+  entityOverride?: LegalEntity | null,
 ): number {
-  return filteredGuestMatches(state, businessKey, tags, businessDescription, city).length;
+  return filteredGuestMatches(
+    state,
+    businessKey,
+    tags,
+    businessDescription,
+    city,
+    entityOverride,
+  ).length;
 }
 
 /** One named program, so a guest can read which ones fit, not only a count. */
@@ -631,7 +683,43 @@ export type GuestMatch = {
   audienceNote: string | null;
   /** The funder's own page, or the page where the application is filed. */
   url: string | null;
+  /** Fits now, fix this first, or not eligible. */
+  readiness?: GuestReadiness;
+  /** One plain sentence for the readiness group. */
+  readinessReason?: string;
+  /** The missing fact or file, when there is one. */
+  missing?: string;
 };
+
+export type GuestMatchGroups = {
+  fitsNow: GuestMatch[];
+  fixFirst: GuestMatch[];
+  notEligible: GuestMatch[];
+};
+
+function guestMatchFromRow(
+  row: PreviewProgram,
+  today: string,
+  detail?: { readiness: GuestReadiness; reason: string; missing?: string },
+): GuestMatch {
+  return {
+    id: row.id,
+    title: row.title,
+    funder: row.funder_name ?? row.funder ?? "",
+    region: regionLabel(row),
+    deadline: closeLabel(row.close_date, today, row.is_rolling === true),
+    reason: eligibilityLine(row),
+    audienceNote: row.audience_note ?? null,
+    url: row.apply_url ?? row.source_url ?? null,
+    ...(detail
+      ? {
+          readiness: detail.readiness,
+          readinessReason: detail.reason,
+          ...(detail.missing ? { missing: detail.missing } : {}),
+        }
+      : {}),
+  };
+}
 
 export function guestMatchList(
   state: string,
@@ -640,20 +728,53 @@ export function guestMatchList(
   businessDescription = "",
   limit = Number.POSITIVE_INFINITY,
   city = "",
+  entityOverride?: LegalEntity | null,
 ): GuestMatch[] {
   const today = localToday();
-  return filteredGuestMatches(state, businessKey, tags, businessDescription, city)
+  return filteredGuestMatches(
+    state,
+    businessKey,
+    tags,
+    businessDescription,
+    city,
+    entityOverride,
+  )
     .slice(0, limit)
-    .map((row) => ({
-      id: row.id,
-      title: row.title,
-      funder: row.funder_name ?? row.funder ?? "",
-      region: regionLabel(row),
-      deadline: closeLabel(row.close_date, today, row.is_rolling === true),
-      reason: eligibilityLine(row),
-      audienceNote: row.audience_note ?? null,
-      url: row.apply_url ?? row.source_url ?? null,
-    }));
+    .map((row) => guestMatchFromRow(row, today));
+}
+
+/**
+ * The goal group for the live guest quiz: Fits now, Fix this first, and Not
+ * eligible, each with one plain reason and ordered by close date.
+ */
+export function guestReadinessGroups(
+  state: string,
+  businessKey: string,
+  tags: readonly string[] = [],
+  businessDescription = "",
+  city = "",
+  entityOverride?: LegalEntity | null,
+): GuestMatchGroups {
+  const today = localToday();
+  const rows = dedupePreviewRows(directoryPreviewPrograms());
+  const filters = guestPreviewFilters(
+    state,
+    businessKey,
+    tags,
+    businessDescription,
+    city,
+    entityOverride,
+  );
+  const groups = applyGuestFilters(rows, filters);
+  const map = (rowsInGroup: typeof rows, readiness: GuestReadiness) =>
+    rowsInGroup.map((row) =>
+      guestMatchFromRow(row, today, { ...(groups.details[row.id] ?? { readiness, reason: "" }), readiness }),
+    );
+  return {
+    fitsNow: map(groups.fitsNow, "fit"),
+    fixFirst: map(groups.fixFirst, "fix"),
+    notEligible: map(groups.notEligible, "not_eligible"),
+  };
 }
 
 export function useSmartYesNoQuiz() {
@@ -772,8 +893,14 @@ export function useSmartYesNoQuiz() {
             : choice.state
           : profileLocation;
       if (profileTags.length === 0 && savedSitting) {
-        const carried: { demographics?: string[]; location?: string; industry?: string } = {};
-        if (savedSitting.tags.length > 0) carried["demographics"] = savedSitting.tags;
+        const carried: {
+          demographics?: string[];
+          location?: string;
+          industry?: string;
+          entity_type?: string;
+        } = {};
+        const carriedIdentity = identityTagsOnly(savedSitting.tags);
+        if (carriedIdentity.length > 0) carried["demographics"] = carriedIdentity;
         if (carriedLocation && carriedLocation !== profileLocation) {
           carried["location"] = carriedLocation;
         }
@@ -781,6 +908,12 @@ export function useSmartYesNoQuiz() {
         const quizIndustry = choice?.key ? quizBusiness(choice.key, choice.description).label : "";
         if (!(profile?.industry ?? "").trim() && quizIndustry) {
           carried["industry"] = quizIndustry;
+        }
+        // A guest legal-setup answer carries into the new profile too, so the
+        // same question is not asked again in Onboarding.
+        const guestEntity = legalEntityFromTags(savedSitting.tags);
+        if (guestEntity && !(profile?.entity_type ?? "").trim()) {
+          carried["entity_type"] = legalEntityProfileValue(guestEntity);
         }
         if (Object.keys(carried).length > 0) {
           const { error: carryError } = await supabase
@@ -884,6 +1017,7 @@ export function useSmartYesNoQuiz() {
           tags,
           guestSetup.businessDescription,
           guestSetup.city ?? "",
+          legalEntityFromTags(tags),
         ),
       );
       setMatchCountError("");
@@ -1074,21 +1208,24 @@ export function useSmartYesNoQuiz() {
     trackEvent("quiz_finished", { properties: { guest: guestRef.current } });
   }, []);
 
-  const guestMatches = useMemo(() => {
-    if (!guest || !guestReady) return [] as GuestMatch[];
+  const guestGroups = useMemo<GuestMatchGroups>(() => {
+    if (!guest || !guestReady) {
+      return { fitsNow: [], fixFirst: [], notEligible: [] };
+    }
     try {
-      return guestMatchList(
+      return guestReadinessGroups(
         guestSetup.state,
         guestSetup.businessKey,
         tags,
         guestSetup.businessDescription,
-        Number.POSITIVE_INFINITY,
         guestSetup.city ?? "",
+        legalEntityFromTags(tags),
       );
     } catch {
-      return [] as GuestMatch[];
+      return { fitsNow: [], fixFirst: [], notEligible: [] };
     }
   }, [guest, guestReady, guestSetup, tags]);
+  const guestMatches = guestGroups.fitsNow;
 
   const chooseGuestSetup = useCallback((patch: Partial<GuestSetup>) => {
     setGuestSetup((current) => ({ ...current, ...patch }));
@@ -1105,6 +1242,7 @@ export function useSmartYesNoQuiz() {
     matchCountError,
     guest,
     guestMatches,
+    guestGroups,
     guestReady,
     guestSetup,
     chooseGuestSetup,

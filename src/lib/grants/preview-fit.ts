@@ -119,6 +119,7 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
       "dental",
       "dentist",
       "medical",
+      "biomed",
       "health",
       "therapy",
       "therapist",
@@ -175,7 +176,7 @@ export const PREVIEW_BUSINESSES: PreviewBusiness[] = [
   {
     key: "tech",
     label: "Software or tech company",
-    words: ["software", "saas", "app", "technology", "developer", "it services", "data"],
+    words: ["software", "saas", "app", "technology", "developer", "it services", "data", "cyber"],
     excluded: /\bmarine\b|\bfisher|\bagricultur|\bfarm(?:er|ing)?\b|\bchild ?care\b|\bdaycare\b/iu,
   },
   {
@@ -296,14 +297,31 @@ export function sortedBusinessOptions(): PreviewBusiness[] {
 export function businessForIndustry(industry: string): PreviewBusiness {
   const text = industry.trim().toLowerCase();
   if (!text) return businessFor("any");
+  const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const patternFor = (word: string) => {
+    const escaped = escape(word);
+    // Short words need a full word match so "spa" does not match "aerospace".
+    return word.length <= 3
+      ? new RegExp(`\\b${escaped}(?:s|es)?\\b`, "iu")
+      : new RegExp(`\\b${escaped}`, "iu");
+  };
   let best = businessFor("any");
   let bestScore = 0;
+  let bestIndex = Number.POSITIVE_INFINITY;
   for (const type of PREVIEW_BUSINESSES) {
     if (type.key === "any") continue;
-    const score = type.words.filter((word) => text.includes(word)).length;
-    if (score > bestScore) {
+    let score = 0;
+    let firstIndex = Number.POSITIVE_INFINITY;
+    for (const word of type.words) {
+      const match = patternFor(word).exec(text);
+      if (!match) continue;
+      score += 1;
+      firstIndex = Math.min(firstIndex, match.index);
+    }
+    if (score > bestScore || (score === bestScore && score > 0 && firstIndex < bestIndex)) {
       best = type;
       bestScore = score;
+      bestIndex = firstIndex;
     }
   }
   return best;
@@ -737,6 +755,140 @@ export function einStatusLabel(status: PreviewProgram["ein_status"]): string {
 
 export type MatchSection = "match" | "hard" | "no";
 
+/** The legal setup a guest can name. This is finer than the five applicant
+ * types stored on a grant, so the entity rule below maps between them. */
+export type LegalEntity =
+  | "not_registered"
+  | "sole_proprietor"
+  | "llc"
+  | "corporation"
+  | "partnership"
+  | "nonprofit";
+
+export const LEGAL_ENTITY_LABELS: Record<LegalEntity, string> = {
+  not_registered: "not registered yet",
+  sole_proprietor: "a sole proprietor or DBA",
+  llc: "an LLC",
+  corporation: "a corporation",
+  partnership: "a partnership",
+  nonprofit: "a nonprofit",
+};
+
+export const LEGAL_ENTITY_TAGS: Record<LegalEntity, string> = {
+  not_registered: "entity_not_registered",
+  sole_proprietor: "entity_sole_proprietor",
+  llc: "entity_llc",
+  corporation: "entity_corporation",
+  partnership: "entity_partnership",
+  nonprofit: "entity_nonprofit",
+};
+
+/** The saved profile value for a guest's legal setup. */
+export function legalEntityProfileValue(entity: LegalEntity): string {
+  if (entity === "not_registered") return "Not registered yet";
+  if (entity === "sole_proprietor") return "Sole Proprietor / Creator";
+  if (entity === "nonprofit") return "501(c)(3) Nonprofit";
+  if (entity === "partnership") return "Partnership";
+  return "LLC / Corp registered";
+}
+
+/** The legal setup a guest already answered, from the saved tags. */
+export function legalEntityFromTags(tags: readonly string[]): LegalEntity | null {
+  for (const entity of Object.keys(LEGAL_ENTITY_TAGS) as LegalEntity[]) {
+    if (tags.includes(LEGAL_ENTITY_TAGS[entity])) return entity;
+  }
+  // A sitting saved before the legal-setup question used this tag.
+  if (tags.includes("nonprofit_501c3")) return "nonprofit";
+  return null;
+}
+
+export type EntityRuleResult = {
+  status: "yes" | "fix" | "no";
+  reason?: string;
+  missing?: string;
+};
+
+const FOR_PROFIT_ENTITIES: readonly LegalEntity[] = [
+  "sole_proprietor",
+  "llc",
+  "corporation",
+  "partnership",
+];
+
+/**
+ * Read one published applicant type from the program record. The record owns
+ * the rule; this only translates the words a grant uses into a legal shape.
+ */
+function allowedEntityAccepts(value: string, entity: LegalEntity): "yes" | "fix" | "no" {
+  const normalized = value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, " ")
+    .trim();
+  if (!normalized) return "no";
+  if (/nonprofit|non profit|501|charit|church|faith/iu.test(normalized)) {
+    return entity === "nonprofit" ? "yes" : "no";
+  }
+  if (/individual|sole propriet|sole prop|\bdba\b/iu.test(normalized)) {
+    return entity === "not_registered" || entity === "sole_proprietor" ? "yes" : "no";
+  }
+  if (/not registered|unregistered|pre formation/iu.test(normalized)) {
+    return entity === "not_registered" ? "yes" : "no";
+  }
+  if (/\bllc\b|limited liability/iu.test(normalized)) {
+    return entity === "llc" ? "yes" : "no";
+  }
+  if (/corporation|\bcorp\b|\bs corp\b|\bc corp\b/iu.test(normalized)) {
+    return entity === "corporation" ? "yes" : "no";
+  }
+  if (/partnership/iu.test(normalized)) {
+    return entity === "partnership" ? "yes" : "no";
+  }
+  if (/for profit|small business|commercial|business/iu.test(normalized)) {
+    if (FOR_PROFIT_ENTITIES.includes(entity)) return "yes";
+    // A business that is not registered yet can fix this by registering.
+    if (entity === "not_registered") return "fix";
+    return "no";
+  }
+  return "no";
+}
+
+/**
+ * Check the guest's legal setup against the program's own applicant list. A
+ * missing answer is never a false no. A record that requires an LLC or a
+ * corporation excludes a guest who is not registered yet.
+ */
+export function entityFit(
+  row: Pick<PreviewProgram, "eligible_entity_types">,
+  entity: LegalEntity | null | undefined,
+): EntityRuleResult {
+  const types = (row.eligible_entity_types ?? []).map((value) => value.trim()).filter(Boolean);
+  if (!types.length) return { status: "yes" };
+  if (!entity) {
+    return {
+      status: "fix",
+      missing: "legal setup",
+      reason: "Choose your legal setup to check this program's applicant rule.",
+    };
+  }
+  let fixable = false;
+  for (const value of types) {
+    const result = allowedEntityAccepts(value, entity);
+    if (result === "yes") return { status: "yes" };
+    if (result === "fix") fixable = true;
+  }
+  if (fixable) {
+    return {
+      status: "fix",
+      missing: "business registration",
+      reason: "Register the business (for example, a DBA, LLC, or corporation) before applying.",
+    };
+  }
+  return {
+    status: "no",
+    reason: `The Funder accepts ${types.join(", ")}. Your business is ${LEGAL_ENTITY_LABELS[entity]}.`,
+  };
+}
+
 export type PreviewFilters = {
   business: PreviewBusiness;
   state: string;
@@ -756,6 +908,9 @@ export type PreviewFilters = {
   fundingForm: "any" | "cash" | "reimbursement";
   sort: "closing" | "amount";
   today?: string;
+  /** The guest's legal setup. Undefined keeps the older preview behavior;
+   * null means the guest has not answered yet, so the rule is unknown. */
+  entityType?: LegalEntity | null;
 };
 
 /**
@@ -858,6 +1013,226 @@ export function applyFilters<T extends PreviewProgram>(
   matches.sort(sort);
   hard.sort(sort);
   return { matches, hard, total: rows.length };
+}
+
+export type GuestReadiness = "fit" | "fix" | "not_eligible";
+
+export type GuestReadinessResult = {
+  readiness: GuestReadiness;
+  /** One plain sentence, shown on the card. */
+  reason: string;
+  /** The missing fact or file, when there is one. */
+  missing?: string;
+};
+
+export type GuestFilterGroups<T extends PreviewProgram> = {
+  fitsNow: T[];
+  fixFirst: T[];
+  notEligible: T[];
+  total: number;
+  details: Record<string, GuestReadinessResult>;
+};
+
+function ownerIsUnknown(owner: OwnerFilter): boolean {
+  const values = Array.isArray(owner) ? owner : [owner as OwnerType];
+  return values.length === 0 || values.every((value) => value === "any");
+}
+
+function audienceIsPartnerOnly(row: PreviewProgram): boolean {
+  return Boolean(
+    row.audience_note &&
+      /not (?:to|for) (?:one|a single) (?:small )?business|training and workforce partners|awards? go(?:es)? to/iu.test(
+        row.audience_note,
+      ),
+  );
+}
+
+/**
+ * The same published rules as the signed-in feed, plus the guest's legal setup.
+ * A wrong state, trade or date is left out of the list; a rule the guest can fix
+ * or fails goes to the matching readiness group with one plain reason.
+ */
+export function classifyGuest(
+  row: PreviewProgram,
+  filters: PreviewFilters,
+): GuestReadinessResult | null {
+  const day = filters.today ?? localToday();
+  if (row.close_date && row.close_date.slice(0, 10) < day) return null;
+  if (row.openDate && row.openDate.slice(0, 10) > day) return null;
+  if (!tradeFits(row, filters.business)) return null;
+  const region = regionFor(row);
+  if (!regionFits(row, filters.state)) return null;
+  const fenced = Boolean((row.cities ?? []).length || (row.counties ?? []).length);
+  const parsedPlace = parseLocation(filters.location ?? "");
+  let locationFix: GuestReadinessResult | null = null;
+  if (fenced) {
+    if (!parsedPlace.city && !parsedPlace.county) {
+      locationFix = {
+        readiness: "fix",
+        reason: "Add your town or county to check this program's location rule.",
+        missing: "city or county",
+      };
+    } else if (!placeFits(row, filters.location)) {
+      return null;
+    }
+  }
+
+  const form = fundingFormFor(row);
+  if (filters.fundingForm === "reimbursement" && form !== "reimbursement") return null;
+  if (filters.fundingForm === "cash" && form !== "cash") return null;
+  if (filters.matchRequired === "required" && row.match_required !== true) return null;
+  if (filters.matchRequired === "none" && row.match_required === true) return null;
+  if (filters.closesThisMonth) {
+    if (!row.close_date) return null;
+    if (row.close_date.slice(0, 7) !== day.slice(0, 7)) return null;
+  }
+  if (audienceIsPartnerOnly(row)) {
+    return {
+      readiness: "not_eligible",
+      reason: row.audience_note ?? "The award does not go to one small business.",
+    };
+  }
+
+  let fix: GuestReadinessResult | null = locationFix;
+  let notEligible: GuestReadinessResult | null = null;
+
+  // The record's own applicant list decides the legal-setup rule.
+  const hasEntityRule = (row.eligible_entity_types ?? []).some((value) => value.trim());
+  if (hasEntityRule) {
+    const result = entityFit(row, filters.entityType ?? null);
+    if (result.status === "no") {
+      notEligible = {
+        readiness: "not_eligible",
+        reason: result.reason ?? "Your legal setup does not meet the Funder's applicant rule.",
+      };
+    } else if (result.status === "fix") {
+      fix = {
+        readiness: "fix",
+        reason: result.reason ?? "Tell us your legal setup.",
+        ...(result.missing ? { missing: result.missing } : {}),
+      };
+    }
+  } else if (
+    !applicantAllowsForProfit(row) &&
+    !(filters.entityType === "nonprofit" && /nonprofit|501|charit/iu.test(row.eligibility_line ?? ""))
+  ) {
+    notEligible = {
+      readiness: "not_eligible",
+      reason: "The Funder does not name for-profit businesses as eligible.",
+    };
+  }
+
+  // Owner set-asides. No identity answer means the rule is unknown, not a no.
+  const restriction = restrictionLine(row);
+  if (restriction) {
+    if (ownerIsUnknown(filters.owner)) {
+      fix ??= {
+        readiness: "fix",
+        reason: `Tell us whether you meet this owner rule: ${restriction}`,
+        missing: "ownership",
+      };
+    } else if (!ownerFits(row, filters.owner)) {
+      notEligible = {
+        readiness: "not_eligible",
+        reason: `This program is for ${restriction}`,
+      };
+    }
+  }
+
+  // Operating age. Pre-launch is 0 months; a minimum above that is a no.
+  const requiredMonths = row.minMonthsInBusiness ?? 0;
+  if (requiredMonths > 0) {
+    const months = filters.monthsInBusiness;
+    if (months === null || months === undefined) {
+      fix ??= {
+        readiness: "fix",
+        reason: `Tell us how long the business has been open. This program requires at least ${requiredMonths} months.`,
+        missing: "business age",
+      };
+    } else if (months < requiredMonths) {
+      notEligible = {
+        readiness: "not_eligible",
+        reason: `This program requires a business open at least ${requiredMonths} months.`,
+      };
+    }
+  }
+
+  if (notEligible) return notEligible;
+
+  if (region.scope === "unstated") {
+    fix ??= {
+      readiness: "fix",
+      reason: "The Funder does not state where the program applies. Check the Funder's page.",
+      missing: "location rule",
+    };
+  }
+  if (!row.close_date && row.is_rolling !== true) {
+    fix ??= {
+      readiness: "fix",
+      reason: "The Funder does not state a deadline. Check the current cycle.",
+      missing: "deadline",
+    };
+  }
+  if (!row.amount_max && !row.close_date) {
+    fix ??= {
+      readiness: "fix",
+      reason: "The Funder states no award amount and no deadline. Check the Funder's page.",
+      missing: "award details",
+    };
+  }
+  if (row.match_required === true) {
+    fix ??= {
+      readiness: "fix",
+      reason: "This program requires a cost share or match. Check that you can provide it.",
+      missing: "match",
+    };
+  }
+  if (row.ein_status === "required") {
+    fix ??= {
+      readiness: "fix",
+      reason: "This program requires an EIN. You need one before you apply.",
+      missing: "EIN",
+    };
+  }
+  const documents = documentsFor(row);
+  if (documents.length) {
+    fix ??= {
+      readiness: "fix",
+      reason: `Prepare the required file: ${documents.slice(0, 3).join(", ")}.`,
+      missing: "required attachment",
+    };
+  }
+  if (fix) return fix;
+  return { readiness: "fit", reason: eligibilityLine(row) };
+}
+
+/**
+ * Split guest results into Fits now, Fix this first, and Not eligible. Every
+ * group is ordered by close date, never by award size.
+ */
+export function applyGuestFilters<T extends PreviewProgram>(
+  rows: readonly T[],
+  filters: PreviewFilters,
+): GuestFilterGroups<T> {
+  const fitsNow: T[] = [];
+  const fixFirst: T[] = [];
+  const notEligible: T[] = [];
+  const details: Record<string, GuestReadinessResult> = {};
+  for (const row of rows) {
+    const result = classifyGuest(row, filters);
+    if (!result) continue;
+    details[row.id] = result;
+    if (result.readiness === "fit") fitsNow.push(row);
+    else if (result.readiness === "fix") fixFirst.push(row);
+    else notEligible.push(row);
+  }
+  const byClosing = (a: PreviewProgram, b: PreviewProgram) =>
+    String(a.close_date ?? "9999").localeCompare(String(b.close_date ?? "9999")) ||
+    a.id.localeCompare(b.id);
+  fitsNow.sort(byClosing);
+  fixFirst.sort(byClosing);
+  notEligible.sort(byClosing);
+  return { fitsNow, fixFirst, notEligible, total: rows.length, details };
 }
 
 /** States with at least one checked, state-fenced program. */

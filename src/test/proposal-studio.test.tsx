@@ -58,6 +58,7 @@ vi.mock("@/lib/analytics/tracker", () => ({ trackEvent: vi.fn() }));
 import { ProposalStudio } from "@/components/autogrant/ProposalStudio";
 import { toast } from "sonner";
 import type { Grant } from "@/lib/grants";
+import { readinessQuestionsFor, type ReadinessTrack } from "@/lib/drafting/readiness-interview";
 
 const grant: Grant = {
   id: "test-grant",
@@ -78,6 +79,7 @@ const noticeBom = {
   grantTitle: grant.title,
   guidelinesUrl: "https://example.org/program",
   extractionStatus: "partial" as const,
+  dossierState: "verified" as const,
   formatting: { submissionMedium: "pdf_upload" as const },
   aiDraftableDocuments: [
     {
@@ -128,16 +130,24 @@ const sourcedNotice = (name?: string) => ({
     : [],
 });
 
-const body = (label: string) =>
-  Array.from({ length: 40 }, (_, index) => `${label}${index}`).join(" ");
+const body = (label: string) => {
+  const extra = label.length > 4 ? ` We add ${"evidence ".repeat(label.length - 4).trim()}.` : "";
+  return `${label} is a focused plan for the people we serve. Our ${label} team knows the work, the place, and the cost of every step.${extra} We will measure each ${label} result with records we already keep.`;
+};
 
 /** The studio will not draft until Stark has the pass/fail legal answer. */
-const seedLegalFact = () => {
+const interviewFacts = () => [
+  "Legal route and fiscal sponsor: Applying as Iowa LLC, registered May 2026",
+  ...readinessQuestionsFor("new" as ReadinessTrack).map(
+    (question) => `${question.label}: Verified fact for this test.`,
+  ),
+  ...Array.from({ length: 8 }, (_, index) => `Funder question ${index + 1}: Answer for this test.`),
+];
+
+const seedLegalFact = (extra: string[] = []) => {
   window.localStorage.setItem(
     "autogrant:draft-proof-notes",
-    JSON.stringify({
-      "test-grant": ["Legal status and EIN: Iowa LLC, registered May 2026"],
-    }),
+    JSON.stringify({ "test-grant": [...interviewFacts(), ...extra] }),
   );
 };
 
@@ -521,6 +531,7 @@ describe("Proposal studio document selection", () => {
   });
 
   it("sends the facts typed in the studio to the writer", async () => {
+    seedLegalFact();
     serverFns.loadGrantRequirements.mockResolvedValue(sourcedNotice());
     render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
 
@@ -594,7 +605,9 @@ describe("Proposal studio document selection", () => {
   });
 
   it("shows the funder's criteria, asks for proof, and drafts from those criteria when the notice lists no prompts", async () => {
-    seedLegalFact();
+    seedLegalFact([
+      "Criterion evidence — Innovation and creativity: Tested process with 12 customers in 2026.",
+    ]);
     serverFns.analyzeGrantRequirements.mockResolvedValue({
       ...noticeBom,
       extractionStatus: "full",
@@ -638,12 +651,11 @@ describe("Proposal studio document selection", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Chat with Stark" }));
     const dialog = screen.getByRole("dialog", { name: "Chat with Stark" });
+    // The criterion is already covered by a saved fact, so Stark does not ask
+    // for it again. The chat still receives the published rubric below.
     expect(
-      await within(dialog).findByText(/The funder scores “Innovation and creativity”/),
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText("Funder criterion: Innovation and creativity"),
-    ).toBeInTheDocument();
+      within(dialog).queryByText(/The funder scores “Innovation and creativity”/),
+    ).toBeNull();
     fireEvent.change(within(dialog).getByLabelText("Message Stark"), {
       target: { value: "What does this funder score?" },
     });
@@ -1159,11 +1171,15 @@ describe("Proposal studio document selection", () => {
       "autogrant:draft-proof-notes",
       JSON.stringify({
         [grantA.id]: [
-          "Legal status and EIN: Iowa LLC, registered May 2026",
+          ...interviewFacts(),
+          "Criterion evidence — Community need: 120 families need this kitchen.",
+          "Criterion evidence — Feasibility: Equipment quote and lease are signed.",
           "Grant A answer: 120 families need this kitchen.",
         ],
         [grantB.id]: [
-          "Legal status and EIN: Iowa LLC, registered May 2026",
+          ...interviewFacts(),
+          "Criterion evidence — Rural market need: 80 farms need this cold storage.",
+          "Criterion evidence — Use of funds: Two coolers and install cost $40,000.",
           "Grant B answer: 80 farms need this cold storage.",
         ],
       }),
@@ -1335,6 +1351,7 @@ describe("Proposal studio document selection", () => {
     );
 
     const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click");
+    fireEvent.click(screen.getByLabelText(/I approve this draft for export/i));
     fireEvent.click(screen.getByRole("button", { name: /Export Application Package/ }));
 
     await waitFor(() =>

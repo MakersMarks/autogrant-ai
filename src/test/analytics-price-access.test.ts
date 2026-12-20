@@ -315,8 +315,33 @@ describe("protected price operations", () => {
       variant: "",
       checked_on: "2026-12-10",
     };
-    state.from.mockReturnValue({
-      select: () => ({ limit: async () => ({ data: [row], error: null }) }),
+    const rows = [
+      row,
+      {
+        ...row,
+        id: "price-2",
+        store_name: "Shop Two",
+        product_url: "https://example.com/chair-2",
+        price_cents: 12000,
+      },
+      {
+        ...row,
+        id: "price-3",
+        store_name: "Shop Three",
+        product_url: "https://example.com/chair-3",
+        price_cents: 14000,
+      },
+    ];
+    state.from.mockImplementation((table: string) => {
+      if (table === "product_prices") {
+        return { select: () => ({ limit: async () => ({ data: rows, error: null }) }) };
+      }
+      if (table === "price_searches") {
+        return {
+          select: () => ({ eq: async () => ({ count: 0, data: null, error: null }) }),
+        };
+      }
+      throw new Error(`Unexpected table: ${table}`);
     });
     const result = await call(
       findEquipmentPrice,

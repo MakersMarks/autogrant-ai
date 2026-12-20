@@ -540,4 +540,48 @@ describe("checkPackage", () => {
     expect(readiness.blocking).toEqual([]);
     expect(readiness.documents).toHaveLength(1);
   });
+
+  it("blocks export when the Funder dossier is partial or blocked", () => {
+    const required = requiredDocumentsFromNotice(
+      bom([noticeDocument("statement_of_need", ["Community Need"])]),
+      "executive_summary",
+    );
+    const documents = {
+      statement_of_need: { sections: completeSections("statement_of_need") },
+    };
+
+    const partial = checkPackage({
+      documents,
+      required,
+      bom: bom([noticeDocument("statement_of_need", ["Community Need"])], {
+        dossierState: "partial",
+        dossierMissing: ["A linked guideline page could not be read."],
+      }),
+      hasValidBudget: false,
+    });
+    expect(partial.ready).toBe(false);
+    expect(partial.blocking.join(" ")).toMatch(/dossier is partial.*could not be read/iu);
+
+    const blocked = checkPackage({
+      documents,
+      required,
+      bom: null,
+      dossierState: "blocked",
+      dossierMissing: ["The Funder page is behind a captcha."],
+      hasValidBudget: false,
+    });
+    expect(blocked.ready).toBe(false);
+    expect(blocked.blocking.join(" ")).toMatch(/dossier is blocked.*captcha/iu);
+
+    const verified = checkPackage({
+      documents,
+      required,
+      bom: bom([noticeDocument("statement_of_need", ["Community Need"])], {
+        dossierState: "verified",
+      }),
+      hasValidBudget: false,
+    });
+    expect(verified.ready).toBe(true);
+    expect(verified.blocking).toEqual([]);
+  });
 });

@@ -7,7 +7,12 @@ import { learningReport, LEARNING_MIN_DRAFTS, type LearningItem } from "@/lib/an
 const card =
   "rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-5";
 
-type Loader = () => Promise<{ ok: boolean; approvedIds: string[]; reason: string }>;
+type Loader = () => Promise<{
+  ok: boolean;
+  approvedIds: string[];
+  approvedAt?: Record<string, string>;
+  reason: string;
+}>;
 type Decider = (input: {
   data: { ruleId: string; approved: boolean };
 }) => Promise<{ ok: boolean; approvedIds: string[]; reason: string }>;
@@ -16,15 +21,14 @@ const load: Loader = loadLearning as unknown as Loader;
 const decide: Decider = setLearningRule as unknown as Decider;
 
 /**
- * What AutoGrant learned from its own exports, and the change it asks the owner
- * to approve.
- *
- * Nothing here changes a rule by itself. The owner reads the evidence, the
- * proposed change and the reason, then says yes or no. A yes is saved on the
- * owner account and reaches the next draft.
+ * Owner-approved writing rules. Each rule is fixed and reviewed. The owner
+ * reads the evidence, the proposed change, and the reason, then says yes or no.
+ * A yes is saved on the owner account and reaches the next draft. Nothing here
+ * changes a rule by itself. A founder cannot approve a rule.
  */
 export function LearningPanel({ events }: { events: readonly AnalyticsEvent[] }) {
   const [approvedIds, setApprovedIds] = useState<string[]>([]);
+  const [approvedAt, setApprovedAt] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -36,6 +40,7 @@ export function LearningPanel({ events }: { events: readonly AnalyticsEvent[] })
         if (!active) return;
         if (!result.ok) setError(result.reason);
         setApprovedIds(result.approvedIds);
+        setApprovedAt(result.approvedAt ?? {});
         setLoading(false);
       })
       .catch(() => {
@@ -48,7 +53,7 @@ export function LearningPanel({ events }: { events: readonly AnalyticsEvent[] })
     };
   }, []);
 
-  const items: LearningItem[] = learningReport(events, approvedIds);
+  const items: LearningItem[] = learningReport(events, approvedIds, approvedAt);
 
   const answer = async (item: LearningItem, approved: boolean) => {
     setBusy(item.id);
@@ -65,11 +70,11 @@ export function LearningPanel({ events }: { events: readonly AnalyticsEvent[] })
   };
 
   return (
-    <section className={card} aria-label="What AutoGrant learned">
-      <h2 className="text-sm font-bold text-slate-900">What AutoGrant learned</h2>
+    <section className={card} aria-label="Owner-approved writing rules">
+      <h2 className="text-sm font-bold text-slate-900">Owner-approved writing rules</h2>
       <p className="mt-0.5 text-[11px] text-slate-500">
-        Counts from your drafts, saved edits and regenerations, and the one change each finding
-        suggests. Nothing changes until you say yes.
+        Counts from your drafts, saved edits and regenerations, and the one fixed change each finding
+        suggests. Nothing changes until you say yes. A founder cannot approve a rule.
       </p>
       {error ? (
         <p role="alert" className="mt-2 text-xs text-red-700">
@@ -98,6 +103,11 @@ export function LearningPanel({ events }: { events: readonly AnalyticsEvent[] })
                   <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                     Approved. The next draft uses it.
                   </span>
+                  {item.proof ? (
+                    <p className="w-full text-[11px] text-slate-600">
+                      <span className="font-semibold">Result check:</span> {item.proof.summary}
+                    </p>
+                  ) : null}
                   <button
                     type="button"
                     disabled={busy === item.id}

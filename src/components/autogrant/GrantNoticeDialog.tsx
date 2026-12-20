@@ -6,6 +6,8 @@ import type { Grant } from "@/lib/grants";
 import { deadlineCountdown, formatDeadline } from "@/lib/application-plan";
 import type { NeedNotice } from "@/lib/grants/notices";
 import { einExplanation, einLabel, grantNeeds } from "@/lib/grants/grant-needs";
+import { costShareObligation, effortTier, step2ListingFromGrant } from "@/lib/grants/step2-verdict";
+import { ApplicationRequirementsPreview } from "./ApplicationRequirementsPreview";
 
 export type NoticeTarget =
   { kind: "grant"; notice: NeedNotice; grant: Grant } | { kind: "application"; notice: NeedNotice };
@@ -51,6 +53,9 @@ export function GrantNoticeDialog({
       )
     : "";
   const dateLabel = notice.kind === "opening" ? "Opens" : "Deadline";
+  const listing = grant ? step2ListingFromGrant(grant) : null;
+  const costShare = listing ? costShareObligation(listing) : null;
+  const effort = listing ? effortTier(listing) : null;
   const needs = grant
     ? grantNeeds({
         title: grant.title,
@@ -153,6 +158,13 @@ export function GrantNoticeDialog({
                 label="Listing"
                 value={notice.kind === "opening" ? "Opening soon" : "Saved grant"}
               />
+              {costShare && (
+                <Fact
+                  label="Cost share"
+                  value={costShare.label.replace(/^Cost share:\s*/u, "")}
+                />
+              )}
+              {effort && <Fact label="Estimated effort" value={effort.label} />}
               {needs && (
                 <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 sm:col-span-2">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
@@ -168,10 +180,27 @@ export function GrantNoticeDialog({
               )}
             </div>
 
+            {costShare?.required ? (
+              <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                {costShare.label} {costShare.detail}
+              </p>
+            ) : null}
+
             {grant?.summaryText ? (
               <p className="mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
                 {grant.summaryText}
               </p>
+            ) : null}
+
+            {grant ? (
+              <div className="mt-3">
+                <ApplicationRequirementsPreview
+                  grantId={grant.id}
+                  title={grant.title}
+                  officialUrl={officialUrl}
+                  grantsGovId={/^\d{3,}$/u.test(grant.id) ? grant.id : undefined}
+                />
+              </div>
             ) : null}
 
             {officialUrl ? (
@@ -197,15 +226,21 @@ export function GrantNoticeDialog({
             </p>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  if (grant) onStartProposal(grant);
-                }}
-                className="rounded-lg bg-[#062e2f] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0b3d3a]"
-              >
-                Start proposal
-              </button>
+              {notice.kind !== "opening" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (grant) onStartProposal(grant);
+                  }}
+                  className="rounded-lg bg-[#062e2f] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0b3d3a]"
+                >
+                  Start proposal
+                </button>
+              ) : (
+                <p className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  This grant is not open yet. Save it in Matched Grants for the next opening.
+                </p>
+              )}
               <button
                 type="button"
                 onClick={onOpenGrants}

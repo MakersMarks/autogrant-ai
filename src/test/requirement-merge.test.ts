@@ -128,6 +128,7 @@ describe("mergeRequirementBOMs", () => {
               isMandatory: true,
               reason: "Winner must verify a business checking account.",
               evidenceQuote: "Winner must verify a business checking account.",
+              autoMatchVaultTag: "bank_statement",
             },
           ],
         },
@@ -155,6 +156,7 @@ describe("mergeRequirementBOMs", () => {
               isMandatory: true,
               reason: "Selected winner must provide verification.",
               evidenceQuote: "Selected winner must provide verification.",
+              autoMatchVaultTag: "bank_statement",
             },
           ],
         },
@@ -272,6 +274,36 @@ describe("mergeRequirementBOMs", () => {
   it("does not claim a full extraction when any section is partial", () => {
     expect(merged.extractionStatus).toBe("partial");
   });
+
+  it("names the dossier as partial with the real missing parts and limits", () => {
+    expect(merged.dossierState).toBe("partial");
+    expect(merged.dossierMissing?.join(" ")).toMatch(/more than one page limit/iu);
+    expect(merged.dossierMissing?.join(" ")).toMatch(/omitted/iu);
+    expect(merged.readerLimits?.maxPrompts).toBe(250);
+    expect(merged.readerLimits?.maxCriteria).toBe(150);
+    expect(merged.readerLimits?.maxNarrativePrompts).toBe(40);
+    expect(merged.readerLimits?.limitHits?.join(" ")).toMatch(/omitted/iu);
+  });
+
+  it("carries an explicit open-proposal permission without inventing a structure", () => {
+    const open = mergeRequirementBOMs({
+      grantId: "open-proposal",
+      grantTitle: "Open Proposal",
+      parts: [
+        {
+          ...base,
+          grantId: "open-proposal",
+          extractionStatus: "partial",
+          formatting: { submissionMedium: "not_stated" },
+          openProposalAllowed: true,
+        },
+      ],
+    });
+
+    expect(open.openProposalAllowed).toBe(true);
+    expect(open.dossierState).toBe("verified");
+    expect(open.rubricPublished).toBe(false);
+  });
 });
 
 describe("merge caps", () => {
@@ -305,6 +337,8 @@ describe("merge caps", () => {
     expect(merged.rubricCriteria).toHaveLength(150);
     expect(merged.sourceDocuments).toHaveLength(40);
     expect(merged.extractionNotes?.join(" ")).toContain("additional application prompt(s)");
+    expect(merged.dossierState).toBe("partial");
+    expect(merged.dossierMissing?.join(" ")).toContain("additional application prompt(s)");
     expect(grantRequirementBOMSchema.safeParse(merged).success).toBe(true);
   });
 });

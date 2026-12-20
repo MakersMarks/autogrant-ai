@@ -114,6 +114,82 @@ describe("draft eligibility gate", () => {
     expect(check({ minMonthsInBusiness: 48 }).status).toBe("blocked");
   });
 
+  it("reads an operating-business rule from the program record for any program", () => {
+    const first = grantFromPool(
+      pool({
+        id: "operating-program-one",
+        title: "Shophand Small Business Boost Grant",
+        prerequisites: ["Actively operating business"],
+        summaryText: "A grant for a for-profit business that is already operating.",
+      }),
+      "BC",
+    );
+    const second = grantFromPool(
+      pool({
+        id: "operating-program-two",
+        title: "Main Street Growth Grant",
+        prerequisites: ["Business must be currently operating"],
+        summaryText: "A grant for established Main Street businesses.",
+      }),
+      "BC",
+    );
+    expect(first.screen?.requiresOperatingBusiness).toBe(true);
+    expect(second.screen?.requiresOperatingBusiness).toBe(true);
+    for (const grant of [first, second]) {
+      const verdict = draftVerdict(
+        grant,
+        { lifecycle_stage: "Idea / Pre-Launch" },
+        saved,
+        "hair salon",
+      );
+      expect(verdict.status).toBe("blocked");
+      expect(verdict.code).toBe("requires_operating_business");
+      expect(verdict.reason).toContain("actively operating");
+    }
+
+    const withoutRule = grantFromPool(
+      pool({
+        id: "operating-program-three",
+        title: "Open Small Business Grant",
+        summaryText: "A grant for small businesses.",
+      }),
+      "BC",
+    );
+    expect(withoutRule.screen?.requiresOperatingBusiness).toBeUndefined();
+    expect(
+      draftVerdict(withoutRule, { lifecycle_stage: "Idea / Pre-Launch" }, saved, "hair salon")
+        .status,
+    ).toBe("eligible");
+  });
+
+  it("blocks a pre-launch applicant when a program sets a minimum operating age", () => {
+    const grant = grantFromPool(pool({ minMonthsInBusiness: 6 }), "BC");
+    const verdict = draftVerdict(
+      grant,
+      { lifecycle_stage: "Idea / Pre-Launch" },
+      saved,
+      "hair salon",
+    );
+    expect(verdict.status).toBe("blocked");
+    expect(verdict.code).toBe("too_new");
+    expect(verdict.reason).toContain("6 months");
+  });
+
+  it("does not treat a negated operating sentence as a requirement", () => {
+    const grant = grantFromPool(
+      pool({
+        id: "open-to-ideas",
+        title: "Startup Idea Grant",
+        summaryText: "Pre-launch applicants do not need to be operating to apply.",
+      }),
+      "BC",
+    );
+    expect(grant.screen?.requiresOperatingBusiness).toBeUndefined();
+    expect(
+      draftVerdict(grant, { lifecycle_stage: "Idea / Pre-Launch" }, saved, "hair salon").status,
+    ).toBe("eligible");
+  });
+
   it("blocks a program limited to another city", () => {
     const verdict = check({
       title: "Nashville storefront grant",

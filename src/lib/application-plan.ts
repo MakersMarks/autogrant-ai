@@ -1,4 +1,11 @@
+import type { BudgetInput } from "@/lib/budget";
 import { daysUntil, isIsoDate } from "@/lib/grants/deadlines";
+
+function isPlanBudget(value: unknown): value is BudgetInput {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const input = value as BudgetInput;
+  return Array.isArray(input.equipment) && Array.isArray(input.institutional);
+}
 
 export type ApplicationTask = { id: string; label: string; done: boolean };
 
@@ -19,6 +26,8 @@ export type ApplicationPlan = {
   deadline?: string;
   tasks: ApplicationTask[];
   outcome?: ApplicationOutcome;
+  /** Saved here so tracker edits never erase the budget stored in plan JSON. */
+  budget?: BudgetInput;
 };
 
 const RESULTS: readonly ApplicationResult[] = ["won", "lost", "withdrawn"];
@@ -65,10 +74,12 @@ export function parseApplicationPlan(value: unknown): ApplicationPlan {
   const deadline =
     typeof deadlineValue === "string" && isIsoDate(deadlineValue) ? deadlineValue : undefined;
   const outcome = parseOutcome(record["outcome"]);
+  const budget = isPlanBudget(record["budget"]) ? record["budget"] : undefined;
   return {
     ...(deadline ? { deadline } : {}),
     tasks,
     ...(outcome ? { outcome } : {}),
+    ...(budget ? { budget } : {}),
   };
 }
 
@@ -150,6 +161,7 @@ export function saveApplicationPlan(applicationId: string, plan: ApplicationPlan
         ...(plan.deadline ? { deadline: plan.deadline } : {}),
         tasks: plan.tasks.slice(0, MAX_APPLICATION_TASKS),
         ...(plan.outcome ? { outcome: parseOutcome(plan.outcome) } : {}),
+        ...(plan.budget ? { budget: plan.budget } : {}),
       }),
     );
     window.dispatchEvent(new Event(APPLICATION_PLANS_CHANGED_EVENT));

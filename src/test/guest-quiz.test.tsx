@@ -62,7 +62,14 @@ describe("Smart Match quiz for a signed-out visitor", () => {
     expect(screen.getByText(/checked programs match so far/)).toBeTruthy();
     fireEvent.click(tradeContinue);
 
-    expect(await screen.findByRole("button", { name: "Yes" })).toBeTruthy();
+    // The first question is the legal setup. It replaces the old nonprofit-only
+    // starter and the redundant pre-launch question.
+    expect(
+      await screen.findByRole("heading", { name: "How is the business set up today?" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Not registered yet" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sole proprietor or DBA" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Yes" })).toBeNull();
   });
 
   it("starts with the trade from the home page and skips its setup step", async () => {
@@ -75,7 +82,9 @@ describe("Smart Match quiz for a signed-out visitor", () => {
     fireEvent.change(screen.getByLabelText("Your state"), { target: { value: "IA" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByRole("button", { name: "Yes" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "How is the business set up today?" }),
+    ).toBeTruthy();
     expect(trackEvent).toHaveBeenCalledWith("quiz_setup_complete", {
       properties: { state: "IA", business: "bakery", business_label: "Bakery or cafe" },
     });
@@ -132,8 +141,14 @@ describe("Smart Match quiz for a signed-out visitor", () => {
     render(<SmartMatchQuiz />);
     await walkSetup();
 
-    const yes = await screen.findByRole("button", { name: "Yes" });
-    fireEvent.click(yes);
+    // Answer legal setup, age, and capital use, then reach a Yes/No question.
+    fireEvent.click(await screen.findByRole("button", { name: "LLC" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Less than 1 year" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Equipment, machinery or a build-out/u }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes" }));
     fireEvent.click(screen.getByRole("button", { name: "Finish & View My Matches Now" }));
 
     // An early finish still fills the bar, so no step looks skipped.

@@ -95,34 +95,49 @@ export function ungroundedFigures(
   return findUngrounded(draft, sources, limit).map(({ figure, context }) => ({ figure, context }));
 }
 
-/** A placeholder shaped like the figure it replaces. */
-function placeholderFor(raw: string) {
-  if (raw.includes("$")) return "[$X,XXX]";
-  if (raw.includes("%")) return "[N]%";
-  if (/^(?:19|20)\d{2}$/u.test(raw)) return "[Year]";
-  return "[N]";
+/**
+ * The goal result for a generated draft. An unsupported figure is a failure,
+ * not something to swap for a placeholder. The writer must remove the claim
+ * or ask for the missing fact before the draft can be saved.
+ */
+export type FigureGroundingCheck = {
+  ok: boolean;
+  text: string;
+  unsupported: UngroundedFigure[];
+  error: string;
+};
+
+export function checkFigureGrounding(
+  draft: string,
+  sources: readonly string[],
+  limit = 200,
+): FigureGroundingCheck {
+  const unsupported = ungroundedFigures(draft, sources, limit);
+  return {
+    ok: unsupported.length === 0,
+    text: draft,
+    unsupported,
+    error: unsupported.length
+      ? `Unsupported figures in the draft: ${unsupported.map((item) => item.figure).join(", ")}. Remove the claim or ask the Applicant for the fact. No document was saved.`
+      : "",
+  };
 }
 
 /**
- * Replace every figure the supplied facts cannot prove with a placeholder the
- * founder can fill in. This is what keeps an invented statistic out of the file
- * a reviewer reads: the sentence survives, the unsupported number does not.
+ * Legacy compatibility export. It reports unsupported figures but leaves the
+ * text unchanged. It never turns an unsupported number into a placeholder.
  */
 export function replaceUngroundedFigures(
   draft: string,
   sources: readonly string[],
 ): { text: string; replaced: UngroundedFigure[] } {
-  if (!sources.length) return { text: draft, replaced: [] };
-  const found = findUngrounded(draft, sources, 200);
-  if (!found.length) return { text: draft, replaced: [] };
-  // Replace every occurrence of each unsupported figure. A placeholder holds no
-  // digits, so an earlier replacement cannot match a later pass.
-  let text = draft;
-  for (const item of found) {
-    const pattern = new RegExp(item.raw.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), "gu");
-    text = text.replace(pattern, placeholderFor(item.raw));
-  }
-  return { text, replaced: found.map(({ figure, context }) => ({ figure, context })) };
+  return {
+    text: draft,
+    replaced: findUngrounded(draft, sources, 200).map(({ figure, context }) => ({
+      figure,
+      context,
+    })),
+  };
 }
 
 function normalizeKnownText(value: string) {
@@ -154,11 +169,9 @@ function knownValueFor(
 }
 
 /**
- * Fill a bracketed placeholder when the fact is already in the supplied
- * sources. The writer sometimes brackets a known amount or tenure (for example
- * [$30,000] or [7 years]); those are not missing facts. Unknown shapes such as
- * [$X,XXX], [N clients], [X months] and [Month Year] stay bracketed so the
- * founder still sees what is missing.
+ * Fill a bracket only when the fact is already in the supplied sources, so an
+ * old draft can be repaired. Unknown values stay unchanged. This function
+ * never invents a fact and never creates a new bracket.
  */
 export function fillKnownPlaceholders(
   draft: string,

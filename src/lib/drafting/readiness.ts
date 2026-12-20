@@ -29,6 +29,8 @@ export type DraftReadinessId =
   | "identity-numbers"
   | "address-mismatch"
   | "funder-prompts"
+  | "dossier-partial"
+  | "dossier-blocked"
   | "unreadable-file"
   | "federal-registration";
 
@@ -51,6 +53,8 @@ export type DraftReadinessInput = {
     | {
         requirements?:
           | {
+              dossierState?: string | undefined;
+              dossierMissing?: readonly string[] | undefined;
               extractedPrompts?: readonly unknown[] | undefined;
               rubricCriteria?: readonly unknown[] | undefined;
               aiDraftableDocuments?:
@@ -148,7 +152,7 @@ export function assessDraftReadiness(input: DraftReadinessInput): {
   if (withIdentifiers.length > 0) {
     warnings.push({
       id: "identity-numbers",
-      severity: "check",
+      severity: "blocker",
       title: "ID numbers were kept out of the draft",
       detail: `${withIdentifiers.length} Vault file${withIdentifiers.length === 1 ? "" : "s"} (${withIdentifiers
         .slice(0, 3)
@@ -168,14 +172,28 @@ export function assessDraftReadiness(input: DraftReadinessInput): {
     if (otherCities.length > 0) {
       warnings.push({
         id: "address-mismatch",
-        severity: "check",
+        severity: "blocker",
         title: "Your address does not match your Vault",
         detail: `Your Vault files give ${otherCities.slice(0, 3).join(", ")} as an address; your intake says ${locationCity}. Confirm which one is current before you submit, and update the intake if the Vault is right.`,
       });
     }
   }
 
-  if (unverifiedPrompts(input.grant)) {
+  const dossierState = input.grant?.requirements?.dossierState;
+  if (dossierState === "partial" || dossierState === "blocked") {
+    const missing = input.grant?.requirements?.dossierMissing ?? [];
+    warnings.push({
+      id: dossierState === "partial" ? "dossier-partial" : "dossier-blocked",
+      severity: "blocker",
+      title:
+        dossierState === "partial"
+          ? "The Funder dossier is partial"
+          : "The Funder notice is blocked",
+      detail: missing.length
+        ? `Still missing: ${missing.slice(0, 4).join("; ")}. Read or upload the missing part before drafting.`
+        : "AutoGrant could not verify every required part of the notice. Read or upload the full notice before drafting.",
+    });
+  } else if (unverifiedPrompts(input.grant) && plan.source !== "open-proposal" && plan.source !== "none") {
     warnings.push({
       id: "funder-prompts",
       severity: "check",

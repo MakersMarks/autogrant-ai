@@ -144,15 +144,29 @@ describe("Institutional synthesis rules", () => {
     expect(result.entity_type).toBe("LLC / Corp registered");
   });
 
-  it("uses the professional six-part outline with no invented university authority", () => {
-    const request = buildProposalPrompt({ industry: "Food technology" }, [], {});
+  it("uses the labelled open-proposal outline only when the Funder permits it", () => {
+    const request = buildProposalPrompt({ industry: "Food technology" }, [], {}, {
+      openProposalAllowed: true,
+    });
     // The caveat travels beside the prompt and is rendered in the app, so it can
     // never be pasted into a narrative the applicant sends a funder.
     expect(request.system).not.toContain("Verify exact prompt wording");
     expect(request.system).not.toContain("University of Iowa");
     expect(request.system).toContain("## 1. Statement of Need");
     expect(request.system).toContain("## 6. Budget Narrative & Justification");
+    expect(request.system).toContain("Open proposal");
+    expect(JSON.parse(request.prompt).outlineSource).toBe("open-proposal");
     expect(JSON.parse(request.prompt).evidenceStatus).toContain("No Vault documents uploaded");
+  });
+  it("blocks drafting when the notice gives no structure and does not permit an open proposal", () => {
+    const plan = planProposalSections();
+    expect(plan.source).toBe("none");
+    expect(plan.sections).toEqual([]);
+    expect(plan.reason).toContain("not verified");
+    expect(() => buildProposalPrompt({}, [], {})).toThrow(/not verified/i);
+    expect(() => buildProposalPrompt({}, [], {}, { openProposalAllowed: false })).toThrow(
+      /not verified/i,
+    );
   });
   it("uses the notice's own headings before the default outline", () => {
     const request = buildProposalPrompt(
@@ -209,11 +223,11 @@ describe("Institutional synthesis rules", () => {
     expect(plan.sections[0]?.maxCharacters).toBe(1200);
     expect(plan.totalWords).toBe(200);
   });
-  it("falls back to the six professional sections when the notice names none", () => {
-    expect(planProposalSections().source).toBe("default");
-    expect(planProposalSections().sections.map((section) => section.title)).toEqual([
-      ...proposalSections,
-    ]);
+  it("uses the six open-proposal sections only when the Funder permits an open proposal", () => {
+    const plan = planProposalSections({ openProposalAllowed: true });
+    expect(plan.source).toBe("open-proposal");
+    expect(plan.label).toBe("Open proposal");
+    expect(plan.sections.map((section) => section.title)).toEqual([...proposalSections]);
   });
   it("builds the outline from the funder's criteria when the notice states no headings", () => {
     const plan = planProposalSections({
@@ -236,18 +250,36 @@ describe("Institutional synthesis rules", () => {
     expect(words.reduce((sum, value) => sum + value, 0)).toBe(1000);
     expect(words[0]).toBeGreaterThan(words[1] ?? 0);
   });
-  it("keeps the fallback outline when the criteria reader found only junk", () => {
+  it("blocks drafting when the criteria reader found only junk", () => {
     const plan = planProposalSections({
       rubricCriteria: [
         { criterion: "a.", weightPercent: 50 },
         { criterion: "11 | P a g e", weightPercent: 50 },
       ],
     });
-    expect(plan.source).toBe("default");
+    expect(plan.source).toBe("none");
+    expect(plan.sections).toEqual([]);
   });
-  it("bans invented figures and bracketed source tags in the writer rules", () => {
-    const request = buildProposalPrompt({}, [], {});
+  it("has no bracketed-placeholder instruction in any document guidance or writer prompt", () => {
+    const instruction =
+      /bracketed placeholder|write a placeholder|use a placeholder|placeholder instead|\[\$X,XXX\]|\[N clients\]|\[Month Year\]|\[Year\]/i;
+    for (const [type, spec] of Object.entries(documentSpecs)) {
+      expect(spec.guidance, type).not.toMatch(instruction);
+    }
+    expect(buildDocumentPrompt("ai_use_disclosure", {}, [], {}, "VOICE").system).not.toMatch(
+      instruction,
+    );
+    expect(buildExecutiveSummaryPrompt({}, [], {}).system).not.toMatch(instruction);
+    expect(buildProposalPrompt({}, [], {}, { openProposalAllowed: true }).system).not.toMatch(
+      instruction,
+    );
+  });
+  it("bans invented figures, brackets, and bracketed source tags in the writer rules", () => {
+    const request = buildProposalPrompt({}, [], {}, { openProposalAllowed: true });
     expect(request.system).not.toContain("[source:");
+    expect(request.system).not.toContain("[$X,XXX]");
+    expect(request.system).not.toContain("bracketed placeholder");
+    expect(request.system).toContain("do not write the claim and do not add a bracket");
     expect(request.system).toContain("never write a bracketed source tag");
     expect(request.system).toContain("must be copied from the supplied intake");
   });
@@ -287,6 +319,7 @@ describe("Institutional synthesis rules", () => {
   });
   it("keeps the total under a small whole-document limit", () => {
     const plan = planProposalSections({
+      openProposalAllowed: true,
       formatting: { wordCountLimit: 600, submissionMedium: "portal_text_fields" },
     });
     const words = plan.sections.map((section) => section.maxWords ?? 0);
@@ -372,9 +405,8 @@ describe("Institutional synthesis rules", () => {
     const rule = "Keep most sentences short and put one clear idea in each sentence.";
     const withRules = buildExecutiveSummaryPrompt({}, [], {}, [rule]);
     expect(withRules.system).toContain(rule);
-    expect(withRules.system).toContain(
-      "leave out a fact you do not have instead of writing a placeholder",
-    );
+    expect(withRules.system).toContain("do not write the claim and do not add a bracket");
+    expect(withRules.system).not.toContain("bracketed placeholder");
     expect((JSON.parse(withRules.prompt) as { ownerRules?: string[] }).ownerRules).toEqual([rule]);
     const withoutRules = buildExecutiveSummaryPrompt({}, [], {});
     expect(JSON.parse(withoutRules.prompt)).not.toHaveProperty("ownerRules");
@@ -424,6 +456,7 @@ describe("Institutional synthesis rules", () => {
         },
       ],
       {},
+      { openProposalAllowed: true },
     );
     const byName = Object.fromEntries(
       JSON.parse(request.prompt).vaultEvidence.map((item: { name: string; text: string }) => [
@@ -446,6 +479,7 @@ describe("Institutional synthesis rules", () => {
         },
       ],
       {},
+      { openProposalAllowed: true },
     );
     const text = JSON.parse(request.prompt).vaultEvidence[0].text;
     expect(text).not.toContain("Muscatine");
@@ -461,6 +495,7 @@ describe("Institutional synthesis rules", () => {
         },
       ],
       {},
+      { openProposalAllowed: true },
     );
     const evidence = JSON.parse(request.prompt).vaultEvidence[0].text;
     expect(evidence).toContain("40 signed pre-orders");
@@ -478,6 +513,7 @@ describe("Institutional synthesis rules", () => {
         { name: "plan.txt", text: "We will serve 40 families in year one." },
       ],
       {},
+      { openProposalAllowed: true },
     );
     const payload = JSON.parse(request.prompt);
     expect(payload.vaultEvidence).toHaveLength(1);
@@ -496,8 +532,9 @@ describe("Institutional synthesis rules", () => {
         demographics: ["WOSB"],
         funding_goal: "$250000",
       },
-      [],
+      [      ],
       {},
+      { openProposalAllowed: true },
     );
     expect(JSON.parse(request.prompt).activeIntake).toEqual({
       industry: "Software & AI",
@@ -511,6 +548,7 @@ describe("Institutional synthesis rules", () => {
       {},
       [{ name: "plan.txt", text: "Pilot will serve 17 rural clinics." }],
       {},
+      { openProposalAllowed: true },
     );
     expect(JSON.parse(request.prompt).vaultEvidence[0].text).toBe(
       "Pilot will serve 17 rural clinics.",
@@ -529,6 +567,7 @@ describe("Institutional synthesis rules", () => {
         },
       ],
       {},
+      { openProposalAllowed: true },
     );
 
     expect(
@@ -541,15 +580,20 @@ describe("Institutional synthesis rules", () => {
       ["doc-2", "Founder evidence."],
     ]);
   });
-  it("accepts exactly the planned sections and rejects a changed or empty one", () => {
+  it("accepts exactly the planned sections and rejects a changed, empty, or bracketed one", () => {
     const text = proposalSections
       .map((title, index) => `## ${index + 1}. ${title}\nBody ${index}`)
       .join("\n");
-    expect(validateProposalOutput(text)).toBe(text);
+    const sections = proposalSections.map((title) => ({ title }));
+    expect(validateProposalOutput(text, sections)).toBe(text);
     expect(() =>
-      validateProposalOutput(text.replace("Organizational Capacity", "Impact")),
+      validateProposalOutput(text.replace("Organizational Capacity", "Impact"), sections),
     ).toThrow();
-    expect(() => validateProposalOutput(text.replace("\nBody 1\n", "\n\n"))).toThrow();
+    expect(() => validateProposalOutput(text.replace("\nBody 1\n", "\n\n"), sections)).toThrow();
+    expect(() =>
+      validateProposalOutput(text.replace("Body 1", "We serve [N clients]."), sections),
+    ).toThrow(/bracketed placeholder/);
+    expect(() => validateProposalOutput(text, [])).toThrow(/not verified/i);
   });
   it("enforces each planned word limit", () => {
     const body = (words: number) => Array(words).fill("evidence").join(" ");
@@ -852,7 +896,7 @@ describe("Day 2 document engine", () => {
     );
   });
   it("applies plain-language and concrete-writing rules to proposals", () => {
-    const request = buildProposalPrompt({}, [], {});
+    const request = buildProposalPrompt({}, [], {}, { openProposalAllowed: true });
     expect(request.system).toContain("9th-grade reader");
     expect(request.system).toContain("active voice, concrete nouns and verbs");
   });

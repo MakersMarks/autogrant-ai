@@ -90,7 +90,10 @@ function googleApiKey(): string {
 }
 
 type AiTask = "draft" | "copilot";
-type AiProvider = ReturnType<typeof createOpenRouterProvider>;
+type AiProvider =
+  | ReturnType<typeof createOpenRouterProvider>
+  | ReturnType<typeof createLovableAiGatewayProvider>
+  | ReturnType<typeof createGoogleAiProvider>;
 type RouteFamily = "google" | "openrouter-free" | "primary";
 type AiRoute = {
   provider: AiProvider;

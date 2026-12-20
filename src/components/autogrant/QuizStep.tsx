@@ -25,21 +25,31 @@ const ECHO_QUESTIONS: Record<string, string> = {
 export function QuizStep({
   answers,
   onChange,
+  skipQuestionIds,
 }: {
   answers: QuizAnswers;
   onChange: (answers: QuizAnswers) => void;
+  /** Questions already answered on an earlier wizard step, such as sector. */
+  skipQuestionIds?: ReadonlySet<string> | undefined;
 }) {
   const [history, setHistory] = useState<string[]>([]);
   const [skipped, setSkipped] = useState(false);
   const [limit, setLimit] = useState(MAX_QUESTIONS);
+  const skippedIds = useMemo(
+    () => (skipQuestionIds ? [...skipQuestionIds] : []),
+    [skipQuestionIds],
+  );
   const current = useMemo(
-    () => (skipped || history.length >= limit ? null : nextQuestion(answers, history)),
-    [answers, history, limit, skipped],
+    () =>
+      skipped || history.length >= limit
+        ? null
+        : nextQuestion(answers, [...history, ...skippedIds]),
+    [answers, history, limit, skipped, skippedIds],
   );
   const progress = quizProgress(answers);
   // A founder who reaches the limit sees the matches screen. More questions
   // stay one click away, never in the way.
-  const hasMore = !skipped && Boolean(nextQuestion(answers, history));
+  const hasMore = !skipped && Boolean(nextQuestion(answers, [...history, ...skippedIds]));
 
   const answer = (question: QuizQuestion, value: QuizAnswer) => {
     onChange({ ...answers, [question.id]: value });

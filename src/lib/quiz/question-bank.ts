@@ -504,13 +504,6 @@ const drafts: Draft[] = [
   text("i_primary_language", "identity", "What language does the owner work in day to day?", {
     help: "Used to find programs with translation or bilingual support.",
   }),
-  single("i_credit", "identity", "How would you describe the owner's personal credit?", [
-    option("strong", "Strong"),
-    option("fair", "Fair"),
-    option("poor", "Poor"),
-    option("unsure", "Not sure"),
-  ]),
-  boolean("i_prior_bankruptcy", "identity", "Has the owner had a bankruptcy in the last 7 years?"),
 
   // ── Business detail ───────────────────────────────────────────────────────
   single("b_business_model", "business", "How does the business make money?", [
@@ -635,13 +628,6 @@ const drafts: Draft[] = [
       option("other", "Another federal award"),
     ],
     branch(["c_prior_federal"], (answers) => answers["c_prior_federal"] === true),
-  ),
-  boolean("c_debt", "capital", "Does the business currently carry debt?"),
-  boolean(
-    "c_collateral",
-    "capital",
-    "Is there collateral available for a loan?",
-    branch(["c_debt"], (answers) => answers["c_debt"] === true),
   ),
   number("c_runway", "capital", "How many months can the business operate on its current cash?"),
   boolean("c_budget_ready", "capital", "Do you already have a line-item budget for this project?"),

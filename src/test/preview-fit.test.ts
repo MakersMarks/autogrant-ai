@@ -5,12 +5,15 @@ import { directoryPreviewPrograms } from "@/lib/grants/directory";
 import {
   applicantAllowsForProfit,
   applyFilters,
+  applyGuestFilters,
   businessFor,
   businessFromInput,
   OTHER_BUSINESS_KEY,
   checkedLabel,
   classify,
+  classifyGuest,
   closeLabel,
+  entityFit,
   eligibilityLine,
   regionFromText,
   regionFromScope,
@@ -322,5 +325,102 @@ describe("the real directory", () => {
     const women = rows.find((item) => /galaxy grant for women/i.test(item.title));
     expect(women).toBeTruthy();
     expect(restrictionLine(women!)).toContain("Women-owned");
+  });
+});
+
+describe("guest legal setup and readiness groups", () => {
+  it("uses the program's own entity list for legal setup", () => {
+    const llcOnly = row({ eligible_entity_types: ["llc"] });
+    expect(entityFit(llcOnly, "llc").status).toBe("yes");
+    expect(entityFit(llcOnly, "not_registered").status).toBe("no");
+    expect(entityFit(llcOnly, "sole_proprietor").status).toBe("no");
+
+    const forProfit = row({ eligible_entity_types: ["for_profit"] });
+    expect(entityFit(forProfit, "sole_proprietor").status).toBe("yes");
+    expect(entityFit(forProfit, "not_registered").status).toBe("fix");
+
+    const nonprofit = row({ eligible_entity_types: ["nonprofit_501c3"] });
+    expect(entityFit(nonprofit, "nonprofit").status).toBe("yes");
+    expect(entityFit(nonprofit, "llc").status).toBe("no");
+  });
+
+  it("keeps a not-registered guest out of fits for for-profit and LLC programs", () => {
+    const rows = [
+      row({ id: "for-profit", eligible_entity_types: ["for_profit"] }),
+      row({ id: "llc-only", eligible_entity_types: ["llc"] }),
+      row({ id: "nonprofit-only", eligible_entity_types: ["nonprofit_501c3"] }),
+    ];
+    const groups = applyGuestFilters(
+      rows,
+      filters({ state: "ALL", entityType: "not_registered", monthsInBusiness: 24 }),
+    );
+    expect(groups.fitsNow).toHaveLength(0);
+    expect(groups.fixFirst.map((item) => item.id)).toEqual(["for-profit"]);
+    expect(groups.notEligible.map((item) => item.id)).toEqual(["llc-only", "nonprofit-only"]);
+  });
+
+  it("lets a sole proprietor and a nonprofit meet their own lists", () => {
+    const sole = applyGuestFilters(
+      [row({ eligible_entity_types: ["for_profit"] })],
+      filters({ state: "ALL", entityType: "sole_proprietor", monthsInBusiness: 24 }),
+    );
+    expect(sole.fitsNow).toHaveLength(1);
+    const nonprofit = applyGuestFilters(
+      [row({ eligible_entity_types: ["nonprofit_501c3"] })],
+      filters({ state: "ALL", entityType: "nonprofit", monthsInBusiness: 24 }),
+    );
+    expect(nonprofit.fitsNow).toHaveLength(1);
+  });
+
+  it("makes a missing legal answer a fix, never a false no", () => {
+    const groups = applyGuestFilters(
+      [row({ eligible_entity_types: ["for_profit"] })],
+      filters({ state: "ALL", entityType: null, monthsInBusiness: 24 }),
+    );
+    expect(groups.fixFirst).toHaveLength(1);
+    expect(groups.fixFirst[0]?.id).toBe("test");
+    expect(groups.details["test"]?.missing).toBe("legal setup");
+  });
+
+  it("separates missing age, owner, and file facts from a real no", () => {
+    const base = filters({ state: "ALL", entityType: "llc", monthsInBusiness: 24 });
+    const age = row({ minMonthsInBusiness: 12 });
+    expect(classifyGuest(age, { ...base, monthsInBusiness: 6 })?.readiness).toBe("not_eligible");
+    expect(classifyGuest(age, { ...base, monthsInBusiness: null })?.readiness).toBe("fix");
+
+    const women = row({ set_asides: ["women_owned"] });
+    expect(classifyGuest(women, { ...base, owner: "any" })?.readiness).toBe("fix");
+    expect(classifyGuest(women, { ...base, owner: "woman" })?.readiness).toBe("fit");
+    expect(classifyGuest(women, { ...base, owner: "veteran" })?.readiness).toBe("not_eligible");
+
+    const papers = row({ documents: ["Business plan"] });
+    const fileCheck = classifyGuest(papers, base);
+    expect(fileCheck?.readiness).toBe("fix");
+    expect(fileCheck?.missing).toBe("required attachment");
+
+    const requiredMatch = row({ match_required: true });
+    expect(classifyGuest(requiredMatch, base)?.missing).toBe("match");
+    const requiredEin = row({ ein_status: "required" });
+    expect(classifyGuest(requiredEin, base)?.missing).toBe("EIN");
+  });
+
+  it("keeps a pre-launch guest out of a program with a minimum age", () => {
+    const age = row({ minMonthsInBusiness: 12 });
+    expect(
+      classifyGuest(age, filters({ state: "ALL", entityType: "llc", monthsInBusiness: 0 }))
+        ?.readiness,
+    ).toBe("not_eligible");
+  });
+
+  it("asks for a town or county before hiding a place-fenced program", () => {
+    const cityOnly = row({
+      cities: ["Davenport"],
+      region: { scope: "state", states: ["IA"] },
+    });
+    const base = filters({ state: "IA", entityType: "llc", monthsInBusiness: 24 });
+    expect(classifyGuest(cityOnly, base)?.readiness).toBe("fix");
+    expect(classifyGuest(cityOnly, base)?.missing).toBe("city or county");
+    expect(classifyGuest(cityOnly, { ...base, location: "Davenport, IA" })?.readiness).toBe("fit");
+    expect(classifyGuest(cityOnly, { ...base, location: "Cedar Rapids, IA" })).toBeNull();
   });
 });

@@ -69,4 +69,25 @@ describe("intake quiz limit", () => {
     expect(next).not.toBeNull();
     if (next) expect(screen.getByText(next.prompt)).toBeTruthy();
   });
+
+  it("skips a question already answered on an earlier wizard step", () => {
+    render(
+      <QuizStep
+        answers={{
+          b_entity: "llc",
+          b_stage: "established",
+          b_industry: "Cafe",
+          b_city: "Cedar Rapids",
+          b_state: "IA",
+          c_goal: 25000,
+          c_use: ["equipment"],
+        }}
+        onChange={() => {}}
+        skipQuestionIds={new Set(["b_sector"])}
+      />,
+    );
+
+    expect(screen.queryByText(/Which of these is closest to what the business does/)).toBeNull();
+    expect(screen.getByText(/Which group owns 51%/)).toBeTruthy();
+  });
 });

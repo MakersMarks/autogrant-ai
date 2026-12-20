@@ -916,15 +916,18 @@ export function scoreGrantOpportunity(input: {
   // the title, summary and stated requirements, so a salon-suite or restaurant
   // disaster program cannot match a garage just because both sit in the broad
   // "other services" sector. The founder's story is not read here.
-  const tradeProgramText = [
-    opportunity.title,
-    opportunity.funderName,
-    ...(opportunity.categories ?? []),
-    opportunity.summaryText,
-    ...(opportunity.prerequisites ?? []),
-  ]
+  const tradeHead = [opportunity.title, opportunity.funderName, ...(opportunity.categories ?? [])]
     .filter(Boolean)
     .join(" ");
+  const tradeDetail = [opportunity.summaryText, ...(opportunity.prerequisites ?? [])]
+    .filter(Boolean)
+    .join(" ");
+  // SBIR/STTR excluded a non-research trade only when the program itself names
+  // SBIR or STTR in its title, funder or categories. A summary line that
+  // mentions SBIR does not turn a health or farm grant into an SBIR topic.
+  const tradeProgramText = /\b(?:sbir|sttr)\b/iu.test(tradeHead)
+    ? `${tradeHead} ${tradeDetail}`
+    : `${tradeHead} ${tradeDetail.replace(/\b(?:sbir|sttr)\b/giu, " ")}`;
   const trade = businessForIndustry(profile.industry);
   if (!tradeFitsText(tradeProgramText, trade)) {
     hardDisqualifiers.push(

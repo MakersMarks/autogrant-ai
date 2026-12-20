@@ -180,22 +180,47 @@ describe("BudgetBuilder", () => {
     expect(await screen.findByText(/No price found yet/)).toBeInTheDocument();
   });
 
-  it("names several items once and adds a real published price for each", async () => {
-    findEquipmentPriceMock.mockImplementation(async ({ data }: { data: { query: string } }) => ({
-      status: "saved",
-      price: {
-        productName: data.query,
-        storeName: "minervabeauty.com",
-        productUrl: `https://www.minervabeauty.com/product/${data.query.replace(/\s+/gu, "-")}`,
-        priceCents: 46900,
-        priceText: "$469",
-        currency: "USD",
-        variant: "",
-        checkedOn: "2026-12-09",
-        readLabel: "Read Dec 9, 2026",
-        old: false,
-      },
-    }));
+  it("names several items once, shows real options, and adds only the price the applicant picks", async () => {
+    findEquipmentPriceMock.mockImplementation(async ({ data }: { data: { query: string } }) => {
+      if (data.query === "styling chair") {
+        const first = {
+          productName: "Lunet Salon Styling Chair",
+          storeName: "minervabeauty.com",
+          productUrl: "https://www.minervabeauty.com/product/lunet-salon-styling-chair",
+          priceCents: 46900,
+          priceText: "$469",
+          currency: "USD",
+          variant: "",
+          checkedOn: "2026-12-09",
+          readLabel: "Read Dec 9, 2026",
+          old: false,
+        };
+        const second = {
+          ...first,
+          productName: "Comfort Styling Chair",
+          storeName: "salonsupply.com",
+          productUrl: "https://salonsupply.com/product/comfort-styling-chair",
+          priceCents: 52500,
+          priceText: "$525",
+        };
+        return { status: "found", price: first, options: [first, second], used: 1 };
+      }
+      return {
+        status: "saved",
+        price: {
+          productName: data.query,
+          storeName: "minervabeauty.com",
+          productUrl: `https://www.minervabeauty.com/product/${data.query.replace(/\s+/gu, "-")}`,
+          priceCents: 46900,
+          priceText: "$469",
+          currency: "USD",
+          variant: "",
+          checkedOn: "2026-12-09",
+          readLabel: "Read Dec 9, 2026",
+          old: false,
+        },
+      };
+    });
     render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} />);
 
     fireEvent.change(screen.getByLabelText("Items you need"), {
@@ -203,9 +228,16 @@ describe("BudgetBuilder", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Find real prices for these items" }));
 
-    expect(await screen.findByText(/Added 2 items with a real store price/)).toBeInTheDocument();
+    expect(await screen.findByText(/Found real prices for 2 items/)).toBeInTheDocument();
+    expect(screen.getByText(/Pick one of 2 real store prices/)).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("469")).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue("525")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Use \$525 and add the line/ }));
+    expect(await screen.findByDisplayValue("525")).toBeInTheDocument();
+    expect(screen.getByText(/Added \$525/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Use \$469 and add the line/ }));
+    expect(await screen.findByDisplayValue("469")).toBeInTheDocument();
     expect(findEquipmentPriceMock).toHaveBeenCalledTimes(2);
-    expect(screen.getAllByDisplayValue("469")).toHaveLength(2);
   });
 
   it("adds the Salon starter pack with one real price per item", async () => {
@@ -253,6 +285,7 @@ describe("BudgetBuilder", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add starter pack" }));
 
     expect(await screen.findByText(/Added 2 salon items/)).toBeInTheDocument();
+    expect(screen.getByText(/Treat them as suggested starter-pack items/)).toBeInTheDocument();
     expect(screen.getByText(/No price yet for: Hood dryer/)).toBeInTheDocument();
     expect(screen.getByDisplayValue("469")).toBeInTheDocument();
     expect(screen.getByDisplayValue("29")).toBeInTheDocument();
@@ -357,6 +390,9 @@ describe("BudgetBuilder", () => {
     fireEvent.change(screen.getByLabelText("Unit cost ($)"), { target: { value: "100" } });
     fireEvent.change(screen.getByLabelText("Freight ($)"), { target: { value: "0" } });
     fireEvent.change(screen.getByLabelText("Tax ($)"), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText(/Quote or documented basis/), {
+      target: { value: "Dell quote Q-104, dated December 10, 2026." },
+    });
     const purposes = screen.getAllByLabelText("What will this cost support?");
     const milestones = screen.getAllByLabelText("Goal or milestone");
     fireEvent.change(purposes[0]!, {
@@ -405,6 +441,9 @@ describe("BudgetBuilder", () => {
     fireEvent.change(screen.getByLabelText("Unit cost ($)"), { target: { value: "1000" } });
     fireEvent.change(screen.getByLabelText("Freight ($)"), { target: { value: "0" } });
     fireEvent.change(screen.getByLabelText("Tax ($)"), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText(/Quote or documented basis/), {
+      target: { value: "Salon Supply quote Q-204." },
+    });
     const purposes = screen.getAllByLabelText("What will this cost support?");
     const milestones = screen.getAllByLabelText("Goal or milestone");
     fireEvent.change(purposes[0]!, { target: { value: "Open three more chairs." } });
@@ -498,6 +537,7 @@ describe("BudgetBuilder", () => {
               tax: 0,
               purpose: "Buy chairs and stations for the salon.",
               milestone: "Open the new chairs.",
+              basis: "Salon Supply quote Q-204.",
             },
           ],
           institutional: [],
@@ -531,7 +571,7 @@ describe("BudgetBuilder", () => {
       expect(last?.[0]?.institutional).toHaveLength(3);
       expect(last?.[0]?.requestStrategy).toBe("maximize");
       expect(last?.[1]).toMatchObject({
-        valid: true,
+        valid: false,
         grantRequest: 15000,
         totalProjectCost: 15000,
       });
@@ -546,5 +586,36 @@ describe("BudgetBuilder", () => {
     expect(
       screen.getAllByLabelText("Amount ($)").map((el) => (el as HTMLInputElement).value),
     ).toEqual(["2500", "1500", "1000"]);
+    expect(screen.getAllByText(/Estimate — planning line, not complete/)).toHaveLength(3);
+    expect(
+      screen.getAllByLabelText("Quote or estimate basis").map((el) => (el as HTMLInputElement).value),
+    ).toEqual([
+      "Estimate: 50% share of the $5,000.00 remaining project cost.",
+      "Estimate: 30% share of the $5,000.00 remaining project cost.",
+      "Estimate: 20% share of the $5,000.00 remaining project cost.",
+    ]);
+    // A planning line cannot be confirmed while it still carries the automatic split.
+    expect(
+      screen.getByLabelText("Confirm replacement quote or basis for cost 1"),
+    ).toBeDisabled();
+    for (let index = 0; index < 3; index += 1) {
+      fireEvent.change(screen.getAllByLabelText("Quote or estimate basis")[index]!, {
+        target: { value: `Vendor quote M-${index + 1}, dated December 18, 2026.` },
+      });
+    }
+    for (let index = 0; index < 3; index += 1) {
+      fireEvent.click(
+        screen.getByLabelText(`Confirm replacement quote or basis for cost ${index + 1}`),
+      );
+    }
+    await waitFor(() => {
+      const last = onChange.mock.calls.at(-1);
+      expect(last?.[1]).toMatchObject({
+        valid: true,
+        grantRequest: 15000,
+        totalProjectCost: 15000,
+      });
+    });
+    expect(screen.getAllByText(/Estimate — confirmed by you/)).toHaveLength(3);
   });
 });

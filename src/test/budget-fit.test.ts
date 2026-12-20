@@ -23,7 +23,23 @@ const equipment = (over: Partial<EquipmentBudgetItem> = {}): EquipmentBudgetItem
   tax: 0,
   purpose: "Serve more clients",
   milestone: "Open the second chair",
+  basis: "Vendor quote Q-104",
   ...over,
+});
+
+/** Replace every planning line with the applicant's own confirmed basis. */
+const confirmPlanning = (input: BudgetInput): BudgetInput => ({
+  ...input,
+  institutional: input.institutional.map((item) =>
+    item.planningEstimate
+      ? {
+          ...item,
+          basis: `Vendor quote for ${item.category}`,
+          planningEstimate: false,
+          estimateConfirmed: true,
+        }
+      : item,
+  ),
 });
 
 const budget = (over: Partial<BudgetInput> = {}): BudgetInput => ({
@@ -140,11 +156,21 @@ describe("maximizeBudgetToCeiling", () => {
     ).toBe(true);
     expect(result.expanded.requestStrategy).toBe("maximize");
     expect(result.expanded.equipment[0]?.unitCost).toBe(10000);
+    expect(
+      result.expanded.institutional.every(
+        (line) => line.planningEstimate && line.estimateConfirmed === false,
+      ),
+    ).toBe(true);
 
     const calc = calculateBudget(result.expanded);
-    expect(calc.valid).toBe(true);
+    expect(calc.valid).toBe(false);
+    expect(calc.errors.join(" ")).toContain("planning estimate must be replaced");
     expect(calc.totalProjectCost).toBe(15000);
     expect(calc.grantRequest).toBe(15000);
+
+    const confirmed = calculateBudget(confirmPlanning(result.expanded));
+    expect(confirmed.valid).toBe(true);
+    expect(confirmed.grantRequest).toBe(15000);
   });
 
   it("includes the cost share in the fill so the grant request reaches the ceiling", () => {
@@ -157,10 +183,13 @@ describe("maximizeBudgetToCeiling", () => {
 
     // A 20% match needs $6,250 more project cost to raise the request by $5,000.
     expect(result.amountAdded).toBe(6250);
-    expect(calc.valid).toBe(true);
+    expect(calc.valid).toBe(false);
     expect(calc.totalProjectCost).toBe(18750);
     expect(calc.requiredMatch).toBe(3750);
     expect(calc.grantRequest).toBe(15000);
+    const confirmed = calculateBudget(confirmPlanning(result.expanded));
+    expect(confirmed.valid).toBe(true);
+    expect(confirmed.grantRequest).toBe(15000);
   });
 
   it("fills an exact-award shortfall to the cent", () => {
@@ -169,8 +198,11 @@ describe("maximizeBudgetToCeiling", () => {
     const calc = calculateBudget({ ...result.expanded, exactAward: 12050 });
 
     expect(result.amountAdded).toBe(2050);
-    expect(calc.valid).toBe(true);
+    expect(calc.valid).toBe(false);
     expect(calc.grantRequest).toBe(12050);
+    expect(calculateBudget({ ...confirmPlanning(result.expanded), exactAward: 12050 }).valid).toBe(
+      true,
+    );
   });
 
   it("does nothing when the request already reaches the ceiling", () => {

@@ -22,6 +22,7 @@ import {
   buildBudgetJustification,
   calculateBudget,
   fitBudgetToCeiling,
+  isAutoPlanningBasis,
   maximizeBudgetToCeiling,
   type BudgetInput,
   type BudgetCalculation,
@@ -30,6 +31,7 @@ import {
   type EquipmentBudgetItem,
   type InstitutionalBudgetItem,
 } from "@/lib/budget";
+import { saveBudgetRecord } from "@/lib/budget-record";
 
 type EquipmentDraft = {
   vendor: string;
@@ -41,6 +43,10 @@ type EquipmentDraft = {
   milestone: string;
   priceLink: string;
   priceSource: string;
+  basis: string;
+  suggested: boolean;
+  planningEstimate: boolean;
+  estimateConfirmed: boolean;
 };
 type InstitutionalDraft = {
   category: string;
@@ -48,6 +54,9 @@ type InstitutionalDraft = {
   amount: string;
   purpose: string;
   milestone: string;
+  suggested: boolean;
+  planningEstimate: boolean;
+  estimateConfirmed: boolean;
 };
 
 export type BudgetEquipmentDetails = {
@@ -99,6 +108,12 @@ type BudgetBuilderProps = {
   incomingEquipment?: IncomingBudgetEquipment | null | undefined;
   /** The founder's industry, used to match starter packs and price searches. */
   industry?: string | null | undefined;
+  /** A saved tracker row, so the budget is saved to the account and not only this browser. */
+  applicationId?: string | undefined;
+  /** The tracker row details, used if the budget must create the draft row. */
+  grantRecord?: { id: string; title: string; funder: string; amount: string } | undefined;
+  /** Tells the studio which tracker row now holds the saved budget. */
+  onApplicationId?: ((applicationId: string) => void) | undefined;
 };
 
 const newEquipment = (): EquipmentDraft => ({
@@ -111,6 +126,10 @@ const newEquipment = (): EquipmentDraft => ({
   milestone: "",
   priceLink: "",
   priceSource: "",
+  basis: "",
+  suggested: false,
+  planningEstimate: false,
+  estimateConfirmed: false,
 });
 const newInstitutional = (): InstitutionalDraft => ({
   category: "",
@@ -118,6 +137,9 @@ const newInstitutional = (): InstitutionalDraft => ({
   amount: "",
   purpose: "",
   milestone: "",
+  suggested: false,
+  planningEstimate: false,
+  estimateConfirmed: false,
 });
 const draftNumber = (value: number) => (Number.isFinite(value) ? String(value) : "");
 /** Turn a saved budget back into the rows the form shows. */
@@ -132,6 +154,10 @@ const draftsFromBudget = (input: BudgetInput) => ({
     milestone: item.milestone ?? "",
     priceLink: "",
     priceSource: item.priceSource ?? "",
+    basis: item.basis ?? "",
+    suggested: Boolean(item.suggested),
+    planningEstimate: Boolean(item.planningEstimate),
+    estimateConfirmed: Boolean(item.estimateConfirmed),
   })),
   institutional: input.institutional.map((item): InstitutionalDraft => ({
     category: item.category,
@@ -139,6 +165,9 @@ const draftsFromBudget = (input: BudgetInput) => ({
     amount: draftNumber(item.amount),
     purpose: item.purpose ?? "",
     milestone: item.milestone ?? "",
+    suggested: Boolean(item.suggested),
+    planningEstimate: Boolean(item.planningEstimate),
+    estimateConfirmed: Boolean(item.estimateConfirmed),
   })),
 });
 const numberValue = (value: string) => (value.trim() === "" ? Number.NaN : Number(value));
@@ -164,6 +193,9 @@ export function BudgetBuilder({
   onAskMissingDetails,
   incomingEquipment = null,
   industry = null,
+  applicationId,
+  grantRecord,
+  onApplicationId,
 }: BudgetBuilderProps) {
   const addedIncomingLine = useRef<number | null>(null);
   const initialDrafts = initialInput ? draftsFromBudget(initialInput) : null;
@@ -197,6 +229,14 @@ export function BudgetBuilder({
   const [requestStrategy, setRequestStrategy] = useState<"keep" | "maximize" | undefined>(
     initialInput?.requestStrategy,
   );
+  const [recordNote, setRecordNote] = useState("");
+  const grantRecordId = grantRecord?.id;
+  const grantRecordTitle = grantRecord?.title;
+  const grantRecordFunder = grantRecord?.funder;
+  const grantRecordAmount = grantRecord?.amount;
+  const shouldPersistBudget = Boolean(applicationId || grantRecordId);
+  const onApplicationIdRef = useRef(onApplicationId);
+  onApplicationIdRef.current = onApplicationId;
 
   const termsComplete =
     (noCeiling || validNumber(ceiling)) && (noMatch || validNumber(matchPercentage));
@@ -213,6 +253,10 @@ export function BudgetBuilder({
         purpose: item.purpose,
         milestone: item.milestone,
         ...(item.priceSource.trim() ? { priceSource: item.priceSource.trim() } : {}),
+        ...(item.basis.trim() ? { basis: item.basis.trim() } : {}),
+        ...(item.suggested ? { suggested: true } : {}),
+        ...(item.planningEstimate ? { planningEstimate: true } : {}),
+        ...(item.estimateConfirmed ? { estimateConfirmed: true } : {}),
       })),
       institutional: institutional.map((item): InstitutionalBudgetItem => ({
         category: item.category,
@@ -220,6 +264,9 @@ export function BudgetBuilder({
         amount: numberValue(item.amount),
         purpose: item.purpose,
         milestone: item.milestone,
+        ...(item.suggested ? { suggested: true } : {}),
+        ...(item.planningEstimate ? { planningEstimate: true } : {}),
+        ...(item.estimateConfirmed ? { estimateConfirmed: true } : {}),
       })),
       awardCeiling: noCeiling ? null : numberValue(ceiling),
       costSharingPercentage: noMatch ? null : numberValue(matchPercentage),
@@ -325,6 +372,9 @@ export function BudgetBuilder({
         amount: draftNumber(item.amount),
         purpose: item.purpose ?? "",
         milestone: item.milestone ?? "",
+        suggested: true,
+        planningEstimate: true,
+        estimateConfirmed: false,
       })),
     ]);
     setRequestStrategy("maximize");
@@ -339,6 +389,47 @@ export function BudgetBuilder({
   useEffect(() => {
     onChange?.(input, calculation);
   }, [input, calculation, onChange]);
+
+  // Save the budget to the tracker row as well as the browser cache, so it
+  // follows the account to another device. A blank grant id is fine when the
+  // studio already opened a saved tracker row.
+  useEffect(() => {
+    if (!shouldPersistBudget) return;
+    const timer = window.setTimeout(() => {
+      const grant = grantRecordId
+        ? {
+            id: grantRecordId,
+            title: grantRecordTitle ?? "",
+            funder: grantRecordFunder ?? "",
+            amount: grantRecordAmount ?? "",
+          }
+        : undefined;
+      void saveBudgetRecord({
+        grantId: grantRecordId ?? "",
+        input,
+        ...(applicationId ? { applicationId } : {}),
+        ...(grant ? { grant } : {}),
+      })
+        .then((result) => {
+          if (result.applicationId) onApplicationIdRef.current?.(result.applicationId);
+          setRecordNote(
+            result.saved ? "Budget saved to your tracker." : "Budget saved in this browser only.",
+          );
+        })
+        .catch(() => {
+          setRecordNote("Saved in this browser. The tracker copy could not be saved yet.");
+        });
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [
+    input,
+    applicationId,
+    shouldPersistBudget,
+    grantRecordId,
+    grantRecordTitle,
+    grantRecordFunder,
+    grantRecordAmount,
+  ]);
 
   useEffect(() => {
     if (!incomingEquipment || addedIncomingLine.current === incomingEquipment.id) return;
@@ -394,6 +485,9 @@ export function BudgetBuilder({
   const [wantedItems, setWantedItems] = useState("");
   const [wantedBusy, setWantedBusy] = useState(false);
   const [wantedNote, setWantedNote] = useState("");
+  const [wantedGroups, setWantedGroups] = useState<
+    { item: string; options: FoundPrice[]; selected?: FoundPrice; error?: string }[]
+  >([]);
   const [packBusy, setPackBusy] = useState(false);
   const [packNote, setPackNote] = useState("");
   const industryPackKey = resolveStarterPack({ industry: industry ?? undefined }).pack.key;
@@ -501,14 +595,21 @@ export function BudgetBuilder({
     }
   };
   /** Add a shared-price row as a budget line. Freight, tax and purpose stay blank. */
-  const addFoundLine = (price: FoundPrice, quantity = 1, notify = true) => {
+  const addFoundLine = (
+    price: FoundPrice,
+    quantity = 1,
+    notify = true,
+    options: { suggested?: boolean } = {},
+  ) => {
+    const suggested = Boolean(options.suggested);
     const line: EquipmentDraft = {
       ...newEquipment(),
       vendor: price.storeName,
       quantity: String(quantity),
       unitCost: String(price.priceCents / 100),
       priceLink: price.productUrl,
-      priceSource: `${price.storeName}, “${price.productName.slice(0, 120)}”, ${price.productUrl}, ${price.readLabel}${price.old ? " (old — confirm)" : ""}${price.variant ? `, ${price.variant}` : ""}`,
+      priceSource: `${suggested ? "Suggested starter-pack item; " : ""}${price.storeName}, “${price.productName.slice(0, 120)}”, ${price.productUrl}, ${price.readLabel}${price.old ? " (old — confirm)" : ""}${price.variant ? `, ${price.variant}` : ""}`,
+      suggested,
     };
     setEquipment((items) => [...items, line]);
     setFoundPrices((items) => items.filter((item) => item.productUrl !== price.productUrl));
@@ -579,34 +680,58 @@ export function BudgetBuilder({
     }
     setWantedBusy(true);
     setWantedNote("");
-    const found: string[] = [];
-    const missing: string[] = [];
+    setWantedGroups([]);
+    const groups: { item: string; options: FoundPrice[]; error?: string }[] = [];
     let blocker = "";
     for (const item of items) {
       try {
         const result = await findSavedPrice({ data: { query: item, industry: packIndustry } });
         if (result.status === "saved" || result.status === "found") {
-          addFoundLine(result.price, 1, false);
-          found.push(item);
+          const options = result.options?.length
+            ? result.options
+            : result.price
+              ? [result.price]
+              : [];
+          if (options.length) {
+            groups.push({ item, options });
+          } else {
+            groups.push({
+              item,
+              options: [],
+              error: "No real price found. Paste a store link for this item.",
+            });
+          }
         } else {
-          missing.push(item);
-          if (result.status === "no_key") blocker = "Paste a store link for each item.";
-          else if (result.status === "budget")
+          let error = "No real price found. Paste a store link for this item.";
+          if (result.status === "no_key") {
+            blocker = "Paste a store link for each item.";
+            error = blocker;
+          } else if (result.status === "budget") {
             blocker = `The free searches for this month are used (${result.used} of ${result.cap}). Paste a store link for the missing items.`;
-          else if (result.status === "key_refused")
+            error = blocker;
+          } else if (result.status === "key_refused") {
             blocker = "The search key was refused. Paste a store link for each item.";
+            error = blocker;
+          }
+          groups.push({ item, options: [], error });
         }
       } catch {
-        missing.push(item);
+        groups.push({
+          item,
+          options: [],
+          error: "The price lookup did not answer. Paste a store link for this item.",
+        });
       }
     }
     setWantedBusy(false);
-    if (found.length) {
-      toast.success(
-        `Added ${found.length} item${found.length === 1 ? "" : "s"} with a real store price and basis.`,
-      );
+    setWantedGroups(groups);
+    const withOptions = groups.filter((group) => group.options.length > 0);
+    const missing = groups
+      .filter((group) => group.options.length === 0)
+      .map((group) => group.item);
+    if (withOptions.length) {
       setWantedNote(
-        `Added ${found.length} item${found.length === 1 ? "" : "s"} with a real store price and basis.${missing.length ? ` No price found for: ${missing.join(", ")}. Paste a store link for each.` : " Add freight, tax, purpose and milestone to each line."}`,
+        `Found real prices for ${withOptions.length} item${withOptions.length === 1 ? "" : "s"}. Pick one option for each item before it is added.${missing.length ? ` No real price found for: ${missing.join(", ")}. Paste a store link for each.` : ""}`,
       );
     } else {
       setWantedNote(
@@ -614,6 +739,17 @@ export function BudgetBuilder({
           `No real price found for: ${missing.join(", ")}. Paste a store link for each item. AutoGrant will read the price from the page.`,
       );
     }
+  };
+
+  /** Add the option the Applicant picked for one bulk-lookup item. */
+  const chooseWantedOption = (item: string, price: FoundPrice) => {
+    addFoundLine(price, 1, false);
+    setWantedGroups((groups) =>
+      groups.map((group) =>
+        group.item === item ? { ...group, selected: price, options: [] } : group,
+      ),
+    );
+    toast.success(`Added ${price.productName.slice(0, 40)} at ${price.priceText}.`);
   };
 
   useEffect(() => {
@@ -635,10 +771,10 @@ export function BudgetBuilder({
       const pack = await readStarterPack({ data: { industry: packIndustry } });
       const withPrice = pack.items.filter((item) => item.price);
       const missing = pack.items.filter((item) => !item.price).map((item) => item.label);
-      for (const item of withPrice) addFoundLine(item.price!, item.quantity);
+      for (const item of withPrice) addFoundLine(item.price!, item.quantity, true, { suggested: true });
       setPackNote(
         withPrice.length
-          ? `Added ${withPrice.length} ${pack.packLabel.toLowerCase()} items with real prices and links.${missing.length ? ` No price yet for: ${missing.join(", ")}.` : ""}`
+          ? `Added ${withPrice.length} ${pack.packLabel.toLowerCase()} items with real prices and links. Treat them as suggested starter-pack items; check each one fits this project.${missing.length ? ` No price yet for: ${missing.join(", ")}.` : ""}`
           : `The ${pack.packLabel} pack has no prices yet. Add the items from store links.`,
       );
     } catch (error) {
@@ -714,6 +850,9 @@ export function BudgetBuilder({
       toast.error("Could not copy the text.");
     }
   };
+  const unreplacedPlanning = [...equipment, ...institutional].filter(
+    (item) => item.planningEstimate,
+  ).length;
 
   return (
     <div className="space-y-5 text-teal-50">
@@ -724,7 +863,19 @@ export function BudgetBuilder({
           adds up the project total, the grant request and the match you need. It will not guess a
           missing amount.
         </p>
+        {recordNote && <p className="text-xs text-teal-200">{recordNote}</p>}
       </div>
+
+      {unreplacedPlanning > 0 && (
+        <p
+          role="alert"
+          className="rounded-xl border border-amber-500 bg-amber-950 p-3 text-xs text-amber-100"
+        >
+          {unreplacedPlanning} planning estimate{unreplacedPlanning === 1 ? "" : "s"} left.
+          Replace each one with your own quote or a written estimate. Confirm each one before you
+          finish the budget.
+        </p>
+      )}
 
       {savedBudgetDocs.length > 0 && (
         <section className="bg-teal-950 border border-teal-800 rounded-xl p-4 space-y-2">
@@ -902,6 +1053,51 @@ export function BudgetBuilder({
                 </button>
               </div>
               {wantedNote && <p className="text-xs text-amber-300">{wantedNote}</p>}
+              {wantedGroups.length > 0 && (
+                <div className="space-y-2">
+                  {wantedGroups.map((group) => (
+                    <div
+                      key={group.item}
+                      className="rounded border border-teal-700 bg-[#062e2f] p-2 text-xs"
+                    >
+                      <p className="font-semibold text-teal-100">{group.item}</p>
+                      {group.selected ? (
+                        <p className="text-teal-100/80">
+                          Added {group.selected.priceText} · {group.selected.productName} · {group.selected.storeName}
+                        </p>
+                      ) : group.options.length > 0 ? (
+                        <>
+                          <p className="text-teal-100/80">
+                            Pick one of {group.options.length} real store price
+                            {group.options.length === 1 ? "" : "s"}:
+                          </p>
+                          <div className="mt-1 space-y-1">
+                            {group.options.map((option) => (
+                              <div key={`${option.productUrl}-${option.priceCents}`}>
+                                <button
+                                  type="button"
+                                  onClick={() => chooseWantedOption(group.item, option)}
+                                  className="rounded border border-teal-700 px-2 py-1 text-[11px] text-teal-100"
+                                >
+                                  Use {option.priceText} and add the line
+                                </button>
+                                <span className="ml-2 text-teal-100/80">
+                                  {option.storeName} · {option.productName} · {option.readLabel}
+                                  {option.old ? " · old — confirm" : ""}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-amber-300">
+                          {group.error ?? "No real price found. Paste a store link for this item."}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="rounded-lg border border-teal-700/60 bg-[#0b3d3a]/60 p-3 space-y-2">
@@ -1226,6 +1422,34 @@ export function BudgetBuilder({
                     </div>
                   )}
                 </div>
+                {item.suggested && (
+                  <p className="text-[11px] text-teal-200">
+                    Suggested starter-pack item. Check that this item and price fit this project
+                    before you use it.
+                  </p>
+                )}
+                {!item.priceSource.trim() && (
+                  <label className="block space-y-1 text-xs">
+                    <span className="block font-medium">Quote or documented basis</span>
+                    <input
+                      type="text"
+                      value={item.basis}
+                      onChange={(event) => updateEquipment(index, { basis: event.target.value })}
+                      maxLength={500}
+                      placeholder="e.g. Vendor quote Q-104, dated Dec 10; or a documented cost estimate"
+                      className="w-full rounded-lg border border-teal-700 bg-[#062e2f] px-3 py-2 text-base text-white placeholder:text-teal-200/70"
+                    />
+                    <span className="block text-[11px] text-teal-200/80">
+                      Use your own quote or a documented estimate. A store page read above fills the
+                      basis automatically.
+                    </span>
+                  </label>
+                )}
+                {item.planningEstimate && (
+                  <p className="text-[11px] font-semibold text-amber-300">
+                    Estimate — planning line, not complete.
+                  </p>
+                )}
               </div>
             ))}
             {equipment.length === 0 && (
@@ -1254,63 +1478,116 @@ export function BudgetBuilder({
                 Add another cost
               </button>
             </div>
-            {institutional.map((item, index) => (
-              <div
-                key={index}
-                className="grid gap-3 md:grid-cols-3 items-end border-t border-teal-700 pt-3"
-              >
-                <TextField
-                  label="Category"
-                  value={item.category}
-                  onChange={(category) => updateInstitutional(index, { category })}
-                />
-                <TextField
-                  label="Quote or estimate basis"
-                  value={item.basis}
-                  onChange={(basis) => updateInstitutional(index, { basis })}
-                />
-                <NumberField
-                  label="Amount ($)"
-                  value={item.amount}
-                  onChange={(amount) => updateInstitutional(index, { amount })}
-                />
-                <TextField
-                  label="What will this cost support?"
-                  value={item.purpose}
-                  onChange={(purpose) => updateInstitutional(index, { purpose })}
-                />
-                <TextField
-                  label="Goal or milestone"
-                  value={item.milestone}
-                  onChange={(milestone) => updateInstitutional(index, { milestone })}
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    onAskMissingDetails?.(`other project cost ${index + 1}`, {
-                      category: item.category,
-                      basis: item.basis,
-                      amount: item.amount,
-                      purpose: item.purpose,
-                      milestone: item.milestone,
-                    })
-                  }
-                  className="py-2 text-xs text-primary underline"
-                >
-                  Ask Copilot about this line
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Remove institutional item ${index + 1}`}
-                  onClick={() =>
-                    setInstitutional((items) => items.filter((_, row) => row !== index))
-                  }
-                  className="py-2 text-xs text-muted-foreground"
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
+            {institutional.map((item, index) => {
+              const autoBasis = isAutoPlanningBasis(item.basis);
+              const canConfirm = Boolean(item.basis.trim()) && !autoBasis;
+              const confirmed = item.estimateConfirmed && !item.planningEstimate;
+              return (
+                <div key={index} className="space-y-2 border-t border-teal-700 pt-3">
+                  <div className="grid gap-3 md:grid-cols-3 items-end">
+                    <TextField
+                      label="Category"
+                      value={item.category}
+                      onChange={(category) => updateInstitutional(index, { category })}
+                    />
+                    <TextField
+                      label="Quote or estimate basis"
+                      value={item.basis}
+                      onChange={(basis) => updateInstitutional(index, { basis })}
+                    />
+                    <NumberField
+                      label="Amount ($)"
+                      value={item.amount}
+                      onChange={(amount) => updateInstitutional(index, { amount })}
+                    />
+                    <TextField
+                      label="What will this cost support?"
+                      value={item.purpose}
+                      onChange={(purpose) => updateInstitutional(index, { purpose })}
+                    />
+                    <TextField
+                      label="Goal or milestone"
+                      value={item.milestone}
+                      onChange={(milestone) => updateInstitutional(index, { milestone })}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onAskMissingDetails?.(`other project cost ${index + 1}`, {
+                          category: item.category,
+                          basis: item.basis,
+                          amount: item.amount,
+                          purpose: item.purpose,
+                          milestone: item.milestone,
+                        })
+                      }
+                      className="py-2 text-xs text-primary underline"
+                    >
+                      Ask Copilot about this line
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remove institutional item ${index + 1}`}
+                      onClick={() =>
+                        setInstitutional((items) => items.filter((_, row) => row !== index))
+                      }
+                      className="py-2 text-xs text-muted-foreground"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  {(item.planningEstimate || item.estimateConfirmed || item.suggested) && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {item.planningEstimate ? (
+                        <span className="rounded bg-amber-300 px-2 py-0.5 font-bold text-slate-900">
+                          Estimate — planning line, not complete
+                        </span>
+                      ) : null}
+                      {item.estimateConfirmed ? (
+                        <span className="rounded border border-teal-500 px-2 py-0.5 font-semibold text-teal-100">
+                          Estimate — confirmed by you
+                        </span>
+                      ) : null}
+                      {item.suggested && !item.planningEstimate && !item.estimateConfirmed ? (
+                        <span className="rounded border border-teal-700 px-2 py-0.5 text-teal-100">
+                          Suggested cost
+                        </span>
+                      ) : null}
+                      {(item.planningEstimate || item.estimateConfirmed) && (
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            aria-label={`Confirm replacement quote or basis for cost ${index + 1}`}
+                            checked={confirmed}
+                            disabled={!confirmed && !canConfirm}
+                            onChange={(event) => {
+                              if (event.target.checked)
+                                updateInstitutional(index, {
+                                  planningEstimate: false,
+                                  estimateConfirmed: true,
+                                });
+                              else
+                                updateInstitutional(index, {
+                                  planningEstimate: true,
+                                  estimateConfirmed: false,
+                                });
+                            }}
+                          />
+                          I replaced this with my own quote or documented estimate
+                        </label>
+                      )}
+                    </div>
+                  )}
+                  {item.planningEstimate && (
+                    <p className="text-[11px] text-amber-300">
+                      {autoBasis
+                        ? "Replace the automatic split above with your own quote or documented estimate. Then check the box."
+                        : "Check the box to confirm this is your own quote or documented estimate."}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
             {institutional.length === 0 && (
               <p className="text-sm text-teal-200/70">
                 No other project costs. Add a line for each cost that is not equipment.

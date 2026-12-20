@@ -47,7 +47,8 @@ describe("founder-edited tone sample", () => {
     );
     expect(result.system).toContain(rule);
     expect(result.system).toContain("add constraints only");
-    expect(result.system).toContain("bracketed placeholder");
+    expect(result.system).toContain("do not add a bracket");
+    expect(result.system).not.toContain("bracketed placeholder");
     expect(result.prompt).toContain("ownerRules");
   });
 

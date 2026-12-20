@@ -7,6 +7,19 @@ const serverFns = vi.hoisted(() => ({
   getGrantDetail: vi.fn(),
   summarizeGrant: vi.fn(),
   auditGrantFit: vi.fn(),
+  previewGrantRequirements: vi.fn(async () => ({
+    grantId: "test-fixed-award-grant",
+    readStatus: "read" as const,
+    prompts: [
+      {
+        question: "Describe how you will use the grant funds.",
+        maxWords: 500,
+      },
+    ],
+    criteria: [{ criterion: "Need", weightPercent: 30 }],
+    administrativeItems: [],
+    notes: [],
+  })),
   siteGrantRows: [] as unknown[],
   getMultiPoolRegistry: vi.fn(async (): Promise<{ pools: Record<string, UnifiedGrant[]> }> => ({
     pools: { State: [], Local: [], Corporate: [], Foundation: [] },
@@ -400,14 +413,14 @@ describe("Live grants feed effects", () => {
       />,
     );
 
-    expect(await screen.findByText(/Program directories \(\d+\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Resource directories \(\d+\)/)).toBeInTheDocument();
     expect(
       screen.queryByText(/Iowa Targeted Small Business \(TSB\) Sole Source/),
     ).not.toBeInTheDocument();
     expect(screen.queryByText("Iowa Energy Saving Loans")).not.toBeInTheDocument();
   });
 
-  it("lets a between-cycle directory entry start a proposal", async () => {
+  it("keeps a resource directory out of drafts and points to the official page", async () => {
     serverFns.siteGrantRows = [
       {
         id: "program-directory",
@@ -463,7 +476,7 @@ describe("Live grants feed effects", () => {
       />,
     );
 
-    expect(await screen.findByText(/Program directories \(\d+\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Resource directories \(\d+\)/)).toBeInTheDocument();
     const card = await screen.findByLabelText("Program directory: Funder Directory", {
       selector: "article",
     });
@@ -474,11 +487,117 @@ describe("Live grants feed effects", () => {
     expect(within(card).getByText("What this funder requires")).toBeInTheDocument();
     expect(within(card).getByText("Be a for-profit business.")).toBeInTheDocument();
     expect(
-      within(card).getByText(/Between cycles — draft now, then confirm the next deadline/),
+      within(card).getByText("Check the funder's page for the next cycle."),
     ).toBeInTheDocument();
-    // A between-cycle program opens the studio to prepare, not to apply.
-    expect(within(card).getByRole("button", { name: "Prepare draft" })).toBeEnabled();
+    expect(within(card).queryByRole("button", { name: "Prepare draft" })).not.toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: "Start proposal" })).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Add to watchlist" })).not.toBeInTheDocument();
+  });
+
+  it("puts a closed future-cycle program on the watchlist instead of starting a draft", async () => {
+    serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
+      pools: {
+        State: [],
+        Local: [],
+        Corporate: [],
+        Foundation: [
+          {
+            ...fixedAwardGrant,
+            id: "future-watchlist-grant",
+            title: "Future Cycle Test Grant",
+            status: "open",
+            openDate: "2099-01-15",
+            closeDate: "2099-02-15",
+            deadline: "2099-02-15",
+            isRolling: false,
+            awardFloor: 20000,
+            awardCeiling: 20000,
+          },
+        ],
+      },
+    });
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    expect(await screen.findByText(/Watchlist and future cycles \(\d+\)/)).toBeInTheDocument();
+    const card = await screen.findByLabelText("Watchlist: Future Cycle Test Grant", {
+      selector: "article",
+    });
+    expect(within(card).getByText("Opens 2099-01-15")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Notify me when open" })).toBeEnabled();
+    expect(within(card).queryByRole("button", { name: "Start proposal" })).not.toBeInTheDocument();
+  });
+
+  it("shows the verdict, cost share, effort, and requirement preview on an open card", async () => {
+    serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
+      pools: {
+        State: [],
+        Local: [],
+        Corporate: [],
+        Foundation: [
+          {
+            ...fixedAwardGrant,
+            id: "cost-share-preview-grant",
+            title: "Cost Share Preview Grant",
+            costSharingRequired: true,
+            costSharingPercentage: 20,
+            awardFloor: 15000,
+            awardCeiling: 15000,
+            deadline: "Monthly",
+            isRolling: true,
+          },
+        ],
+      },
+    });
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    expect(await screen.findByText("Cost Share Preview Grant")).toBeInTheDocument();
+    expect(screen.getByText(/Active open grants \(\d+\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Caution — cost share required/)).toBeInTheDocument();
+    expect(screen.getAllByText(/about \$3,000 on a \$15,000 award/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Standard grant — full narrative and budget/).length).toBeGreaterThan(
+      0,
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: "Inspect application requirements" })[0]!);
+    expect(await screen.findByText(/Describe how you will use the grant funds/)).toBeInTheDocument();
+    expect(screen.getByText(/Limit: 500 words/)).toBeInTheDocument();
+    expect(screen.getByText(/Need — 30%/)).toBeInTheDocument();
+    expect(serverFns.previewGrantRequirements).toHaveBeenCalled();
   });
 
   it("shows exact fixed awards and in-app requirements on an open catalog card", async () => {
