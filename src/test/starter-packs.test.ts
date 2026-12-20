@@ -33,6 +33,17 @@ describe("starter packs", () => {
     );
   });
 
+  it("finds the trade pack from a plain profile industry name", () => {
+    const auto = resolveStarterPack({ industry: "auto repair" });
+    expect(auto.matched).toBe(true);
+    expect(auto.pack.key).toBe("auto");
+    expect(auto.pack.label).toBe("Auto repair or detailing");
+
+    const unknown = resolveStarterPack({ industry: "balloon sculpture" });
+    expect(unknown.matched).toBe(false);
+    expect(unknown.pack.key).toBe(GENERAL_PACK_KEY);
+  });
+
   it("keeps the salon pack on its real saved prices", () => {
     const labels = starterPackFor("salon").lines.map((line) => line.label);
     expect(labels).toContain("Styling chair");

@@ -341,5 +341,11 @@ export function resolveStarterPack(input: {
   const key = business || (input.industry ?? "").trim().toLowerCase();
   const found = STARTER_PACKS.find((pack) => pack.key === key);
   if (found) return { pack: found, matched: true };
+  // Profile fields hold plain trade names like "auto repair", not pack keys.
+  // Read them the same way as the directory so the pack and its label match.
+  const trade = businessForIndustry(key);
+  if (trade.key !== GENERAL_PACK_KEY) {
+    return { pack: starterPackFor(trade.key), matched: true };
+  }
   return { pack: generalPack(), matched: false };
 }

@@ -118,7 +118,7 @@ describe("BudgetBuilder", () => {
     expect(screen.getByDisplayValue("469")).toBeInTheDocument();
     expect(screen.getByDisplayValue(/lunet-salon-styling-chair/)).toBeInTheDocument();
     expect(findEquipmentPriceMock).toHaveBeenCalledWith({
-      data: { query: "salon styling chair", industry: "salon" },
+      data: { query: "salon styling chair", industry: "any" },
     });
   });
 

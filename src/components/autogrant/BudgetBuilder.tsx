@@ -10,7 +10,7 @@ import {
   getStarterPackIndustries,
   type FoundPrice,
 } from "@/lib/prices/price.functions";
-import { starterPackFor } from "@/lib/prices/starter-packs";
+import { resolveStarterPack, starterPackFor } from "@/lib/prices/starter-packs";
 import type { VaultDocument } from "@/lib/vault";
 import { IndirectCostHelper } from "./IndirectCostHelper";
 import {
@@ -396,10 +396,13 @@ export function BudgetBuilder({
   const [wantedNote, setWantedNote] = useState("");
   const [packBusy, setPackBusy] = useState(false);
   const [packNote, setPackNote] = useState("");
-  const [packIndustry, setPackIndustry] = useState(
-    () => industry?.trim().toLowerCase() || "salon",
-  );
-  const [packIndustries, setPackIndustries] = useState<string[]>(["salon"]);
+  const industryPackKey = resolveStarterPack({ industry: industry ?? undefined }).pack.key;
+  const [packIndustry, setPackIndustry] = useState(industryPackKey);
+  const [packTouched, setPackTouched] = useState(false);
+  const [packIndustries, setPackIndustries] = useState<string[]>(["any"]);
+  useEffect(() => {
+    if (!packTouched) setPackIndustry(industryPackKey);
+  }, [industryPackKey, packTouched]);
   const [priceBusy, setPriceBusy] = useState<number | null>(null);
   const [priceResults, setPriceResults] = useState<Record<number, ProductPageReading>>({});
   /** Links pasted for the wish list, and what each page answered. */
@@ -933,10 +936,13 @@ export function BudgetBuilder({
                   <select
                     aria-label="Starter pack industry"
                     value={packIndustry}
-                    onChange={(event) => setPackIndustry(event.target.value)}
+                    onChange={(event) => {
+                      setPackTouched(true);
+                      setPackIndustry(event.target.value);
+                    }}
                     className="rounded-lg border border-border bg-card px-2 py-2 text-sm"
                   >
-                    {[...new Set([packIndustry, ...packIndustries])].map((value) => (
+                    {[...new Set(["any", packIndustry, ...packIndustries])].map((value) => (
                       <option key={value} value={value}>
                         {starterPackFor(value).label}
                       </option>
