@@ -465,6 +465,15 @@ describe("limits that name no section", () => {
   });
 });
 
+describe("Official Rules eligibility bullets", () => {
+  it("does not turn a truthful-information rule into a written prompt", () => {
+    const report = extractSectionRequirements(
+      `ELIGIBILITY\n* Have an existing business or a clear business idea.\n* Provide accurate and truthful information in the Application.\n`,
+    );
+    expect(report.prompts).toEqual([]);
+  });
+});
+
 describe("placeholder sections", () => {
   it("never invents a section for an unnamed page limit", () => {
     const report = extractSectionRequirements(

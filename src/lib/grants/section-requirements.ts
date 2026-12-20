@@ -239,7 +239,7 @@ const IMPERATIVE_START =
 
 /** Navigation, page chrome and federal paperwork boilerplate are not prompts. */
 const NOT_A_PROMPT =
-  /\b(?:need help|contact (?:us|the)|for more information|frequently asked|subscribe|newsletter|questions about (?:this|the) (?:notice|opportunity)|webinar|register (?:for|now)|sign in|click here|paperwork reduction|collection of information|omb control|burden (?:estimate|hour)|estimate or any other aspect|what did you like|what needs to be improved|leave this field blank|feedback about the content|this form should only be used|skip to content|troubleshoot|textbox|upload description box)\b/iu;
+  /\b(?:need help|contact (?:us|the)|for more information|frequently asked|subscribe|newsletter|questions about (?:this|the) (?:notice|opportunity)|webinar|register (?:for|now)|sign in|click here|paperwork reduction|collection of information|omb control|burden (?:estimate|hour)|estimate or any other aspect|what did you like|what needs to be improved|leave this field blank|feedback about the content|this form should only be used|skip to content|troubleshoot|textbox|upload description box|accurate and truthful information)\b/iu;
 
 /**
  * A funder's own FAQ answers questions about how the program works. Those are

@@ -757,6 +757,49 @@ function uniqueBy<T>(items: readonly T[], key: (item: T) => string): T[] {
   return unique;
 }
 
+type RubricCriterion = NonNullable<GrantRequirementBOM["rubricCriteria"]>[number];
+
+/**
+ * One criterion can appear in the main page and again in the Official Rules,
+ * once as a percent and once as raw points. Keep one row per subject and keep
+ * the stated percent. Bonus or extra-credit points are not part of the 100%
+ * scoring weight, so they stay as a criterion with no percentage.
+ */
+function mergeRubricCriteria(items: readonly RubricCriterion[]): RubricCriterion[] {
+  const bySubject = new Map<string, RubricCriterion>();
+  for (const item of items) {
+    const key = normalizeMergeKey(item.criterion).replace(/[.:;]+$/u, "").trim();
+    const bonus = /\b(?:extra credit|bonus(?: points?)?)\b/iu.test(
+      `${item.criterion} ${item.evidenceQuote}`,
+    );
+    const candidate: RubricCriterion = { ...item };
+    if (bonus) delete candidate.weightPercent;
+    const current = bySubject.get(key);
+    if (!current) {
+      bySubject.set(key, candidate);
+      continue;
+    }
+    const currentWeight = current.weightPercent ?? -1;
+    const nextWeight = candidate.weightPercent ?? -1;
+    if (nextWeight > currentWeight) bySubject.set(key, candidate);
+  }
+  return [...bySubject.values()];
+}
+
+/** Business checking account verification is one upload, not two wordings. */
+function evidenceMergeKey(name: string): string {
+  const normalized = normalizeMergeKey(name)
+    .replace(/[^a-z0-9]+/gu, " ")
+    .trim();
+  if (
+    /\bchecking account\b/u.test(normalized) &&
+    /\b(?:business|verif\w*)\b/u.test(normalized)
+  ) {
+    return "business checking account";
+  }
+  return normalized;
+}
+
 type ExtractedPrompt = NonNullable<GrantRequirementBOM["extractedPrompts"]>[number];
 
 function promptWords(value: string) {
@@ -855,9 +898,8 @@ export function mergeRequirementBOMs(input: {
       (item) => normalizeMergeKey(item.question),
     ),
   );
-  const rubricCriteria = uniqueBy(
+  const rubricCriteria = mergeRubricCriteria(
     parts.flatMap((part) => part.rubricCriteria ?? []),
-    (item) => `${normalizeMergeKey(item.criterion)}|${item.weightPercent ?? ""}`,
   );
   const aiDraftableDocuments = uniqueBy(
     parts.flatMap((part) => part.aiDraftableDocuments),
@@ -866,7 +908,7 @@ export function mergeRequirementBOMs(input: {
   );
   const userRequiredEvidence = uniqueBy(
     parts.flatMap((part) => part.userRequiredEvidence),
-    (item) => normalizeMergeKey(item.name),
+    (item) => evidenceMergeKey(item.name),
   );
 
   // The schema caps how much one checklist may carry. A grant with more

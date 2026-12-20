@@ -104,6 +104,73 @@ describe("mergeRequirementBOMs", () => {
     ]);
   });
 
+  it("keeps one row per rubric subject and leaves bonus points out of the percentage total", () => {
+    const result = mergeRequirementBOMs({
+      grantId: "grant-1",
+      grantTitle: "Community Business Grant",
+      parts: [
+        {
+          ...base,
+          extractionStatus: "full",
+          formatting: { submissionMedium: "portal_text_fields" },
+          rubricCriteria: [
+            {
+              criterion: "Clarity of business idea",
+              evidenceQuote: "Clarity of business idea — 3 points",
+              weightPercent: 30,
+            },
+          ],
+          userRequiredEvidence: [
+            {
+              evidenceId: "checking",
+              name: "Verified business checking account",
+              category: "financial",
+              isMandatory: true,
+              reason: "Winner must verify a business checking account.",
+              evidenceQuote: "Winner must verify a business checking account.",
+            },
+          ],
+        },
+        {
+          ...base,
+          extractionStatus: "full",
+          formatting: { submissionMedium: "portal_text_fields" },
+          rubricCriteria: [
+            {
+              criterion: "Clarity of Business Idea",
+              evidenceQuote: "Clarity of Business Idea (3 points)",
+              weightPercent: 3,
+            },
+            {
+              criterion: "Extra Credit (Bonus Points)",
+              evidenceQuote: "Join Business Freedom Club for 2 bonus points.",
+              weightPercent: 2,
+            },
+          ],
+          userRequiredEvidence: [
+            {
+              evidenceId: "checking-2",
+              name: "Verification of a business checking account",
+              category: "financial",
+              isMandatory: true,
+              reason: "Selected winner must provide verification.",
+              evidenceQuote: "Selected winner must provide verification.",
+            },
+          ],
+        },
+      ],
+    });
+    expect(result.rubricCriteria).toHaveLength(2);
+    expect(
+      result.rubricCriteria?.find((item) => /^clarity of business idea$/iu.test(item.criterion))
+        ?.weightPercent,
+    ).toBe(30);
+    expect(
+      result.rubricCriteria?.find((item) => /extra credit/iu.test(item.criterion))?.weightPercent,
+    ).toBeUndefined();
+    expect(result.userRequiredEvidence).toHaveLength(1);
+  });
+
   it("drops profile and choice fields from form text and AI output", () => {
     const formFields = [
       "First Name",
