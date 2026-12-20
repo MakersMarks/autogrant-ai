@@ -199,6 +199,7 @@ export function GrantNoticeDialog({
                   title={grant.title}
                   officialUrl={officialUrl}
                   grantsGovId={/^\d{3,}$/u.test(grant.id) ? grant.id : undefined}
+                  deadline={grant.deadline ?? undefined}
                 />
               </div>
             ) : null}

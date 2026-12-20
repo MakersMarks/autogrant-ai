@@ -56,12 +56,14 @@ import {
   type ScoringOpportunity,
 } from "./scoring";
 import {
+  classifyOpportunity,
   goNoGoDecision,
   step2ListingFromGrant,
   type GrantApplicationPreview,
   type Step2GrantLike,
   type Step2Listing,
 } from "@/lib/grants/step2-verdict";
+import { buildGrantPlaybook, evaluateGrantPlaybook } from "@/lib/grants/grant-playbook";
 import { mapSiteGrantToUnified, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 import { extractSectionRequirements } from "@/lib/grants/section-requirements";
 import { extractAdministrativeRequirementsReport } from "@/lib/grants/admin-requirements";
@@ -1271,11 +1273,95 @@ function screenProgramForOpportunity(
   };
 }
 
+type NoticeTarget = {
+  grantsGovId?: string | undefined;
+  officialUrl?: string | undefined;
+};
+
 type ResolvedAuditGrant = {
   opportunity: ScoringOpportunity;
   listing: Step2Listing;
   needs: ReturnType<typeof grantNeeds> | null;
+  noticeTarget: NoticeTarget;
 };
+
+type GrantPlaybookContent = {
+  source: Awaited<ReturnType<typeof readGrantDocumentFromUrl>>;
+  section: ReturnType<typeof extractSectionRequirements>;
+  admin: ReturnType<typeof extractAdministrativeRequirementsReport>;
+  playbook: ReturnType<typeof buildGrantPlaybook>;
+};
+
+function noticeTargetFor(
+  grantId: string,
+  officialUrl: string | null | undefined,
+): NoticeTarget {
+  if (/^\d{3,}$/u.test(grantId)) return { grantsGovId: grantId };
+  const url = String(officialUrl ?? "").trim();
+  return url ? { officialUrl: url } : {};
+}
+
+/** One cached public notice read, shared by audit and preview for the same URL. */
+async function loadNoticeSource(
+  grantsGovId: string | undefined,
+  officialUrl: string | undefined,
+): Promise<Awaited<ReturnType<typeof readGrantDocumentFromUrl>>> {
+  const sourceKey = `notice-source:${grantsGovId ?? ""}:${officialUrl ?? ""}`;
+  const cachedSource = getCached<Awaited<ReturnType<typeof readGrantDocumentFromUrl>>>(sourceKey);
+  if (cachedSource) return cachedSource;
+  const source = grantsGovId
+    ? await readGrantsGovOpportunity(grantsGovId)
+    : await readGrantDocumentFromUrl(officialUrl!);
+  return setCached(sourceKey, source, 10 * 60 * 1000);
+}
+
+/** One shared notice read and playbook for preview and audit of any grant. */
+async function loadGrantPlaybookContent(input: {
+  grantId: string;
+  title: string;
+  deadline?: string | undefined;
+  noticeTarget: NoticeTarget;
+}): Promise<{ content?: GrantPlaybookContent; unreadable?: string }> {
+  const { grantsGovId, officialUrl } = input.noticeTarget;
+  if (!grantsGovId && !officialUrl) {
+    return {
+      unreadable: "This listing has no public notice page to read. Open the funder's application page and confirm its rules.",
+    };
+  }
+  const cacheKey = `grant-playbook:${input.grantId}:${grantsGovId ?? ""}:${officialUrl ?? ""}:${input.deadline ?? ""}`;
+  const cached = getCached<GrantPlaybookContent>(cacheKey);
+  if (cached) return { content: cached };
+  let source: Awaited<ReturnType<typeof readGrantDocumentFromUrl>>;
+  try {
+    source = await loadNoticeSource(grantsGovId, officialUrl);
+  } catch (error) {
+    return {
+      unreadable: error instanceof Error ? error.message : "The public notice could not be read.",
+    };
+  }
+  const text = source.text.trim();
+  if (!text) {
+    return {
+      unreadable:
+        source.notes[0] ?? "AutoGrant found no readable text on the public notice page.",
+    };
+  }
+  const section = extractSectionRequirements(text, { maxPrompts: 60, maxDocuments: 20 });
+  const admin = extractAdministrativeRequirementsReport(text, {
+    maxPerCategory: 12,
+    maxTotal: 60,
+  });
+  const playbook = buildGrantPlaybook({
+    grantId: input.grantId,
+    title: input.title,
+    noticeText: text,
+    ...(input.deadline ? { deadline: input.deadline } : {}),
+    section,
+    adminItems: admin.items,
+  });
+  const content: GrantPlaybookContent = { source, section, admin, playbook };
+  return { content: setCached(cacheKey, content, 10 * 60 * 1000) };
+}
 
 function auditGrantFromUnified(
   grant: UnifiedGrant,
@@ -1285,7 +1371,13 @@ function auditGrantFromUnified(
     ...grant,
     screen: grant.poolTier === "federal" ? { federal: true, requiresUei: true } : null,
   });
-  return { opportunity: scoringInputFromUnifiedGrant(grant), listing: step2ListingFromGrant(listingGrant), needs };
+  const listing = step2ListingFromGrant(listingGrant);
+  return {
+    opportunity: scoringInputFromUnifiedGrant(grant),
+    listing,
+    needs,
+    noticeTarget: noticeTargetFor(grant.id, listing.officialUrl),
+  };
 }
 
 async function resolveAuditGrant(
@@ -1336,7 +1428,7 @@ async function resolveAuditGrant(
       prerequisites,
       screen: { federal: true, requiresUei: true },
     });
-    return { opportunity, listing, needs };
+    return { opportunity, listing, needs, noticeTarget: { grantsGovId: data.id } };
   }
   const curated = [...directoryPrograms, ...registryGrants].find((grant) => grant.id === data.id);
   if (curated) return auditGrantFromUnified(curated);
@@ -1379,10 +1471,14 @@ export async function auditGrantFitForUser(input: {
 }) {
   const { row, evidence } = await loadFitProfile(input.supabase, input.userId);
   const profile = scoringProfileFromRow(row);
-  const { opportunity, listing, needs } = await resolveAuditGrant(input.supabase, input.grant);
+  const { opportunity, listing, needs, noticeTarget } = await resolveAuditGrant(
+    input.supabase,
+    input.grant,
+  );
   const baseScore = scoreGrantOpportunity({ opportunity, profile, evidence });
+  const ownerFacts = ownerFactsFromRow(row, evidence);
   const screening = screenEligibility(
-    ownerFactsFromRow(row, evidence),
+    ownerFacts,
     screenProgramForOpportunity(opportunity, needs),
   );
   const extraBlockers =
@@ -1412,7 +1508,73 @@ export async function auditGrantFitForUser(input: {
           .map((key) => OWNER_FACT_LABELS[key])
           .filter((label) => Boolean(label))
       : [];
-  const decision = goNoGoDecision({ listing, score, screeningGaps });
+  const playbookBlockers: string[] = [];
+  const playbookCautions: string[] = [];
+  let playbookSummary: {
+    noticeRead: boolean;
+    documents: number;
+    uploads: number;
+    steps: number;
+    constraints: string[];
+  } = { noticeRead: false, documents: 0, uploads: 0, steps: 0, constraints: [] };
+  if (classifyOpportunity(listing) === "active") {
+    const loaded = await loadGrantPlaybookContent({
+      grantId: input.grant.id,
+      title: input.grant.title,
+      deadline: listing.closeDate || undefined,
+      noticeTarget,
+    });
+    if (loaded.content) {
+      const playbook = loaded.content.playbook;
+      const goalText = String(row.funding_goal ?? "").replace(/[$,]/gu, "").trim();
+      const goal = goalText ? Number(goalText) : NaN;
+      const evaluation = evaluateGrantPlaybook(playbook, {
+        industry: row.industry ?? "",
+        businessStory: row.voice_sample ?? "",
+        lifecycleStage: row.lifecycle_stage ?? "",
+        employeeCount: row.employee_count ?? null,
+        monthsInBusiness: row.months_in_business ?? null,
+        annualRevenue: row.annual_revenue ?? null,
+        fundingGoal: Number.isFinite(goal) && goal > 0 ? goal : null,
+        hasEin: ownerFacts.hasEin === true ? true : null,
+        hasUei: ownerFacts.hasUei === true ? true : null,
+        evidenceNames: evidence.map((doc) => `${doc.slotKey} ${doc.categoryTag ?? ""}`),
+      });
+      playbookBlockers.push(...evaluation.blockers);
+      playbookCautions.push(...evaluation.cautions);
+      if (!playbook.noticeRead) {
+        playbookCautions.push(
+          "AutoGrant read this page but found no application questions or rules to verify. Confirm the funder's application page.",
+        );
+      }
+      playbookSummary = {
+        noticeRead: playbook.noticeRead,
+        documents: playbook.documents.length,
+        uploads: playbook.uploads.length,
+        steps: playbook.steps.length,
+        constraints: [
+          ...(playbook.constraints.eligibleActivities
+            ? ["eligible activities"]
+            : []),
+          ...(playbook.constraints.minInvestment ? ["minimum investment"] : []),
+          ...(playbook.constraints.minJobs ? ["minimum jobs"] : []),
+          ...(playbook.constraints.maxRevenue ? ["revenue cap"] : []),
+          ...(playbook.constraints.requiresExistingBusiness ? ["existing business"] : []),
+          ...(playbook.constraints.requiresPriorFederalAward ? ["prior federal award"] : []),
+          ...(playbook.constraints.costShare?.required ? ["cost share"] : []),
+        ],
+      };
+    } else {
+      playbookCautions.push(
+        loaded.unreadable ?? "AutoGrant could not read this grant's notice. Confirm its rules on the funder page before you write.",
+      );
+    }
+  }
+  const playbookEvaluation = {
+    blockers: playbookBlockers,
+    cautions: playbookCautions,
+  };
+  const decision = goNoGoDecision({ listing, score, screeningGaps, playbookEvaluation });
   return {
     verdict: decision.verdict,
     label: decision.label,
@@ -1428,6 +1590,8 @@ export async function auditGrantFitForUser(input: {
     maxFitScore: MAX_FIT_SCORE,
     alignmentLabel: decision.alignmentLabel,
     canStartDraft: decision.canStartDraft,
+    playbook: playbookSummary,
+    playbookEvaluation,
   };
 }
 
@@ -1459,6 +1623,7 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
         title: z.string().trim().min(1).max(500),
         officialUrl: z.string().trim().url().max(2048).optional(),
         grantsGovId: z.string().trim().regex(/^\d{3,}$/u).max(20).optional(),
+        deadline: z.string().trim().max(200).optional(),
       })
       .parse(i),
   )
@@ -1476,96 +1641,45 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
     });
     const grantsGovId =
       data.grantsGovId ?? (/^\d{3,}$/u.test(data.id) ? data.id : undefined);
-    let source: Awaited<ReturnType<typeof readGrantDocumentFromUrl>>;
-    try {
-      if (grantsGovId) {
-        source = await readGrantsGovOpportunity(grantsGovId);
-      } else if (data.officialUrl) {
-        source = await readGrantDocumentFromUrl(data.officialUrl);
-      } else {
-        return empty("unreadable", [
-          "This listing has no public page to read. Open the funder's page.",
-        ]);
-      }
-    } catch (error) {
+    const loaded = await loadGrantPlaybookContent({
+      grantId: data.id,
+      title: data.title,
+      ...(data.deadline ? { deadline: data.deadline } : {}),
+      noticeTarget: {
+        ...(grantsGovId ? { grantsGovId } : {}),
+        ...(data.officialUrl ? { officialUrl: data.officialUrl } : {}),
+      },
+    });
+    if (!loaded.content) {
       return empty("unreadable", [
-        error instanceof Error ? error.message : "The public page could not be read.",
+        loaded.unreadable ?? "The public page could not be read.",
         "AutoGrant could not read the public notice. Open the funder's page.",
       ]);
     }
-    const text = source.text.trim();
-    if (!text) return empty("unreadable", source.notes);
-    const section = extractSectionRequirements(text, { maxPrompts: 60, maxDocuments: 20 });
-    const admin = extractAdministrativeRequirementsReport(text, {
-      maxPerCategory: 12,
-      maxTotal: 60,
-    });
-    const trailingLimit = /\s*\b\d[\d,]*\s*(?:words?|characters?)\s*(?:max(?:imum)?|limit)\s*$/iu;
-    const prompts: GrantApplicationPreview["prompts"] = section.prompts.slice(0, 40).map((item) => {
-      const question = item.question.replace(trailingLimit, "").trim() || item.question;
-      return {
-        question,
-        ...(item.maxWords ? { maxWords: item.maxWords } : {}),
-        ...(item.maxCharacters ? { maxCharacters: item.maxCharacters } : {}),
-        ...(item.maxPages ? { maxPages: item.maxPages } : {}),
-        ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
-        ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
-      };
-    });
-    const criteria: GrantApplicationPreview["criteria"] = section.criteria.slice(0, 30).map((item) => ({
+    const { source, section, playbook } = loaded.content;
+    const prompts: GrantApplicationPreview["prompts"] = playbook.questions.map((item) => ({
+      question: item.question,
+      ...(item.maxWords ? { maxWords: item.maxWords } : {}),
+      ...(item.maxCharacters ? { maxCharacters: item.maxCharacters } : {}),
+      ...(item.maxPages ? { maxPages: item.maxPages } : {}),
+      ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
+      ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
+    }));
+    const criteria: GrantApplicationPreview["criteria"] = playbook.criteria.map((item) => ({
       criterion: item.criterion,
       ...(item.weightPercent !== undefined ? { weightPercent: item.weightPercent } : {}),
       ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
       ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
     }));
     const allowedCategories = new Set([
-      "attachment",
       "length",
       "format",
       "deadline",
       "submission",
       "budget",
     ]);
-    const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim();
-    const promptQuestions = section.prompts.map((item) => normalize(item.question));
-    const deadlineDates = (text: string) =>
-      [
-        ...text.matchAll(
-          /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/giu,
-        ),
-      ].map((match) => `${match[1]!.toLowerCase()} ${Number(match[2])} ${match[3]}`);
-    const seenDeadlineDates = new Set<string>();
-    const seenAdmin = new Set<string>();
-    const administrativeItems: GrantApplicationPreview["administrativeItems"] = admin.items
-      .filter((item) => {
-        if (!allowedCategories.has(item.category)) return false;
-        const requirement = normalize(item.requirement);
-        const quote = normalize(item.evidenceQuote ?? "");
-        if (item.category === "length") {
-          if (requirement.includes("form question:") || quote.includes("form question:")) {
-            return false;
-          }
-          if (
-            promptQuestions.some(
-              (question) =>
-                question.length > 10 &&
-                (question.includes(requirement) || requirement.includes(question)),
-            )
-          ) {
-            return false;
-          }
-        }
-        if (item.category === "deadline") {
-          if (/\bnot a deadline\b/iu.test(requirement)) return false;
-          const dates = deadlineDates(item.requirement);
-          if (dates.some((date) => seenDeadlineDates.has(date))) return false;
-          for (const date of dates) seenDeadlineDates.add(date);
-        }
-        const key = `${item.category}:${normalize(item.label)}:${requirement}`;
-        if (seenAdmin.has(key)) return false;
-        seenAdmin.add(key);
-        return true;
-      })
+    const administrativeItems: GrantApplicationPreview["administrativeItems"] = playbook.rules
+      .filter((item) => allowedCategories.has(item.category))
       .slice(0, 30)
       .map((item) => ({
         id: item.id,
@@ -1573,13 +1687,14 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
         label: item.label,
         requirement: item.requirement,
         ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
-        ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
       }));
     const notes = [...source.notes];
     if (source.truncated) notes.push("Part of the notice was not read. Check the full official notice.");
     if (!prompts.length && !criteria.length && !administrativeItems.length) {
       notes.push(
-        "AutoGrant found no written questions or limits on these public pages. Open the official notice to check.",
+        playbook.noticeRead
+          ? "The notice states no written questions, rubric, or limits AutoGrant could verify. Open the official notice to check."
+          : "AutoGrant found no written questions or limits on these public pages. Open the official notice to check.",
       );
     }
     return {
@@ -1588,6 +1703,7 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
       prompts,
       criteria,
       administrativeItems,
+      playbook,
       ...(section.period
         ? {
             periodOfPerformance: {

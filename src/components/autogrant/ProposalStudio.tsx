@@ -58,11 +58,8 @@ import {
   type GateFixTarget,
 } from "@/lib/drafting/generate-gate";
 import { StarkInterview } from "./StarkInterview";
-import {
-  checkDocument,
-  checkPackage,
-  requiredDocumentsFromNotice,
-} from "@/lib/ai/document-standards";
+import { checkDocument, checkPackage } from "@/lib/ai/document-standards";
+import { buildGrantPlaybook } from "@/lib/grants/grant-playbook";
 import {
   programGuidanceForProgram,
   winnerResearchForProgram,
@@ -444,14 +441,32 @@ function ProposalStudioForGrant({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one load per program
   }, [grant.id]);
   const current = docs[type];
-  const requiredDocuments = useMemo(
+  const playbook = useMemo(
     () =>
-      requiredDocumentsFromNotice(parsedBOM, defaultDocumentType(grant), { verifiedOnly: true }),
-    [parsedBOM, grant],
+      buildGrantPlaybook({
+        grantId: grant.id,
+        title: grant.title,
+        deadline: grant.closeDate ?? grant.deadline ?? undefined,
+        noticeText: noticeText || solicitationText || "",
+        bom: parsedBOM,
+      }),
+    [
+      grant.id,
+      grant.title,
+      grant.closeDate,
+      grant.deadline,
+      noticeText,
+      solicitationText,
+      parsedBOM,
+    ],
   );
+  const requiredDocuments = playbook.documents;
   const currentRequired = requiredDocuments.find((document) => document.type === type);
   const noticeTaskDocuments = useMemo(
-    () => requiredDocuments.map((document) => ({ label: document.label })),
+    () =>
+      requiredDocuments.map((document) => ({
+        label: document.noticeTitle ?? document.label,
+      })),
     [requiredDocuments],
   );
   /** This grant's own EIN rule, base facts, written documents and upload files. */
@@ -670,9 +685,13 @@ function ProposalStudioForGrant({
       void loadNoticeText({ data: { grantId: grant.id } })
         .then((reading) => setNoticeText(reading?.text ?? null))
         .catch(() => setNoticeText(null));
-      const identified = requiredDocumentsFromNotice(result, defaultDocumentType(grant), {
-        verifiedOnly: true,
-      });
+      const identified = buildGrantPlaybook({
+        grantId: grant.id,
+        title: grant.title,
+        deadline: grant.closeDate ?? grant.deadline ?? undefined,
+        noticeText: noticeText || solicitationText || "",
+        bom: result,
+      }).documents;
       // A background read never moves the applicant away from the tab they
       // opened. A manual read goes to the document list so they see the result.
       if (identified[0] && !background) {
@@ -874,12 +893,13 @@ function ProposalStudioForGrant({
   const deadlineMessage = `The stated deadline (${grant.deadline}) has passed. Check the funder page for a new cycle before you draft.`;
   const starkTrack = readinessTrackFor(applicant?.lifecycleStage, applicant?.entityType);
   const grantMatch = (grant as { costSharingPercentage?: number }).costSharingPercentage ?? null;
-  const budgetRequired = budgetRequiredByFunder({
-    requiredDocuments: parsedBOM?.aiDraftableDocuments ?? [],
-    administrativeRequirements: parsedBOM?.administrativeRequirements ?? [],
-    costSharingPercentage: grantMatch ?? (grant.costSharingRequired ? 1 : null),
-    matchRequired: grant.costSharingRequired ?? null,
-  });
+  const budgetRequired =
+    budgetRequiredByFunder({
+      requiredDocuments: parsedBOM?.aiDraftableDocuments ?? [],
+      administrativeRequirements: parsedBOM?.administrativeRequirements ?? [],
+      costSharingPercentage: grantMatch ?? (grant.costSharingRequired ? 1 : null),
+      matchRequired: grant.costSharingRequired ?? null,
+    }) || playbook.budgetRequired;
   const budgetStatus = budgetGateStatus({
     budget: budgetInput,
     required: budgetRequired,
@@ -942,20 +962,28 @@ function ProposalStudioForGrant({
     "Read or add the funder's application instructions before writing this document.";
   const uploadRows = useMemo(
     () =>
-      needs.documents
-        .filter(
-          (document) =>
-            document.kind === "upload" && document.source === "notice" && document.evidence,
-        )
-        .map((document) => ({
-          key: document.key,
-          name: document.name,
-          mandatory: document.mandatory,
-          inVault: (document.vaultTags ?? [document.key]).some((tag) =>
-            availableEvidenceIds.includes(tag),
-          ),
-        })),
-    [needs, availableEvidenceIds],
+      playbook.uploads.map((upload, index) => {
+        const normalized = upload.name.toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim();
+        const match = needs.documents.find((document) => {
+          if (document.kind !== "upload") return false;
+          const name = document.name.toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim();
+          return name.includes(normalized) || normalized.includes(name);
+        });
+        const words = normalized.split(" ").filter((word) => word.length >= 3);
+        const inVault =
+          (match?.vaultTags ?? []).some((tag) => availableEvidenceIds.includes(tag)) ||
+          availableEvidenceIds.some((id) => {
+            const haystack = id.toLowerCase().replace(/[^a-z0-9]+/gu, " ");
+            return words.length > 0 && words.every((word) => haystack.includes(word));
+          });
+        return {
+          key: match?.key ?? `playbook-upload-${index}`,
+          name: match?.name ?? upload.name,
+          mandatory: upload.mandatory,
+          inVault,
+        };
+      }),
+    [playbook.uploads, needs, availableEvidenceIds],
   );
   const uploadGaps = uploadRows.filter((row) => row.mandatory && !row.inVault);
   const notReady = uploadGaps.length > 0;
@@ -2483,19 +2511,16 @@ function ProposalStudioForGrant({
                   ))}
                 </section>
               )}
-              {(parsedBOM?.administrativeRequirements?.length ?? 0) > 0 && (
+              {playbook.rules.length > 0 && (
                 <section className="space-y-3">
                   <div className="flex flex-wrap justify-between gap-2">
                     <h4 className="font-bold text-sm">Administrative requirements</h4>
                     <span className="text-xs text-muted-foreground">
-                      Scanned from the entire document
+                      This grant&apos;s playbook
                     </span>
                   </div>
                   {ADMIN_CATEGORIES.map((category) => {
-                    const items =
-                      parsedBOM?.administrativeRequirements?.filter(
-                        (item) => item.category === category,
-                      ) ?? [];
+                    const items = playbook.rules.filter((item) => item.category === category);
                     if (!items.length) return null;
                     return (
                       <div key={category} className="space-y-2">
@@ -2654,47 +2679,29 @@ function ProposalStudioForGrant({
                     )}
                   </div>
                 ))}
-                {bom.userRequiredEvidence.length ? (
-                  bom.userRequiredEvidence.map((item) => {
-                    const available =
-                      availableEvidenceIds.includes(item.evidenceId) ||
-                      availableEvidenceIds.includes(item.autoMatchVaultTag);
+                {playbook.uploads.length ? (
+                  playbook.uploads.map((upload, index) => {
+                    const available = uploadRows.find((row) => row.name === upload.name)?.inVault ?? false;
                     return (
                       <div
-                        key={item.evidenceId}
+                        key={`${upload.name}-${index}`}
                         className="p-3 rounded-lg border border-border bg-background"
                       >
                         <p className="text-sm font-semibold">
                           <span className={available ? "text-success" : "text-amber-600"}>
                             {available ? "✓" : "!"}
                           </span>{" "}
-                          {item.name} {item.isMandatory ? "(mandatory)" : "(requested)"}
+                          {upload.name} {upload.mandatory ? "(mandatory)" : "(requested)"}
                         </p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {item.reason} · {item.category.replaceAll("_", " ")}
-                        </p>
-                        {item.evidenceQuote && (
+                        {upload.evidenceQuote && (
                           <p className="text-xs text-muted-foreground mt-1">
-                            Verified source quote: “{item.evidenceQuote}”
+                            Verified source quote: “{upload.evidenceQuote}”
                           </p>
                         )}
-                        {item.sourceUrl && (
-                          <a
-                            className="text-xs text-primary underline"
-                            href={item.sourceUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Open evidence requirement source
-                          </a>
-                        )}
-                        <p className="text-xs mt-1">
-                          Required file format: {item.fileFormats?.join(", ") || "Not stated"}
-                        </p>
                         <p className="text-xs mt-1">
                           {available
-                            ? "Matching Vault slot or category tag found; confirm the file is the requested evidence."
-                            : "Not found in the matching Vault slot or category; upload or confirm the required evidence."}
+                            ? "Matching Vault file found; confirm the file is the requested evidence."
+                            : "Not found in your Vault; upload or confirm the required evidence."}
                         </p>
                       </div>
                     );
@@ -2702,7 +2709,7 @@ function ProposalStudioForGrant({
                 ) : (
                   <p className="text-xs text-muted-foreground">
                     {parsedBOM
-                      ? "The parser found no explicit evidence attachments. Check the original notice."
+                      ? "This grant's playbook names no upload files. Check the original notice."
                       : "Paste the solicitation above to extract required forms, attachments, and evidence."}
                   </p>
                 )}
@@ -2833,8 +2840,9 @@ function ProposalStudioForGrant({
                 pageLimits={noticePageLimits}
                 budgetRequired={budgetRequired}
                 noticeText={solicitationText || noticeText || ""}
-                costShare={grant.costSharingRequired === true}
+                costShare={playbook.constraints.costShare?.required ?? grant.costSharingRequired === true}
                 portalUrl={grant.portalUrl ?? grant.officialUrl}
+                prebuiltTasks={playbook.steps}
               />
               <ol className="space-y-3">
                 {[

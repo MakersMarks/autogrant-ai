@@ -144,7 +144,7 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     topic: "Registration and IDs",
     question: "Does SAM.gov registration expire?",
     answer:
-      "Yes. You must renew it every 365 days. Start renewal 45 to 60 days before it ends. It must stay active while you apply and hold the award. Check the date in your SAM.gov account. Never pay a third party to renew it.",
+      "Yes. You must renew it every 365 days. Start renewal 45 to 60 days before it ends. It must stay active while you apply and hold the award. Check the date in your SAM.gov account. Official SAM.gov renewal is free.",
     followUp: "When does your SAM.gov registration end?",
     lookUp:
       "Log in to SAM.gov and check the expiration date. Confirm it is active before you submit.",
@@ -482,7 +482,7 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     topic: "Documents",
     question: "Do I need a W-9 or EIN for a grant?",
     answer:
-      "It depends on the funder. Many funders ask for a W-9 before they pay. Some ask for an EIN and some do not. The IRS gives both the W-9 and the EIN for free. Never pay a fee for forms. Check the notice for the exact file.",
+      "It depends on the funder. Many funders ask for a W-9 before they pay. Some ask for an EIN and some do not. You can get both the W-9 and the EIN free from the IRS. Check the notice for the exact file.",
     followUp: "Which file does this funder ask for, and do you have it in your Vault?",
     lookUp:
       "Read the notice or ask the funder. Use the IRS site for the official W-9 and EIN steps.",
@@ -667,7 +667,7 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     topic: "Finding funders and scams",
     question: "How can I spot a grant scam?",
     answer:
-      "Real grants require an application. The government does not award money you did not apply for. It never charges a fee to apply. Red flags include fees, gift cards, wires, or crypto. Be wary if someone asks for your SSN or bank login. Check the funder on an official site before you send anything.",
+      "Federal agencies do not award money you did not apply for. They do not charge a fee to apply for a grant. Real red flags include gift cards, wires, crypto, or pressure to act fast. Be wary if someone asks for your SSN or bank login. Check the funder on an official site before you send anything.",
     followUp: "Did you apply for this grant, and what website or email contacted you?",
     lookUp:
       "Check Grants.gov fraud alerts and the official funder page. Do not send money or private IDs.",
@@ -693,7 +693,7 @@ export const GRANT_FAQ_ENTRIES: readonly GrantFaqEntry[] = [
     topic: "Finding funders and scams",
     question: "Should I pay someone to help register in SAM.gov or write my grant?",
     answer:
-      "Never pay a fee for SAM.gov or Grants.gov registration. Those sites are free. Do not share your login with anyone. You can hire a grant writer for help. But no one can promise you a grant. Get the fee and scope in writing first.",
+      "SAM.gov and Grants.gov registration are free. Do not pay the official sites. Do not share your login with anyone. No one can promise you a grant.",
     followUp: "What are they offering, and are they asking for your login or a fee?",
     lookUp:
       "Use only SAM.gov and Grants.gov for registration. Check the offer against official warnings.",

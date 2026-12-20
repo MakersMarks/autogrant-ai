@@ -356,7 +356,9 @@ describe("guest legal setup and readiness groups", () => {
     );
     expect(groups.fitsNow).toHaveLength(0);
     expect(groups.fixFirst.map((item) => item.id)).toEqual(["for-profit"]);
-    expect(groups.notEligible.map((item) => item.id)).toEqual(["llc-only", "nonprofit-only"]);
+    expect(groups.notEligible).toHaveLength(0);
+    expect(groups.details["llc-only"]).toBeUndefined();
+    expect(groups.details["nonprofit-only"]).toBeUndefined();
   });
 
   it("lets a sole proprietor and a nonprofit meet their own lists", () => {
@@ -396,7 +398,14 @@ describe("guest legal setup and readiness groups", () => {
     const papers = row({ documents: ["Business plan"] });
     const fileCheck = classifyGuest(papers, base);
     expect(fileCheck?.readiness).toBe("fix");
-    expect(fileCheck?.missing).toBe("required attachment");
+    expect(fileCheck?.missing).toBe("Business plan");
+    expect(fileCheck?.missingDocuments).toEqual(["Business plan"]);
+    expect(fileCheck?.reason).toBe("Missing 1 document: Business plan.");
+
+    const twoPapers = row({ documents: ["W-9", "Business plan"] });
+    const twoCheck = classifyGuest(twoPapers, base);
+    expect(twoCheck?.missingDocuments).toEqual(["W-9", "Business plan"]);
+    expect(twoCheck?.reason).toBe("Missing 2 documents: W-9 and Business plan.");
 
     const requiredMatch = row({ match_required: true });
     expect(classifyGuest(requiredMatch, base)?.missing).toBe("match");

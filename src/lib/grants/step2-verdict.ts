@@ -1,5 +1,6 @@
 import type { GrantScore } from "@/lib/grants-gov/scoring";
 import { MAX_FIT_SCORE } from "@/lib/grants-gov/scoring";
+import type { GrantPlaybook } from "@/lib/grants/grant-playbook";
 
 /**
  * Step 2 screening: profile-to-grant verdict, cost share, effort, and
@@ -106,6 +107,8 @@ export type GrantApplicationPreview = {
   prompts: ApplicationPreviewPrompt[];
   criteria: ApplicationPreviewCriterion[];
   administrativeItems: ApplicationPreviewAdminItem[];
+  /** What this grant itself asks the founder to write, upload, and do. */
+  playbook?: GrantPlaybook | undefined;
   periodOfPerformance?: { months?: number | undefined; evidenceQuote: string } | undefined;
   sourceDocuments?: Array<{
     label: string;
@@ -390,6 +393,10 @@ export function goNoGoDecision(input: {
   score?: GrantScore | null | undefined;
   preview?: GrantApplicationPreview | null | undefined;
   screeningGaps?: readonly string[] | undefined;
+  playbookEvaluation?: {
+    blockers?: readonly string[] | undefined;
+    cautions?: readonly string[] | undefined;
+  } | null | undefined;
   now?: Date | undefined;
 }): GoNoGoDecision {
   const { listing, score, preview } = input;
@@ -447,12 +454,20 @@ export function goNoGoDecision(input: {
     };
   }
 
-  const blockers = [...new Set(score.hardDisqualifiers.filter(Boolean))];
+  const blockers = [
+    ...new Set([
+      ...score.hardDisqualifiers.filter(Boolean),
+      ...(input.playbookEvaluation?.blockers ?? []).filter(Boolean),
+    ]),
+  ];
   if (!score.eligible && blockers.length === 0) {
     blockers.push("Your profile does not meet the basic rules for this grant.");
   }
   const cautions: string[] = [];
   if (costShare.required) cautions.push(costShare.label);
+  for (const caution of input.playbookEvaluation?.cautions ?? []) {
+    if (caution && !cautions.includes(caution)) cautions.push(caution);
+  }
   const grantSpecificMissing = score.vaultReadiness.missing.length > 0 &&
     score.vaultReadiness.reasons.some((reason) =>
       reason.startsWith("Required Vault evidence is missing"),
@@ -501,7 +516,9 @@ export function goNoGoDecision(input: {
               ? "Caution — low alignment"
               : score.fitWarnings.length > 0
                 ? "Caution — confirm the requirements"
-                : "Caution — check the notes before writing";
+                : (input.playbookEvaluation?.cautions?.length ?? 0) > 0
+                  ? "Caution — check this grant's notice rules"
+                  : "Caution — check the notes before writing";
     return {
       verdict: "CAUTION",
       label,

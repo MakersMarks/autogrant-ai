@@ -25,8 +25,8 @@ export function EinHelpButton() {
       {open ? (
         <div className="mt-2 rounded-xl border border-teal-200 bg-teal-50/70 p-3 text-xs leading-relaxed text-teal-950">
           <p>
-            An EIN is your business tax ID. The IRS gives it to you free. Skip any site that
-            charges. An EIN does not create a tax bill by itself. With no profit, you usually owe no
+            An EIN is your business tax ID. The IRS gives it to you free at IRS.gov. An EIN does not
+            create a tax bill by itself. With no profit, you usually owe no
             federal income tax. But you may still need to file a return. Your state may charge a
             yearly fee.
           </p>

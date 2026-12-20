@@ -100,6 +100,8 @@ import { performCopilotVaultDelete } from "./copilot-delete.server";
 import { salvageCopilotReply } from "./copilot-reply";
 import { stateChangeWithoutCity } from "@/lib/location/location-edit";
 import { extractAdministrativeRequirementsReport } from "@/lib/grants/admin-requirements";
+import { repairGrantDuplicatesForUser } from "@/lib/grants/workspace-repair.server";
+import { buildGrantPlaybook } from "@/lib/grants/grant-playbook";
 import {
   extractSectionRequirements,
   findPeriodOfPerformance,
@@ -3093,6 +3095,16 @@ async function findExistingApplicationForGrant(
   grantKey: string,
 ): Promise<string | undefined> {
   if (!grantKey.trim()) return undefined;
+  try {
+    const repaired = await repairGrantDuplicatesForUser(
+      context.supabase,
+      context.userId,
+      grantKey,
+    );
+    if (repaired.applicationId) return repaired.applicationId;
+  } catch {
+    // A read-only or partial database client falls through to the plain lookup.
+  }
   const { data, error } = await context.supabase
     .from("applications")
     .select("id")
@@ -3104,6 +3116,20 @@ async function findExistingApplicationForGrant(
   if (error) throw new Error(`Could not check your saved applications: ${error.message}`);
   return data?.id ?? undefined;
 }
+
+/** Clean up older duplicate drafts and generated files when a workspace opens. */
+export const repairWorkspaceDuplicates = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    try {
+      return await repairGrantDuplicatesForUser(
+        context.supabase as unknown as SupabaseClient,
+        context.userId,
+      );
+    } catch {
+      return { removedApplications: 0, removedDocuments: 0 };
+    }
+  });
 
 /**
  * Everything a draft needs before the first word is written: the evidence, the
@@ -3136,6 +3162,16 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
   // second draft for the same applicant and program.
   const resolvedGrantKey = grant.grantId || grant.title;
   let resolvedApplicationId = applicationId;
+  try {
+    const repaired = await repairGrantDuplicatesForUser(
+      context.supabase,
+      context.userId,
+      resolvedGrantKey,
+    );
+    if (repaired.applicationId) resolvedApplicationId = repaired.applicationId;
+  } catch {
+    // Keep the caller's id when cleanup cannot run.
+  }
   if (!resolvedApplicationId) {
     resolvedApplicationId = await findExistingApplicationForGrant(context, resolvedGrantKey);
   }
@@ -3183,13 +3219,22 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     },
     profile.industry || sectorName(profile.sector_code),
   );
-  const budgetRequired = budgetRequiredByFunder({
-    requiredDocuments: requirements?.aiDraftableDocuments ?? [],
-    administrativeRequirements: requirements?.administrativeRequirements ?? [],
-    costSharingPercentage:
-      grant.costSharingPercentage ?? (grant.costSharingRequired ? 1 : null),
-    matchRequired: grant.costSharingRequired ?? null,
-  });
+  const requirementsPlaybook = requirements
+    ? buildGrantPlaybook({
+        grantId: grant.grantId || grant.title,
+        title: grant.title,
+        deadline: grant.closeDate ?? grant.deadline ?? undefined,
+        bom: requirements,
+      })
+    : null;
+  const budgetRequired =
+    budgetRequiredByFunder({
+      requiredDocuments: requirements?.aiDraftableDocuments ?? [],
+      administrativeRequirements: requirements?.administrativeRequirements ?? [],
+      costSharingPercentage:
+        grant.costSharingPercentage ?? (grant.costSharingRequired ? 1 : null),
+      matchRequired: grant.costSharingRequired ?? null,
+    }) || requirementsPlaybook?.budgetRequired === true;
   let savedBudget: BudgetInput | null = null;
   if (resolvedApplicationId) {
     const { data: applicationPlanRow } = await context.supabase
@@ -3259,12 +3304,18 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
   const requirementDocument = requirements?.aiDraftableDocuments.find((document) =>
     requirementTypes.includes(document.documentType),
   );
+  const playbookDocument = requirementsPlaybook?.documents.find((document) =>
+    requirementTypes.includes(document.type),
+  );
+  const requiredHeadings = requirementDocument?.requiredHeadings.length
+    ? requirementDocument.requiredHeadings
+    : (playbookDocument?.headings ?? []);
   if (
     type === "funder_requested" &&
     isRestrictedDocumentRequest(
       [
         grant.title,
-        ...(requirementDocument?.requiredHeadings ?? []),
+        ...requiredHeadings,
         ...(requestedSections?.map((section) => section.title) ?? []),
       ].join("\n"),
     )
@@ -3280,12 +3331,16 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
         ...(section.maxCharacters === undefined ? {} : { maxCharacters: section.maxCharacters }),
         ...(section.maxPages === undefined ? {} : { maxPages: section.maxPages }),
       }))
-    : requirementDocument?.requiredHeadings.map((title) => {
-        const maxWords = requirementDocument.wordLimitsPerSection?.[title];
-        const maxPages = requirementDocument.pageLimitsPerSection?.[title];
+    : requiredHeadings.map((title) => {
+        const maxWords =
+          requirementDocument?.wordLimitsPerSection?.[title] ?? playbookDocument?.wordLimits[title];
+        const maxCharacters = playbookDocument?.characterLimits[title];
+        const maxPages =
+          requirementDocument?.pageLimitsPerSection?.[title] ?? playbookDocument?.pageLimits[title];
         return {
           title,
           ...(maxWords === undefined ? {} : { maxWords }),
+          ...(maxCharacters === undefined ? {} : { maxCharacters }),
           ...(maxPages === undefined ? {} : { maxPages }),
         };
       });

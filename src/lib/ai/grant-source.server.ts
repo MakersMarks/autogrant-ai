@@ -91,6 +91,11 @@ export function readableGrantDocumentUrl(value: string): URL {
   return url;
 }
 
+function isPublicHostname(hostname: string) {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/gu, "");
+  return !BLOCKED_HOST.test(host) && !isPrivateIpv6(host);
+}
+
 export function assertPublicHttpsUrl(value: string): URL {
   let url: URL;
   try {
@@ -103,13 +108,96 @@ export function assertPublicHttpsUrl(value: string): URL {
     url.protocol !== "https:" ||
     url.username ||
     url.password ||
-    BLOCKED_HOST.test(hostname) ||
-    isPrivateIpv6(hostname)
+    !isPublicHostname(hostname)
   ) {
     throw new Error("Only public HTTPS grant pages can be fetched.");
   }
   return url;
 }
+
+/**
+ * A public read mirror for sites whose bot check blocks direct server reads.
+ * The URL still points at the same public page; Google Translate only fetches
+ * and serves the public page in English.
+ */
+export function translatedGrantUrl(value: string): URL {
+  const url = assertPublicHttpsUrl(value);
+  const host = `${url.hostname.replace(/\./gu, "-")}.translate.goog`;
+  const proxy = new URL(`https://${host}${url.pathname}`);
+  proxy.search = url.search;
+  proxy.searchParams.set("_x_tr_sl", "auto");
+  proxy.searchParams.set("_x_tr_tl", "en");
+  proxy.searchParams.set("_x_tr_hl", "en");
+  proxy.hash = "";
+  return proxy;
+}
+
+function unwrapTranslatedUrl(link: string, original: URL, htmlBase?: string): string {
+  try {
+    const url = new URL(link, htmlBase ?? original.toString());
+    const hostLower = url.hostname.toLowerCase();
+    if (hostLower === "translate.google.com" && url.pathname.startsWith("/website")) {
+      const target = url.searchParams.get("u");
+      if (target) return assertPublicHttpsUrl(target).toString();
+    }
+    if (!hostLower.endsWith(".translate.goog")) return url.toString();
+    const encoded = url.hostname.slice(0, -".translate.goog".length).toLowerCase();
+    const originalHost = original.hostname.toLowerCase();
+    const baseHost = htmlBase
+      ? new URL(htmlBase, original.toString()).hostname.toLowerCase()
+      : originalHost;
+    const host =
+      encoded === originalHost.replace(/\./gu, "-")
+        ? originalHost
+        : encoded === baseHost.replace(/\./gu, "-")
+          ? baseHost
+          : encoded.replace(/-/gu, ".");
+    const params = new URLSearchParams(url.search);
+    for (const key of [...params.keys()]) {
+      const cleanKey = key.replace(/^amp;/iu, "");
+      if (cleanKey.startsWith("_x_tr_")) params.delete(key);
+    }
+    const query = params.toString();
+    return `${original.protocol}//${host}${url.pathname}${query ? `?${query}` : ""}`;
+  } catch {
+    return link;
+  }
+}
+
+/** Turn a translated mirror page's links back into the funder's real URLs. */
+export function unwrapTranslatedHtml(html: string, original: URL): string {
+  const baseMatch = /<base\b[^>]*href=["']([^"']+)["']/iu.exec(html);
+  const htmlBase = baseMatch?.[1]
+    ? (() => {
+        try {
+          return new URL(baseMatch[1]!, original).toString();
+        } catch {
+          return undefined;
+        }
+      })()
+    : undefined;
+  const unwrapped = html.replace(
+    /https?:\/\/[a-z0-9.-]+\.translate\.goog[^\s"'<>]*/giu,
+    (match) => unwrapTranslatedUrl(match, original, htmlBase),
+  );
+  if (!htmlBase) return unwrapped;
+  return unwrapped.replace(
+    /(<base\b[^>]*href=["'])[^"']*(["'])/iu,
+    `$1${htmlBase.replace(/&/gu, "&amp;")}$2`,
+  );
+}
+
+const BOT_CHECK_HOST = /(?:^|\.)(?:perfdrive\.com|radware\.com|radwarecloud\.com)$/iu;
+const BOT_CHECK_TEXT =
+  /\b(?:radware|perfdrive|px-captcha|captcha-delivery|challenge-platform|checking your browser|verify (?:that )?you are (?:a )?human|unusual (?:activity|traffic)|request unsuccessful|bot (?:check|detection|protection)|access denied)\b/iu;
+
+function looksLikeBotCheck(html: string, url: URL): boolean {
+  if (BOT_CHECK_HOST.test(url.hostname)) return true;
+  return html.length < 300_000 && BOT_CHECK_TEXT.test(html);
+}
+
+const BOT_CHECK_BLOCKED =
+  "The grant site's bot check blocked the reader. Open the funder's page or upload the notice to read it.";
 
 function decodeEntities(value: string) {
   return value
@@ -137,13 +225,93 @@ export function discoverGrantDocumentLinks(
   limit: number = MAX_DISCOVERED_DOCUMENT_LINKS,
   onOverflow?: (omitted: number) => void,
 ): Array<{ url: string; label: string }> {
-  const discovered: Array<{ url: string; label: string }> = [];
+  const discovered: Array<{ url: string; label: string; score: number; order: number }> = [];
   let omitted = 0;
   const seen = new Set<string>();
+  let basePathWords: string[] = [];
+  let programTokens: string[] = [];
+  let titleTokens: string[] = [];
+  const genericSlug = new Set([
+    "new",
+    "page",
+    "home",
+    "index",
+    "html",
+    "jsp",
+    "aspx",
+    "grant",
+    "grants",
+    "funding",
+    "funding-details",
+    "submissions",
+    "apply",
+    "application",
+  ]);
+  const genericTitle = new Set([
+    "the",
+    "and",
+    "for",
+    "with",
+    "from",
+    "into",
+    "that",
+    "this",
+    "your",
+    "about",
+    "are",
+    "not",
+    "you",
+    "our",
+    "can",
+    "all",
+    "more",
+    "official",
+    "grant",
+    "grants",
+    "fund",
+    "funds",
+    "program",
+    "programs",
+    "apply",
+    "application",
+    "page",
+    "home",
+    "state",
+    "minnesota",
+    "department",
+    "agency",
+    "foundation",
+    "employment",
+    "economic",
+    "development",
+    "commerce",
+    "revenue",
+    "services",
+  ]);
   try {
     const base = new URL(baseUrl);
     base.hash = "";
     seen.add(base.toString());
+    basePathWords = base.pathname
+      .toLowerCase()
+      .split(/[^a-z0-9]+/u)
+      .filter((word) => word.length >= 4 && !["index", "html", "jsp", "aspx", "programs"].includes(word));
+    const segments = base.pathname.toLowerCase().split("/").filter(Boolean);
+    const slug = (segments[segments.length - 1] ?? "").replace(
+      /\.(?:jsp|html?|aspx?|php|cfm)$/u,
+      "",
+    );
+    if (segments.length >= 2 && slug && !genericSlug.has(slug)) {
+      programTokens = slug
+        .split(/[^a-z0-9]+/u)
+        .filter((word) => word.length >= 3 && !genericSlug.has(word));
+    }
+    const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>|<h1[^>]*>([\s\S]*?)<\/h1>/iu.exec(html);
+    const title = labelFromHtml(titleMatch?.[1] ?? titleMatch?.[2] ?? "");
+    titleTokens = title
+      .toLowerCase()
+      .split(/[^a-z0-9]+/u)
+      .filter((word) => word.length >= 3 && !genericTitle.has(word));
   } catch {
     seen.add(baseUrl);
   }
@@ -153,7 +321,7 @@ export function discoverGrantDocumentLinks(
     const label = labelFromHtml(match[2] ?? "");
     const signal = `${href} ${label}`;
     if (
-      !/\.pdf(?:$|[?#])|guideline|nofo|notice|instructions|application|\bapply\b|solicitation|rfp|funding opportunity|program guide|eligib|qualif|requirement|criteria|scoring|rubric|faq|frequently asked|how to apply|grant rules|official rules|\brules\b|award terms|funding terms|terms and conditions|checklist|deadline|timeline|budget (?:template|worksheet|workbook)|worksheet|workbook/iu.test(
+      !/\.(?:pdf|docx?|xlsx?)(?:$|[?#])|guideline|nofo|notice|instructions|application (?:guidelines|instructions|requirements|process|checklist|form)|\bapply now\b|\bapply (?:online|here|today)\b|\bstart (?:your |the )?application\b|solicitation|\brfp\b|funding opportunity|program guide|eligibil|qualification|requirement|criteria|scoring|rubric|faq|frequently asked|how to apply|grant rules|official rules|\brules\b|award terms|funding terms|terms and conditions|checklist|deadline|timeline|budget (?:template|worksheet|workbook)|worksheet|workbook/iu.test(
         signal,
       )
     ) {
@@ -163,23 +331,45 @@ export function discoverGrantDocumentLinks(
       const target = new URL(href, baseUrl);
       // #form and # are links on the same page, not more documents to fetch.
       target.hash = "";
+      // On a program page with its own URL slug, do not pull in every unrelated
+      // FAQ or eligibility page from the site's main navigation.
+      if (programTokens.length > 0) {
+        const pathOnly = `${target.pathname} ${href}`.toLowerCase();
+        const baseName = target.pathname.split("/").filter(Boolean).pop()?.toLowerCase() ?? "";
+        const labelAndName = `${label} ${baseName}`.toLowerCase();
+        const matchesProgram = programTokens.some((word) => pathOnly.includes(word));
+        const matchesTitle =
+          titleTokens.length > 0 && titleTokens.some((word) => labelAndName.includes(word));
+        if (!matchesProgram && !matchesTitle) continue;
+      }
       const resolved = assertPublicHttpsUrl(target.toString()).toString();
       // Two sharing links for the same Google Doc are one document.
       const canonical = readableGrantDocumentUrl(resolved).toString();
       if (seen.has(canonical) || seen.has(resolved)) continue;
       seen.add(resolved);
       seen.add(canonical);
-      if (discovered.length >= limit) {
-        omitted += 1;
-        continue;
-      }
-      discovered.push({ url: resolved, label: label || resolved.split("/").pop() || resolved });
+      // Direct documents come first; HTML pages keep the order the page lists
+      // them after the relevance filter, so a site's own priority is respected.
+      const score = /\.(?:pdf|docx?|xlsx?)(?:$|[?#])/iu.test(signal) ? 100 : 0;
+      void basePathWords;
+      discovered.push({
+        url: resolved,
+        label: label || resolved.split("/").pop() || resolved,
+        score,
+        order: discovered.length,
+      });
     } catch {
       continue;
     }
   }
-  if (omitted > 0) onOverflow?.(omitted);
-  return discovered;
+  const ranked = discovered
+    .sort((left, right) => right.score - left.score || left.order - right.order)
+    .map((item) => ({ url: item.url, label: item.label }));
+  if (ranked.length > limit) {
+    omitted = ranked.length - limit;
+    onOverflow?.(omitted);
+  }
+  return ranked.slice(0, limit);
 }
 
 function kindFor(contentType: string, url: string): GrantSourceKind | null {
@@ -218,61 +408,168 @@ async function readBody(response: Response, maxBytes: number) {
   return bytes;
 }
 
-async function fetchWithRedirects(url: URL) {
+type FetchedDocument = {
+  response: Response;
+  url: URL;
+  translated: boolean;
+  reader?: boolean | undefined;
+  originalUrl?: URL | undefined;
+};
+
+async function fetchViaReader(original: URL): Promise<FetchedDocument> {
+  const response = await fetch(`https://r.jina.ai/${original.toString()}`, {
+    headers: {
+      Accept: "text/plain",
+      "X-No-Cache": "true",
+      "X-Return-Format": "text",
+    },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new Error(`Reader returned HTTP ${response.status}.`);
+  const raw = await response.text();
+  if (/Unusual Activity Blocked|currently unavailable\. This can happen|Access Denied/iu.test(raw.slice(0, 800))) {
+    throw new Error("Reader was blocked.");
+  }
+  return {
+    response: new Response(raw, {
+      status: 200,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    }),
+    url: original,
+    translated: true,
+    reader: true,
+    originalUrl: original,
+  };
+}
+
+async function fetchTranslated(original: URL): Promise<FetchedDocument> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const proxy = translatedGrantUrl(original.toString());
+      const fetched = await fetchWithRedirects(proxy, false);
+      return { ...fetched, translated: true, originalUrl: original };
+    } catch (error) {
+      lastError = error;
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  try {
+    return await fetchViaReader(original);
+  } catch (error) {
+    lastError = error;
+  }
+  void lastError;
+  throw new Error(BOT_CHECK_BLOCKED);
+}
+
+async function fetchWithRedirects(url: URL, allowTranslateFallback = true): Promise<FetchedDocument> {
   let current = url;
   for (let hop = 0; hop < 4; hop += 1) {
-    const response = await fetch(current, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(25_000),
-      // Grants.gov's attachment endpoint rejects a specific Accept list with 406,
-      // so ask for any media type and decide from the response.
-      headers: { Accept: "*/*" },
-    });
+    let response: Response;
+    try {
+      response = await fetch(current, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(25_000),
+        // Grants.gov's attachment endpoint rejects a specific Accept list with 406,
+        // so ask for any media type and decide from the response.
+        headers: { Accept: "*/*" },
+      });
+    } catch (error) {
+      throw error instanceof Error ? error : new Error("The grant webpage could not be fetched.");
+    }
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
-      if (!location) throw new Error("The grant page redirected without a destination.");
-      current = assertPublicHttpsUrl(new URL(location, current).toString());
+      if (!location) {
+        if (allowTranslateFallback) return fetchTranslated(url);
+        throw new Error("The grant page redirected without a destination.");
+      }
+      const target = new URL(location, current);
+      const targetHost = target.hostname.toLowerCase().replace(/^\[|\]$/gu, "");
+      // Public funder sites often send bot checks to an insecure http host.
+      // A private or local destination stays blocked, never retried.
+      if (target.protocol !== "https:" && isPublicHostname(targetHost)) {
+        if (allowTranslateFallback) {
+          return fetchTranslated(url);
+        }
+        throw new Error(BOT_CHECK_BLOCKED);
+      }
+      current = assertPublicHttpsUrl(target.toString());
       continue;
     }
     if (!response.ok) throw new Error(`The grant webpage returned HTTP ${response.status}.`);
-    return { response, url: current };
+    if (allowTranslateFallback && BOT_CHECK_HOST.test(current.hostname)) {
+      return fetchTranslated(url);
+    }
+    return { response, url: current, translated: false };
   }
   throw new Error("The grant page redirected too many times.");
 }
 
-async function readOneUrl(value: string): Promise<{
+async function readOneUrl(
+  value: string,
+  allowTranslate = true,
+): Promise<{
   document: GrantSourceDocument;
   html: string | null;
   form: ApplicationFormReading | null;
+  notes: string[];
 }> {
   const url = readableGrantDocumentUrl(value);
-  const { response, url: finalUrl } = await fetchWithRedirects(url);
-  const contentType = response.headers.get("content-type") ?? "";
-  const kind = kindFor(contentType, finalUrl.toString());
-  if (!kind) {
-    throw new Error("The link did not return a readable HTML, text, or PDF grant document.");
-  }
-  const maxBytes = kind === "pdf" || kind === "image" ? MAX_SOURCE_BYTES : MAX_HTML_BYTES;
-  const bytes = await readBody(response, maxBytes);
-  const raw =
-    kind === "pdf"
-      ? await extractDocumentText(bytes, "application/pdf")
-      : kind === "docx"
-        ? await extractDocumentText(
-            bytes,
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          )
-        : kind === "image"
+  const notes: string[] = [];
+  const load = async (fetched: FetchedDocument) => {
+    const canonicalUrl = fetched.translated && fetched.originalUrl ? fetched.originalUrl : fetched.url;
+    const contentType = fetched.response.headers.get("content-type") ?? "";
+    const kind = kindFor(contentType, canonicalUrl.toString());
+    if (!kind) {
+      throw new Error("The link did not return a readable HTML, text, or PDF grant document.");
+    }
+    const maxBytes = kind === "pdf" || kind === "image" ? MAX_SOURCE_BYTES : MAX_HTML_BYTES;
+    const bytes = await readBody(fetched.response, maxBytes);
+    const raw =
+      kind === "pdf"
+        ? await extractDocumentText(bytes, "application/pdf")
+        : kind === "docx"
           ? await extractDocumentText(
               bytes,
-              contentType.includes("png") ? "image/png" : "image/jpeg",
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             )
-          : new TextDecoder().decode(bytes);
+          : kind === "image"
+            ? await extractDocumentText(
+                bytes,
+                contentType.includes("png") ? "image/png" : "image/jpeg",
+              )
+            : new TextDecoder().decode(bytes);
+    return { canonicalUrl, kind, raw };
+  };
+  let fetched = await fetchWithRedirects(url, allowTranslate);
+  let loaded = await load(fetched);
+  if (
+    !fetched.translated &&
+    loaded.kind === "html" &&
+    looksLikeBotCheck(loaded.raw, fetched.url)
+  ) {
+    if (!allowTranslate) throw new Error(BOT_CHECK_BLOCKED);
+    fetched = await fetchTranslated(url);
+    loaded = await load(fetched);
+    notes.push(
+      fetched.reader
+        ? `The site's bot check blocked a direct read. AutoGrant read ${url.toString()} through a public read-only page reader instead.`
+        : `The site's bot check blocked a direct read. AutoGrant read ${url.toString()} through a public translation mirror instead.`,
+    );
+  }
+  const { canonicalUrl, kind } = loaded;
+  let raw = loaded.raw;
+  let html: string | null = null;
+  if (kind === "html") {
+    if (fetched.translated) raw = unwrapTranslatedHtml(raw, canonicalUrl);
+    html = raw;
+  }
   // A public application form carries the exact questions a founder must
   // answer. Add them to the readable text with a clear prefix so the extractor
   // keeps the funder's own wording. A login wall or a JavaScript-only portal is
   // reported, never filled with guessed questions.
-  const form = kind === "html" ? extractApplicationForm(raw, finalUrl.toString()) : null;
+  const form = kind === "html" ? extractApplicationForm(raw, canonicalUrl.toString()) : null;
   const formText = form ? applicationFormText(form) : "";
   const baseText = kind === "html" ? htmlToText(raw) : normalizeDocumentText(raw);
   const text = formText ? `${baseText}\n\n${formText}`.trim() : baseText;
@@ -286,28 +583,30 @@ async function readOneUrl(value: string): Promise<{
     if (!fallback) throw new Error("The grant source did not contain readable text.");
     return {
       document: {
-        id: finalUrl.toString(),
-        label: finalUrl.toString(),
-        url: finalUrl.toString(),
+        id: canonicalUrl.toString(),
+        label: canonicalUrl.toString(),
+        url: canonicalUrl.toString(),
         kind,
         characters: fallback.length,
         text: fallback,
       },
-      html: kind === "html" ? raw : null,
+      html,
       form,
+      notes,
     };
   }
   return {
     document: {
-      id: finalUrl.toString(),
-      label: finalUrl.toString(),
-      url: finalUrl.toString(),
+      id: canonicalUrl.toString(),
+      label: canonicalUrl.toString(),
+      url: canonicalUrl.toString(),
       kind,
       characters: text.length,
       text,
     },
-    html: kind === "html" ? raw : null,
+    html,
     form,
+    notes,
   };
 }
 
@@ -335,12 +634,16 @@ async function readLinkedDocuments(
     const settled = await Promise.all(
       group.map(async (link) => {
         try {
-          const { document, form, html } = await readOneUrl(link.url);
+          // Linked pages try the funder's own host first. The translation
+          // mirror is only a fallback when a bot check blocks that direct read,
+          // so a normal page never adds a mirror request.
+          const { document, form, html, notes: itemNotes } = await readOneUrl(link.url, true);
           return {
             ok: true as const,
             document: { ...document, label: link.label || document.label },
             form,
             html,
+            notes: itemNotes,
           };
         } catch (error) {
           return {
@@ -364,6 +667,7 @@ async function readLinkedDocuments(
         }
         const wallNote = item.form ? applicationFormNote(item.form) : null;
         if (wallNote) notes.push(wallNote);
+        for (const note of item.notes) notes.push(note);
       } else {
         notes.push(`Could not read ${describe(item.link)}: ${item.message}`);
       }
@@ -418,8 +722,14 @@ function assemble(
  */
 export async function readGrantDocumentFromUrl(value: string): Promise<GrantSourcePackage> {
   const notes: string[] = [];
-  const { document: primary, html, form: primaryForm } = await readOneUrl(value);
+  const {
+    document: primary,
+    html,
+    form: primaryForm,
+    notes: primaryNotes,
+  } = await readOneUrl(value);
   const documents: GrantSourceDocument[] = [primary];
+  notes.push(...primaryNotes);
   const primaryNote = primaryForm ? applicationFormNote(primaryForm) : null;
   if (primaryNote) notes.push(primaryNote);
 
@@ -446,7 +756,22 @@ export async function readGrantDocumentFromUrl(value: string): Promise<GrantSour
     );
   }
   const links = [...mergedLinks.values()];
-  const attempted = links.slice(0, MAX_LINKED_DOCUMENTS);
+  // Keep direct documents and the most relevant pages first. A large site nav
+  // can link dozens of unrelated FAQs and eligibility pages; reading six HTML
+  // pages is enough while every linked PDF or worksheet still gets a slot.
+  const attempted: Array<{ url: string; label: string }> = [];
+  let linkedHtmlPages = 0;
+  for (const link of links) {
+    const direct = /\.(?:pdf|docx?|xlsx?)(?:$|[?#])|tally\.so|docs\.google\.com\/(?:forms|document\/d|spreadsheets\/d)|forms\.gle/iu.test(
+      link.url,
+    );
+    if (!direct) {
+      if (linkedHtmlPages >= 6) continue;
+      linkedHtmlPages += 1;
+    }
+    attempted.push(link);
+    if (attempted.length >= MAX_LINKED_DOCUMENTS) break;
+  }
   const {
     documents: linkedDocuments,
     read,
@@ -477,6 +802,11 @@ export async function readGrantDocumentFromUrl(value: string): Promise<GrantSour
     // A Tally/Google form embed is a form, not a guideline page. Its own
     // nav links (for example /embed/ID -> /r/ID) repeat the same questions.
     if (/(?:^|\.)tally\.so$/iu.test(pageHost)) continue;
+    // A general FAQ page carries the site-wide navigation. Its text is already
+    // read; following its links pulls in every unrelated FAQ on the site.
+    if (/\bfaqs?\b|frequently[-_ ]?asked|\bquestions\b/iu.test(`${page.url} ${page.label}`)) {
+      continue;
+    }
     for (const link of [
       ...discoverGrantDocumentLinks(page.html, page.url),
       ...discoverEmbeddedFormLinks(page.html, page.url),

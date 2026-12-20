@@ -132,14 +132,14 @@ const MATCHED_GRANTS: NonDilutiveInstrument = {
     "A short application and use-of-funds plan",
   ],
   conditions: [
-    "Some programs charge an application fee.",
+    "AutoGrant leaves programs with an application fee out of its active matches.",
     "Use-of-funds, reporting, and eligibility rules apply.",
     "A grant to a for-profit may be taxable.",
   ],
   repayable: false,
   dilutive: false,
   caution:
-    "Application fees and prizes are not government grants. Check the official rules and never pay a finder who promises an award.",
+    "Application fees and prizes are not government grants. Check the official rules. Do not pay a finder who promises an award.",
 };
 
 const SBIR: NonDilutiveInstrument = {

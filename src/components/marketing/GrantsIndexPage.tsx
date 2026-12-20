@@ -26,11 +26,9 @@ const KIND_SECTIONS: { kind: PublicHubKind; heading: string }[] = [
 ];
 
 export function GrantsIndexPage({
-  today,
   hubs,
   states,
 }: {
-  today: string;
   hubs: GrantsIndexHub[];
   states: StateHub[];
 }) {
@@ -59,7 +57,7 @@ export function GrantsIndexPage({
             the funder&apos;s amount, deadline and application link. No account and no paywall.
           </p>
           <p className="mt-4 text-xs text-teal-100/60">
-            Directory checked {checkedLabel(today).replace("Checked ", "")}. A program appears only
+            Directory checked {checkedLabel(hubCheckedDate).replace("Checked ", "")}. A program appears only
             when its page states an amount and a current window.
           </p>
           <a
@@ -131,8 +129,8 @@ export function GrantsIndexPage({
           <p className="mt-2 text-sm text-slate-600">
             Federal listings come from Grants.gov. State, local, corporate and foundation programs
             come from the funder&apos;s own page. We list a program only when its page states an
-            amount and a current window, or says it is rolling. We leave out any program that
-            charges an entry fee. A founder should not pay to be considered. Read more on the{" "}
+            amount and a current window, or says it is rolling. We leave programs that charge an
+            entry fee out of this list. Read more on the{" "}
             <a href="/trust" className="font-semibold text-teal-700 underline">
               trust page
             </a>

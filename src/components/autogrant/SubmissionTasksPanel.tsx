@@ -30,7 +30,13 @@ export function SubmissionTasksPanel({
   noticeText,
   costShare,
   portalUrl,
-}: NoticeTaskInput & { grantId: string; title: string; portalUrl?: string | undefined }) {
+  prebuiltTasks,
+}: NoticeTaskInput & {
+  grantId: string;
+  title: string;
+  portalUrl?: string | undefined;
+  prebuiltTasks?: readonly NoticeTask[] | undefined;
+}) {
   const [progress, setProgress] = useState<NoticeTaskProgress>({});
   useEffect(() => {
     setProgress(readTaskProgress(grantId));
@@ -38,17 +44,29 @@ export function SubmissionTasksPanel({
 
   const tasks = useMemo(
     () =>
-      buildNoticeTasks({
-        deadline,
-        documents,
-        evidence,
-        wordLimits,
-        pageLimits,
-        budgetRequired,
-        noticeText,
-        costShare,
-      }),
-    [deadline, documents, evidence, wordLimits, pageLimits, budgetRequired, noticeText, costShare],
+      prebuiltTasks
+        ? [...prebuiltTasks]
+        : buildNoticeTasks({
+            deadline,
+            documents,
+            evidence,
+            wordLimits,
+            pageLimits,
+            budgetRequired,
+            noticeText,
+            costShare,
+          }),
+    [
+      prebuiltTasks,
+      deadline,
+      documents,
+      evidence,
+      wordLimits,
+      pageLimits,
+      budgetRequired,
+      noticeText,
+      costShare,
+    ],
   );
   // The tracker blocks "ready" from this snapshot, so the notice is not read twice.
   const signature = useMemo(() => JSON.stringify(tasks), [tasks]);

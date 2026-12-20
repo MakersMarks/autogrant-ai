@@ -147,7 +147,14 @@ export function buildNoticeTasks(
       required: true,
     });
   }
-  if (input.costShare || HAS(text, /cost[- ]share|\bmatch\b/)) {
+  const matchNotRequired =
+    /\bno\s+(?:cash\s+)?(?:cost[- ]?share|matching(?:\s+funds)?|match)\b|\b(?:cost[- ]?share|matching funds|match)\b[^.]{0,25}\b(?:is|are)?\s*(?:not|isn't|aren't)\s+(?:required|needed)\b/iu.test(
+      text,
+    );
+  const matchRequired =
+    input.costShare === true ||
+    (input.costShare !== false && !matchNotRequired && HAS(text, /cost[- ]share|\bmatch\b/));
+  if (matchRequired) {
     add({
       key: "evidence:match",
       label: "Show where the match or cost share comes from",

@@ -446,6 +446,13 @@ function looksLikePrompt(value: string) {
   // Headings and table labels are not prompts.
   if (/^(?:page|table|figure|appendix|attachment|section)\s+\d/iu.test(sentence)) return false;
   const endsWithQuestion = /\?$/u.test(sentence);
+  // A title-case headline is a page heading, not a question the founder writes.
+  if (!endsWithQuestion) {
+    const words = sentence.split(/\s+/u);
+    const rest = words.slice(1).filter((word) => word.length >= 3);
+    const capitalised = rest.filter((word) => /^[A-Z]/u.test(word)).length;
+    if (rest.length >= 3 && capitalised / rest.length > 0.6) return false;
+  }
   if (endsWithQuestion) {
     // A response prompt asks the applicant about their own work; a program FAQ
     // asks about the funder. Without second-person address, it is reference copy.

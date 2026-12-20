@@ -1023,6 +1023,8 @@ export type GuestReadinessResult = {
   reason: string;
   /** The missing fact or file, when there is one. */
   missing?: string;
+  /** The exact files that block eligibility, when there are one or two. */
+  missingDocuments?: string[];
 };
 
 export type GuestFilterGroups<T extends PreviewProgram> = {
@@ -1196,10 +1198,15 @@ export function classifyGuest(
   }
   const documents = documentsFor(row);
   if (documents.length) {
+    const docNames = documents.length <= 2 ? documents.join(" and ") : documents.slice(0, 3).join(", ");
     fix ??= {
       readiness: "fix",
-      reason: `Prepare the required file: ${documents.slice(0, 3).join(", ")}.`,
-      missing: "required attachment",
+      reason:
+        documents.length <= 2
+          ? `Missing ${documents.length === 1 ? "1 document" : "2 documents"}: ${docNames}.`
+          : `Prepare the required files: ${docNames}.`,
+      missing: documents.length <= 2 ? docNames : "required attachments",
+      ...(documents.length <= 2 ? { missingDocuments: documents } : {}),
     };
   }
   if (fix) return fix;
@@ -1207,7 +1214,9 @@ export function classifyGuest(
 }
 
 /**
- * Split guest results into Fits now, Fix this first, and Not eligible. Every
+ * Split guest results into Fits now and Fix this first. A grant the guest is
+ * not eligible for is dropped, never shown. A grant missing only one or two
+ * documents stays in Fix this first so the card names those documents. Every
  * group is ordered by close date, never by award size.
  */
 export function applyGuestFilters<T extends PreviewProgram>(
@@ -1220,18 +1229,16 @@ export function applyGuestFilters<T extends PreviewProgram>(
   const details: Record<string, GuestReadinessResult> = {};
   for (const row of rows) {
     const result = classifyGuest(row, filters);
-    if (!result) continue;
+    if (!result || result.readiness === "not_eligible") continue;
     details[row.id] = result;
     if (result.readiness === "fit") fitsNow.push(row);
-    else if (result.readiness === "fix") fixFirst.push(row);
-    else notEligible.push(row);
+    else fixFirst.push(row);
   }
   const byClosing = (a: PreviewProgram, b: PreviewProgram) =>
     String(a.close_date ?? "9999").localeCompare(String(b.close_date ?? "9999")) ||
     a.id.localeCompare(b.id);
   fitsNow.sort(byClosing);
   fixFirst.sort(byClosing);
-  notEligible.sort(byClosing);
   return { fitsNow, fixFirst, notEligible, total: rows.length, details };
 }
 

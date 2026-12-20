@@ -689,6 +689,8 @@ export type GuestMatch = {
   readinessReason?: string;
   /** The missing fact or file, when there is one. */
   missing?: string;
+  /** The exact files that block eligibility, when there are one or two. */
+  missingDocuments?: string[];
 };
 
 export type GuestMatchGroups = {
@@ -700,7 +702,12 @@ export type GuestMatchGroups = {
 function guestMatchFromRow(
   row: PreviewProgram,
   today: string,
-  detail?: { readiness: GuestReadiness; reason: string; missing?: string },
+  detail?: {
+    readiness: GuestReadiness;
+    reason: string;
+    missing?: string;
+    missingDocuments?: string[];
+  },
 ): GuestMatch {
   return {
     id: row.id,
@@ -716,6 +723,7 @@ function guestMatchFromRow(
           readiness: detail.readiness,
           readinessReason: detail.reason,
           ...(detail.missing ? { missing: detail.missing } : {}),
+          ...(detail.missingDocuments ? { missingDocuments: detail.missingDocuments } : {}),
         }
       : {}),
   };

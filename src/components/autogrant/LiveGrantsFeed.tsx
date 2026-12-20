@@ -232,6 +232,14 @@ export function LiveGrantsFeed({
   );
   const [eligibility, setEligibility] = useState(eligibilityCodesFor(mode));
   const [fit, setFit] = useState<Awaited<ReturnType<typeof auditGrantFit>> | null>(null);
+  const [noticeAudits, setNoticeAudits] = useState<
+    Record<string, NonNullable<Awaited<ReturnType<typeof auditGrantFit>>>>
+  >({});
+  const noticeAuditAttempted = useRef(new Set<string>());
+  const noticeAuditQueue = useRef<UnifiedGrant[]>([]);
+  const noticeAuditRunning = useRef(false);
+  const noticeAuditMounted = useRef(true);
+  const [noticeAuditTick, setNoticeAuditTick] = useState(0);
   const [auditing, setAuditing] = useState(false);
   const [fitErr, setFitErr] = useState("");
   const [localOnly, setLocalOnly] = useState(true);
@@ -603,6 +611,13 @@ export function LiveGrantsFeed({
     );
   }, [grants, matchingPoolGrants, profile, evidence]);
 
+  useEffect(() => {
+    noticeAuditMounted.current = true;
+    return () => {
+      noticeAuditMounted.current = false;
+    };
+  }, []);
+
   const appliedById = useMemo(
     () => new Map(appliedGrants.map((grant) => [grant.id, grant] as const)),
     [appliedGrants],
@@ -720,7 +735,54 @@ export function LiveGrantsFeed({
       const signal = fitSignals[grant.id];
       return signal ? isGrantDemotedByFeedback(signal, fitFeedbackSector) : false;
     },
+  }).filter((grant) => {
+    // A grant the founder is not eligible for stays off the feed. A grant that
+    // needs one or two missing documents is a caution, so it stays visible and
+    // names those documents on the card.
+    const noticeAudit = noticeAudits[grant.id];
+    const decision = goNoGoDecision({
+      listing: step2ListingFromGrant(grant),
+      score: scoreById.get(grant.id),
+      ...(noticeAudit?.playbookEvaluation
+        ? { playbookEvaluation: noticeAudit.playbookEvaluation }
+        : {}),
+    });
+    return decision.verdict !== "NO_GO";
   });
+
+  // Every shown active card gets its own notice playbook check in the background,
+  // so the card verdict uses the grant's own rules and not just the listing text.
+  // Only the visible card list is queued; opening any other card runs the same
+  // audit on demand. The queue lives in refs so a state update from one result
+  // does not cancel the other workers.
+  useEffect(() => {
+    if (!signedIn || !profile) return;
+    for (const grant of allEligibleGrants.slice(0, 12)) {
+      if (noticeAuditAttempted.current.has(grant.id)) continue;
+      noticeAuditAttempted.current.add(grant.id);
+      noticeAuditQueue.current.push(grant as UnifiedGrant);
+    }
+    if (noticeAuditRunning.current || noticeAuditQueue.current.length === 0) return;
+    noticeAuditRunning.current = true;
+    const worker = async () => {
+      while (noticeAuditQueue.current.length > 0) {
+        const grant = noticeAuditQueue.current.shift();
+        if (!grant) return;
+        try {
+          const result = await auditGrantFit({ data: { id: grant.id, title: grant.title } });
+          if (noticeAuditMounted.current && result) {
+            setNoticeAudits((previous) => ({ ...previous, [grant.id]: result }));
+          }
+        } catch {
+          // A grant whose notice cannot be checked keeps its listing-only card.
+        }
+      }
+    };
+    void Promise.all([worker(), worker(), worker()]).finally(() => {
+      noticeAuditRunning.current = false;
+      if (noticeAuditMounted.current) setNoticeAuditTick((tick) => tick + 1);
+    });
+  }, [signedIn, profile, allEligibleGrants, noticeAuditTick]);
 
   // Report the match this feed lists first, so the Proposal Studio can offer it
   // in one click instead of sending the applicant back to hunt for it. A ref
@@ -857,7 +919,11 @@ export function LiveGrantsFeed({
     setFit(null);
     setFitErr("");
     try {
-      setFit(await auditGrantFit({ data: { id: open.id, title: open.title } }));
+      const result = await auditGrantFit({ data: { id: open.id, title: open.title } });
+      setFit(result);
+      if (result) {
+        setNoticeAudits((previous) => ({ ...previous, [open.id]: result }));
+      }
     } catch (e) {
       setFitErr(e instanceof Error ? e.message : "Fit check failed.");
     } finally {
@@ -979,9 +1045,20 @@ export function LiveGrantsFeed({
       }
     : null;
   const openCostShare = openCostShareInput ? costShareObligation(openCostShareInput) : null;
+  const openNoticeAudit = open
+    ? fit?.playbookEvaluation
+      ? fit
+      : noticeAudits[open.id]
+    : undefined;
   const openDecision =
     openScore && openCostShareInput
-      ? goNoGoDecision({ listing: openCostShareInput, score: openScore })
+      ? goNoGoDecision({
+          listing: openCostShareInput,
+          score: openScore,
+          ...(openNoticeAudit?.playbookEvaluation
+            ? { playbookEvaluation: openNoticeAudit.playbookEvaluation }
+            : {}),
+        })
       : null;
 
   const quickSearch = (value: string) => {
@@ -1180,19 +1257,15 @@ export function LiveGrantsFeed({
           hand. Check their facts on the funder&apos;s page.
         </p>
         <p className="text-[11px] text-teal-200/90">
-          Grants and prizes only. No loans, equity or royalty deals. Those must be repaid or give up
-          ownership.
+          Grants and prizes only. No loans, equity or royalty deals. Loans must be repaid. Equity
+          and royalties give up part of your business or sales.
         </p>
       </div>
 
       <div className="space-y-1 rounded-lg border border-teal-700/60 bg-teal-950/40 px-3 py-2">
         <p className="text-[11px] font-semibold text-teal-100">
-          Free to apply. No fees. Nothing repaid. Leave a review if the site helped you.
-        </p>
-        <p className="text-[11px] text-amber-200">
-          Scam warning: we never ask for your card or bank number. We never charge a fee to submit.
-          Any office that asks for money to apply is a scam. Apply only at the funder&apos;s own
-          official site.
+          AutoGrant is free to use. No fees from us. Listed grants are not loans or equity deals.
+          Leave a review if the site helped you.
         </p>
       </div>
 
@@ -1814,7 +1887,14 @@ export function LiveGrantsFeed({
                 });
             const uploadNeeds = needs?.documents.filter((item) => item.kind === "upload") ?? [];
             const listing = step2ListingFromGrant(grant);
-            const decision = goNoGoDecision({ listing, score });
+            const noticeAudit = noticeAudits[grant.id];
+            const decision = goNoGoDecision({
+              listing,
+              score,
+              ...(noticeAudit?.playbookEvaluation
+                ? { playbookEvaluation: noticeAudit.playbookEvaluation }
+                : {}),
+            });
             const recordSource = provenance.get(grant.id) ?? null;
             const directApplyHref = isLiveGrant
               ? grant.url
@@ -1951,6 +2031,12 @@ export function LiveGrantsFeed({
                     >
                       {decision.summary}
                     </p>
+                    {decision.verdict === "NO_GO" &&
+                      decision.blockers.slice(1, 3).map((blocker) => (
+                        <p key={blocker} className="text-amber-300/90">
+                          {blocker}
+                        </p>
+                      ))}
                     {decision.costShare.required && (
                       <p className="rounded-lg border border-amber-700 bg-amber-950/60 px-2 py-1.5 font-semibold text-amber-200">
                         {decision.costShare.label} {decision.costShare.detail}
@@ -2087,6 +2173,7 @@ export function LiveGrantsFeed({
                     grantsGovId={
                       isLiveGrant && /^\d{3,}$/u.test(grant.id) ? grant.id : undefined
                     }
+                    deadline={isLiveGrant ? grant.closeDate : (grant.deadline ?? grant.closeDate)}
                     tone="dark"
                   />
                 )}
@@ -2341,6 +2428,7 @@ export function LiveGrantsFeed({
                   title={open.title}
                   grantsGovId={/^\d{3,}$/u.test(open.id) ? open.id : undefined}
                   officialUrl={detail?.moreInfoUrl || open.url}
+                  deadline={open.closeDate ?? undefined}
                 />
                 <div className="flex flex-wrap gap-2">
                   <Button

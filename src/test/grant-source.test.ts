@@ -77,6 +77,40 @@ describe("readGrantDocumentFromUrl redirects", () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
+  it("reads a bot-check page through the public translation mirror and unwraps its links", async () => {
+    const requested: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        requested.push(url);
+        if (url === "https://example.gov/jcf/") {
+          return new Response(null, {
+            status: 302,
+            headers: { location: "http://validate.perfdrive.com/?token=abc" },
+          });
+        }
+        if (url.startsWith("https://example-gov.translate.goog/jcf/")) {
+          return new Response(
+            '<html><head><base href="https://example.gov/jcf/"><title>Job Creation Fund</title></head><body><a href="https://example-gov.translate.goog/jcf/application-checklist.pdf?_x_tr_sl=auto&amp;_x_tr_tl=en&amp;_x_tr_hl=en">Application checklist</a><p>Invest at least $500,000 and create at least 10 new jobs.</p></body></html>',
+            { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
+          );
+        }
+        return new Response("not found", { status: 404 });
+      }),
+    );
+
+    const result = await readGrantDocumentFromUrl("https://example.gov/jcf/");
+
+    expect(result.documents[0]?.url).toBe("https://example.gov/jcf/");
+    expect(result.text).toContain("Invest at least $500,000");
+    expect(requested).toContain(
+      "https://example-gov.translate.goog/jcf/?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en",
+    );
+    expect(requested).toContain("https://example.gov/jcf/application-checklist.pdf");
+    expect(requested.every((url) => !url.includes("translate.goog/jcf/application"))).toBe(true);
+  });
+
   it("rejects a redirect to a private address", async () => {
     vi.stubGlobal(
       "fetch",

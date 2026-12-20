@@ -6,6 +6,7 @@
  * It never quotes a fee or a wait time, and it never claims a funder accepts a
  * substitute. Only the document keys the product already uses are listed.
  */
+import { vaultSlotLabel } from "@/lib/grants";
 import { SAM_REGISTRATION_UI_VISIBLE } from "./sam-registration";
 
 const SAM_DOCUMENT_KEYS = new Set([
@@ -125,7 +126,8 @@ export function documentHelp(key: string): DocumentHelp | null {
 export function documentsAwayNote(missing: readonly string[]): string | null {
   const count = missing.length;
   if (count === 0 || count > 2) return null;
+  const names = missing.map((key) => vaultSlotLabel(key)).join(" and ");
   return count === 1
-    ? "You are 1 document away from a complete package."
-    : "You are 2 documents away from a complete package.";
+    ? `You are 1 document away from a complete application: ${names}.`
+    : `You are 2 documents away from a complete application: ${names}.`;
 }

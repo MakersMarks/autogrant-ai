@@ -18,7 +18,7 @@ export const Route = createFileRoute("/grants/")({
       count: hubLeadRows(hub, today).length,
       kind: hub.kind,
     }));
-    return { today, hubs, states: stateHubs(today) };
+    return { hubs, states: stateHubs(today) };
   },
   head: () => ({
     meta: [
@@ -42,6 +42,6 @@ export const Route = createFileRoute("/grants/")({
 });
 
 function GrantsIndexRoute() {
-  const { today, hubs, states } = Route.useLoaderData();
-  return <GrantsIndexPage today={today} hubs={hubs} states={states} />;
+  const { hubs, states } = Route.useLoaderData();
+  return <GrantsIndexPage hubs={hubs} states={states} />;
 }

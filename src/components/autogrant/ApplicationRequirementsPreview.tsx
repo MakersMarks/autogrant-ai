@@ -22,12 +22,14 @@ export function ApplicationRequirementsPreview({
   title,
   officialUrl,
   grantsGovId,
+  deadline,
   tone = "light",
 }: {
   grantId: string;
   title: string;
   officialUrl?: string | undefined;
   grantsGovId?: string | undefined;
+  deadline?: string | undefined;
   tone?: "light" | "dark" | undefined;
 }) {
   const [open, setOpen] = useState(false);
@@ -48,6 +50,7 @@ export function ApplicationRequirementsPreview({
           title,
           ...(url ? { officialUrl: url } : {}),
           ...(grantsGovId && /^\d{3,}$/u.test(grantsGovId) ? { grantsGovId } : {}),
+          ...(deadline && deadline.trim() ? { deadline: deadline.trim() } : {}),
         },
       });
       setPreview(result);
@@ -107,6 +110,131 @@ export function ApplicationRequirementsPreview({
                   ))}
                 </ul>
               )}
+              {preview.playbook &&
+                (() => {
+                  const c = preview.playbook.constraints;
+                  const lines: string[] = [];
+                  if (c.eligibleActivities?.activities.length) {
+                    lines.push(`Eligible activities: ${c.eligibleActivities.activities.join(", ")}.`);
+                  }
+                  if (c.minInvestment) {
+                    lines.push(`Minimum investment: $${c.minInvestment.amount.toLocaleString("en-US")}.`);
+                  }
+                  if (c.minJobs) {
+                    lines.push(
+                      `New jobs: at least ${c.minJobs.jobs} new job${c.minJobs.jobs === 1 ? "" : "s"}.`,
+                    );
+                  }
+                  if (c.maxRevenue) {
+                    lines.push(`Revenue cap: $${c.maxRevenue.amount.toLocaleString("en-US")} or less.`);
+                  }
+                  if (c.requiresExistingBusiness) lines.push("Existing operating business required.");
+                  if (c.requiresPriorFederalAward) lines.push("Prior federal award required.");
+                  if (c.requiresEin) lines.push("EIN required.");
+                  if (c.requiresUei) lines.push("Active UEI required.");
+                  if (c.minAge) lines.push(`Applicant must be age ${c.minAge.age} or older.`);
+                  if (c.costShare?.required) {
+                    lines.push(
+                      c.costShare.percentage
+                        ? `Cost share: ${c.costShare.percentage}% match.`
+                        : "Cost share required.",
+                    );
+                  }
+                  if (c.requiresCheckingAccount) {
+                    lines.push("Verified business checking account named.");
+                  }
+                  if (!lines.length) return null;
+                  return (
+                    <div className="space-y-1.5">
+                      <p className="font-semibold">Rules stated by this grant</p>
+                      <ul className="list-disc space-y-1 pl-4">
+                        {lines.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })()}
+              {preview.playbook && preview.playbook.documents.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="font-semibold">What you will write for this grant</p>
+                  <ul className="list-disc space-y-1.5 pl-4">
+                    {preview.playbook.documents.map((document, index) => (
+                      <li key={`${document.type}-${index}`}>
+                        <span className="font-medium">{document.noticeTitle || document.label}</span>
+                        {document.headings.length > 0 && (
+                          <ul className="mt-0.5 list-disc space-y-0.5 pl-4 opacity-80">
+                            {document.headings.map((heading) => {
+                              const maxWords = document.wordLimits[heading];
+                              const maxCharacters = document.characterLimits[heading];
+                              const maxPages = document.pageLimits[heading];
+                              const parts: string[] = [];
+                              if (maxWords) parts.push(`${maxWords} words`);
+                              if (maxCharacters) parts.push(`${maxCharacters} characters`);
+                              if (maxPages) {
+                                parts.push(`${maxPages} page${maxPages === 1 ? "" : "s"}`);
+                              }
+                              return (
+                                <li key={heading}>
+                                  {heading}
+                                  {parts.length > 0 ? ` — ${parts.join(" · ")}` : ""}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {preview.playbook && preview.playbook.uploads.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="font-semibold">Files to collect or upload</p>
+                  <ul className="list-disc space-y-1 pl-4">
+                    {preview.playbook.uploads.map((upload) => (
+                      <li key={upload.name}>
+                        {upload.name}
+                        {upload.mandatory ? "" : " (optional)"}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {preview.playbook && preview.playbook.steps.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="font-semibold">Steps for this grant</p>
+                  <ul className="list-disc space-y-1 pl-4">
+                    {preview.playbook.steps.map((step) => (
+                      <li key={step.key}>
+                        <span className="font-medium">{step.label}</span>
+                        {step.hint ? <span className="opacity-80"> — {step.hint}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {preview.playbook &&
+                preview.playbook.rules.some((rule) =>
+                  ["eligibility", "registration", "narrative", "other"].includes(rule.category),
+                ) && (
+                  <div className="space-y-1.5">
+                    <p className="font-semibold">Other rules for this grant</p>
+                    <ul className="list-disc space-y-1 pl-4">
+                      {preview.playbook.rules
+                        .filter((rule) =>
+                          ["eligibility", "registration", "narrative", "other"].includes(
+                            rule.category,
+                          ),
+                        )
+                        .map((rule) => (
+                          <li key={rule.id}>
+                            <span className="font-medium">{rule.label}:</span> {rule.requirement}
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                )}
               {preview.prompts.length > 0 && (
                 <div className="space-y-1.5">
                   <p className="font-semibold">Questions ({preview.prompts.length})</p>
@@ -150,7 +278,7 @@ export function ApplicationRequirementsPreview({
               )}
               {preview.administrativeItems.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="font-semibold">Files, limits, and format rules</p>
+                  <p className="font-semibold">Limits and format rules</p>
                   <ul className="list-disc space-y-1 pl-4">
                     {preview.administrativeItems.map((item) => (
                       <li key={item.id}>

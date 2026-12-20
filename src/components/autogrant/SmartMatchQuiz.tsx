@@ -450,16 +450,7 @@ export function SmartMatchQuiz() {
                   {guestGroups.fixFirst.length} need a fix first.
                 </p>
               )}
-              {guest && guestGroups.notEligible.length > 0 && (
-                <p className="mt-0.5 text-xs text-slate-600">
-                  {guestGroups.notEligible.length} are not eligible.
-                </p>
-              )}
-              {guest &&
-                guestGroups.fitsNow.length +
-                  guestGroups.fixFirst.length +
-                  guestGroups.notEligible.length ===
-                  0 && (
+              {guest && guestGroups.fitsNow.length + guestGroups.fixFirst.length === 0 && (
                   <p className="mt-3 text-sm text-slate-600">
                     No checked program fits those answers yet. Try another state or business type.
                   </p>
@@ -484,19 +475,6 @@ export function SmartMatchQuiz() {
                   <ul className="mt-2 space-y-2">
                     {guestGroups.fixFirst.map((match) => (
                       <GuestMatchCard key={match.id} match={match} readiness="fix" />
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {guest && guestGroups.notEligible.length > 0 && (
-                <section aria-label="Not eligible" className="mt-4 text-left">
-                  <h2 className="text-sm font-bold text-slate-700">Not eligible</h2>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
-                    The Funder&apos;s own rule excludes your answers. No draft can change this.
-                  </p>
-                  <ul className="mt-2 space-y-2">
-                    {guestGroups.notEligible.map((match) => (
-                      <GuestMatchCard key={match.id} match={match} readiness="not_eligible" />
                     ))}
                   </ul>
                 </section>
@@ -688,7 +666,7 @@ function GuestMatchCard({
   readiness,
 }: {
   match: GuestMatch;
-  readiness: "fit" | "fix" | "not_eligible";
+  readiness: "fit" | "fix";
 }) {
   const reason = readiness === "fit" ? match.reason : (match.readinessReason ?? match.reason);
   return (
@@ -700,9 +678,6 @@ function GuestMatchCard({
       <p className="mt-1 text-xs font-semibold text-teal-800">{match.deadline}</p>
       {readiness === "fix" && match.missing && (
         <p className="mt-1 text-xs font-semibold text-amber-800">Needs: {match.missing}</p>
-      )}
-      {readiness === "not_eligible" && (
-        <p className="mt-1 text-xs font-semibold text-slate-700">Not eligible</p>
       )}
       {match.audienceNote && (
         <p className="mt-1 text-xs font-semibold text-amber-800">{match.audienceNote}</p>

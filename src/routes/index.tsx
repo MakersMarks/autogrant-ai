@@ -86,6 +86,7 @@ import {
   calibrateVoice,
   loadGrantNoticeText,
   loadGrantRequirements,
+  repairWorkspaceDuplicates,
   saveApplicationNarrative,
   saveIntake,
   updateApplicationStatus,
@@ -980,6 +981,11 @@ function IndexComponent() {
     if (authError) {
       setStatusMessage(`Could not check your sign-in while reloading: ${authError.message}`);
       return;
+    }
+    try {
+      await repairWorkspaceDuplicates();
+    } catch {
+      // Workspace loading continues even if cleanup is unavailable.
     }
     const [profileResult, documentsResult, applicationsResult] = await Promise.all([
       supabase.from("profiles").select("*").maybeSingle(),

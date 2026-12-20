@@ -17,9 +17,11 @@ describe("document advice", () => {
     expect(documentHelp("sam_registration_record")).toBeNull();
   });
 
-  it("calls a one or two document gap close", () => {
+  it("calls a one or two document gap close and names the documents", () => {
     expect(documentsAwayNote(["w9"])).toContain("1 document");
+    expect(documentsAwayNote(["w9"])).toContain("W-9");
     expect(documentsAwayNote(["w9", "business_plan"])).toContain("2 documents");
+    expect(documentsAwayNote(["w9", "business_plan"])).toContain("Business Plan");
   });
 
   it("does not call a wide gap close", () => {

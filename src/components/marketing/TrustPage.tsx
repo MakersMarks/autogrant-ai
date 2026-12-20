@@ -246,7 +246,7 @@ export function TrustPage() {
                     <li>A for-profit business registered in the U.S., for most programs</li>
                     <li>Rules set by each program for location, stage, revenue and owner type</li>
                     <li>A short application and a plan for the money</li>
-                    <li>Some programs charge an application fee.</li>
+                    <li>AutoGrant leaves programs with an application fee out of its active matches.</li>
                   </ul>
                 </details>
               </article>
@@ -338,9 +338,8 @@ export function TrustPage() {
             <h2 className="font-display text-xl font-bold">What we do not claim</h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
               AutoGrant AI helps you write grant papers. It does not give legal advice or promise an
-              award. You review and edit every draft, then submit on the funder&apos;s own portal. A
-              grant office that asks for a fee to submit is a scam. Apply only at the funder&apos;s
-              own site.
+              award. You review and edit every draft, then submit on the funder&apos;s own portal.
+              Apply only at the funder&apos;s own site.
             </p>
           </section>
 

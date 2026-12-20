@@ -123,6 +123,7 @@ export function GrantSummaryPanel({ grant }: { grant: SummaryGrant }) {
         title={grant.title}
         officialUrl={officialUrl}
         grantsGovId={/^\d{3,}$/u.test(grant.id) ? grant.id : undefined}
+        deadline={grant.deadline ?? undefined}
       />
 
       <GrantNeedsPanel needs={needs} />

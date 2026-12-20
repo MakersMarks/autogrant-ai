@@ -95,6 +95,7 @@ const fixedAwardGrant: UnifiedGrant = {
 describe("Live grants feed effects", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    serverFns.auditGrantFit.mockReset();
     window.localStorage.clear();
     serverFns.siteGrantRows = [];
   });
@@ -639,6 +640,107 @@ describe("Live grants feed effects", () => {
     expect(
       screen.getAllByText(/You are \d documents? away|documents to add/).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("hides a grant whose notice audit says the founder is not eligible", async () => {
+    serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
+      pools: {
+        State: [],
+        Local: [],
+        Corporate: [],
+        Foundation: [
+          {
+            ...fixedAwardGrant,
+            id: "notice-blocked-grant",
+            title: "Notice Blocked Grant",
+            summaryText: "A grant for an existing operating business.",
+          },
+        ],
+      },
+    });
+    serverFns.auditGrantFit.mockImplementation(async ({ data }: { data: { id: string } }) =>
+      data.id === "notice-blocked-grant"
+        ? {
+            playbookEvaluation: {
+              blockers: [
+                "This grant requires an existing operating business. Your profile is pre-launch.",
+              ],
+              cautions: [],
+              missingUploads: [],
+            },
+          }
+        : undefined,
+    );
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(serverFns.auditGrantFit).toHaveBeenCalledWith({
+        data: { id: "notice-blocked-grant", title: "Notice Blocked Grant" },
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("Notice Blocked Grant")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("tells the founder which one document is missing on a visible card", async () => {
+    serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
+      pools: {
+        State: [],
+        Local: [],
+        Corporate: [],
+        Foundation: [
+          {
+            ...fixedAwardGrant,
+            id: "one-document-grant",
+            title: "One Document Grant",
+            requiredDocuments: ["w9"],
+          },
+        ],
+      },
+    });
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Established Business",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    expect(await screen.findByText("One Document Grant")).toBeInTheDocument();
+    expect(
+      screen.getByText(/You are 1 document away from a complete application: W-9/),
+    ).toBeInTheDocument();
   });
 
   it("hides a dismissed grant and restores it from hidden matches", async () => {

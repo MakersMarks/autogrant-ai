@@ -623,7 +623,7 @@ export function PublicGrantsPreview({
               <p className="p-6 text-sm text-slate-600">
                 {`No checked program matches a ${businessLabel(business).toLowerCase()} in ${
                   state === "all" ? "the current list" : stateName(state)
-                }. Try another business type or state, or clear a filter. We never fill this list with programs you cannot win.`}
+                }. Try another business type or state, or clear a filter. We only list programs open to a business like yours. Winning is still competitive.`}
               </p>
             )}
             {shown.map((grant) => (
