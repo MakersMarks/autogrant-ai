@@ -23,6 +23,7 @@ Public site: https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev
 - [Home](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/): product overview and the start of the workspace. The workspace itself needs an account.
 - [About](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/about): why it exists, who builds it, data handling and support contact.
 - [Trust and facts](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/trust): the non-dilutive rule, the data sources, how a draft is grounded and what the product does not claim.
+- [Terms of use](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/terms): the rules for using AutoGrant AI, your account and your data.
 - [Grant match profile](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/discover-profile): a short quiz that matches a business to funding.
 - [Grant pages](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/grants): checked small business grants sorted by owner group, by industry and by state. One page per group, trade and state that has a checked program. No account and no paywall.
 - [Grant pages by state](https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/grants): each state page lists the checked programs fenced to that state and the national programs a business there can use. A state page exists only after a program that names the state has been checked.

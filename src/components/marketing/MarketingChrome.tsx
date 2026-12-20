@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { trackEvent } from "@/lib/analytics/tracker";
+import { StorageNotice } from "./StorageNotice";
 
 export const MARKETING_TEAL = "#0A2E23";
 
@@ -36,7 +37,9 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
         <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
           <Link
             to="/about"
-            className={active === "about" ? activeDesktopLink : "inline-flex transition hover:text-[#0A2E23]"}
+            className={
+              active === "about" ? activeDesktopLink : "inline-flex transition hover:text-[#0A2E23]"
+            }
           >
             About
           </Link>
@@ -45,7 +48,9 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
           </a>
           <a
             href={trustHref}
-            className={active === "trust" ? activeDesktopLink : "inline-flex transition hover:text-[#0A2E23]"}
+            className={
+              active === "trust" ? activeDesktopLink : "inline-flex transition hover:text-[#0A2E23]"
+            }
           >
             Trust
           </a>
@@ -88,7 +93,9 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
           <Link
             to="/about"
             onClick={close}
-            className={active === "about" ? `${mobileLink} font-semibold text-[#0A2E23]` : mobileLink}
+            className={
+              active === "about" ? `${mobileLink} font-semibold text-[#0A2E23]` : mobileLink
+            }
           >
             About
           </Link>
@@ -98,7 +105,9 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
           <a
             href={trustHref}
             onClick={close}
-            className={active === "trust" ? `${mobileLink} font-semibold text-[#0A2E23]` : mobileLink}
+            className={
+              active === "trust" ? `${mobileLink} font-semibold text-[#0A2E23]` : mobileLink
+            }
           >
             Trust
           </a>
@@ -113,35 +122,41 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
 
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-[#C59B27]/35 bg-[#0A2E23] py-7 text-white/65">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs sm:flex-row sm:px-6 sm:text-left">
-        <p className="max-w-full break-words">
-          © 2026 AutoGrant AI · Built by Magonee · Grants and prizes only.
-        </p>
-        <nav className="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:w-auto sm:gap-x-6">
-          <Link to="/about" className="transition hover:text-[#E8CD7C]">
-            About
-          </Link>
-          <Link to="/discover-profile" className="transition hover:text-[#E8CD7C]">
-            Grant match quiz
-          </Link>
-          <a href="/grants" className="transition hover:text-[#E8CD7C]">
-            Grants by owner, trade &amp; state
-          </a>
-          <a href="/?try=1" className="transition hover:text-[#E8CD7C]">
-            Browse grants
-          </a>
-          <Link to="/trust" className="transition hover:text-[#E8CD7C]">
-            Trust
-          </Link>
-          <Link to="/privacy" className="transition hover:text-[#E8CD7C]">
-            Privacy &amp; AI use
-          </Link>
-          <a href="/?signin=1" className="transition hover:text-[#E8CD7C]">
-            Login
-          </a>
-        </nav>
-      </div>
-    </footer>
+    <>
+      <footer className="border-t border-[#C59B27]/35 bg-[#0A2E23] py-7 text-white/65">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs sm:flex-row sm:px-6 sm:text-left">
+          <p className="max-w-full break-words">
+            © 2026 AutoGrant AI · Built by Magonee · Grants and prizes only.
+          </p>
+          <nav className="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:w-auto sm:gap-x-6">
+            <Link to="/about" className="transition hover:text-[#E8CD7C]">
+              About
+            </Link>
+            <Link to="/discover-profile" className="transition hover:text-[#E8CD7C]">
+              Grant match quiz
+            </Link>
+            <a href="/grants" className="transition hover:text-[#E8CD7C]">
+              Grants by owner, trade &amp; state
+            </a>
+            <a href="/?try=1" className="transition hover:text-[#E8CD7C]">
+              Browse grants
+            </a>
+            <Link to="/trust" className="transition hover:text-[#E8CD7C]">
+              Trust
+            </Link>
+            <Link to="/privacy" className="transition hover:text-[#E8CD7C]">
+              Privacy &amp; AI use
+            </Link>
+            <Link to="/terms" className="transition hover:text-[#E8CD7C]">
+              Terms of use
+            </Link>
+            <a href="/?signin=1" className="transition hover:text-[#E8CD7C]">
+              Login
+            </a>
+          </nav>
+        </div>
+      </footer>
+      <StorageNotice />
+    </>
   );
 }

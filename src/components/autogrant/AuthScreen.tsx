@@ -391,6 +391,19 @@ export function AuthScreen({
                   {busy ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}
                 </button>
               </form>
+              {mode === "signup" && (
+                <p className="text-center text-[11px] leading-relaxed text-slate-500">
+                  By creating an account, you agree to the{" "}
+                  <a href="/terms" className="font-semibold text-teal-800 underline">
+                    Terms of use
+                  </a>{" "}
+                  and the{" "}
+                  <a href="/privacy" className="font-semibold text-teal-800 underline">
+                    Privacy page
+                  </a>
+                  .
+                </p>
+              )}
               <div className="space-y-2 text-center">
                 <button
                   onClick={() => {

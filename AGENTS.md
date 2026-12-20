@@ -34,6 +34,7 @@ use the editor.
 ## Project rules
 
 - Treat a word, warning, claim, or pattern the user points to as an example, not the full scope. Infer the general rule behind it, search the whole project for every place that rule applies (public pages, components, FAQ and help text, data files), and fix or remove every match together. State the general rule in one short sentence before editing when it is not obvious.
+- Test every change before you bring it to the user. Run the build and the checks, then open the change in the live site or the running app and view it yourself. Do not ask the user to look at something you have not tested.
 - Public sitemap paths derive from required route-level staticData.sitemap decisions; omit lastmod without authoritative page timestamps to keep discovery accurate.
 - Resolve public Supabase build defaults in the Vite configuration, preserving explicit environment overrides as a pair; this keeps publishes working without tracked env files or edits to generated clients.
 - AutoGrant UI lives in `src/components/autogrant/`; `/` renders it client-only (`ssr: false`) because the session is in localStorage.
