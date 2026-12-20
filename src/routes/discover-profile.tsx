@@ -10,7 +10,7 @@ export const Route = createFileRoute("/discover-profile")({
       {
         name: "description",
         content:
-          "Answer a few questions about your business and see grants that fit. Federal, state and foundation programs. No loans or equity.",
+          "Answer a few questions about your business and see grants that fit. Federal, state and foundation programs.",
       },
       { property: "og:title", content: "Grant Match Quiz | AutoGrant AI" },
       {

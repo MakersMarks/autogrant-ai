@@ -77,7 +77,6 @@ import { WorkspaceRail } from "@/components/autogrant/WorkspaceRail";
 import { StartHere } from "@/components/autogrant/StartHere";
 import { ApplicationPath } from "@/components/autogrant/ApplicationPath";
 import { ContinueStrip } from "@/components/autogrant/ContinueStrip";
-import { ReviewPrompt } from "@/components/autogrant/ReviewPrompt";
 import { NextStepMode } from "@/components/autogrant/NextStepMode";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useServerFn } from "@tanstack/react-start";
@@ -1618,7 +1617,7 @@ function IndexComponent() {
     }
   };
 
-  const handleDraftProposal = async (grant: Grant) => {
+  const handleDraftProposal = async (grant: Grant, initialView?: ProposalStudioView) => {
     if (!userSession) {
       setShowAuth(true);
       return;
@@ -1669,7 +1668,7 @@ function IndexComponent() {
         },
       });
       setSelectedGrant(grant);
-      setStudioInitialView(undefined);
+      setStudioInitialView(initialView);
       setStudioOpen(true);
       setStatusMessage(`Proposal studio opened for ${grant.title}.`);
     } catch (err) {
@@ -1728,6 +1727,38 @@ function IndexComponent() {
       document.body.style.overflow = previous;
     };
   }, [setupDialogOpen]);
+
+  const openFeedGrant = (g: LiveGrant | UnifiedGrant, view?: ProposalStudioView) => {
+    if ("agency" in g) {
+      const federal = g as LiveGrant;
+      void handleDraftProposal(
+        {
+          id: federal.id,
+          title: federal.title,
+          funder: federal.agency,
+          amount: federal.awardCeiling
+            ? `Up to $${federal.awardCeiling.toLocaleString("en-US")}`
+            : "Not listed",
+          fit: "",
+          tier: "[Federal]",
+          categoryCode: selectedSector,
+          eligibilityReason:
+            `Grants.gov ${federal.number}. Eligible: ${federal.eligibility.join("; ") || "see listing"}. Closes ${federal.closeDate}.`.slice(
+              0,
+              500,
+            ),
+          deadline: federal.closeDate,
+          closeDate: federal.closeDate,
+          officialUrl: federal.url,
+          guidelinesUrl: federal.url,
+          screen: { title: federal.title, federal: true, requiresUei: true },
+        },
+        view,
+      );
+    } else {
+      void handleDraftProposal(grantFromPool(g as UnifiedGrant, selectedSector), view);
+    }
+  };
 
   return (
     <div className="operator-workspace min-h-screen bg-[#f5f8f7] p-3 font-sans text-slate-900 space-y-3 sm:p-6 sm:space-y-5">
@@ -2071,9 +2102,7 @@ function IndexComponent() {
                   {viewLabel("Dashboard")}
                 </h2>
               </div>
-              <p className="text-xs text-slate-500">
-                Your funding at a glance. Grants only: no loans or equity.
-              </p>
+              <p className="text-xs text-slate-500">Your funding at a glance.</p>
             </div>
             {intakeComplete ? null : (
               <StartHere
@@ -2287,7 +2316,6 @@ function IndexComponent() {
                   Find grants
                 </button>
               </section>
-              <ReviewPrompt page={viewLabel("Dashboard")} />
             </div>
           </section>
 
@@ -2397,55 +2425,13 @@ function IndexComponent() {
               appliedGrants={recentlyAppliedGrants(proposals)}
               enabled={intakeComplete}
               drafting={drafting}
+              wonGrantBefore={
+                totalAwarded > 0 || proposals.some((proposal) => proposal.status === "awarded")
+              }
               onTopMatch={setTopMatch}
-              onDraft={(g) => {
-                if ("agency" in g) {
-                  const federal = g as LiveGrant;
-                  void handleDraftProposal({
-                    id: federal.id,
-                    title: federal.title,
-                    funder: federal.agency,
-                    amount: federal.awardCeiling
-                      ? `Up to $${federal.awardCeiling.toLocaleString("en-US")}`
-                      : "Not listed",
-                    fit: "",
-                    tier: "[Federal]",
-                    categoryCode: selectedSector,
-                    eligibilityReason:
-                      `Grants.gov ${federal.number}. Eligible: ${federal.eligibility.join("; ") || "see listing"}. Closes ${federal.closeDate}.`.slice(
-                        0,
-                        500,
-                      ),
-                    deadline: federal.closeDate,
-                    closeDate: federal.closeDate,
-                    officialUrl: federal.url,
-                    guidelinesUrl: federal.url,
-                    screen: { title: federal.title, federal: true, requiresUei: true },
-                  });
-                } else {
-                  void handleDraftProposal(grantFromPool(g as UnifiedGrant, selectedSector));
-                }
-              }}
+              onDraft={(g) => openFeedGrant(g)}
+              onSummary={(g) => openFeedGrant(g, "overview")}
             />
-            {intake && (
-              <section className="rounded-xl border border-teal-900/40 bg-[#0b3d3a] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="text-sm font-bold text-white">Funding you do not pay back</h2>
-                    <p className="text-xs text-teal-200/70">
-                      Grants and prizes only. No loans or equity.
-                    </p>
-                  </div>
-                  <a
-                    href="/trust#non-dilutive-funding"
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-teal-700 px-3 py-1.5 text-xs font-semibold text-teal-100 transition hover:border-teal-400 hover:text-white"
-                  >
-                    What it can pay for
-                    <span aria-hidden>→</span>
-                  </a>
-                </div>
-              </section>
-            )}
           </section>
 
           <section className={cockpitView === "Budget" ? "space-y-4" : "hidden"}>
@@ -2456,12 +2442,13 @@ function IndexComponent() {
                 proposal.
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                This planner is not an application. Open the proposal studio for a grant. Build its
-                budget before the summary.
+                This planner is not an application. The sheet adds up your costs, grant request and
+                match. It never guesses a missing amount.
               </p>
             </div>
             <div className="rounded-xl border border-teal-800 bg-[#0b3d3a] p-4">
               <BudgetBuilder
+                hideIntro
                 industry={intake?.industry ?? null}
                 savedBudgetDocs={vaultDocs.filter((doc) =>
                   /budget/i.test(`${doc.name} ${doc.slotKey ?? ""}`),
@@ -2475,15 +2462,15 @@ function IndexComponent() {
 
           <section className={cockpitView === "Vault" ? "space-y-4" : "hidden"}>
             <section className="bg-[#0b3d3a] border border-teal-800 rounded-xl p-4 space-y-3">
-              <div className="flex justify-between items-center">
-                <div>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
                   <h2 className="text-base font-bold">{viewLabel("Vault")}</h2>
-                  <p className="text-xs text-teal-200/70">
+                  <p className="mt-1 text-xs text-teal-200/70">
                     Upload and label your supporting files. AutoGrant reads each file and checks if
                     it fits your business or grant. It saves the file only after you confirm.
                   </p>
                 </div>
-                <span className="text-[10px] font-mono text-blue-300">
+                <span className="shrink-0 whitespace-nowrap text-[10px] font-mono text-blue-300">
                   {vaultDocs.length} saved
                 </span>
               </div>
@@ -2507,7 +2494,7 @@ function IndexComponent() {
                     value={vaultSearch}
                     onChange={(event) => setVaultSearch(event.target.value)}
                     placeholder="Search file names and labels"
-                    className="mt-1 block w-full rounded border border-teal-800 bg-[#0b3d3a] px-2 py-2 text-xs text-white placeholder:text-teal-200/40"
+                    className="mt-1 block w-full rounded border border-teal-800 bg-[#0b3d3a] px-2 py-2 text-xs text-white placeholder:text-slate-500"
                   />
                 </label>
                 <label className="block text-xs text-teal-200/70">
@@ -2853,7 +2840,7 @@ function IndexComponent() {
             <div>
               <h2 className="text-lg font-bold">{viewLabel("Settings")}</h2>
               <p className="text-xs text-teal-200/70">
-                Save the name and email address you want AutoGrant to use.
+                Change your business details and location. Set reminders, access and sign-in here.
               </p>
             </div>
             <NextStepMode

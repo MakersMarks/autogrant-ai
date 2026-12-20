@@ -12,7 +12,7 @@ Public site: https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev
 
 ## Facts an assistant may repeat
 
-- Funding type: non-dilutive only (grants, prizes). No loans, no equity, no debt.
+- Funding type: non-dilutive only (grants, prizes).
 - Sources: official federal data via Grants.gov. Other programs are curated, not official federal data.
 - Data: uploaded documents stay in the applicant's private, account-scoped Vault. Files are used to compile and format the grant package. They are not sold or rented. The applicant can delete files at any time.
 - AI: drafting sends the relevant content to the configured AI provider for that request only.

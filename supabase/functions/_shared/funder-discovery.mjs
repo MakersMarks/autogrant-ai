@@ -21,7 +21,7 @@
 // them is an open application by itself, so discovered rows stay directory-only.
 
 import { isNonDilutiveText, isNonDilutiveTitle } from "./repayable-policy.mjs";
-import { isArticlePath, isJunkProgramPage } from "./listing-quality.mjs";
+import { isArticlePath, isJunkListingFunder, isJunkProgramPage } from "./listing-quality.mjs";
 
 export { isJunkProgramPage };
 
@@ -1098,7 +1098,10 @@ export function verifyProgramPage(html, url = "", nowIso = new Date().toISOStrin
   const raw = String(html ?? "");
   const title = programTitleFromPage(raw);
   if (isJunkProgramPage(url, title)) {
-    return { ok: false, reason: "privacy policy, sign-in, help, certification or article page, not a program" };
+    return {
+      ok: false,
+      reason: "privacy policy, sign-in, help, certification or article page, not a program",
+    };
   }
   if (isArticleUrl(url)) {
     return { ok: false, reason: "article path, not a program page" };
@@ -1327,6 +1330,7 @@ export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
   const verdict = verifyProgramPage(page, url, nowIso);
   if (!verdict.ok) return null;
   const funder = funderNameFromPage(page, host);
+  if (isJunkListingFunder(funder)) return null;
   const text = decodeEntities(page);
   const deadline = deadlineFromPage(text, nowIso);
   const amount = amountFromPage(text);
@@ -1750,7 +1754,10 @@ export function admissionProblem(row) {
   if (row.title.length > 160) return "title too long";
   if (!cleanText(row.funder_name, 160)) return "no named funder";
   if (!/^https:\/\//u.test(String(row.portal_url ?? ""))) return "source must be https";
-  if (isJunkProgramPage(row.portal_url, row.title)) {
+  if (isJunkListingFunder(row.funder_name)) {
+    return "funder name is a policy or footer label, not a funder";
+  }
+  if (isJunkProgramPage(row.portal_url, row.title, row.funder_name)) {
     return "privacy, sign-in, help, certification or article page, not a grant program";
   }
   if (row.is_free_to_apply !== true) return "page charges an application fee";

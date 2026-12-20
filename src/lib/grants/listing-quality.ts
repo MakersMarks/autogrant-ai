@@ -7,6 +7,7 @@ export {
   isArticlePath,
   isHistoricalSpendListing,
   isJunkGrantListing,
+  isJunkListingFunder,
   isJunkListingTitle,
   isJunkListingUrl,
   type HistoricalSpendInput,

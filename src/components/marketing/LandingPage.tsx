@@ -225,15 +225,6 @@ export function LandingPage({
         />
         <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 sm:py-16 lg:grid-cols-[1.04fr_0.96fr] lg:items-center lg:gap-12 lg:py-20">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#C59B27]/50 bg-white/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0A2E23] backdrop-blur">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#C59B27]" aria-hidden />
-                No loan. You keep full ownership.
-              </span>
-              <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#0A2E23]/10 bg-[#F8FAF9] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0A2E23]/80">
-                Free to use. No credit card.
-              </span>
-            </div>
             <h1 className="mt-5 font-display text-3xl font-bold leading-tight tracking-tight text-[#0A2E23] sm:mt-7 sm:text-5xl">
               GRANT MONEY
               <br />
@@ -247,7 +238,7 @@ export function LandingPage({
               your fit in under 2 minutes.
             </p>
             <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
-              No fee from AutoGrant. You keep full ownership of your business.
+              You keep full ownership of your business.
             </p>
             {/* Look around, or take the quiz and see real matches. Both paths
                 stay open to a visitor with no account; neither opens the
@@ -639,11 +630,6 @@ export function LandingPage({
         style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
       >
         <div className="mx-auto flex max-w-6xl items-center gap-3">
-          <div className="hidden min-[390px]:block text-[11px] leading-snug text-slate-600">
-            <span className="font-semibold text-[#0A2E23]">Free to use.</span>
-            <br />
-            No credit card.
-          </div>
           <a
             href="/discover-profile"
             onClick={() =>

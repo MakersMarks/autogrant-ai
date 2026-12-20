@@ -1,5 +1,8 @@
 export type ListingQualityInput = {
   title?: string | null | undefined;
+  funder?: string | null | undefined;
+  funderName?: string | null | undefined;
+  funder_name?: string | null | undefined;
   url?: string | null | undefined;
   sourceUrl?: string | null | undefined;
   portalUrl?: string | null | undefined;
@@ -22,10 +25,12 @@ export type HistoricalSpendInput = {
 export declare const LISTING_QUALITY_URL_KEYS: readonly string[];
 export declare function isHistoricalSpendListing(input: HistoricalSpendInput): boolean;
 export declare function isJunkListingTitle(title: string | null | undefined): boolean;
+export declare function isJunkListingFunder(funder: string | null | undefined): boolean;
 export declare function isJunkListingUrl(url: string | null | undefined): boolean;
 export declare function isJunkGrantListing(input: ListingQualityInput): boolean;
 export declare function isArticlePath(url: string | null | undefined): boolean;
 export declare function isJunkProgramPage(
   url: string | null | undefined,
   title?: string,
+  funder?: string,
 ): boolean;

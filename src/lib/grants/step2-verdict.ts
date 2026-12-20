@@ -20,6 +20,7 @@ export type Step2GrantLike = {
   prerequisites?: readonly string[] | null | undefined;
   costSharingRequired?: boolean | null | undefined;
   costSharingPercentage?: number | null | undefined;
+  costSharePercentage?: number | null | undefined;
   awardFloor?: number | null | undefined;
   awardCeiling?: number | null | undefined;
   directoryOnly?: boolean | null | undefined;
@@ -155,11 +156,10 @@ export function step2ListingFromGrant(grant: Step2GrantLike): Step2Listing {
     typeof grant.awardFloor === "number" && Number.isFinite(grant.awardFloor)
       ? grant.awardFloor
       : null;
+  const rawPercentage = grant.costSharingPercentage ?? grant.costSharePercentage;
   const statedPercentage =
-    typeof grant.costSharingPercentage === "number" &&
-    Number.isFinite(grant.costSharingPercentage) &&
-    grant.costSharingPercentage > 0
-      ? grant.costSharingPercentage
+    typeof rawPercentage === "number" && Number.isFinite(rawPercentage) && rawPercentage > 0
+      ? rawPercentage
       : null;
   const explicitCostShare =
     typeof grant.costSharingRequired === "boolean"
@@ -219,6 +219,29 @@ export function classifyOpportunity(listing: Step2Listing, now: Date = new Date(
   return "active";
 }
 
+/**
+ * Whether the founder's intake answers allow cost-share programs to appear.
+ * A "yes" to cost share, a stated match amount above zero, or a past grant win
+ * (from the intake or the tracker) opens them. Everything else hides them.
+ */
+export function costShareOptInFromAnswers(
+  answers: Readonly<Record<string, unknown>> | null | undefined,
+  wonGrantBefore = false,
+): boolean {
+  if (wonGrantBefore) return true;
+  if (!answers) return false;
+  if (answers["c_cost_share"] === true) return true;
+  const match = answers["c_match_funds"];
+  if (typeof match === "number" && Number.isFinite(match) && match > 0) return true;
+  if (answers["c_prior_grant"] === true || answers["c_prior_federal"] === true) return true;
+  return false;
+}
+
+/** True when a listing or grant requires a cost share or match. */
+export function grantRequiresCostShare(grant: Step2GrantLike): boolean {
+  return costShareObligation(step2ListingFromGrant(grant)).required;
+}
+
 function statedCostSharePercentage(text: string): number | null {
   const patterns = [
     /\b(\d{1,2}(?:\.\d+)?)\s*%\s*(?:cash\s+)?(?:cost[- ]?share|match(?:ing)?)\b/iu,
@@ -254,8 +277,15 @@ export function costShareObligation(listing: Step2Listing): CostShareObligation 
     /\b(?:requires?|required)\b[^.]{0,35}\b(?:matching funds|cost[- ]?share|cash match)\b/iu.test(
       text,
     );
+  // A prerequisite line such as "Cost-share/match" from the Grants.gov
+  // synopsis marks the award as requiring a match even when no percentage is
+  // printed in the description.
+  const prerequisiteRequires = listing.prerequisites.some(
+    (item) => /^\s*(?:cost[- ]?share|match(?:ing)?(?:\s+funds)?)\b/iu.test(item) && !/\bno\b/iu.test(item),
+  );
   const required =
     listing.costSharingRequired === true ||
+    prerequisiteRequires ||
     (!notRequired && (percentage !== null || textRequires));
   const explicitlyNotRequired =
     listing.costSharingRequired === false && percentage === null && !textRequires;

@@ -488,7 +488,6 @@ export function SmartMatchQuiz() {
                     See federal and state programs
                   </a>
                   <p className="mt-3 text-xs text-slate-500">
-                    The directory is free to look at.{" "}
                     <a
                       href="/?signin=1"
                       className="font-semibold text-slate-900 underline underline-offset-4"

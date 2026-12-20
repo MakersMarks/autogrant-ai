@@ -20,6 +20,9 @@ function overview(overrides: Partial<DeadlineOverview> = {}): DeadlineOverview {
     next: nextItem,
     saved: [],
     remove: () => true,
+    hiddenOpenings: [],
+    removeOpening: () => true,
+    restoreHiddenOpenings: () => true,
     storageBlocked: false,
     ...overrides,
   };

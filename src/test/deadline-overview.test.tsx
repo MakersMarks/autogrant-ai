@@ -63,6 +63,31 @@ describe("useDeadlineOverview", () => {
     expect(result.current.saved).toHaveLength(0);
   });
 
+  it("lets the founder remove an opening from the calendar and add it back", async () => {
+    const openings = [
+      {
+        id: "opening:future-grant",
+        source: "opportunity" as const,
+        kind: "opens" as const,
+        title: "Future grant",
+        date: "2030-01-15",
+      },
+    ];
+    const { result } = renderHook(() => useDeadlineOverview([], "user-1", openings));
+    expect(result.current.items).toHaveLength(1);
+
+    act(() => {
+      result.current.removeOpening("opening:future-grant");
+    });
+    await waitFor(() => expect(result.current.items).toHaveLength(0));
+    expect(result.current.hiddenOpenings).toEqual(["opening:future-grant"]);
+
+    act(() => {
+      result.current.restoreHiddenOpenings();
+    });
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+  });
+
   it("does not show another account's saved opportunities", () => {
     saveSavedGrants(
       [

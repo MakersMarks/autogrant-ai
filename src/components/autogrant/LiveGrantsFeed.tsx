@@ -48,9 +48,7 @@ import {
   isActionableGrant,
   isNonDilutiveGrant,
   isNonDilutiveListing,
-  isProgramDirectoryGrant,
 } from "@/lib/grants/feed-policy";
-import { filterProgramDirectories, partitionDirectoriesByFit } from "@/lib/grants/directory-filter";
 import { matchesPoolFilters, poolDaysLeft } from "@/lib/grants/feed-filters";
 import { visibleSamTextLines } from "@/lib/grants/sam-registration";
 import { mapSiteGrantsForFeed, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
@@ -118,9 +116,10 @@ import {
 import { EmptyState } from "./EmptyState";
 import { ApplicationRequirementsPreview } from "./ApplicationRequirementsPreview";
 import {
-  classifyOpportunity,
+  costShareOptInFromAnswers,
   costShareObligation,
   goNoGoDecision,
+  grantRequiresCostShare,
   step2ListingFromGrant,
 } from "@/lib/grants/step2-verdict";
 
@@ -144,6 +143,17 @@ const DEADLINES = [
 
 const NO_APPLIED_GRANTS: readonly AppliedGrant[] = [];
 
+/** Never show a raw script error in the feed; keep the founder's own wording otherwise. */
+function searchErrorMessage(cause: unknown): string {
+  const raw = cause instanceof Error ? cause.message : "";
+  const technical =
+    !raw ||
+    /Cannot read|undefined|not a function|Unexpected|fetch|network|load failed|timeout|aborted|5\d\d/i.test(
+      raw,
+    );
+  return technical ? "Live grant search could not load just now. Try again." : raw;
+}
+
 /**
  * A topical page is a supplement, not a second full directory: enough rows to
  * put the applicant's sector in the feed, small enough to stay one cheap query.
@@ -161,6 +171,8 @@ export function LiveGrantsFeed({
   hiddenScope,
   appliedGrants = NO_APPLIED_GRANTS,
   showAdvancedCompliance = true,
+  wonGrantBefore = false,
+  onSummary,
 }: {
   signedIn: boolean;
   drafting: boolean;
@@ -168,6 +180,8 @@ export function LiveGrantsFeed({
   onTopMatch?: (grant: UnifiedGrant) => void;
   enabled?: boolean;
   onDraft: (g: LiveGrant | UnifiedGrant) => void;
+  /** Opens the grant summary view for this grant. */
+  onSummary?: ((g: LiveGrant | UnifiedGrant) => void) | undefined;
   profile?:
     | (Omit<GrantScoringProfile, "sectorCode"> & {
         sector: string;
@@ -181,6 +195,8 @@ export function LiveGrantsFeed({
   /** Applications the applicant already sent recently; hidden without a click. */
   appliedGrants?: readonly AppliedGrant[] | undefined;
   showAdvancedCompliance?: boolean;
+  /** True when the tracker records a grant win for this founder. */
+  wonGrantBefore?: boolean;
 }) {
   const userState = stateFromLocation(profile?.location ?? "");
   const userCity = parseLocation(profile?.location ?? "").city;
@@ -196,6 +212,9 @@ export function LiveGrantsFeed({
   const profilePurpose = profile?.fundingPurpose ?? "";
   // Citizenship and age come from the quiz; the profile has no column for them.
   const applicantFacts = useMemo(() => applicantFactsFromQuiz(loadQuizAnswers()), [profile]);
+  // Cost-share programs stay hidden unless the intake says the founder can
+  // match, or the founder has already won a grant.
+  const costShareVisible = costShareOptInFromAnswers(loadQuizAnswers(), wonGrantBefore);
   const profileEntityType = profile?.entityType ?? "";
   const profileProblem = profile?.problemStatement ?? "";
   const profileSolution = profile?.solutionArchitecture ?? "";
@@ -483,10 +502,13 @@ export function LiveGrantsFeed({
                 }))
                 .catch((cause) => ({
                   grants: [],
-                  error: cause instanceof Error ? cause.message : "SBIR.gov search failed.",
+                  error: searchErrorMessage(cause),
                 }))
             : Promise.resolve({ grants: [], error: "" }),
         ]);
+        if (!r || !Array.isArray(r.grants)) {
+          throw new Error("Live grant search could not load just now. Try again.");
+        }
         const liveProfileText = [
           profile?.industry,
           profile?.businessStory,
@@ -518,7 +540,7 @@ export function LiveGrantsFeed({
         setProvenance(buildProvenanceMap(r.grants, sbirResult.grants));
         setFetchedAt(new Date());
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Search failed.");
+        setError(searchErrorMessage(e));
       } finally {
         setLoading(false);
       }
@@ -636,6 +658,7 @@ export function LiveGrantsFeed({
       grants
         .filter((g) => {
           if (suppressedIds.has(g.id)) return false;
+          if (!costShareVisible && grantRequiresCostShare(g)) return false;
           if (savedOnly && !savedIds.has(g.id)) return false;
           if (!scoreById.get(g.id)?.eligible) return false;
           if (tierFilter !== "All" && tierFilter !== "Federal") return false;
@@ -671,6 +694,7 @@ export function LiveGrantsFeed({
       savedIds,
       savedOnly,
       tierFilter,
+      costShareVisible,
     ],
   );
 
@@ -678,6 +702,7 @@ export function LiveGrantsFeed({
   const eligiblePoolGrants = matchingPoolGrants.filter((grant) => {
     const score = scoreById.get(grant.id);
     if (suppressedIds.has(grant.id)) return false;
+    if (!costShareVisible && grantRequiresCostShare(grant)) return false;
     if (savedOnly && !savedIds.has(grant.id)) return false;
     if (!isActionableGrant(grant, score?.eligible === true)) return false;
     // Every visible control acts on every source, not only on federal results.
@@ -740,6 +765,10 @@ export function LiveGrantsFeed({
     // needs one or two missing documents is a caution, so it stays visible and
     // names those documents on the card.
     const noticeAudit = noticeAudits[grant.id];
+    const noticeCostShare =
+      noticeAudit?.costSharing === true ||
+      noticeAudit?.playbook?.constraints?.includes("cost share") === true;
+    if (!costShareVisible && noticeCostShare) return false;
     const decision = goNoGoDecision({
       listing: step2ListingFromGrant(grant),
       score: scoreById.get(grant.id),
@@ -797,78 +826,6 @@ export function LiveGrantsFeed({
     if (first) onTopMatch?.(first as UnifiedGrant);
   }, [topMatchId, onTopMatch]);
 
-  const programDirectories = filterProgramDirectories(
-    matchingPoolGrants
-      .filter(isProgramDirectoryGrant)
-      .filter((grant) => !savedOnly || savedIds.has(grant.id))
-      .filter((grant) =>
-        matchesPoolFilters(grant, {
-          category,
-          eligibility,
-          minAmt: Number(minAmt) || 0,
-          maxAmt: Number(maxAmt) || 0,
-          deadline,
-          awardScaleOnly,
-          todayIso: todayDate,
-        }),
-      ),
-    { query: keyword, tier: tierFilter },
-  );
-  // The scorer already knows why a program cannot qualify (no prior federal
-  // award, a demographic restriction, a closed or wrong-state program). Those
-  // programs stay out of the feed; a non-match is not shown at all.
-  const { fitting: fittingDirectories } = partitionDirectoriesByFit(programDirectories, (id) =>
-    scoreById.get(id),
-  );
-  // Step 2 keeps three lists apart: active cash grants, watchlist programs that
-  // are closed or open later, and resource directories that are not grants.
-  const directoryWatchlist = fittingDirectories.filter(
-    (grant) => classifyOpportunity(step2ListingFromGrant(grant)) === "watchlist",
-  );
-  const resourceDirectories = fittingDirectories.filter(
-    (grant) => classifyOpportunity(step2ListingFromGrant(grant)) === "directory",
-  );
-  const poolWatchlist = matchingPoolGrants.filter((grant) => {
-    if (isProgramDirectoryGrant(grant)) return false;
-    if (suppressedIds.has(grant.id)) return false;
-    if (savedOnly && !savedIds.has(grant.id)) return false;
-    if (classifyOpportunity(step2ListingFromGrant(grant)) !== "watchlist") return false;
-    if (
-      !matchesPoolFilters(grant, {
-        keyword,
-        category,
-        eligibility,
-        minAmt: Number(minAmt) || 0,
-        maxAmt: Number(maxAmt) || 0,
-        deadline,
-        awardScaleOnly,
-        todayIso: todayDate,
-      })
-    ) {
-      return false;
-    }
-    if (tierFilter !== "All") {
-      const tier =
-        grant.grantTier ??
-        (grant.poolTier === "state_territory"
-          ? "State"
-          : grant.poolTier === "corporate_diversity"
-            ? "Corporate"
-            : "Foundation");
-      if (tier !== tierFilter) return false;
-    }
-    const otherReasons = (scoreById.get(grant.id)?.hardDisqualifiers ?? []).filter(
-      (reason) => !/closed or inactive|currently closed|directory (?:listing )?only|directory-only/iu.test(reason),
-    );
-    return otherReasons.length === 0;
-  });
-  const seenWatchlist = new Set<string>();
-  const watchlistGrants = [...directoryWatchlist, ...poolWatchlist].filter((grant) => {
-    if (seenWatchlist.has(grant.id)) return false;
-    seenWatchlist.add(grant.id);
-    return true;
-  });
-  const nonActiveCount = watchlistGrants.length + resourceDirectories.length;
   const lastChanceCount =
     grants.filter((g) => isLastChance(g.daysLeft) && !suppressedIds.has(g.id)).length +
     matchingPoolGrants.filter(
@@ -1237,7 +1194,7 @@ export function LiveGrantsFeed({
     </>
   );
   return (
-    <div className="bg-[#0b3d3a] border border-teal-800 rounded-xl p-5 shadow-lg space-y-4">
+    <div className="bg-[#0b3d3a] border border-teal-800 rounded-xl p-4 shadow-lg space-y-4 sm:p-5">
       <div className="space-y-1">
         <h2 className="text-lg font-bold text-white">Matched Grants</h2>
         <p className="text-xs text-teal-200/70">
@@ -1252,20 +1209,9 @@ export function LiveGrantsFeed({
           Improve matches with the smart match quiz
         </a>
         <p className="text-[11px] text-teal-200/70">
-          Federal grants come from Grants.gov. Small business research grants come from SBIR.gov
-          when your profile matches. State, local, corporate and foundation programs are checked by
-          hand. Check their facts on the funder&apos;s page.
-        </p>
-        <p className="text-[11px] text-teal-200/90">
-          Grants and prizes only. No loans, equity or royalty deals. Loans must be repaid. Equity
-          and royalties give up part of your business or sales.
-        </p>
-      </div>
-
-      <div className="space-y-1 rounded-lg border border-teal-700/60 bg-teal-950/40 px-3 py-2">
-        <p className="text-[11px] font-semibold text-teal-100">
-          AutoGrant is free to use. No fees from us. Listed grants are not loans or equity deals.
-          Leave a review if the site helped you.
+          Federal grants come from Grants.gov. Research grants come from SBIR.gov. State, local,
+          corporate and foundation programs are checked by hand. Confirm the facts on the
+          funder&apos;s page.
         </p>
       </div>
 
@@ -1524,8 +1470,8 @@ export function LiveGrantsFeed({
             grant.poolTier === "state_territory",
         ) && (
           <p className="text-[11px] text-teal-200/70">
-            No open state or local grants match this profile for {userState} right now. The
-            directories below link to other sites. They are not confirmed open awards.
+            No open state or local grants match this profile for {userState} right now. Check the
+            funder&apos;s page for the next cycle.
           </p>
         )}
       {error && (
@@ -1564,17 +1510,14 @@ export function LiveGrantsFeed({
           ))}
         </div>
       ) : (
-        <div className="flex flex-col gap-3 max-h-[560px] overflow-y-auto pr-1">
-          {!error &&
-            suppressedIds.size > 0 &&
-            allEligibleGrants.length === 0 &&
-            nonActiveCount === 0 && (
-              <p className="text-xs text-teal-200/70">
-                {manualHidden.length > 0
-                  ? "Every current match is hidden. Restore one above to see it again."
-                  : "All current matches are already in your tracker. Applied grants stay hidden for 12 months."}
-              </p>
-            )}
+        <div className="flex flex-col gap-3">
+          {!error && suppressedIds.size > 0 && allEligibleGrants.length === 0 && (
+            <p className="text-xs text-teal-200/70">
+              {manualHidden.length > 0
+                ? "Every current match is hidden. Restore one above to see it again."
+                : "All current matches are already in your tracker. Applied grants stay hidden for 12 months."}
+            </p>
+          )}
           {!error && savedOnly && allEligibleGrants.length === 0 && (
             <p className="text-xs text-teal-200/70">
               None of your saved opportunities match the current filters. Clear a filter, or choose
@@ -1585,13 +1528,12 @@ export function LiveGrantsFeed({
             !error &&
             !savedOnly &&
             suppressedIds.size === 0 &&
-            allEligibleGrants.length === 0 &&
-            nonActiveCount === 0 && (
+            allEligibleGrants.length === 0 && (
               <EmptyState
                 tone="dark"
                 icon={SearchX}
                 title="No grants match these filters"
-                description="Clear a filter, widen the award range or try another word. Every grant here is free money. The funder still decides who gets it."
+                description="Clear a filter, widen the award range or try another word. The funder still decides who gets it."
                 action={
                   <button
                     type="button"
@@ -1603,200 +1545,6 @@ export function LiveGrantsFeed({
                 }
               />
             )}
-          {signedIn && watchlistGrants.length > 0 && (
-            <section className="order-last space-y-2 rounded-lg border border-amber-800 bg-[#062e2f] p-3">
-              <div>
-                <h3 className="text-sm font-bold text-amber-200">
-                  Watchlist and future cycles ({watchlistGrants.length})
-                </h3>
-                <p className="text-xs text-amber-100/80">
-                  These programs are closed or not open yet. Save one, and check the funder&apos;s
-                  page for the next opening. Do not start a draft yet.
-                </p>
-              </div>
-              <div className="max-h-72 space-y-2 overflow-y-auto">
-                {watchlistGrants.map((grant) => {
-                  const portalUrl =
-                    grant.grantTier === "Federal"
-                      ? grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl
-                      : grant.sourceUrl ||
-                        grant.portalUrl ||
-                        grant.directApplyUrl ||
-                        grant.officialApplicationUrl;
-                  const listing = step2ListingFromGrant(grant);
-                  const costShare = costShareObligation(listing);
-                  const opensLater = Boolean(listing.openDate);
-                  const saved = savedIds.has(grant.id);
-                  return (
-                    <article
-                      key={grant.id}
-                      aria-label={`Watchlist: ${grant.title}`}
-                      className="space-y-1.5 rounded border border-amber-900/70 p-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-teal-100">{grant.title}</p>
-                        <div className="flex flex-wrap gap-1.5 text-[10px]">
-                          <span className="rounded border border-amber-800 bg-amber-950 px-1.5 py-0.5 text-amber-200">
-                            {opensLater ? `Opens ${listing.openDate}` : "Not open now"}
-                          </span>
-                          <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80">
-                            {grantAmountLabel(grant)}
-                          </span>
-                        </div>
-                      </div>
-                      <p className="text-[11px] text-teal-200/70">
-                        {grant.funderName}
-                        {grant.summaryText ? ` · ${grant.summaryText}` : ""}
-                      </p>
-                      {costShare.required && (
-                        <p className="text-[11px] font-semibold text-amber-300">{costShare.label}</p>
-                      )}
-                      <div className="flex flex-wrap gap-3 text-xs">
-                        {portalUrl && (
-                          <a
-                            href={portalUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={() =>
-                              trackLovableEvent("grant_portal_opened", {
-                                grantName: grant.title,
-                                grantId: grant.id,
-                              })
-                            }
-                            className="text-teal-200 underline underline-offset-2"
-                          >
-                            Official program page
-                          </a>
-                        )}
-                        <button
-                          type="button"
-                          aria-pressed={saved}
-                          onClick={() => toggleSave(grant)}
-                          className="text-teal-200 underline underline-offset-2"
-                        >
-                          {saved ? "✓ On watchlist" : opensLater ? "Notify me when open" : "Add to watchlist"}
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-          {signedIn && resourceDirectories.length > 0 && (
-            <section className="order-last space-y-2 rounded-lg border border-teal-800 bg-[#062e2f] p-3">
-              <div>
-                <h3 className="text-sm font-bold text-teal-100">
-                  Resource directories ({resourceDirectories.length})
-                </h3>
-                <p className="text-xs text-teal-200/70">
-                  These pages list programs or offer technical help. They are not direct cash
-                  grants. Open the funder&apos;s page to check each program.
-                </p>
-              </div>
-              <div className="max-h-72 space-y-2 overflow-y-auto">
-                {resourceDirectories.map((grant) => {
-                  const portalUrl =
-                    grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl;
-                  const statusLabel =
-                    grant.status === "archived"
-                      ? "Archived"
-                      : grant.status === "closed"
-                        ? "Closed"
-                        : "Check current cycle";
-                  const statusTone =
-                    grant.status === "archived"
-                      ? "border-teal-800 bg-[#0b3d3a] text-teal-200/70"
-                      : grant.status === "closed"
-                        ? "border-red-800 bg-red-950 text-red-300"
-                        : "border-amber-800 bg-amber-950 text-amber-300";
-                  const states =
-                    grant.geographicScope.level === "state_specific"
-                      ? (grant.geographicScope.allowedStates ?? [])
-                      : [];
-                  const prerequisites = visibleSamTextLines(grant.prerequisites);
-                  return (
-                    <article
-                      key={grant.id}
-                      aria-label={`Program directory: ${grant.title}`}
-                      className="space-y-1.5 rounded border border-teal-800 p-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-teal-100">{grant.title}</p>
-                        <div className="flex flex-wrap gap-1.5 text-[10px]">
-                          <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80">
-                            {grantAmountLabel(grant)}
-                          </span>
-                          <span className={`rounded border px-1.5 py-0.5 ${statusTone}`}>
-                            {statusLabel}
-                          </span>
-                          {states.length > 0 && (
-                            <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-teal-100/80">
-                              {states.length > 3
-                                ? `${states.slice(0, 3).join(", ")} +${states.length - 3}`
-                                : states.join(", ")}{" "}
-                              only
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <p className="text-[11px] text-teal-200/70">
-                        {grant.funderName}
-                        {grant.summaryText ? ` · ${grant.summaryText}` : ""}
-                      </p>
-                      {prerequisites.length > 0 && (
-                        <details className="text-[11px] text-teal-200/70">
-                          <summary className="cursor-pointer font-medium text-teal-100/80">
-                            What this funder requires
-                          </summary>
-                          <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                            {prerequisites.slice(0, 6).map((item) => (
-                              <li key={item}>{item}</li>
-                            ))}
-                          </ul>
-                          <p className="mt-1 text-teal-200/60">Deadline: {grant.deadline}</p>
-                          <p className="mt-1 text-teal-200/60">
-                            Check the funder&apos;s page for the next cycle.
-                          </p>
-                        </details>
-                      )}
-                      <div className="flex gap-3 text-xs">
-                        {portalUrl && (
-                          <a
-                            href={portalUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={() =>
-                              trackLovableEvent("grant_portal_opened", {
-                                grantName: grant.title,
-                                grantId: grant.id,
-                              })
-                            }
-                            className="text-teal-200 underline underline-offset-2"
-                          >
-                            Official program page
-                          </a>
-                        )}
-                        <a
-                          href={createGrantIssueUrl({
-                            id: grant.id,
-                            title: grant.title,
-                            ...(portalUrl ? { sourceUrl: portalUrl } : {}),
-                          })}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={() => trackLovableEvent("grant_listing_report_opened")}
-                          className="text-teal-200/70 underline underline-offset-2"
-                        >
-                          Report issue
-                        </a>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          )}
           {allEligibleGrants.length > 0 && (
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-sm font-bold text-teal-100">
@@ -2116,6 +1864,15 @@ export function LiveGrantsFeed({
                       {isDirectory ? "Open Program Directory" : "Apply on Official Portal"}
                     </a>
                   </Button>
+                  {onSummary ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => onSummary(grant)}
+                      className="text-xs h-8"
+                    >
+                      Grant summary
+                    </Button>
+                  ) : null}
                   <Button
                     disabled={drafting || !enabled}
                     onClick={() => {

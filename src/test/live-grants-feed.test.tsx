@@ -65,6 +65,7 @@ import { LiveGrantsFeed } from "@/components/autogrant/LiveGrantsFeed";
 import { mapSiteGrantToUnified } from "@/lib/grants/site-grant-mapping";
 import { HIDDEN_GRANTS_STORAGE_KEY } from "@/lib/grants/hidden";
 import { SAVED_GRANTS_STORAGE_KEY } from "@/lib/grants/watchlist";
+import { saveQuizAnswers, scopeQuizStorage } from "@/lib/quiz/storage";
 import { createGrantIssueUrl } from "@/lib/grant-feedback";
 import type { UnifiedGrant } from "@/lib/grants";
 
@@ -414,14 +415,17 @@ describe("Live grants feed effects", () => {
       />,
     );
 
-    expect(await screen.findByText(/Resource directories \(\d+\)/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText(/Loading live grant sources/)).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/Resource directories/)).not.toBeInTheDocument();
     expect(
       screen.queryByText(/Iowa Targeted Small Business \(TSB\) Sole Source/),
     ).not.toBeInTheDocument();
     expect(screen.queryByText("Iowa Energy Saving Loans")).not.toBeInTheDocument();
   });
 
-  it("keeps a resource directory out of drafts and points to the official page", async () => {
+  it("keeps a resource directory out of the feed and out of drafts", async () => {
     serverFns.siteGrantRows = [
       {
         id: "program-directory",
@@ -477,25 +481,17 @@ describe("Live grants feed effects", () => {
       />,
     );
 
-    expect(await screen.findByText(/Resource directories \(\d+\)/)).toBeInTheDocument();
-    const card = await screen.findByLabelText("Program directory: Funder Directory", {
-      selector: "article",
-    });
-    expect(within(card).getByRole("link", { name: "Official program page" })).toHaveAttribute(
-      "href",
-      "https://example.org/programs",
+    await waitFor(() =>
+      expect(screen.queryByText(/Loading live grant sources/)).not.toBeInTheDocument(),
     );
-    expect(within(card).getByText("What this funder requires")).toBeInTheDocument();
-    expect(within(card).getByText("Be a for-profit business.")).toBeInTheDocument();
+    expect(screen.queryByText(/Resource directories/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Funder Directory")).not.toBeInTheDocument();
     expect(
-      within(card).getByText("Check the funder's page for the next cycle."),
-    ).toBeInTheDocument();
-    expect(within(card).queryByRole("button", { name: "Prepare draft" })).not.toBeInTheDocument();
-    expect(within(card).queryByRole("button", { name: "Start proposal" })).not.toBeInTheDocument();
-    expect(within(card).queryByRole("button", { name: "Add to watchlist" })).not.toBeInTheDocument();
+      screen.queryByLabelText("Program directory: Funder Directory", { selector: "article" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("puts a closed future-cycle program on the watchlist instead of starting a draft", async () => {
+  it("keeps a future-cycle program out of the live feed until it opens", async () => {
     serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
       pools: {
         State: [],
@@ -537,16 +533,60 @@ describe("Live grants feed effects", () => {
       />,
     );
 
-    expect(await screen.findByText(/Watchlist and future cycles \(\d+\)/)).toBeInTheDocument();
-    const card = await screen.findByLabelText("Watchlist: Future Cycle Test Grant", {
-      selector: "article",
+    await waitFor(() =>
+      expect(screen.queryByText(/Loading live grant sources/)).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/Watchlist and future cycles/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Future Cycle Test Grant")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Notify me when open" })).not.toBeInTheDocument();
+  });
+
+  it("hides a cost-share grant until the founder says they can match", async () => {
+    serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
+      pools: {
+        State: [],
+        Local: [],
+        Corporate: [],
+        Foundation: [
+          {
+            ...fixedAwardGrant,
+            id: "cost-share-hidden-grant",
+            title: "Cost Share Hidden Grant",
+            costSharingRequired: true,
+            costSharingPercentage: 20,
+          },
+        ],
+      },
     });
-    expect(within(card).getByText("Opens 2099-01-15")).toBeInTheDocument();
-    expect(within(card).getByRole("button", { name: "Notify me when open" })).toBeEnabled();
-    expect(within(card).queryByRole("button", { name: "Start proposal" })).not.toBeInTheDocument();
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Pre-Launch",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByText(/Loading live grant sources/)).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText("Cost Share Hidden Grant")).not.toBeInTheDocument();
   });
 
   it("shows the verdict, cost share, effort, and requirement preview on an open card", async () => {
+    scopeQuizStorage("cost-share-user");
+    saveQuizAnswers({ c_cost_share: true });
     serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
       pools: {
         State: [],
@@ -640,6 +680,70 @@ describe("Live grants feed effects", () => {
     expect(
       screen.getAllByText(/You are \d documents? away|documents to add/).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("hides a grant whose notice audit says a cost share is required", async () => {
+    serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
+      pools: {
+        State: [],
+        Local: [],
+        Corporate: [],
+        Foundation: [
+          {
+            ...fixedAwardGrant,
+            id: "notice-cost-share-grant",
+            title: "Notice Cost Share Grant",
+          },
+        ],
+      },
+    });
+    serverFns.auditGrantFit.mockImplementation(async ({ data }: { data: { id: string } }) =>
+      data.id === "notice-cost-share-grant"
+        ? {
+            costSharing: false,
+            playbook: {
+              noticeRead: true,
+              documents: 0,
+              uploads: 0,
+              steps: 0,
+              constraints: ["cost share"],
+            },
+            playbookEvaluation: {
+              blockers: [],
+              cautions: ["Cost share is required by the notice. Confirm the match before you write."],
+              missingUploads: [],
+            },
+          }
+        : undefined,
+    );
+
+    render(
+      <LiveGrantsFeed
+        signedIn
+        drafting={false}
+        onDraft={() => {}}
+        profile={{
+          projectName: "Example business",
+          sector: "BC",
+          industry: "Manufacturing",
+          lifecycleStage: "Pre-Launch",
+          fundingPurpose: "Equipment",
+          fundingGoal: "25000",
+          location: "Des Moines, Iowa",
+          entityType: "LLC / Corporation",
+          demographics: [],
+        }}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(serverFns.auditGrantFit).toHaveBeenCalledWith({
+        data: { id: "notice-cost-share-grant", title: "Notice Cost Share Grant" },
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("Notice Cost Share Grant")).not.toBeInTheDocument(),
+    );
   });
 
   it("hides a grant whose notice audit says the founder is not eligible", async () => {
@@ -967,45 +1071,10 @@ describe("Live grants feed effects", () => {
     expect(stored[0]?.feedback).toBe("trade");
   });
 
-  it("narrows pool cards and program directories with every visible filter", async () => {
+  it("narrows pool cards with every visible filter", async () => {
     serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
       pools: { State: [], Local: [], Corporate: [], Foundation: [fixedAwardGrant] },
     });
-    serverFns.siteGrantRows = [
-      {
-        id: "funder-directory",
-        title: "Funder Directory",
-        pool_tier: "state_territory",
-        grant_tier: "State",
-        funder_name: "Example Funder",
-        funder_type: "government",
-        award_floor: 0,
-        award_ceiling: 0,
-        min_months_in_business: 0,
-        eligible_states: ["ALL"],
-        application_time_minutes: null,
-        deadline: "Check Current Cycle",
-        open_date: null,
-        close_date: null,
-        is_rolling: false,
-        cost_sharing_required: false,
-        cost_sharing_percentage: null,
-        eligible_entity_types: ["for_profit"],
-        demographic_set_asides: [],
-        geographic_restriction: "national",
-        geographic_scope: null,
-        application_method: "online_portal",
-        direct_apply_url: "https://example.org/programs",
-        official_application_url: "https://example.org/programs",
-        portal_url: "https://example.org/programs",
-        source_solicitation_url: null,
-        is_free_to_apply: true,
-        directory_only: true,
-        summary_text: "Browse the current programs.",
-        prerequisites: [],
-        status: "closed",
-      },
-    ];
 
     render(
       <LiveGrantsFeed
@@ -1027,30 +1096,16 @@ describe("Live grants feed effects", () => {
     );
 
     expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
-    const directory = await screen.findByLabelText("Program directory: Funder Directory", {
-      selector: "article",
-    });
-    expect(directory).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Search grants"), { target: { value: "Browse" } });
-    await waitFor(() =>
-      expect(screen.queryByText("Fixed Amount Test Grant")).not.toBeInTheDocument(),
-    );
-    expect(
-      screen.getByLabelText("Program directory: Funder Directory", { selector: "article" }),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    fireEvent.change(screen.getByLabelText("Search grants"), { target: { value: "Grant" } });
     expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText("Sector"), { target: { value: "HL" } });
+    fireEvent.change(screen.getByLabelText("Search grants"), { target: { value: "zzzz" } });
     await waitFor(() =>
       expect(screen.queryByText("Fixed Amount Test Grant")).not.toBeInTheDocument(),
     );
-    expect(
-      screen.queryByLabelText("Program directory: Funder Directory", { selector: "article" }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText("No grants match these filters")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    fireEvent.change(screen.getByLabelText("Sector"), { target: { value: "HL" } });
+    expect(await screen.findByText("No grants match these filters")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Sector"), { target: { value: "BC" } });
     expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
@@ -1066,11 +1121,6 @@ describe("Live grants feed effects", () => {
     });
     expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Under $25k" }));
-    await waitFor(() =>
-      expect(
-        screen.queryByLabelText("Program directory: Funder Directory", { selector: "article" }),
-      ).not.toBeInTheDocument(),
-    );
     expect(screen.getByText("Fixed Amount Test Grant")).toBeInTheDocument();
   });
 });

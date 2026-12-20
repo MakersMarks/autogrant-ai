@@ -108,7 +108,15 @@ function downloadCalendar(items: readonly DeadlineItem[]) {
     .catch(() => undefined);
 }
 
-function CalendarItemRow({ item, today }: { item: DeadlineItem; today: Date }) {
+function CalendarItemRow({
+  item,
+  today,
+  onRemove,
+}: {
+  item: DeadlineItem;
+  today: Date;
+  onRemove?: (() => void) | undefined;
+}) {
   const days = daysUntil(item.date);
   const tone = toneFor(item, today);
   const googleUrl = googleCalendarUrl({
@@ -146,6 +154,16 @@ function CalendarItemRow({ item, today }: { item: DeadlineItem; today: Date }) {
             Add to Google Calendar
           </a>
         ) : null}
+        {onRemove ? (
+          <button
+            type="button"
+            aria-label={`Remove ${item.title} from calendar`}
+            onClick={onRemove}
+            className="text-teal-200/70 underline underline-offset-2 hover:text-red-200"
+          >
+            Remove from calendar
+          </button>
+        ) : null}
       </div>
     </li>
   );
@@ -178,6 +196,9 @@ export function DeadlineCalendar({
     outlook,
     saved,
     remove: removeSaved,
+    hiddenOpenings,
+    removeOpening,
+    restoreHiddenOpenings,
     storageBlocked,
   } = useDeadlineOverview(proposals, savedScope, openings);
   const todayIso = isoDate(today.getFullYear(), today.getMonth() + 1, today.getDate());
@@ -382,9 +403,14 @@ export function DeadlineCalendar({
             {selectedItems.length} deadline{selectedItems.length === 1 ? "" : "s"}
           </p>
           {selectedItems.length > 0 ? (
-            <ul className="max-h-64 space-y-2 overflow-y-auto pr-1">
+            <ul className="space-y-2">
               {selectedItems.map((item) => (
-                <CalendarItemRow key={item.id} item={item} today={today} />
+                <CalendarItemRow
+                  key={item.id}
+                  item={item}
+                  today={today}
+                  onRemove={item.kind === "opens" ? () => removeOpening(item.id) : undefined}
+                />
               ))}
             </ul>
           ) : (
@@ -395,6 +421,20 @@ export function DeadlineCalendar({
           )}
         </div>
       </div>
+
+      {hiddenOpenings.length > 0 ? (
+        <p className="text-[11px] text-teal-200/70">
+          {hiddenOpenings.length} opening{hiddenOpenings.length === 1 ? "" : "s"} removed from this
+          calendar.{" "}
+          <button
+            type="button"
+            onClick={() => restoreHiddenOpenings()}
+            className="text-teal-200 underline underline-offset-2"
+          >
+            Add them back
+          </button>
+        </p>
+      ) : null}
 
       <div className="space-y-2 border-t border-teal-800 pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

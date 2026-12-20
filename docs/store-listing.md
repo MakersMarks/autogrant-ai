@@ -77,7 +77,7 @@ WHAT AUTOGRANT DOES NOT DO
 - AutoGrant is not legal, tax or accounting advice. It is not a professional grant-writer service.
 
 FREE AND PRIVATE
-AutoGrant AI is free to use. There are no ads and no in-app purchases. Vault files are private to your account. Read the Privacy and AI use page to learn what is sent to AI, what data is stored and how to delete your account.
+There are no ads and no in-app purchases. Vault files are private to your account. Read the Privacy and AI use page to learn what is sent to AI, what data is stored and how to delete your account.
 ```
 
 ### Keywords (96/100 characters)
@@ -153,7 +153,7 @@ WHAT AUTOGRANT DOES NOT DO
 - AutoGrant is not legal, tax or accounting advice. It is not a professional grant-writer service.
 
 FREE AND PRIVATE
-AutoGrant AI is free to use. There are no ads and no in-app purchases. Vault files are private to your account. Read the Privacy and AI use page to learn what is sent to AI, what data is stored and how to delete your account.
+There are no ads and no in-app purchases. Vault files are private to your account. Read the Privacy and AI use page to learn what is sent to AI, what data is stored and how to delete your account.
 ```
 
 ### Other Play Console listing fields

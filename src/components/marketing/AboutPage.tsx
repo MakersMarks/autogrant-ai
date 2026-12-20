@@ -141,9 +141,9 @@ export function AboutPage() {
             </p>
             <p>
               You should not spend hours searching or guessing what went wrong. AutoGrant helps you
-              find real grants that fit, with no loans in the mix. You enter your info and documents
-              once. We help you put the application together, so you do not miss pieces or trip on
-              confusing rules. Then you have a clean package ready to go.
+              find real grants that fit. You enter your info and documents once. We help you put the
+              application together, so you do not miss pieces or trip on confusing rules. Then you
+              have a clean package ready to go.
             </p>
             <p>
               You should not have to give up your nights and weekends for a fair shot at funding.

@@ -33,6 +33,9 @@ const ARTICLE_PATH = /(?:^|\/)(?:blog|news|articles?|stories|insights|learn|guid
 const JUNK_TITLE =
   /\b(?:privacy\s+(?:policy|notice|statement)|terms\s+(?:of\s+(?:use|service)|and\s+conditions)|cookie\s+(?:policy|notice)|(?:sign|log)[\s-]?(?:in|up|on|out)|login|signup|create\s+an?\s+account|forgot(?:ten)?\s+password|reset\s+password)\b/iu;
 
+/** A navigation link saved as a program title, such as "Apply for a Grant → Funder". */
+const NAV_TITLE = /(?:→|➡|⇒|➔|➜|›|»)/u;
+
 /** A title that is only a navigation page name, such as "Home - Funder". */
 const PAGE_TITLE =
   /^\s*(?:home|about(?:\s+us)?|contact(?:\s+us)?|help(?:\s+center)?|faq|support|search|sitemap|privacy|terms|login|log\s*in|sign\s*in|sign\s*up|register|funding\s+opportunities|certifications?|website\s+feedback|how\s+to\s+apply|get\s+pre[- ]?approved(?:\s+now)?|(?:small\s+business\s+)?application\s+form|start\s+(?:your\s+)?application|apply\s+now)\s*(?:[|–—-].*)?$/iu;
@@ -82,9 +85,17 @@ export function isJunkListingTitle(title) {
   const text = String(title ?? "").trim();
   if (!text) return false;
   if (JUNK_TITLE.test(text) || PAGE_TITLE.test(text)) return true;
+  if (NAV_TITLE.test(text)) return true;
   if (LISTICLE_TITLE.test(text)) return true;
   if (CERTIFICATION_GUIDE.test(text)) return true;
   return false;
+}
+
+/** True when a stored funder name is really a footer or policy label. */
+export function isJunkListingFunder(funder) {
+  const text = String(funder ?? "").trim();
+  if (!text) return false;
+  return JUNK_TITLE.test(text) || PAGE_TITLE.test(text);
 }
 
 /** True when a URL points at a privacy, sign-in, help or article page. */
@@ -104,6 +115,7 @@ export function isJunkListingUrl(url) {
 export function isJunkGrantListing(input) {
   if (!input || typeof input !== "object") return false;
   if (isJunkListingTitle(input.title)) return true;
+  if (isJunkListingFunder(input.funder_name ?? input.funderName ?? input.funder)) return true;
   if (isJunkListingUrl(firstUrl(input))) return true;
   return false;
 }
@@ -121,8 +133,9 @@ export function isArticlePath(url) {
   return ARTICLE_PATH.test(path);
 }
 
-/** Crawl-time junk check for one page and its title. */
-export function isJunkProgramPage(url, title = "") {
+/** Crawl-time junk check for one page, its title and its funder label. */
+export function isJunkProgramPage(url, title = "", funder = "") {
   if (isJunkListingTitle(title)) return true;
+  if (isJunkListingFunder(funder)) return true;
   return isJunkListingUrl(url);
 }

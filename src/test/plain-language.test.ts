@@ -125,7 +125,6 @@ const USER_FACING_FILES = [
   "src/components/autogrant/DeadlineCalendar.tsx",
   "src/components/autogrant/NextStepMode.tsx",
   "src/components/autogrant/CopilotDrawer.tsx",
-  "src/components/autogrant/ReviewPrompt.tsx",
   "src/components/autogrant/IntakeStudio.tsx",
   "src/components/autogrant/DocumentIntakeDialog.tsx",
   "src/components/autogrant/SamRegistrationCheck.tsx",

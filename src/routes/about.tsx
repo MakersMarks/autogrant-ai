@@ -15,8 +15,7 @@ export const Route = createFileRoute("/about")({
       { property: "og:title", content: "About AutoGrant AI | Grant Help for Small Businesses" },
       {
         property: "og:description",
-        content:
-          "Grant search and application help for small businesses. Grants and prizes only, with no loans.",
+        content: "Grant search and application help for small businesses. Grants and prizes only.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${SITE_URL}/about` },

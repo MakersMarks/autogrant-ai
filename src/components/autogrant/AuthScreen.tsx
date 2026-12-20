@@ -248,7 +248,7 @@ export function AuthScreen({
               {initialRecovery ? "Set a new password" : "Sign in to your workspace"}
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-teal-50/75">
-              Free to use. Your profile, Vault and drafts stay yours.
+              Your profile, Vault and drafts stay yours.
             </p>
           </div>
         </div>

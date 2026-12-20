@@ -500,21 +500,23 @@ export const ApplicationTracker = ({
           className="mt-4"
         />
       ) : (
-        <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+        <div className="space-y-2">
           {proposals.map((proposal) => {
             const plan = plans[proposal.id];
             const openTask = plan ? nextOpenTask(plan) : undefined;
             return (
               <div
                 key={proposal.id}
-                className="p-3 bg-teal-950 hover:bg-teal-900 rounded flex justify-between items-center gap-3 transition"
+                className="flex flex-col gap-3 rounded bg-teal-950 p-3 transition hover:bg-teal-900 sm:flex-row sm:items-center sm:justify-between"
               >
                 <button
                   type="button"
                   onClick={() => chooseProposal(proposal)}
                   className="min-w-0 flex-1 text-left cursor-pointer"
                 >
-                  <p className="font-semibold text-sm truncate">{proposal.grantTitle}</p>
+                  <p className="break-words text-sm font-semibold sm:truncate">
+                    {proposal.grantTitle}
+                  </p>
                   <p className="text-xs text-teal-200/70">
                     {[proposal.funder, proposal.amount].filter(Boolean).join(" · ")}
                     {proposal.funder || proposal.amount ? " · " : ""}
@@ -536,7 +538,7 @@ export const ApplicationTracker = ({
                     <p className="truncate text-[10px] text-teal-200/70">Next: {openTask.label}</p>
                   )}
                 </button>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   {readGrantDetails && (
                     <button
                       type="button"

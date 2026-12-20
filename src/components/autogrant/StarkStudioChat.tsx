@@ -667,7 +667,13 @@ export function StarkStudioChat({
   };
 
   return (
-    <div className="pointer-events-none absolute bottom-3 right-3 z-30 flex w-[min(380px,calc(100vw-1.5rem))] flex-col items-end gap-2">
+    <div
+      className={
+        open
+          ? "pointer-events-none absolute bottom-3 right-3 z-30 flex w-[min(380px,calc(100vw-1.5rem))] flex-col items-end gap-2"
+          : "pointer-events-none absolute bottom-3 right-3 z-30 flex w-[min(380px,calc(100vw-1.5rem))] flex-col items-end gap-2 max-sm:static max-sm:z-auto max-sm:w-full max-sm:max-w-none max-sm:border-t max-sm:border-border max-sm:bg-card max-sm:px-3 max-sm:py-2"
+      }
+    >
       {open ? (
         <section
           role="dialog"
@@ -838,12 +844,12 @@ export function StarkStudioChat({
           </form>
         </section>
       ) : (
-        <div className="pointer-events-auto flex flex-col items-end gap-2">
+        <div className="pointer-events-auto flex flex-col items-end gap-2 max-sm:w-full max-sm:flex-row max-sm:items-center max-sm:justify-between">
           {needsAttention && (
             <button
               type="button"
               onClick={onOpen}
-              className="max-w-full rounded-2xl rounded-br-sm border border-primary/40 bg-card px-3.5 py-2.5 text-left text-xs font-semibold shadow-lg"
+              className="max-w-full rounded-2xl rounded-br-sm border border-primary/40 bg-card px-3.5 py-2.5 text-left text-xs font-semibold shadow-lg max-sm:flex-1 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none"
             >
               Hey, let's talk. I need some information.
             </button>
@@ -851,7 +857,7 @@ export function StarkStudioChat({
           <button
             type="button"
             onClick={onOpen}
-            className="flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-xl"
+            className="flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-xl max-sm:shrink-0 max-sm:shadow-md"
           >
             <Sparkles className="h-4 w-4" />
             Chat with Stark

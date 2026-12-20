@@ -6,6 +6,7 @@ import { federalGeographicScope, mergeGeographicScopes } from "@/lib/grants/fede
 import {
   isArticlePath,
   isHistoricalSpendListing,
+  isJunkListingFunder,
   isJunkListingTitle,
   isJunkListingUrl,
 } from "@/lib/grants/listing-quality";
@@ -262,6 +263,7 @@ export function mapSiteGrantsForFeed(rows: SiteGrantRow[]): UnifiedGrant[] {
       continue;
     }
     if (isJunkListingTitle(row.title)) continue;
+    if (isJunkListingFunder(row.funder || row.funder_name)) continue;
     const pageUrl =
       row.direct_apply_url ||
       row.official_application_url ||

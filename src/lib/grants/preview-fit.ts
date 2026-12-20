@@ -987,6 +987,8 @@ export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSec
   if (filters.fundingForm === "cash" && form !== "cash") return "no";
   if (filters.matchRequired === "required" && row.match_required !== true) return "no";
   if (filters.matchRequired === "none" && row.match_required === true) return "no";
+  // A cost-share program stays hidden until the visitor asks for one.
+  if (filters.matchRequired === "any" && row.match_required === true) return "no";
   if (filters.closesThisMonth) {
     if (!row.close_date) return "no";
     if (row.close_date.slice(0, 7) !== (filters.today ?? localToday()).slice(0, 7)) return "no";
@@ -1084,6 +1086,9 @@ export function classifyGuest(
   if (filters.fundingForm === "cash" && form !== "cash") return null;
   if (filters.matchRequired === "required" && row.match_required !== true) return null;
   if (filters.matchRequired === "none" && row.match_required === true) return null;
+  // Cost-share programs are hidden unless the visitor explicitly chose the
+  // "Match required" filter.
+  if (filters.matchRequired === "any" && row.match_required === true) return null;
   if (filters.closesThisMonth) {
     if (!row.close_date) return null;
     if (row.close_date.slice(0, 7) !== day.slice(0, 7)) return null;
@@ -1182,7 +1187,7 @@ export function classifyGuest(
       missing: "award details",
     };
   }
-  if (row.match_required === true) {
+  if (row.match_required === true && filters.matchRequired !== "required") {
     fix ??= {
       readiness: "fix",
       reason: "This program requires a cost share or match. Check that you can provide it.",

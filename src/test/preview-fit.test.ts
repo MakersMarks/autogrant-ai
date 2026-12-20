@@ -408,7 +408,10 @@ describe("guest legal setup and readiness groups", () => {
     expect(twoCheck?.reason).toBe("Missing 2 documents: W-9 and Business plan.");
 
     const requiredMatch = row({ match_required: true });
-    expect(classifyGuest(requiredMatch, base)?.missing).toBe("match");
+    expect(classifyGuest(requiredMatch, base)).toBeNull();
+    expect(classifyGuest(requiredMatch, { ...base, matchRequired: "required" })?.readiness).toBe(
+      "fit",
+    );
     const requiredEin = row({ ein_status: "required" });
     expect(classifyGuest(requiredEin, base)?.missing).toBe("EIN");
   });

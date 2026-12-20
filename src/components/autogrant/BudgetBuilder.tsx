@@ -114,6 +114,8 @@ type BudgetBuilderProps = {
   grantRecord?: { id: string; title: string; funder: string; amount: string } | undefined;
   /** Tells the studio which tracker row now holds the saved budget. */
   onApplicationId?: ((applicationId: string) => void) | undefined;
+  /** The page already shows the Budget heading and intro. */
+  hideIntro?: boolean | undefined;
 };
 
 const newEquipment = (): EquipmentDraft => ({
@@ -196,6 +198,7 @@ export function BudgetBuilder({
   applicationId,
   grantRecord,
   onApplicationId,
+  hideIntro = false,
 }: BudgetBuilderProps) {
   const addedIncomingLine = useRef<number | null>(null);
   const initialDrafts = initialInput ? draftsFromBudget(initialInput) : null;
@@ -856,15 +859,17 @@ export function BudgetBuilder({
 
   return (
     <div className="space-y-5 text-teal-50">
-      <div>
-        <h4 className="text-base font-bold">Budget</h4>
-        <p className="text-sm text-teal-100/80 mt-1">
-          Enter costs from quotes or estimates. Enter award terms from the grant notice. This sheet
-          adds up the project total, the grant request and the match you need. It will not guess a
-          missing amount.
-        </p>
-        {recordNote && <p className="text-xs text-teal-200">{recordNote}</p>}
-      </div>
+      {!hideIntro && (
+        <div>
+          <h4 className="text-base font-bold">Budget</h4>
+          <p className="text-sm text-teal-100/80 mt-1">
+            Enter costs from quotes or estimates. Enter award terms from the grant notice. This
+            sheet adds up the project total, the grant request and the match you need. It will not
+            guess a missing amount.
+          </p>
+        </div>
+      )}
+      {recordNote && <p className="text-xs text-teal-200">{recordNote}</p>}
 
       {unreplacedPlanning > 0 && (
         <p
@@ -1039,7 +1044,7 @@ export function BudgetBuilder({
                 maxLength={600}
                 value={wantedItems}
                 onChange={(event) => setWantedItems(event.target.value)}
-                placeholder={"commercial shampoo bowl\n2 hood dryers\nbooking POS system"}
+                placeholder={"e.g. commercial vacuum\n2 work tables\nbooking software"}
                 className="w-full rounded-lg border border-border bg-card px-3 py-2 text-xs"
               />
               <div className="flex justify-end">
@@ -1115,7 +1120,7 @@ export function BudgetBuilder({
                     value={findQuery}
                     onChange={(event) => setFindQuery(event.target.value)}
                     maxLength={120}
-                    placeholder="hydraulic styling chair"
+                    placeholder="e.g. commercial vacuum"
                     className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
                   />
                 </label>
@@ -1216,7 +1221,7 @@ export function BudgetBuilder({
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
                     maxLength={120}
-                    placeholder="hydraulic styling chair"
+                    placeholder="e.g. commercial vacuum"
                     className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
                   />
                 </label>
@@ -1260,7 +1265,7 @@ export function BudgetBuilder({
                 value={storeLinks}
                 onChange={(event) => setStoreLinks(event.target.value)}
                 placeholder={
-                  "https://www.minervabeauty.com/product/…\nhttps://www.sallybeauty.com/…"
+                  "https://www.example-store.com/product/…\nhttps://www.example-supply.com/item/…"
                 }
                 className="w-full rounded-lg border border-border bg-card px-3 py-2 text-xs"
               />
@@ -1437,7 +1442,7 @@ export function BudgetBuilder({
                       onChange={(event) => updateEquipment(index, { basis: event.target.value })}
                       maxLength={500}
                       placeholder="e.g. Vendor quote Q-104, dated Dec 10; or a documented cost estimate"
-                      className="w-full rounded-lg border border-teal-700 bg-[#062e2f] px-3 py-2 text-base text-white placeholder:text-teal-200/70"
+                      className="w-full rounded-lg border border-teal-700 bg-[#062e2f] px-3 py-2 text-base text-white placeholder:text-slate-500"
                     />
                     <span className="block text-[11px] text-teal-200/80">
                       Use your own quote or a documented estimate. A store page read above fills the
@@ -1821,7 +1826,7 @@ function TextField({
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg border border-teal-700 bg-[#062e2f] px-3 py-2 text-base text-white placeholder:text-teal-200/70"
+        className="w-full rounded-lg border border-teal-700 bg-[#062e2f] px-3 py-2 text-base text-white placeholder:text-slate-500"
       />
     </label>
   );
@@ -1845,7 +1850,7 @@ function NumberField({
         step="0.01"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg border border-teal-700 bg-[#062e2f] px-3 py-2 text-base text-white placeholder:text-teal-200/70"
+        className="w-full rounded-lg border border-teal-700 bg-[#062e2f] px-3 py-2 text-base text-white placeholder:text-slate-500"
       />
     </label>
   );

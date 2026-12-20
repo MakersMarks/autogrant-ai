@@ -27,7 +27,7 @@ export function NextStepMode({ autopilot, signedIn, onEnable, onDisable }: NextS
           type="button"
           aria-pressed={!autopilot}
           onClick={onDisable}
-          className={`px-2.5 py-1.5 rounded text-xs font-bold ${!autopilot ? "bg-teal-900 text-white" : "text-teal-200/70"}`}
+          className={`min-h-9 rounded px-3 py-1.5 text-xs font-bold ${!autopilot ? "bg-teal-900 text-white" : "text-teal-200/70"}`}
         >
           Manual
         </button>
@@ -35,7 +35,7 @@ export function NextStepMode({ autopilot, signedIn, onEnable, onDisable }: NextS
           type="button"
           aria-pressed={autopilot}
           onClick={onEnable}
-          className={`px-2.5 py-1.5 rounded text-xs font-bold ${autopilot ? "bg-teal-600 text-white" : "text-teal-200/70"}`}
+          className={`min-h-9 rounded px-3 py-1.5 text-xs font-bold ${autopilot ? "bg-teal-600 text-white" : "text-teal-200/70"}`}
         >
           Autopilot
         </button>

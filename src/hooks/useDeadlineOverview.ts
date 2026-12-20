@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useMemo, useReducer, useState } from "react";
 
 import {
   APPLICATION_PLANS_CHANGED_EVENT,
@@ -16,6 +16,7 @@ import {
 } from "@/lib/grants/deadlines";
 import type { SavedGrant } from "@/lib/grants/watchlist";
 import { useSavedGrants } from "@/hooks/useSavedGrants";
+import { loadHiddenOpenings, saveHiddenOpenings } from "@/lib/grants/hidden-openings";
 
 export type DeadlineOverview = {
   today: Date;
@@ -26,6 +27,12 @@ export type DeadlineOverview = {
   saved: SavedGrant[];
   /** Removes a saved opportunity; false when browser storage refused the write. */
   remove: (id: string) => boolean;
+  /** Opening ids the founder removed from the calendar. */
+  hiddenOpenings: string[];
+  /** Removes an opening day from the calendar; false when storage refused it. */
+  removeOpening: (id: string) => boolean;
+  /** Puts every removed opening day back on the calendar. */
+  restoreHiddenOpenings: () => boolean;
   storageBlocked: boolean;
 };
 
@@ -53,6 +60,16 @@ export function useDeadlineOverview(
   const [today] = useState(() => new Date());
   const [, refreshPlans] = useReducer((value: number) => value + 1, 0);
   const { saved, remove, storageBlocked } = useSavedGrants(savedScope);
+  const savedScopeKey = savedScope ?? "device";
+  const [openingState, setOpeningState] = useState(() => ({
+    scope: savedScopeKey,
+    ids: loadHiddenOpenings(savedScope),
+  }));
+  const hiddenOpenings = useMemo(
+    () =>
+      openingState.scope === savedScopeKey ? openingState.ids : loadHiddenOpenings(savedScope),
+    [openingState, savedScopeKey, savedScope],
+  );
   const plans = readPlans(proposals);
 
   useEffect(() => {
@@ -89,7 +106,9 @@ export function useDeadlineOverview(
     });
   }
 
+  const hiddenOpeningIds = new Set(hiddenOpenings);
   for (const opening of openings) {
+    if (hiddenOpeningIds.has(opening.id)) continue;
     entries.push({
       id: opening.id,
       source: opening.source,
@@ -108,5 +127,27 @@ export function useDeadlineOverview(
     return days !== null && days >= 0;
   });
 
-  return { today, items, outlook, next, saved, remove, storageBlocked };
+  const persistOpenings = (ids: string[]) => {
+    const persisted = saveHiddenOpenings(ids, savedScope);
+    setOpeningState({ scope: savedScopeKey, ids });
+    return persisted;
+  };
+  const removeOpening = (id: string) => {
+    if (hiddenOpenings.includes(id)) return true;
+    return persistOpenings([...hiddenOpenings, id]);
+  };
+  const restoreHiddenOpenings = () => persistOpenings([]);
+
+  return {
+    today,
+    items,
+    outlook,
+    next,
+    saved,
+    remove,
+    hiddenOpenings,
+    removeOpening,
+    restoreHiddenOpenings,
+    storageBlocked,
+  };
 }

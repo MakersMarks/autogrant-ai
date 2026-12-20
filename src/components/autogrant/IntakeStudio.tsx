@@ -104,12 +104,13 @@ export function IntakeStudio({
       setIntake((current) => ({ ...current, location: updater(current.location) })),
     );
   return (
-    <section className="space-y-4 border-y border-border py-5 text-foreground">
-      <h2 className="text-lg font-semibold">Active intake</h2>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Your answers shape your grant matches and every draft. They also help check who can apply.
-        Fields marked * are required.
-      </p>
+    <section className="max-w-3xl space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-5">
+      <div>
+        <h2 className="text-base font-bold">Active intake</h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          Your answers shape your grant matches and drafts. Fields marked * are required.
+        </p>
+      </div>
       <h3 className="text-sm font-semibold">Business basics</h3>
       <label className="block space-y-1 text-xs text-muted-foreground">
         Tell us about your business
@@ -139,13 +140,15 @@ export function IntakeStudio({
             <span className="block text-[11px] leading-relaxed">{help}</span>
           </label>
         ))}
-        <div className="sm:col-span-2 space-y-2 rounded-md border border-border p-3">
-          <h3 className="text-sm font-semibold">Where the business is</h3>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
-            City and state decide which local programs you match. If your browser allows it, we fill
-            them in for you. Your coordinates go once to the U.S. Census Bureau geocoder and are not
-            stored. You can also type them yourself.
-          </p>
+        <div className="space-y-3 rounded-md border border-border p-3 sm:col-span-2">
+          <div className="space-y-1">
+            <h3 className="text-sm font-semibold">Where the business is</h3>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              City and state decide which local programs you match. If your browser allows it, we
+              fill them in for you. Your coordinates go once to the U.S. Census Bureau geocoder and
+              are not stored. You can also type them yourself.
+            </p>
+          </div>
           <button
             type="button"
             onClick={fillLocationFromDevice}
@@ -159,33 +162,35 @@ export function IntakeStudio({
               {locationNote}
             </p>
           )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-xs text-muted-foreground">
+              City <span className="text-destructive">*</span>
+              <input
+                className={inputClass}
+                aria-label="City"
+                value={place.city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="e.g. Davenport"
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              State <span className="text-destructive">*</span>
+              <select
+                aria-label="State"
+                className={inputClass}
+                value={place.stateCode}
+                onChange={(e) => setState(e.target.value)}
+              >
+                <option value="">Select a state</option>
+                {US_STATE_OPTIONS.map(([code, name]) => (
+                  <option key={code} value={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
-        <label className="space-y-1 text-xs text-muted-foreground">
-          City <span className="text-destructive">*</span>
-          <input
-            className={inputClass}
-            aria-label="City"
-            value={place.city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder="e.g. Davenport"
-          />
-        </label>
-        <label className="space-y-1 text-xs text-muted-foreground">
-          State <span className="text-destructive">*</span>
-          <select
-            aria-label="State"
-            className={inputClass}
-            value={place.stateCode}
-            onChange={(e) => setState(e.target.value)}
-          >
-            <option value="">Select a state</option>
-            {US_STATE_OPTIONS.map(([code, name]) => (
-              <option key={code} value={code}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
         <label className="space-y-1 text-xs text-muted-foreground">
           Lifecycle stage <span className="text-destructive">*</span>
           <select
@@ -314,6 +319,7 @@ export function IntakeStudio({
       )}
       <Button
         variant="outline"
+        className="w-full sm:w-auto"
         disabled={busy || !ready}
         onClick={async () => {
           setBusy(true);

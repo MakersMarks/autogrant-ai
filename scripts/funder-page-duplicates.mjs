@@ -51,9 +51,15 @@ export const REMOVABLE_SYSTEMS = Object.freeze(
   new Set(["web_discovery", "usaspending_discovery", "propublica_foundations"]),
 );
 
-const COLUMNS = ["id", "title", "portal_url", "source_system", "grant_tier", "close_date"].join(
-  ",",
-);
+const COLUMNS = [
+  "id",
+  "title",
+  "funder_name",
+  "portal_url",
+  "source_system",
+  "grant_tier",
+  "close_date",
+].join(",");
 const PAGE_SIZE = 500;
 const MAX_ROWS = 20_000;
 
@@ -208,7 +214,7 @@ export async function removeJunkPages(supabase, { dryRun = false, sampleSize = 1
   // grant can legitimately live under a funder's /news/ or /articles/ section.
   const junk = rows.filter(
     (row) =>
-      isJunkProgramPage(row.portal_url, row.title) ||
+      isJunkProgramPage(row.portal_url, row.title, row.funder_name) ||
       (REMOVABLE_SYSTEMS.has(row.source_system) && isArticlePath(row.portal_url)),
   );
   const junkIds = junk.map((row) => row.id);

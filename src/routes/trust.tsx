@@ -16,7 +16,7 @@ export const Route = createFileRoute("/trust")({
       {
         property: "og:description",
         content:
-          "Grants and prizes only, with no loans. Data from Grants.gov and checked programs. A private Vault. No guessed amounts or deadlines.",
+          "Grants and prizes only. Data from Grants.gov and checked programs. A private Vault. No guessed amounts or deadlines.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${SITE_URL}/trust` },
