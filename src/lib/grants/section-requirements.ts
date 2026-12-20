@@ -528,7 +528,7 @@ function documentTypeFor(heading: string): SectionDocument["documentType"] {
 }
 
 const NARRATIVE_HEADING =
-  /\b(?:narrative|statement of need|work plan|approach|project description|evaluation plan|sustainability|organizational capacity|logic model|budget (?:narrative|justification)|executive summary|abstract|data management plan|commercialization|timeline|goals? and objectives|methodology|background|significance|innovation|outcomes|dissemination)\b/iu;
+  /\b(?:narrative|statement of need|work plan|approach|project description|evaluation plan|sustainability|organizational capacity|logic model|budget (?:narrative|justification)|executive summary|abstract|data management plan|commercialization|project timeline|timeline and milestones|appendix\s+[a-z0-9.\s]*timeline|goals? and objectives|methodology|background|significance|innovation|outcomes|dissemination)\b/iu;
 
 const FILE_FORMAT = /\b(PDF|DOCX?|XLSX?|Excel|Word|CSV|TXT|MP4|MOV)\b/gu;
 
@@ -545,9 +545,11 @@ const REQUIRED_COMPONENTS: Array<{
 }> = [
   { pattern: /\bproject summary\s*\/?\s*abstract\b/iu, type: "executive_summary" },
   {
-    pattern: /\b(?:specific aims|research strategy|project narrative)\b/iu,
+    pattern:
+      /\b(?:specific aims|research strategy|project narrative|(?:written\s+)?(?:concept|business|proposal|program)\s+narrative|business plan)\b/iu,
     type: "project_narrative",
   },
+  { pattern: /\bintroductory video\b/iu, type: "video_pitch_script" },
   { pattern: /\bbudget justification\b/iu, type: "budget_justification" },
   { pattern: /\b(?:biographical sketch(?:es)?|biosketch(?:es)?)\b/iu, type: "federal_biosketch" },
   { pattern: /\bfacilities (?:and|&) other resources\b/iu, type: "facilities_resources" },
@@ -605,8 +607,8 @@ export function extractSectionRequirements(
   text: string,
   options: { sourceUrl?: string; maxPrompts?: number; maxDocuments?: number } = {},
 ): SectionRequirementReport {
-  const maxPrompts = options.maxPrompts ?? 80;
-  const maxDocuments = options.maxDocuments ?? 12;
+  const maxPrompts = options.maxPrompts ?? 250;
+  const maxDocuments = options.maxDocuments ?? 20;
   const prompts: SectionPrompt[] = [];
   const promptSections: string[] = [];
   const criteria: SectionCriterion[] = [];
@@ -738,7 +740,7 @@ export function extractSectionRequirements(
       // findings past the display cap, and the note that reads it says so.
       if (!row || !row.text) continue;
       if (rows.some((item) => item.text.toLowerCase() === row.text.toLowerCase())) continue;
-      if (rows.length >= 80) {
+      if (rows.length >= 150) {
         omitted.criteria += 1;
         continue;
       }
@@ -806,7 +808,7 @@ export function extractSectionRequirements(
         }
         continue;
       }
-      if (rows.length >= 80) {
+      if (rows.length >= 150) {
         omitted.criteria += 1;
         continue;
       }
@@ -894,10 +896,17 @@ export function extractSectionRequirements(
   // Research Strategy, ...) are what the funder expects to receive, even when
   // they appear as a bullet in an instruction list rather than as a heading.
   for (const rawLine of text.split("\n")) {
-    const line = rawLine.replace(/\s+/gu, " ").trim();
+    // Bullet headings such as "- Written Concept Narrative:" name a required
+    // component just as a bare heading does. Strip the bullet and final colon
+    // before the heading filters run.
+    const line = rawLine
+      .replace(/^\s*[-*•]\s*/u, "")
+      .replace(/\s+/gu, " ")
+      .replace(/:\s*$/u, "")
+      .trim();
     if (line.length < 5 || line.length > 140) continue;
     if (line.split(" ").length > 14) continue;
-    if (/[.:;]$/u.test(line) || /\.\s/u.test(line)) continue;
+    if (/[.;]$/u.test(line) || /\.\s/u.test(line)) continue;
     if (line.split(" ").length > 9) continue;
     // A page-limits table row ("Budget Justification: 3 pages") names a limit,
     // not a heading. The limit statement is attached to the real heading below,

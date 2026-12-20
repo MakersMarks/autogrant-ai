@@ -146,9 +146,13 @@ const headingMatches = (sectionTitle: string, requiredHeading: string) => {
   const section = normalizeHeading(sectionTitle);
   const required = normalizeHeading(requiredHeading);
   if (!section || !required) return false;
-  if (section === required || section.includes(required) || required.includes(section)) return true;
+  if (section === required) return true;
+  // Every meaningful word of the funder's heading must be present. A short
+  // generic title ("Need") must not satisfy a fuller required heading
+  // ("Community Need and Market Analysis").
   const words = significantWords(requiredHeading);
-  return words.length > 0 && words.every((word) => section.includes(word));
+  if (words.length === 0) return section.includes(required) || required.includes(section);
+  return words.every((word) => section.includes(word));
 };
 
 const templateLimit = (type: DocumentType, sectionTitle: string) =>

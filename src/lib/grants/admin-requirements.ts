@@ -58,6 +58,15 @@ const RULES: Rule[] = [
     label: (match) => `Page limit: ${match[1]} pages`,
   },
   {
+    id: "page-limit-range",
+    category: "length",
+    pattern:
+      /\b(?:limited to|no more than|maximum(?: of)?|up to|not to exceed|between)\s*(\d{1,3})\s*(?:-|–|—|to)\s*(\d{1,3})\s*(?:pages?|pp\.?)\b/giu,
+    // The upper bound is the hard cap; keep the full range in the label.
+    label: (match) =>
+      `Page limit: ${match[2]} pages (range ${match[1]}-${match[2]})`,
+  },
+  {
     id: "page-limit-suffix",
     category: "length",
     pattern:
@@ -119,9 +128,11 @@ const RULES: Rule[] = [
   {
     id: "font-family",
     category: "format",
+    // A font name needs font context ("font: Arial", "Times New Roman font").
+    // Otherwise a place name such as "Republic of Georgia" looks like a rule.
     pattern:
-      /\b(Times New Roman|Arial|Calibri|Georgia|Garamond|Helvetica|Cambria|Book Antiqua|Verdana)\b/giu,
-    label: (match) => `Required font: ${match[1]}`,
+      /\b(?:font(?: family)?|typeface|type face|set in|written in|use|using)\b[^.\n]{0,35}?\b(Times New Roman|Arial|Calibri|Georgia|Garamond|Helvetica|Cambria|Book Antiqua|Verdana)\b|\b(Times New Roman|Arial|Calibri|Georgia|Garamond|Helvetica|Cambria|Book Antiqua|Verdana)\b[^.\n]{0,25}?\b(?:font|typeface|type face)\b/giu,
+    label: (match) => `Required font: ${match[1] ?? match[2]}`,
   },
   {
     id: "font-size",
@@ -138,16 +149,19 @@ const RULES: Rule[] = [
   {
     id: "margins",
     category: "format",
-    pattern: /\bmargins?\b[^.\n]{0,40}?\b(one|1(?:\.0)?|1½|0\.5|half)[-\s]?(?:inch|in\.|“|")/giu,
+    pattern:
+      /\bmargins?\b(?:[^.\n]|\.\d){0,40}?\b(one|1(?:\.0)?|1½|0\.5|half)[-\s]?(?:inch|in\.|“|")/giu,
     label: () => "Margin requirement",
   },
   {
     // "1-inch margins" puts the measurement first, which is the more common
-    // phrasing than "margins must be 1 inch".
+    // phrasing than "margins must be 1 inch". A metric note such as
+    // "1-inch (2.54 cm) margin" contains a decimal point, so allow one inside
+    // the measurement rather than treating it as a sentence break.
     id: "margins-value-first",
     category: "format",
     pattern:
-      /\b(?:1(?:\.0)?|one|0\.5|half)[-\s]?(?:inch|in\.)[-\s]?(?:margins?|on all sides)\b|\b(?:1(?:\.0)?|one|0\.5|half)[-\s]?inch\b[^.\n]{0,20}\bmargins?\b/giu,
+      /\b(?:1(?:\.0)?|one|0\.5|half)[-\s]?(?:inch|in\.)[-\s]?(?:margins?|on all sides)\b|\b(?:1(?:\.0)?|one|0\.5|half)[-\s]?inch\b(?:[^.\n]|\.\d){0,25}\bmargins?\b/giu,
     label: () => "Margin requirement",
   },
   {
@@ -339,6 +353,9 @@ function subjectForLimit(quote: string, matched: string) {
   const sentenceStart = Math.max(before.lastIndexOf(". "), before.lastIndexOf("; ")) + 1;
   let head = before.slice(sentenceStart).trim();
   head = head
+    // A bullet before the subject ("- The narrative is limited to ...") is
+    // list markup, not part of the document name.
+    .replace(/^\s*[-*•]\s*/u, "")
     .replace(/^(?:and|or|but|the|a|an|each|all|this|that|these|those|your|its)\s+/iu, "")
     .split(/\b(?:must|shall|should|will|may|can|is|are|needs? to)\b/iu)[0]!
     .replace(/[\s,;:.-]+$/u, "")

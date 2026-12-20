@@ -42,26 +42,31 @@ export const findEquipmentPrice = createServerFn({ method: "POST" })
     const result = await lookupEquipmentPrices(client, {
       query: data.query,
       industry: data.industry,
-      limit: 1,
+      // Return several real store options so the founder can choose the item
+      // that fits the project instead of accepting the first price alone.
+      limit: 3,
     });
-    const price = result.options[0];
+    const options = result.options ?? [];
+    const price = options[0];
     if (result.status === "found" && price) {
-      return { status: "found" as const, price, used: result.used ?? 1 };
+      return { status: "found" as const, price, options, used: result.used ?? 1 };
     }
-    if (price) return { status: "saved" as const, price };
-    if (result.status === "no_key") return { status: "no_key" as const };
-    if (result.status === "key_refused") return { status: "key_refused" as const };
+    if (price) return { status: "saved" as const, price, options };
+    if (result.status === "no_key") return { status: "no_key" as const, options: [] };
+    if (result.status === "key_refused")
+      return { status: "key_refused" as const, options: [] };
     if (result.status === "budget") {
       return {
         status: "budget" as const,
+        options: [],
         used: result.used ?? 0,
         cap: result.cap ?? MONTHLY_SEARCH_CAP,
       };
     }
     if (result.status === "search_failed") {
-      return { status: "search_failed" as const, used: result.used ?? 0 };
+      return { status: "search_failed" as const, options: [], used: result.used ?? 0 };
     }
-    return { status: "not_found" as const, used: result.used ?? 1 };
+    return { status: "not_found" as const, options: [], used: result.used ?? 1 };
   });
 
 const packSchema = z.object({

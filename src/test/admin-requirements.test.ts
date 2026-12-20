@@ -138,4 +138,18 @@ describe("common page-limit formats", () => {
       ]),
     );
   });
+
+  it("reads a page range and metric margin, and does not treat a country name as a font", () => {
+    const text =
+      "The Republic of Georgia is a country. The narrative is limited to 3-5 pages, double-spaced, utilizing a 12-point font and a 1-inch (2.54 cm) margin.";
+    const items = extractAdministrativeRequirements(text);
+    const labels = items.map((item) => item.label).join("\n");
+
+    expect(labels).toContain("Page limit: 5 pages (range 3-5)");
+    expect(labels).toContain("Margin requirement");
+    expect(labels).toContain("Font size: 12 point");
+    expect(labels).not.toContain("Required font");
+    const statements = extractLimitStatements(text);
+    expect(statements.some((item) => item.value === 5 && item.unit === "pages")).toBe(true);
+  });
 });

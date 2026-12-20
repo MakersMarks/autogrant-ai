@@ -376,6 +376,31 @@ No more than 2 pages.
   });
 });
 
+describe("bulleted narrative requirements", () => {
+  it("records a Written Concept Narrative, its page range, and the Introductory Video", () => {
+    const report = extractSectionRequirements(
+      `Submission Round Requirements
+- Written Concept Narrative:
+- The narrative is limited to 3-5 pages, double-spaced, utilizing a 12-point font and a 1-inch (2.54 cm) margin.
+
+- Introductory Video:
+- The video is strictly limited to 60 seconds.
+`,
+    );
+    const narrative = report.documents.find((doc) => doc.documentType === "project_narrative");
+
+    expect(narrative?.requiredHeadings).toContain("Written Concept Narrative");
+    expect(narrative?.pageLimitsPerSection?.["Written Concept Narrative"]).toBe(5);
+    expect(
+      report.documents.some(
+        (doc) =>
+          doc.documentType === "video_pitch_script" &&
+          doc.requiredHeadings.includes("Introductory Video"),
+      ),
+    ).toBe(true);
+  });
+});
+
 describe("page-limit tables", () => {
   const notice = `PROJECT NARRATIVE
 Describe the governance structure for the project.

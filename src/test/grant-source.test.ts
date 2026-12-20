@@ -123,6 +123,78 @@ describe("discoverGrantDocumentLinks", () => {
     );
     expect(links).toEqual([]);
   });
+
+  it("finds eligibility, FAQ, scoring, rules and how-to-apply pages but not privacy pages", () => {
+    const links = discoverGrantDocumentLinks(
+      `
+        <a href="/eligibility">Eligibility</a>
+        <a href="/faq">FAQ</a>
+        <a href="/scoring-rubric">Scoring rubric</a>
+        <a href="/how-to-apply">How to apply</a>
+        <a href="/requirements">Requirements</a>
+        <a href="/privacy">Privacy policy</a>
+      `,
+      "https://example.gov/grants",
+    );
+    expect(links.map((link) => link.url)).toEqual([
+      "https://example.gov/eligibility",
+      "https://example.gov/faq",
+      "https://example.gov/scoring-rubric",
+      "https://example.gov/how-to-apply",
+      "https://example.gov/requirements",
+    ]);
+  });
+});
+
+describe("readGrantDocumentFromUrl linked pages", () => {
+  it("follows guideline pages one hop to eligibility and requirement pages", async () => {
+    const requested: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        requested.push(url);
+        if (url === "https://example.gov/grants") {
+          return new Response(
+            '<html><body><h1>Example grant</h1><a href="/guidelines">Application guidelines</a></body></html>',
+            { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
+          );
+        }
+        if (url === "https://example.gov/guidelines") {
+          return new Response(
+            '<html><body><h1>Guidelines</h1><a href="/eligibility">Eligibility</a><a href="/requirements">Requirements</a></body></html>',
+            { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
+          );
+        }
+        if (url === "https://example.gov/eligibility") {
+          return new Response(
+            "<html><body><h1>Eligibility</h1><p>Eligible applicants must be a registered nonprofit.</p></body></html>",
+            { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
+          );
+        }
+        if (url === "https://example.gov/requirements") {
+          return new Response(
+            "<html><body><h1>Requirements</h1><p>Submit one 5-page narrative and a budget.</p></body></html>",
+            { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
+          );
+        }
+        return new Response("not found", { status: 404 });
+      }),
+    );
+
+    const result = await readGrantDocumentFromUrl("https://example.gov/grants");
+
+    expect(result.documents).toHaveLength(4);
+    expect(result.text).toContain("Eligible applicants must be a registered nonprofit.");
+    expect(result.text).toContain("Submit one 5-page narrative and a budget.");
+    expect(result.truncated).toBe(false);
+    expect(requested).toEqual([
+      "https://example.gov/grants",
+      "https://example.gov/guidelines",
+      "https://example.gov/eligibility",
+      "https://example.gov/requirements",
+    ]);
+  });
 });
 
 const opportunityPayload = {

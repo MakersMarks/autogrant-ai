@@ -97,6 +97,8 @@ type BudgetBuilderProps = {
   onAskMissingDetails?: ((context?: string, details?: BudgetLineDetails) => void) | undefined;
   /** A priced equipment line chosen in chat, added once to the worksheet. */
   incomingEquipment?: IncomingBudgetEquipment | null | undefined;
+  /** The founder's industry, used to match starter packs and price searches. */
+  industry?: string | null | undefined;
 };
 
 const newEquipment = (): EquipmentDraft => ({
@@ -161,6 +163,7 @@ export function BudgetBuilder({
   onChange,
   onAskMissingDetails,
   incomingEquipment = null,
+  industry = null,
 }: BudgetBuilderProps) {
   const addedIncomingLine = useRef<number | null>(null);
   const initialDrafts = initialInput ? draftsFromBudget(initialInput) : null;
@@ -326,7 +329,7 @@ export function BudgetBuilder({
     ]);
     setRequestStrategy("maximize");
     toast.success(
-      `Added ${result.added.length} lines for the remaining ${formatMoney(result.amountAdded)}. Use your own quote or estimate for each line.`,
+      `Added ${result.added.length} lines for the remaining ${formatMoney(result.amountAdded)}. Use Find a real price for each item, or replace each estimate with your own quote.`,
     );
   };
   const keepWishlist = () => {
@@ -386,14 +389,16 @@ export function BudgetBuilder({
   const [findQuery, setFindQuery] = useState("");
   const [findBusy, setFindBusy] = useState(false);
   const [findNote, setFindNote] = useState("");
-  const [foundPrice, setFoundPrice] = useState<FoundPrice | null>(null);
+  const [foundPrices, setFoundPrices] = useState<FoundPrice[]>([]);
   /** The founder's own wish list: one item per line, each priced from a real page. */
   const [wantedItems, setWantedItems] = useState("");
   const [wantedBusy, setWantedBusy] = useState(false);
   const [wantedNote, setWantedNote] = useState("");
   const [packBusy, setPackBusy] = useState(false);
   const [packNote, setPackNote] = useState("");
-  const [packIndustry, setPackIndustry] = useState("salon");
+  const [packIndustry, setPackIndustry] = useState(
+    () => industry?.trim().toLowerCase() || "salon",
+  );
   const [packIndustries, setPackIndustries] = useState<string[]>(["salon"]);
   const [priceBusy, setPriceBusy] = useState<number | null>(null);
   const [priceResults, setPriceResults] = useState<Record<number, ProductPageReading>>({});
@@ -503,7 +508,7 @@ export function BudgetBuilder({
       priceSource: `${price.storeName}, “${price.productName.slice(0, 120)}”, ${price.productUrl}, ${price.readLabel}${price.old ? " (old — confirm)" : ""}${price.variant ? `, ${price.variant}` : ""}`,
     };
     setEquipment((items) => [...items, line]);
-    setFoundPrice(null);
+    setFoundPrices((items) => items.filter((item) => item.productUrl !== price.productUrl));
     if (notify) toast.success(`Added ${price.productName.slice(0, 40)} at ${price.priceText}.`);
   };
 
@@ -512,15 +517,22 @@ export function BudgetBuilder({
     if (query.length < 3) return;
     setFindBusy(true);
     setFindNote("");
-    setFoundPrice(null);
+    setFoundPrices([]);
     try {
-      const result = await findSavedPrice({ data: { query, industry: "salon" } });
+      const result = await findSavedPrice({ data: { query, industry: packIndustry } });
       if (result.status === "saved" || result.status === "found") {
-        setFoundPrice(result.price);
+        const options = result.options?.length
+          ? result.options
+          : result.price
+            ? [result.price]
+            : [];
+        setFoundPrices(options);
         setFindNote(
           result.status === "saved"
-            ? `Price saved from another search. ${result.price.old ? "It is old. Confirm it on the store page." : "Read from the store page."}`
-            : "Found on a store page and saved to the shared table.",
+            ? `Price saved from another search. ${options[0]?.old ? "It is old. Confirm it on the store page." : "Read from the store page."}`
+            : options.length > 1
+              ? `Found ${options.length} real store prices and saved them to the shared table. Pick the one that fits your project.`
+              : "Found on a store page and saved to the shared table.",
         );
       } else if (result.status === "no_key") {
         setFindNote("AutoGrant cannot look this up just now. Paste the store link below.");
@@ -924,9 +936,9 @@ export function BudgetBuilder({
                     onChange={(event) => setPackIndustry(event.target.value)}
                     className="rounded-lg border border-border bg-card px-2 py-2 text-sm"
                   >
-                    {packIndustries.map((industry) => (
-                      <option key={industry} value={industry}>
-                        {starterPackFor(industry).label}
+                    {[...new Set([packIndustry, ...packIndustries])].map((value) => (
+                      <option key={value} value={value}>
+                        {starterPackFor(value).label}
                       </option>
                     ))}
                   </select>
@@ -942,32 +954,47 @@ export function BudgetBuilder({
               </div>
               {findNote && <p className="text-xs text-amber-300">{findNote}</p>}
               {packNote && <p className="text-xs text-teal-100/80">{packNote}</p>}
-              {foundPrice && (
-                <div className="rounded border border-teal-700 bg-[#062e2f] p-2 text-xs">
-                  <p className="font-semibold text-teal-100">
-                    {foundPrice.priceText} · {foundPrice.productName}
-                  </p>
-                  <p className="text-teal-100/80">
-                    {foundPrice.storeName}
-                    {foundPrice.variant ? ` · ${foundPrice.variant}` : ""} · {foundPrice.readLabel}
-                  </p>
-                  <a
-                    href={foundPrice.productUrl}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="text-teal-200 underline"
-                  >
-                    Store page
-                  </a>
-                  <div className="mt-1">
-                    <button
-                      type="button"
-                      onClick={() => addFoundLine(foundPrice)}
-                      className="rounded border border-teal-700 px-2 py-1 text-[11px] text-teal-100"
+              {foundPrices.length > 0 && (
+                <div className="space-y-2">
+                  {foundPrices.length > 1 && (
+                    <p className="text-xs text-teal-100/80">
+                      Pick one of {foundPrices.length} real store prices. Each option keeps its store
+                      name, link and read date.
+                    </p>
+                  )}
+                  {foundPrices.map((foundPrice) => (
+                    <div
+                      key={foundPrice.productUrl}
+                      className="rounded border border-teal-700 bg-[#062e2f] p-2 text-xs"
                     >
-                      Use {foundPrice.priceText} and add the line
-                    </button>
-                  </div>
+                      <p className="font-semibold text-teal-100">
+                        {foundPrice.priceText} · {foundPrice.productName}
+                      </p>
+                      <p className="text-teal-100/80">
+                        {foundPrice.storeName}
+                        {foundPrice.variant ? ` · ${foundPrice.variant}` : ""} ·{" "}
+                        {foundPrice.readLabel}
+                        {foundPrice.old ? " · old — confirm" : ""}
+                      </p>
+                      <a
+                        href={foundPrice.productUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="text-teal-200 underline"
+                      >
+                        Store page
+                      </a>
+                      <div className="mt-1">
+                        <button
+                          type="button"
+                          onClick={() => addFoundLine(foundPrice)}
+                          className="rounded border border-teal-700 px-2 py-1 text-[11px] text-teal-100"
+                        >
+                          Use {foundPrice.priceText} and add the line
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

@@ -122,6 +122,52 @@ describe("BudgetBuilder", () => {
     });
   });
 
+  it("shows several real store options and uses the founder's industry for the lookup", async () => {
+    const first = {
+      productName: "Commercial deck oven",
+      storeName: "bakeryequipment.com",
+      productUrl: "https://www.bakeryequipment.com/product/deck-oven",
+      priceCents: 250000,
+      priceText: "$2,500",
+      currency: "USD",
+      variant: "",
+      checkedOn: "2026-12-09",
+      readLabel: "Read Dec 9, 2026",
+      old: false,
+    };
+    const second = {
+      ...first,
+      productName: "Double deck oven",
+      storeName: "restaurantequipment.com",
+      productUrl: "https://www.restaurantequipment.com/product/double-deck-oven",
+      priceCents: 280000,
+      priceText: "$2,800",
+    };
+    findEquipmentPriceMock.mockResolvedValue({
+      status: "found",
+      price: first,
+      options: [first, second],
+      used: 1,
+    });
+    render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} industry="bakery" />);
+
+    fireEvent.change(screen.getByLabelText("Find a price"), {
+      target: { value: "deck oven" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Find price" }));
+
+    expect(await screen.findByText(/Pick one of 2 real store prices/)).toBeInTheDocument();
+    expect(screen.getByText(/\$2,500 · Commercial deck oven/)).toBeInTheDocument();
+    expect(screen.getByText(/\$2,800 · Double deck oven/)).toBeInTheDocument();
+    expect(findEquipmentPriceMock).toHaveBeenCalledWith({
+      data: { query: "deck oven", industry: "bakery" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Use \$2,800 and add the line/ }));
+    expect(screen.getByDisplayValue("2800")).toBeInTheDocument();
+    expect(screen.getByDisplayValue(/double-deck-oven/)).toBeInTheDocument();
+  });
+
   it("says no price was found instead of showing a guess", async () => {
     findEquipmentPriceMock.mockResolvedValue({ status: "not_found", used: 1 });
     render(<BudgetBuilder awardCeiling={10000} costSharingPercentage={null} />);

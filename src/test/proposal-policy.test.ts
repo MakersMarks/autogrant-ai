@@ -700,6 +700,59 @@ describe("Day 2 document engine", () => {
     expect(grant.requirements.formatting.pageLimit).toBe(5);
     expect(grant.requirements.extractedPrompts[0].question).toBe("How will results be measured?");
   });
+  it("states total length, font, file and extra question rules as hard instructions", () => {
+    const request = buildDocumentPrompt(
+      "institutional",
+      {},
+      [],
+      {
+        requirements: {
+          extractionStatus: "full",
+          extractedPrompts: [
+            {
+              question: "Describe your plan for the next 12 months.",
+              evidenceQuote: "Describe your plan for the next 12 months.",
+              maxWords: 200,
+            },
+          ],
+          formatting: {
+            wordCountLimit: 1200,
+            pageLimit: 5,
+            fontFamilyRequired: "Arial",
+            fontSizePoints: 11,
+            submissionMedium: "pdf_upload",
+          },
+          aiDraftableDocuments: [
+            {
+              documentType: "project_narrative",
+              requiredHeadings: ["Need"],
+              fileFormats: ["pdf"],
+            },
+          ],
+          administrativeRequirements: [
+            { category: "length", label: "Page limit: 5 pages (range 3-5)" },
+            { category: "format", label: "Margin requirement" },
+            { category: "deadline", label: "Submission deadline" },
+          ],
+        },
+      },
+      "VOICE",
+      [{ title: "Need" }],
+    );
+
+    expect(request.system).toContain("FUNDER RULES");
+    expect(request.system).toContain("at or below 1200 words");
+    expect(request.system).toContain("at or below 5 pages");
+    expect(request.system).toContain("Arial");
+    expect(request.system).toContain("11 pt");
+    expect(request.system).toContain("pdf");
+    expect(request.system).toContain("Page limit: 5 pages (range 3-5)");
+    expect(request.system).toContain("Margin requirement");
+    expect(request.system).not.toContain("Submission deadline");
+    expect(request.system).toContain("Describe your plan for the next 12 months.");
+    expect(request.system).toContain("max 200 words");
+  });
+
   it("anchors the work plan to the period of performance the notice states", () => {
     const request = buildDocumentPrompt(
       "timeline_workplan",

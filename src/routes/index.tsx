@@ -2428,6 +2428,7 @@ function IndexComponent() {
             </div>
             <div className="rounded-xl border border-teal-800 bg-[#0b3d3a] p-4">
               <BudgetBuilder
+                industry={intake?.industry ?? null}
                 savedBudgetDocs={vaultDocs.filter((doc) =>
                   /budget/i.test(`${doc.name} ${doc.slotKey ?? ""}`),
                 )}

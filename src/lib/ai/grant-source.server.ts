@@ -121,7 +121,7 @@ export function discoverGrantDocumentLinks(
     const label = labelFromHtml(match[2] ?? "");
     const signal = `${href} ${label}`;
     if (
-      !/\.pdf(?:$|[?#])|guideline|nofo|notice|instructions|application|\bapply\b|solicitation|rfp|funding opportunity|program guide/iu.test(
+      !/\.pdf(?:$|[?#])|guideline|nofo|notice|instructions|application|\bapply\b|solicitation|rfp|funding opportunity|program guide|eligib|qualif|requirement|criteria|scoring|rubric|faq|frequently asked|how to apply|grant rules|award terms|funding terms|terms and conditions|checklist|deadline|timeline|budget (?:template|worksheet|workbook)|worksheet|workbook/iu.test(
         signal,
       )
     ) {
@@ -283,19 +283,25 @@ async function readLinkedDocuments(
   links: ReadonlyArray<{ url: string; label: string }>,
   describe: (link: { url: string; label: string }) => string,
   notes: string[],
-): Promise<{ documents: GrantSourceDocument[]; read: number }> {
+): Promise<{
+  documents: GrantSourceDocument[];
+  read: number;
+  pages: Array<{ url: string; label: string; html: string }>;
+}> {
   const documents: GrantSourceDocument[] = [];
+  const pages: Array<{ url: string; label: string; html: string }> = [];
   let read = 0;
   for (let start = 0; start < links.length; start += DOCUMENT_READ_CONCURRENCY) {
     const group = links.slice(start, start + DOCUMENT_READ_CONCURRENCY);
     const settled = await Promise.all(
       group.map(async (link) => {
         try {
-          const { document, form } = await readOneUrl(link.url);
+          const { document, form, html } = await readOneUrl(link.url);
           return {
             ok: true as const,
             document: { ...document, label: link.label || document.label },
             form,
+            html,
           };
         } catch (error) {
           return {
@@ -310,6 +316,13 @@ async function readLinkedDocuments(
       if (item.ok) {
         documents.push(item.document);
         read += 1;
+        if (item.html) {
+          pages.push({
+            url: item.document.url ?? item.document.id,
+            label: item.document.label,
+            html: item.html,
+          });
+        }
         const wallNote = item.form ? applicationFormNote(item.form) : null;
         if (wallNote) notes.push(wallNote);
       } else {
@@ -317,7 +330,7 @@ async function readLinkedDocuments(
       }
     }
   }
-  return { documents, read };
+  return { documents, read, pages };
 }
 
 function assemble(
@@ -381,12 +394,65 @@ export async function readGrantDocumentFromUrl(value: string): Promise<GrantSour
   }
   const links = [...mergedLinks.values()];
   const attempted = links.slice(0, MAX_LINKED_DOCUMENTS);
-  const { documents: linkedDocuments, read } = await readLinkedDocuments(
+  const {
+    documents: linkedDocuments,
+    read,
+    pages,
+  } = await readLinkedDocuments(
     attempted,
     (link) => `linked grant document ${link.url}`,
     notes,
   );
   documents.push(...linkedDocuments);
+
+  // A grant site often puts the real rules one click deeper: the guidelines
+  // page links the eligibility page, FAQ, scoring rubric or the PDF notice.
+  // Follow links from the pages just read, once, within the same host or to a
+  // direct document/form link. Never crawl the whole site.
+  const seenUrls = new Set<string>([
+    primary.url ?? value,
+    ...links.map((link) => link.url),
+  ]);
+  const secondCandidates: Array<{ url: string; label: string }> = [];
+  for (const page of pages) {
+    let pageHost = "";
+    try {
+      pageHost = new URL(page.url).hostname;
+    } catch {
+      pageHost = "";
+    }
+    // A Tally/Google form embed is a form, not a guideline page. Its own
+    // nav links (for example /embed/ID -> /r/ID) repeat the same questions.
+    if (/(?:^|\.)tally\.so$/iu.test(pageHost)) continue;
+    for (const link of [
+      ...discoverGrantDocumentLinks(page.html, page.url),
+      ...discoverEmbeddedFormLinks(page.html, page.url),
+    ]) {
+      if (seenUrls.has(link.url)) continue;
+      let sameHost = false;
+      try {
+        sameHost = new URL(link.url).hostname === pageHost;
+      } catch {
+        sameHost = false;
+      }
+      const directDocument =
+        /\.(?:pdf|docx?|xlsx?)(?:$|[?#])|tally\.so|docs\.google\.com\/forms|forms\.gle/iu.test(
+          link.url,
+        );
+      if (!sameHost && !directDocument) continue;
+      seenUrls.add(link.url);
+      secondCandidates.push(link);
+    }
+  }
+  const remainingSlots = Math.max(0, MAX_LINKED_DOCUMENTS - attempted.length);
+  const secondAttempted = secondCandidates.slice(0, remainingSlots);
+  const secondRead = await readLinkedDocuments(
+    secondAttempted,
+    (link) => `linked grant document ${link.url}`,
+    notes,
+  );
+  documents.push(...secondRead.documents);
+
   if (attempted.length > read) {
     notes.push(
       `${attempted.length - read} linked document(s) could not be read; the checklist may be incomplete.`,
@@ -397,8 +463,21 @@ export async function readGrantDocumentFromUrl(value: string): Promise<GrantSour
       `This page links ${links.length} guideline documents; AutoGrant read the first ${attempted.length}. Open the remaining links or upload them for a complete check.`,
     );
   }
+  if (secondAttempted.length > secondRead.read) {
+    notes.push(
+      `${secondAttempted.length - secondRead.read} linked document(s) found on guideline pages could not be read; the checklist may be incomplete.`,
+    );
+  }
+  if (secondCandidates.length > secondAttempted.length) {
+    notes.push(
+      `Guideline pages link ${secondCandidates.length} more grant pages or documents; AutoGrant read the first ${secondAttempted.length} within the ${MAX_LINKED_DOCUMENTS}-document limit. Open the remaining links for a complete check.`,
+    );
+  }
 
-  return assemble(documents, notes, { complete: links.length <= attempted.length });
+  return assemble(documents, notes, {
+    complete:
+      links.length <= attempted.length && secondCandidates.length <= secondAttempted.length,
+  });
 }
 
 const MIME_BY_EXTENSION: Record<string, string> = {

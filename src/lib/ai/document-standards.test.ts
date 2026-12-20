@@ -376,6 +376,22 @@ describe("checkDocument", () => {
     ).toBe(true);
   });
 
+  it("does not accept a short generic title for a fuller required heading", () => {
+    const result = checkDocument({
+      type: "statement_of_need",
+      sections: [{ title: "Need", body: prose(30) }],
+      required: requiredFor("statement_of_need", {
+        headings: ["Community & Market Need"],
+      }),
+      bom: null,
+    });
+
+    expect(result.passes).toBe(false);
+    expect(
+      blockingIssues(result.issues).some((issue) => issue.code === "missing-required-section"),
+    ).toBe(true);
+  });
+
   it("blocks a section that exceeds the funder's word limit", () => {
     const result = checkDocument({
       type: "statement_of_need",

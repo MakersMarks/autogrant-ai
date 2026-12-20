@@ -1995,6 +1995,7 @@ function ProposalStudioForGrant({
               }
               initialInput={seedBudget.input}
               initialFromOtherGrant={seedBudget.reused}
+              industry={applicant?.industry ?? null}
               onAskMissingDetails={onAskMissingDetails}
               onChange={(input, calculation) => {
                 setBudgetInput(input);
