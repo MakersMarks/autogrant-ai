@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { sectorName } from "@/lib/grants";
 import {
   CAPITAL_CHOICES,
@@ -165,13 +165,11 @@ function ChoiceRow({
 export function Onboarding({
   initial,
   onComplete,
-  onRequestSupport,
   onExit,
   userId,
 }: {
   initial: ProfileInput;
   onComplete: (p: ProfileInput) => Promise<void>;
-  onRequestSupport?: () => void;
   /** Closes the wizard without marking the profile complete. */
   onExit?: () => void;
   /** Scopes the unfinished draft so a shared browser never reuses it. */
@@ -233,6 +231,10 @@ export function Onboarding({
   }, [step, userId]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [step]);
   const [quizAnswers, setQuizAnswers] = useState<QuizAnswers>(() => ({
     ...loadQuizAnswers(),
     // The profile is the current answer. An older quiz sitting must not put a
@@ -502,32 +504,30 @@ export function Onboarding({
   ];
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 pb-28">
-      <div className="w-full max-w-lg space-y-6 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-8 text-slate-900 shadow-xl">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground border-b border-border pb-3">
-          <span className="font-bold text-primary uppercase tracking-wider">Step {step} of 6</span>
-          <div className="flex items-center gap-2">
-            {onExit && (
-              <button
-                type="button"
-                onClick={onExit}
-                className="whitespace-nowrap rounded-full border border-border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground transition hover:bg-muted"
-              >
-                Finish later
-              </button>
-            )}
-            <span>Setup Wizard</span>
-            {onRequestSupport && (
-              <button
-                type="button"
-                onClick={onRequestSupport}
-                className="whitespace-nowrap rounded-full border border-border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-primary transition hover:bg-primary/10"
-              >
-                Client support access
-              </button>
-            )}
-          </div>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Set up your workspace"
+      className="flex h-[100dvh] max-h-[100dvh] w-full items-center justify-center overflow-hidden bg-slate-50 p-2 sm:p-6"
+    >
+      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-xl sm:max-h-[min(90dvh,56rem)]">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3 text-xs text-muted-foreground sm:px-8 sm:py-4">
+          <span className="font-bold uppercase tracking-wider text-primary">Step {step} of 6</span>
+          {onExit && (
+            <button
+              type="button"
+              onClick={onExit}
+              className="min-h-9 whitespace-nowrap rounded-full border border-border px-3 py-1.5 text-[11px] font-semibold text-muted-foreground transition hover:bg-muted"
+            >
+              Finish later
+            </button>
+          )}
         </div>
+        <div
+          ref={bodyRef}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-8 sm:py-6"
+        >
+          <div className="space-y-5">
         {step === 1 && (
           <div className="space-y-4">
             <div>
@@ -678,11 +678,14 @@ export function Onboarding({
             )}
           </div>
         )}
-        <div className="flex gap-3 pt-2">
+          </div>
+        </div>
+        <div className="shrink-0 border-t border-slate-200 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-8 sm:py-4">
+        <div className="flex gap-3">
           {step > 1 && (
             <button
               onClick={() => setStep(step - 1)}
-              className="px-5 py-3 bg-secondary text-secondary-foreground font-bold rounded-xl text-xs uppercase"
+              className="min-h-11 rounded-xl bg-secondary px-5 py-3 text-xs font-bold uppercase text-secondary-foreground"
             >
               Back
             </button>
@@ -750,10 +753,11 @@ export function Onboarding({
                 setSaving(false);
               }
             }}
-            className="flex-1 py-3 bg-primary text-primary-foreground font-bold rounded-xl text-xs uppercase disabled:opacity-50"
+            className="min-h-11 flex-1 rounded-xl bg-primary px-4 py-3 text-xs font-bold uppercase text-primary-foreground disabled:opacity-50"
           >
             {step === 6 ? (saving ? "Saving…" : "Launch Web Platform") : "Continue"}
           </button>
+        </div>
         </div>
       </div>
     </div>

@@ -45,7 +45,7 @@ export function WorkspaceRail({
   return (
     <nav
       aria-label="Workspace pages"
-      className="operator-rail grid grid-cols-2 gap-1 rounded-2xl border border-slate-200/80 bg-white p-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:sticky md:top-4 md:flex md:min-h-[calc(100vh-2rem)] md:flex-col md:gap-1 md:p-2.5"
+      className="operator-rail flex max-w-full gap-1 overflow-x-auto rounded-xl border border-slate-200/80 bg-white p-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:sticky md:top-4 md:min-h-[calc(100vh-2rem)] md:flex-col md:overflow-visible md:rounded-2xl md:p-2.5"
     >
       <p className="hidden px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 md:block">
         Workspace · follow in order
@@ -58,7 +58,7 @@ export function WorkspaceRail({
             type="button"
             aria-current={current === view ? "page" : undefined}
             onClick={() => onSelect(view)}
-            className={`group flex min-w-0 items-center gap-2 rounded-xl border border-transparent px-2.5 py-2 text-left text-[12px] font-semibold leading-snug transition md:w-full md:gap-2.5 md:px-3 md:py-2.5 md:text-[13px] ${
+            className={`group flex min-h-10 min-w-0 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-transparent px-3 py-2 text-left text-xs font-semibold leading-snug transition md:w-full md:shrink md:whitespace-normal md:rounded-xl md:gap-2.5 md:px-3 md:py-2.5 md:text-[13px] ${
               view === "Settings" ? "md:mt-auto" : ""
             } ${
               current === view
@@ -84,7 +84,7 @@ export function WorkspaceRail({
       })}
       <a
         href="/discover-profile"
-        className="flex min-w-0 items-center gap-2 rounded-xl border border-dashed border-slate-200 px-2.5 py-2 text-left text-[12px] font-semibold leading-snug text-slate-600 transition hover:border-teal-300 hover:bg-teal-50/60 hover:text-teal-900 md:mt-1 md:gap-2.5 md:px-3 md:py-2.5 md:text-[13px]"
+        className="flex min-h-10 min-w-0 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-dashed border-slate-200 px-3 py-2 text-left text-xs font-semibold leading-snug text-slate-600 transition hover:border-teal-300 hover:bg-teal-50/60 hover:text-teal-900 md:mt-1 md:w-full md:shrink md:whitespace-normal md:gap-2.5 md:rounded-xl md:px-3 md:py-2.5 md:text-[13px]"
       >
         <Sparkles className="h-4 w-4 shrink-0 text-teal-600" aria-hidden />
         Smart match quiz
@@ -92,7 +92,7 @@ export function WorkspaceRail({
       {owner && (
         <a
           href="/admin/analytics"
-          className="flex min-w-0 items-center gap-2 rounded-xl bg-[#062e2f] px-2.5 py-2 text-left text-[12px] font-semibold leading-snug text-amber-100 transition hover:bg-[#0b3d3a] md:mt-1 md:gap-2.5 md:px-3 md:py-2.5 md:text-[13px]"
+          className="flex min-h-10 min-w-0 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-teal-700/20 bg-teal-50 px-3 py-2 text-left text-xs font-semibold leading-snug text-teal-900 transition hover:bg-teal-100 md:mt-1 md:w-full md:shrink md:whitespace-normal md:gap-2.5 md:rounded-xl md:px-3 md:py-2.5 md:text-[13px]"
         >
           <ShieldCheck className="h-4 w-4 shrink-0 text-amber-300" aria-hidden />
           Owner analytics

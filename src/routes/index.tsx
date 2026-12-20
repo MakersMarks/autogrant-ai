@@ -136,7 +136,7 @@ import {
   type IncomingBudgetEquipment,
 } from "@/components/autogrant/BudgetBuilder";
 import { EmptyState } from "@/components/autogrant/EmptyState";
-import { Compass, Upload } from "lucide-react";
+import { Compass, LogOut, Sparkles, Upload } from "lucide-react";
 import { composeLocation, parseLocation, type LiveGrant } from "@/lib/grants-gov/rules";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
 import {
@@ -704,6 +704,14 @@ function IndexComponent() {
     setStatusMessage("");
     setCockpitView(entry.key);
   }
+  const openQuestionnaire = () => {
+    const userId = userSession?.user?.id;
+    if (userId) {
+      window.localStorage.removeItem(`autogrant.onboardingDismissed:${userId}`);
+    }
+    setOnboardingDismissed(false);
+    setShowQuestionnaire(true);
+  };
   const openPathStep = (step: ApplicationStepKey) => {
     if (step === "profile") {
       if (!userSession) {
@@ -712,7 +720,7 @@ function IndexComponent() {
         return;
       }
       changeWorkspaceView("Profile");
-      setShowQuestionnaire(true);
+      openQuestionnaire();
       return;
     }
     if (step === "grant") {
@@ -770,6 +778,7 @@ function IndexComponent() {
   const [supportLastAccessBy, setSupportLastAccessBy] = useState("");
   const [settlingSupportRequest, setSettlingSupportRequest] = useState(false);
   const [showSupportConsole, setShowSupportConsole] = useState(false);
+  const [starkOpen, setStarkOpen] = useState(false);
   const checkSupportReadiness = useServerFn(supportAccessReadiness);
   const deleteVaultFileFn = useServerFn(deleteVaultFile);
   const [newPassword, setNewPassword] = useState("");
@@ -1709,9 +1718,19 @@ function IndexComponent() {
   const remainingNeeded = Math.max(fundingGoal - totalAwarded, 0);
   const fundingProgress =
     fundingGoal > 0 ? Math.min(Math.round((totalAwarded / fundingGoal) * 100), 100) : 0;
+  const setupDialogOpen = showQuestionnaire && Boolean(userSession) && !showAuth && !onboardingDismissed;
+
+  useEffect(() => {
+    if (!setupDialogOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [setupDialogOpen]);
 
   return (
-    <div className="operator-workspace min-h-screen bg-[#f5f8f7] text-slate-900 p-4 sm:p-6 font-sans space-y-5">
+    <div className="operator-workspace min-h-screen bg-[#f5f8f7] p-3 font-sans text-slate-900 space-y-3 sm:p-6 sm:space-y-5">
       {showAuth && (
         <AuthModal
           recovery={showRecovery}
@@ -1840,8 +1859,8 @@ function IndexComponent() {
         </div>
       )}
 
-      {showQuestionnaire && userSession && !showAuth && !onboardingDismissed && (
-        <div className="fixed inset-0 z-[60]">
+      {setupDialogOpen && userSession && (
+        <div className="fixed inset-0 z-[60] h-[100dvh] overflow-hidden">
           <Onboarding
             initial={{
               project_name: intake?.project_name ?? "",
@@ -1918,8 +1937,8 @@ function IndexComponent() {
                   : "Profile questionnaire saved.",
               );
             }}
-            onRequestSupport={() => setShowSupportConsole(true)}
             onExit={() => {
+              setShowQuestionnaire(false);
               setOnboardingDismissed(true);
               window.localStorage.setItem(
                 `autogrant.onboardingDismissed:${userSession.user.id}`,
@@ -1931,21 +1950,21 @@ function IndexComponent() {
       )}
 
       {/* Header & Workspace Bar */}
-      <header className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:flex-row md:items-center">
-        <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#062e2f] font-display text-sm font-bold text-[#fcd34d] shadow-sm">
+      <header className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-3 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:px-5 sm:py-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#062e2f] font-display text-xs font-bold text-[#fcd34d] shadow-sm sm:h-11 sm:w-11 sm:rounded-xl sm:text-sm">
             AG
           </span>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-xl font-bold tracking-tight text-slate-900">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h1 className="whitespace-nowrap font-display text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
                 AutoGrant AI
               </h1>
-              <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-800 ring-1 ring-teal-700/10">
+              <span className="hidden rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-800 ring-1 ring-teal-700/10 sm:inline">
                 Applicant Workspace
               </span>
             </div>
-            <p className="mt-0.5 truncate text-xs text-slate-500">
+            <p className="truncate text-[11px] text-slate-500 sm:mt-0.5 sm:text-xs">
               {businessStage === "pre_launch"
                 ? "Pre-Launch · early idea, prototype, seed, local innovation, and setup"
                 : businessStage === "early_business"
@@ -1955,12 +1974,22 @@ function IndexComponent() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <NotificationBell
             notices={notices}
             onOpenTracker={() => setCockpitView("Tracker")}
             onOpenNotice={openNotice}
           />
+          <button
+            type="button"
+            aria-label="Ask Stark"
+            aria-expanded={starkOpen}
+            onClick={() => setStarkOpen(true)}
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-800 sm:px-3"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-teal-700" aria-hidden />
+            <span className="hidden sm:inline">Ask Stark</span>
+          </button>
           <select
             value={entityType}
             onChange={(e) => {
@@ -1975,7 +2004,8 @@ function IndexComponent() {
                   .catch(() => undefined);
               }
             }}
-            className="rounded-full border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+            aria-label="Business stage"
+            className="hidden rounded-full border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20 md:block"
           >
             <option value="Idea / Pre-Launch Founder">Pre-Launch</option>
             <option value="Early Business">Early Business (1 year or less)</option>
@@ -1994,68 +2024,21 @@ function IndexComponent() {
                 setShowAuth(true);
               }
             }}
-            className="max-w-[16rem] truncate rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:border-teal-300 hover:text-teal-800"
+            aria-label={userSession ? "Sign out" : "Sign in"}
+            className="inline-flex min-h-10 max-w-[16rem] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-500 transition hover:border-teal-300 hover:text-teal-800 sm:px-3"
           >
-            {userSession ? `Sign out · ${userSession.user.email}` : "Sign in"}
+            <LogOut className="h-3.5 w-3.5 sm:hidden" aria-hidden />
+            <span className="hidden truncate xl:inline">
+              {userSession ? `Sign out · ${userSession.user.email}` : "Sign in"}
+            </span>
+            <span className="hidden sm:inline xl:hidden">
+              {userSession ? "Sign out" : "Sign in"}
+            </span>
           </button>
         </div>
       </header>
 
-      {/* Before a profile exists every figure here is zero, which reads as failure
-          rather than a starting point; the Start here panel owns that state. */}
-      {intakeComplete ? (
-        <div
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"
-          aria-label="Funding summary"
-        >
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-              Stage
-            </p>
-            <p className="mt-1 text-sm font-bold text-slate-900">
-              {businessStage === "pre_launch"
-                ? "Pre-Launch"
-                : businessStage === "early_business"
-                  ? "Early Business"
-                  : "Established Business"}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-              Funding Goal
-            </p>
-            <p className="mt-1 text-sm font-bold text-slate-900">${fundingGoal.toLocaleString()}</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-              Recorded awarded
-            </p>
-            <p className="mt-1 text-sm font-bold text-teal-700">${totalAwarded.toLocaleString()}</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-              Remaining
-            </p>
-            <p className="mt-1 text-sm font-bold text-slate-900">
-              ${remainingNeeded.toLocaleString()}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-              Progress
-            </p>
-            <p className="mt-1 text-sm font-bold text-slate-900">{fundingProgress}%</p>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-teal-600 transition-all duration-500"
-                style={{ width: `${fundingProgress}%` }}
-              />
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      <main className="grid grid-cols-1 items-start gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
+      <main className="grid grid-cols-1 items-start gap-4 md:grid-cols-[220px_minmax(0,1fr)] md:gap-5">
         <WorkspaceRail
           current={cockpitView}
           deadlineCount={deadlineOverview.outlook.overdue + deadlineOverview.outlook.thisWeek}
@@ -2063,7 +2046,7 @@ function IndexComponent() {
           owner={ownerOnly}
         />
 
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-3 sm:space-y-4">
           <ApplicationPath
             steps={applicationPath}
             onOpen={openPathStep}
@@ -2103,7 +2086,7 @@ function IndexComponent() {
                     setShowAuth(true);
                     return;
                   }
-                  setShowQuestionnaire(true);
+                  openQuestionnaire();
                 }}
                 onBrowse={() => setCockpitView("Grants")}
               />
@@ -3447,6 +3430,9 @@ function IndexComponent() {
         activeGrant={selectedGrant ?? undefined}
         initialQuestion={copilotQuestion}
         onUploadFile={(file) => uploadVaultFile(file, { source: "spark" })}
+        open={starkOpen}
+        onOpenChange={setStarkOpen}
+        hideTrigger
         onReplyComplete={() => void reloadWorkspace()}
         onActionComplete={(action: Exclude<CopilotAction, { type: "none" }>) => {
           if (action.type === "add_budget_equipment_item") {

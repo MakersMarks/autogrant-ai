@@ -110,6 +110,9 @@ export function CopilotDrawer({
   onReplyComplete,
   initialQuestion,
   activeGrant,
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
 }: {
   isAuthenticated: boolean;
   onSignIn: () => void;
@@ -119,11 +122,21 @@ export function CopilotDrawer({
   onReplyComplete?: () => void;
   initialQuestion?: { id: number; text: string } | undefined;
   activeGrant?: Grant | undefined;
+  /** When set, the workspace header controls the panel. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** The workspace header has its own Ask Stark button. */
+  hideTrigger?: boolean;
 }) {
   const askCopilot = useServerFn(copilotChat);
   const runAction = useServerFn(executeCopilotAction);
   const reportDiagnostic = useServerFn(reportCopilotDiagnostic);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
   const [messages, setMessages] = useState<Message[]>(() => loadStoredMessages());
   const messagesRef = useRef<Message[]>(messages);
   const [draft, setDraft] = useState("");
@@ -598,7 +611,7 @@ export function CopilotDrawer({
     <>
       {open && (
         <section
-          className="fixed bottom-24 right-4 z-40 flex h-[min(76vh,740px)] w-[min(440px,calc(100vw-2rem))] animate-in flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.35)] backdrop-blur-xl"
+          className="fixed bottom-3 left-3 right-3 z-50 flex h-[min(82dvh,740px)] max-h-[calc(100dvh-1.5rem)] animate-in flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.35)] backdrop-blur-xl sm:bottom-4 sm:left-auto sm:right-4 sm:h-[min(78dvh,740px)] sm:w-[min(440px,calc(100vw-2rem))]"
           aria-label="Stark AI assistant"
         >
           <header className="relative flex items-center gap-3 border-b border-border px-4 py-3.5">
@@ -814,15 +827,17 @@ export function CopilotDrawer({
           </div>
         </section>
       )}
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-        className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-3 font-display text-sm font-bold text-primary-foreground shadow-[0_12px_40px_-10px_oklch(0.8_0.14_210/0.8)] transition hover:brightness-110"
-      >
-        {open ? <X className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-        {open ? "Close Stark" : "Chat with Stark"}
-      </button>
+      {!hideTrigger && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-3 font-display text-sm font-bold text-primary-foreground shadow-[0_12px_40px_-10px_oklch(0.8_0.14_210/0.8)] transition hover:brightness-110"
+        >
+          {open ? <X className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
+          {open ? "Close Stark" : "Chat with Stark"}
+        </button>
+      )}
     </>
   );
 }

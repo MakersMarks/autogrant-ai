@@ -63,11 +63,11 @@ export function NotificationBell({
           count === 0 ? "Notifications: nothing needs you now" : `Notifications: ${count} to check`
         }
         onClick={() => setOpen((value) => !value)}
-        className="relative rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-800"
+        className="relative inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-800 sm:px-3"
       >
         <span className="flex items-center gap-1.5">
           <Bell className="h-3.5 w-3.5" aria-hidden />
-          <span>Notifications</span>
+          <span className="hidden sm:inline">Notifications</span>
         </span>
         {count > 0 ? (
           <span className="absolute -right-1.5 -top-1.5 min-w-[1.1rem] rounded-full bg-amber-400 px-1 text-center text-[10px] font-bold leading-[1.1rem] text-[#062e2f]">

@@ -320,14 +320,11 @@ describe("Priority 5 onboarding qualifier", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Save failed");
   });
 
-  it("offers client support access inside the wizard instead of over the page", () => {
-    const onRequestSupport = vi.fn();
-    render(
-      <Onboarding initial={initial} onComplete={vi.fn()} onRequestSupport={onRequestSupport} />,
-    );
+  it("keeps the wizard header free of client support and setup wizard labels", () => {
+    render(<Onboarding initial={initial} onComplete={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Client support access" }));
-    expect(onRequestSupport).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Client support access" })).toBeNull();
+    expect(screen.queryByText("Setup Wizard")).toBeNull();
   });
 
   it("prefills a guest legal setup into a new account's first step", () => {
