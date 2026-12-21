@@ -1,7 +1,9 @@
 import { runDraftJob } from "./job-ledger";
 import {
+  buildSectionRepairRequest,
   buildSectionRequest,
   parseSectionBody,
+  SectionCompletionError,
   type DraftManifest,
   type PlannedSection,
 } from "./section-plan";
@@ -55,11 +57,19 @@ export async function draftDocumentThroughLedger(input: {
         title: section.heading,
       };
       const request = buildSectionRequest(input.manifest, planned, alreadyWritten);
-      const output = await input.generate(request.system, request.prompt);
-      return {
-        content: parseSectionBody(output.text, planned),
-        model: output.model || input.modelLabel,
+      const tryWrite = async (prompt: { system: string; prompt: string }) => {
+        const output = await input.generate(prompt.system, prompt.prompt);
+        return {
+          content: parseSectionBody(output.text, planned),
+          model: output.model || input.modelLabel,
+        };
       };
+      try {
+        return await tryWrite(request);
+      } catch (error) {
+        if (!(error instanceof SectionCompletionError)) throw error;
+        return await tryWrite(buildSectionRepairRequest(request, error.message));
+      }
     },
   }).catch(async (error: unknown) => {
     // The completed sections stay saved; recording the reason is what lets the

@@ -6,6 +6,8 @@
  * number, a placeholder or a heading is dropped whole: cutting a number out of a
  * sentence would leave broken grammar for the writer to copy.
  */
+import { stripAiFillerForVoiceSample } from "@/lib/ai/proposal-policy";
+
 export function toneSampleFromFounder(text: string, limit = 900): string {
   const plain = text
     .replace(/\[[^\]]*\]/gu, " ")
@@ -16,7 +18,7 @@ export function toneSampleFromFounder(text: string, limit = 900): string {
   if (!plain) return "";
   const sentences = plain
     .split(/(?<=[.!?])\s+/u)
-    .map((sentence) => sentence.trim())
+    .map((sentence) => stripAiFillerForVoiceSample(sentence.trim()))
     .filter((sentence) => sentence.length >= 15 && !/\d/u.test(sentence));
   const chosen: string[] = [];
   for (const sentence of sentences) {

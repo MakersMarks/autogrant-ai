@@ -1,6 +1,9 @@
 import { useRef } from "react";
 
-import type { DocumentType } from "@/lib/ai/proposal-policy";
+import {
+  stripAiFillerForVoiceSample,
+  type DocumentType,
+} from "@/lib/ai/proposal-policy";
 
 type Sections = ReadonlyArray<{ body: string }>;
 
@@ -67,11 +70,15 @@ export function useFounderVoice() {
         const originalSentences = new Set(
           original
             .split(SENTENCE)
-            .map((sentence) => sentence.trim().toLowerCase())
+            .flatMap((sentence) => [
+              sentence.trim().toLowerCase(),
+              stripAiFillerForVoiceSample(sentence.trim()).toLowerCase(),
+            ])
             .filter(Boolean),
         );
         for (const sentence of body.split(SENTENCE)) {
-          const clean = sentence.trim();
+          // Remove AI filler terms, but keep the founder's own words and rhythm.
+          const clean = stripAiFillerForVoiceSample(sentence.trim());
           if (clean && !originalSentences.has(clean.toLowerCase())) parts.push(clean);
         }
       }

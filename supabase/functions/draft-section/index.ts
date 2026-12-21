@@ -4120,6 +4120,19 @@ function normalizeLegalEntityType(value) {
   return LEGAL_ENTITY_ALIASES[trimmed] ?? trimmed;
 }
 
+// src/lib/drafting/draft-placeholders.ts
+var BRACKET = /\[([^\]\n]{1,80})\](?!\()/gu;
+function findBracketPlaceholders(text2) {
+  const found = /* @__PURE__ */ new Set();
+  for (const match of text2.matchAll(BRACKET)) {
+    const value = match[0]?.trim() ?? "";
+    if (!value || /^\[\s*\d+\s*\]$/u.test(value)) continue;
+    found.add(value);
+    if (found.size >= 40) break;
+  }
+  return [...found];
+}
+
 // src/lib/ai/proposal-policy.ts
 var intakeSchema = external_exports.object({
   project_name: external_exports.string().trim().max(200),
@@ -4173,7 +4186,24 @@ function toCleanText(md) {
   return md.replace(/^#{1,6}\s+/gm, "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1").replace(/(^|\s)\*(\S.+?)\*/g, "$1$2").replace(/`([^`]+)`/g, "$1").replace(/^\s*[-*]\s+/gm, "\u2022 ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").trim();
 }
 
+// src/lib/ai/standard-template.ts
+var SCAFFOLD_OPENING = "Scaffold: replace this paragraph with your own answer before filing.";
+var SCAFFOLD_MARKER = "[Insert your answer here]";
+var SCAFFOLD_SIGNATURES = [
+  SCAFFOLD_OPENING.toLowerCase(),
+  SCAFFOLD_MARKER.toLowerCase(),
+  "keep it to what",
+  "answer this section in your own words",
+  "delete this first sentence once your own words are in place."
+];
+function isScaffoldBody(body) {
+  const lower = body.toLowerCase();
+  return SCAFFOLD_SIGNATURES.some((signature) => lower.includes(signature));
+}
+
 // src/lib/drafting/section-plan.ts
+var SectionCompletionError = class extends Error {
+};
 function outline(plan) {
   return plan.map((section) => `${section.idx + 1}. ${section.title}`).join("\n");
 }
@@ -4183,7 +4213,13 @@ function limitsFor(section) {
   if (section.maxCharacters !== void 0)
     parts.push(`at most ${section.maxCharacters} characters`);
   if (section.maxPages !== void 0) parts.push(`at most ${section.maxPages} pages`);
-  return parts.length ? ` Keep this section to ${parts.join(" and ")}.` : "";
+  const cap = parts.length ? ` Keep this section to ${parts.join(" and ")}.` : "";
+  const target = section.targetWords === void 0 ? "" : ` Rubric-weighted word target: ${section.targetWords} words${section.sharePercent === void 0 ? "" : ` (${section.sharePercent}% of the whole word budget)`}.`;
+  const criteria = section.matchedCriteria?.length ? ` MATCHED RUBRIC CRITERIA FOR THIS SECTION (address every one within the word budget): ${section.matchedCriteria.map(
+    (criterion) => `${criterion.criterion}${criterion.weightPercent === void 0 ? "" : ` (${criterion.weightPercent}%)`}`
+  ).join(", ")}.` : "";
+  const budgetRule = section.maxWords !== void 0 || section.targetWords !== void 0 || criteria ? " Stay within the section word budget, never invent a missing fact, and never write a square-bracket placeholder." : "";
+  return `${cap}${target}${criteria}${budgetRule}`;
 }
 function buildSectionRequest(manifest, section, alreadyWritten = []) {
   const prior = alreadyWritten.map((item) => `## ${item.title}
@@ -4213,6 +4249,15 @@ Output exactly one heading line, then the body:
 Do not write any other section, do not repeat the outline, and do not add a preamble, closing note or commentary.${continuation}`
   };
 }
+function buildSectionRepairRequest(request, reason) {
+  return {
+    system: request.system,
+    prompt: `${request.prompt}
+
+REWRITE REQUIRED: ${reason}
+Write the same section again from the supplied facts only. Do not use square brackets or any placeholder. If a fact is missing, omit that claim. Do not add a note to the reader. Stay within the section word budget and address every matched rubric criterion listed for it.`
+  };
+}
 function normalizeHeading(value) {
   return value.toLowerCase().replace(/^\s*\d+[.)]\s*/u, "").replace(/[^a-z0-9]+/gu, " ").trim();
 }
@@ -4224,14 +4269,27 @@ function parseSectionBody(text2, section) {
     const expected = normalizeHeading(section.title);
     const matches = heading === expected || heading.includes(expected) || expected.includes(heading) || expected.length >= 20 && heading.startsWith(expected.slice(0, 20));
     if (!matches)
-      throw new Error(
+      throw new SectionCompletionError(
         `The AI wrote a different section ("${(parts[1] ?? "").trim()}") than the one requested. Nothing was saved from it.`
       );
   }
   const body = parts.length >= 3 ? (parts[2] ?? "").trim() : trimmed;
-  if (!body) throw new Error("The AI returned an empty section. Nothing was saved.");
+  if (!body)
+    throw new SectionCompletionError("The AI returned an empty section. Nothing was saved.");
+  const brackets = findBracketPlaceholders(body);
+  if (brackets.length)
+    throw new SectionCompletionError(
+      `The AI wrote a bracketed placeholder (${brackets[0]}) instead of a real fact. Nothing was saved. Answer the missing fact in Stark's interview, then generate this section again.`
+    );
+  if (isScaffoldBody(body))
+    throw new SectionCompletionError(
+      "The AI returned template prompt text instead of an answer. Nothing was saved. Add the missing fact and try again."
+    );
   const clean = toCleanText(body);
-  let limited = section.maxWords ? clampWords(clean, section.maxWords) : clean;
+  const wordCaps = [section.maxWords, section.targetWords].filter(
+    (value) => value !== void 0 && value > 0
+  );
+  let limited = wordCaps.length ? clampWords(clean, Math.min(...wordCaps)) : clean;
   if (section.maxCharacters) limited = clampCharacters(limited, section.maxCharacters);
   return limited;
 }
@@ -4560,9 +4618,17 @@ Deno.serve(async (request) => {
           idx: section.idx,
           title: section.heading
         };
-        const prompt = buildSectionRequest(manifest, planned, alreadyWritten);
-        const output = await generateSection(prompt.system, prompt.prompt);
-        return { content: parseSectionBody(output.text, planned), model: output.model };
+        const request2 = buildSectionRequest(manifest, planned, alreadyWritten);
+        const tryWrite = async (prompt) => {
+          const output = await generateSection(prompt.system, prompt.prompt);
+          return { content: parseSectionBody(output.text, planned), model: output.model };
+        };
+        try {
+          return await tryWrite(request2);
+        } catch (error) {
+          if (!(error instanceof SectionCompletionError)) throw error;
+          return await tryWrite(buildSectionRepairRequest(request2, error.message));
+        }
       }
     });
     if (result.status === "complete")

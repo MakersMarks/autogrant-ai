@@ -28,6 +28,7 @@ import { checkFigureGrounding } from "@/lib/drafting/figure-grounding";
 import { isProfileOrChoiceField } from "@/lib/grants/application-form";
 import { unsupportedClaims, type ClaimFinding } from "@/lib/drafting/claim-check";
 import { toneSampleFromFounder } from "@/lib/drafting/tone-sample";
+import { isScaffoldBody } from "./standard-template";
 import { saveIntakeProfile, stripUnsavedProfileDefaults } from "@/lib/onboarding-save";
 import {
   ensureDraftJob,
@@ -3168,6 +3169,17 @@ const documentRequestSchema = grantSchema.extend({
         maxWords: z.number().int().positive().optional(),
         maxCharacters: z.number().int().positive().optional(),
         maxPages: z.number().int().positive().optional(),
+        targetWords: z.number().int().positive().optional(),
+        sharePercent: z.number().min(0).max(100).optional(),
+        matchedCriteria: z
+          .array(
+            z.object({
+              criterion: z.string().min(1).max(1000),
+              weightPercent: z.number().min(0).max(100).optional(),
+            }),
+          )
+          .max(30)
+          .optional(),
       }),
     )
     .max(40)
@@ -3200,31 +3212,88 @@ type DraftContext = { supabase: SupabaseClient; userId: string };
  * by rubric weight, when the notice gives no section limits of its own. A
  * notice with no stated whole limit keeps the writer's normal behavior.
  */
+function sectionTitleMatches(title: string, candidate: string): boolean {
+  const normalize = (value: string) =>
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/gu, " ")
+      .trim();
+  const wanted = normalize(title);
+  const other = normalize(candidate);
+  return Boolean(
+    wanted && other && (wanted === other || wanted.includes(other) || other.includes(wanted)),
+  );
+}
+
 function applySectionSpaceBudget<
   T extends {
     title: string;
     maxWords?: number | undefined;
     maxCharacters?: number | undefined;
     maxPages?: number | undefined;
+    targetWords?: number | undefined;
+    sharePercent?: number | undefined;
+    matchedCriteria?: { criterion: string; weightPercent?: number | undefined }[] | undefined;
   },
->(sections: T[], requirements: GrantRequirementBOM | null): T[] {
-  if (sections.length < 2 || !requirements) return sections;
+>(
+  sections: T[],
+  requirements: GrantRequirementBOM | null,
+  playbook: ReturnType<typeof buildGrantPlaybook> | null,
+): T[] {
+  const questions = playbook?.questions ?? [];
+  const budgetSections = playbook?.spaceBudget?.sections ?? [];
+  const enriched = sections.map((section) => {
+    const question = questions.find((item) => sectionTitleMatches(section.title, item.question));
+    const budget = budgetSections.find((item) => sectionTitleMatches(section.title, item.title));
+    const targetWords = budget?.targetWords ?? question?.targetWords ?? section.targetWords;
+    const sharePercent =
+      budget?.sharePercent ?? question?.targetSharePercent ?? section.sharePercent;
+    const matchedCriteria = question?.matchedCriteria?.length
+      ? question.matchedCriteria
+      : budget?.matchedCriteria?.length
+        ? budget.matchedCriteria.map((criterion) => {
+            const weightPercent = playbook?.criteria.find(
+              (item) => item.criterion === criterion,
+            )?.weightPercent;
+            return {
+              criterion,
+              ...(weightPercent === undefined ? {} : { weightPercent }),
+            };
+          })
+        : section.matchedCriteria;
+    return {
+      ...section,
+      ...(targetWords === undefined ? {} : { targetWords }),
+      ...(sharePercent === undefined ? {} : { sharePercent }),
+      ...(matchedCriteria?.length ? { matchedCriteria } : {}),
+    };
+  });
+  if (sections.length < 2 || (!requirements && !playbook)) return enriched;
   if (
-    sections.some(
+    enriched.some(
       (section) =>
         section.maxWords !== undefined ||
         section.maxCharacters !== undefined ||
         section.maxPages !== undefined,
     )
   ) {
-    return sections;
+    return enriched;
   }
+  if (enriched.some((section) => section.targetWords !== undefined && section.targetWords > 0)) {
+    return enriched.map((section) =>
+      section.targetWords && section.targetWords > 0
+        ? { ...section, maxWords: section.targetWords }
+        : section,
+    );
+  }
+  if (!requirements) return enriched;
   const plan = planProposalSections(requirements as unknown as FunderRequirements);
-  if (plan.totalWordsBasis !== "stated" && plan.totalWordsBasis !== "page-limit") return sections;
-  if (plan.sections.length !== sections.length) return sections;
-  return sections.map((section, index) => {
+  if (plan.totalWordsBasis !== "stated" && plan.totalWordsBasis !== "page-limit") return enriched;
+  if (plan.sections.length !== enriched.length) return enriched;
+  return enriched.map((section, index) => {
     const target = plan.sections[index]?.maxWords;
-    return target && target > 0 ? { ...section, maxWords: target } : section;
+    return target && target > 0 ? { ...section, maxWords: target, targetWords: target } : section;
   });
 }
 
@@ -3507,6 +3576,9 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
         ...(section.maxWords === undefined ? {} : { maxWords: section.maxWords }),
         ...(section.maxCharacters === undefined ? {} : { maxCharacters: section.maxCharacters }),
         ...(section.maxPages === undefined ? {} : { maxPages: section.maxPages }),
+        ...(section.targetWords === undefined ? {} : { targetWords: section.targetWords }),
+        ...(section.sharePercent === undefined ? {} : { sharePercent: section.sharePercent }),
+        ...(section.matchedCriteria?.length ? { matchedCriteria: section.matchedCriteria } : {}),
       }))
     : requiredHeadings.map((title) => {
         const maxWords =
@@ -3523,7 +3595,11 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
       });
   // A stated whole-document word or page cap becomes a per-section word target
   // by rubric weight when the notice gives no section limits of its own.
-  const requiredSections = applySectionSpaceBudget(rawRequiredSections, requirements);
+  const requiredSections = applySectionSpaceBudget(
+    rawRequiredSections,
+    requirements,
+    requirementsPlaybook,
+  );
   const intakeText = [profile.project_name, profile.funding_purpose, profile.voice_sample]
     .filter(Boolean)
     .join(" \n ");
@@ -3597,6 +3673,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
       request.prompt,
       ...factsForDraft,
       ...(budgetJustificationText ? [budgetJustificationText] : []),
+      ...budgetEvidenceLines(savedBudget),
     ],
   };
 }
@@ -3688,10 +3765,14 @@ async function finishDraftJob(context: DraftContext, setup: DraftSetup) {
     throw new Error(
       "A section was empty after the evidence check. Review the source facts before continuing.",
     );
+  if (sections.some((section) => isScaffoldBody(section.body)))
+    throw new Error(
+      "AI output contained template scaffold text instead of an answer. No document was saved. Add the missing facts and generate again.",
+    );
   const brackets = sections.flatMap((section) => findBracketPlaceholders(section.body));
   if (brackets.length > 0)
     throw new Error(
-      `AI output contained a bracketed placeholder (${brackets[0]}). No document was saved.`,
+      `AI output contained a bracketed placeholder (${brackets[0]}). No document was saved. Answer that missing fact in Stark's interview, then generate this section again.`,
     );
   const narrative = assembleNarrative(sections);
   const fileName = documentFileName(

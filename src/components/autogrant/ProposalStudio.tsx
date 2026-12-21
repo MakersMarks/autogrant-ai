@@ -857,28 +857,56 @@ function ProposalStudioForGrant({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one automatic read per grant
   }, [readChecked, parsedBOM, parseBusy, canReadNotice]);
 
-  const playbookTargetWords = (title: string): number | undefined => {
+  const playbookSectionGuidance = (title: string) => {
     const wanted = title.trim().toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim();
-    if (!wanted) return undefined;
-    const match = playbook.questions.find((question) => {
-      if (question.targetWords === undefined) return false;
-      const text = question.question.trim().toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim();
-      return text === wanted || text.includes(wanted) || wanted.includes(text);
-    });
-    return match?.targetWords;
+    if (!wanted) return { matchedCriteria: [] };
+    const matchesTitle = (text: string) => {
+      const clean = text.trim().toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim();
+      return Boolean(clean) && (clean === wanted || clean.includes(wanted) || wanted.includes(clean));
+    };
+    const question = playbook.questions.find((item) => matchesTitle(item.question));
+    const budget = playbook.spaceBudget?.sections.find((item) => matchesTitle(item.title));
+    const targetWords = budget?.targetWords ?? question?.targetWords;
+    const sharePercent = budget?.sharePercent ?? question?.targetSharePercent;
+    const matchedCriteria = question?.matchedCriteria?.length
+      ? question.matchedCriteria
+      : (budget?.matchedCriteria ?? []).map((criterion) => {
+          const weightPercent = playbook.criteria.find(
+            (item) => item.criterion === criterion,
+          )?.weightPercent;
+          return {
+            criterion,
+            ...(weightPercent === undefined ? {} : { weightPercent }),
+          };
+        });
+    return {
+      ...(targetWords === undefined ? {} : { targetWords }),
+      ...(sharePercent === undefined ? {} : { sharePercent }),
+      matchedCriteria,
+    };
   };
+  const playbookTargetWords = (title: string): number | undefined =>
+    playbookSectionGuidance(title).targetWords;
   const sectionsFor = (docType: DocumentType) => {
     const required = requiredDocuments.find((document) => document.type === docType);
     if (!required?.headings.length) return undefined;
     return required.headings.map((title) => {
-      const targetWords = required.wordLimits[title] ?? playbookTargetWords(title);
+      const guidance = playbookSectionGuidance(title);
+      const maxWords = required.wordLimits[title] ?? guidance.targetWords;
       return {
         title,
-        ...(targetWords === undefined ? {} : { maxWords: targetWords }),
-      ...(required.characterLimits[title] === undefined
-        ? {}
-        : { maxCharacters: required.characterLimits[title] }),
-                ...(required.pageLimits[title] === undefined ? {} : { maxPages: required.pageLimits[title] }),
+        ...(maxWords === undefined ? {} : { maxWords }),
+        ...(guidance.targetWords === undefined ? {} : { targetWords: guidance.targetWords }),
+        ...(guidance.sharePercent === undefined ? {} : { sharePercent: guidance.sharePercent }),
+        ...(guidance.matchedCriteria.length
+          ? { matchedCriteria: guidance.matchedCriteria }
+          : {}),
+        ...(required.characterLimits[title] === undefined
+          ? {}
+          : { maxCharacters: required.characterLimits[title] }),
+        ...(required.pageLimits[title] === undefined
+          ? {}
+          : { maxPages: required.pageLimits[title] }),
       };
     });
   };

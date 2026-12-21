@@ -36,4 +36,13 @@ describe("tone sample from founder-edited text", () => {
     expect(toneSampleFromFounder("   ")).toBe("");
     expect(toneSampleFromFounder("2024, 24, 6,800.")).toBe("");
   });
+
+  it("strips AI filler terms while keeping the founder's own diction", () => {
+    const sample = toneSampleFromFounder(
+      "Furthermore, we gotta utilize the back room for intake. Our folks call the shop the dough room.",
+    );
+    expect(sample).toContain("gotta use the back room for intake");
+    expect(sample).toContain("Our folks call the shop the dough room.");
+    expect(sample).not.toMatch(/furthermore|utilize/iu);
+  });
 });

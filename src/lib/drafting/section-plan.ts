@@ -4,7 +4,10 @@ import {
   documentSpecs,
   toCleanText,
   type DocumentType,
+  type SectionCriterion,
 } from "@/lib/ai/proposal-policy";
+import { isScaffoldBody } from "@/lib/ai/standard-template";
+import { findBracketPlaceholders } from "./draft-placeholders";
 
 /**
  * A document is drafted one section at a time so a run that dies partway can be
@@ -19,6 +22,9 @@ export type PlannedSection = {
   maxWords?: number;
   maxCharacters?: number;
   maxPages?: number;
+  targetWords?: number;
+  sharePercent?: number;
+  matchedCriteria?: SectionCriterion[];
 };
 
 export type SectionLimit = {
@@ -26,7 +32,13 @@ export type SectionLimit = {
   maxWords?: number;
   maxCharacters?: number;
   maxPages?: number;
+  targetWords?: number;
+  sharePercent?: number;
+  matchedCriteria?: SectionCriterion[];
 };
+
+/** The model's answer is empty, mislabeled, placeholder-filled or a scaffold. */
+export class SectionCompletionError extends Error {}
 
 /** The manifest is the bank's memory: inputs frozen at start so a handoff inherits them. */
 export type DraftManifest = {
@@ -47,6 +59,11 @@ export function planSections(type: DocumentType, requested?: SectionLimit[]): Pl
     ...(section.maxWords === undefined ? {} : { maxWords: section.maxWords }),
     ...(section.maxCharacters === undefined ? {} : { maxCharacters: section.maxCharacters }),
     ...(section.maxPages === undefined ? {} : { maxPages: section.maxPages }),
+    ...(section.targetWords === undefined ? {} : { targetWords: section.targetWords }),
+    ...(section.sharePercent === undefined ? {} : { sharePercent: section.sharePercent }),
+    ...(section.matchedCriteria?.length
+      ? { matchedCriteria: section.matchedCriteria.map((item) => ({ ...item })) }
+      : {}),
   }));
 }
 
@@ -74,7 +91,30 @@ function limitsFor(section: PlannedSection) {
   if (section.maxCharacters !== undefined)
     parts.push(`at most ${section.maxCharacters} characters`);
   if (section.maxPages !== undefined) parts.push(`at most ${section.maxPages} pages`);
-  return parts.length ? ` Keep this section to ${parts.join(" and ")}.` : "";
+  const cap = parts.length ? ` Keep this section to ${parts.join(" and ")}.` : "";
+  const target =
+    section.targetWords === undefined
+      ? ""
+      : ` Rubric-weighted word target: ${section.targetWords} words${
+          section.sharePercent === undefined
+            ? ""
+            : ` (${section.sharePercent}% of the whole word budget)`
+        }.`;
+  const criteria = section.matchedCriteria?.length
+    ? ` MATCHED RUBRIC CRITERIA FOR THIS SECTION (address every one within the word budget): ${section.matchedCriteria
+        .map(
+          (criterion) =>
+            `${criterion.criterion}${
+              criterion.weightPercent === undefined ? "" : ` (${criterion.weightPercent}%)`
+            }`,
+        )
+        .join(", ")}.`
+    : "";
+  const budgetRule =
+    section.maxWords !== undefined || section.targetWords !== undefined || criteria
+      ? " Stay within the section word budget, never invent a missing fact, and never write a square-bracket placeholder."
+      : "";
+  return `${cap}${target}${criteria}${budgetRule}`;
 }
 
 /**
@@ -112,6 +152,17 @@ Do not write any other section, do not repeat the outline, and do not add a prea
   };
 }
 
+/** One corrective retry after a section fails the completion checks. */
+export function buildSectionRepairRequest(
+  request: { system: string; prompt: string },
+  reason: string,
+): { system: string; prompt: string } {
+  return {
+    system: request.system,
+    prompt: `${request.prompt}\n\nREWRITE REQUIRED: ${reason}\nWrite the same section again from the supplied facts only. Do not use square brackets or any placeholder. If a fact is missing, omit that claim. Do not add a note to the reader. Stay within the section word budget and address every matched rubric criterion listed for it.`,
+  };
+}
+
 function normalizeHeading(value: string): string {
   return value
     .toLowerCase()
@@ -138,14 +189,27 @@ export function parseSectionBody(text: string, section: PlannedSection): string 
       expected.includes(heading) ||
       (expected.length >= 20 && heading.startsWith(expected.slice(0, 20)));
     if (!matches)
-      throw new Error(
+      throw new SectionCompletionError(
         `The AI wrote a different section ("${(parts[1] ?? "").trim()}") than the one requested. Nothing was saved from it.`,
       );
   }
   const body = parts.length >= 3 ? (parts[2] ?? "").trim() : trimmed;
-  if (!body) throw new Error("The AI returned an empty section. Nothing was saved.");
+  if (!body)
+    throw new SectionCompletionError("The AI returned an empty section. Nothing was saved.");
+  const brackets = findBracketPlaceholders(body);
+  if (brackets.length)
+    throw new SectionCompletionError(
+      `The AI wrote a bracketed placeholder (${brackets[0]}) instead of a real fact. Nothing was saved. Answer the missing fact in Stark's interview, then generate this section again.`,
+    );
+  if (isScaffoldBody(body))
+    throw new SectionCompletionError(
+      "The AI returned template prompt text instead of an answer. Nothing was saved. Add the missing fact and try again.",
+    );
   const clean = toCleanText(body);
-  let limited = section.maxWords ? clampWords(clean, section.maxWords) : clean;
+  const wordCaps = [section.maxWords, section.targetWords].filter(
+    (value): value is number => value !== undefined && value > 0,
+  );
+  let limited = wordCaps.length ? clampWords(clean, Math.min(...wordCaps)) : clean;
   if (section.maxCharacters) limited = clampCharacters(limited, section.maxCharacters);
   return limited;
 }

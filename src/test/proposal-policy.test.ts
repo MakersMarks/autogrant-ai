@@ -18,6 +18,7 @@ import {
   funderRegisterDirective,
   inflatedWordingIn,
   stripInflatedWording,
+  stripAiFillerForVoiceSample,
   calibrateFounderVoiceSample,
   isRestrictedDocumentRequest,
   intakeSchema,
@@ -1079,5 +1080,54 @@ describe("Funder register and inflated wording", () => {
     expect(pair.text).toBe("We save time and cut waste.");
     const plain = "We serve 40 families in Cedar Rapids.";
     expect(stripInflatedWording(plain)).toEqual({ text: plain, removed: [], flagged: [] });
+  });
+  it("strips AI filler from a founder voice sample while keeping the founder's own words", () => {
+    const sample = stripAiFillerForVoiceSample(
+      "Furthermore, we gotta utilize the back room for intake. Our folks call the shop the dough room.",
+    );
+    expect(sample).toContain("gotta use the back room for intake");
+    expect(sample).toContain("Our folks call the shop the dough room.");
+    expect(sample).not.toMatch(/furthermore|utilize/iu);
+    expect(
+      stripAiFillerForVoiceSample(
+        "We will delve into the child care tapestry. Our folks call the shop the dough room.",
+      ),
+    ).toBe("Our folks call the shop the dough room.");
+  });
+});
+
+describe("Rubric-weighted section budgets in the drafting prompt", () => {
+  it("passes target words, share and matched criteria into the prompt", () => {
+    const built = buildDocumentPrompt(
+      "institutional",
+      {},
+      [],
+      {},
+      "V",
+      [
+        {
+          title: "Community Need",
+          maxWords: 600,
+          targetWords: 540,
+          sharePercent: 30,
+          matchedCriteria: [{ criterion: "Community need", weightPercent: 40 }],
+        },
+      ],
+    );
+    expect(built.system).toContain("SECTION WORD BUDGET AND RUBRIC TARGETS");
+    expect(built.system).toContain("target 540 words");
+    expect(built.system).toContain("30% of the whole word budget");
+    expect(built.system).toContain("Community need (40%)");
+    expect(built.system).toContain("address every matched rubric criterion");
+    const prompt = JSON.parse(built.prompt) as {
+      requiredSectionLimits: Array<Record<string, unknown>>;
+    };
+    expect(prompt.requiredSectionLimits[0]).toMatchObject({
+      heading: "Community Need",
+      maxWords: 600,
+      targetWords: 540,
+      sharePercent: 30,
+      matchedCriteria: [{ criterion: "Community need", weightPercent: 40 }],
+    });
   });
 });

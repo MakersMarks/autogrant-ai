@@ -687,6 +687,80 @@ describe("Proposal studio document selection", () => {
     ]);
   });
 
+  it("passes each section's playbook target words, share and matched criteria to the writer", async () => {
+    seedLegalFact([
+      "Criterion evidence — Community need: 18% of children in Linn County live in poverty (ACS 2023).",
+      "Criterion evidence — Plan quality: We will hire two staff by June 2027.",
+    ]);
+    serverFns.analyzeGrantRequirements.mockResolvedValue({
+      ...noticeBom,
+      extractionStatus: "full",
+      formatting: { submissionMedium: "portal_text_fields", wordCountLimit: 500 },
+      aiDraftableDocuments: [],
+      extractedPrompts: [
+        {
+          question: "Describe the community need your business addresses.",
+          evidenceQuote: "Describe the community need your business addresses.",
+          maxWords: 300,
+        },
+        {
+          question: "Explain your plan to deliver the work.",
+          evidenceQuote: "Explain your plan to deliver the work.",
+          maxWords: 300,
+        },
+      ],
+      rubricCriteria: [
+        { criterion: "Community need", weightPercent: 60, evidenceQuote: "Community need (60 points)" },
+        { criterion: "Plan quality", weightPercent: 40, evidenceQuote: "Plan quality (40 points)" },
+      ],
+    });
+    serverFns.draftDocumentStep.mockImplementation(
+      async ({ data }: { data: { requiredSections?: { title: string }[] } }) => {
+        const sections = (data.requiredSections ?? []).map((section) => ({
+          title: section.title,
+          body: body(section.title),
+        }));
+        return {
+          done: true,
+          total: sections.length,
+          drafted: sections,
+          applicationId: "app-1",
+          fileName: "Portal Responses",
+        };
+      },
+    );
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Read the notice and show the rubric" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: "Proposal documents" }));
+    fireEvent.click(screen.getByRole("button", { name: /Draft all required \(1 left\)/ }));
+    await waitFor(() => expect(serverFns.draftDocumentStep).toHaveBeenCalled());
+    const draft = serverFns.draftDocumentStep.mock.calls.at(-1)?.[0] as {
+      data: {
+        requiredSections?: Array<{
+          title: string;
+          targetWords?: number;
+          sharePercent?: number;
+          matchedCriteria?: Array<{ criterion: string; weightPercent?: number }>;
+        }>;
+      };
+    };
+    const sections = draft.data.requiredSections ?? [];
+    expect(sections).toHaveLength(2);
+    expect(sections.find((section) => /community need/iu.test(section.title))).toMatchObject({
+      targetWords: 300,
+      sharePercent: 60,
+      matchedCriteria: [{ criterion: "Community need", weightPercent: 60 }],
+    });
+    expect(sections.find((section) => /plan/iu.test(section.title))).toMatchObject({
+      targetWords: 200,
+      sharePercent: 40,
+      matchedCriteria: [{ criterion: "Plan quality", weightPercent: 40 }],
+    });
+  });
+
   it("uses the notice's exact questions as editor boxes, limits and Stark questions", async () => {
     seedLegalFact();
     const questionOne = "Describe your target market and how this $10,000 will increase capacity.";

@@ -4,6 +4,9 @@ type Heading = {
   maxWords?: number;
   maxCharacters?: number;
   maxPages?: number;
+  targetWords?: number;
+  sharePercent?: number;
+  matchedCriteria?: Array<{ criterion: string; weightPercent?: number }>;
 };
 
 // Hash the exact writer inputs. Do not put founder text or evidence into a query filter.
@@ -16,7 +19,16 @@ export async function resumeKey(
   const source = JSON.stringify([
     identity,
     applicationId ?? null,
-    plan.map((s) => [s.idx, s.title, s.maxWords, s.maxCharacters, s.maxPages]),
+    plan.map((s) => [
+      s.idx,
+      s.title,
+      s.maxWords,
+      s.maxCharacters,
+      s.maxPages,
+      s.targetWords,
+      s.sharePercent,
+      s.matchedCriteria,
+    ]),
     request.system,
     request.prompt,
   ]);

@@ -10,6 +10,7 @@ import {
 } from "@/lib/drafting/job-ledger";
 import {
   assembleNarrative,
+  buildSectionRepairRequest,
   buildSectionRequest,
   draftJobKey,
   parseSectionBody,
@@ -96,6 +97,33 @@ describe("per-section prompt", () => {
     expect(request.prompt).toContain("We repair commercial ovens in Des Moines.");
     expect(request.prompt).toContain("Do not repeat or contradict it");
   });
+
+  it("carries the playbook word target, share and matched criteria into the section request", () => {
+    const planned = planSections("portal_answers", [
+      {
+        title: "Community Need",
+        maxWords: 600,
+        targetWords: 480,
+        sharePercent: 30,
+        matchedCriteria: [{ criterion: "Community Need", weightPercent: 40 }],
+      },
+    ])[0]!;
+    expect(planned).toEqual({
+      idx: 0,
+      title: "Community Need",
+      maxWords: 600,
+      targetWords: 480,
+      sharePercent: 30,
+      matchedCriteria: [{ criterion: "Community Need", weightPercent: 40 }],
+    });
+    const request = buildSectionRequest({ system: "SYSTEM RULES", prompt: "{}", plan: [planned] }, planned);
+    expect(request.prompt).toContain("Rubric-weighted word target: 480 words (30% of the whole word budget)");
+    expect(request.prompt).toContain("Community Need (40%)");
+    expect(request.prompt).toContain("square-bracket placeholder");
+    expect(buildSectionRepairRequest(request, "bracketed placeholder").prompt).toContain(
+      "REWRITE REQUIRED: bracketed placeholder",
+    );
+  });
 });
 
 describe("section parsing", () => {
@@ -127,6 +155,22 @@ describe("section parsing", () => {
     const planned = planSections("portal_answers")[0]!;
     const body = parseSectionBody(`${"word ".repeat(200)}`, planned);
     expect(body.split(/\s+/u).length).toBeLessThanOrEqual(101);
+  });
+
+  it("enforces the playbook word target when the notice gives no section cap", () => {
+    const planned = planSections("portal_answers", [{ title: "Need", targetWords: 20 }])[0]!;
+    const body = parseSectionBody("word ".repeat(60), planned);
+    expect(body.split(/\s+/u).length).toBeLessThanOrEqual(21);
+  });
+
+  it("rejects a bracketed placeholder or scaffold instead of saving it", () => {
+    const planned = planSections("letter_of_inquiry")[0]!;
+    expect(() => parseSectionBody("We serve families in [City].", planned)).toThrow(
+      /bracketed placeholder/i,
+    );
+    expect(() =>
+      parseSectionBody("Answer this section in your own words: describe the need.", planned),
+    ).toThrow(/template prompt text/i);
   });
 });
 

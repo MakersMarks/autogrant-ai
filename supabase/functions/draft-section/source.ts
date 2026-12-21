@@ -10,7 +10,12 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { runDraftJob } from "@/lib/drafting/job-ledger";
-import { buildSectionRequest, parseSectionBody } from "@/lib/drafting/section-plan";
+import {
+  buildSectionRepairRequest,
+  buildSectionRequest,
+  parseSectionBody,
+  SectionCompletionError,
+} from "@/lib/drafting/section-plan";
 import {
   createSupabaseLedger,
   markJobComplete,
@@ -386,9 +391,17 @@ Deno.serve(async (request) => {
           idx: section.idx,
           title: section.heading,
         };
-        const prompt = buildSectionRequest(manifest, planned, alreadyWritten);
-        const output = await generateSection(prompt.system, prompt.prompt);
-        return { content: parseSectionBody(output.text, planned), model: output.model };
+        const request = buildSectionRequest(manifest, planned, alreadyWritten);
+        const tryWrite = async (prompt: { system: string; prompt: string }) => {
+          const output = await generateSection(prompt.system, prompt.prompt);
+          return { content: parseSectionBody(output.text, planned), model: output.model };
+        };
+        try {
+          return await tryWrite(request);
+        } catch (error) {
+          if (!(error instanceof SectionCompletionError)) throw error;
+          return await tryWrite(buildSectionRepairRequest(request, error.message));
+        }
       },
     });
     if (result.status === "complete")
