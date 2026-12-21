@@ -1,3 +1,8 @@
+import {
+  monthsInBusinessFromProfile,
+  startDateForMonths,
+} from "@/lib/business-age";
+
 /**
  * The four facts that decide most small-business eligibility rules — team size,
  * operating tenure, annual revenue and income band — stored on `profiles` as
@@ -5,7 +10,8 @@
  *
  * Profiles are read with `select("*")`, so a database that has not added these
  * columns yet simply returns rows without them. Every reader treats a missing or
- * empty value as unknown and never invents a number.
+ * empty value as unknown and never invents a number. Operating months are read
+ * through business-age.ts so they advance with time.
  */
 export const ELIGIBILITY_FACT_COLUMNS = {
   employeeCount: "employee_count",
@@ -43,15 +49,52 @@ function factNumber(value: unknown): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
-export function eligibilityFactsFromProfile(row: object | null | undefined): EligibilityFacts {
+export function eligibilityFactsFromProfile(
+  row: object | null | undefined,
+  now: Date = new Date(),
+): EligibilityFacts {
   if (!row) return EMPTY_ELIGIBILITY_FACTS;
   const source = row as Record<string, unknown>;
   const band = source[ELIGIBILITY_FACT_COLUMNS.incomeBand];
   return {
     employeeCount: factNumber(source[ELIGIBILITY_FACT_COLUMNS.employeeCount]),
-    monthsInBusiness: factNumber(source[ELIGIBILITY_FACT_COLUMNS.monthsInBusiness]),
+    monthsInBusiness: monthsInBusinessFromProfile(row, now),
     annualRevenue: factNumber(source[ELIGIBILITY_FACT_COLUMNS.annualRevenue]),
     incomeBand: band === "lmi" || band === "above_lmi" ? band : "",
+  };
+}
+
+/**
+ * The profile update for an operating-months edit. Saving the same current age
+ * keeps the existing anchor, so an ordinary Save never resets the clock. A new
+ * number becomes a start date, and clearing the answer clears that date too.
+ */
+export function eligibilityMonthsUpdate(
+  existing: object | null | undefined,
+  incoming: number | null,
+  now: Date = new Date(),
+): { months_in_business: number | null; formation_date?: string | null } {
+  const source = (existing ?? {}) as Record<string, unknown>;
+  const hasFormationColumn = Object.prototype.hasOwnProperty.call(source, "formation_date");
+  if (incoming === null || incoming <= 0) {
+    return {
+      months_in_business: incoming === null ? null : 0,
+      ...(hasFormationColumn ? { formation_date: null } : {}),
+    };
+  }
+  const current = monthsInBusinessFromProfile(source, now);
+  if (current !== null && incoming === current) {
+    const stored = source["months_in_business"];
+    return {
+      months_in_business:
+        typeof stored === "number" && Number.isFinite(stored) && stored >= 0
+          ? Math.round(stored)
+          : incoming,
+    };
+  }
+  return {
+    months_in_business: incoming,
+    ...(hasFormationColumn ? { formation_date: startDateForMonths(incoming, now) } : {}),
   };
 }
 

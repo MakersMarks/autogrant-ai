@@ -13,6 +13,7 @@ import {
   toggleTask,
   withDeadline,
   withOutcome,
+  withSubmission,
   type ApplicationPlan,
 } from "../lib/application-plan";
 import {
@@ -48,6 +49,7 @@ import { DeadlineCalendar } from "./autogrant/DeadlineCalendar";
 import { directoryPrograms } from "@/lib/grants/directory";
 import { burstConfetti } from "@/lib/celebrate";
 import { EmptyState } from "./autogrant/EmptyState";
+import { SubmissionConfirmationDialog } from "./autogrant/SubmissionConfirmationDialog";
 
 const STATUS_LABELS: Record<ProposalDraft["status"], string> = {
   draft: "Draft",
@@ -137,7 +139,6 @@ export const ApplicationTracker = ({
   const [requirementsConfirmed, setRequirementsConfirmed] = useState(false);
   const [auditReviewed, setAuditReviewed] = useState(false);
   const [freshEyesConfirmed, setFreshEyesConfirmed] = useState(false);
-  const [externalSubmissionConfirmed, setExternalSubmissionConfirmed] = useState(false);
   const [savingStatus, setSavingStatus] = useState(false);
   /** True right after this sitting saved a submission, so the check is shown. */
   const [submissionSaved, setSubmissionSaved] = useState(false);
@@ -247,7 +248,7 @@ export const ApplicationTracker = ({
   ) => {
     if (!onStatusChange) {
       setStatusError("You cannot change the status right now.");
-      return;
+      return false;
     }
     setSavingStatus(true);
     setStatusError("");
@@ -269,8 +270,10 @@ export const ApplicationTracker = ({
       } else {
         setSubmissionSaved(false);
       }
+      return true;
     } catch (error) {
       setStatusError(error instanceof Error ? error.message : "We could not save the status.");
+      return false;
     } finally {
       setSavingStatus(false);
     }
@@ -1105,7 +1108,6 @@ export const ApplicationTracker = ({
                 onClick={() => {
                   setStatusError("");
                   setConfirmSubmission(true);
-                  setExternalSubmissionConfirmed(false);
                   setConfirmation("");
                 }}
                 className="text-xs bg-teal-600 hover:bg-teal-500 text-white px-3 py-1.5 rounded font-medium transition disabled:opacity-50"
@@ -1256,50 +1258,27 @@ export const ApplicationTracker = ({
               </div>
             </div>
           )}
-          {confirmSubmission && (
-            <div className="p-3 border border-amber-700 bg-amber-950/30 rounded-lg space-y-3">
-              <p className="text-xs text-amber-200">
-                Confirm this only after you file it yourself on the funder's site.
-              </p>
-              <label className="flex gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  checked={externalSubmissionConfirmed}
-                  onChange={(event) => setExternalSubmissionConfirmed(event.target.checked)}
-                />
-                I submitted this application through the official portal.
-              </label>
-              <input
-                aria-label="Submission confirmation number"
-                value={confirmation}
-                onChange={(event) => setConfirmation(event.target.value)}
-                maxLength={160}
-                placeholder="Confirmation / receipt number (optional)"
-                className="w-full bg-[#062e2f] border border-teal-800 rounded px-3 py-2 text-xs"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  disabled={savingStatus}
-                  onClick={() => setConfirmSubmission(false)}
-                  className="text-xs px-3 py-1.5 rounded border border-teal-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  disabled={savingStatus || !externalSubmissionConfirmed}
-                  onClick={() =>
-                    void changeStatus(selectedProposal, "submitted", {
-                      ...(confirmation.trim() ? { confirmation: confirmation.trim() } : {}),
-                      externalSubmissionConfirmed: true,
-                    })
-                  }
-                  className="text-xs px-3 py-1.5 rounded bg-teal-600 font-semibold disabled:opacity-50"
-                >
-                  {savingStatus ? "Saving…" : "Confirm Submission"}
-                </button>
-              </div>
-            </div>
-          )}
+          {confirmSubmission ? (
+            <SubmissionConfirmationDialog
+              title={selectedProposal.grantTitle}
+              busy={savingStatus}
+              error={statusError}
+              initialConfirmation={confirmation}
+              onCancel={() => setConfirmSubmission(false)}
+              onConfirm={async (value) => {
+                const ok = await changeStatus(selectedProposal, "submitted", {
+                  ...(value.trim() ? { confirmation: value.trim() } : {}),
+                  externalSubmissionConfirmed: true,
+                });
+                if (!ok) return;
+                if (selectedProposal) {
+                  updateSelectedPlan(
+                    withSubmission(readApplicationPlan(selectedProposal.id), value.trim()),
+                  );
+                }
+              }}
+            />
+          ) : null}
         </div>
       )}
     </div>

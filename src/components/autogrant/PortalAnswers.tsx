@@ -10,6 +10,24 @@ export type PortalAnswerLimit = {
   maxPages?: number;
 };
 
+export type PortalCharacterCountMode = "including_spaces" | "excluding_spaces" | "not_stated";
+
+/** Count characters the way the notice says it counts them. */
+export function portalCharacterCount(
+  body: string,
+  mode: PortalCharacterCountMode = "including_spaces",
+): number {
+  const text = body.trim();
+  if (mode === "excluding_spaces") return text.replace(/\s+/gu, "").length;
+  return text.length;
+}
+
+function characterModeLabel(mode: PortalCharacterCountMode): string {
+  if (mode === "excluding_spaces") return "spaces not counted";
+  if (mode === "not_stated") return "spaces counted by default";
+  return "spaces counted";
+}
+
 /**
  * The portal copy-paste station.
  *
@@ -26,6 +44,7 @@ export function PortalAnswers({
   sections,
   limits,
   prompts,
+  characterCountMode = "including_spaces",
   onChange,
 }: {
   sections: readonly AnswerSection[];
@@ -33,8 +52,15 @@ export function PortalAnswers({
   limits?: Readonly<Record<string, PortalAnswerLimit>> | undefined;
   /** The funder's own wording for a section title, quoted from the notice. */
   prompts?: Readonly<Record<string, string>> | undefined;
+  /** The playbook's rule for whether a character cap counts spaces. */
+  characterCountMode?: PortalCharacterCountMode | undefined;
   onChange: (index: number, body: string) => void;
 }) {
+  const mode: PortalCharacterCountMode =
+    characterCountMode === "excluding_spaces" || characterCountMode === "including_spaces"
+      ? characterCountMode
+      : "not_stated";
+  const modeLabel = characterModeLabel(mode);
   const [copied, setCopied] = useState<string>("");
   const timer = useRef<number | null>(null);
 
@@ -52,7 +78,7 @@ export function PortalAnswers({
     const words = bodyText ? bodyText.split(/\s+/u).length : 0;
     const overWords = limit.maxWords !== undefined && words > limit.maxWords;
     const overCharacters =
-      limit.maxCharacters !== undefined && bodyText.length > limit.maxCharacters;
+      limit.maxCharacters !== undefined && portalCharacterCount(bodyText, mode) > limit.maxCharacters;
     if (overWords || overCharacters) {
       toast.error("Shorten this answer before you copy.");
       return;
@@ -95,10 +121,15 @@ export function PortalAnswers({
           const question = prompts?.[section.title];
           const bodyText = section.body.trim();
           const words = bodyText ? bodyText.split(/\s+/u).length : 0;
-          const characters = bodyText.length;
+          const characters = portalCharacterCount(bodyText, mode);
           const overWords = wordLimit !== undefined && words > wordLimit;
           const overCharacters = characterLimit !== undefined && characters > characterLimit;
           const brackets = findBracketPlaceholders(section.body);
+          const limitBits = [
+            wordLimit !== undefined ? `${wordLimit} words` : "",
+            characterLimit !== undefined ? `${characterLimit} characters` : "",
+            pageLimit !== undefined ? `${pageLimit} ${pageLimit === 1 ? "page" : "pages"}` : "",
+          ].filter(Boolean);
           return (
             <div key={`${section.title}-${index}`} className="rounded-lg border border-border p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -107,11 +138,16 @@ export function PortalAnswers({
                   type="button"
                   onClick={() => void copy(section.title, section.body)}
                   disabled={brackets.length > 0 || overWords || overCharacters}
-                  className="min-h-8 rounded-lg border border-border px-2.5 text-[11px] font-semibold hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-10 items-center rounded-lg border border-forest/20 bg-white px-3 text-[11px] font-semibold text-forest transition hover:border-brass hover:bg-brass-soft disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {copied === section.title ? "Copied" : "Copy answer"}
                 </button>
               </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {limitBits.length
+                  ? `Limit: ${limitBits.join(" · ")}${characterLimit !== undefined ? ` (${modeLabel})` : ""}`
+                  : "The notice states no limit for this box."}
+              </p>
               {question && question !== section.title.trim() ? (
                 <p className="mt-1 text-xs text-foreground/80">The notice asks: “{question}”</p>
               ) : null}
@@ -133,6 +169,7 @@ export function PortalAnswers({
                 className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm leading-relaxed focus:outline-none"
               />
               <p
+                aria-live="polite"
                 className={`mt-1 text-[11px] ${
                   overWords || overCharacters
                     ? "font-semibold text-destructive"
@@ -142,6 +179,7 @@ export function PortalAnswers({
                 {words}
                 {wordLimit !== undefined ? ` / ${wordLimit}` : ""} words · {characters}
                 {characterLimit !== undefined ? ` / ${characterLimit}` : ""} characters
+                {characterLimit !== undefined ? ` (${modeLabel})` : ""}
                 {overWords
                   ? ` · ${words - wordLimit!} words over the published limit`
                   : wordLimit !== undefined

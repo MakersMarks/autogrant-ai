@@ -24,18 +24,18 @@ export function ContinueStrip({ title, status, onOpen }: ContinueStripProps) {
   return (
     <section
       aria-labelledby="continue-title"
-      className="relative overflow-hidden rounded-2xl border border-teal-200/80 bg-white p-4 pl-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-5 sm:pl-6"
+      className="relative overflow-hidden rounded-2xl border border-forest/10 bg-white p-4 pl-5 shadow-[0_12px_30px_-24px_rgba(10,46,35,0.45)] sm:p-5 sm:pl-6"
     >
-      <div aria-hidden className="absolute inset-y-0 left-0 w-1 bg-teal-700" />
+      <div aria-hidden className="absolute inset-y-0 left-0 w-1 bg-brass" />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-1">
           <p
             id="continue-title"
-            className="text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-700"
+            className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brass-ink"
           >
             Continue where you left off
           </p>
-          <p className="truncate font-display text-base font-bold tracking-tight text-slate-900 sm:text-lg" title={title}>
+          <p className="truncate font-headline text-base font-bold tracking-tight text-forest sm:text-lg" title={title}>
             {title}
           </p>
           <p className="text-xs text-slate-600">
@@ -45,7 +45,7 @@ export function ContinueStrip({ title, status, onOpen }: ContinueStripProps) {
         <button
           type="button"
           onClick={onOpen}
-          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-teal-600"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-forest px-4 py-2.5 text-xs font-bold text-paper transition hover:bg-forest-hover"
         >
           Open application tracker
           <ArrowRight className="h-3.5 w-3.5" aria-hidden />

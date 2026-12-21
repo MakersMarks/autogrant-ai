@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { monthsInBusinessFromProfile } from "@/lib/business-age";
 import {
   loadSavedRequirements,
   pastedPortalCriteria,
@@ -1136,6 +1137,8 @@ type FitProfileRow = {
   location?: string | null;
   demographics?: string[] | null;
   months_in_business?: number | null;
+  formation_date?: string | null;
+  created_at?: string | null;
   annual_revenue?: number | null;
   employee_count?: number | null;
   income_band?: string | null;
@@ -1183,6 +1186,7 @@ async function loadFitProfile(
 }
 
 function scoringProfileFromRow(row: FitProfileRow): GrantScoringProfile {
+  const months = monthsInBusinessFromProfile(row);
   return {
     projectName: row.project_name ?? "",
     entityType: row.entity_type ?? "",
@@ -1193,9 +1197,7 @@ function scoringProfileFromRow(row: FitProfileRow): GrantScoringProfile {
     fundingGoal: row.funding_goal ?? "",
     location: row.location ?? "",
     demographics: row.demographics ?? [],
-    ...(row.months_in_business !== null && row.months_in_business !== undefined
-      ? { monthsInBusiness: row.months_in_business }
-      : {}),
+    ...(months !== null ? { monthsInBusiness: months } : {}),
     ...(row.annual_revenue !== null && row.annual_revenue !== undefined
       ? { annualRevenue: row.annual_revenue }
       : {}),
@@ -1210,10 +1212,7 @@ function scoringProfileFromRow(row: FitProfileRow): GrantScoringProfile {
 
 function ownerFactsFromRow(row: FitProfileRow, evidence: readonly GrantScoringEvidence[]): OwnerFacts {
   const identifiers = evidence.map((doc) => `${doc.slotKey} ${doc.categoryTag ?? ""}`).join(" ");
-  const months =
-    typeof row.months_in_business === "number" && row.months_in_business >= 0
-      ? row.months_in_business
-      : null;
+  const months = monthsInBusinessFromProfile(row);
   const place = parseLocation(row.location ?? "");
   const tags = (row.demographics ?? []).map((tag) => String(tag).toLowerCase());
   let ownerType: OwnerType = "";
@@ -1538,7 +1537,7 @@ export async function auditGrantFitForUser(input: {
         businessStory: row.voice_sample ?? "",
         lifecycleStage: row.lifecycle_stage ?? "",
         employeeCount: row.employee_count ?? null,
-        monthsInBusiness: row.months_in_business ?? null,
+        monthsInBusiness: monthsInBusinessFromProfile(row),
         annualRevenue: row.annual_revenue ?? null,
         fundingGoal: Number.isFinite(goal) && goal > 0 ? goal : null,
         hasEin: ownerFacts.hasEin === true ? true : null,

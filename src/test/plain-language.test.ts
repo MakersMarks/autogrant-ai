@@ -136,6 +136,7 @@ const USER_FACING_FILES = [
   "src/components/autogrant/DeleteAccountPanel.tsx",
   "src/components/autogrant/DeadlineStrip.tsx",
   "src/components/autogrant/SubmissionTasksPanel.tsx",
+  "src/components/autogrant/SubmissionConfirmationDialog.tsx",
   "src/components/autogrant/BudgetBuilder.tsx",
   "src/components/autogrant/PortalAnswers.tsx",
   "src/components/autogrant/LocalNeedDataPanel.tsx",

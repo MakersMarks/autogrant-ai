@@ -54,9 +54,11 @@ import {
   answeredEligibilityFacts,
   eligibilityFactUpdate,
   eligibilityFactsFromProfile,
+  eligibilityMonthsUpdate,
   hasEligibilityFacts,
   incomeBandLabel,
 } from "@/lib/grants/eligibility-facts";
+import { monthsInBusinessFromProfile } from "@/lib/business-age";
 import {
   parseLocation,
   recomposeLocation,
@@ -2264,18 +2266,27 @@ export const saveIntake = createServerFn({ method: "POST" })
     return saved.row;
   });
 
+type LooseProfileResult = PromiseLike<{
+  data: Record<string, unknown> | null;
+  error: { message: string } | null;
+}>;
 type EligibilityFactsClient = {
   from(table: "profiles"): {
+    select(columns: string): {
+      eq(
+        column: "id",
+        value: string,
+      ): {
+        maybeSingle(): LooseProfileResult;
+      };
+    };
     update(values: Record<string, unknown>): {
       eq(
         column: "id",
         value: string,
       ): {
         select(columns: string): {
-          maybeSingle(): PromiseLike<{
-            data: object | null;
-            error: { message: string } | null;
-          }>;
+          maybeSingle(): LooseProfileResult;
         };
       };
     };
@@ -2300,15 +2311,27 @@ export const saveEligibilityFacts = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     // Newer than the generated database types; the zod schema above is the guard.
     const client = context.supabase as unknown as EligibilityFactsClient;
+    const now = new Date();
+    const { data: existing, error: readError } = await client
+      .from("profiles")
+      .select("*")
+      .eq("id", context.userId)
+      .maybeSingle();
+    if (readError) throw new Error(`Could not load your business details: ${readError.message}`);
+    if (!existing) throw new Error("Save your intake profile before adding business details.");
     const { data: saved, error } = await client
       .from("profiles")
-      .update({ ...eligibilityFactUpdate(data), updated_at: new Date().toISOString() })
+      .update({
+        ...eligibilityFactUpdate(data),
+        ...eligibilityMonthsUpdate(existing, data.monthsInBusiness, now),
+        updated_at: now.toISOString(),
+      })
       .eq("id", context.userId)
-      .select("employee_count, months_in_business, annual_revenue, income_band")
+      .select("*")
       .maybeSingle();
     if (error) throw new Error(`Could not save your business details: ${error.message}`);
     if (!saved) throw new Error("Save your intake profile before adding business details.");
-    return eligibilityFactsFromProfile(saved);
+    return eligibilityFactsFromProfile(saved, now);
   });
 
 export const draftProposal = createServerFn({ method: "POST" })
@@ -3511,7 +3534,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
       profile.county,
       profile.postal_code,
       profile.employee_count,
-      profile.months_in_business,
+      monthsInBusinessFromProfile(profile),
       profile.annual_revenue,
       profile.income_band,
     ]),

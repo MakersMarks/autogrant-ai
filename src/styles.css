@@ -569,6 +569,19 @@
   color: var(--foreground);
 }
 
+.operator-workspace h1,
+.operator-workspace h2,
+.operator-workspace h3,
+.operator-workspace h4 {
+  font-family: var(--font-headline);
+}
+
+.operator-workspace h2:not([class*="text-paper"]):not([class*="text-brass"]),
+.operator-workspace h3:not([class*="text-paper"]):not([class*="text-brass"]),
+.operator-workspace h4:not([class*="text-paper"]):not([class*="text-brass"]) {
+  color: #0a2e23;
+}
+
 .operator-workspace .bg-slate-950,
 .operator-workspace .bg-slate-900 {
   background-color: oklch(1 0 0);
@@ -619,8 +632,8 @@
 }
 
 .operator-workspace .operator-rail {
-  background-color: oklch(1 0 0);
-  border-color: oklch(0.9 0.01 255.508);
+  background-color: #0a2e23;
+  border-color: rgba(197, 155, 39, 0.28);
 }
 
 .operator-workspace .operator-rail .text-slate-400,
@@ -637,8 +650,8 @@
 }
 
 .operator-workspace .operator-rail [aria-current="page"] {
-  background-color: #0a2e23;
-  color: #f1e4b6;
+  background-color: #c59b27;
+  color: #0a2e23;
 }
 
 /* Surfaces and borders authored for the dark palette. */

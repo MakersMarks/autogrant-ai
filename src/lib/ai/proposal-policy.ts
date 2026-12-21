@@ -5,6 +5,7 @@ import { wordCount } from "@/lib/text/word-count";
 import { isProfileOrChoiceField } from "@/lib/grants/application-form";
 import { findBracketPlaceholders } from "@/lib/drafting/draft-placeholders";
 import { challengeAnswer, hasConcreteDetail } from "@/lib/drafting/question-challenge";
+import { monthsInBusinessFromProfile } from "@/lib/business-age";
 
 export type SectionCriterion = {
   criterion: string;
@@ -730,6 +731,12 @@ export function writerIntake(profile: unknown): unknown {
   const record = profile as Record<string, unknown>;
   const clean: Record<string, unknown> = {};
   for (const field of writerProfileFields) {
+    if (field === "months_in_business") {
+      const months = monthsInBusinessFromProfile(record);
+      if (months !== null) clean[field] = months;
+      else if (record[field] !== undefined) clean[field] = record[field];
+      continue;
+    }
     if (record[field] !== undefined) clean[field] = record[field];
   }
   return clean;

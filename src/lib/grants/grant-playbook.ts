@@ -11,6 +11,7 @@ import {
 } from "@/lib/ai/proposal-policy";
 import { buildNoticeTasks, type NoticeTask } from "@/lib/drafting/submission-tasks";
 import type { AdminRequirement } from "./admin-requirements";
+import { portalFileNaming, portalSafeFileName } from "./portal-file-names";
 import type { SectionRequirementReport } from "./section-requirements";
 
 type GrantPlaybookAdminItem = {
@@ -610,16 +611,10 @@ export function safeUploadFileName(
   separator: "_" | "-" = "_",
   prefix = "Attachment",
 ): string {
-  const base = name
-    .replace(/\.[a-z0-9]{1,6}$/iu, "")
-    .normalize("NFKD")
-    .replace(/[^A-Za-z0-9]+/gu, separator)
-    .replace(new RegExp(`${separator}+`, "gu"), separator)
-    .replace(new RegExp(`^${separator}+|${separator}+$`, "gu"), "")
-    .slice(0, 48);
-  const cleanPrefix = prefix.replace(/[^A-Za-z]/gu, "") || "Attachment";
-  return `${cleanPrefix}${index + 1}${separator}${base || "File"}.pdf`;
+  return portalSafeFileName(name, index, separator, prefix, "pdf");
 }
+
+export { portalFileNaming, portalSafeFileName } from "./portal-file-names";
 
 const CROSSWALK_STOP = new Set([
   "about",
@@ -976,9 +971,9 @@ export function buildGrantPlaybook(input: GrantPlaybookInput): GrantPlaybook {
   }
 
   const constraints = extractPlaybookConstraints(sourceText);
-  const fileSeparator = constraints.fileNaming?.separator ?? "_";
-  const filePrefix =
-    /^([A-Za-z]+)\d+[_-]/u.exec(constraints.fileNaming?.example ?? "")?.[1] ?? "Attachment";
+  const { separator: fileSeparator, prefix: filePrefix } = portalFileNaming(
+    constraints.fileNaming,
+  );
   const uploads: GrantPlaybook["uploads"] = [];
   const seenUploads = new Set<string>();
   const addUpload = (nameValue: string, mandatory: boolean, evidenceQuote?: string) => {

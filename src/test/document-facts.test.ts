@@ -73,6 +73,8 @@ describe("extractDocumentFacts", () => {
     });
     const months = facts.find((fact) => fact.key === "months_in_business");
     expect(months?.numberValue).toBe(93);
+    const formed = facts.find((fact) => fact.key === "formation_date");
+    expect(formed?.value).toBe("2019-03-14");
   });
 
   it("reads labelled revenue and employee counts", () => {

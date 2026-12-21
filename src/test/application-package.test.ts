@@ -85,12 +85,12 @@ describe("application package export", () => {
         },
       }),
     );
-    const document = unzipSync(archive["narratives/Need Narrative.docx"]!);
+    const document = unzipSync(archive["narratives/Need_Narrative.docx"]!);
 
     expect(strFromU8(document["word/document.xml"]!)).toContain("Project Need");
     expect(strFromU8(document["word/document.xml"]!)).toContain("A community needs this project.");
-    expect(strFromU8(archive["narratives/Need Narrative.pdf"]!)).toContain("%PDF-1.4");
-    expect(strFromU8(archive["narratives/Need Narrative.txt"]!)).toContain(
+    expect(strFromU8(archive["narratives/Need_Narrative.pdf"]!)).toContain("%PDF-1.4");
+    expect(strFromU8(archive["narratives/Need_Narrative.txt"]!)).toContain(
       "A community needs this project.",
     );
     expect(strFromU8(archive["requirements/compliance-checklist.txt"]!)).toContain("Vendor quote");
@@ -109,7 +109,7 @@ describe("application package export", () => {
     );
     const withinLimit = strFromU8(archive["requirements/formatting-report.txt"]!);
     expect(withinLimit).toContain("Page limit: 5");
-    expect(withinLimit).toContain("narratives/Need Narrative.pdf: 1 page(s), 7 words");
+    expect(withinLimit).toContain("narratives/Need_Narrative.pdf: 1 page(s), 7 words");
     expect(withinLimit).toContain("No generated PDF exceeds the stated limit.");
     expect(withinLimit).not.toContain("exceeds the 5-page limit");
     expect(strFromU8(archive["submission-checklist.txt"]!)).toContain("https://example.gov/apply");
@@ -117,7 +117,7 @@ describe("application package export", () => {
     expect(strFromU8(archive["README.txt"]!)).toContain("HOW TO USE THIS PACKAGE");
     expect(strFromU8(archive["README.txt"]!)).toContain("requirements/action-list.txt");
     expect(strFromU8(archive["README.txt"]!)).not.toContain("SF-424");
-    expect(Array.from(archive["vault/1-EIN verification.pdf"]!)).toEqual([0x25, 0x50, 0x44, 0x46]);
+    expect(Array.from(archive["vault/Attachment1_EIN_verification.pdf"]!)).toEqual([0x25, 0x50, 0x44, 0x46]);
 
     const profile = strFromU8(archive["applicant-profile.txt"]!);
     expect(profile).toContain("City: Davenport");
@@ -182,6 +182,34 @@ describe("application package export", () => {
     expect(letter).toContain("Page 1 of");
   });
 
+  it("sanitizes every exported file name with the playbook's naming rule", () => {
+    const archive = unzipSync(
+      buildApplicationPackage({
+        grantTitle: "Community Grant",
+        funder: "Example Funder",
+        amount: "$5,000",
+        fileNaming: { separator: "-", example: "Attachment1_ProjectNarrative.pdf" },
+        documents: [
+          {
+            fileName: "Need & Plan #1.docx",
+            sections: [{ title: "Need", body: "A real need." }],
+          },
+        ],
+        attachments: [
+          {
+            fileName: "Vendor Quote & W-9 #2.pdf",
+            bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]),
+          },
+        ],
+      }),
+    );
+    const names = Object.keys(archive);
+    expect(names).toContain("narratives/Need-Plan-1.pdf");
+    expect(names).toContain("narratives/Need-Plan-1.docx");
+    expect(names).toContain("vault/Attachment1-Vendor-Quote-W-9-2.pdf");
+    expect(names.every((name) => !/[\s&#?]/u.test(name))).toBe(true);
+  });
+
   it("renders markdown tables as real tables and highlights evidence notes in DOCX", () => {
     const archive = unzipSync(
       buildApplicationPackage({
@@ -210,11 +238,11 @@ describe("application package export", () => {
         ],
       }),
     );
-    const pdf = strFromU8(archive["narratives/Work Plan.pdf"]!);
+    const pdf = strFromU8(archive["narratives/Work_Plan.pdf"]!);
     expect(pdf).toContain("Month");
     expect(pdf).toContain("Deliverable");
     expect(pdf).not.toContain("| Month |");
-    const docx = unzipSync(archive["narratives/Work Plan.docx"]!);
+    const docx = unzipSync(archive["narratives/Work_Plan.docx"]!);
     const xml = strFromU8(docx["word/document.xml"]!);
     expect(xml).toContain("<w:tbl>");
     expect(xml).toContain('<w:highlight w:val="yellow"/>');
@@ -285,8 +313,8 @@ describe("application package export", () => {
         ],
       }),
     );
-    expect(archive["narratives/Plan for AutoGrant.ai.pdf"]).toBeDefined();
-    expect(archive["narratives/Plan for AutoGrant.ai.txt"]).toBeDefined();
+    expect(archive["narratives/Plan_for_AutoGrant_ai.pdf"]).toBeDefined();
+    expect(archive["narratives/Plan_for_AutoGrant_ai.txt"]).toBeDefined();
   });
 
   it("creates a readable, paginated PDF and reports unsupported glyphs rather than dropping them", async () => {
@@ -338,7 +366,7 @@ describe("application package export", () => {
     expect(report).toContain("FORMATTING CHECK");
     expect(report).toContain("Page limit: 1");
     expect(report).toContain("Word limit: 100");
-    expect(report).toContain("narratives/Project narrative.pdf: 2 page(s), 603 words");
+    expect(report).toContain("narratives/Project_narrative.pdf: 2 page(s), 603 words");
     expect(report).toContain("is 2 pages and exceeds the 1-page limit");
     expect(report).toContain("is 603 words and exceeds the 100-word limit");
     expect(report).toContain(
@@ -386,11 +414,11 @@ describe("application package export", () => {
         formatting: { fontFamily: "helvetica", fontSize: 12 },
       }),
     );
-    const docx = unzipSync(archive["narratives/Need Narrative.docx"]!);
+    const docx = unzipSync(archive["narratives/Need_Narrative.docx"]!);
     const docxXml = strFromU8(docx["word/document.xml"]!);
     expect(docxXml).toContain("Arial");
     expect(docxXml).toContain('w:sz w:val="24"');
-    expect(strFromU8(archive["narratives/Need Narrative.pdf"]!)).toContain("/BaseFont /Helvetica");
+    expect(strFromU8(archive["narratives/Need_Narrative.pdf"]!)).toContain("/BaseFont /Helvetica");
   });
 
   it("exports federal budget categories and neutralizes spreadsheet formula cells", () => {

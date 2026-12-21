@@ -10,6 +10,7 @@ const serverFns = vi.hoisted(() => ({
   loadGrantNoticeText: vi.fn(),
   loadGrantRequirements: vi.fn(),
   saveProposalDraft: vi.fn(),
+  updateApplicationStatus: vi.fn(),
   copilotChat: vi.fn(),
   executeCopilotAction: vi.fn(),
   lookupFunderHistory: vi.fn(),

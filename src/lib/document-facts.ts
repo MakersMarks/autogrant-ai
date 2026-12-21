@@ -272,7 +272,7 @@ export function extractDocumentFacts(text: string, options: { now?: Date } = {})
         const date = parseFullDate(line) ?? (nextLine ? parseFullDate(nextLine) : null);
         const dateLine = parseFullDate(line) ? line : nextLine ?? line;
         if (date) {
-          if (formationLabel && !found.has("formation_date"))
+          if ((formationLabel || startedLabel) && !found.has("formation_date"))
             add("formation_date", isoDate(date), dateLine);
           if (startedLabel && !found.has("months_in_business")) {
             const months = monthsBetween(date, now);

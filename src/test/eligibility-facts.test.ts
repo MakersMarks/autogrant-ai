@@ -5,6 +5,7 @@ import {
   answeredEligibilityFacts,
   eligibilityFactUpdate,
   eligibilityFactsFromProfile,
+  eligibilityMonthsUpdate,
   hasEligibilityFacts,
   incomeBandLabel,
   profileSupportsEligibilityFacts,
@@ -89,6 +90,44 @@ describe("profile eligibility facts", () => {
         incomeBand: "",
       }),
     ).toBe(false);
+  });
+
+  it("advances saved months from the account creation date", () => {
+    const idFacts = eligibilityFactsFromProfile(
+      {
+        months_in_business: 1,
+        created_at: "2026-12-13T15:00:00.000Z",
+      },
+      new Date("2027-01-13T15:00:00.000Z"),
+    );
+    expect(idFacts.monthsInBusiness).toBe(2);
+  });
+
+  it("keeps the existing anchor when the current age is saved again", () => {
+    const now = new Date("2027-01-13T15:00:00.000Z");
+    const row = {
+      months_in_business: 1,
+      created_at: "2026-12-13T15:00:00.000Z",
+      formation_date: null,
+    };
+    expect(eligibilityMonthsUpdate(row, 2, now)).toEqual({ months_in_business: 1 });
+  });
+
+  it("turns an edited month count into a start date and clears it with a blank", () => {
+    const now = new Date("2027-01-20T12:00:00.000Z");
+    const row = {
+      months_in_business: 1,
+      created_at: "2026-12-13T15:00:00.000Z",
+      formation_date: null,
+    };
+    expect(eligibilityMonthsUpdate(row, 5, now)).toEqual({
+      months_in_business: 5,
+      formation_date: "2026-08-20",
+    });
+    expect(eligibilityMonthsUpdate(row, null, now)).toEqual({
+      months_in_business: null,
+      formation_date: null,
+    });
   });
 
   it("shows a saved default zero as an unanswered field", () => {

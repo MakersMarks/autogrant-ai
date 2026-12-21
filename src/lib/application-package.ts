@@ -8,6 +8,12 @@ import {
 } from "@/lib/budget";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
 import { parseLocation } from "@/lib/grants-gov/rules";
+import {
+  portalFileNaming,
+  portalFileSegment,
+  portalSafeFileName,
+  type PortalFileNamingInput,
+} from "@/lib/grants/portal-file-names";
 
 export type PackageApplicant = {
   name?: string;
@@ -1691,9 +1697,12 @@ export function buildApplicationPackage(input: {
   reviewNotes?: readonly string[];
   /** Display date for the cover letter and sheet; defaults to today. */
   preparedOn?: string;
+  /** The notice's own file naming rule, when the playbook read one. */
+  fileNaming?: PortalFileNamingInput;
 }) {
   const files: Record<string, Uint8Array> = {};
   const used = new Set<string>();
+  const { separator: fileSeparator, prefix: filePrefix } = portalFileNaming(input.fileNaming);
   const narrativePaths: string[] = [];
   const formattingRows: Array<{ file: string; pages: number; words: number }> = [];
   const preparedOn = formatDate(input.preparedOn);
@@ -1753,7 +1762,8 @@ export function buildApplicationPackage(input: {
         ...(document.meta ?? {}),
       },
     };
-    const path = uniquePath(`narratives/${baseName}`, used);
+    const safeBaseName = portalFileSegment(baseName, fileSeparator) || "Document";
+    const path = uniquePath(`narratives/${safeBaseName}`, used);
     writeDocument(path, professional);
     narrativePaths.push(`${path}.docx`, `${path}.pdf`, `${path}.txt`);
     const pdfPath = `${path}.pdf`;
@@ -1823,8 +1833,13 @@ export function buildApplicationPackage(input: {
   }
 
   for (const [index, attachment] of (input.attachments ?? []).entries()) {
-    const safeName = safeFileName(attachment.fileName);
-    const path = uniquePath(`vault/${index + 1}-${safeName}`, used);
+    const safeName = portalSafeFileName(
+      attachment.fileName,
+      index,
+      fileSeparator,
+      filePrefix,
+    );
+    const path = uniquePath(`vault/${safeName}`, used);
     files[path] = attachment.bytes;
   }
 

@@ -2054,21 +2054,21 @@ function IndexComponent() {
       )}
 
       {/* Header & Workspace Bar */}
-      <header className="flex items-center justify-between gap-3 rounded-2xl border border-forest/10 bg-white px-3 py-3 shadow-[0_10px_30px_-24px_rgba(10,46,35,0.45)] sm:px-5 sm:py-4">
+      <header className="ag-hero-glow flex items-center justify-between gap-3 rounded-2xl border border-brass/30 bg-forest px-3 py-3 text-paper shadow-[0_18px_40px_-30px_rgba(10,46,35,0.8)] sm:px-5 sm:py-4">
         <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-forest font-headline text-xs font-bold text-brass-pale shadow-sm sm:h-11 sm:w-11 sm:rounded-xl sm:text-sm">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brass font-headline text-xs font-bold text-forest shadow-sm sm:h-11 sm:w-11 sm:rounded-xl sm:text-sm">
             AG
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <h1 className="whitespace-nowrap font-headline text-lg font-bold tracking-tight text-forest sm:text-xl">
+              <h1 className="whitespace-nowrap font-headline text-lg font-bold tracking-tight text-paper sm:text-xl">
                 AutoGrant AI
               </h1>
-              <span className="hidden rounded-full bg-brass-soft px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-brass-ink ring-1 ring-brass/30 sm:inline">
+              <span className="hidden rounded-full bg-brass-soft px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-brass-ink ring-1 ring-brass/50 sm:inline">
                 Applicant Workspace
               </span>
             </div>
-            <p className="truncate text-[11px] text-slate-500 sm:mt-0.5 sm:text-xs">
+            <p className="truncate text-[11px] text-paper/70 sm:mt-0.5 sm:text-xs">
               {businessStage === "pre_launch"
                 ? "Pre-Launch · early idea, prototype, seed, local innovation, and setup"
                 : businessStage === "early_business"
@@ -2089,9 +2089,9 @@ function IndexComponent() {
             aria-label="Ask Stark"
             aria-expanded={starkOpen}
             onClick={() => setStarkOpen(true)}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-forest/15 bg-white px-2.5 text-xs font-semibold text-slate-600 transition hover:border-brass hover:bg-brass-soft hover:text-forest sm:px-3"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 text-xs font-semibold text-paper transition hover:border-brass hover:bg-brass-soft hover:text-forest sm:px-3"
           >
-            <Sparkles className="h-3.5 w-3.5 text-brass-ink" aria-hidden />
+            <Sparkles className="h-3.5 w-3.5 text-brass-pale" aria-hidden />
             <span className="hidden sm:inline">Ask Stark</span>
           </button>
           <select
@@ -2109,7 +2109,7 @@ function IndexComponent() {
               }
             }}
             aria-label="Business stage"
-            className="hidden rounded-full border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20 md:block"
+            className="hidden rounded-full border border-white/20 bg-white/10 py-1.5 pl-3 pr-8 text-xs font-semibold text-paper focus:outline-none focus:ring-2 focus:ring-brass/40 [&>option]:text-forest md:block"
           >
             <option value="Idea / Pre-Launch Founder">Pre-Launch</option>
             <option value="Early Business">Early Business (1 year or less)</option>
@@ -2129,7 +2129,7 @@ function IndexComponent() {
               }
             }}
             aria-label={userSession ? "Sign out" : "Sign in"}
-            className="inline-flex min-h-10 max-w-[16rem] items-center gap-1.5 rounded-full border border-forest/15 bg-white px-2.5 text-xs font-semibold text-slate-500 transition hover:border-brass hover:bg-brass-soft hover:text-forest sm:px-3"
+            className="inline-flex min-h-10 max-w-[16rem] items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 text-xs font-semibold text-paper/85 transition hover:border-brass hover:bg-brass-soft hover:text-forest sm:px-3"
           >
             <LogOut className="h-3.5 w-3.5 sm:hidden" aria-hidden />
             <span className="hidden truncate xl:inline">
@@ -2159,7 +2159,7 @@ function IndexComponent() {
           {statusMessage && (
             <p
               role={/error|could not|failed/i.test(statusMessage) ? "alert" : "status"}
-              className={`text-xs p-3 rounded-lg border ${/error|could not|failed/i.test(statusMessage) ? "text-red-400 border-red-800" : "text-teal-300 border-teal-800"}`}
+              className={`text-xs p-3 rounded-xl border ${/error|could not|failed/i.test(statusMessage) ? "border-clay/40 bg-clay-soft text-clay" : "border-sage/30 bg-sage-soft text-forest"}`}
             >
               {statusMessage}
             </p>
@@ -2168,14 +2168,14 @@ function IndexComponent() {
           <section className={cockpitView === "Dashboard" ? "space-y-4" : "hidden"}>
             <div className="flex flex-wrap items-end justify-between gap-2 pb-1">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-700">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brass-ink">
                   Dashboard
                 </p>
-                <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-900">
+                <h2 className="mt-1 font-headline text-2xl font-bold tracking-tight text-forest">
                   {viewLabel("Dashboard")}
                 </h2>
               </div>
-              <p className="text-xs text-slate-500">Your funding at a glance.</p>
+              <p className="text-xs text-slate-600">Your funding at a glance.</p>
             </div>
             {intakeComplete ? null : (
               <StartHere
@@ -2202,30 +2202,30 @@ function IndexComponent() {
                 />
               ) : null}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-                <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                <div className="space-y-1 rounded-2xl border border-brass/30 bg-forest p-4 text-paper shadow-[0_12px_30px_-24px_rgba(10,46,35,0.55)]">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-brass-pale">
                     Active funding project
                   </p>
-                  <p className="truncate text-sm font-bold text-slate-900">{activeProject}</p>
+                  <p className="truncate text-sm font-bold text-paper">{activeProject}</p>
                 </div>
-                <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                <div className="space-y-1 rounded-2xl border border-brass/35 bg-brass-soft/60 p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-brass-ink">
                     {RECORDED_AWARDED_LABEL}
                   </p>
-                  <p className="text-xl font-bold tracking-tight text-teal-700">
+                  <p className="text-xl font-bold tracking-tight tabular-nums text-forest">
                     ${totalAwarded.toLocaleString()}
                   </p>
                 </div>
-                <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                <div className="space-y-1 rounded-2xl border border-forest/10 bg-white p-4 shadow-[0_12px_30px_-28px_rgba(10,46,35,0.35)]">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Remaining needed
                   </p>
-                  <p className="text-xl font-bold tracking-tight text-slate-900">
+                  <p className="text-xl font-bold tracking-tight tabular-nums text-forest">
                     ${remainingNeeded.toLocaleString()}
                   </p>
                 </div>
-                <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                <div className="space-y-1 rounded-2xl border border-sage/25 bg-sage-soft/50 p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sage">
                     Funding goal
                   </p>
                   {editingGoal ? (
@@ -2240,7 +2240,7 @@ function IndexComponent() {
                         autoFocus
                         aria-label="Funding goal"
                         inputMode="numeric"
-                        className="w-full bg-[#062e2f] border border-teal-800 rounded px-2 py-1 text-sm font-mono text-white"
+                        className="w-full rounded border border-forest/20 bg-white px-2 py-1 text-sm font-mono text-forest"
                         value={goalDraft}
                         onChange={(e) => setGoalDraft(e.target.value.replace(/\D/g, ""))}
                         onBlur={() => void saveGoal()}
@@ -2254,20 +2254,20 @@ function IndexComponent() {
                         setGoalDraft(String(fundingGoal || ""));
                         setEditingGoal(true);
                       }}
-                      className="text-xl font-bold tracking-tight text-slate-900 hover:underline decoration-dotted"
+                      className="text-xl font-bold tracking-tight tabular-nums text-forest hover:underline decoration-dotted"
                     >
                       ${fundingGoal.toLocaleString()}{" "}
-                      <span className="text-[10px] text-teal-200/70 font-sans">edit</span>
+                      <span className="text-[10px] font-sans text-sage">edit</span>
                     </button>
                   )}
                 </div>
-                <div className="space-y-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                <div className="space-y-1 rounded-2xl border border-forest/10 bg-white p-4 shadow-[0_12px_30px_-28px_rgba(10,46,35,0.35)]">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Goal progress ({fundingProgress}%)
                   </p>
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-forest/10">
                     <div
-                      className="h-full rounded-full bg-teal-600 transition-all duration-500"
+                      className="h-full rounded-full bg-forest transition-all duration-500"
                       style={{ width: `${fundingProgress}%` }}
                     />
                   </div>
@@ -2283,10 +2283,10 @@ function IndexComponent() {
                   onOpenTracker={() => setCockpitView("Tracker")}
                 />
 
-                <section className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                <section className="space-y-3 rounded-2xl border border-forest/10 bg-white p-5 shadow-[0_12px_30px_-24px_rgba(10,46,35,0.45)]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="font-display text-base font-bold text-slate-900">
+                      <h3 className="font-headline text-base font-bold text-forest">
                         Business bank details (entered by hand)
                       </h3>
                       <p className="text-xs leading-relaxed text-slate-500">
@@ -2299,13 +2299,13 @@ function IndexComponent() {
                       type="button"
                       disabled={syncingBank}
                       onClick={() => void syncBankDeposits()}
-                      className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-xs font-bold disabled:opacity-50"
+                      className="rounded-lg bg-forest px-3 py-1.5 text-xs font-bold text-paper transition hover:bg-forest-hover disabled:opacity-50"
                     >
                       {syncingBank ? "Refreshing…" : "Refresh workspace"}
                     </button>
                   </div>
                   {bankDeposits.length > 0 && (
-                    <ul className="space-y-1 text-xs text-teal-100/80 border-t border-teal-800 pt-2">
+                    <ul className="space-y-1 border-t border-forest/10 pt-2 text-xs text-slate-600">
                       {bankDeposits.map((deposit) => (
                         <li key={deposit.id} className="flex justify-between gap-2">
                           <span>
@@ -2316,7 +2316,7 @@ function IndexComponent() {
                               {deposit.receipt ? ` · receipt ${deposit.receipt}` : ""}
                             </span>
                           </span>
-                          <span className="font-semibold text-teal-700">
+                          <span className="font-semibold tabular-nums text-sage">
                             +${deposit.amount.toLocaleString()}
                           </span>
                         </li>
@@ -2341,12 +2341,12 @@ function IndexComponent() {
                   </button>
                 </section>
               )}
-              <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <section className="space-y-4 rounded-2xl border border-forest/10 bg-white p-5 shadow-[0_12px_30px_-24px_rgba(10,46,35,0.45)]">
                 <div>
-                  <h3 className="font-display text-base font-bold text-slate-900">
+                  <h3 className="font-headline text-base font-bold text-forest">
                     Grant readiness
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-600">
                     The profile and files saved in your workspace right now.
                   </p>
                 </div>
@@ -2368,8 +2368,8 @@ function IndexComponent() {
                 {intake &&
                   getIndustryDocumentRequirements(intake.industry, intake.entity_type).length >
                     0 && (
-                    <div className="border-t border-teal-800 pt-3 space-y-2 text-xs">
-                      <p className="text-teal-200/70">Documents for your industry</p>
+                    <div className="space-y-2 border-t border-forest/10 pt-3 text-xs">
+                      <p className="text-slate-600">Documents for your industry</p>
                       {getIndustryDocumentRequirements(intake.industry, intake.entity_type).map(
                         (requirement) => (
                           <ReadinessItem
@@ -2384,7 +2384,7 @@ function IndexComponent() {
                 <button
                   type="button"
                   onClick={() => setCockpitView("Grants")}
-                  className="px-4 py-2 rounded-lg bg-blue-600 text-xs font-bold"
+                  className="rounded-lg bg-forest px-4 py-2 text-xs font-bold text-paper transition hover:bg-forest-hover"
                 >
                   Find grants
                 </button>
@@ -3438,6 +3438,10 @@ function IndexComponent() {
               }
             : {})}
           {...(grantUserId ? { ownerId: grantUserId } : {})}
+          {...(activeProposal ? { applicationStatus: activeProposal.status } : {})}
+          {...(activeProposal?.confirmation
+            ? { applicationConfirmation: activeProposal.confirmation }
+            : {})}
           {...(studioInitialView ? { initialView: studioInitialView } : {})}
           voiceCalibrated={!!voiceProfile}
           businessFactsText={businessFactLines(businessAnswers).join("\n")}
@@ -3542,8 +3546,8 @@ function IndexComponent() {
 function ReadinessItem({ label, ready }: { label: string; ready: boolean }) {
   return (
     <div className="flex items-center justify-between gap-2 text-xs">
-      <span className="text-teal-100/80">{label}</span>
-      <span className={ready ? "text-teal-300" : "text-amber-400"}>{ready ? "✓" : "!"}</span>
+      <span className="text-slate-700">{label}</span>
+      <span className={ready ? "text-sage" : "text-clay"}>{ready ? "✓" : "!"}</span>
     </div>
   );
 }

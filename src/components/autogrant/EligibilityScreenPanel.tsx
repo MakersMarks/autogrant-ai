@@ -63,15 +63,20 @@ export function EligibilityScreenPanel({
         const userId = session?.data?.session?.user?.id;
         let ein = "";
         let uei = "";
+        let profileRow: Record<string, unknown> = {};
         const profileQuery = userId ? supabase.from?.("profiles") : undefined;
         if (userId && profileQuery) {
           const { data: profile } = await profileQuery
-            .select("ein, uei")
+            .select(
+              "ein, uei, employee_count, months_in_business, formation_date, created_at, lifecycle_stage",
+            )
             .eq("id", userId)
             .maybeSingle();
-          const row = profile as { ein?: string | null; uei?: string | null } | null;
-          ein = typeof row?.ein === "string" ? row.ein.trim() : "";
-          uei = typeof row?.uei === "string" ? row.uei.trim() : "";
+          if (profile && typeof profile === "object") {
+            profileRow = profile as Record<string, unknown>;
+          }
+          ein = typeof profileRow["ein"] === "string" ? profileRow["ein"].trim() : "";
+          uei = typeof profileRow["uei"] === "string" ? profileRow["uei"].trim() : "";
         }
         if (!active) return;
         setProfileEin(ein);
@@ -79,9 +84,10 @@ export function EligibilityScreenPanel({
           factsWithQuizAnswers(
             factsFromSaved(
               {
-                entity_type: applicant?.entityType ?? "",
-                location: applicant?.location ?? "",
-                demographics: applicant?.demographics ?? [],
+                ...profileRow,
+                entity_type: applicant?.entityType ?? profileRow["entity_type"] ?? "",
+                location: applicant?.location ?? profileRow["location"] ?? "",
+                demographics: applicant?.demographics ?? profileRow["demographics"] ?? [],
                 ein,
                 uei,
               },
@@ -121,6 +127,16 @@ export function EligibilityScreenPanel({
   const update = <K extends keyof OwnerFacts>(key: K, value: OwnerFacts[K]) => {
     if (key === "hasEin") setEinFromVault(false);
     setFacts((current) => ({ ...current, [key]: value }));
+    setMessage("");
+  };
+
+  const updateYears = (value: string) => {
+    const years = numberChange(value);
+    setFacts((current) => ({
+      ...current,
+      yearsInBusiness: years,
+      monthsInBusiness: years === null ? null : years * 12,
+    }));
     setMessage("");
   };
 
@@ -224,10 +240,13 @@ export function EligibilityScreenPanel({
                 aria-label="Years in business"
                 inputMode="numeric"
                 value={facts.yearsInBusiness ?? ""}
-                onChange={(event) => update("yearsInBusiness", numberChange(event.target.value))}
+                onChange={(event) => updateYears(event.target.value)}
                 className={`${field} w-full`}
                 placeholder="4"
               />
+              <span className="block text-[11px] text-muted-foreground">
+                This updates on its own as time passes.
+              </span>
             </label>
 
             <label className="space-y-1 text-xs">

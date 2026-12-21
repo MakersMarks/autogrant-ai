@@ -277,6 +277,9 @@ export function IntakeStudio({
                   setFactsDraft({ ...factsDraft, monthsInBusiness: parseFact(e.target.value) })
                 }
               />
+              <span className="block text-[11px] leading-relaxed text-muted-foreground">
+                This updates on its own each month. Change it to reset your start date.
+              </span>
             </label>
             <label className="space-y-1 text-xs text-muted-foreground">
               Annual revenue (USD)

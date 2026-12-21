@@ -25,6 +25,8 @@ export type NoticeTask = {
   /** A real calendar day, only when the notice gives a deadline to work back from. */
   dueDate?: string | undefined;
   required: boolean;
+  /** Evidence tasks: immediate self-service upload vs long-lead third party. */
+  leadTime?: "immediate" | "long_lead" | undefined;
 };
 
 export type NoticeTaskInput = {
@@ -152,6 +154,7 @@ export function buildNoticeTasks(
       hint: "Ask each partner in writing, give them the programme name and deadline, and keep the signed PDF.",
       ...(due(deadline, 10, today) ? { dueDate: due(deadline, 10, today) } : {}),
       required: true,
+      leadTime: "long_lead",
     });
   }
   const matchNotRequired =
@@ -187,6 +190,7 @@ export function buildNoticeTasks(
         : "Upload it to the Vault first, so the package and the portal carry the same file.",
       ...(dueDate ? { dueDate } : {}),
       required: true,
+      leadTime: longLead ? "long_lead" : "immediate",
     });
   }
 
@@ -419,6 +423,9 @@ export function readTaskSnapshot(grantId: string): NoticeTask[] {
           hint: typeof task["hint"] === "string" ? task["hint"] : "",
           ...(typeof task["dueDate"] === "string" ? { dueDate: task["dueDate"] } : {}),
           required: task["required"] === true,
+          ...(task["leadTime"] === "immediate" || task["leadTime"] === "long_lead"
+            ? { leadTime: task["leadTime"] }
+            : {}),
         },
       ];
     });

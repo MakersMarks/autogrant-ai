@@ -11,6 +11,7 @@ import {
   parseApplicationPlan,
   readApplicationPlan,
   withOutcome,
+  withSubmission,
   removeTask,
   saveApplicationPlan,
   toggleTask,
@@ -172,5 +173,22 @@ describe("post-submission record", () => {
 
   it("ignores a result the app does not write", () => {
     expect(readApplicationPlan("app-bad").outcome).toBeUndefined();
+  });
+});
+
+describe("submission log", () => {
+  it("stores the portal confirmation and date in the saved plan", () => {
+    const plan = withSubmission({ tasks: [] }, "  APP-123  ", "2026-12-21");
+    saveApplicationPlan("app-submission", plan);
+    expect(readApplicationPlan("app-submission").submission).toEqual({
+      confirmation: "APP-123",
+      submittedOn: "2026-12-21",
+    });
+  });
+
+  it("keeps the submission date when the confirmation is blank", () => {
+    expect(withSubmission({ tasks: [] }, "   ", "2026-12-21").submission).toEqual({
+      submittedOn: "2026-12-21",
+    });
   });
 });

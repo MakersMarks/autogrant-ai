@@ -8,6 +8,7 @@ import {
   factsWithVaultEin,
   hasEinEvidence,
   missingFacts,
+  savedFacts,
   screenEligibility,
   stateCodeFromLocation,
   type OwnerFacts,
@@ -207,6 +208,32 @@ describe("saved facts", () => {
     });
     expect(fromProfile.hasEin).toBe(true);
     expect(fromProfile.hasUei).toBe(true);
+  });
+
+  it("advances profile months and saved screen answers as time passes", () => {
+    const now = new Date("2027-01-13T15:00:00.000Z");
+    const fromProfile = factsFromProfile(
+      { months_in_business: 1, created_at: "2026-12-13T15:00:00.000Z" },
+      now,
+    );
+    expect(fromProfile.monthsInBusiness).toBe(2);
+    expect(fromProfile.yearsInBusiness).toBe(0);
+
+    const saved = factsFromSaved(
+      { months_in_business: 0, created_at: "2026-12-13T15:00:00.000Z" },
+      { yearsInBusiness: 1, monthsInBusiness: 12, monthsInBusinessAsOf: "2026-12-13" },
+      now,
+    );
+    expect(saved.monthsInBusiness).toBe(13);
+    expect(saved.yearsInBusiness).toBe(1);
+  });
+
+  it("writes the day an age answer was saved", () => {
+    const saved = savedFacts(
+      { ...EMPTY_OWNER_FACTS, yearsInBusiness: 2, monthsInBusiness: 24 },
+      new Date("2026-12-21T12:00:00Z"),
+    );
+    expect(saved["monthsInBusinessAsOf"]).toBe("2026-12-21");
   });
 
   it("lays saved answers over the profile facts", () => {

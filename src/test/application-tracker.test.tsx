@@ -328,6 +328,9 @@ describe("ApplicationTracker", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Community Grant/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirm External Submission" }));
+    fireEvent.change(screen.getByLabelText("Submission confirmation number"), {
+      target: { value: "APP-123" },
+    });
     fireEvent.click(
       screen.getByLabelText(/I submitted this application through the official portal/),
     );
@@ -339,7 +342,10 @@ describe("ApplicationTracker", () => {
     expect(onStatusChange).toHaveBeenCalledWith(
       proposal.id,
       "submitted",
-      expect.objectContaining({ externalSubmissionConfirmed: true }),
+      expect.objectContaining({
+        confirmation: "APP-123",
+        externalSubmissionConfirmed: true,
+      }),
     );
   });
 

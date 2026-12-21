@@ -84,6 +84,10 @@ export function SubmissionTasksPanel({
   const done = tasks.filter((task) => progress[task.key]).length;
   const percent = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
 
+  const immediateUploads = tasks.filter((task) => task.leadTime === "immediate");
+  const longLeadUploads = tasks.filter((task) => task.leadTime === "long_lead");
+  const otherTasks = tasks.filter((task) => !task.leadTime);
+
   const toggle = (task: NoticeTask) => {
     const next = { ...progress };
     if (next[task.key]) delete next[task.key];
@@ -113,11 +117,76 @@ export function SubmissionTasksPanel({
     );
   };
 
+  const renderTask = (task: NoticeTask) => {
+    const isDone = Boolean(progress[task.key]);
+    const days = task.dueDate ? daysBetween(task.dueDate) : null;
+    return (
+      <li key={task.key}>
+        <label className="flex cursor-pointer items-start gap-2.5 py-1">
+          <span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
+            <input
+              type="checkbox"
+              checked={isDone}
+              onChange={() => toggle(task)}
+              aria-label={`Sign off ${task.label}`}
+              className="peer h-5 w-5 cursor-pointer appearance-none rounded border border-forest/30 bg-white checked:border-forest checked:bg-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60"
+            />
+            {isDone ? (
+              <Check className="pointer-events-none absolute h-3.5 w-3.5 text-paper" aria-hidden />
+            ) : null}
+          </span>
+          <span className="min-w-0">
+            <span
+              className={`block text-xs font-semibold ${
+                isDone ? "text-muted-foreground line-through" : "text-forest"
+              }`}
+            >
+              {task.label}
+              {task.required ? null : (
+                <span className="ml-1 text-[10px] font-normal text-muted-foreground">
+                  (check it; it does not block)
+                </span>
+              )}
+            </span>
+            <span className="block text-[11px] text-muted-foreground">{task.hint}</span>
+            {task.leadTime === "long_lead" ? (
+              <span className="mt-0.5 block text-[11px] font-semibold text-clay">
+                Start now. Someone else must prepare this file.
+              </span>
+            ) : null}
+            {task.dueDate ? (
+              <span className="block text-[11px] font-medium text-sage">
+                Due {formatDay(task.dueDate)}
+                {days !== null
+                  ? days < 0
+                    ? " · past due"
+                    : days === 0
+                      ? " · today"
+                      : ` · ${days} day${days === 1 ? "" : "s"} left`
+                  : ""}
+              </span>
+            ) : null}
+            {task.key === "submit:portal" && guide.portalUrl ? (
+              <a
+                href={guide.portalUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-0.5 inline-block text-[11px] font-semibold text-brass-ink underline underline-offset-2"
+              >
+                Open the funder page
+              </a>
+            ) : null}
+          </span>
+        </label>
+      </li>
+    );
+  };
+
   return (
-    <section className="rounded-xl border border-border bg-background p-5 space-y-3">
+    <section className="space-y-3 rounded-xl border border-forest/10 bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h4 className="text-sm font-bold">Submission tasks</h4>
+          <h4 className="text-sm font-bold text-forest">Submission tasks</h4>
           <p className="mt-1 text-xs text-muted-foreground">
             {open.length
               ? `${open.length} required task${open.length === 1 ? "" : "s"} still open.`
@@ -132,7 +201,7 @@ export function SubmissionTasksPanel({
             type="button"
             onClick={addDates}
             disabled={!tasks.some((task) => task.dueDate)}
-            className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
+            className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-forest/15 px-2.5 py-1 text-[11px] font-semibold text-forest disabled:opacity-50"
           >
             <CalendarPlus className="h-3.5 w-3.5" aria-hidden />
             Add dates
@@ -140,8 +209,8 @@ export function SubmissionTasksPanel({
         </div>
       </div>
 
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-        <div className="h-full rounded-full bg-teal-600" style={{ width: `${percent}%` }} />
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-forest/10">
+        <div className="h-full rounded-full bg-forest" style={{ width: `${percent}%` }} />
       </div>
 
       {tasks.length === 0 ? (
@@ -149,72 +218,49 @@ export function SubmissionTasksPanel({
           Read the notice first. The tasks come from the funder&apos;s own words.
         </p>
       ) : (
-        <ul className="space-y-2">
-          {tasks.map((task) => {
-            const isDone = Boolean(progress[task.key]);
-            const days = task.dueDate ? daysBetween(task.dueDate) : null;
-            return (
-              <li key={task.key} className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => toggle(task)}
-                  aria-label={`Mark ${task.label} ${isDone ? "not done" : "done"}`}
-                  aria-pressed={isDone}
-                  className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                    isDone ? "border-teal-700 bg-teal-700 text-white" : "border-slate-400"
-                  }`}
-                >
-                  {isDone ? <Check className="h-3 w-3" aria-hidden /> : null}
-                </button>
-                <div className="min-w-0">
-                  <p
-                    className={`text-xs font-semibold ${isDone ? "text-muted-foreground line-through" : ""}`}
-                  >
-                    {task.label}
-                    {task.required ? null : (
-                      <span className="ml-1 text-[10px] font-normal text-muted-foreground">
-                        (check it; it does not block)
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">{task.hint}</p>
-                  {task.dueDate ? (
-                    <p className="text-[11px] font-medium text-teal-800">
-                      Due {formatDay(task.dueDate)}
-                      {days !== null
-                        ? days < 0
-                          ? " · past due"
-                          : days === 0
-                            ? " · today"
-                            : ` · ${days} day${days === 1 ? "" : "s"} left`
-                        : ""}
-                    </p>
-                  ) : null}
-                  {task.key === "submit:portal" && guide.portalUrl ? (
-                    <a
-                      href={guide.portalUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[11px] font-semibold text-teal-800 underline underline-offset-2"
-                    >
-                      Open the funder page
-                    </a>
-                  ) : null}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-4">
+          {longLeadUploads.length > 0 ? (
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-clay">
+                Long-lead third-party attachments
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                These wait on another person or company. Ask them now and sign off when the file is
+                in your Vault.
+              </p>
+              <ul className="mt-1.5 space-y-1">{longLeadUploads.map(renderTask)}</ul>
+            </div>
+          ) : null}
+          {immediateUploads.length > 0 ? (
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-sage">
+                Immediate self-service uploads
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                You can get these files yourself. Upload each one and sign off here.
+              </p>
+              <ul className="mt-1.5 space-y-1">{immediateUploads.map(renderTask)}</ul>
+            </div>
+          ) : null}
+          {otherTasks.length > 0 ? (
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-forest">
+                Other submission steps
+              </p>
+              <ul className="mt-1.5 space-y-1">{otherTasks.map(renderTask)}</ul>
+            </div>
+          ) : null}
+        </div>
       )}
       <p className="text-[11px] text-muted-foreground">
         Dates count back from the funder&apos;s close date. If the notice gives no date, the task
         has none. AutoGrant does not make one up.
       </p>
 
-      <div className="rounded-lg border border-teal-800/15 bg-teal-50/40 p-3">
+      <div className="rounded-lg border border-brass/35 bg-brass-soft/50 p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-          <p className="text-xs font-bold text-teal-900">How to file</p>
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-teal-800/70">
+          <p className="text-xs font-bold text-forest">How to file</p>
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-brass-ink">
             {guide.namedInNotice ? `The notice names ${guide.portal}` : "General steps"}
           </span>
         </div>
@@ -226,18 +272,18 @@ export function SubmissionTasksPanel({
         <ol className="mt-2 space-y-2">
           {guide.steps.map((step, index) => (
             <li key={step.title} className="flex gap-2">
-              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#062e2f] text-[10px] font-bold text-white">
+              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-forest text-[10px] font-bold text-paper">
                 {index + 1}
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold">{step.title}</p>
+                <p className="text-xs font-semibold text-forest">{step.title}</p>
                 <p className="text-[11px] text-muted-foreground">{step.detail}</p>
                 {index === 0 && guide.portalUrl ? (
                   <a
                     href={guide.portalUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[11px] font-semibold text-teal-800 underline underline-offset-2"
+                    className="text-[11px] font-semibold text-brass-ink underline underline-offset-2"
                   >
                     Open the official page
                   </a>

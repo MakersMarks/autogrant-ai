@@ -44,6 +44,22 @@ describe("notice submission tasks", () => {
     expect(byKey.get("submit:portal")?.dueDate).toBe("2027-03-31");
   });
 
+  it("marks immediate uploads and long-lead third-party attachments apart", () => {
+    const list = tasks({
+      noticeText: notice,
+      evidence: [
+        { name: "Vendor quote for ovens", mandatory: true, leadTime: "long_lead" },
+        { name: "W-9", mandatory: true, leadTime: "immediate" },
+      ],
+    });
+    const quote = list.find((task) => /Vendor quote for ovens/u.test(task.label));
+    const w9 = list.find((task) => /Attach W-9/u.test(task.label));
+    const support = list.find((task) => task.key === "letter:support");
+    expect(quote?.leadTime).toBe("long_lead");
+    expect(w9?.leadTime).toBe("immediate");
+    expect(support?.leadTime).toBe("long_lead");
+  });
+
   it("gives no date when the notice posts none", () => {
     for (const task of buildNoticeTasks({ noticeText: notice })) {
       expect(task.dueDate).toBeUndefined();

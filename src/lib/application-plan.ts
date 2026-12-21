@@ -23,10 +23,19 @@ export type ApplicationOutcome = {
   resubmitOn?: string;
 };
 
+export type ApplicationSubmission = {
+  /** Portal reference or receipt number typed by the founder. */
+  confirmation?: string;
+  /** The day the founder recorded the submission. */
+  submittedOn?: string;
+};
+
 export type ApplicationPlan = {
   deadline?: string;
   tasks: ApplicationTask[];
   outcome?: ApplicationOutcome;
+  /** Submission confirmation recorded after the founder filed on the portal. */
+  submission?: ApplicationSubmission;
   /** Saved here so tracker edits never erase the budget stored in plan JSON. */
   budget?: BudgetInput;
   /** Verified interview answers as structured `Label: answer` fact lines. */
@@ -77,15 +86,46 @@ export function parseApplicationPlan(value: unknown): ApplicationPlan {
   const deadline =
     typeof deadlineValue === "string" && isIsoDate(deadlineValue) ? deadlineValue : undefined;
   const outcome = parseOutcome(record["outcome"]);
+  const submission = parseSubmission(record["submission"]);
   const budget = isPlanBudget(record["budget"]) ? record["budget"] : undefined;
   const facts = parsePlanFacts(record["facts"]);
   return {
     ...(deadline ? { deadline } : {}),
     tasks,
     ...(outcome ? { outcome } : {}),
+    ...(submission ? { submission } : {}),
     ...(budget ? { budget } : {}),
     ...(facts.length ? { facts } : {}),
   };
+}
+
+/** Reads the saved submission log; empty or damaged values are dropped. */
+export function parseSubmission(value: unknown): ApplicationSubmission | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const confirmation =
+    typeof record["confirmation"] === "string" && record["confirmation"].trim()
+      ? record["confirmation"].trim().slice(0, 160)
+      : undefined;
+  const submittedOn =
+    typeof record["submittedOn"] === "string" && isIsoDate(record["submittedOn"])
+      ? record["submittedOn"]
+      : undefined;
+  if (!confirmation && !submittedOn) return undefined;
+  return {
+    ...(confirmation ? { confirmation } : {}),
+    ...(submittedOn ? { submittedOn } : {}),
+  };
+}
+
+/** Log a portal submission in the plan used by the tracker calendar. */
+export function withSubmission(
+  plan: ApplicationPlan,
+  confirmation: string,
+  submittedOn = localToday(),
+): ApplicationPlan {
+  const record = parseSubmission({ confirmation, submittedOn: isIsoDate(submittedOn) ? submittedOn : localToday() });
+  return { ...plan, ...(record ? { submission: record } : {}) };
 }
 
 /** Only the fields this app writes survive; a note is capped so the row stays small. */
@@ -168,6 +208,7 @@ export function saveApplicationPlan(applicationId: string, plan: ApplicationPlan
         ...(plan.deadline ? { deadline: plan.deadline } : {}),
         tasks: plan.tasks.slice(0, MAX_APPLICATION_TASKS),
         ...(plan.outcome ? { outcome: parseOutcome(plan.outcome) } : {}),
+        ...(plan.submission ? { submission: parseSubmission(plan.submission) } : {}),
         ...(plan.budget ? { budget: plan.budget } : {}),
         ...((plan.facts?.length ?? 0) > 0 ? { facts: plan.facts } : {}),
       }),

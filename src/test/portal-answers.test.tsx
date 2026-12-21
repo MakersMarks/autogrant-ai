@@ -54,6 +54,40 @@ describe("portal answers", () => {
     expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
   });
 
+  it("uses the notice's character count rule when spaces are excluded", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    const { unmount } = render(
+      <PortalAnswers
+        sections={[{ title: "Use of funds", body: "One two" }]}
+        limits={{ "Use of funds": { maxCharacters: 6 } }}
+        characterCountMode="excluding_spaces"
+        onChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByText(/Limit: 6 characters \(spaces not counted\)/)).toBeTruthy();
+    expect(screen.getByText(/6 \/ 6 characters \(spaces not counted\)/)).toBeTruthy();
+    const allowed = screen.getByRole("button", { name: "Copy answer" }) as HTMLButtonElement;
+    expect(allowed.disabled).toBe(false);
+    fireEvent.click(allowed);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("One two"));
+    unmount();
+
+    render(
+      <PortalAnswers
+        sections={[{ title: "Use of funds", body: "One two" }]}
+        limits={{ "Use of funds": { maxCharacters: 6 } }}
+        characterCountMode="including_spaces"
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.getByText(/7 \/ 6 characters \(spaces counted\)/)).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Copy answer" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
   it("blocks copying while an answer is over a published limit", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });

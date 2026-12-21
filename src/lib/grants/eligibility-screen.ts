@@ -1,5 +1,10 @@
 import { parseLocation } from "@/lib/grants-gov/rules";
 import { businessStageFromLifecycle } from "@/lib/business-stage";
+import {
+  isoCalendarDate,
+  monthsInBusinessFromProfile,
+  monthsSinceSavedAnswer,
+} from "@/lib/business-age";
 import { SAM_REGISTRATION_UI_VISIBLE } from "./sam-registration";
 
 /**
@@ -380,7 +385,10 @@ export function screenEligibility(
 }
 
 /** What the screen can read from a saved profile row, without inventing values. */
-export function factsFromProfile(profile: Record<string, unknown> | null | undefined): OwnerFacts {
+export function factsFromProfile(
+  profile: Record<string, unknown> | null | undefined,
+  now: Date = new Date(),
+): OwnerFacts {
   if (!profile) return EMPTY_OWNER_FACTS;
   const number = (value: unknown): number | null => {
     if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? value : null;
@@ -388,7 +396,7 @@ export function factsFromProfile(profile: Record<string, unknown> | null | undef
     const parsed = Number(value.replace(/[^0-9.]/gu, ""));
     return Number.isFinite(parsed) ? parsed : null;
   };
-  const months = number(profile["months_in_business"]);
+  const months = monthsInBusinessFromProfile(profile, now);
   // The Vault writes the EIN and UEI it reads into these profile columns. A
   // saved value is proof the business has the number, so the screen does not
   // ask the same question again.
@@ -423,8 +431,9 @@ export function factsFromProfile(profile: Record<string, unknown> | null | undef
 export function factsFromSaved(
   profile: Record<string, unknown> | null | undefined,
   saved: unknown,
+  now: Date = new Date(),
 ): OwnerFacts {
-  const base = factsFromProfile(profile);
+  const base = factsFromProfile(profile, now);
   if (!saved || typeof saved !== "object") return base;
   const input = saved as Record<string, unknown>;
   const bool = (value: unknown) => (typeof value === "boolean" ? value : null);
@@ -437,7 +446,31 @@ export function factsFromSaved(
   const ownerType: OwnerType = ["woman", "veteran", "minority", "none"].includes(owner)
     ? (owner as OwnerType)
     : base.ownerType;
-  const years = number(input["yearsInBusiness"]) ?? base.yearsInBusiness;
+  const savedYears = number(input["yearsInBusiness"]);
+  const savedMonths = number(input["monthsInBusiness"]);
+  const asOf = input["monthsInBusinessAsOf"];
+  const agedSaved =
+    savedMonths !== null
+      ? monthsSinceSavedAnswer(savedMonths, asOf, now)
+      : savedYears !== null
+        ? monthsSinceSavedAnswer(savedYears * 12, asOf, now)
+        : null;
+  const profileAnchored = Boolean(profile?.["created_at"] || profile?.["formation_date"]);
+  const useAgedSaved = agedSaved !== null && (asOf !== undefined || !profileAnchored);
+  const useProfileMonths =
+    !useAgedSaved && base.monthsInBusiness !== null && (profileAnchored || agedSaved === null);
+  const months =
+    (useAgedSaved
+      ? agedSaved
+      : useProfileMonths
+        ? base.monthsInBusiness
+        : (agedSaved ?? base.monthsInBusiness ?? (savedYears === null ? null : savedYears * 12))) ??
+    null;
+  const years = useAgedSaved
+    ? Math.floor((agedSaved ?? 0) / 12)
+    : useProfileMonths
+      ? Math.floor((base.monthsInBusiness ?? 0) / 12)
+      : (savedYears ?? base.yearsInBusiness);
   return {
     entityType: String(input["entityType"] ?? "") || base.entityType,
     hasEin: bool(input["hasEin"]) ?? base.hasEin,
@@ -450,17 +483,18 @@ export function factsFromSaved(
     city: String(input["city"] ?? "").trim() || base.city,
     ownerType,
     hasUei: bool(input["hasUei"]) ?? base.hasUei,
-    monthsInBusiness:
-      number(input["monthsInBusiness"]) ??
-      base.monthsInBusiness ??
-      (years === null ? null : years * 12),
+    monthsInBusiness: months,
     ...(base.lifecycleStage ? { lifecycleStage: base.lifecycleStage } : {}),
   };
 }
 
-/** The value saved on the account, unchanged shape. */
-export function savedFacts(facts: OwnerFacts): Record<string, unknown> {
-  return { ...facts };
+/** The value saved on the account, with the day its age answer was recorded. */
+export function savedFacts(facts: OwnerFacts, now: Date = new Date()): Record<string, unknown> {
+  const hasAge = facts.monthsInBusiness !== null || facts.yearsInBusiness !== null;
+  return {
+    ...facts,
+    ...(hasAge ? { monthsInBusinessAsOf: isoCalendarDate(now) } : {}),
+  };
 }
 
 const EIN_EVIDENCE_KEYS = new Set(["ein", "ein_letter"]);

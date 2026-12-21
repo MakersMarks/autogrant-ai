@@ -17,6 +17,7 @@ import {
   loadGrantNoticeText,
   loadGrantRequirements,
   saveProposalDraft,
+  updateApplicationStatus,
 } from "@/lib/ai/ai.functions";
 import type { DraftReadinessWarning } from "@/lib/drafting/readiness";
 import { loadQuizDisclosureNotes, loadQuizNotes } from "@/lib/quiz/storage";
@@ -60,6 +61,8 @@ import {
 import { StarkInterview } from "./StarkInterview";
 import { checkDocument, checkPackage } from "@/lib/ai/document-standards";
 import { buildGrantPlaybook } from "@/lib/grants/grant-playbook";
+import { portalFileNaming, portalFileSegment } from "@/lib/grants/portal-file-names";
+import type { ProposalDraft } from "@/lib/autopilot";
 import {
   programGuidanceForProgram,
   winnerResearchForProgram,
@@ -78,6 +81,7 @@ import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { loadDraftFacts, saveDraftFacts } from "@/lib/drafting/proof-notes";
 import { findBracketPlaceholders } from "@/lib/drafting/submission-checklist";
 import { SubmissionTasksPanel } from "./SubmissionTasksPanel";
+import { SubmissionConfirmationDialog } from "./SubmissionConfirmationDialog";
 import { EmptyState } from "./EmptyState";
 import { ClipboardCheck, FileText } from "lucide-react";
 import { factLine, factQuestionsFromText } from "@/lib/drafting/fact-questions";
@@ -87,7 +91,9 @@ import {
   loadApplicationFacts,
   saveApplicationFacts,
   seedApplicationDeadlineOnCreate,
+  persistApplicationPlan,
 } from "@/lib/application-plan-store";
+import { readApplicationPlan, withSubmission } from "@/lib/application-plan";
 import { playbookInterviewCriteria } from "@/lib/drafting/stark-interview";
 import { mergePlanFacts } from "@/lib/plan-facts";
 import {
@@ -222,6 +228,9 @@ type ProposalStudioProps = {
   applicant?: PackageApplicant;
   /** A saved tracker draft for this grant, so reopening updates it in place. */
   savedDraft?: { applicationId: string; narrative: string } | undefined;
+  /** Current tracker status for this application, when one exists. */
+  applicationStatus?: ProposalDraft["status"] | undefined;
+  applicationConfirmation?: string | undefined;
   initialView?: ProposalStudioView;
   onAskMissingDetails?: (context?: string, details?: BudgetLineDetails) => void;
   onClose: () => void;
@@ -241,6 +250,8 @@ function ProposalStudioForGrant({
   vaultAttachments = [],
   applicant,
   savedDraft,
+  applicationStatus,
+  applicationConfirmation,
   ownerId,
   initialView,
   onAskMissingDetails,
@@ -270,6 +281,10 @@ function ProposalStudioForGrant({
   });
   const [budgetHydrated, setBudgetHydrated] = useState(false);
   const [applicantApproved, setApplicantApproved] = useState(false);
+  const [showSubmissionDialog, setShowSubmissionDialog] = useState(false);
+  const [submissionSaved, setSubmissionSaved] = useState(false);
+  const [submissionBusy, setSubmissionBusy] = useState(false);
+  const [submissionError, setSubmissionError] = useState("");
   const [savedEligibility, setSavedEligibility] = useState<unknown>(null);
   useEffect(() => {
     if (!ownerId || !budgetInput) return;
@@ -436,6 +451,7 @@ function ProposalStudioForGrant({
   const loadRequirements = useServerFn(loadGrantRequirements);
   const loadNoticeText = useServerFn(loadGrantNoticeText);
   const saveDraft = useServerFn(saveProposalDraft);
+  const recordSubmissionStatus = useServerFn(updateApplicationStatus);
   const [dirty, setDirty] = useState(false);
   /** Private audit of the applicant's inputs. Shown here, never written into a draft. */
   const [preflight, setPreflight] = useState<{
@@ -1420,6 +1436,12 @@ function ProposalStudioForGrant({
       toast.error(`Could not copy ${section.title}`);
     }
   };
+  const portalDownloadName = (fileName: string) => {
+    const { separator } = portalFileNaming(playbook.constraints.fileNaming);
+    const ext = /\.([a-z0-9]{1,6})$/iu.exec(fileName)?.[1]?.toLowerCase() ?? "txt";
+    const stem = portalFileSegment(fileName.replace(/\.[^.]+$/u, ""), separator) || "Document";
+    return `${stem}.${ext}`;
+  };
   const download = () => {
     if (!current || placeholdersLeft() || scaffoldLeft(current.sections)) return;
     if (overLimitSections.length > 0) {
@@ -1427,9 +1449,10 @@ function ProposalStudioForGrant({
       return;
     }
     if (criticalAuditLeft()) return;
-    void saveBlobToDevice(current.fileName, plain(current.sections), {
+    const fileName = portalDownloadName(current.fileName);
+    void saveBlobToDevice(fileName, plain(current.sections), {
       mimeType: "text/plain;charset=utf-8",
-      title: current.fileName,
+      title: fileName,
     }).catch((error: unknown) => {
       toast.error(error instanceof Error ? error.message : "Could not save the document.");
     });
@@ -1468,7 +1491,7 @@ function ProposalStudioForGrant({
             }
           : {},
       );
-      const fileName = current.fileName.replace(/\.[^.]+$/u, "") + ".pdf";
+      const fileName = portalDownloadName(current.fileName.replace(/\.[^.]+$/u, "") + ".pdf");
       void saveBlobToDevice(fileName, new Blob([bytes], { type: "application/pdf" }), {
         title: fileName,
       }).catch((error: unknown) => {
@@ -1575,6 +1598,9 @@ function ProposalStudioForGrant({
             }
           : {}),
         attachments,
+        ...(playbook.constraints.fileNaming
+          ? { fileNaming: playbook.constraints.fileNaming }
+          : {}),
       });
       const fileName = `${
         grant.title
@@ -1920,6 +1946,7 @@ function ProposalStudioForGrant({
     audit: writerAudit,
     draftId,
   });
+  const canRecordSubmission = Boolean(appId) && applicationStatus === "submission_ready";
   const criticalFixes =
     audit?.reviewerReadiness.fixes.filter((fix) => fix.severity === "critical") ?? [];
   const lowDensityFixes =
@@ -2387,12 +2414,15 @@ function ProposalStudioForGrant({
   ) : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-0 backdrop-blur-sm sm:p-2">
-      <div className="relative flex h-[100dvh] w-full max-w-4xl flex-col rounded-none border border-border bg-card shadow-2xl sm:h-full sm:rounded-2xl">
-        <div className="flex shrink-0 justify-between items-start gap-4 border-b border-border p-4 sm:p-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest/50 p-0 backdrop-blur-sm sm:p-2">
+      <div className="relative flex h-[100dvh] w-full max-w-4xl flex-col overflow-hidden rounded-none border border-brass/30 bg-card shadow-2xl sm:h-full sm:rounded-2xl">
+        <div className="ag-hero-glow flex shrink-0 justify-between items-start gap-4 border-b border-brass/30 bg-forest p-4 text-paper sm:p-5">
           <div className="min-w-0">
-            <h3 className="text-lg font-display font-bold">Proposal studio</h3>
-            <p className="break-words text-xs text-muted-foreground">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brass-pale">
+              Grant Proposal Studio
+            </p>
+            <h3 className="mt-0.5 text-lg font-headline font-bold text-paper">Proposal studio</h3>
+            <p className="break-words text-xs text-paper/70">
               {grant.title} · {grant.funder}
             </p>
             {studioOfficialUrl && (
@@ -2400,7 +2430,7 @@ function ProposalStudioForGrant({
                 href={studioOfficialUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 inline-block text-[11px] font-semibold text-primary underline underline-offset-2"
+                className="mt-1 inline-block text-[11px] font-semibold text-brass-pale underline underline-offset-2 hover:text-brass"
               >
                 Open the funder&apos;s official page
               </a>
@@ -2424,7 +2454,7 @@ function ProposalStudioForGrant({
               }
               onClose();
             }}
-            className="text-muted-foreground"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10 text-paper transition hover:border-brass hover:bg-brass-soft hover:text-forest"
           >
             ✕
           </button>
@@ -2449,7 +2479,7 @@ function ProposalStudioForGrant({
                 type="button"
                 aria-pressed={view === key}
                 onClick={() => setView(key)}
-                className={`shrink-0 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-semibold ${view === key ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
+                className={`shrink-0 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-semibold ${view === key ? "border-forest bg-forest text-paper" : "border-forest/15 bg-white text-slate-600 hover:border-brass hover:bg-brass-soft hover:text-forest"}`}
               >
                 {label}
               </button>
@@ -3216,6 +3246,47 @@ function ProposalStudioForGrant({
                 AutoGrant does not send your application. It does not sign for you or confirm a
                 portal submission. You are the one who clicks Submit.
               </p>
+              <section className="space-y-2 rounded-xl border border-brass/35 bg-brass-soft/50 p-4">
+                <h4 className="text-sm font-bold text-forest">Record the portal confirmation</h4>
+                <p className="text-xs text-slate-600">
+                  File on the funder&apos;s portal first. Then save the reference number here. The
+                  tracker will show Submitted.
+                </p>
+                {submissionSaved ? (
+                  <p
+                    role="status"
+                    className="rounded-lg border border-sage/30 bg-sage-soft px-3 py-2 text-xs font-semibold text-forest"
+                  >
+                    Submission recorded. The tracker now shows Submitted.
+                  </p>
+                ) : null}
+                {applicationStatus === "submitted" ? (
+                  <p className="rounded-lg border border-sage/30 bg-sage-soft px-3 py-2 text-xs font-semibold text-forest">
+                    You already marked this submitted.
+                    {applicationConfirmation ? ` Reference: ${applicationConfirmation}` : ""}
+                  </p>
+                ) : null}
+                {!canRecordSubmission && !submissionSaved && applicationStatus !== "submitted" ? (
+                  <p className="text-xs text-muted-foreground">
+                    {!appId
+                      ? "Save your application first. Then mark it submission-ready in the tracker."
+                      : applicationStatus === "submission_ready"
+                        ? ""
+                        : "Mark this application submission-ready in the tracker first. Then record the confirmation here."}
+                  </p>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={!canRecordSubmission || submissionBusy || submissionSaved}
+                  onClick={() => {
+                    setSubmissionError("");
+                    setShowSubmissionDialog(true);
+                  }}
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg bg-forest px-4 py-2 text-xs font-bold text-paper transition hover:bg-forest-hover disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Record submission confirmation
+                </button>
+              </section>
             </section>
           ) : view === "history" ? (
             <FunderHistoryPanel grant={grant} />
@@ -3608,6 +3679,7 @@ function ProposalStudioForGrant({
                 sections={current.sections}
                 limits={currentLimits}
                 prompts={currentRequired?.prompts ?? {}}
+                characterCountMode={playbook.constraints.characterCountMode}
                 onChange={updateBody}
               />
             </>
@@ -3833,6 +3905,50 @@ function ProposalStudioForGrant({
           onSaved={onSaved}
         />
       </div>
+      {showSubmissionDialog && appId ? (
+        <SubmissionConfirmationDialog
+          title={grant.title}
+          busy={submissionBusy}
+          error={submissionError}
+          initialConfirmation={applicationConfirmation ?? ""}
+          portalUrl={grant.portalUrl ?? grant.officialUrl}
+          onCancel={() => {
+            if (!submissionBusy) setShowSubmissionDialog(false);
+          }}
+          onConfirm={async (reference) => {
+            if (!appId) return;
+            setSubmissionBusy(true);
+            setSubmissionError("");
+            try {
+              await recordSubmissionStatus({
+                data: {
+                  applicationId: appId,
+                  status: "submitted",
+                  ...(reference.trim() ? { confirmation: reference.trim() } : {}),
+                  externalSubmissionConfirmed: true,
+                },
+              });
+              try {
+                await persistApplicationPlan(
+                  appId,
+                  withSubmission(readApplicationPlan(appId), reference.trim()),
+                );
+              } catch {
+                // The status is saved; the plan log can retry on the next tracker edit.
+              }
+              setSubmissionSaved(true);
+              setShowSubmissionDialog(false);
+              onSaved();
+            } catch (error) {
+              setSubmissionError(
+                error instanceof Error ? error.message : "Could not save the submission.",
+              );
+            } finally {
+              setSubmissionBusy(false);
+            }
+          }}
+        />
+      ) : null}
     </div>
   );
 }
