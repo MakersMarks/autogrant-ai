@@ -53,6 +53,7 @@ import {
   type DocumentIntakeRequest,
 } from "@/components/autogrant/DocumentIntakeDialog";
 import type { VaultUploadResult } from "@/lib/vault-intake";
+import { syncVaultFacts } from "@/lib/vault-intake.functions";
 import { SAM_REGISTRATION_UI_VISIBLE } from "@/lib/grants/sam-registration";
 
 type PendingVaultIntake = DocumentIntakeRequest & {
@@ -414,6 +415,31 @@ function IndexComponent() {
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [businessStory, setBusinessStory] = useState("");
   const [businessAnswers, setBusinessAnswers] = useState<BusinessAnswer[]>([]);
+  // Identity facts a Vault document wrote to the profile. Drafts, the grant
+  // feed and the eligibility screen must see them without a page reload.
+  const [profileEin, setProfileEin] = useState("");
+  const [profileUei, setProfileUei] = useState("");
+  const [eligibilityFacts, setEligibilityFacts] =
+    useState<EligibilityFacts>(EMPTY_ELIGIBILITY_FACTS);
+  const [eligibilityFactsSupported, setEligibilityFactsSupported] = useState(false);
+  const verdictProfile = useMemo(
+    () => ({
+      ...(intake ?? {}),
+      ...(eligibilityFacts.employeeCount != null
+        ? { employee_count: eligibilityFacts.employeeCount }
+        : {}),
+      ...(eligibilityFacts.monthsInBusiness != null
+        ? { months_in_business: eligibilityFacts.monthsInBusiness }
+        : {}),
+      ...(eligibilityFacts.annualRevenue != null
+        ? { annual_revenue: eligibilityFacts.annualRevenue }
+        : {}),
+      ...(eligibilityFacts.incomeBand != null ? { income_band: eligibilityFacts.incomeBand } : {}),
+      ...(profileEin ? { ein: profileEin } : {}),
+      ...(profileUei ? { uei: profileUei } : {}),
+    }),
+    [intake, eligibilityFacts, profileEin, profileUei],
+  );
   const [drafting, setDrafting] = useState(false);
   const [voiceProfile, setVoiceProfile] = useState("");
   const [viewing, setViewing] = useState<VaultDocument | null>(null);
@@ -429,6 +455,7 @@ function IndexComponent() {
   // One restore per account: the saved grant loads once and does not fight a
   // later choice made during this visit.
   const restoredGrantFor = useRef<string | null>(null);
+  const vaultFactsSyncedFor = useRef<string | null>(null);
   const grantUserId = userSession?.user.id;
 
   useEffect(() => {
@@ -500,7 +527,7 @@ function IndexComponent() {
     deepDraftGrant.current = grantId;
     const verdict = draftVerdict(
       grant,
-      intake as unknown as Record<string, unknown>,
+      verdictProfile,
       userSession?.user.user_metadata?.["grant_eligibility"],
       intake?.industry ?? "",
     );
@@ -526,7 +553,15 @@ function IndexComponent() {
     setSelectedGrant(grant);
     setStudioInitialView("documents");
     setStudioOpen(true);
-  }, [grantUserId, profileLoaded, intake, userSession, showQuestionnaire, onboardingDismissed]);
+  }, [
+    grantUserId,
+    profileLoaded,
+    intake,
+    verdictProfile,
+    userSession,
+    showQuestionnaire,
+    onboardingDismissed,
+  ]);
 
   useEffect(() => {
     if (!grantUserId) return;
@@ -535,6 +570,7 @@ function IndexComponent() {
   const [uploadCategory, setUploadCategory] = useState<VaultCategoryTag>("legal_tax");
   const [uploadSlotKey, setUploadSlotKey] = useState("");
   const persistIntake = useServerFn(saveIntake);
+  const syncVaultProfileFacts = useServerFn(syncVaultFacts);
   const loadSavedGrantRead = useServerFn(loadGrantRequirements);
   const loadSavedNoticeText = useServerFn(loadGrantNoticeText);
   const calibrateProfileVoice = useServerFn(calibrateVoice);
@@ -548,9 +584,6 @@ function IndexComponent() {
   );
   const activeProject = intake?.project_name || "No project specified";
   const [fundingGoal, setFundingGoal] = useState<number>(0);
-  const [eligibilityFacts, setEligibilityFacts] =
-    useState<EligibilityFacts>(EMPTY_ELIGIBILITY_FACTS);
-  const [eligibilityFactsSupported, setEligibilityFactsSupported] = useState(false);
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState("");
 
@@ -983,7 +1016,7 @@ function IndexComponent() {
     return () => subscription.unsubscribe();
   }, []);
 
-  const reloadWorkspace = useCallback(async () => {
+  const reloadWorkspace = useCallback(async function reloadWorkspace() {
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError) {
       setStatusMessage(`Could not check your sign-in while reloading: ${authError.message}`);
@@ -1115,8 +1148,13 @@ function IndexComponent() {
       setSettingsFundingGoal(String(loadedProfile.funding_goal ?? ""));
       setEligibilityFacts(eligibilityFactsFromProfile(profile));
       setEligibilityFactsSupported(profileSupportsEligibilityFacts(profile));
+      const profileRow = profile as { ein?: unknown; uei?: unknown };
+      setProfileEin(typeof profileRow.ein === "string" ? profileRow.ein.trim() : "");
+      setProfileUei(typeof profileRow.uei === "string" ? profileRow.uei.trim() : "");
     } else {
       setShowQuestionnaire(true);
+      setProfileEin("");
+      setProfileUei("");
       setSettingsProjectName("");
       setSettingsStreet("");
       setSettingsCity("");
@@ -1181,7 +1219,35 @@ function IndexComponent() {
     hydrateApplicationPlans(applications ?? []);
     setProposals((applications ?? []).map(applicationToProposal));
     setProfileLoaded(true);
-  }, []);
+
+    // Older Vault uploads may predate a parser fix. Read them once per account
+    // in this browser and fill empty profile columns from real document text.
+    const loadedUserId = authData.user?.id;
+    if (loadedUserId && (documents?.length ?? 0) > 0) {
+      const syncKey = `autogrant.vaultFactsSync.v1:${loadedUserId}`;
+      let alreadySynced = false;
+      try {
+        alreadySynced = window.localStorage.getItem(syncKey) === "1";
+      } catch {
+        alreadySynced = false;
+      }
+      if (!alreadySynced && vaultFactsSyncedFor.current !== loadedUserId) {
+        vaultFactsSyncedFor.current = loadedUserId;
+        void syncVaultProfileFacts()
+          .then((result) => {
+            try {
+              window.localStorage.setItem(syncKey, "1");
+            } catch {
+              // A blocked browser store only means the scan checks again later.
+            }
+            if (result.applied.length > 0) void reloadWorkspace();
+          })
+          .catch(() => {
+            vaultFactsSyncedFor.current = null;
+          });
+      }
+    }
+  }, [syncVaultProfileFacts]);
 
   const syncBankDeposits = useCallback(async () => {
     setSyncingBank(true);
@@ -1300,6 +1366,7 @@ function IndexComponent() {
           result.analysis ? ` as ${result.analysis.documentType}` : ""
         }.${added.length ? ` Added to your profile: ${added.join(", ")}.` : ""}`,
       );
+      if (added.length > 0) void reloadWorkspace();
     } else if (result.error) {
       setStatusMessage(result.error);
     }
@@ -1641,7 +1708,7 @@ function IndexComponent() {
     }
     const verdict = draftVerdict(
       grant,
-      intake as unknown as Record<string, unknown>,
+      verdictProfile,
       savedEligibility,
       intake?.industry ?? "",
     );
@@ -1956,6 +2023,13 @@ function IndexComponent() {
               setFundingGoal(Number(String(data.funding_goal ?? "").replace(/[^0-9.]/g, "")) || 0);
               setEligibilityFacts(eligibilityFactsFromProfile(data));
               setEligibilityFactsSupported(profileSupportsEligibilityFacts(data));
+              const savedProfileRow = data as unknown as { ein?: unknown; uei?: unknown };
+              setProfileEin(
+                typeof savedProfileRow.ein === "string" ? savedProfileRow.ein.trim() : "",
+              );
+              setProfileUei(
+                typeof savedProfileRow.uei === "string" ? savedProfileRow.uei.trim() : "",
+              );
               setShowQuestionnaire(false);
               setOnboardingDismissed(false);
               window.localStorage.removeItem(
@@ -2414,11 +2488,14 @@ function IndexComponent() {
                     }
                   : undefined
               }
-              evidence={vaultDocs.map((doc) => ({
-                slotKey: doc.slotKey ?? "",
-                ...(doc.categoryTag ? { categoryTag: doc.categoryTag } : {}),
-                ...(doc.grantId ? { grantId: doc.grantId } : {}),
-              }))}
+              evidence={[
+                ...vaultDocs.map((doc) => ({
+                  slotKey: doc.slotKey ?? "",
+                  ...(doc.categoryTag ? { categoryTag: doc.categoryTag } : {}),
+                  ...(doc.grantId ? { grantId: doc.grantId } : {}),
+                })),
+                ...(profileEin ? [{ slotKey: "ein" }] : []),
+              ]}
               signedIn={!!userSession}
               hiddenScope={userSession?.user?.id}
               appliedGrants={recentlyAppliedGrants(proposals)}
@@ -3364,9 +3441,12 @@ function IndexComponent() {
           {...(studioInitialView ? { initialView: studioInitialView } : {})}
           voiceCalibrated={!!voiceProfile}
           businessFactsText={businessFactLines(businessAnswers).join("\n")}
-          availableEvidenceIds={vaultDocs.flatMap((doc) =>
-            [doc.slotKey, doc.categoryTag].filter((value): value is string => !!value),
-          )}
+          availableEvidenceIds={[
+            ...vaultDocs.flatMap((doc) =>
+              [doc.slotKey, doc.categoryTag].filter((value): value is string => !!value),
+            ),
+            ...(profileEin ? ["ein"] : []),
+          ]}
           vaultAttachments={vaultDocs.flatMap((doc) =>
             doc.storagePath ? [{ fileName: doc.name, storagePath: doc.storagePath }] : [],
           )}

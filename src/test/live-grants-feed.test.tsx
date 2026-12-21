@@ -54,6 +54,12 @@ vi.mock("@/components/autogrant/FunderIntelPanel", () => ({
   FunderIntelPanel: () => null,
 }));
 
+// The paste box imports a server function module; its own behaviour is covered
+// in portal-questions-paste.test.tsx, so the feed test only needs it to render.
+vi.mock("@/components/autogrant/PortalQuestionsPaste", () => ({
+  PortalQuestionsPaste: () => null,
+}));
+
 vi.mock("@tanstack/react-start", () => ({
   useServerFn:
     (serverFn: (...args: unknown[]) => unknown) =>
@@ -960,7 +966,7 @@ describe("Live grants feed effects", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("saves a grant for deadline tracking and filters to saved only", async () => {
+  it("adds a grant to the deadline calendar without adding a saved list to the grants page", async () => {
     serverFns.getMultiPoolRegistry.mockResolvedValueOnce({
       pools: { State: [], Local: [], Corporate: [], Foundation: [fixedAwardGrant] },
     });
@@ -985,23 +991,21 @@ describe("Live grants feed effects", () => {
     );
 
     expect(await screen.findByText("Fixed Amount Test Grant")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show saved only" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/saved opportunit/iu)).not.toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Save Fixed Amount Test Grant for deadline tracking",
+        name: "Add Fixed Amount Test Grant to your deadline calendar",
       }),
     );
 
     expect(
       screen.getByRole("button", {
-        name: "Remove Fixed Amount Test Grant from saved opportunities",
+        name: "Remove Fixed Amount Test Grant from your deadline calendar",
       }),
     ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Show saved only" }));
-
-    expect(screen.getByRole("button", { name: "Showing saved only" })).toBeInTheDocument();
-    expect(screen.getByText("Fixed Amount Test Grant")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show saved only" })).not.toBeInTheDocument();
 
     const stored = JSON.parse(
       window.localStorage.getItem(SAVED_GRANTS_STORAGE_KEY) ?? "[]",

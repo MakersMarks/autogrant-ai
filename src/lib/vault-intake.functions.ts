@@ -6,12 +6,18 @@ import {
   duplicateVaultMessage,
   resolveVaultCategory,
   resolveVaultSlotKey,
+  vaultDocumentOrigin,
   vaultMimeTypeForFileName,
 } from "@/lib/grants";
 import { extractDocumentText } from "./ai/documents.server";
 import { classifyIntakeDocument } from "./ai/intake-classification.server";
 import { withTimeout } from "./async-timeout";
-import { documentFactUpdate, extractDocumentFacts } from "./document-facts";
+import {
+  DOCUMENT_FACT_COLUMNS,
+  documentFactUpdate,
+  extractDocumentFacts,
+  type DocumentFact,
+} from "./document-facts";
 import {
   intakeContentRejection,
   intakeSlotCatalog,
@@ -88,13 +94,12 @@ type LooseProfileClient = {
  * replaces an answer the applicant gave, and it skips a column the connected
  * database has not added yet. A failure here must not undo the Vault save.
  */
-async function fillProfileFromFacts(
+async function applyFactsToEmptyProfile(
   client: LooseProfileClient,
   userId: string,
-  text: string,
+  facts: readonly DocumentFact[],
 ): Promise<string[]> {
   try {
-    const facts = extractDocumentFacts(text);
     if (!facts.length) return [];
     const { data: row, error } = await client
       .from("profiles")
@@ -119,6 +124,14 @@ async function fillProfileFromFacts(
   }
 }
 
+async function fillProfileFromFacts(
+  client: LooseProfileClient,
+  userId: string,
+  text: string,
+): Promise<string[]> {
+  return applyFactsToEmptyProfile(client, userId, extractDocumentFacts(text));
+}
+
 async function downloadStaged(
   supabase: import("@supabase/supabase-js").SupabaseClient<
     import("@/integrations/supabase/types").Database
@@ -130,6 +143,62 @@ async function downloadStaged(
   if (file.size > MAX_UPLOAD_BYTES) throw new Error("File exceeds the 15MB limit.");
   return { bytes: new Uint8Array(await file.arrayBuffer()), size: file.size };
 }
+
+/**
+ * Reads the applicant's existing Vault uploads once and fills empty profile
+ * columns. New uploads run the same extraction on save; this backfill makes a
+ * document uploaded before a parser fix count too. Generated drafts and grant
+ * references are skipped because they are not applicant evidence.
+ */
+export const syncVaultFacts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: documents, error } = await context.supabase
+      .from("vault_documents")
+      .select("file_name, slot_key, mime_type, storage_path")
+      .eq("user_id", context.userId)
+      .order("created_at");
+    if (error || !documents?.length) return { applied: [] as string[] };
+
+    const factsByKey = new Map<string, DocumentFact>();
+    let readCount = 0;
+    let readBytes = 0;
+    for (const doc of documents) {
+      if (readCount >= 20 || readBytes >= 40 * 1024 * 1024) break;
+      const origin = vaultDocumentOrigin(doc.slot_key ?? "");
+      if (origin === "generated" || origin === "grant_reference") continue;
+      if (!doc.storage_path || !doc.storage_path.startsWith(`${context.userId}/`)) continue;
+      const mimeType = doc.mime_type || vaultMimeTypeForFileName(doc.file_name ?? "");
+      if (!mimeType) continue;
+      try {
+        const { data: file, error: downloadError } = await context.supabase.storage
+          .from("vault")
+          .download(doc.storage_path);
+        if (downloadError || !file) continue;
+        if (file.size > MAX_UPLOAD_BYTES || readBytes + file.size > 40 * 1024 * 1024) continue;
+        readBytes += file.size;
+        readCount += 1;
+        const text = (
+          await extractDocumentText(new Uint8Array(await file.arrayBuffer()), mimeType)
+        ).trim();
+        if (!text) continue;
+        for (const fact of extractDocumentFacts(text)) {
+          if (!factsByKey.has(fact.key)) factsByKey.set(fact.key, fact);
+        }
+        if (factsByKey.size >= Object.keys(DOCUMENT_FACT_COLUMNS).length) break;
+      } catch {
+        // One unreadable upload must not stop the rest of the Vault scan.
+        continue;
+      }
+    }
+
+    const applied = await applyFactsToEmptyProfile(
+      context.supabase as unknown as LooseProfileClient,
+      context.userId,
+      [...factsByKey.values()],
+    );
+    return { applied };
+  });
 
 export const analyzeVaultIntake = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

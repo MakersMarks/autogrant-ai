@@ -442,7 +442,7 @@ export function DeadlineCalendar({
             Saved opportunities ({saved.length})
           </h4>
           <p className="text-[11px] text-teal-200/60">
-            Use Save on a Matched Grants card. This list stays in this browser.
+            Use Add to calendar on a Matched Grants card. This list stays in this browser.
           </p>
         </div>
         {storageBlocked ? (

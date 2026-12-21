@@ -149,8 +149,34 @@ function stateCode(value: string): string | null {
 }
 
 const EIN_CONTEXT =
-  /\b(?:e\.?i\.?n\.?|employer identification(?: number)?|taxpayer identification(?: number)?|federal tax id|tax id|tin)\b/iu;
+  /\b(?:e\.?i\.?n\.?|eid|employer identification(?: number)?|employer id(?:entification)?(?: number)?|taxpayer identification(?: number)?|federal tax id|tax id|tin)\b/iu;
+const EIN_NUMBER = /(?:^|\D)(\d{2})[-\s\u2010-\u2015]?(\d{7})(?=\D|$)/u;
 const UEI_CONTEXT = /\b(?:uei|unique entity id|unique entity identifier)\b/iu;
+const UEI_NUMBER = /\b([A-HJ-NP-Z0-9]{12})\b/u;
+const LEGAL_NAME_INLINE =
+  /^(?:legal(?:\s+business)?\s+name|business\s+name|entity\s+name|organization\s+name|name\s+of\s+(?:the\s+)?(?:organization|company|business|applicant)|(?:applicant|taxpayer)\s+(?:legal\s+)?name)\s*[:#-]\s*(.+)$/iu;
+const LEGAL_NAME_LABEL_ONLY =
+  /^(?:legal(?:\s+business)?\s+name|business\s+name|entity\s+name|organization\s+name|name\s+of\s+(?:the\s+)?(?:organization|company|business|applicant)|(?:applicant|taxpayer)\s+(?:legal\s+)?name)\s*[:#-]?\s*$/iu;
+const LEGAL_NAME_HEADING =
+  /\b(?:employer|identification|address|revenue|employees|headcount|naics|formation|incorporat|signature|date|tax|uei|ein|telephone|phone|email|fax|city|state|zip)\b/iu;
+const ENTITY_SUFFIX =
+  /\b(?:llc|l\.l\.c\.?|pllc|p\.l\.l\.c\.?|inc\.?|incorporated|corp\.?|corporation|co\.?|company|ltd\.?|limited|lp|l\.p\.|llp|l\.l\.p\.|pc|p\.c\.|plc|nonprofit|non-profit|association|foundation)\b/iu;
+const ADDRESS_LABEL =
+  /^(?:principal\s+(?:place\s+of\s+business|office|address)|business\s+address|physical\s+address|street\s+address|mailing\s+address|address)(?:\s*,?\s*(?:city|state|zip).*)?\s*[:#-]?\s*$/iu;
+const ADDRESS_INLINE =
+  /^(?:principal\s+(?:place\s+of\s+business|office|address)|business\s+address|physical\s+address|street\s+address|mailing\s+address|address)\s*[:#-]\s*(.+)$/iu;
+
+function findEin(value: string): string | null {
+  const match = EIN_NUMBER.exec(value);
+  return match ? `${match[1]}-${match[2]}` : null;
+}
+
+function cleanEntityName(value: string): string {
+  return value
+    .replace(/\s*\(.*?\)\s*$/u, "")
+    .replace(/[.,;]+$/u, "")
+    .trim();
+}
 
 /**
  * Reads the facts a document prints. The first match for each key wins, and the
@@ -172,29 +198,61 @@ export function extractDocumentFacts(text: string, options: { now?: Date } = {})
     });
   };
 
-  for (const line of lines(text)) {
+  const documentLines = lines(text);
+  for (const [index, line] of documentLines.entries()) {
+    const nextLine = documentLines[index + 1];
     if (!found.has("legal_name")) {
-      const match =
-        /^(?:legal(?:\s+business)?\s+name|business\s+name|entity\s+name|organization\s+name|name\s+of\s+(?:the\s+)?(?:organization|company|business|applicant)|(?:applicant|taxpayer)\s+(?:legal\s+)?name)\s*[:#-]\s*(.+)$/iu.exec(
-          line,
-        );
-      if (match) {
-        const value = match[1]!
-          .replace(/\s*\(.*?\)\s*$/u, "")
-          .replace(/[.,;]+$/u, "")
-          .trim();
-        if (value.length >= 2 && value.length <= 120) add("legal_name", value, line);
+      const match = LEGAL_NAME_INLINE.exec(line);
+      let value = match ? cleanEntityName(match[1]!) : "";
+      let valueLine = line;
+      if (!match && LEGAL_NAME_LABEL_ONLY.test(line) && nextLine) {
+        const candidate = cleanEntityName(nextLine);
+        if (
+          candidate.length >= 2 &&
+          candidate.length <= 120 &&
+          /[a-z]/iu.test(candidate) &&
+          !LEGAL_NAME_HEADING.test(candidate)
+        ) {
+          value = candidate;
+          valueLine = nextLine;
+        }
+      }
+      if (value.length >= 2 && value.length <= 120) add("legal_name", value, valueLine);
+      // IRS letters often print the business name on its own line above the
+      // EIN. Accept a standalone line that carries a clear entity suffix.
+      if (!found.has("legal_name")) {
+        const standalone = cleanEntityName(line);
+        if (
+          standalone.length >= 2 &&
+          standalone.length <= 120 &&
+          ENTITY_SUFFIX.test(standalone) &&
+          !LEGAL_NAME_HEADING.test(standalone) &&
+          !EIN_NUMBER.test(standalone)
+        )
+          add("legal_name", standalone, line);
       }
     }
 
-    if (!found.has("ein") && EIN_CONTEXT.test(line)) {
-      const match = /\b(\d{2}-\d{7})\b/u.exec(line);
-      if (match) add("ein", match[1]!, line);
+    if (!found.has("ein")) {
+      if (EIN_CONTEXT.test(line)) {
+        const fromLine = findEin(line);
+        if (fromLine) add("ein", fromLine, line);
+        else if (nextLine) {
+          const fromNext = findEin(nextLine);
+          if (fromNext) add("ein", fromNext, nextLine);
+        }
+      }
     }
 
     if (!found.has("uei") && UEI_CONTEXT.test(line)) {
-      const match = /\b([A-HJ-NP-Z0-9]{12})\b/u.exec(line.toUpperCase());
-      if (match) add("uei", match[1]!, line);
+      const fromLine = UEI_NUMBER.exec(line.toUpperCase());
+      if (fromLine) add("uei", fromLine[1]!, line);
+      else if (nextLine) {
+        const fromNext = /^\s*(?:uei\s*[:#-]?\s*)?([A-HJ-NP-Z0-9]{12})(?:\s|$)/iu.exec(
+          nextLine.toUpperCase(),
+        );
+        if (fromNext) add("uei", fromNext[1]!, nextLine);
+      }
     }
 
     if (
@@ -203,7 +261,7 @@ export function extractDocumentFacts(text: string, options: { now?: Date } = {})
       !found.has("months_in_business")
     ) {
       const formationLabel =
-        /\b(?:date\s+of\s+formation|formation\s+date|date\s+incorporated|incorporated\s+on|organized\s+on|date\s+of\s+organization|effective\s+date)\b/iu.test(
+        /\b(?:date\s+of\s+formation|formation\s+date|formed(?:\s+on)?|date\s+incorporated|incorporated\s+on|organized\s+on|date\s+of\s+organization|effective\s+date|registered\s+on)\b/iu.test(
           line,
         );
       const startedLabel =
@@ -211,38 +269,43 @@ export function extractDocumentFacts(text: string, options: { now?: Date } = {})
           line,
         );
       if (formationLabel || startedLabel) {
-        const date = parseFullDate(line);
+        const date = parseFullDate(line) ?? (nextLine ? parseFullDate(nextLine) : null);
+        const dateLine = parseFullDate(line) ? line : nextLine ?? line;
         if (date) {
           if (formationLabel && !found.has("formation_date"))
-            add("formation_date", isoDate(date), line);
+            add("formation_date", isoDate(date), dateLine);
           if (startedLabel && !found.has("months_in_business")) {
             const months = monthsBetween(date, now);
-            if (months !== null) add("months_in_business", `${months}`, line, months);
+            if (months !== null) add("months_in_business", `${months}`, dateLine, months);
           }
         }
       }
       if (!found.has("state_of_formation")) {
         const stateLabel =
-          /\b(?:state\s+of\s+formation|state\s+of\s+incorporation|jurisdiction\s+of\s+(?:formation|incorporation)|organized\s+under\s+the\s+laws\s+of)\b/iu.test(
+          /\b(?:state\s+of\s+formation|state\s+of\s+organization|state\s+of\s+incorporation|jurisdiction\s+of\s+(?:formation|incorporation)|organized\s+under\s+the\s+laws\s+of|formed\s+in)\b/iu.test(
             line,
           );
         if (stateLabel) {
-          const code = stateCode(line);
-          if (code) add("state_of_formation", code, line);
+          const inlineCode = stateCode(line);
+          const nextCode =
+            !inlineCode && nextLine && nextLine.length <= 40 ? stateCode(nextLine) : null;
+          const code = inlineCode ?? nextCode;
+          if (code)
+            add("state_of_formation", code, inlineCode ? line : nextLine ?? line);
         }
       }
     }
 
     if (!found.has("business_address")) {
-      const match =
-        /^(?:principal\s+(?:place\s+of\s+business|office|address)|business\s+address|physical\s+address|street\s+address|mailing\s+address)\s*[:#-]\s*(.+)$/iu.exec(
-          line,
-        );
-      if (match) {
-        const value = match[1]!.trim();
-        if (/\d/u.test(value) && value.length >= 8 && value.length <= 160)
-          add("business_address", value, line);
+      const inline = ADDRESS_INLINE.exec(line);
+      let value = inline ? inline[1]!.trim() : "";
+      let valueLine = line;
+      if (!inline && ADDRESS_LABEL.test(line) && nextLine) {
+        value = nextLine.trim();
+        valueLine = nextLine;
       }
+      if (/\d/u.test(value) && value.length >= 8 && value.length <= 160)
+        add("business_address", value, valueLine);
     }
 
     if (!found.has("naics_code")) {
@@ -252,7 +315,7 @@ export function extractDocumentFacts(text: string, options: { now?: Date } = {})
 
     if (!found.has("annual_revenue")) {
       const revenueLabel =
-        /\b(?:annual\s+revenue|gross\s+receipts|total\s+revenue|annual\s+sales|total\s+income)\b/iu;
+        /\b(?:annual\s+revenue|annual\s+(?:gross\s+)?revenue|gross\s+receipts|gross\s+revenue|total\s+revenue|annual\s+sales|total\s+income)\b/iu;
       if (
         revenueLabel.test(line) &&
         !/\b(?:request(?:ed)?|grant|loan|budget|project(?:ed)?|forecast)\b/iu.test(line)

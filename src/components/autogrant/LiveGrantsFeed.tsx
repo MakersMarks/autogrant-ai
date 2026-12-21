@@ -291,8 +291,7 @@ export function LiveGrantsFeed({
     () => (hiddenState.scope === scopeKey ? hiddenState.entries : []),
     [hiddenState, scopeKey],
   );
-  const { saved, savedIds, toggle: toggleSaved, storageBlocked } = useSavedGrants(hiddenScope);
-  const [savedOnly, setSavedOnly] = useState(false);
+  const { savedIds, toggle: toggleSaved } = useSavedGrants(hiddenScope);
   const [showAllHidden, setShowAllHidden] = useState(false);
   const [freshnessNow, setFreshnessNow] = useState(() => new Date());
   const [error, setError] = useState("");
@@ -323,7 +322,9 @@ export function LiveGrantsFeed({
     const curated = [...siteGrants, ...poolGrants, ...directoryPrograms].filter(isDraftableGrant);
     // Database rows come first, so they win on id. A row deleted from the
     // database stays out because its id is in removed-grants.json.
-    return mergeGrantSources([curated, sbirGrants]).filter(isNonDilutiveGrant);
+    return mergeGrantSources([curated, sbirGrants])
+      .filter((grant) => !grant.directoryOnly)
+      .filter(isNonDilutiveGrant);
   }, [siteGrants, poolGrants, sbirGrants]);
 
   useEffect(() => {
@@ -410,7 +411,7 @@ export function LiveGrantsFeed({
       setPoolError(
         (prev) =>
           prev ||
-          (cause instanceof Error ? cause.message : "Could not load the program directory."),
+          (cause instanceof Error ? cause.message : "Could not load the grant list."),
       );
     });
 
@@ -451,7 +452,7 @@ export function LiveGrantsFeed({
       .catch((e) => {
         if (!active) return;
         setPoolGrants([]);
-        setPoolError(e instanceof Error ? e.message : "Could not load the program directory.");
+        setPoolError(e instanceof Error ? e.message : "Could not load the grant list.");
       });
     return () => {
       active = false;
@@ -601,12 +602,6 @@ export function LiveGrantsFeed({
     setHiddenState({ scope: scopeKey, entries: loadHiddenGrants({ scope: hiddenScope }) });
   }, [hiddenState.scope, scopeKey, hiddenScope]);
 
-  // Removing the last saved item in the tracker cannot leave the feed stuck on
-  // an empty saved-only view with no way back.
-  useEffect(() => {
-    if (savedOnly && saved.length === 0) setSavedOnly(false);
-  }, [savedOnly, saved.length]);
-
   const scoreById = useMemo(() => {
     if (!profile) return new Map<string, GrantScore>();
     const scoringProfile = {
@@ -659,7 +654,6 @@ export function LiveGrantsFeed({
         .filter((g) => {
           if (suppressedIds.has(g.id)) return false;
           if (!costShareVisible && grantRequiresCostShare(g)) return false;
-          if (savedOnly && !savedIds.has(g.id)) return false;
           if (!scoreById.get(g.id)?.eligible) return false;
           if (tierFilter !== "All" && tierFilter !== "Federal") return false;
           if (deadline === "last" && !isLastChance(g.daysLeft)) return false;
@@ -691,8 +685,6 @@ export function LiveGrantsFeed({
       profile?.location,
       scoreById,
       suppressedIds,
-      savedIds,
-      savedOnly,
       tierFilter,
       costShareVisible,
     ],
@@ -703,7 +695,6 @@ export function LiveGrantsFeed({
     const score = scoreById.get(grant.id);
     if (suppressedIds.has(grant.id)) return false;
     if (!costShareVisible && grantRequiresCostShare(grant)) return false;
-    if (savedOnly && !savedIds.has(grant.id)) return false;
     if (!isActionableGrant(grant, score?.eligible === true)) return false;
     // Every visible control acts on every source, not only on federal results.
     // Keyword, sector, eligibility, award and deadline used to leave pool cards
@@ -831,7 +822,6 @@ export function LiveGrantsFeed({
     matchingPoolGrants.filter(
       (grant) =>
         !suppressedIds.has(grant.id) &&
-        (!savedOnly || savedIds.has(grant.id)) &&
         isActionableGrant(grant, scoreById.get(grant.id)?.eligible === true) &&
         isLastChance(poolDaysLeft(grant, todayDate)),
     ).length;
@@ -1073,7 +1063,6 @@ export function LiveGrantsFeed({
     setMaxAmt("");
     setAwardScaleOnly(false);
     setTierFilter("All");
-    setSavedOnly(false);
     setLocalOnly(true);
     void run(scout);
   };
@@ -1213,44 +1202,6 @@ export function LiveGrantsFeed({
           corporate and foundation programs are checked by hand. Confirm the facts on the
           funder&apos;s page.
         </p>
-      </div>
-
-      {storageBlocked ? (
-        <p role="status" className="text-[11px] text-amber-300">
-          This browser blocks saved lists. Your saved list changes last for this visit only. They
-          will be gone after a reload.
-        </p>
-      ) : null}
-
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-800 bg-[#062e2f] px-3 py-2">
-        <p className="text-[11px] text-teal-100/80">
-          {saved.length > 0 ? (
-            <>
-              <strong>{saved.length}</strong> saved opportunit{saved.length === 1 ? "y" : "ies"} ·
-              deadlines show on your tracker calendar. Saved lists stay in this browser. AutoGrant
-              does not send email alerts.
-            </>
-          ) : (
-            <>
-              Save a match to keep it on one shortlist and put its deadline on your application
-              tracker calendar.
-            </>
-          )}
-        </p>
-        {saved.length > 0 && (
-          <button
-            type="button"
-            aria-pressed={savedOnly}
-            onClick={() => setSavedOnly((value) => !value)}
-            className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
-              savedOnly
-                ? "border-teal-600 bg-teal-600 text-white"
-                : "border-teal-800 bg-[#0b3d3a] text-teal-100/80 hover:border-teal-600"
-            }`}
-          >
-            {savedOnly ? "Showing saved only" : "Show saved only"}
-          </button>
-        )}
       </div>
 
       {(hidden.length > 0 || appliedById.size > 0) && (
@@ -1433,7 +1384,7 @@ export function LiveGrantsFeed({
       )}
       {poolError && (
         <p role="alert" className="text-xs text-red-400">
-          Program directory: {poolError}
+          Grant source: {poolError}
         </p>
       )}
       {sbirError && (
@@ -1518,15 +1469,8 @@ export function LiveGrantsFeed({
                 : "All current matches are already in your tracker. Applied grants stay hidden for 12 months."}
             </p>
           )}
-          {!error && savedOnly && allEligibleGrants.length === 0 && (
-            <p className="text-xs text-teal-200/70">
-              None of your saved opportunities match the current filters. Clear a filter, or choose
-              “Showing saved only” above to see every match again.
-            </p>
-          )}
           {!loading &&
             !error &&
-            !savedOnly &&
             suppressedIds.size === 0 &&
             allEligibleGrants.length === 0 && (
               <EmptyState
@@ -1613,7 +1557,6 @@ export function LiveGrantsFeed({
               ? grant.eligibility.join("; ") || "See official listing"
               : grant.eligibleEntityTypes.map((entity) => entity.replaceAll("_", " ")).join(", ");
             const isClosed = !isLiveGrant && grant.status === "closed";
-            const isDirectory = !isLiveGrant && grant.directoryOnly;
             const visiblePrerequisites = visibleSamTextLines(grant.prerequisites);
             // Each checked record states its own EIN rule, base facts and files.
             const needs: GrantNeeds | null = isLiveGrant
@@ -1665,12 +1608,7 @@ export function LiveGrantsFeed({
                       <span className="rounded border border-blue-800 bg-blue-950 px-1.5 py-0.5 text-[10px] text-blue-300">
                         {source}
                       </span>
-                      {isDirectory && (
-                        <span className="rounded border border-teal-800 bg-[#0b3d3a] px-1.5 py-0.5 text-[10px] text-teal-100/80">
-                          Directory
-                        </span>
-                      )}
-                      {isClosed && !isDirectory && (
+                      {isClosed && (
                         <span className="rounded border border-red-800 bg-red-950 px-1.5 py-0.5 text-[10px] text-red-300">
                           Closed / inactive
                         </span>
@@ -1861,7 +1799,7 @@ export function LiveGrantsFeed({
                       rel="noreferrer"
                       onClick={() => trackLovableEvent("grant_portal_opened")}
                     >
-                      {isDirectory ? "Open Program Directory" : "Apply on Official Portal"}
+                      Apply on Official Portal
                     </a>
                   </Button>
                   {onSummary ? (
@@ -1892,8 +1830,8 @@ export function LiveGrantsFeed({
                     aria-pressed={savedIds.has(grant.id)}
                     aria-label={
                       savedIds.has(grant.id)
-                        ? `Remove ${grant.title} from saved opportunities`
-                        : `Save ${grant.title} for deadline tracking`
+                        ? `Remove ${grant.title} from your deadline calendar`
+                        : `Add ${grant.title} to your deadline calendar`
                     }
                     onClick={() => toggleSave(grant)}
                     className={`h-8 rounded-lg border px-2.5 text-xs ${
@@ -1902,7 +1840,7 @@ export function LiveGrantsFeed({
                         : "border-teal-800 text-teal-100/80 hover:border-teal-600"
                     }`}
                   >
-                    {savedIds.has(grant.id) ? "✓ Saved" : "Save"}
+                    {savedIds.has(grant.id) ? "✓ On calendar" : "Add to calendar"}
                   </button>
                   <button
                     type="button"

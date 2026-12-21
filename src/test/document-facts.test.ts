@@ -36,6 +36,37 @@ describe("extractDocumentFacts", () => {
     expect(facts.find((fact) => fact.key === "uei")?.evidence).toContain("ZQ9K8L7M6N5P");
   });
 
+  it("reads an EIN with no hyphen, with an EID label, or on the next line", () => {
+    const idFormats = [
+      "EID 123456789",
+      "Employer ID: 12 3456789",
+      "Federal Tax ID 12–3456789",
+      "EIN\n98-7654321",
+    ];
+    expect(extractDocumentFacts(idFormats[0]!)[0]?.value).toBe("12-3456789");
+    expect(extractDocumentFacts(idFormats[1]!)[0]?.value).toBe("12-3456789");
+    expect(extractDocumentFacts(idFormats[2]!)[0]?.value).toBe("12-3456789");
+    const nextLine = extractDocumentFacts(idFormats[3]!)[0];
+    expect(nextLine?.value).toBe("98-7654321");
+    expect(nextLine?.evidence).toContain("98-7654321");
+  });
+
+  it("reads an IRS letter layout with the name, EIN label and address on their own lines", () => {
+    const facts = extractDocumentFacts(
+      [
+        "GREENVILLE BAKERY LLC",
+        "Employer Identification Number:",
+        "12-3456789",
+        "Street address, city, state, and ZIP code",
+        "118 Main Street, Greenville, SC 29601",
+      ].join("\n"),
+    );
+    const byKey = Object.fromEntries(facts.map((fact) => [fact.key, fact.value]));
+    expect(byKey["legal_name"]).toBe("GREENVILLE BAKERY LLC");
+    expect(byKey["ein"]).toBe("12-3456789");
+    expect(byKey["business_address"]).toBe("118 Main Street, Greenville, SC 29601");
+  });
+
   it("counts months in business from a founded date", () => {
     const facts = extractDocumentFacts("Founded: March 14, 2019", {
       now: new Date("2026-12-12T00:00:00Z"),
