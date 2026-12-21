@@ -296,6 +296,56 @@ describe("Stark's pre-draft interview", () => {
     }
   });
 
+  it("does not read the verb may as proof and accepts an offered choice answer", () => {
+    const mayPlan = starkInterviewPlan({
+      track: "new",
+      factsText: [
+        "Legal status and EIN: Iowa LLC, registered May 2026",
+        "Criterion evidence — Community need and data: We may help families in our area.",
+      ].join("\n"),
+      criteria: [{ criterion: "Community need and data", weightPercent: 40 }],
+    });
+    expect(mayPlan.questions.length).toBeGreaterThan(0);
+
+    const picked = starkInterviewPlan({
+      track: "established",
+      factsText: "Financial documents: Internal profit and loss and bank statements",
+      criteria: [{ criterion: "Audit readiness", weightPercent: 30 }],
+    });
+    expect(picked.questions).toEqual([]);
+
+    const unsure = starkInterviewPlan({
+      track: "established",
+      factsText: "Financial documents: Not sure",
+      criteria: [{ criterion: "Audit readiness", weightPercent: 30 }],
+    });
+    expect(unsure.questions.map((question) => question.id)).toContain("financial-documents");
+  });
+
+  it("accepts a named partner that does not follow a preposition", () => {
+    const plan = starkInterviewPlan({
+      track: "new",
+      factsText: [
+        "Legal status and EIN: Iowa LLC, registered May 2026",
+        "Confirmed partners: Acme Community Clinic will host the workshops.",
+      ].join("\n"),
+      criteria: [{ criterion: "Confirmed partner commitments", weightPercent: 30 }],
+    });
+    expect(plan.questions).toEqual([]);
+  });
+
+  it("closes a prompt with a colon from a fact label that uses a dash", () => {
+    const plan = starkInterviewPlan({
+      track: "new",
+      factsText: [
+        "Legal status and EIN: Iowa LLC, registered May 2026",
+        "Plan — describe your business and the customers you serve.: We serve 40 shops in Ames in 2026.",
+      ].join("\n"),
+      prompts: [{ question: "Plan: describe your business and the customers you serve." }],
+    });
+    expect(plan.questions).toEqual([]);
+  });
+
   it("does not let a different bank answer close an unrelated high-weight criterion", () => {
     const plan = starkInterviewPlan({
       track: "new",

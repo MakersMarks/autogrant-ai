@@ -88,7 +88,7 @@ export type GrantPlaybookCriterion = {
 
 /** A plain scoring instruction a reviewer will apply beside a criterion. */
 const REVIEWER_INSTRUCTION_CUE =
-  /\b(?:reviewers?|panel|scor(?:e|ed|es|ing)|evaluat\w*|must|should|include|describe|explain|provide|address|demonstrate|evidence|detail|specific|clear|measurable|outcomes?)\b/iu;
+  /\b(?:reviewers?|panel|scor(?:e|ed|es|ing)|evaluat\w*|rated|rating|graded|judged|assessed|criteria|must|should|evidence|measurable|outcomes?|specific|demonstrate)\b/iu;
 
 /**
  * The reviewer instruction printed beside a criterion: the sentence after its

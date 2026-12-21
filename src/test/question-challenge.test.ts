@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { challengeAnswer } from "@/lib/drafting/question-challenge";
+import { challengeAnswer, hasConcreteDetail } from "@/lib/drafting/question-challenge";
 
 describe("interview challenge question", () => {
   it("asks for the source when the answer leans on an unnamed study", () => {
@@ -99,6 +99,16 @@ describe("interview challenge question", () => {
     expect(
       challengeAnswer("Our dedicated team has served 140 families since March 2025."),
     ).toBeNull();
+  });
+
+  it("does not read the verb may as a date and reads named entities", () => {
+    expect(hasConcreteDetail("We may help families in our area.")).toBe(false);
+    expect(hasConcreteDetail("We Help Families In Our Area.")).toBe(false);
+    expect(hasConcreteDetail("Acme Community Clinic will host the workshops.")).toBe(true);
+    expect(hasConcreteDetail("We will open a second classroom at our Blairs Ferry location.")).toBe(
+      true,
+    );
+    expect(hasConcreteDetail("We filed a report in May.")).toBe(true);
   });
 
   it("stays quiet on a plain, checkable answer", () => {

@@ -427,6 +427,23 @@ describe("per-grant application playbook", () => {
     );
   });
 
+  it("does not promote a low-weight criterion for an appendix instruction", () => {
+    const plan = buildGrantPlaybook({
+      grantId: "low-weight",
+      title: "Low Weight",
+      today: "2026-12-20",
+      noticeText: "Budget (10 points). Include a budget table in the appendix.",
+      section: {
+        prompts: [],
+        documents: [],
+        criteria: [
+          { criterion: "Budget", weightPercent: 10, evidenceQuote: "Budget (10 points)" },
+        ],
+      },
+    });
+    expect(plan.criteria[0]?.reviewerInstructions).toBeUndefined();
+  });
+
   it("invents no standard documents when the notice gave no application structure", () => {
     const plan = buildGrantPlaybook({
       grantId: "grant-empty",

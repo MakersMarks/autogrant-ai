@@ -467,6 +467,19 @@ export function starkInterviewPlan(input: {
   };
 
   const scored = scoreQuestions(input.track, criteria);
+  // An offered choice answer is a real answer for that question. "Not sure"
+  // still never counts, and a free-text metric is never demanded for a pick.
+  for (const item of scored) {
+    if (item.question.kind !== "choice" || !item.question.choices?.length) continue;
+    const answer = answers.get(item.question.label.toLowerCase());
+    const picked = item.question.choices.find(
+      (choice) => choice.toLowerCase() === answer?.toLowerCase(),
+    );
+    if (!picked || /^not sure$/iu.test(picked)) continue;
+    const label = item.question.label.toLowerCase();
+    concrete.add(label);
+    substantive.add(label);
+  }
   const uniqueCriteria = criteria.filter((criterion, index, all) => {
     const key = starkCriterionKey(criterion.criterion);
     return all.findIndex((item) => starkCriterionKey(item.criterion) === key) === index;

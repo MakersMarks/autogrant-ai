@@ -663,8 +663,8 @@ export function StarkStudioChat({
       setPendingChallenge(null);
       // Prompt labels can be long; keep the label in one fact line and keep
       // room for the answer under the shared 2,000-character line cap.
-      const savedLabel =
-        task.label.length > 180 ? `${task.label.slice(0, 177).trimEnd()}...` : task.label;
+      const rawLabel = task.label.replace(/:/gu, " — ");
+      const savedLabel = rawLabel.length > 180 ? `${rawLabel.slice(0, 177).trimEnd()}...` : rawLabel;
       onSaveFact(savedLabel, answerText.slice(0, Math.max(200, 2000 - savedLabel.length - 2)));
       setHandled((current) => (current.includes(task.id) ? current : [...current, task.id]));
       setHiddenPromptId(null);

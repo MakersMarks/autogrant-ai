@@ -53,17 +53,34 @@ const VAGUE_QUALITY =
 const VAGUE_QUANTITY =
   /\b(?:many|a lot(?: of)?|lots? of|tons? of|plenty of|several|numerous|countless|a great deal|substantial(?:ly)?|significant(?:ly)?|vast majority|the vast majority|various|a variety of|a wide range of|a broad range of|multiple|most (?:of )?(?:our )?(?:customers|clients|people|families|residents|businesses|students))\b/iu;
 
+/** A named partner, institution or place, but not title-case fluff. */
+function hasNamedEntity(text: string): boolean {
+  if (
+    /\b(?:with|from|by|through|partnered with|partnered by)\s+(?:the\s+)?[A-Z][A-Za-z]+(?:\s+(?:of\s+)?[A-Z][A-Za-z]+)*/u.test(
+      text,
+    )
+  ) {
+    return true;
+  }
+  const words = text.split(/\s+/u).filter(Boolean);
+  const titleCase = words.length >= 3 && words.slice(1).every((word) => /^[A-Z]/u.test(word));
+  if (titleCase) return false;
+  if (/\b[A-Z][A-Za-z0-9&.'-]+(?:\s+[A-Z][A-Za-z0-9&.'-]+)+\b/u.test(text)) return true;
+  return /\b(?:University|College|Clinic|Hospital|Foundation|Bank|Council|Agency|Association|Institute|Society|Cooperative|District|County)\b/u.test(
+    text,
+  );
+}
+
 /** A number, a date, a signed document or a named partner makes a claim checkable. */
 export function hasConcreteDetail(text: string): boolean {
   return (
     /\d/u.test(text) ||
     /\b(?:signed|agreement|contract|policy|licen[cs]e|receipt|invoice|registry|per the)\b/iu.test(text) ||
-    /\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b/iu.test(
+    // Case-sensitive full month names, so the verb "may" is not a date.
+    /\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\b/u.test(
       text,
     ) ||
-    /\b(?:with|from|by|through|partnered with|partnered by)\s+(?:the\s+)?[A-Z][A-Za-z]+(?:\s+(?:of\s+)?[A-Z][A-Za-z]+)*/u.test(
-      text,
-    )
+    hasNamedEntity(text)
   );
 }
 

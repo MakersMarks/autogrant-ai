@@ -925,8 +925,8 @@ function ProposalStudioForGrant({
     );
   };
 
-  /** Intake answers plus what the founder typed in the studio, newest last. */
-  const factsForDraft = () => [...loadQuizNotes(), ...loadDraftFacts(grant.id)].slice(0, 40);
+  /** Intake answers plus what the founder typed in the studio; newest answer wins, cap 40. */
+  const factsForDraft = () => mergePlanFacts(loadQuizNotes(), loadDraftFacts(grant.id));
 
   /**
    * Only text the founder changed in this session becomes a tone sample, so the
