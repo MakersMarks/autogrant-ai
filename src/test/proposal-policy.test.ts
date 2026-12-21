@@ -250,6 +250,44 @@ describe("Institutional synthesis rules", () => {
     expect(words.reduce((sum, value) => sum + value, 0)).toBe(1000);
     expect(words[0]).toBeGreaterThan(words[1] ?? 0);
   });
+  it("shares the unpublished part of a partial rubric equally instead of scaling weights", () => {
+    const plan = planProposalSections({
+      extractionStatus: "full",
+      formatting: { pageLimit: 5, submissionMedium: "pdf_upload" },
+      extractedPrompts: [
+        { question: "Describe technical approach." },
+        { question: "Describe community need." },
+      ],
+      rubricCriteria: [
+        { criterion: "Technical approach", weightPercent: 40 },
+        { criterion: "Community need", weightPercent: 30 },
+      ],
+    });
+    expect(plan.totalWords).toBe(2500);
+    expect(plan.sections.map((section) => section.maxWords)).toEqual([1375, 1125]);
+  });
+  it("splits a stated page limit into section word targets by rubric weight", () => {
+    const plan = planProposalSections({
+      extractionStatus: "full",
+      formatting: { pageLimit: 5, submissionMedium: "pdf_upload" },
+      extractedPrompts: [
+        { question: "Describe technical approach." },
+        { question: "Describe community need." },
+        { question: "Describe team capacity." },
+        { question: "Describe the budget narrative." },
+      ],
+      rubricCriteria: [
+        { criterion: "Technical approach", weightPercent: 40 },
+        { criterion: "Community need", weightPercent: 30 },
+        { criterion: "Team capacity", weightPercent: 20 },
+        { criterion: "Budget narrative", weightPercent: 10 },
+      ],
+    });
+    expect(plan.totalWordsBasis).toBe("page-limit");
+    expect(plan.totalWords).toBe(2500);
+    expect(plan.pageLimit).toBe(5);
+    expect(plan.sections.map((section) => section.maxWords)).toEqual([1000, 750, 500, 250]);
+  });
   it("blocks drafting when the criteria reader found only junk", () => {
     const plan = planProposalSections({
       rubricCriteria: [

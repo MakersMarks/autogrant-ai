@@ -1,3 +1,5 @@
+import { unallowableCostFindings } from "@/lib/budget/unallowable";
+
 export type EquipmentBudgetItem = {
   vendor: string;
   quantity: number;
@@ -605,7 +607,8 @@ export type BudgetGateBlockerCode =
   | "missing-line-detail"
   | "match-shortfall"
   | "over-ceiling"
-  | "exact-award-mismatch";
+  | "exact-award-mismatch"
+  | "unallowable-cost";
 
 export type BudgetGateBlocker = { code: BudgetGateBlockerCode; message: string };
 
@@ -614,6 +617,8 @@ export type BudgetGateTerms = {
   exactAward?: number | null;
   matchPercentage?: number | null;
   matchRequired?: boolean | null;
+  /** Costs the notice's own text says the money cannot pay for. */
+  unallowableCosts?: readonly string[] | undefined;
 };
 
 export type BudgetGateStatus = {
@@ -635,6 +640,40 @@ function budgetBlockerCode(error: string): BudgetGateBlockerCode {
   return "invalid-budget";
 }
 
+function unallowableBudgetLines(
+  input: BudgetInput,
+  exclusions: readonly string[],
+): { blockers: string[]; warnings: string[] } {
+  const lines = [
+    ...input.equipment
+      .map((item) => ({
+        label: `${item.vendor} ${item.purpose ?? ""}`.trim(),
+        amount: item.quantity * item.unitCost + item.freight + item.tax,
+      }))
+      .filter((line) => line.label),
+    ...input.institutional
+      .map((item) => ({ label: `${item.category} ${item.basis}`.trim(), amount: item.amount }))
+      .filter((line) => line.label),
+  ];
+  const findings = unallowableCostFindings(lines, exclusions);
+  return {
+    // A cost the notice itself excludes stops the gate. A general rule only
+    // warns, because a funder can allow an exception in writing.
+    blockers: findings
+      .filter((finding) => finding.rule === "Funder rule")
+      .map(
+        (finding) =>
+          `Budget line “${finding.label}” is on the notice's unallowable list. ${finding.detail}`,
+      ),
+    warnings: findings
+      .filter((finding) => finding.rule !== "Funder rule")
+      .map(
+        (finding) =>
+          `Budget line “${finding.label}” may be unallowable (${finding.rule}). ${finding.detail}`,
+      ),
+  };
+}
+
 /**
  * The one budget gate for Generate and export. When the Funder does not require
  * a budget, an absent budget never blocks. When it does, every line, price
@@ -654,6 +693,9 @@ export function budgetGateStatus(params: {
     if (!blockers.some((blocker) => blocker.message === message)) blockers.push({ code, message });
   };
   const hasCode = (code: BudgetGateBlockerCode) => blockers.some((b) => b.code === code);
+  const unallowable = input
+    ? unallowableBudgetLines(input, params.rules?.unallowableCosts ?? [])
+    : { blockers: [], warnings: [] };
 
   if (!params.required) {
     return {
@@ -661,7 +703,10 @@ export function budgetGateStatus(params: {
       ready: true,
       complete: Boolean(input && calculation?.valid),
       blockers: [],
-      warnings: input && calculation && !calculation.valid ? calculation.errors : [],
+      warnings: [
+        ...(input && calculation && !calculation.valid ? calculation.errors : []),
+        ...unallowable.warnings,
+      ],
     };
   }
 
@@ -730,12 +775,14 @@ export function budgetGateStatus(params: {
     );
   }
 
+  for (const message of unallowable.blockers) add("unallowable-cost", message);
+
   return {
     required: true,
     ready: blockers.length === 0,
     complete: blockers.length === 0,
     blockers,
-    warnings: [],
+    warnings: unallowable.warnings,
   };
 }
 

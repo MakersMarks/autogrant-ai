@@ -33,7 +33,14 @@ export type NoticeTaskInput = {
   /** Documents the notice says to draft. */
   documents?: readonly { label: string }[] | undefined;
   /** Evidence the notice says to attach. */
-  evidence?: readonly { name: string; mandatory: boolean }[] | undefined;
+  evidence?:
+    | readonly {
+        name: string;
+        mandatory: boolean;
+        /** Long-lead items need someone else, so they start earlier. */
+        leadTime?: "immediate" | "long_lead" | undefined;
+      }[]
+    | undefined;
   wordLimits?: Readonly<Record<string, number>> | undefined;
   pageLimits?: Readonly<Record<string, number>> | undefined;
   budgetRequired?: boolean | undefined;
@@ -167,12 +174,18 @@ export function buildNoticeTasks(
 
   for (const item of input.evidence ?? []) {
     if (!item.mandatory) continue;
+    // A letter from a partner or a vendor quote waits on another person. It
+    // gets an earlier due date so a founder never leaves it for the last week.
+    const longLead = item.leadTime === "long_lead";
+    const dueDate = longLead ? due(deadline, 14, today) : due(deadline, 6, today);
     add({
       key: `evidence:${item.name.toLowerCase().slice(0, 80)}`,
-      label: `Attach ${item.name}`,
+      label: longLead ? `Request ${item.name} now` : `Attach ${item.name}`,
       kind: "evidence",
-      hint: "Upload it to the Vault first, so the package and the portal carry the same file.",
-      ...(due(deadline, 6, today) ? { dueDate: due(deadline, 6, today) } : {}),
+      hint: longLead
+        ? "Another person or company must prepare this. Ask them now, then upload the signed file to the Vault."
+        : "Upload it to the Vault first, so the package and the portal carry the same file.",
+      ...(dueDate ? { dueDate } : {}),
       required: true,
     });
   }

@@ -238,6 +238,15 @@ const RULES: Rule[] = [
     label: (match) => `Budget requirement: ${match[0]}`,
   },
   {
+    id: "unallowable-costs",
+    category: "budget",
+    // A sentence that says what the money may not buy. This is a cost rule,
+    // not a general scope sentence, so the subject must be the money itself.
+    pattern:
+      /\b(?:unallowable|ineligible|prohibited|disallowed|non[- ]?allowable)\s+(?:costs?|expenses?|uses?|items?|purchases?|activities)\b|\b(?:funds?|money|grant|award|proceeds)\b[^.\n]{0,60}?\b(?:may not|cannot|can not|will not|must not|shall not)\s+(?:be\s+)?(?:used|spent|expended|applied|budgeted|pay|pay for|cover)\b/giu,
+    label: () => "Unallowable costs",
+  },
+  {
     id: "deadline",
     category: "deadline",
     pattern:

@@ -50,6 +50,30 @@ describe("generate gate", () => {
     expect(partial.map((blocker) => blocker.id)).toContain("requirements");
   });
 
+  it("lets pasted portal questions draft from a partial dossier", () => {
+    const pasted = {
+      ...verifiedRequirements,
+      dossierState: "partial",
+      extractedPrompts: [
+        {
+          question: "Describe your business.",
+          evidenceQuote: "Describe your business.",
+          userProvided: true,
+        },
+      ],
+    } as unknown as FunderRequirements;
+    const blockers = generateGateBlockers({
+      ...base,
+      dossierState: "partial",
+      dossierMissing: [
+        "Some application questions were pasted from the funder portal. Confirm the exact wording, limits and weights in the portal before you submit",
+      ],
+      requirements: pasted,
+      factsText: `${base.factsText}\nFunder question 1: We serve 40 farms in Linn County.`,
+    });
+    expect(blockers.map((blocker) => blocker.id)).not.toContain("dossier-state");
+  });
+
   it("asks for the Funder's own prompt before drafting", () => {
     const blockers = generateGateBlockers(base);
     expect(blockers.map((blocker) => blocker.id)).toContain("interview");

@@ -147,6 +147,8 @@ const USER_FACING_FILES = [
   "src/components/autogrant/EligibilityScreenPanel.tsx",
   "src/components/autogrant/GrantNoticeDialog.tsx",
   "src/components/autogrant/ProposalStudio.tsx",
+  "src/components/autogrant/ApplicationRequirementsPreview.tsx",
+  "src/components/autogrant/PortalQuestionsPaste.tsx",
   "src/components/autogrant/FunderRubricPanel.tsx",
   "src/components/autogrant/FinalSummaryPanel.tsx",
   "src/components/autogrant/StarkInterview.tsx",

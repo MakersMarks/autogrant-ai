@@ -197,7 +197,7 @@ export type DossierEvaluationInput = {
     | undefined;
   /** Raw source text when the verifier has it, used only for explicit signals. */
   sourceText?: string | undefined;
-  extractedPrompts?: readonly { question: string }[] | undefined;
+  extractedPrompts?: readonly { question: string; userProvided?: boolean | undefined }[] | undefined;
   rubricCriteria?: readonly unknown[] | undefined;
   aiDraftableDocuments?:
     | readonly {
@@ -257,6 +257,11 @@ export function evaluateDossier(input: DossierEvaluationInput): DossierEvaluatio
   const openProposalAllowed =
     input.openProposalAllowed === true || detectOpenProposalAllowed(sourceText);
   const headings = documents.reduce((total, doc) => total + (doc.requiredHeadings?.length ?? 0), 0);
+  // A founder can paste the exact questions from a login-gated portal. That
+  // makes the checklist usable today, but it is founder-supplied evidence, so
+  // the dossier stays `partial` and never claims a public verification.
+  const pastedPrompts = prompts.filter((prompt) => prompt.userProvided === true).length;
+  const hasPastedStructure = pastedPrompts > 0 || criteria.length > 0;
   const hasStructure =
     prompts.length > 0 ||
     criteria.length > 0 ||
@@ -268,11 +273,13 @@ export function evaluateDossier(input: DossierEvaluationInput): DossierEvaluatio
     openProposalAllowed;
 
   const blocked: string[] = [];
-  for (const note of notes) blocked.push(...accessWallReasons(note, true));
-  // A readable notice can mention a portal login in its instructions without
-  // being a wall. Raw page text counts as a wall only when it gave no usable
-  // structure; unreadable pages are already named by the reader notes above.
-  if (sourceText && !hasStructure) blocked.push(...accessWallReasons(sourceText, false));
+  // With pasted portal questions the login wall is a missing public source,
+  // not a stop: the wall reasons move into `missing` below.
+  const wallReasons = [
+    ...notes.flatMap((note) => accessWallReasons(note, true)),
+    ...(sourceText && !hasStructure ? accessWallReasons(sourceText, false) : []),
+  ];
+  if (pastedPrompts === 0) blocked.push(...wallReasons);
   if (input.extraBlockedReasons?.length) blocked.push(...uniqueNotes(input.extraBlockedReasons));
 
   const missing: string[] = [];
@@ -289,8 +296,13 @@ export function evaluateDossier(input: DossierEvaluationInput): DossierEvaluatio
   for (const note of partialNoteReasons(notes)) {
     if (!missing.includes(note)) missing.push(note);
   }
-  for (const reason of blocked) {
+  for (const reason of [...blocked, ...wallReasons]) {
     if (!missing.includes(reason)) missing.push(reason);
+  }
+  if (pastedPrompts > 0) {
+    missing.push(
+      "Some application questions were pasted from the funder portal. Confirm the exact wording, limits and weights in the portal before you submit",
+    );
   }
 
   if (!hasStructure) {
@@ -323,7 +335,7 @@ export function evaluateDossier(input: DossierEvaluationInput): DossierEvaluatio
   }
 
   const portalOnlyBlocked =
-    input.extractionStatus === "portal_only" && !openProposalAllowed;
+    input.extractionStatus === "portal_only" && !openProposalAllowed && !hasPastedStructure;
   if (portalOnlyBlocked) {
     const reason =
       "The public source did not publish verifiable application questions, headings, scoring criteria, or formatting rules. Open the Funder portal or upload the notice.";

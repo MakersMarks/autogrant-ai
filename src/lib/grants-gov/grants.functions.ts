@@ -3,6 +3,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
+  loadSavedRequirements,
+  pastedPortalCriteria,
+  pastedPortalQuestions,
+} from "@/lib/grants/saved-requirements.server";
+import {
   daysUntil,
   grantUrl,
   isEntityEligible,
@@ -1627,7 +1632,7 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
       })
       .parse(i),
   )
-  .handler(async ({ data }): Promise<GrantApplicationPreview> => {
+  .handler(async ({ data, context }): Promise<GrantApplicationPreview> => {
     const empty = (
       readStatus: GrantApplicationPreview["readStatus"],
       notes: string[],
@@ -1641,6 +1646,31 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
     });
     const grantsGovId =
       data.grantsGovId ?? (/^\d{3,}$/u.test(data.id) ? data.id : undefined);
+    // A founder can paste the exact questions from a login-gated portal. Those
+    // saved items belong to this account and this grant only.
+    const savedRequirements = await loadSavedRequirements(
+      context.supabase as unknown as SupabaseClient,
+      context.userId,
+      data.id,
+    ).catch(() => null);
+    const portalPrompts = pastedPortalQuestions(savedRequirements);
+    const portalCriteria = pastedPortalCriteria(savedRequirements);
+    const planPrompts = portalPrompts.map((prompt) => ({
+      question: prompt.question,
+      evidenceQuote: prompt.evidenceQuote,
+      ...(prompt.maxWords ? { maxWords: prompt.maxWords } : {}),
+      ...(prompt.maxCharacters ? { maxCharacters: prompt.maxCharacters } : {}),
+      ...(prompt.maxPages ? { maxPages: prompt.maxPages } : {}),
+      userProvided: true,
+    }));
+    const planCriteria = portalCriteria.map((criterion) => ({
+      criterion: criterion.criterion,
+      evidenceQuote: criterion.evidenceQuote,
+      ...(criterion.weightPercent !== undefined
+        ? { weightPercent: criterion.weightPercent }
+        : {}),
+      userProvided: true,
+    }));
     const loaded = await loadGrantPlaybookContent({
       grantId: data.id,
       title: data.title,
@@ -1651,12 +1681,54 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
       },
     });
     if (!loaded.content) {
-      return empty("unreadable", [
-        loaded.unreadable ?? "The public page could not be read.",
-        "AutoGrant could not read the public notice. Open the funder's page.",
-      ]);
+      if (!portalPrompts.length && !portalCriteria.length) {
+        return empty("unreadable", [
+          loaded.unreadable ?? "The public page could not be read.",
+          "AutoGrant could not read the public notice. Open the funder's page.",
+        ]);
+      }
+      // The public page is gated, but the founder pasted the portal's own
+      // questions. Show those in the same playbook and keep the wall visible.
+      const portalPlaybook = buildGrantPlaybook({
+        grantId: data.id,
+        title: data.title,
+        ...(data.deadline ? { deadline: data.deadline } : {}),
+        section: { prompts: planPrompts, criteria: planCriteria, documents: [] },
+        adminItems: [],
+      });
+      return {
+        grantId: data.id,
+        readStatus: "partial",
+        prompts: portalPlaybook.questions,
+        criteria: portalPlaybook.criteria,
+        administrativeItems: [],
+        playbook: portalPlaybook,
+        notes: [
+          loaded.unreadable ?? "The public page could not be read.",
+          "These questions were pasted from the funder portal by your account. Confirm the exact wording, limits and weights in the portal before you submit.",
+        ],
+      };
     }
-    const { source, section, playbook } = loaded.content;
+    const base = loaded.content;
+    const source = base.source;
+    // Rebuild the plan with the founder-pasted portal items so every surface
+    // reads one playbook, including the crosswalk and the space budget.
+    const section = {
+      ...base.section,
+      prompts: [...base.section.prompts, ...planPrompts],
+      criteria: [...base.section.criteria, ...planCriteria],
+    };
+    const playbook =
+      portalPrompts.length || portalCriteria.length
+        ? buildGrantPlaybook({
+            grantId: data.id,
+            title: data.title,
+            ...(data.deadline ? { deadline: data.deadline } : {}),
+            noticeText: source.text,
+            section,
+            adminItems: base.admin.items,
+          })
+        : base.playbook;
     const prompts: GrantApplicationPreview["prompts"] = playbook.questions.map((item) => ({
       question: item.question,
       ...(item.maxWords ? { maxWords: item.maxWords } : {}),
@@ -1664,6 +1736,12 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
       ...(item.maxPages ? { maxPages: item.maxPages } : {}),
       ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
       ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
+      ...(item.matchedCriteria?.length ? { matchedCriteria: item.matchedCriteria } : {}),
+      ...(item.targetWords !== undefined ? { targetWords: item.targetWords } : {}),
+      ...(item.targetSharePercent !== undefined
+        ? { targetSharePercent: item.targetSharePercent }
+        : {}),
+      ...(item.userProvided ? { userProvided: true } : {}),
     }));
     const criteria: GrantApplicationPreview["criteria"] = playbook.criteria.map((item) => ({
       criterion: item.criterion,
@@ -1690,6 +1768,11 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
       }));
     const notes = [...source.notes];
     if (source.truncated) notes.push("Part of the notice was not read. Check the full official notice.");
+    if (portalPrompts.length || portalCriteria.length) {
+      notes.push(
+        "Your pasted portal questions sit beside the public notice. Confirm each one in the portal before you submit.",
+      );
+    }
     if (!prompts.length && !criteria.length && !administrativeItems.length) {
       notes.push(
         playbook.noticeRead

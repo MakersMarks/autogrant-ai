@@ -225,6 +225,38 @@ describe("budgetGateStatus", () => {
     expect(requiredMatch.blockers.map((item) => item.code)).toContain("match-shortfall");
   });
 
+  it("blocks a line the notice excludes and only warns on general unallowable rules", () => {
+    const input = budget({
+      institutional: [
+        {
+          category: "Debt repayment",
+          basis: "Monthly loan payment",
+          amount: 500,
+          purpose: "Pay off the owner credit card balance.",
+          milestone: "Clear the balance by month 6.",
+        },
+      ],
+      awardCeiling: 2000,
+    });
+    const blocked = budgetGateStatus({
+      budget: input,
+      calculation: calculateBudget(input),
+      required: true,
+      rules: { unallowableCosts: ["debt repayment", "alcohol"] },
+    });
+    expect(blocked.ready).toBe(false);
+    expect(blocked.blockers.map((item) => item.code)).toContain("unallowable-cost");
+
+    const warned = budgetGateStatus({
+      budget: input,
+      calculation: calculateBudget(input),
+      required: true,
+      rules: {},
+    });
+    expect(warned.blockers.map((item) => item.code)).not.toContain("unallowable-cost");
+    expect(warned.warnings.join(" ")).toMatch(/Debt and owner payments/);
+  });
+
   it("changes the fingerprint when a budget line changes", () => {
     const input = budget();
     const changed = budget({

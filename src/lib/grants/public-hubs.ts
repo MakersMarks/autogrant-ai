@@ -537,6 +537,36 @@ export function hubBySlug(slug: string): PublicHub | undefined {
   return PUBLIC_HUBS.find((hub) => hub.slug === key);
 }
 
+/** What the hub route does with one address today. */
+export type HubRouteAction = "page" | "redirect" | "not-found";
+
+/**
+ * A real hub page renders. A real hub with too few open programs today sends
+ * the visitor to /grants with a temporary redirect, so a bookmarked or indexed
+ * page still lands on useful grant pages instead of a 404. A slug the site
+ * never had stays a 404. The redirect is temporary because the page returns
+ * as soon as the directory has enough open programs for it.
+ */
+export function hubRouteAction(
+  slug: string,
+  today = new Date().toISOString().slice(0, 10),
+  rows: readonly PreviewProgram[] = hubDirectory(today),
+): HubRouteAction {
+  const hub = hubBySlug(slug);
+  if (!hub) return "not-found";
+  return hubGroups(hub, today, rows).length > 0 ? "page" : "redirect";
+}
+
+export function stateRouteAction(
+  code: string,
+  today = new Date().toISOString().slice(0, 10),
+  rows: readonly PreviewProgram[] = hubDirectory(today),
+): HubRouteAction {
+  const state = stateHubFor(code);
+  if (!state) return "not-found";
+  return stateHubGroups(state.code, today, rows).length > 0 ? "page" : "redirect";
+}
+
 export function publishedHubs(
   today = new Date().toISOString().slice(0, 10),
   rows: readonly PreviewProgram[] = hubDirectory(today),

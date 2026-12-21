@@ -93,6 +93,7 @@ import {
   measureFounderVoice,
   documentFileName,
   isRestrictedDocumentRequest,
+  type FunderRequirements,
 } from "./proposal-policy";
 import { createPdf, type PackageDocument } from "@/lib/application-package";
 import { extractDocumentText } from "./documents.server";
@@ -102,6 +103,11 @@ import { stateChangeWithoutCity } from "@/lib/location/location-edit";
 import { extractAdministrativeRequirementsReport } from "@/lib/grants/admin-requirements";
 import { repairGrantDuplicatesForUser } from "@/lib/grants/workspace-repair.server";
 import { buildGrantPlaybook } from "@/lib/grants/grant-playbook";
+import { mergePortalQuestions, portalQuestionsFromText } from "@/lib/grants/portal-questions";
+import {
+  grantRequirementsSlotKey,
+  loadSavedRequirements,
+} from "@/lib/grants/saved-requirements.server";
 import {
   extractSectionRequirements,
   findPeriodOfPerformance,
@@ -2531,14 +2537,6 @@ export async function extractGrantRequirements(input: {
   });
 }
 
-async function grantRequirementsSlotKey(grantId: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(grantId));
-  const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(
-    "",
-  );
-  return `grant-requirements-${key}`;
-}
-
 async function grantNoticeTextSlotKey(grantId: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(grantId));
   const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(
@@ -2881,8 +2879,77 @@ async function loadSavedRequirementsForGrant(
   context: DraftContext,
   grantId: string,
 ): Promise<GrantRequirementBOM | null> {
+  return loadSavedRequirements(context.supabase, context.userId, grantId);
+}
+
+export const loadGrantRequirements = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ grantId: z.string().trim().min(1).max(200) }).parse(input))
+  .handler(async ({ data, context }) =>
+    loadSavedRequirementsForGrant(context as unknown as DraftContext, data.grantId),
+  );
+
+/**
+ * Save the questions a founder copied from a login-gated portal. The parser
+ * keeps the founder's own words and never invents a limit. The checklist stays
+ * partial until the founder confirms the wording in the portal.
+ */
+export const importPortalQuestions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        grantId: z.string().trim().min(1).max(200),
+        grantTitle: z.string().trim().min(1).max(500),
+        text: z.string().trim().min(10).max(60_000),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const draftContext = context as unknown as DraftContext;
+    const parsed = portalQuestionsFromText(data.text);
+    if (!parsed.prompts.length && !parsed.criteria.length) {
+      throw new Error(
+        "No question was found in that text. Paste one question per line, or copy the form text exactly as it appears in the portal.",
+      );
+    }
+    const existing = await loadSavedRequirementsForGrant(draftContext, data.grantId).catch(
+      () => null,
+    );
+    const base =
+      existing ??
+      portalOnlyRequirements({
+        grantId: data.grantId,
+        grantTitle: data.grantTitle,
+        note: "No readable public notice was found. The questions below were added by the applicant.",
+      });
+    const merged = mergePortalQuestions(base, parsed);
+    if (merged.addedPrompts > 0 || merged.addedCriteria > 0) {
+      await saveGrantRequirementsToVault(
+        draftContext.supabase,
+        draftContext.userId,
+        data.grantId,
+        merged.requirements,
+      );
+    }
+    return {
+      addedPrompts: merged.addedPrompts,
+      addedCriteria: merged.addedCriteria,
+      totalPrompts: merged.requirements.extractedPrompts?.length ?? 0,
+      requirements: merged.requirements,
+    };
+  });
+
+/**
+ * The notice text AutoGrant read, for the founder to read in the studio. It is
+ * the same text the checklist was built from, not a summary.
+ */
+async function loadGrantNoticeTextForGrant(
+  context: DraftContext,
+  grantId: string,
+): Promise<string | null> {
   if (!grantId.trim()) return null;
-  const slotKey = await grantRequirementsSlotKey(grantId);
+  const slotKey = await grantNoticeTextSlotKey(grantId);
   const { data: saved, error } = await context.supabase
     .from("vault_documents")
     .select("storage_path")
@@ -2894,57 +2961,18 @@ async function loadSavedRequirementsForGrant(
     .from("vault")
     .download(saved.storage_path);
   if (downloadError || !file) return null;
-  let parsedBom: GrantRequirementBOM;
-  try {
-    const parsed = grantRequirementBOMSchema.safeParse(JSON.parse(await file.text()));
-    if (!parsed.success) return null;
-    parsedBom = parsed.data;
-  } catch {
-    return null;
-  }
-  assertRequirementsForGrant(parsedBom, grantId);
-  // Older saved reads may still carry profile or choice labels from a form.
-  // Hide them at load time as well as during a fresh read.
-  return {
-    ...parsedBom,
-    ...(parsedBom.extractedPrompts
-      ? {
-          extractedPrompts: parsedBom.extractedPrompts.filter(
-            (prompt) => !isProfileOrChoiceField(prompt.question),
-          ),
-        }
-      : {}),
-  };
+  return file.text();
 }
 
-export const loadGrantRequirements = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ grantId: z.string().trim().min(1).max(200) }).parse(input))
-  .handler(async ({ data, context }) =>
-    loadSavedRequirementsForGrant(context as unknown as DraftContext, data.grantId),
-  );
-
-/**
- * The notice text AutoGrant read, for the founder to read in the studio. It is
- * the same text the checklist was built from, not a summary.
- */
 export const loadGrantNoticeText = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ grantId: z.string().trim().min(1).max(200) }).parse(input))
   .handler(async ({ data, context }) => {
-    const slotKey = await grantNoticeTextSlotKey(data.grantId);
-    const { data: saved, error } = await context.supabase
-      .from("vault_documents")
-      .select("storage_path")
-      .eq("user_id", context.userId)
-      .eq("slot_key", slotKey)
-      .maybeSingle();
-    if (error || !saved) return null;
-    const { data: file, error: downloadError } = await context.supabase.storage
-      .from("vault")
-      .download(saved.storage_path);
-    if (downloadError || !file) return null;
-    return { text: await file.text() };
+    const text = await loadGrantNoticeTextForGrant(
+      context as unknown as DraftContext,
+      data.grantId,
+    );
+    return text === null ? null : { text };
   });
 
 /** Writing rules the owner approved. Read on the server only. */
@@ -3089,6 +3117,39 @@ const documentRequestSchema = grantSchema.extend({
 
 type DraftContext = { supabase: SupabaseClient; userId: string };
 
+/**
+ * Turn a stated whole-document word or page cap into a per-section word target
+ * by rubric weight, when the notice gives no section limits of its own. A
+ * notice with no stated whole limit keeps the writer's normal behavior.
+ */
+function applySectionSpaceBudget<
+  T extends {
+    title: string;
+    maxWords?: number | undefined;
+    maxCharacters?: number | undefined;
+    maxPages?: number | undefined;
+  },
+>(sections: T[], requirements: GrantRequirementBOM | null): T[] {
+  if (sections.length < 2 || !requirements) return sections;
+  if (
+    sections.some(
+      (section) =>
+        section.maxWords !== undefined ||
+        section.maxCharacters !== undefined ||
+        section.maxPages !== undefined,
+    )
+  ) {
+    return sections;
+  }
+  const plan = planProposalSections(requirements as unknown as FunderRequirements);
+  if (plan.totalWordsBasis !== "stated" && plan.totalWordsBasis !== "page-limit") return sections;
+  if (plan.sections.length !== sections.length) return sections;
+  return sections.map((section, index) => {
+    const target = plan.sections[index]?.maxWords;
+    return target && target > 0 ? { ...section, maxWords: target } : section;
+  });
+}
+
 /** One tracker row per applicant and program, even when the client forgets its id. */
 async function findExistingApplicationForGrant(
   context: DraftContext,
@@ -3219,12 +3280,17 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     },
     profile.industry || sectorName(profile.sector_code),
   );
+  const noticeText = await loadGrantNoticeTextForGrant(
+    context as unknown as DraftContext,
+    grant.grantId || grant.title,
+  ).catch(() => null);
   const requirementsPlaybook = requirements
     ? buildGrantPlaybook({
         grantId: grant.grantId || grant.title,
         title: grant.title,
         deadline: grant.closeDate ?? grant.deadline ?? undefined,
         bom: requirements,
+        ...(noticeText ? { noticeText } : {}),
       })
     : null;
   const budgetRequired =
@@ -3251,6 +3317,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     rules: {
       matchRequired: grant.costSharingRequired ?? null,
       matchPercentage: grant.costSharingPercentage ?? null,
+      unallowableCosts: requirementsPlaybook?.constraints.unallowableCosts?.items ?? [],
     },
   });
   const dossier = requirements
@@ -3295,6 +3362,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
   const grantContext = {
     ...grant,
     ...(requirements ? { requirements } : {}),
+    ...(requirementsPlaybook ? { requirementsPlaybook } : {}),
     ...(budgetJustificationText ? { budgetJustificationText } : {}),
     ...(factsForDraft.length ? { selfReportedFacts: factsForDraft } : {}),
   };
@@ -3324,7 +3392,7 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
       "That request is for a binding, certification, or signature document. AutoGrant drafts narrative and narrative-adjacent documents only; complete the official form or agreement yourself.",
     );
   }
-  const requiredSections = requestedSections?.length
+  const rawRequiredSections = requestedSections?.length
     ? requestedSections.map((section) => ({
         title: section.title,
         ...(section.maxWords === undefined ? {} : { maxWords: section.maxWords }),
@@ -3344,6 +3412,9 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
           ...(maxPages === undefined ? {} : { maxPages }),
         };
       });
+  // A stated whole-document word or page cap becomes a per-section word target
+  // by rubric weight when the notice gives no section limits of its own.
+  const requiredSections = applySectionSpaceBudget(rawRequiredSections, requirements);
   const intakeText = [profile.project_name, profile.funding_purpose, profile.voice_sample]
     .filter(Boolean)
     .join(" \n ");

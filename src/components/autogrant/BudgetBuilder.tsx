@@ -116,6 +116,8 @@ type BudgetBuilderProps = {
   onApplicationId?: ((applicationId: string) => void) | undefined;
   /** The page already shows the Budget heading and intro. */
   hideIntro?: boolean | undefined;
+  /** Costs this grant's own notice says the money cannot pay for. */
+  funderExclusions?: readonly string[] | undefined;
 };
 
 const newEquipment = (): EquipmentDraft => ({
@@ -199,6 +201,7 @@ export function BudgetBuilder({
   grantRecord,
   onApplicationId,
   hideIntro = false,
+  funderExclusions = [],
 }: BudgetBuilderProps) {
   const addedIncomingLine = useRef<number | null>(null);
   const initialDrafts = initialInput ? draftsFromBudget(initialInput) : null;
@@ -1648,23 +1651,33 @@ export function BudgetBuilder({
             }))
             .filter((line) => line.label),
         ];
-        const findings = unallowableCostFindings(lines);
-        if (!findings.length) return null;
+        const findings = unallowableCostFindings(lines, funderExclusions);
+        if (!findings.length && !funderExclusions.length) return null;
         return (
           <section
             role="alert"
             className="bg-amber-950 border border-amber-600 rounded-xl p-4 space-y-2 text-amber-100"
           >
             <h5 className="font-semibold text-sm">Costs to check before you submit</h5>
-            <p className="text-xs">{unallowableSummary(findings)}</p>
-            <ul className="space-y-1">
-              {findings.map((finding: UnallowableFinding) => (
-                <li key={`${finding.rule}:${finding.label}`} className="text-xs">
-                  <span className="font-semibold">{finding.rule}:</span> {finding.label} —{" "}
-                  {finding.detail}
-                </li>
-              ))}
-            </ul>
+            {funderExclusions.length > 0 && (
+              <p className="text-xs">
+                This grant&apos;s notice says the money may not pay for:{" "}
+                {funderExclusions.join(", ")}.
+              </p>
+            )}
+            {findings.length > 0 && (
+              <>
+                <p className="text-xs">{unallowableSummary(findings)}</p>
+                <ul className="space-y-1">
+                  {findings.map((finding: UnallowableFinding) => (
+                    <li key={`${finding.rule}:${finding.label}`} className="text-xs">
+                      <span className="font-semibold">{finding.rule}:</span> {finding.label} —{" "}
+                      {finding.detail}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </section>
         );
       })()}

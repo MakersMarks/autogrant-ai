@@ -85,7 +85,17 @@ export function generateGateBlockers(input: GenerateGateInput): GateBlocker[] {
       "requirements",
     );
   }
-  if (input.dossierState !== "verified") {
+  const requirements = input.requirements ?? null;
+  // A founder who pasted the exact portal questions gets a partial checklist,
+  // not a verified one. That checklist still opens drafting, with the caveat
+  // kept in view, so a login-gated portal is never a dead end.
+  const pastedStructure =
+    (requirements?.extractedPrompts ?? []).some((prompt) => prompt.userProvided === true) ||
+    (requirements?.rubricCriteria ?? []).some((criterion) => criterion.userProvided === true);
+  const dossierAllowsDrafting =
+    input.dossierState === "verified" ||
+    (input.dossierState === "partial" && pastedStructure);
+  if (!dossierAllowsDrafting) {
     const stateName =
       input.dossierState === "partial"
         ? "partial"
@@ -103,8 +113,6 @@ export function generateGateBlockers(input: GenerateGateInput): GateBlocker[] {
       "requirements",
     );
   }
-
-  const requirements = input.requirements ?? null;
   const plan = planProposalSections(requirements as FunderRequirements | null);
   if (plan.source === "none") {
     add("no-structure", NO_STRUCTURE_MESSAGE, "requirements");

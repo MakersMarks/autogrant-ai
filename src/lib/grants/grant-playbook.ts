@@ -3,6 +3,12 @@ import {
   requiredDocumentsFromNotice,
   type RequiredDocument,
 } from "@/lib/ai/document-standards";
+import {
+  allocateSectionWords,
+  criterionSectionIndex,
+  type FunderCriterion,
+  type SectionSpec,
+} from "@/lib/ai/proposal-policy";
 import { buildNoticeTasks, type NoticeTask } from "@/lib/drafting/submission-tasks";
 import type { AdminRequirement } from "./admin-requirements";
 import type { SectionRequirementReport } from "./section-requirements";
@@ -26,6 +32,11 @@ type GrantPlaybookAdminItem = {
  * eligibility limits the notice states. Verdict, audit, studio, uploads,
  * checklist and drafting all read this one plan.
  */
+export type GrantPlaybookMatchedCriterion = {
+  criterion: string;
+  weightPercent?: number | undefined;
+};
+
 export type GrantPlaybookQuestion = {
   question: string;
   maxWords?: number | undefined;
@@ -33,7 +44,38 @@ export type GrantPlaybookQuestion = {
   maxPages?: number | undefined;
   evidenceQuote?: string | undefined;
   sourceUrl?: string | undefined;
+  /** Rubric criteria whose own words match this question. */
+  matchedCriteria?: GrantPlaybookMatchedCriterion[] | undefined;
+  /** Word target from the whole-document limit and the rubric weights. */
+  targetWords?: number | undefined;
+  /** Share of the whole-document word budget, rounded to a whole percent. */
+  targetSharePercent?: number | undefined;
+  /** True when the applicant pasted this question from the funder portal. */
+  userProvided?: boolean | undefined;
 };
+
+export type PlaybookSpaceBudgetSection = {
+  title: string;
+  targetWords: number;
+  sharePercent: number;
+  matchedCriteria: string[];
+};
+
+export type PlaybookSpaceBudget = {
+  /** Stated word cap, or a page cap turned into words at 500 words per page. */
+  basis: "stated_words" | "estimated_from_pages";
+  /** Whether the split follows a full rubric, part of one, or an equal split. */
+  weightBasis: "rubric" | "rubric_partial" | "equal";
+  /** Share of the score covered by the weights the notice publishes. */
+  publishedWeightPercent: number;
+  totalWords: number;
+  pageLimit?: number | undefined;
+  wordsPerPage?: number | undefined;
+  sections: PlaybookSpaceBudgetSection[];
+};
+
+/** The usual single-spaced page estimate used only to split a stated page cap. */
+export const WORDS_PER_PAGE_ESTIMATE = 500;
 
 export type GrantPlaybookCriterion = {
   criterion: string;
@@ -62,6 +104,21 @@ export type GrantPlaybookConstraints = {
   requiresUei?: { evidenceQuote: string } | undefined;
   costShare?: { required: boolean; percentage?: number | undefined; evidenceQuote: string } | undefined;
   requiresCheckingAccount?: { evidenceQuote: string } | undefined;
+  /** Costs the notice says the money cannot pay for, in its own words. */
+  unallowableCosts?: { items: string[]; evidenceQuote: string } | undefined;
+  /** The notice's file naming rule, when it states one. */
+  fileNaming?:
+    | {
+        rule: string;
+        allowed: string;
+        evidenceQuote: string;
+        separator: "_" | "-";
+        /** An example file name printed in the rule, when there is one. */
+        example?: string | undefined;
+      }
+    | undefined;
+  /** How a character cap counts spaces, when the notice says so. */
+  characterCountMode?: "including_spaces" | "excluding_spaces" | "not_stated" | undefined;
 };
 
 export type GrantPlaybook = {
@@ -75,12 +132,21 @@ export type GrantPlaybook = {
     name: string;
     mandatory: boolean;
     evidenceQuote?: string | undefined;
+    /** Immediate means the applicant can get it alone; long lead needs someone else. */
+    leadTime: "immediate" | "long_lead";
+    leadTimeNote: string;
+    /** A portal-safe file name example with no spaces or special characters. */
+    safeFileName: string;
   }>;
   steps: NoticeTask[];
   rules: GrantPlaybookRule[];
   constraints: GrantPlaybookConstraints;
   budgetRequired: boolean;
   noticeRead: boolean;
+  /** Point-weighted word targets from the whole-document cap, when one is stated. */
+  spaceBudget?: PlaybookSpaceBudget | undefined;
+  /** Rubric criteria that matched no question, so the founder can check them by hand. */
+  unmatchedCriteria?: string[] | undefined;
 };
 
 export type GrantPlaybookInput = {
@@ -286,7 +352,393 @@ export function extractPlaybookConstraints(text: string): GrantPlaybookConstrain
   const checking = /\b(?:verified )?business checking account\b/iu.exec(source);
   if (checking) constraints.requiresCheckingAccount = { evidenceQuote: quoteFor(source, checking) };
 
+  const unallowable = extractUnallowableCosts(source);
+  if (unallowable) constraints.unallowableCosts = unallowable;
+  const fileNaming = extractFileNamingRule(source);
+  if (fileNaming) constraints.fileNaming = fileNaming;
+  const characterCountMode = extractCharacterCountMode(source);
+  if (characterCountMode !== "not_stated") constraints.characterCountMode = characterCountMode;
+
   return constraints;
+}
+
+/** Wording that introduces a list of costs the money cannot pay for. */
+const UNALLOWABLE_PATTERNS: readonly RegExp[] = [
+  /\b(?:unallowable|ineligible|prohibited|disallowed|non[- ]?allowable)\s+(?:costs?|expenses?|uses?|items?|purchases?|activities)\b[^.]{0,60}?(?:include|includes|are|is|means|:)\s*([^.]{4,300})/iu,
+  /\b(?:funds?|money|grant|award|proceeds|this money|these funds?)\b[^.]{0,70}?\b(?:may not|cannot|can not|can't|will not|won't|must not|shall not|is not|are not)\s+(?:be\s+)?(?:used|spent|expended|applied|budgeted|paid|pay|cover|reimburse(?:d)?)(?:\s+(?:for|on|toward|to pay for|to cover))?\s*:?\s+([^.]{4,300})/iu,
+  /\b(?:may not|cannot|can not|will not|must not|shall not)\s+(?:be\s+)?(?:used|spent|expended|applied)\s+(?:for|on|toward|to pay for|to cover)\s*:?\s+([^.]{4,300})/iu,
+];
+
+function tidyCostItem(value: string): string {
+  const item = value
+    .replace(/^(?:[-–—•]\s*)+/u, "")
+    .replace(/^(?:\(?[a-z0-9]{1,2}[).:]\s*)+/iu, "")
+    .replace(/^(?:any|the|a|an|such as|including|including but not limited to|for example)\s+/iu, "")
+    .replace(/^(?:or|and)\s+/iu, "")
+    .replace(/^for\s*:\s*/iu, "")
+    .replace(/^(?:[-–—•]\s*)+/u, "")
+    .replace(/[.:;]+$/u, "")
+    .trim();
+  if (!item) return "";
+  if (/^[A-Z]{2,}/u.test(item)) return item;
+  return item.charAt(0).toLowerCase() + item.slice(1);
+}
+
+function splitCostItems(phrase: string): string[] {
+  const cleaned = phrase
+    .replace(/\bwithout (?:prior )?[^.]+$/iu, "")
+    .replace(/\bunless [^.]+$/iu, "")
+    .replace(/\bunder this (?:grant|program|award)\b/iu, "")
+    .trim();
+  const items = cleaned
+    .split(/\s*(?:,|;|\bor\b|\band\b)\s*/iu)
+    .map(tidyCostItem)
+    .filter((item) => item.length >= 2 && item.length <= 80 && /[a-z]{2}/iu.test(item));
+  return [...new Set(items.map((item) => item.toLowerCase()))]
+    .map((lower) => items.find((item) => item.toLowerCase() === lower)!)
+    .slice(0, 12);
+}
+
+/**
+ * Read the notice's own list of costs the money cannot pay for. Only an
+ * explicit sentence about the money or an "unallowable costs" list counts, so
+ * a general program scope line never becomes a budget exclusion.
+ */
+export function extractUnallowableCosts(
+  text: string,
+): { items: string[]; evidenceQuote: string } | undefined {
+  const source = text.replace(/\s+/gu, " ");
+  for (const pattern of UNALLOWABLE_PATTERNS) {
+    const match = pattern.exec(source);
+    if (!match?.[1]) continue;
+    const items = splitCostItems(match[1]);
+    if (!items.length) continue;
+    return { items, evidenceQuote: quoteFor(source, match) };
+  }
+  return undefined;
+}
+
+/** The notice's own file naming instruction, and a safe way to follow it. */
+export function extractFileNamingRule(text: string):
+  | {
+      rule: string;
+      allowed: string;
+      evidenceQuote: string;
+      separator: "_" | "-";
+      example?: string | undefined;
+    }
+  | undefined {
+  const source = text.replace(/\s+/gu, " ");
+  const match =
+    /\b(?:file naming(?: convention| rules?)?|naming convention|name (?:your|the|each|all) (?:files?|documents?|attachments?)|file names?|files?\s+(?:must|should|shall|need to|are to)\s+be\s+named|label (?:your|the) files?)\b[^.]{0,300}/iu.exec(
+      source,
+    );
+  if (!match) return undefined;
+  let sentence = quoteFor(source, match);
+  // An example file name carries a dot before its extension. Keep that whole
+  // token in the sentence so the example and its separator are not lost.
+  const tail = source.slice((match.index ?? 0) + match[0].length);
+  const extension = /^\.[A-Za-z0-9]{1,5}\b/u.exec(tail)?.[0];
+  if (extension) sentence += extension;
+  const noSpaces =
+    /\b(?:no|without|do not use|don't use|avoid|never use)\s+spaces?\b|\bspaces? (?:are|is) not (?:allowed|permitted)\b/iu.test(
+      sentence,
+    );
+  const noSpecial =
+    /\b(?:no|without|avoid|never use)\s+(?:special characters?|punctuation|symbols?)\b/iu.test(
+      sentence,
+    );
+  const example = /\b([A-Za-z0-9][A-Za-z0-9._-]{2,60}\.(?:pdf|docx?|xlsx?|txt))\b/iu.exec(
+    sentence,
+  )?.[1];
+  const preferHyphen =
+    (/\bhyphens?\b/iu.test(sentence) && !/\bunderscores?\b/iu.test(sentence)) ||
+    (!!example && example.includes("-") && !example.includes("_"));
+  const separator: "_" | "-" = preferHyphen ? "-" : "_";
+  const asked = [noSpaces ? "no spaces" : "", noSpecial ? "no special characters" : ""]
+    .filter(Boolean)
+    .join(", ");
+  const allowed = asked
+    ? `Use only letters, numbers and ${preferHyphen ? "hyphens" : "underscores"} (${asked}).`
+    : `Use only letters, numbers and ${preferHyphen ? "hyphens" : "underscores"}.`;
+  return {
+    rule: sentence,
+    allowed,
+    evidenceQuote: sentence,
+    separator,
+    ...(example ? { example } : {}),
+  };
+}
+
+/** "Including spaces" is the usual portal rule; read the notice's own words. */
+export function extractCharacterCountMode(
+  text: string,
+): "including_spaces" | "excluding_spaces" | "not_stated" {
+  const source = text.replace(/\s+/gu, " ");
+  if (
+    /\b(?:excluding|exclude|not including|not include|does not include|do not include|without|not counting|don'?t count)\s+(?:all\s+)?spaces?\b|\bspaces? (?:are|is) (?:not included|not counted|excluded)\b/iu.test(
+      source,
+    )
+  ) {
+    return "excluding_spaces";
+  }
+  if (
+    /\b(?:including|include|includes|counts?|counting)\s+(?:all\s+)?spaces?\b|\bspaces? (?:are|is) (?:included|counted)\b|\bspaces?\s+counts?\s+(?:toward|towards|in|against)\b|\bspaces?\s+(?:are|is)\s+counted\b/iu.test(
+      source,
+    )
+  ) {
+    return "including_spaces";
+  }
+  return "not_stated";
+}
+
+const LONG_LEAD_UPLOAD: readonly RegExp[] = [
+  /\bletters? of (?:support|commitment|recommendation|intent|interest|agreement|authorization)\b/iu,
+  /\b(?:memorandum of understanding|memoranda of understanding|MOUs?)\b/iu,
+  /\b(?:vendor|supplier|contractor|equipment|fabricator)\s+(?:quotes?|estimates?|bids?|proposals?)\b/iu,
+  /\b(?:quotes?|estimates?|bids?)\s+from\s+(?:a\s+|an\s+|the\s+|your\s+)?(?:vendor|supplier|contractor|landlord|lender|bank|manufacturer)\b/iu,
+  /\b(?:lease agreements?|subcontracts?|subcontract(?:or)? agreements?)\b/iu,
+  /\b(?:certificates? of insurance|proof of insurance|insurance certificate)\b/iu,
+  /\b(?:landlord|property owner|partner|municipality|city|county)\s+(?:letter|consent|approval|commitment)\b/iu,
+  /\bsigned (?:agreement|contract|letter|commitment|quote)\b/iu,
+];
+
+/**
+ * Separate the files the applicant can get alone from the ones that wait on
+ * another person or company. Long-lead items go to the top of the task list.
+ */
+export function uploadLeadTime(name: string): {
+  leadTime: "immediate" | "long_lead";
+  note: string;
+} {
+  if (LONG_LEAD_UPLOAD.some((pattern) => pattern.test(name))) {
+    return {
+      leadTime: "long_lead",
+      note: "Start this now. Another person or company must prepare it, so it can take days or weeks.",
+    };
+  }
+  return {
+    leadTime: "immediate",
+    note: "You can download or prepare this yourself. Do it before you write.",
+  };
+}
+
+/** A plain, portal-safe example name: letters, numbers and one separator only. */
+export function safeUploadFileName(
+  name: string,
+  index = 0,
+  separator: "_" | "-" = "_",
+  prefix = "Attachment",
+): string {
+  const base = name
+    .replace(/\.[a-z0-9]{1,6}$/iu, "")
+    .normalize("NFKD")
+    .replace(/[^A-Za-z0-9]+/gu, separator)
+    .replace(new RegExp(`${separator}+`, "gu"), separator)
+    .replace(new RegExp(`^${separator}+|${separator}+$`, "gu"), "")
+    .slice(0, 48);
+  const cleanPrefix = prefix.replace(/[^A-Za-z]/gu, "") || "Attachment";
+  return `${cleanPrefix}${index + 1}${separator}${base || "File"}.pdf`;
+}
+
+const CROSSWALK_STOP = new Set([
+  "about",
+  "also",
+  "applicant",
+  "applicants",
+  "describe",
+  "discuss",
+  "explain",
+  "from",
+  "give",
+  "have",
+  "identify",
+  "include",
+  "into",
+  "list",
+  "outline",
+  "provide",
+  "share",
+  "show",
+  "state",
+  "tell",
+  "that",
+  "their",
+  "this",
+  "what",
+  "when",
+  "where",
+  "which",
+  "will",
+  "with",
+  "your",
+  "yours",
+]);
+
+function wordStem(word: string): string {
+  let value = word;
+  if (value.length > 4 && value.endsWith("ies")) value = `${value.slice(0, -3)}y`;
+  else if (value.length > 4 && /(?:sses|xes|ches|shes)$/u.test(value)) value = value.slice(0, -2);
+  else if (value.length > 3 && value.endsWith("s") && !value.endsWith("ss")) value = value.slice(0, -1);
+  if (value.length > 5 && value.endsWith("ing")) value = value.slice(0, -3);
+  else if (value.length > 4 && value.endsWith("ed")) value = value.slice(0, -2);
+  if (value.length > 4 && value.endsWith("e")) value = value.slice(0, -1);
+  return value;
+}
+
+function crosswalkTerms(value: string): string[] {
+  const terms = value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, " ")
+    .split(" ")
+    .filter((word) => word.length > 3 && !CROSSWALK_STOP.has(word))
+    .map(wordStem)
+    .filter((word) => word.length > 3);
+  return [...new Set(terms)];
+}
+
+function stemMatch(left: string, right: string): boolean {
+  if (left === right) return true;
+  const [short, long] = left.length <= right.length ? [left, right] : [right, left];
+  return short.length >= 5 && long.startsWith(short);
+}
+
+/**
+ * Link each question to the rubric criteria that grade it. The link is made
+ * only from shared words, so it stays a reading of the notice and never a
+ * guess. A criterion that matches no question is returned so the founder can
+ * check the rubric by hand.
+ */
+export function complianceCrosswalk(
+  questions: readonly GrantPlaybookQuestion[],
+  criteria: readonly GrantPlaybookCriterion[],
+): { matched: GrantPlaybookMatchedCriterion[][]; unmatchedCriteria: string[] } {
+  const questionTerms = questions.map((question) =>
+    crosswalkTerms(`${question.question} ${question.evidenceQuote ?? ""}`),
+  );
+  const normalizedQuestions = questions.map((question) =>
+    question.question.toLowerCase().replace(/[^a-z0-9]+/gu, ""),
+  );
+  const matched: GrantPlaybookMatchedCriterion[][] = questions.map(() => []);
+  const used = new Set<number>();
+  criteria.forEach((criterion, criterionIndex) => {
+    const terms = crosswalkTerms(criterion.criterion);
+    const normalizedCriterion = criterion.criterion.toLowerCase().replace(/[^a-z0-9]+/gu, "");
+    if (!terms.length && normalizedCriterion.length < 8) return;
+    let hit = false;
+    questions.forEach((_, questionIndex) => {
+      const shared = terms.filter((term) =>
+        questionTerms[questionIndex]!.some((other) => stemMatch(term, other)),
+      );
+      const direct =
+        normalizedCriterion.length >= 8 &&
+        normalizedQuestions[questionIndex]!.includes(normalizedCriterion);
+      if (!shared.length && !direct) return;
+      matched[questionIndex]!.push({
+        criterion: criterion.criterion,
+        ...(criterion.weightPercent !== undefined
+          ? { weightPercent: criterion.weightPercent }
+          : {}),
+      });
+      hit = true;
+    });
+    if (hit) used.add(criterionIndex);
+  });
+  for (const list of matched) {
+    list.sort((left, right) => (right.weightPercent ?? 0) - (left.weightPercent ?? 0));
+  }
+  return {
+    matched,
+    unmatchedCriteria: criteria
+      .filter((_, index) => !used.has(index))
+      .map((criterion) => criterion.criterion),
+  };
+}
+
+/**
+ * Split a whole-document word or page cap across the notice's questions by
+ * rubric weight. A stated section limit stays a hard cap, and the shares never
+ * add up past the whole limit. Without a stated whole cap, no budget is made:
+ * AutoGrant does not invent one.
+ */
+export function allocatePlaybookSpaceBudget(input: {
+  questions: readonly GrantPlaybookQuestion[];
+  criteria: readonly GrantPlaybookCriterion[];
+  formatting?: { wordCountLimit?: number | undefined; pageLimit?: number | undefined } | null;
+}): PlaybookSpaceBudget | undefined {
+  const questions = input.questions.filter((question) => question.question.trim());
+  if (!questions.length) return undefined;
+  const statedWords = input.formatting?.wordCountLimit;
+  const pageLimit = input.formatting?.pageLimit;
+  let totalWords: number;
+  let basis: PlaybookSpaceBudget["basis"];
+  if (typeof statedWords === "number" && Number.isFinite(statedWords) && statedWords > 0) {
+    totalWords = Math.floor(statedWords);
+    basis = "stated_words";
+  } else if (typeof pageLimit === "number" && Number.isFinite(pageLimit) && pageLimit > 0) {
+    totalWords = Math.floor(pageLimit * WORDS_PER_PAGE_ESTIMATE);
+    basis = "estimated_from_pages";
+  } else {
+    return undefined;
+  }
+  const specs: SectionSpec[] = questions.map((question) => ({
+    title: question.question.slice(0, 220),
+    ...(question.maxWords ? { maxWords: question.maxWords } : {}),
+    ...(question.maxCharacters ? { maxCharacters: question.maxCharacters } : {}),
+    ...(question.maxPages ? { maxPages: question.maxPages } : {}),
+  }));
+  const weights: FunderCriterion[] = input.criteria
+    .filter(
+      (criterion) =>
+        typeof criterion.weightPercent === "number" &&
+        Number.isFinite(criterion.weightPercent) &&
+        criterion.weightPercent > 0,
+    )
+    .map((criterion) => ({ criterion: criterion.criterion, weightPercent: criterion.weightPercent }));
+  const titles = questions.map((question) => question.question.slice(0, 220));
+  let publishedWeightPercent = 0;
+  for (const criterion of input.criteria) {
+    const weight = criterion.weightPercent;
+    if (
+      typeof weight === "number" &&
+      Number.isFinite(weight) &&
+      weight > 0 &&
+      criterionSectionIndex(titles, criterion.criterion) >= 0
+    ) {
+      publishedWeightPercent += weight;
+    }
+  }
+  const weightBasis: PlaybookSpaceBudget["weightBasis"] =
+    publishedWeightPercent >= 99
+      ? "rubric"
+      : publishedWeightPercent > 0
+        ? "rubric_partial"
+        : "equal";
+  const allocated = allocateSectionWords(
+    specs,
+    weights,
+    totalWords,
+    weights.length ? { minWords: 0 } : {},
+  );
+  const sections: PlaybookSpaceBudgetSection[] = allocated
+    .map((section, index) => ({
+      title: questions[index]!.question,
+      targetWords: section.maxWords ?? 0,
+      sharePercent: totalWords > 0 ? Math.round(((section.maxWords ?? 0) / totalWords) * 100) : 0,
+      matchedCriteria: (questions[index]!.matchedCriteria ?? []).map((item) => item.criterion),
+    }))
+    .filter((section) => section.targetWords > 0);
+  if (!sections.length) return undefined;
+  return {
+    basis,
+    weightBasis,
+    publishedWeightPercent: Math.min(100, Math.round(publishedWeightPercent)),
+    totalWords,
+    ...(basis === "estimated_from_pages" && typeof pageLimit === "number"
+      ? { pageLimit, wordsPerPage: WORDS_PER_PAGE_ESTIMATE }
+      : {}),
+    sections,
+  };
 }
 
 function buildRequirementsBOM(input: GrantPlaybookInput): GrantRequirementBOM {
@@ -412,6 +864,7 @@ export function buildGrantPlaybook(input: GrantPlaybookInput): GrantPlaybook {
     ...(item.maxPages ? { maxPages: item.maxPages } : {}),
     ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
     ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
+    ...(item.userProvided === true ? { userProvided: true } : {}),
   }));
   const criteria: GrantPlaybookCriterion[] = (bom.rubricCriteria ?? []).slice(0, 30).map((item) => ({
     criterion: item.criterion,
@@ -419,7 +872,27 @@ export function buildGrantPlaybook(input: GrantPlaybookInput): GrantPlaybook {
     ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
     ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
   }));
+  const crosswalk = complianceCrosswalk(questions, criteria);
+  questions.forEach((question, index) => {
+    const matches = crosswalk.matched[index] ?? [];
+    if (matches.length) question.matchedCriteria = matches;
+  });
+  const spaceBudget = allocatePlaybookSpaceBudget({
+    questions,
+    criteria,
+    formatting: bom.formatting,
+  });
+  for (const section of spaceBudget?.sections ?? []) {
+    const question = questions.find((item) => item.question === section.title);
+    if (!question) continue;
+    question.targetWords = section.targetWords;
+    question.targetSharePercent = section.sharePercent;
+  }
 
+  const constraints = extractPlaybookConstraints(sourceText);
+  const fileSeparator = constraints.fileNaming?.separator ?? "_";
+  const filePrefix =
+    /^([A-Za-z]+)\d+[_-]/u.exec(constraints.fileNaming?.example ?? "")?.[1] ?? "Attachment";
   const uploads: GrantPlaybook["uploads"] = [];
   const seenUploads = new Set<string>();
   const addUpload = (nameValue: string, mandatory: boolean, evidenceQuote?: string) => {
@@ -431,10 +904,14 @@ export function buildGrantPlaybook(input: GrantPlaybookInput): GrantPlaybook {
       .replace(/\bs\.?$/gu, "");
     if (seenUploads.has(key)) return;
     seenUploads.add(key);
+    const lead = uploadLeadTime(name);
     uploads.push({
       name,
       mandatory,
       ...(evidenceQuote ? { evidenceQuote } : {}),
+      leadTime: lead.leadTime,
+      leadTimeNote: lead.note,
+      safeFileName: safeUploadFileName(name, uploads.length, fileSeparator, filePrefix),
     });
   };
   for (const item of bom.userRequiredEvidence ?? []) {
@@ -445,7 +922,6 @@ export function buildGrantPlaybook(input: GrantPlaybookInput): GrantPlaybook {
     addUpload(item.label, true, item.evidenceQuote);
   }
 
-  const constraints = extractPlaybookConstraints(sourceText);
   const wordLimits: Record<string, number> = {};
   const pageLimits: Record<string, number> = {};
   for (const document of documents) {
@@ -464,7 +940,11 @@ export function buildGrantPlaybook(input: GrantPlaybookInput): GrantPlaybook {
     documents: documents.map((document) => ({
       label: document.noticeTitle || document.label,
     })),
-    evidence: uploads.map((upload) => ({ name: upload.name, mandatory: upload.mandatory })),
+    evidence: uploads.map((upload) => ({
+      name: upload.name,
+      mandatory: upload.mandatory,
+      leadTime: upload.leadTime,
+    })),
     wordLimits,
     pageLimits,
     budgetRequired,
@@ -483,6 +963,10 @@ export function buildGrantPlaybook(input: GrantPlaybookInput): GrantPlaybook {
     constraints,
     budgetRequired,
     noticeRead,
+    ...(spaceBudget ? { spaceBudget } : {}),
+    ...(crosswalk.unmatchedCriteria.length
+      ? { unmatchedCriteria: crosswalk.unmatchedCriteria }
+      : {}),
   };
 }
 

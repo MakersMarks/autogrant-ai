@@ -24,6 +24,8 @@ export type SectionPrompt = {
   maxWords?: number;
   maxCharacters?: number;
   maxPages?: number;
+  /** True when the applicant pasted the question from the funder portal. */
+  userProvided?: boolean;
 };
 
 export type SectionDocument = {
@@ -56,6 +58,8 @@ export type SectionCriterion = {
   evidenceQuote: string;
   sourceUrl?: string;
   weightPercent?: number;
+  /** True when the applicant pasted the criterion from the funder portal. */
+  userProvided?: boolean;
 };
 
 /**

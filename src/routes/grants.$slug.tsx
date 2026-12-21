@@ -1,8 +1,9 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { GrantHubPage } from "@/components/marketing/GrantHubPage";
 import {
   hubBySlug,
   hubGroups,
+  hubRouteAction,
   publishedHubs,
   stateHubs,
   type HubGroup,
@@ -26,12 +27,15 @@ export const Route = createFileRoute("/grants/$slug")({
   // route cannot be expanded from the route tree alone.
   staticData: { sitemap: false },
   loader: async ({ params }): Promise<HubLoaderData> => {
-    const hub = hubBySlug(params.slug);
     const today = new Date().toISOString().slice(0, 10);
     const directory = await getPublicDirectory();
     const rows = directory.rows;
+    const action = hubRouteAction(params.slug, today, rows);
+    if (action === "not-found") throw notFound();
+    if (action === "redirect") throw redirect({ to: "/grants", statusCode: 302 });
+    const hub = hubBySlug(params.slug);
     const groups = hub ? hubGroups(hub, today, rows) : [];
-    if (!hub || groups.length === 0) throw notFound();
+    if (!hub) throw notFound();
     const siblings = publishedHubs(today, rows).filter((item) => item.slug !== hub.slug);
     const related = [
       { href: "/grants", label: "All grant pages" },

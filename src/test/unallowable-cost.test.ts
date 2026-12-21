@@ -51,6 +51,22 @@ describe("unallowable cost check", () => {
     expect(findings[0]?.detail).toContain("furniture");
   });
 
+  it("matches a funder exclusion by its meaningful words, not only the full phrase", () => {
+    const findings = unallowableCostFindings(
+      [
+        { label: "Debt refinancing Bank loan", amount: 5_000 },
+        { label: "Staff salaries Payroll", amount: 12_000 },
+      ],
+      ["general operating salaries", "debt refinancing"],
+    );
+    const funder = findings.filter((finding) => finding.rule === "Funder rule");
+    expect(funder).toHaveLength(2);
+    expect(funder.map((finding) => finding.label)).toEqual([
+      "Debt refinancing Bank loan",
+      "Staff salaries Payroll",
+    ]);
+  });
+
   it("does not repeat the same finding twice", () => {
     const findings = unallowableCostFindings([
       { label: "Beer", amount: 100 },

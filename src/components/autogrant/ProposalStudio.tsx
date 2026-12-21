@@ -66,6 +66,7 @@ import {
 } from "@/lib/grants/sources/winner-research";
 import { BudgetBuilder, type BudgetLineDetails } from "./BudgetBuilder";
 import { PortalAnswers } from "./PortalAnswers";
+import { PortalQuestionsPaste } from "./PortalQuestionsPaste";
 import { FinalSummaryPanel } from "./FinalSummaryPanel";
 import { GrantSummaryPanel } from "./GrantSummaryPanel";
 import { FunderHistoryPanel } from "./FunderHistoryPanel";
@@ -753,17 +754,30 @@ function ProposalStudioForGrant({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one automatic read per grant
   }, [readChecked, parsedBOM, parseBusy, canReadNotice]);
 
+  const playbookTargetWords = (title: string): number | undefined => {
+    const wanted = title.trim().toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim();
+    if (!wanted) return undefined;
+    const match = playbook.questions.find((question) => {
+      if (question.targetWords === undefined) return false;
+      const text = question.question.trim().toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim();
+      return text === wanted || text.includes(wanted) || wanted.includes(text);
+    });
+    return match?.targetWords;
+  };
   const sectionsFor = (docType: DocumentType) => {
     const required = requiredDocuments.find((document) => document.type === docType);
     if (!required?.headings.length) return undefined;
-    return required.headings.map((title) => ({
-      title,
-      ...(required.wordLimits[title] === undefined ? {} : { maxWords: required.wordLimits[title] }),
+    return required.headings.map((title) => {
+      const targetWords = required.wordLimits[title] ?? playbookTargetWords(title);
+      return {
+        title,
+        ...(targetWords === undefined ? {} : { maxWords: targetWords }),
       ...(required.characterLimits[title] === undefined
         ? {}
         : { maxCharacters: required.characterLimits[title] }),
-      ...(required.pageLimits[title] === undefined ? {} : { maxPages: required.pageLimits[title] }),
-    }));
+                ...(required.pageLimits[title] === undefined ? {} : { maxPages: required.pageLimits[title] }),
+      };
+    });
   };
 
   /**
@@ -906,6 +920,7 @@ function ProposalStudioForGrant({
     rules: {
       matchRequired: grant.costSharingRequired ?? null,
       matchPercentage: grantMatch,
+      unallowableCosts: playbook.constraints.unallowableCosts?.items ?? [],
     },
   });
   const dossier = useMemo(() => {
@@ -981,6 +996,9 @@ function ProposalStudioForGrant({
           name: match?.name ?? upload.name,
           mandatory: upload.mandatory,
           inVault,
+          leadTime: upload.leadTime,
+          leadTimeNote: upload.leadTimeNote,
+          safeFileName: upload.safeFileName,
         };
       }),
     [playbook.uploads, needs, availableEvidenceIds],
@@ -1206,6 +1224,7 @@ function ProposalStudioForGrant({
         maxWords:
           currentRequired.wordLimits[title] ??
           solicitationWordLimits?.[title] ??
+          playbookTargetWords(title) ??
           documentSpecs[type].sections.find((section) => section.title === title)?.maxWords,
         maxCharacters: currentRequired.characterLimits[title],
         maxPages: currentRequired.pageLimits[title],
@@ -1214,6 +1233,7 @@ function ProposalStudioForGrant({
     return {
       maxWords:
         solicitationWordLimits?.[title] ??
+        playbookTargetWords(title) ??
         documentSpecs[type].sections.find((section) => section.title === title)?.maxWords,
       maxCharacters: undefined,
       maxPages: undefined,
@@ -2342,6 +2362,7 @@ function ProposalStudioForGrant({
                 }
                 initialInput={seedBudget.input}
                 initialFromOtherGrant={seedBudget.reused}
+                funderExclusions={playbook.constraints.unallowableCosts?.items ?? []}
                 industry={applicant?.industry ?? null}
                 applicationId={appId}
                 grantRecord={{
@@ -2580,6 +2601,12 @@ function ProposalStudioForGrant({
                           <p className="text-xs font-semibold">
                             Prompt {index + 1}: {item.question}
                           </p>
+                          {item.userProvided && (
+                            <p className="text-xs text-amber-700">
+                              Pasted from the funder portal. Confirm the wording and limits in the
+                              form.
+                            </p>
+                          )}
                           {(item.maxWords || item.maxCharacters || item.maxPages) && (
                             <p className="text-xs text-muted-foreground">
                               Limits: {item.maxWords ? `${item.maxWords} words` : ""}
@@ -2587,11 +2614,35 @@ function ProposalStudioForGrant({
                               (item.maxCharacters && item.maxPages)
                                 ? " · "
                                 : ""}
-                              {item.maxCharacters ? `${item.maxCharacters} characters` : ""}
+                              {item.maxCharacters
+                                ? `${item.maxCharacters} characters${
+                                    playbook.constraints.characterCountMode === "excluding_spaces"
+                                      ? " (spaces not counted)"
+                                      : playbook.constraints.characterCountMode === "including_spaces"
+                                        ? " (counts spaces)"
+                                        : ""
+                                  }`
+                                : ""}
                               {item.maxCharacters && item.maxPages ? " · " : ""}
                               {item.maxPages ? `${item.maxPages} pages` : ""}
                             </p>
                           )}
+                          {(() => {
+                            const matched = playbook.questions.find(
+                              (entry) => entry.question === item.question.trim(),
+                            )?.matchedCriteria;
+                            return matched?.length ? (
+                              <p className="text-xs text-muted-foreground">
+                                Reviewer scores:{" "}
+                                {matched
+                                  .map(
+                                    (criterion) =>
+                                      `${criterion.criterion}${criterion.weightPercent !== undefined ? ` (${criterion.weightPercent}%)` : ""}`,
+                                  )
+                                  .join("; ")}
+                              </p>
+                            ) : null;
+                          })()}
                           <p className="text-xs text-muted-foreground">
                             Verified source quote: “{item.evidenceQuote}”
                           </p>
@@ -2650,6 +2701,37 @@ function ProposalStudioForGrant({
                     )}
                   </div>
                 )}
+                {playbook.constraints.unallowableCosts && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-1">
+                    <p className="text-xs font-semibold">What the money cannot pay for</p>
+                    <ul className="list-disc pl-4 text-xs">
+                      {playbook.constraints.unallowableCosts.items.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                    <p className="text-[11px] text-muted-foreground">
+                      Source: “{playbook.constraints.unallowableCosts.evidenceQuote}”
+                    </p>
+                  </div>
+                )}
+                {playbook.constraints.fileNaming && (
+                  <p className="text-xs">
+                    <span className="font-semibold">File naming:</span>{" "}
+                    {playbook.constraints.fileNaming.rule}{" "}
+                    {playbook.constraints.fileNaming.allowed}
+                  </p>
+                )}
+                <PortalQuestionsPaste
+                  grantId={grant.id}
+                  title={grant.title}
+                  onImported={() => {
+                    void loadRequirements({ data: { grantId: grant.id } })
+                      .then((saved) => {
+                        if (saved) setParsedBOM(saved);
+                      })
+                      .catch(() => undefined);
+                  }}
+                />
                 {bom.formatting.pageLimit && (
                   <p className="text-xs">Page limit: {bom.formatting.pageLimit}</p>
                 )}
@@ -2692,6 +2774,10 @@ function ProposalStudioForGrant({
                             {available ? "✓" : "!"}
                           </span>{" "}
                           {upload.name} {upload.mandatory ? "(mandatory)" : "(requested)"}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {upload.leadTime === "long_lead" ? "Long lead: " : ""}
+                          {upload.leadTimeNote} Safe file name: {upload.safeFileName}
                         </p>
                         {upload.evidenceQuote && (
                           <p className="text-xs text-muted-foreground mt-1">

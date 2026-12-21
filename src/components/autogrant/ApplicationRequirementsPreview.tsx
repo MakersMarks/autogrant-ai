@@ -1,12 +1,22 @@
 import { useState } from "react";
 import { previewGrantRequirements } from "@/lib/grants-gov/grants.functions";
 import type { GrantApplicationPreview } from "@/lib/grants/step2-verdict";
+import { PortalQuestionsPaste } from "./PortalQuestionsPaste";
 
-function limitLabel(prompt: GrantApplicationPreview["prompts"][number]): string {
+function limitLabel(
+  prompt: GrantApplicationPreview["prompts"][number],
+  characterMode?: "including_spaces" | "excluding_spaces" | "not_stated" | undefined,
+): string {
   const parts: string[] = [];
   if (prompt.maxWords) parts.push(`${prompt.maxWords.toLocaleString("en-US")} words`);
   if (prompt.maxCharacters) {
-    parts.push(`${prompt.maxCharacters.toLocaleString("en-US")} characters`);
+    const countNote =
+      characterMode === "excluding_spaces"
+        ? " (spaces not counted)"
+        : characterMode === "including_spaces"
+          ? " (counts spaces)"
+          : "";
+    parts.push(`${prompt.maxCharacters.toLocaleString("en-US")} characters${countNote}`);
   }
   if (prompt.maxPages) parts.push(`${prompt.maxPages} page${prompt.maxPages === 1 ? "" : "s"}`);
   return parts.join(" · ");
@@ -155,6 +165,65 @@ export function ApplicationRequirementsPreview({
                     </div>
                   );
                 })()}
+              {preview.playbook?.constraints.unallowableCosts && (
+                <div className="space-y-1">
+                  <p className="font-semibold">What the money cannot pay for</p>
+                  <ul className="list-disc space-y-0.5 pl-4">
+                    {preview.playbook.constraints.unallowableCosts.items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                  <p className={dark ? "text-teal-200/70" : "text-muted-foreground"}>
+                    Source: “{preview.playbook.constraints.unallowableCosts.evidenceQuote}”
+                  </p>
+                </div>
+              )}
+              {preview.playbook?.spaceBudget && (
+                <div className="space-y-1.5">
+                  <p className="font-semibold">
+                    Word budget: {preview.playbook.spaceBudget.totalWords.toLocaleString("en-US")}{" "}
+                    words in total
+                  </p>
+                  <p className={dark ? "text-teal-200/70" : "text-muted-foreground"}>
+                    {preview.playbook.spaceBudget.basis === "estimated_from_pages"
+                      ? `The notice states a ${preview.playbook.spaceBudget.pageLimit}-page limit and no word cap. The words are an estimate at ${preview.playbook.spaceBudget.wordsPerPage} words per page. `
+                      : "The notice states a word limit. "}
+                    {preview.playbook.spaceBudget.weightBasis === "rubric"
+                      ? "Each share follows the rubric weights the notice publishes."
+                      : preview.playbook.spaceBudget.weightBasis === "rubric_partial"
+                        ? `The notice publishes weights for ${preview.playbook.spaceBudget.publishedWeightPercent}% of the score. Shares follow those weights in proportion.`
+                        : "The notice publishes no rubric weights for these questions, so the words are split equally. Check the notice for scoring priorities."}
+                  </p>
+                  <ul className="list-disc space-y-0.5 pl-4">
+                    {preview.playbook.spaceBudget.sections.map((section, index) => (
+                      <li key={`${index}-${section.title.slice(0, 40)}`}>
+                        {section.title.length > 140
+                          ? `${section.title.slice(0, 137)}…`
+                          : section.title}{" "}
+                        — about {section.targetWords.toLocaleString("en-US")} words ({section.sharePercent}%)
+                        {section.matchedCriteria.length
+                          ? `. Scored for: ${section.matchedCriteria.join("; ")}`
+                          : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {preview.playbook?.unmatchedCriteria?.length ? (
+                <p className={dark ? "text-amber-300" : "text-amber-800"}>
+                  Rubric items with no matching question:{" "}
+                  {preview.playbook.unmatchedCriteria.join("; ")}. Check these against the notice.
+                </p>
+              ) : null}
+              {preview.playbook?.constraints.fileNaming && (
+                <div className="space-y-1">
+                  <p className="font-semibold">File naming rule</p>
+                  <p>“{preview.playbook.constraints.fileNaming.rule}”</p>
+                  <p className={dark ? "text-teal-200/70" : "text-muted-foreground"}>
+                    {preview.playbook.constraints.fileNaming.allowed}
+                  </p>
+                </div>
+              )}
               {preview.playbook && preview.playbook.documents.length > 0 && (
                 <div className="space-y-1.5">
                   <p className="font-semibold">What you will write for this grant</p>
@@ -194,8 +263,12 @@ export function ApplicationRequirementsPreview({
                   <ul className="list-disc space-y-1 pl-4">
                     {preview.playbook.uploads.map((upload) => (
                       <li key={upload.name}>
-                        {upload.name}
+                        <span className="font-medium">{upload.name}</span>
                         {upload.mandatory ? "" : " (optional)"}
+                        {upload.leadTime === "long_lead" ? " — start now (long lead)" : ""}
+                        <span className="block opacity-80">
+                          {upload.leadTimeNote} Safe file name: {upload.safeFileName}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -240,13 +313,41 @@ export function ApplicationRequirementsPreview({
                   <p className="font-semibold">Questions ({preview.prompts.length})</p>
                   <ol className="list-decimal space-y-2 pl-4">
                     {preview.prompts.map((prompt, index) => {
-                      const limits = limitLabel(prompt);
+                      const limits = limitLabel(
+                        prompt,
+                        preview.playbook?.constraints.characterCountMode,
+                      );
                       return (
                         <li key={`${index}-${prompt.question.slice(0, 60)}`}>
                           <p>{prompt.question}</p>
                           {limits && (
                             <p className={dark ? "mt-1 font-semibold text-amber-200" : "mt-1 font-semibold text-primary"}>
                               Limit: {limits}
+                            </p>
+                          )}
+                          {prompt.targetWords !== undefined && (
+                            <p className="opacity-80">
+                              Target: about {prompt.targetWords.toLocaleString("en-US")} words
+                              {prompt.targetSharePercent !== undefined
+                                ? ` (${prompt.targetSharePercent}% of the total)`
+                                : ""}
+                            </p>
+                          )}
+                          {prompt.matchedCriteria?.length ? (
+                            <p className="opacity-80">
+                              Reviewer scores:{" "}
+                              {prompt.matchedCriteria
+                                .map(
+                                  (criterion) =>
+                                    `${criterion.criterion}${criterion.weightPercent !== undefined ? ` (${criterion.weightPercent}%)` : ""}`,
+                                )
+                                .join("; ")}
+                            </p>
+                          ) : null}
+                          {prompt.userProvided && (
+                            <p className={dark ? "text-amber-300" : "text-amber-800"}>
+                              Pasted from the funder portal. Confirm the wording and limits in the
+                              form before you submit.
                             </p>
                           )}
                         </li>
@@ -293,6 +394,12 @@ export function ApplicationRequirementsPreview({
                   AutoGrant could not read the public notice. Open the funder&apos;s page.
                 </p>
               )}
+              <PortalQuestionsPaste
+                grantId={grantId}
+                title={title}
+                tone={tone}
+                onImported={() => void load()}
+              />
               <p className={dark ? "text-teal-200/70" : "text-muted-foreground"}>
                 Preview only. The official notice controls.
               </p>

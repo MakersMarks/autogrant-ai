@@ -81,6 +81,8 @@ export const grantRequirementBOMSchema = z.object({
         maxWords: z.number().int().positive().optional(),
         maxCharacters: z.number().int().positive().optional(),
         maxPages: z.number().int().positive().optional(),
+        /** True when the applicant pasted the question from the funder portal. */
+        userProvided: z.boolean().optional(),
       }),
     )
     .max(250)
@@ -92,6 +94,8 @@ export const grantRequirementBOMSchema = z.object({
         evidenceQuote: z.string().trim().min(5).max(1000),
         sourceUrl: z.string().url().max(2048).optional(),
         weightPercent: z.number().min(0).max(100).optional(),
+        /** True when the applicant pasted the criterion from the funder portal. */
+        userProvided: z.boolean().optional(),
       }),
     )
     .max(150)

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { buildGrantPlaybook, evaluateGrantPlaybook } from "@/lib/grants/grant-playbook";
+import {
+  allocatePlaybookSpaceBudget,
+  buildGrantPlaybook,
+  complianceCrosswalk,
+  evaluateGrantPlaybook,
+  extractCharacterCountMode,
+  extractFileNamingRule,
+  extractUnallowableCosts,
+  safeUploadFileName,
+  uploadLeadTime,
+} from "@/lib/grants/grant-playbook";
 
 describe("per-grant application playbook", () => {
   it("builds the written documents, uploads and steps from a notice with questions", () => {
@@ -196,6 +206,172 @@ describe("per-grant application playbook", () => {
     expect(result.blockers).toEqual([]);
     expect(result.cautions.join(" ")).not.toMatch(/Cost share/i);
     expect(plan.steps.some((step) => step.key === "evidence:match")).toBe(false);
+  });
+
+  it("crosswalks each prompt to the rubric criteria that grade it", () => {
+    const result = complianceCrosswalk(
+      [
+        {
+          question: "Describe your community impact and how you will measure outcomes.",
+          evidenceQuote: "Describe your community impact and how you will measure outcomes.",
+        },
+        { question: "List your team members and their roles.", evidenceQuote: "List your team." },
+      ],
+      [
+        {
+          criterion: "Community impact with census-tract poverty rates and a verified partner",
+          evidenceQuote: "20 points",
+          weightPercent: 20,
+        },
+        {
+          criterion: "Measurable outcomes from the project",
+          evidenceQuote: "15 points",
+          weightPercent: 15,
+        },
+        {
+          criterion: "Qualified team members with clear roles",
+          evidenceQuote: "10 points",
+          weightPercent: 10,
+        },
+        {
+          criterion: "Independent financial audit history",
+          evidenceQuote: "5 points",
+          weightPercent: 5,
+        },
+      ],
+    );
+    expect(result.matched[0]?.map((item) => item.criterion)).toEqual([
+      "Community impact with census-tract poverty rates and a verified partner",
+      "Measurable outcomes from the project",
+    ]);
+    expect(result.matched[0]?.[0]?.weightPercent).toBe(20);
+    expect(result.matched[1]?.map((item) => item.criterion)).toEqual([
+      "Qualified team members with clear roles",
+    ]);
+    expect(result.unmatchedCriteria).toEqual(["Independent financial audit history"]);
+  });
+
+  it("splits a stated word or page limit across prompts by rubric weight in the playbook", () => {
+    const plan = buildGrantPlaybook({
+      grantId: "weighted",
+      title: "Weighted Grant",
+      bom: {
+        grantId: "weighted",
+        grantTitle: "Weighted Grant",
+        extractionStatus: "full",
+        formatting: { wordCountLimit: 2500, submissionMedium: "pdf_upload" },
+        extractedPrompts: [
+          { question: "Describe technical approach.", evidenceQuote: "Describe technical approach." },
+          { question: "Describe community need.", evidenceQuote: "Describe community need." },
+          { question: "Describe team capacity.", evidenceQuote: "Describe team capacity." },
+          {
+            question: "Describe the budget narrative.",
+            evidenceQuote: "Describe the budget narrative.",
+          },
+        ],
+        rubricCriteria: [
+          { criterion: "Technical approach", evidenceQuote: "40%", weightPercent: 40 },
+          { criterion: "Community need", evidenceQuote: "30%", weightPercent: 30 },
+          { criterion: "Team capacity", evidenceQuote: "20%", weightPercent: 20 },
+          { criterion: "Budget narrative", evidenceQuote: "10%", weightPercent: 10 },
+        ],
+        aiDraftableDocuments: [],
+        userRequiredEvidence: [],
+      },
+    });
+    expect(plan.spaceBudget?.basis).toBe("stated_words");
+    expect(plan.spaceBudget?.totalWords).toBe(2500);
+    expect(plan.spaceBudget?.sections.map((section) => section.targetWords)).toEqual([
+      1000, 750, 500, 250,
+    ]);
+    expect(plan.questions.map((question) => question.targetWords)).toEqual([1000, 750, 500, 250]);
+    expect(plan.questions[0]?.targetSharePercent).toBe(40);
+    expect(plan.questions[0]?.matchedCriteria?.[0]?.criterion).toBe("Technical approach");
+  });
+
+  it("makes no space budget when the notice states no whole word or page limit", () => {
+    const budget = allocatePlaybookSpaceBudget({
+      questions: [{ question: "Describe your plan." }],
+      criteria: [{ criterion: "Plan quality", evidenceQuote: "20 points", weightPercent: 100 }],
+      formatting: {},
+    });
+    expect(budget).toBeUndefined();
+  });
+
+  it("reads the notice's own unallowable costs list", () => {
+    const found = extractUnallowableCosts(
+      "Grant funds may not be used for debt refinancing, alcohol, lobbying, or owner draws.",
+    );
+    expect(found?.items).toEqual(["debt refinancing", "alcohol", "lobbying", "owner draws"]);
+    expect(found?.evidenceQuote).toMatch(/may not be used/);
+    const lettered = extractUnallowableCosts(
+      "Grant funds may not be used for: (a) debt refinancing; (b) alcohol; (c) lobbying.",
+    );
+    expect(lettered?.items).toEqual(["debt refinancing", "alcohol", "lobbying"]);
+    expect(
+      extractUnallowableCosts("Eligible businesses may use funds for equipment and rent."),
+    ).toBeUndefined();
+  });
+
+  it("reads the notice's file naming rule and builds a safe file name", () => {
+    const naming = extractFileNamingRule(
+      "File names may use only letters, numbers and underscores, with no spaces or special characters.",
+    );
+    expect(naming?.rule).toMatch(/File names/);
+    expect(naming?.allowed).toMatch(/underscores/);
+    expect(naming?.separator).toBe("_");
+    expect(safeUploadFileName("Letter of Commitment & MOU", 1)).toBe(
+      "Attachment2_Letter_of_Commitment_MOU.pdf",
+    );
+    const named = extractFileNamingRule("Files must be named Attachment1_ProjectNarrative.pdf.");
+    expect(named?.example).toBe("Attachment1_ProjectNarrative.pdf");
+    expect(named?.separator).toBe("_");
+    expect(extractFileNamingRule("Submit a PDF in the portal.")).toBeUndefined();
+  });
+
+  it("states whether a character cap counts spaces and never assumes it excludes them", () => {
+    expect(extractCharacterCountMode("Limit: 500 characters including spaces.")).toBe(
+      "including_spaces",
+    );
+    expect(extractCharacterCountMode("250 words, excluding spaces.")).toBe("excluding_spaces");
+    expect(extractCharacterCountMode("Spaces count toward the limit.")).toBe("including_spaces");
+    expect(extractCharacterCountMode("Describe your project in 500 characters.")).toBe(
+      "not_stated",
+    );
+  });
+
+  it("sorts required uploads into immediate and long-lead items", () => {
+    expect(uploadLeadTime("Letter of Commitment from anchor partner").leadTime).toBe("long_lead");
+    expect(uploadLeadTime("Vendor quote for commercial oven").leadTime).toBe("long_lead");
+    expect(uploadLeadTime("W-9").leadTime).toBe("immediate");
+    const plan = buildGrantPlaybook({
+      grantId: "uploads",
+      title: "Uploads",
+      today: "2026-12-20",
+      deadline: "2027-03-15",
+      adminItems: [
+        {
+          id: "a",
+          category: "attachment",
+          label: "Required document: W-9",
+          requirement: "Submit the W-9.",
+          evidenceQuote: "Submit the W-9.",
+        },
+        {
+          id: "b",
+          category: "attachment",
+          label: "Required document: Letter of Commitment",
+          requirement: "Submit a letter of commitment from your partner.",
+          evidenceQuote: "Submit a letter of commitment from your partner.",
+        },
+      ],
+      section: { prompts: [], criteria: [], documents: [] },
+    });
+    const letter = plan.uploads.find((upload) => /Letter of Commitment/u.test(upload.name));
+    expect(letter?.leadTime).toBe("long_lead");
+    expect(letter?.safeFileName).toMatch(/^Attachment\d+_Letter_of_Commitment\.pdf$/u);
+    const step = plan.steps.find((item) => /Letter of Commitment/u.test(item.label));
+    expect(step?.label).toMatch(/^Request /u);
   });
 
   it("invents no standard documents when the notice gave no application structure", () => {

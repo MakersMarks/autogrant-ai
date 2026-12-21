@@ -7,11 +7,13 @@ import {
   hubGroups,
   hubLeadRows,
   hubOpenRows,
+  hubRouteAction,
   publishedHubs,
   publicHubPaths,
   stateHubFor,
   stateHubGroups,
   stateHubs,
+  stateRouteAction,
 } from "@/lib/grants/public-hubs";
 import { businessFor, regionFor, restrictionLine, tradeFits } from "@/lib/grants/preview-fit";
 
@@ -153,6 +155,24 @@ describe("public grant hubs", () => {
           expect(tradeFits(row, businessFor(key)), `${hub.slug}: ${row.title}`).toBe(true);
         }
       }
+    }
+  });
+
+  it("redirects a known but thin hub to /grants and keeps unknown slugs as 404", () => {
+    expect(hubRouteAction("not-a-real-hub", TODAY)).toBe("not-found");
+    expect(stateRouteAction("ZZ", TODAY)).toBe("not-found");
+    for (const hub of PUBLIC_HUBS) {
+      expect(hubRouteAction(hub.slug, TODAY)).toBe(
+        hubGroups(hub, TODAY).length ? "page" : "redirect",
+      );
+    }
+    expect(hubRouteAction("women-owned", TODAY)).toBe(
+      hubGroups(hubBySlug("women-owned")!, TODAY).length ? "page" : "redirect",
+    );
+    for (const state of stateHubs(TODAY)) {
+      expect(stateRouteAction(state.slug, TODAY)).toBe(
+        stateHubGroups(state.code, TODAY).length ? "page" : "redirect",
+      );
     }
   });
 

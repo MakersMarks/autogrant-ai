@@ -84,6 +84,15 @@ export type ApplicationPreviewPrompt = {
   maxPages?: number | undefined;
   evidenceQuote?: string | undefined;
   sourceUrl?: string | undefined;
+  /** Rubric criteria whose own words match this question. */
+  matchedCriteria?:
+    | readonly { criterion: string; weightPercent?: number | undefined }[]
+    | undefined;
+  /** Word target from the whole-document limit and the rubric weights. */
+  targetWords?: number | undefined;
+  targetSharePercent?: number | undefined;
+  /** True when the applicant pasted the question from the funder portal. */
+  userProvided?: boolean | undefined;
 };
 
 export type ApplicationPreviewCriterion = {

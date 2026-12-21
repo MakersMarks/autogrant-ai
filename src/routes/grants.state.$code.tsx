@@ -1,6 +1,12 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { GrantHubPage } from "@/components/marketing/GrantHubPage";
-import { stateHubFor, stateHubGroups, stateHubs, type HubGroup } from "@/lib/grants/public-hubs";
+import {
+  stateHubFor,
+  stateHubGroups,
+  stateHubs,
+  stateRouteAction,
+  type HubGroup,
+} from "@/lib/grants/public-hubs";
 import { getPublicDirectory } from "@/lib/grants/public-directory.functions";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
@@ -17,12 +23,15 @@ type StateLoaderData = {
 export const Route = createFileRoute("/grants/state/$code")({
   staticData: { sitemap: false },
   loader: async ({ params }): Promise<StateLoaderData> => {
-    const state = stateHubFor(params.code);
-    if (!state) throw notFound();
     const today = new Date().toISOString().slice(0, 10);
     const directory = await getPublicDirectory();
+    const action = stateRouteAction(params.code, today, directory.rows);
+    if (action === "not-found") throw notFound();
+    if (action === "redirect") throw redirect({ to: "/grants", statusCode: 302 });
+    const state = stateHubFor(params.code);
+    if (!state) throw notFound();
     const groups = stateHubGroups(state.code, today, directory.rows);
-    if (groups.length === 0) throw notFound();
+    if (groups.length === 0) throw redirect({ to: "/grants", statusCode: 302 });
     const others = stateHubs(today, directory.rows).filter((item) => item.code !== state.code);
     return {
       slug: params.code,
