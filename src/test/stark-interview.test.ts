@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   HIGH_WEIGHT_PERCENT,
+  criterionIsHighWeight,
+  playbookInterviewCriteria,
   starkAnswerPushback,
   starkEligibilityGate,
   starkInterviewPlan,
@@ -28,14 +30,17 @@ describe("Stark's pre-draft interview", () => {
     expect(plan.questions.map((question) => question.label)).toEqual([
       "Funder question 2",
       "Funder question 4",
+      "Criterion evidence — Community impact",
     ]);
     expect(plan.questions.map((question) => question.question)).toEqual([
       "Describe your target market and how this $10,000 will increase capacity.",
       "What will you spend the award on?",
+      "The funder scores “Community impact”. What real facts or proof from your business answer it?",
     ]);
     expect(plan.questions[0]?.maxWords).toBe(200);
     expect(plan.questions[0]?.maxCharacters).toBe(1200);
     expect(plan.questions[1]?.maxWords).toBe(150);
+    expect(plan.questions[2]?.matchedCriteria[0]?.criterion).toBe("Community impact");
     expect(plan.unaskable).toEqual([]);
   });
 
@@ -195,6 +200,189 @@ describe("Stark's pre-draft interview", () => {
     expect(plan.questions.map((question) => question.matchedCriteria)).toEqual([
       [expect.objectContaining({ criterion: "Community impact" })],
       [],
+      [expect.objectContaining({ criterion: "Work plan" })],
+    ]);
+    expect(plan.questions[2]?.label).toBe("Criterion evidence — Work plan");
+  });
+
+  it("does not add a duplicate question when a funder prompt already covers a high-weight criterion", () => {
+    const plan = starkInterviewPlan({
+      track: "new",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
+      criteria: [{ criterion: "Community impact", weightPercent: 30 }],
+      prompts: [{ question: "Describe the community impact your project will have." }],
+    });
+    expect(plan.questions.map((question) => question.id)).toEqual(["funder-prompt-1"]);
+  });
+
+  it("treats explicit reviewer instructions as high-weight even with no published weight", () => {
+    const plan = starkInterviewPlan({
+      track: "new",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
+      criteria: [
+        {
+          criterion: "Regional visibility",
+          reviewerInstructions: "Reviewers score named leaders and a dated plan.",
+        },
+      ],
+    });
+    expect(
+      criterionIsHighWeight({
+        criterion: "Leadership",
+        reviewerInstructions: "Reviewers check dates.",
+      }),
+    ).toBe(true);
+    expect(criterionIsHighWeight({ criterion: "Community need", weightPercent: 19 })).toBe(false);
+    expect(plan.highWeight.map((item) => item.criterion)).toEqual(["Regional visibility"]);
+    const direct = plan.questions.find((question) =>
+      question.label.includes("Regional visibility"),
+    );
+    expect(direct?.reviewerInstructions).toBe("Reviewers score named leaders and a dated plan.");
+    expect(direct?.help).toContain("Reviewers score named leaders and a dated plan.");
+    expect(direct?.why).toContain("reviewer instructions");
+  });
+
+  it("skips a high-weight criterion already proven by profile, budget or Vault evidence", () => {
+    const proven = starkInterviewPlan({
+      track: "new",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
+      criteria: [{ criterion: "Community need and data", weightPercent: 30 }],
+      evidenceText: [
+        "Profile: Cedar Rapids, Iowa; auto repair shop",
+        "Vault: 2024 Linn County child care needs assessment",
+      ].join("\n"),
+    });
+    expect(proven.questions).toEqual([]);
+
+    const missing = starkInterviewPlan({
+      track: "new",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
+      criteria: [{ criterion: "Community need and data", weightPercent: 30 }],
+      evidenceText: "Profile: Cedar Rapids, Iowa; auto repair shop",
+    });
+    expect(missing.questions.map((question) => question.id)).toContain("need-evidence");
+
+    const budgetProven = starkInterviewPlan({
+      track: "new",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
+      criteria: [{ criterion: "Use of funds", weightPercent: 40 }],
+      evidenceText: "Budget: Equipment oven $4,800",
+    });
+    expect(budgetProven.questions).toEqual([]);
+  });
+
+  it("does not count a short or vague answer as proof for a high-weight criterion", () => {
+    const criteria = [{ criterion: "Community need and data", weightPercent: 30 }];
+    for (const answer of [
+      "Good",
+      "We have extensive experience and a strong track record of success.",
+      "We help families in our area.",
+    ]) {
+      const plan = starkInterviewPlan({
+        track: "new",
+        factsText: [
+          "Legal status and EIN: Iowa LLC, registered May 2026",
+          `Criterion evidence — Community need and data: ${answer}`,
+        ].join("\n"),
+        criteria,
+      });
+      expect(
+        plan.questions.some((question) =>
+          question.matchedCriteria.some(
+            (criterion) => criterion.criterion === "Community need and data",
+          ),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("does not let a different bank answer close an unrelated high-weight criterion", () => {
+    const plan = starkInterviewPlan({
+      track: "new",
+      factsText: [
+        "Legal status and EIN: Iowa LLC, registered May 2026",
+        "Confirmed partners: University of Iowa signed a letter of support, March 2026.",
+      ].join("\n"),
+      criteria: [{ criterion: "Community need and data", weightPercent: 30 }],
+    });
+    const ids = plan.questions.map((question) => question.id);
+    expect(ids).toContain("need-evidence");
+  });
+
+  it("does not treat a business description or a bare budget line as proof", () => {
+    const profileOnly = starkInterviewPlan({
+      track: "new",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
+      criteria: [{ criterion: "Child care capacity", weightPercent: 30 }],
+      evidenceText: "Profile: Bright Start; child care center; Cedar Rapids, Iowa",
+    });
+    expect(profileOnly.questions.length).toBeGreaterThan(0);
+
+    const budgetOnly = starkInterviewPlan({
+      track: "new",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
+      criteria: [{ criterion: "Financial management and budget capacity", weightPercent: 35 }],
+      evidenceText: "Budget: Equipment oven 1 unit $4800",
+    });
+    expect(budgetOnly.questions.length).toBeGreaterThan(0);
+  });
+
+  it("reads Vault evidence that names the real need in a report title", () => {
+    const plan = starkInterviewPlan({
+      track: "new",
+      factsText: "Legal status and EIN: Iowa LLC, registered May 2026",
+      criteria: [{ criterion: "Community need and data", weightPercent: 30 }],
+      evidenceText:
+        "Vault: Linn County child poverty profile 2024; 18% of children live below the poverty line",
+    });
+    expect(plan.questions).toEqual([]);
+  });
+
+  it("does not count a vague saved answer as proof for a high-weight criterion", () => {
+    const criteria = [{ criterion: "Community need and data", weightPercent: 30 }];
+    const vague = starkInterviewPlan({
+      track: "new",
+      factsText: [
+        "Legal status and EIN: Iowa LLC, registered May 2026",
+        "Local need evidence: We have top-tier customer service.",
+      ].join("\n"),
+      criteria,
+    });
+    expect(vague.questions.map((question) => question.id)).toContain("need-evidence");
+
+    const concrete = starkInterviewPlan({
+      track: "new",
+      factsText: [
+        "Legal status and EIN: Iowa LLC, registered May 2026",
+        "Local need evidence: 18% of children in Linn County live in poverty (ACS 2023).",
+      ].join("\n"),
+      criteria,
+    });
+    expect(concrete.questions).toEqual([]);
+  });
+
+  it("reads the playbook's high-weight and reviewer-instruction criteria for the interview", () => {
+    const criteria = playbookInterviewCriteria({
+      criteria: [
+        {
+          criterion: "Community need",
+          weightPercent: 10,
+          reviewerInstructions: "Reviewers score local data.",
+        },
+        { criterion: "Budget", weightPercent: 25 },
+      ],
+    });
+    expect(criteria).toEqual([
+      {
+        criterion: "Community need",
+        weightPercent: 10,
+        reviewerInstructions: "Reviewers score local data.",
+      },
+      { criterion: "Budget", weightPercent: 25 },
+    ]);
+    expect(criteria.filter(criterionIsHighWeight).map((item) => item.criterion)).toEqual([
+      "Community need",
+      "Budget",
     ]);
   });
 

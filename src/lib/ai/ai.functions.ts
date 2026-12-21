@@ -17,6 +17,13 @@ import { factsFromSaved } from "@/lib/grants/eligibility-screen";
 import { grantDeadlinePassed } from "@/lib/grants";
 import { extractDocumentFacts } from "@/lib/document-facts";
 import { parseApplicationPlan } from "@/lib/application-plan";
+import { mergePlanFacts } from "@/lib/plan-facts";
+import {
+  budgetEvidenceLines,
+  evidenceLine,
+  joinEvidenceLines,
+  vaultEvidenceLines,
+} from "@/lib/drafting/evidence-context";
 import { checkFigureGrounding } from "@/lib/drafting/figure-grounding";
 import { isProfileOrChoiceField } from "@/lib/grants/application-form";
 import { unsupportedClaims, type ClaimFinding } from "@/lib/drafting/claim-check";
@@ -3236,6 +3243,19 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
   if (!resolvedApplicationId) {
     resolvedApplicationId = await findExistingApplicationForGrant(context, resolvedGrantKey);
   }
+  // Saved plan facts and the budget travel with the account, so drafting uses
+  // the same verified answers and budget even when the browser storage is empty.
+  let savedPlan = parseApplicationPlan(null);
+  if (resolvedApplicationId) {
+    const { data: applicationPlanRow } = await context.supabase
+      .from("applications")
+      .select("plan")
+      .eq("id", resolvedApplicationId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    savedPlan = parseApplicationPlan(applicationPlanRow?.plan);
+  }
+  const savedBudget = savedPlan.budget ?? null;
   // A founder's record, lien or tax balance is not volunteered to a funder.
   // It is released only when the notice itself asks about that topic, which is
   // the one case where omitting it would be the bigger risk.
@@ -3251,7 +3271,8 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
   const askedDisclosures = (disclosureNotes ?? [])
     .filter((note) => askedTopics.includes(note.topic))
     .map((note) => note.text);
-  const factsForDraft = [...(selfReportedFacts ?? []), ...askedDisclosures];
+  const statedFacts = mergePlanFacts(savedPlan.facts ?? [], selfReportedFacts ?? []);
+  const factsForDraft = [...statedFacts, ...askedDisclosures];
 
   const track = readinessTrackFor(profile.lifecycle_stage ?? "", profile.entity_type ?? "");
   const factsText = [
@@ -3301,16 +3322,6 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
         grant.costSharingPercentage ?? (grant.costSharingRequired ? 1 : null),
       matchRequired: grant.costSharingRequired ?? null,
     }) || requirementsPlaybook?.budgetRequired === true;
-  let savedBudget: BudgetInput | null = null;
-  if (resolvedApplicationId) {
-    const { data: applicationPlanRow } = await context.supabase
-      .from("applications")
-      .select("plan")
-      .eq("id", resolvedApplicationId)
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    savedBudget = parseApplicationPlan(applicationPlanRow?.plan).budget ?? null;
-  }
   const budgetStatus = budgetGateStatus({
     budget: savedBudget,
     required: budgetRequired,
@@ -3335,6 +3346,31 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     evidence,
     grant: requirements ? { requirements } : {},
   });
+  // Profile, budget and Vault evidence can already answer a high-weight rubric
+  // criterion, so Stark checks those before it asks the founder again.
+  const gateEvidenceText = joinEvidenceLines([
+    evidenceLine("Profile", [
+      profile.project_name,
+      profile.industry,
+      profile.lifecycle_stage,
+      profile.entity_type,
+      profile.funding_goal,
+      profile.funding_purpose,
+      profile.location,
+      profile.city,
+      profile.state,
+      profile.county,
+      profile.postal_code,
+      profile.employee_count,
+      profile.months_in_business,
+      profile.annual_revenue,
+      profile.income_band,
+    ]),
+    ...budgetEvidenceLines(savedBudget),
+    ...vaultEvidenceLines(
+      evidence.map((document) => ({ name: document.name, text: document.text })),
+    ),
+  ]);
   const gateBlockers = generateGateBlockers({
     dossierState: dossier?.state ?? null,
     dossierMissing: dossier?.missing ?? [],
@@ -3346,6 +3382,8 @@ async function openDraftJob(context: DraftContext, data: z.infer<typeof document
     eligibilityReason: eligibility.status === "blocked" ? eligibility.reason : null,
     track,
     factsText,
+    evidenceText: gateEvidenceText,
+    playbook: requirementsPlaybook,
     budgetRequired,
     budgetStatus,
     preflightWarnings: preflight.warnings,

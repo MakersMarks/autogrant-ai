@@ -141,7 +141,10 @@ const interviewFacts = () => [
   ...readinessQuestionsFor("new" as ReadinessTrack).map(
     (question) => `${question.label}: Verified fact for this test.`,
   ),
-  ...Array.from({ length: 8 }, (_, index) => `Funder question ${index + 1}: Answer for this test.`),
+  ...Array.from(
+    { length: 8 },
+    (_, index) => `Funder question ${index + 1}: We serve 80 farms in Linn County in 2026.`,
+  ),
 ];
 
 const seedLegalFact = (extra: string[] = []) => {

@@ -79,6 +79,7 @@ export function StarkInterview({
   factsText,
   criteria = [],
   prompts,
+  evidenceText,
   storageKey,
   onSaveFact,
   onDraft,
@@ -90,6 +91,8 @@ export function StarkInterview({
   criteria?: readonly StarkCriterion[] | undefined;
   /** The notice's extracted questions, in the funder's order. */
   prompts?: readonly FunderPrompt[] | undefined;
+  /** Profile, budget and Vault evidence, checked before Stark asks again. */
+  evidenceText?: string | undefined;
   /** The grant id, so Not sure stays with this grant between visits. */
   storageKey?: string | undefined;
   onSaveFact: (label: string, answer: string) => void;
@@ -99,8 +102,15 @@ export function StarkInterview({
   onAskHelp?: ((question: { label: string; question: string }) => void) | undefined;
 }) {
   const plan = useMemo(
-    () => starkInterviewPlan({ track, factsText, criteria, ...(prompts ? { prompts } : {}) }),
-    [track, factsText, criteria, prompts],
+    () =>
+      starkInterviewPlan({
+        track,
+        factsText,
+        criteria,
+        ...(prompts ? { prompts } : {}),
+        ...(evidenceText ? { evidenceText } : {}),
+      }),
+    [track, factsText, criteria, prompts, evidenceText],
   );
   const gate = useMemo(() => starkEligibilityGate({ track, factsText }), [track, factsText]);
   const isMobile = useIsMobile();
@@ -290,6 +300,12 @@ export function StarkInterview({
                 criterion.
               </p>
             )}
+            {current.reviewerInstructions && (
+              <p className="rounded-lg border border-border bg-secondary/40 px-3 py-2 text-[11px] leading-relaxed text-foreground">
+                <span className="font-semibold">The notice says:</span>{" "}
+                {current.reviewerInstructions}
+              </p>
+            )}
             <p className="text-xs leading-relaxed text-muted-foreground">{current.help}</p>
             {(current.maxWords !== undefined || current.maxCharacters !== undefined) && (
               <p className="text-[11px] text-muted-foreground">
@@ -345,6 +361,8 @@ export function StarkInterview({
               className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-[11px] leading-relaxed text-foreground"
             >
               <span className="font-semibold">Stark asks:</span> {shownChallenge.ask}
+              {" "}
+              A vague answer will not count as proof for a scored area.
             </p>
           )}
 
@@ -382,7 +400,7 @@ export function StarkInterview({
               onClick={save}
               className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
             >
-              {warning ? "Save anyway" : "Save answer"}
+              {warning || challenge ? "Save anyway" : "Save answer"}
             </button>
           </div>
           <p className="text-[11px] text-muted-foreground">

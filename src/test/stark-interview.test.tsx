@@ -185,6 +185,47 @@ describe("StarkInterview", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the notice reviewer instructions for a high-weight criterion", () => {
+    render(
+      <StarkInterview
+        track="new"
+        factsText="Legal status and EIN: Iowa LLC, registered May 2026"
+        criteria={[
+          {
+            criterion: "Community need and data",
+            weightPercent: 20,
+            reviewerInstructions: "Reviewers score local data from a named source.",
+          },
+        ]}
+        onSaveFact={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/The notice says:/)).toBeInTheDocument();
+    expect(screen.getByText(/Reviewers score local data from a named source/)).toBeInTheDocument();
+  });
+
+  it("challenges a vague adjective answer and marks save as an override", () => {
+    const onSaveFact = vi.fn();
+    render(
+      <StarkInterview
+        track="new"
+        factsText="Legal status and EIN: Iowa LLC, registered May 2026"
+        criteria={[{ criterion: "Community need and data", weightPercent: 20 }]}
+        onSaveFact={onSaveFact}
+      />,
+    );
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "We have top-tier customer service." },
+    });
+    expect(screen.getByText(/Stark asks:/)).toBeInTheDocument();
+    expect(screen.getByText(/will not count as proof/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save anyway" }));
+    expect(onSaveFact).toHaveBeenCalledWith(
+      expect.any(String),
+      "We have top-tier customer service.",
+    );
+  });
+
   it("remembers a Not sure for the grant after the panel closes", () => {
     const view = () => (
       <StarkInterview

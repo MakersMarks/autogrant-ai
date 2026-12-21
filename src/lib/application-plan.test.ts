@@ -15,7 +15,9 @@ import {
   saveApplicationPlan,
   toggleTask,
   withDeadline,
+  type ApplicationPlan,
 } from "./application-plan";
+import { mergeFactsIntoPlan, mergePlanFacts, parsePlanFacts, planFactLine } from "./plan-facts";
 
 describe("application plan", () => {
   beforeEach(() => {
@@ -102,6 +104,50 @@ describe("application plan", () => {
 
     window.localStorage.setItem(applicationPlanStorageKey("broken"), "{not json");
     expect(readApplicationPlan("broken")).toEqual({ tasks: [] });
+  });
+});
+
+describe("plan facts", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("keeps grouped fact lines, caps them and lets the newest answer win", () => {
+    const first = [
+      "Local need evidence: 18% of children in Linn County live in poverty (ACS 2023).",
+      "Partner: University of Iowa — signed letter, March 2026.",
+    ];
+    expect(parsePlanFacts(first)).toEqual(first);
+    expect(parsePlanFacts(["not a fact line", "  ", 4, null])).toEqual([]);
+
+    const merged = mergePlanFacts(first, [
+      "Local need evidence: 22% of children in Linn County live in poverty (ACS 2024).",
+      "Use of funds: Oven and training for 2027.",
+    ]);
+    expect(merged).toEqual([
+      "Partner: University of Iowa — signed letter, March 2026.",
+      "Local need evidence: 22% of children in Linn County live in poverty (ACS 2024).",
+      "Use of funds: Oven and training for 2027.",
+    ]);
+
+    const many = Array.from({ length: 45 }, (_, index) => `Fact ${index}: Value ${index}.`);
+    const capped = mergePlanFacts(many, ["Newest fact: Value 45."]);
+    expect(capped).toHaveLength(40);
+    expect(capped.at(-1)).toBe("Newest fact: Value 45.");
+    expect(capped[0]).toBe("Fact 6: Value 6.");
+  });
+
+  it("builds a labelled fact line and merges it into the saved plan", () => {
+    expect(planFactLine("  Local need  ", " 18% in poverty. ")).toBe("Local need: 18% in poverty.");
+    const plan = mergeFactsIntoPlan(
+      { tasks: [], deadline: "2027-01-10" },
+      ["Local need: 18% in poverty."],
+    ) as ApplicationPlan;
+    expect(plan.facts).toEqual(["Local need: 18% in poverty."]);
+    expect(plan.deadline).toBe("2027-01-10");
+    saveApplicationPlan("app-facts", plan);
+    expect(readApplicationPlan("app-facts").facts).toEqual(["Local need: 18% in poverty."]);
+    expect(parseApplicationPlan(plan)).toMatchObject({ facts: ["Local need: 18% in poverty."] });
   });
 });
 

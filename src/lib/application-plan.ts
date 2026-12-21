@@ -1,5 +1,6 @@
 import type { BudgetInput } from "@/lib/budget";
 import { daysUntil, isIsoDate } from "@/lib/grants/deadlines";
+import { parsePlanFacts } from "@/lib/plan-facts";
 
 function isPlanBudget(value: unknown): value is BudgetInput {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -28,6 +29,8 @@ export type ApplicationPlan = {
   outcome?: ApplicationOutcome;
   /** Saved here so tracker edits never erase the budget stored in plan JSON. */
   budget?: BudgetInput;
+  /** Verified interview answers as structured `Label: answer` fact lines. */
+  facts?: string[];
 };
 
 const RESULTS: readonly ApplicationResult[] = ["won", "lost", "withdrawn"];
@@ -75,11 +78,13 @@ export function parseApplicationPlan(value: unknown): ApplicationPlan {
     typeof deadlineValue === "string" && isIsoDate(deadlineValue) ? deadlineValue : undefined;
   const outcome = parseOutcome(record["outcome"]);
   const budget = isPlanBudget(record["budget"]) ? record["budget"] : undefined;
+  const facts = parsePlanFacts(record["facts"]);
   return {
     ...(deadline ? { deadline } : {}),
     tasks,
     ...(outcome ? { outcome } : {}),
     ...(budget ? { budget } : {}),
+    ...(facts.length ? { facts } : {}),
   };
 }
 
@@ -126,9 +131,11 @@ export function withOutcome(plan: ApplicationPlan, patch: ApplicationOutcome): A
   return { ...plan, ...(merged ? { outcome: merged } : {}) };
 }
 
-/** True when a plan carries a deadline or at least one task. */
+/** True when a plan carries a deadline, a task or a saved fact. */
 export function hasApplicationPlan(plan: ApplicationPlan | null | undefined): boolean {
-  return Boolean(plan && (plan.deadline || plan.tasks.length > 0));
+  return Boolean(
+    plan && (plan.deadline || plan.tasks.length > 0 || (plan.facts?.length ?? 0) > 0),
+  );
 }
 
 /** Drops the browser copy when the application row is deleted. */
@@ -162,6 +169,7 @@ export function saveApplicationPlan(applicationId: string, plan: ApplicationPlan
         tasks: plan.tasks.slice(0, MAX_APPLICATION_TASKS),
         ...(plan.outcome ? { outcome: parseOutcome(plan.outcome) } : {}),
         ...(plan.budget ? { budget: plan.budget } : {}),
+        ...((plan.facts?.length ?? 0) > 0 ? { facts: plan.facts } : {}),
       }),
     );
     window.dispatchEvent(new Event(APPLICATION_PLANS_CHANGED_EVENT));

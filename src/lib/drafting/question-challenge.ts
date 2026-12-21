@@ -5,11 +5,12 @@ import { HAS_NUMBER_WORD } from "./number-words";
  * checked. A grant reviewer looks for a source, a number, a date or a signed
  * document. This check names the one thing the answer lacks, in plain words.
  *
- * It is deterministic and it never blocks the founder: the answer still saves.
+ * It is deterministic. The founder can still keep the answer, but a vague
+ * answer is not counted as proof for a high-weight rubric criterion.
  */
 
 export type AnswerChallenge = {
-  kind: "source" | "proof" | "number" | "commitment";
+  kind: "source" | "proof" | "number" | "commitment" | "vague";
   /** The follow-up question, written as Stark would say it. */
   ask: string;
 };
@@ -43,6 +44,28 @@ const PARTNER_WORD = /\b(?:partner|partnership|supported by|commitment|letter of
 // A letter is not proof that it is signed or dated, so it is not listed here.
 const PARTNER_PROOF =
   /\b(?:signed|agreement|MOU|contract|dated|in discussion|not yet|awaiting)\b/iu;
+
+/** Quality words a reviewer cannot score without a measure. */
+const VAGUE_QUALITY =
+  /\b(?:top[- ]tier|best[- ]in[- ]class|world[- ]class|high[- ]quality|highest quality|excellent|outstanding|superior|exceptional|award[- ]winning|state[- ]of[- ]the[- ]art|cutting[- ]edge|industry[- ]leading|first[- ]rate|premier|unparalleled|stellar|amazing|incredible|fantastic|passionate|dedicated|hard[- ]working|committed|motivated|talented|innovative|revolutionary|game[- ]changing|second to none|premium quality|successful|very successful|highly successful|extensive experience|strong (?:track record|experience|results?)|proven (?:track record|results?|success)|track record of success|highly qualified|well[- ]established|wide range|broad range|comprehensive|robust|high (?:retention|satisfaction|demand|growth|quality|standards?|ratings?|returns?))\b/iu;
+
+/** Quantity words with no number or source behind them. */
+const VAGUE_QUANTITY =
+  /\b(?:many|a lot(?: of)?|lots? of|tons? of|plenty of|several|numerous|countless|a great deal|substantial(?:ly)?|significant(?:ly)?|vast majority|the vast majority|various|a variety of|a wide range of|a broad range of|multiple|most (?:of )?(?:our )?(?:customers|clients|people|families|residents|businesses|students))\b/iu;
+
+/** A number, a date, a signed document or a named partner makes a claim checkable. */
+export function hasConcreteDetail(text: string): boolean {
+  return (
+    /\d/u.test(text) ||
+    /\b(?:signed|agreement|contract|policy|licen[cs]e|receipt|invoice|registry|per the)\b/iu.test(text) ||
+    /\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b/iu.test(
+      text,
+    ) ||
+    /\b(?:with|from|by|through|partnered with|partnered by)\s+(?:the\s+)?[A-Z][A-Za-z]+(?:\s+(?:of\s+)?[A-Z][A-Za-z]+)*/u.test(
+      text,
+    )
+  );
+}
 
 export function challengeAnswer(answer: string): AnswerChallenge | null {
   const clean = answer.replace(/\s+/gu, " ").trim();
@@ -85,6 +108,14 @@ export function challengeAnswer(answer: string): AnswerChallenge | null {
     return {
       kind: "commitment",
       ask: 'Is it signed? If not, write "in discussion", so the draft does not claim a commitment you do not have.',
+    };
+  }
+
+  const vagueClaim = VAGUE_QUALITY.test(clean) || VAGUE_QUANTITY.test(clean);
+  if (vagueClaim && !hasConcreteDetail(clean)) {
+    return {
+      kind: "vague",
+      ask: "Reviewers score metrics, not adjectives. Give a number, a named partner, or a dated milestone.",
     };
   }
 

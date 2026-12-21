@@ -83,7 +83,18 @@ import { ClipboardCheck, FileText } from "lucide-react";
 import { factLine, factQuestionsFromText } from "@/lib/drafting/fact-questions";
 import { readinessTrackFor } from "@/lib/drafting/readiness-interview";
 import { studioNextStep } from "@/lib/drafting/studio-next-step";
-import { seedApplicationDeadlineOnCreate } from "@/lib/application-plan-store";
+import {
+  loadApplicationFacts,
+  saveApplicationFacts,
+  seedApplicationDeadlineOnCreate,
+} from "@/lib/application-plan-store";
+import { playbookInterviewCriteria } from "@/lib/drafting/stark-interview";
+import { mergePlanFacts } from "@/lib/plan-facts";
+import {
+  budgetEvidenceLines,
+  evidenceLine,
+  joinEvidenceLines,
+} from "@/lib/drafting/evidence-context";
 
 type Section = { title: string; body: string };
 
@@ -325,6 +336,27 @@ function ProposalStudioForGrant({
   const [includeVaultEvidence, setIncludeVaultEvidence] = useState(false);
   /** Facts and proof the founder types just before drafting this grant. */
   const [proofFacts, setProofFacts] = useState(() => loadDraftFacts(grant.id).join("\n"));
+  /** Grant id whose account facts were loaded; blocks a stale pre-load upload. */
+  const [factsHydratedFor, setFactsHydratedFor] = useState<string | null>(null);
+  /** New answers saved while account facts load; uploaded after the merge. */
+  const pendingFactLines = useRef<string[]>([]);
+  /** Saved interview answers travel with the tracker row and the writer prompt. */
+  const persistProofFacts = (lines: readonly string[], applicationId?: string | undefined) => {
+    const existingLocal = loadDraftFacts(grant.id);
+    const clean = mergePlanFacts([], lines);
+    const changed = clean.filter((line) => !existingLocal.includes(line));
+    saveDraftFacts(grant.id, clean);
+    setProofFacts(clean.join("\n"));
+    if (factsHydratedFor !== grant.id) {
+      pendingFactLines.current = mergePlanFacts(pendingFactLines.current, changed);
+      return;
+    }
+    void saveApplicationFacts({
+      grantId: grant.id,
+      facts: clean,
+      ...(applicationId ?? appId ? { applicationId: applicationId ?? appId } : {}),
+    }).catch(() => undefined);
+  };
   /** The document open in the editor, or null when the list is showing. */
   const [openDoc, setOpenDoc] = useState<DocumentType | null>(null);
   /** Stark's bottom-right chat. The panel opens when the founder clicks it or the warning button. */
@@ -334,6 +366,41 @@ function ProposalStudioForGrant({
   useEffect(() => {
     setProofFacts(loadDraftFacts(grant.id).join("\n"));
   }, [grant.id]);
+  // The account copy is the source of truth across devices. Load saved plan
+  // facts once on open and merge any answer this browser does not have yet.
+  useEffect(() => {
+    let active = true;
+    void loadApplicationFacts(grant.id)
+      .then((record) => {
+        if (!active || !record) return;
+        const existing = loadDraftFacts(grant.id);
+        const serverMerged = mergePlanFacts(existing, record.facts);
+        const pending = pendingFactLines.current;
+        pendingFactLines.current = [];
+        const merged = pending.length ? mergePlanFacts(serverMerged, pending) : serverMerged;
+        if (merged.join("\n") === existing.join("\n")) return;
+        saveDraftFacts(grant.id, merged);
+        setProofFacts(merged.join("\n"));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setFactsHydratedFor(grant.id);
+      });
+    return () => {
+      active = false;
+    };
+  }, [grant.id]);
+  // Once the account facts are loaded and a tracker row exists, upload any
+  // answer this browser kept while offline. Never upload before the load, so
+  // an old browser copy cannot overwrite a newer answer from another device.
+  useEffect(() => {
+    if (!appId || factsHydratedFor !== grant.id) return;
+    void saveApplicationFacts({
+      grantId: grant.id,
+      applicationId: appId,
+      facts: loadDraftFacts(grant.id),
+    }).catch(() => undefined);
+  }, [appId, grant.id, factsHydratedFor]);
   // The onboarding interview already knows some facts. Seed them once so the
   // pre-draft interview does not ask the same question again.
   useEffect(() => {
@@ -353,9 +420,15 @@ function ProposalStudioForGrant({
       additions.push(line);
     }
     if (!additions.length) return;
-    saveDraftFacts(grant.id, [...existing, ...additions].slice(-40));
-    setProofFacts(loadDraftFacts(grant.id).join("\n"));
-  }, [grant.id, businessFactsText]);
+    const clean = mergePlanFacts(existing, additions);
+    saveDraftFacts(grant.id, clean);
+    setProofFacts(clean.join("\n"));
+    if (factsHydratedFor === grant.id) {
+      void saveApplicationFacts({ grantId: grant.id, facts: clean }).catch(() => undefined);
+    } else {
+      pendingFactLines.current = mergePlanFacts(pendingFactLines.current, additions);
+    }
+  }, [grant.id, businessFactsText, factsHydratedFor]);
   const [packageBusy, setPackageBusy] = useState(false);
   const genStep = useServerFn(draftDocumentStep);
   const readinessStep = useServerFn(checkDraftReadiness);
@@ -461,6 +534,38 @@ function ProposalStudioForGrant({
       parsedBOM,
     ],
   );
+  /** The Grant Playbook's high-weight rubric criteria drive Stark's interview. */
+  const interviewCriteria = useMemo(() => playbookInterviewCriteria(playbook), [playbook]);
+  /** Profile, budget and Vault evidence already on file, checked before asking. */
+  const interviewEvidenceText = joinEvidenceLines([
+    evidenceLine("Profile", [
+      applicant?.name,
+      applicant?.projectName,
+      applicant?.industry,
+      applicant?.entityType,
+      applicant?.lifecycleStage,
+      applicant?.location,
+      applicant?.county,
+      applicant?.state,
+      applicant?.fundingGoal,
+      applicant?.fundingPurpose,
+      applicant?.demographics?.join(", "),
+    ]),
+    ...budgetEvidenceLines(budgetInput),
+    ...(budgetCalculation?.valid
+      ? [
+          evidenceLine("Budget", [
+            `total $${budgetCalculation.totalProjectCost}`,
+            `request $${budgetCalculation.grantRequest}`,
+            `match $${budgetCalculation.requiredMatch}`,
+          ]),
+        ]
+      : []),
+    evidenceLine("Vault", [
+      ...[...new Set(vaultAttachments.map((item) => item.fileName))],
+      ...[...new Set(availableEvidenceIds)],
+    ]),
+  ]);
   const requiredDocuments = playbook.documents;
   const currentRequired = requiredDocuments.find((document) => document.type === type);
   const noticeTaskDocuments = useMemo(
@@ -597,8 +702,7 @@ function ProposalStudioForGrant({
     const lines = entries
       .filter((entry) => !labels.has(entry.question.label.toLowerCase()))
       .map((entry) => factLine(entry.question, entry.answer));
-    saveDraftFacts(grant.id, [...existing, ...lines]);
-    setProofFacts(loadDraftFacts(grant.id).join("\n"));
+    persistProofFacts([...existing, ...lines]);
     setFactAnswers({});
     toast.success(
       `${entries.length} fact${entries.length === 1 ? "" : "s"} saved. Draft the document again to use ${entries.length === 1 ? "it" : "them"}.`,
@@ -614,8 +718,7 @@ function ProposalStudioForGrant({
       .trim()
       .slice(0, Math.max(40, 2000 - label.length - 2));
     if (clean) next.push(`${label}: ${clean}`);
-    saveDraftFacts(grant.id, next.slice(-40));
-    setProofFacts(loadDraftFacts(grant.id).join("\n"));
+    persistProofFacts(next.slice(-40));
   };
   const winnerResearch = winnerResearchForProgram(grant.id);
   const publicProgramGuidance = programGuidanceForProgram(grant.id);
@@ -954,6 +1057,8 @@ function ProposalStudioForGrant({
     eligibilityReason: eligibilityBlocked,
     track: starkTrack,
     factsText: proofFacts,
+    evidenceText: interviewEvidenceText,
+    playbook,
     budgetRequired,
     budgetStatus,
     preflightWarnings: preflight?.warnings ?? [],
@@ -1089,7 +1194,14 @@ function ProposalStudioForGrant({
               )}. Add a Vault document that proves ${r.claimChecks.length === 1 ? "it" : "each one"}, or rewrite the sentence.`,
           );
         }
-        if (r.applicationId) setAppId(r.applicationId);
+        if (r.applicationId) {
+          setAppId(r.applicationId);
+          void saveApplicationFacts({
+            grantId: grant.id,
+            applicationId: r.applicationId,
+            facts: loadDraftFacts(grant.id),
+          }).catch(() => undefined);
+        }
         void seedApplicationDeadlineOnCreate(appId, r.applicationId ?? undefined, grant.deadline);
         setDirty(false);
         trackLovableEvent("proposal_document_generated");
@@ -1181,6 +1293,11 @@ function ProposalStudioForGrant({
     setDocs(drafts);
     if (applicationId) {
       setAppId(applicationId);
+      void saveApplicationFacts({
+        grantId: grant.id,
+        applicationId,
+        facts: loadDraftFacts(grant.id),
+      }).catch(() => undefined);
       void seedApplicationDeadlineOnCreate(appId, applicationId, grant.deadline);
     }
     setDirty(false);
@@ -2267,8 +2384,9 @@ function ProposalStudioForGrant({
               <StarkInterview
                 track={starkTrack}
                 factsText={proofFacts}
-                criteria={parsedBOM.rubricCriteria}
+                criteria={interviewCriteria}
                 prompts={parsedBOM.extractedPrompts}
+                evidenceText={interviewEvidenceText}
                 storageKey={grant.id}
                 onSaveFact={saveReadinessFact}
                 onDraft={() => void draftRequired()}
@@ -3405,8 +3523,9 @@ function ProposalStudioForGrant({
                 <StarkInterview
                   track={starkTrack}
                   factsText={proofFacts}
-                  criteria={parsedBOM.rubricCriteria}
+                  criteria={interviewCriteria}
                   prompts={parsedBOM.extractedPrompts}
+                  evidenceText={interviewEvidenceText}
                   storageKey={grant.id}
                   onSaveFact={saveReadinessFact}
                   onDraft={() => void run()}
@@ -3604,9 +3723,10 @@ function ProposalStudioForGrant({
           grant={grant}
           track={starkTrack}
           factsText={proofFacts}
+          evidenceText={interviewEvidenceText}
           onSaveFact={saveReadinessFact}
           sourceQuestions={sourceQuestions}
-          criteria={parsedBOM?.rubricCriteria}
+          criteria={interviewCriteria}
           prompts={parsedBOM?.extractedPrompts}
           ein={needs.ein}
           info={needs.info}

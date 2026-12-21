@@ -9,12 +9,16 @@ import {
 import { redTeamFindingIsProblem, type RedTeamResult } from "@/lib/ai/red-team";
 import type { BudgetGateStatus } from "@/lib/budget";
 import type { DossierState } from "@/lib/grants/dossier-state";
+import type { GrantPlaybook } from "@/lib/grants/grant-playbook";
 import type { DraftReadinessWarning } from "@/lib/drafting/readiness";
 import type { ReadinessTrack } from "@/lib/drafting/readiness-interview";
 import {
   HIGH_WEIGHT_PERCENT,
+  criterionIsHighWeight,
+  playbookInterviewCriteria,
   starkEligibilityGate,
   starkInterviewPlan,
+  type StarkCriterion,
 } from "@/lib/drafting/stark-interview";
 
 export type GateFixTarget =
@@ -41,18 +45,28 @@ export type GenerateGateInput = {
   eligibilityReason?: string | null | undefined;
   track: ReadinessTrack;
   factsText: string;
+  /** Profile, budget and Vault evidence, checked before asking a rubric question. */
+  evidenceText?: string | undefined;
+  /** The Step 3 Grant Playbook; its high-weight criteria drive the interview. */
+  playbook?: GrantPlaybook | null | undefined;
   budgetRequired: boolean;
   budgetStatus?: BudgetGateStatus | null | undefined;
   preflightWarnings?: readonly DraftReadinessWarning[] | undefined;
 };
 
-function interviewInputs(requirements?: FunderRequirements | null) {
-  const criteria = (requirements?.rubricCriteria ?? []).map((criterion) => ({
-    criterion: criterion.criterion,
-    ...(criterion.weightPercent === undefined
-      ? {}
-      : { weightPercent: criterion.weightPercent }),
-  }));
+function interviewInputs(
+  requirements?: FunderRequirements | null,
+  playbook?: GrantPlaybook | null,
+): { criteria: StarkCriterion[]; prompts: ReturnType<typeof narrativeFunderPrompts> } {
+  const playbookCriteria = playbookInterviewCriteria(playbook);
+  const criteria = playbookCriteria.length
+    ? playbookCriteria
+    : (requirements?.rubricCriteria ?? []).map((criterion) => ({
+        criterion: criterion.criterion,
+        ...(criterion.weightPercent === undefined
+          ? {}
+          : { weightPercent: criterion.weightPercent }),
+      }));
   const prompts = narrativeFunderPrompts(requirements?.extractedPrompts);
   return { criteria, prompts };
 }
@@ -151,7 +165,7 @@ export function generateGateBlockers(input: GenerateGateInput): GateBlocker[] {
       "requirements",
     );
   } else {
-    const { criteria, prompts } = interviewInputs(requirements);
+    const { criteria, prompts } = interviewInputs(requirements, input.playbook);
     const eligibilityGate = starkEligibilityGate({
       track: input.track,
       factsText: input.factsText,
@@ -168,27 +182,33 @@ export function generateGateBlockers(input: GenerateGateInput): GateBlocker[] {
       factsText: input.factsText,
       criteria,
       prompts,
+      ...(input.evidenceText ? { evidenceText: input.evidenceText } : {}),
     });
-    // Coverage means the Funder's own written prompts, or the criteria that
-    // carry at least 20% of a published rubric. The generic bank stays advice
-    // when the notice gives no prompts and no weighted rubric.
-    const highWeight = criteria.filter(
-      (criterion) => (criterion.weightPercent ?? 0) >= HIGH_WEIGHT_PERCENT,
+    // Coverage means the Funder's own written prompts, or high-weight rubric
+    // criteria (20% or more, or explicit reviewer instructions). A vague saved
+    // answer or "Not sure" does not close a question. The generic bank stays
+    // advice when the notice gives no prompts and no high-weight rubric.
+    const requiredQuestions = interview.questions.filter(
+      (question) =>
+        question.id.startsWith("funder-prompt-") ||
+        question.matchedCriteria.some((criterion) => criterionIsHighWeight(criterion)),
     );
-    const requiredQuestions =
-      prompts.length > 0
-        ? interview.questions.filter((question) => question.id.startsWith("funder-prompt-"))
-        : highWeight.length > 0
-          ? interview.questions.filter((question) =>
-              question.matchedCriteria.some(
-                (criterion) => (criterion.weightPercent ?? 0) >= HIGH_WEIGHT_PERCENT,
-              ),
-            )
-          : [];
     if (requiredQuestions.length > 0) {
+      const first = requiredQuestions[0]!;
+      const criterion = first.matchedCriteria.find((item) => criterionIsHighWeight(item));
+      const scored = criterion
+        ? criterion.reviewerInstructions
+          ? criterion.weightPercent !== undefined &&
+            criterion.weightPercent >= HIGH_WEIGHT_PERCENT
+            ? ` It carries ${criterion.weightPercent}% of the score and the notice states reviewer instructions for it.`
+            : " The notice states reviewer instructions for it."
+          : criterion.weightPercent !== undefined
+            ? ` It carries ${criterion.weightPercent}% of the score.`
+            : ""
+        : "";
       add(
         "interview",
-        `Answer ${requiredQuestions.length} more Funder interview ${requiredQuestions.length === 1 ? "question" : "questions"} before drafting. Start with: “${requiredQuestions[0]!.question}”`,
+        `Answer ${requiredQuestions.length} more Funder interview ${requiredQuestions.length === 1 ? "question" : "questions"} before drafting. Start with: “${first.question}”${scored}`,
         "interview",
       );
     }

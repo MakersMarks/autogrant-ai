@@ -82,7 +82,87 @@ export type GrantPlaybookCriterion = {
   weightPercent?: number | undefined;
   evidenceQuote?: string | undefined;
   sourceUrl?: string | undefined;
+  /** Reviewer instructions stated with this criterion, in the notice's own words. */
+  reviewerInstructions?: string | undefined;
 };
+
+/** A plain scoring instruction a reviewer will apply beside a criterion. */
+const REVIEWER_INSTRUCTION_CUE =
+  /\b(?:reviewers?|panel|scor(?:e|ed|es|ing)|evaluat\w*|must|should|include|describe|explain|provide|address|demonstrate|evidence|detail|specific|clear|measurable|outcomes?)\b/iu;
+
+/**
+ * The reviewer instruction printed beside a criterion: the sentence after its
+ * weight, or the criterion's own question text when the notice says how it is
+ * scored. Returns undefined when the notice gives only a label.
+ */
+export function criterionReviewerInstructions(
+  criterion: string,
+  evidenceQuote?: string | null,
+): string | undefined {
+  const name = criterion.replace(/\s+/gu, " ").trim();
+  if (!name) return undefined;
+  const quote = (evidenceQuote ?? "").replace(/\s+/gu, " ").trim();
+  let instruction = "";
+  if (quote) {
+    let rest = quote.replace(/^(?:\d{1,2}|[a-z]|[ivxlc]{1,5})[.)]\s+/iu, "");
+    const at = rest.toLowerCase().indexOf(name.toLowerCase());
+    if (at >= 0 && at < 8) rest = rest.slice(at + name.length);
+    rest = rest
+      .replace(
+        /^[\s:\u2013\u2014-]*\(?\s*(?:[a-z][a-z ]{0,24})?\d{1,3}(?:\s*(?:-|\u2013|to)\s*\d{1,3})?\s*(?:points?|pts?\.?|%)\s*\)?/iu,
+        "",
+      )
+      .replace(/^[\s:\u2013\u2014.,;-]+/u, "")
+      .replace(/[.:;\s]+$/u, "")
+      .trim();
+    if (rest.length >= 12 && REVIEWER_INSTRUCTION_CUE.test(rest)) instruction = rest;
+  }
+  if (
+    !instruction &&
+    /^(?:describe|explain|provide|discuss|outline|identify|demonstrate|show|detail|state)\b/iu.test(
+      name,
+    ) &&
+    name.split(/\s+/u).length >= 5
+  ) {
+    instruction = name;
+  }
+  if (!instruction) return undefined;
+  return instruction.length > 300 ? `${instruction.slice(0, 297)}...` : instruction;
+}
+
+/**
+ * Reviewer instructions written near a criterion in the notice body, when the
+ * criterion's own quote holds only its label and points.
+ */
+function reviewerInstructionsNear(criterion: string, noticeText: string): string | undefined {
+  const name = criterion.replace(/\s+/gu, " ").trim();
+  const text = noticeText.replace(/\s+/gu, " ").trim();
+  if (name.length < 4 || !text) return undefined;
+  const lower = text.toLowerCase();
+  let from = 0;
+  while (from < lower.length) {
+    const at = lower.indexOf(name.toLowerCase(), from);
+    if (at < 0) break;
+    const tail = text.slice(at + name.length, at + name.length + 420);
+    const sentences = tail.split(/(?<=[.!?])\s+/u).slice(0, 4);
+    for (const sentence of sentences) {
+      const clean = sentence
+        .replace(
+          /^[\s:\u2013\u2014.,;-]*\(?\s*(?:[a-z][a-z ]{0,24})?\d{1,3}(?:\s*(?:-|\u2013|to)\s*\d{1,3})?\s*(?:points?|pts?\.?|%)\s*\)?/iu,
+          "",
+        )
+        .replace(/^[\s:\u2013\u2014.,;-]+/u, "")
+        .replace(/[.:;\s]+$/u, "")
+        .trim();
+      if (clean.length < 12) continue;
+      if (REVIEWER_INSTRUCTION_CUE.test(clean)) {
+        return clean.length > 300 ? `${clean.slice(0, 297)}...` : clean;
+      }
+    }
+    from = at + name.length;
+  }
+  return undefined;
+}
 
 export type GrantPlaybookRule = {
   id: string;
@@ -866,12 +946,18 @@ export function buildGrantPlaybook(input: GrantPlaybookInput): GrantPlaybook {
     ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
     ...(item.userProvided === true ? { userProvided: true } : {}),
   }));
-  const criteria: GrantPlaybookCriterion[] = (bom.rubricCriteria ?? []).slice(0, 30).map((item) => ({
-    criterion: item.criterion,
-    ...(item.weightPercent !== undefined ? { weightPercent: item.weightPercent } : {}),
-    ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
-    ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
-  }));
+  const criteria: GrantPlaybookCriterion[] = (bom.rubricCriteria ?? []).slice(0, 30).map((item) => {
+    const reviewerInstructions =
+      criterionReviewerInstructions(item.criterion, item.evidenceQuote) ??
+      reviewerInstructionsNear(item.criterion, input.noticeText ?? "");
+    return {
+      criterion: item.criterion,
+      ...(item.weightPercent !== undefined ? { weightPercent: item.weightPercent } : {}),
+      ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
+      ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
+      ...(reviewerInstructions ? { reviewerInstructions } : {}),
+    };
+  });
   const crosswalk = complianceCrosswalk(questions, criteria);
   questions.forEach((question, index) => {
     const matches = crosswalk.matched[index] ?? [];

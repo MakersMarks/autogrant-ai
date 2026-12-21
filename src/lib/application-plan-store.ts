@@ -8,6 +8,7 @@ import {
   seedDeadlineOnCreate,
   type ApplicationPlan,
 } from "@/lib/application-plan";
+import { mergeFactsIntoPlan, mergePlanFacts, parsePlanFacts } from "@/lib/plan-facts";
 
 /**
  * The saved application row is the source of truth for a deadline and its task
@@ -53,23 +54,24 @@ export async function persistApplicationPlan(
   const userId = data.user?.id;
   // A visitor has no account row to write to; the preview is browser-only.
   if (!userId) return;
-  // Never erase a budget saved from another device when this cache only holds
-  // the deadline and task list. An explicit budget clear uses saveBudgetRecord.
-  let payload = { ...plan } as NonNullable<Json>;
-  if (!plan.budget) {
-    const { data: existing } = await supabase
-      .from("applications")
-      .select("plan")
-      .eq("id", applicationId)
-      .eq("user_id", userId)
-      .maybeSingle();
-    const stored = parseApplicationPlan(existing?.plan);
-    if (stored.budget)
-      payload = {
-        ...(payload as Record<string, unknown>),
-        budget: stored.budget,
-      } as NonNullable<Json>;
-  }
+  // Never erase a budget or newer saved facts from another device when this
+  // cache holds only the deadline and task list. The stored budget wins, and
+  // stored facts win per label so an older browser copy cannot overwrite a
+  // newer answer. An explicit budget clear uses saveBudgetRecord.
+  const { data: existing } = await supabase
+    .from("applications")
+    .select("plan")
+    .eq("id", applicationId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  const stored = parseApplicationPlan(existing?.plan);
+  const budget = stored.budget ?? plan.budget;
+  const facts = mergePlanFacts(plan.facts ?? [], stored.facts ?? []);
+  const payload = {
+    ...plan,
+    ...(budget ? { budget } : {}),
+    ...(facts.length ? { facts } : {}),
+  } as NonNullable<Json>;
   const { error: writeError } = await supabase
     .from("applications")
     .update({ plan: payload })
@@ -78,6 +80,79 @@ export async function persistApplicationPlan(
   if (writeError) {
     throw new Error(`Deadline and tasks could not be saved to your account: ${writeError.message}`);
   }
+}
+
+/** Saved fact lines for this grant's newest tracker row, when the account has any. */
+export async function loadApplicationFacts(
+  grantId: string,
+): Promise<{ applicationId: string; facts: string[] } | null> {
+  if (!grantId.trim()) return null;
+  const { data, error } = await supabase.auth.getUser();
+  if (error) return null;
+  const userId = data.user?.id;
+  if (!userId) return null;
+  const { data: row, error: readError } = await supabase
+    .from("applications")
+    .select("id, plan, created_at")
+    .eq("user_id", userId)
+    .eq("grant_id", grantId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (readError || !row) return null;
+  const facts = parseApplicationPlan(row.plan).facts ?? [];
+  return facts.length ? { applicationId: row.id, facts } : null;
+}
+
+/**
+ * Store verified interview answers in the tracker plan JSON. An explicit
+ * application id wins; without one, the newest row for the grant is used.
+ * No row is created here: the draft save creates it, then facts sync again.
+ */
+export async function saveApplicationFacts(params: {
+  grantId: string;
+  facts: readonly string[];
+  applicationId?: string | undefined;
+}): Promise<{ applicationId: string | null; saved: boolean }> {
+  const userId = (await supabase.auth.getUser().catch(() => null))?.data?.user?.id;
+  if (!userId) return { applicationId: null, saved: false };
+  const facts = parsePlanFacts(params.facts);
+  if (!facts.length) return { applicationId: params.applicationId ?? null, saved: false };
+  if (params.applicationId) {
+    const { data: existing, error } = await supabase
+      .from("applications")
+      .select("id, plan")
+      .eq("id", params.applicationId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error || !existing) return { applicationId: null, saved: false };
+    const nextPlan = mergeFactsIntoPlan(existing.plan, facts) as NonNullable<Json>;
+    const { error: updateError } = await supabase
+      .from("applications")
+      .update({ plan: nextPlan })
+      .eq("id", params.applicationId)
+      .eq("user_id", userId);
+    if (updateError) return { applicationId: params.applicationId, saved: false };
+    return { applicationId: params.applicationId, saved: true };
+  }
+  if (!params.grantId.trim()) return { applicationId: null, saved: false };
+  const { data: row, error: readError } = await supabase
+    .from("applications")
+    .select("id, plan, created_at")
+    .eq("user_id", userId)
+    .eq("grant_id", params.grantId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (readError || !row) return { applicationId: null, saved: false };
+  const nextPlan = mergeFactsIntoPlan(row.plan, facts) as NonNullable<Json>;
+  const { error: updateError } = await supabase
+    .from("applications")
+    .update({ plan: nextPlan })
+    .eq("id", row.id)
+    .eq("user_id", userId);
+  if (updateError) return { applicationId: row.id, saved: false };
+  return { applicationId: row.id, saved: true };
 }
 
 /**

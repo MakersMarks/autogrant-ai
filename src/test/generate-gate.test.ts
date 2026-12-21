@@ -4,7 +4,9 @@ import {
   packageGateBlockers,
 } from "@/lib/drafting/generate-gate";
 import type { FunderRequirements } from "@/lib/ai/proposal-policy";
+import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
 import type { RedTeamResult } from "@/lib/ai/red-team";
+import { buildGrantPlaybook } from "@/lib/grants/grant-playbook";
 
 const verifiedRequirements = {
   grantId: "g1",
@@ -104,6 +106,75 @@ describe("generate gate", () => {
       },
     });
     expect(blockers.map((blocker) => blocker.id)).toContain("budget:missing-budget");
+  });
+
+  const innovationBom = {
+    ...verifiedRequirements,
+    rubricCriteria: [{ criterion: "Innovation and creativity", weightPercent: 30 }],
+  } as unknown as GrantRequirementBOM;
+  const innovationRequirements = innovationBom as unknown as FunderRequirements;
+  const answeredPrompt = `${base.factsText}\nFunder question 1: We serve 40 farms in Linn County.`;
+
+  it("blocks a high-weight rubric criterion that no prompt or evidence covers", () => {
+    const blockers = generateGateBlockers({
+      ...base,
+      requirements: innovationRequirements,
+      factsText: answeredPrompt,
+    });
+    const interview = blockers.find((blocker) => blocker.id === "interview");
+    expect(interview?.message).toContain("Innovation and creativity");
+    expect(interview?.message).toContain("30%");
+    expect(interview?.fix).toBe("interview");
+  });
+
+  it("unlocks a high-weight criterion proven by profile, budget or Vault evidence", () => {
+    const blockers = generateGateBlockers({
+      ...base,
+      requirements: innovationRequirements,
+      factsText: answeredPrompt,
+      evidenceText: "Vault: 2026 innovation and creativity pilot report with 12 customers",
+    });
+    expect(blockers).toEqual([]);
+  });
+
+  it("still blocks when the saved answer for a high-weight criterion is vague", () => {
+    const blockers = generateGateBlockers({
+      ...base,
+      requirements: innovationRequirements,
+      factsText: `${answeredPrompt}\nCriterion evidence — Innovation and creativity: We are a top-tier team.`,
+    });
+    const interview = blockers.find((blocker) => blocker.id === "interview");
+    expect(interview?.message).toContain("Innovation and creativity");
+  });
+
+  it("requires a criterion with explicit reviewer instructions even below 20% weight", () => {
+    const bom = {
+      ...verifiedRequirements,
+      rubricCriteria: [
+        {
+          criterion: "Leadership",
+          weightPercent: 10,
+          evidenceQuote: "Leadership (10 points). Reviewers score named leaders and dates.",
+        },
+      ],
+    } as unknown as GrantRequirementBOM;
+    const playbook = buildGrantPlaybook({
+      grantId: "g1",
+      title: "Test Grant",
+      bom,
+    });
+    expect(playbook.criteria[0]?.reviewerInstructions).toBe(
+      "Reviewers score named leaders and dates",
+    );
+    const blockers = generateGateBlockers({
+      ...base,
+      requirements: bom as unknown as FunderRequirements,
+      playbook,
+      factsText: answeredPrompt,
+    });
+    const interview = blockers.find((blocker) => blocker.id === "interview");
+    expect(interview?.message).toContain("Leadership");
+    expect(interview?.message).toContain("reviewer instructions");
   });
 });
 

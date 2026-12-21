@@ -16,6 +16,7 @@ import type { Grant } from "@/lib/grants";
 import { documentHelp } from "@/lib/grants/document-advice";
 import { einExplanation, einLabel, type EinNeed } from "@/lib/grants/grant-needs";
 import type { ReadinessQuestion, ReadinessTrack } from "@/lib/drafting/readiness-interview";
+import { challengeAnswer } from "@/lib/drafting/question-challenge";
 import {
   starkCriterionKey,
   starkEligibilityGate,
@@ -241,6 +242,7 @@ export function StarkStudioChat({
   grant,
   track,
   factsText,
+  evidenceText,
   onSaveFact,
   criteria,
   sourceQuestions,
@@ -259,6 +261,8 @@ export function StarkStudioChat({
   grant: Grant;
   track: ReadinessTrack;
   factsText: string;
+  /** Profile, budget and Vault evidence, checked before Stark asks again. */
+  evidenceText?: string | undefined;
   onSaveFact: (label: string, answer: string) => void;
   criteria?: readonly StarkCriterion[] | undefined;
   sourceQuestions?: readonly string[] | undefined;
@@ -284,6 +288,11 @@ export function StarkStudioChat({
   const [handled, setHandled] = useState<string[]>(() => loadStoredChat(storageKey).handled);
   const [parked, setParked] = useState<string[]>(() => loadStoredChat(storageKey).parked);
   const [hiddenPromptId, setHiddenPromptId] = useState<string | null>(null);
+  /** An answer Stark challenged once; a repeat or "save anyway" keeps it. */
+  const [pendingChallenge, setPendingChallenge] = useState<{
+    taskId: string;
+    text: string;
+  } | null>(null);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -294,8 +303,14 @@ export function StarkStudioChat({
   );
   const gate = useMemo(() => starkEligibilityGate({ track, factsText }), [track, factsText]);
   const plan = useMemo(
-    () => starkInterviewPlan({ track, factsText, ...(criteria ? { criteria } : {}) }),
-    [track, factsText, criteria],
+    () =>
+      starkInterviewPlan({
+        track,
+        factsText,
+        ...(criteria ? { criteria } : {}),
+        ...(evidenceText ? { evidenceText } : {}),
+      }),
+    [track, factsText, criteria, evidenceText],
   );
 
   const orderedTasks = useMemo<ChatTask[]>(() => {
@@ -426,6 +441,7 @@ export function StarkStudioChat({
 
   useEffect(() => {
     setHiddenPromptId(null);
+    setPendingChallenge(null);
   }, [activeTask?.id]);
 
   useEffect(() => {
@@ -618,7 +634,38 @@ export function StarkStudioChat({
       return;
     }
     if (!asking) {
-      onSaveFact(task.label, clean.slice(0, 2000));
+      const pending = pendingChallenge?.taskId === task.id ? pendingChallenge : null;
+      const confirms = pending !== null && /^(?:save anyway|save it|keep it)\b/iu.test(clean);
+      const repeats = pending !== null && clean.toLowerCase() === pending.text.toLowerCase();
+      const answerText = confirms ? pending.text : clean;
+      const wordCount = answerText.split(/\s+/u).filter(Boolean).length;
+      const challenged =
+        confirms || repeats
+          ? null
+          : (challengeAnswer(answerText) ??
+            (!task.choices?.length && wordCount < 3
+              ? {
+                  ask: "Add the real detail. A number, date or named partner is stronger than a word.",
+                }
+              : null));
+      if (challenged) {
+        setPendingChallenge({ taskId: task.id, text: answerText });
+        setHiddenPromptId(null);
+        setMessages([
+          ...base,
+          {
+            role: "assistant",
+            content: `Stark asks: ${challenged.ask} Answer again with the detail, or type “save anyway” to keep this answer.`,
+          },
+        ]);
+        return;
+      }
+      setPendingChallenge(null);
+      // Prompt labels can be long; keep the label in one fact line and keep
+      // room for the answer under the shared 2,000-character line cap.
+      const savedLabel =
+        task.label.length > 180 ? `${task.label.slice(0, 177).trimEnd()}...` : task.label;
+      onSaveFact(savedLabel, answerText.slice(0, Math.max(200, 2000 - savedLabel.length - 2)));
       setHandled((current) => (current.includes(task.id) ? current : [...current, task.id]));
       setHiddenPromptId(null);
       setMessages([...base, { role: "assistant", content: "Thanks. I saved that." }]);

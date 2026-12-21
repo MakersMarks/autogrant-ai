@@ -76,6 +76,31 @@ describe("interview challenge question", () => {
     ).toBeNull();
   });
 
+  it("asks for a metric when the answer leans on vague adjectives or quantities", () => {
+    expect(challengeAnswer("We have top-tier customer service.")?.kind).toBe("vague");
+    expect(challengeAnswer("Our team is passionate and dedicated.")?.kind).toBe("vague");
+    expect(challengeAnswer("We serve many happy customers every week.")?.kind).toBe("vague");
+    expect(challengeAnswer("The business is very successful in our area.")?.kind).toBe("vague");
+    expect(challengeAnswer("We have top-tier customer service.")?.ask).toMatch(/number/i);
+    expect(challengeAnswer("We have top-tier customer service.")?.ask).toMatch(/named partner/i);
+    expect(
+      challengeAnswer("We have extensive experience and a strong track record of success.")?.kind,
+    ).toBe("vague");
+    expect(challengeAnswer("We support various families in the area.")?.kind).toBe("vague");
+  });
+
+  it("accepts a vague-sounding claim once it carries a number, date or named partner", () => {
+    expect(
+      challengeAnswer("We have top-tier service and 98% on-time delivery in 2026."),
+    ).toBeNull();
+    expect(
+      challengeAnswer("We run a successful business with the University of Iowa since 2021."),
+    ).toBeNull();
+    expect(
+      challengeAnswer("Our dedicated team has served 140 families since March 2025."),
+    ).toBeNull();
+  });
+
   it("stays quiet on a plain, checkable answer", () => {
     expect(
       challengeAnswer("We turn away 12 infants a week because the rooms are full."),

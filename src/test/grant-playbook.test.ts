@@ -374,6 +374,59 @@ describe("per-grant application playbook", () => {
     expect(step?.label).toMatch(/^Request /u);
   });
 
+  it("keeps reviewer instructions written beside a criterion", () => {
+    const plan = buildGrantPlaybook({
+      grantId: "instructions",
+      title: "Instructions",
+      today: "2026-12-20",
+      section: {
+        prompts: [],
+        documents: [],
+        criteria: [
+          {
+            criterion: "Community need",
+            weightPercent: 20,
+            evidenceQuote:
+              "Community need (20 points). Reviewers score local data from a named source.",
+          },
+          {
+            criterion: "Budget clarity",
+            weightPercent: 30,
+            evidenceQuote: "Budget clarity: 30 points",
+          },
+        ],
+      },
+    });
+    expect(plan.criteria[0]?.reviewerInstructions).toBe(
+      "Reviewers score local data from a named source",
+    );
+    expect(plan.criteria[1]?.reviewerInstructions).toBeUndefined();
+  });
+
+  it("reads reviewer instructions from the notice text near a criterion", () => {
+    const plan = buildGrantPlaybook({
+      grantId: "notice-instructions",
+      title: "Notice Instructions",
+      today: "2026-12-20",
+      noticeText:
+        "Scoring rubric. Community need (20 points). Reviewers score local data from a named source.",
+      section: {
+        prompts: [],
+        documents: [],
+        criteria: [
+          {
+            criterion: "Community need",
+            weightPercent: 20,
+            evidenceQuote: "Community need (20 points)",
+          },
+        ],
+      },
+    });
+    expect(plan.criteria[0]?.reviewerInstructions).toBe(
+      "Reviewers score local data from a named source",
+    );
+  });
+
   it("invents no standard documents when the notice gave no application structure", () => {
     const plan = buildGrantPlaybook({
       grantId: "grant-empty",

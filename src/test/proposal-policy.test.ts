@@ -1003,6 +1003,30 @@ describe("Funder register and inflated wording", () => {
     expect(state).not.toContain("program officer");
     expect(funderRegisterDirective(null)).toContain("not known");
   });
+  it("makes verified interview facts mandatory constraints in the document prompt", () => {
+    const grant = {
+      selfReportedFacts: [
+        "Criterion evidence — Community need: 18% of children in Linn County live in poverty (ACS 2023).",
+        "Funder question 1: We serve 40 families in Cedar Rapids.",
+        "Criterion evidence — Community need: We are a top-tier team.",
+        "Funder question 2: Good",
+        "Funder question 3: We help families in our area.",
+      ],
+    };
+    const built = buildDocumentPrompt("institutional", {}, [], grant, "V");
+    expect(built.system).toContain("VERIFIED FOUNDER FACTS (mandatory constraints)");
+    expect(built.system).toContain("Criterion evidence — Community need");
+    expect(built.system).toContain("18% of children in Linn County live in poverty");
+    expect(built.system).toContain("Funder question N");
+    expect(built.system).not.toContain("top-tier");
+    expect(built.system).not.toContain("Funder question 2");
+    expect(built.system).not.toContain("We help families in our area");
+    expect(JSON.stringify(built.prompt)).toContain("verifiedFounderFacts");
+    expect(JSON.stringify(built.prompt)).not.toContain("top-tier");
+    expect(JSON.stringify(built.prompt)).not.toContain("We help families in our area");
+    const empty = buildDocumentPrompt("institutional", {}, [], {}, "V");
+    expect(empty.system).not.toContain("VERIFIED FOUNDER FACTS");
+  });
   it("writes the register into the document system prompt", () => {
     const federal = buildDocumentPrompt(
       "institutional",
