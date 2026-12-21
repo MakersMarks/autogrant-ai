@@ -27,14 +27,8 @@ function hostOf(url: string): string {
   }
 }
 
-/** Map a Brave web-search payload to the store pages the founder can open. */
-export function productResultsFromBrave(payload: unknown, limit = 6): ProductSearchResult[] {
-  const results =
-    payload &&
-    typeof payload === "object" &&
-    Array.isArray((payload as { web?: { results?: unknown } }).web?.results)
-      ? ((payload as { web: { results: unknown[] } }).web.results as unknown[])
-      : [];
+/** Map search-engine rows to the store pages the founder can open. */
+function productResultsFromRows(results: unknown[], limit: number): ProductSearchResult[] {
   const found = new Map<string, ProductSearchResult>();
   for (const item of results) {
     if (!item || typeof item !== "object") continue;
@@ -44,10 +38,31 @@ export function productResultsFromBrave(payload: unknown, limit = 6): ProductSea
     if (!/^https:\/\//iu.test(url) || !title) continue;
     const host = hostOf(url);
     if (!host || NOISE_HOST.test(host) || found.has(url)) continue;
+    const rawDescription = record["description"] ?? record["text"] ?? record["snippet"];
     const description =
-      typeof record["description"] === "string" ? record["description"].trim().slice(0, 300) : "";
+      typeof rawDescription === "string" ? rawDescription.trim().slice(0, 300) : "";
     found.set(url, { title: title.slice(0, 200), url, description, host });
     if (found.size >= limit) break;
   }
   return [...found.values()];
+}
+
+/** Map a Brave web-search payload to the store pages the founder can open. */
+export function productResultsFromBrave(payload: unknown, limit = 6): ProductSearchResult[] {
+  const results =
+    payload &&
+    typeof payload === "object" &&
+    Array.isArray((payload as { web?: { results?: unknown } }).web?.results)
+      ? ((payload as { web: { results: unknown[] } }).web.results as unknown[])
+      : [];
+  return productResultsFromRows(results, limit);
+}
+
+/** Map an Exa search payload to the store pages the founder can open. */
+export function productResultsFromExa(payload: unknown, limit = 6): ProductSearchResult[] {
+  const results =
+    payload && typeof payload === "object" && Array.isArray((payload as { results?: unknown }).results)
+      ? ((payload as { results: unknown[] }).results as unknown[])
+      : [];
+  return productResultsFromRows(results, limit);
 }

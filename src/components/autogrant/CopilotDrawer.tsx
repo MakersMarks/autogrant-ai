@@ -15,6 +15,7 @@ import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 import { withTimeout } from "@/lib/async-timeout";
 import {
   COPILOT_MISSING_REPLY_MESSAGE,
+  COPILOT_ACTION_TIMEOUT_MS,
   COPILOT_TIMEOUT_MS,
   COPILOT_TIMEOUT_MESSAGE,
   friendlyClientError,
@@ -407,7 +408,7 @@ export function CopilotDrawer({
     try {
       const result = await withTimeout(
         runAction({ data: action }),
-        30_000,
+        COPILOT_ACTION_TIMEOUT_MS,
         "Stark's action timed out. Refresh the page to check whether it completed.",
       );
       setMessages((current) =>

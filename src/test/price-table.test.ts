@@ -31,6 +31,7 @@ describe("product key", () => {
   it("ignores filler words so a founder's phrase finds the saved row", () => {
     expect(productKey("Salon styling chair")).toBe("styling-chair");
     expect(productKey("Professional Hydraulic Styling Chair")).toBe("hydraulic-styling-chair");
+    expect(productKey("MacBook Pro")).toBe("macbook-pro");
     expect(productKey("  — ")).toBe("");
   });
 
@@ -115,6 +116,7 @@ describe("price freshness", () => {
     expect(isProductPageUrl("https://www.bestbuy.com/site/laptop/6446604.p?skuId=6446604")).toBe(
       true,
     );
+    expect(isProductPageUrl("https://www.apple.com/shop/buy-mac/mac-mini")).toBe(true);
     expect(isProductPageUrl("https://shop.example.com/?s=chair")).toBe(false);
     expect(isProductPageUrl("not a url")).toBe(false);
   });

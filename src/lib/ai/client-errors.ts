@@ -3,6 +3,7 @@
  * transport or server-bundle errors never reach the founder.
  */
 export const COPILOT_TIMEOUT_MS = 120_000;
+export const COPILOT_ACTION_TIMEOUT_MS = 120_000;
 export const COPILOT_TIMEOUT_MESSAGE = "Stark took too long to answer. Try again in a moment.";
 export const COPILOT_MISSING_REPLY_MESSAGE = "Stark's reply didn't come through. Send that again.";
 export const COPILOT_FALLBACK_MESSAGE = "Stark could not answer that. Try again in a moment.";

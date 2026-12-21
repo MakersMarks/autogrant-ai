@@ -35,7 +35,6 @@ const FILLER = new Set([
   "of",
   "salon",
   "professional",
-  "pro",
   "commercial",
   "new",
   "buy",
@@ -186,6 +185,7 @@ export function isProductPageUrl(url: string): boolean {
     if (LISTING_PATH.test(parsed.pathname)) return false;
     return (
       /\/(?:product|products|p|ip|dp|gp\/product)\//iu.test(parsed.pathname) ||
+      /\/shop\/buy-[^/]+\//iu.test(parsed.pathname) ||
       /\.html?$/iu.test(parsed.pathname) ||
       /\.p$/iu.test(parsed.pathname)
     );

@@ -181,6 +181,7 @@ describe("equipment price options", () => {
 
   it("says when search is off instead of guessing a price", async () => {
     vi.stubEnv("BRAVE_SEARCH_API_KEY", "");
+    vi.stubEnv("EXA_API_KEY", "");
     const { db } = fakeDb();
 
     const result = await lookupEquipmentPrices(db, {
@@ -190,5 +191,52 @@ describe("equipment price options", () => {
     });
 
     expect(result).toEqual({ status: "no_key", options: [] });
+  });
+
+  it("falls back to Exa when Brave is not set and rejects accessory pages", async () => {
+    vi.stubEnv("BRAVE_SEARCH_API_KEY", "");
+    vi.stubEnv("EXA_API_KEY", "exa-key");
+    const pages: Record<string, string> = {
+      "https://www.apple.com/shop/buy-mac/mac-mini": productHtml("Buy Mac mini", "899.00"),
+      "https://www.officedepot.com/a/products/789038/Belkin-Flip-for-Mac-mini-KVM/":
+        productHtml("Belkin Flip for Mac mini KVM audio switch", "41.95"),
+    };
+    const fetchMock = vi.fn(async (input: unknown) => {
+      const url = String(input);
+      if (url === "https://api.exa.ai/search") {
+        return jsonResponse(url, {
+          results: [
+            {
+              title: "Apple Mac mini M4",
+              url: "https://www.apple.com/shop/buy-mac/mac-mini",
+            },
+            {
+              title: "Belkin KVM switch",
+              url: "https://www.officedepot.com/a/products/789038/Belkin-Flip-for-Mac-mini-KVM/",
+            },
+          ],
+        });
+      }
+      const html = pages[url];
+      if (!html)
+        return { ok: false, status: 404, url, headers: new Headers() } as unknown as Response;
+      return htmlResponse(url, html);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { db, searches } = fakeDb();
+
+    const result = await lookupEquipmentPrices(db, {
+      query: "Mac mini",
+      industry: "general",
+      limit: 3,
+    });
+
+    expect(result.status).toBe("found");
+    expect(result.options.map((option) => option.priceText)).toEqual(["$899"]);
+    expect(result.options[0]?.storeName).toBe("apple.com");
+    expect(searches).toHaveLength(2);
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === "https://api.exa.ai/search")).toBe(
+      true,
+    );
   });
 });

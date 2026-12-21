@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { productResultsFromBrave } from "@/lib/grants/product-search";
+import { productResultsFromBrave, productResultsFromExa } from "@/lib/grants/product-search";
 
 describe("store search results", () => {
   it("keeps the store pages with their host", () => {
@@ -51,5 +51,26 @@ describe("store search results", () => {
   it("returns nothing for a payload without results", () => {
     expect(productResultsFromBrave(null)).toEqual([]);
     expect(productResultsFromBrave({ web: {} })).toEqual([]);
+  });
+
+  it("maps Exa results to the same store pages", () => {
+    const results = productResultsFromExa({
+      results: [
+        {
+          title: "Apple Mac mini M4",
+          url: "https://www.apple.com/shop/buy-mac/mac-mini",
+          text: "Mac mini with M4 chip.",
+        },
+        { title: "A video", url: "https://www.youtube.com/watch?v=1" },
+      ],
+    });
+    expect(results).toEqual([
+      {
+        title: "Apple Mac mini M4",
+        url: "https://www.apple.com/shop/buy-mac/mac-mini",
+        description: "Mac mini with M4 chip.",
+        host: "apple.com",
+      },
+    ]);
   });
 });

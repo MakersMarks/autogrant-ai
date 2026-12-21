@@ -174,6 +174,81 @@ export function readProductPage(url: string, html: string): ProductPageReading {
  * product are kept, and a link whose address contains the item's words comes
  * first. Nothing is guessed from a price on the category page itself.
  */
+function matchWords(value: string): string[] {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, " ")
+    .trim()
+    .split(/\s+/u)
+    .filter(Boolean)
+    .map((word) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word));
+}
+
+/**
+ * Score how well a product page title names the item the founder asked for.
+ * Zero means the page is a different item, such as a keyboard accessory on a
+ * search for a Mac mini. Higher is a closer name, so the exact product wins
+ * over a long title with the words buried in it.
+ */
+const ACCESSORY_WORD =
+  /^(?:mount|mounts|bracket|brackets|case|cases|cover|covers|sleeve|sleeves|bag|bags|keyboard|keyboards|mouse|mice|dock|docks|docking|hub|hubs|adapter|adapters|cable|cables|stand|stands|holder|holders|rack|racks|kit|kits|skin|skins|charger|chargers|filter|filters|replacement|mat|mats|lock|locks|enclosure|enclosures|kvm)$/u;
+const INCLUDED_BY = new Set(["with", "and", "plus", "includes", "including"]);
+
+/** True when the title names an add-on for the item, not the item itself. */
+function namesAccessory(words: readonly string[], afterIndex: number): boolean {
+  for (let index = afterIndex; index < Math.min(words.length, afterIndex + 2); index += 1) {
+    const word = words[index] ?? "";
+    if (!ACCESSORY_WORD.test(word)) continue;
+    const before = words[index - 1] ?? "";
+    if (!INCLUDED_BY.has(before)) return true;
+  }
+  return false;
+}
+
+export function productMatchScore(
+  page: { title: string; url: string },
+  queryWords: readonly string[],
+): number {
+  const wanted = queryWords.flatMap((word) => matchWords(word));
+  if (!wanted.length) return 0;
+  let words = matchWords(page.title);
+  if (!words.length) {
+    try {
+      words = matchWords(decodeURIComponent(new URL(page.url).pathname));
+    } catch {
+      return 0;
+    }
+  }
+  const available = new Set(words);
+  if (!wanted.every((word) => available.has(word))) return 0;
+  let afterItem = -1;
+  if (wanted.length >= 2) {
+    const pairStarts = wanted.flatMap((word, index) => {
+      const next = wanted[index + 1];
+      if (!next) return [];
+      const starts: number[] = [];
+      words.forEach((item, itemIndex) => {
+        if (item === word && words[itemIndex + 1] === next) starts.push(itemIndex);
+      });
+      return starts;
+    });
+    // A product title names the item near the front. "Belkin Flip for Mac mini
+    // KVM" starts with the accessory maker, so it is not the Mac mini.
+    if (!pairStarts.length || Math.min(...pairStarts) > 2) return 0;
+    afterItem = Math.min(...pairStarts) + 2;
+  } else {
+    const found = words.indexOf(wanted[0] ?? "");
+    if (found < 0) return 0;
+    afterItem = found + 1;
+  }
+  // "Tryten Mac Mini Security Mount" is a mount, not the computer.
+  if (namesAccessory(words, afterItem)) return 0;
+  const extra = Math.max(words.length - wanted.length, 0);
+  const ratio = wanted.length / (wanted.length + extra);
+  const startsWithItem = wanted.every((word, index) => words[index] === word);
+  return ratio + (startsWithItem ? 0.4 : 0);
+}
+
 export function productLinksFromHtml(
   html: string,
   baseUrl: string,

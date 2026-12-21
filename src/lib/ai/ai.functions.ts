@@ -1107,24 +1107,24 @@ export const copilotChat = createServerFn({ method: "POST" })
             return {
               status: result.status,
               options: [],
-              note: "Price search is off. Ask for the exact model or a store link.",
+              note: "Live store search is not set up on this site. Do not call it offline. Ask for a store link.",
             };
           if (result.status === "budget")
             return {
               status: result.status,
               options: [],
-              note: `The monthly price searches are used (${result.used} of ${result.cap}). Ask for the exact model or a store link.`,
+              note: `The monthly price searches are used (${result.used} of ${result.cap}). Ask for a store link, or let the founder try again next month.`,
             };
           if (result.status === "key_refused" || result.status === "search_failed")
             return {
               status: result.status,
               options: [],
-              note: "The price search did not answer. Ask for the exact model or a store link.",
+              note: "Store price search did not answer this time. Do not call it offline. Say the search failed and ask for a store link or to try again.",
             };
           return {
             status: "not_found",
             options: [],
-            note: "No real price was found. Ask for the exact model or a store link. Do not guess.",
+            note: "No matching real price was found. Say 'No price found' and ask for the exact model or a store link. Do not guess.",
           };
         },
       }),
@@ -1182,7 +1182,16 @@ export const copilotChat = createServerFn({ method: "POST" })
               options,
               ...(options.length
                 ? { lineEstimateFromLowestOption: options.reduce((low, option) => option.unitCost < low.unitCost ? option : low).lineTotal }
-                : { note: "No real price found. Ask for the exact model or a store link. Do not guess." }),
+                : {
+                    note:
+                      result.status === "key_refused" ||
+                      result.status === "search_failed" ||
+                      result.status === "no_key"
+                        ? "Store price search did not answer for this item this time. Say the search failed and ask for a store link or to try again. Do not call it offline. Do not guess."
+                        : result.status === "budget"
+                          ? "The monthly price searches are used. Ask for a store link. Do not guess."
+                          : "No matching real price was found. Say 'No price found' and ask for the exact model or a store link. Do not guess.",
+                  }),
             });
           }
           const total = Math.round(estimatedTotal) / 100;
@@ -1525,7 +1534,7 @@ ${GRANT_HELP_PROTOCOL}
 
 The user is currently viewing ${data.activePage}. You have read-only tools available (search_site_grants, get_grant_details, search_grant_faq, fetch_grant_url, get_user_workspace, search_vault, lookup_budget_prices, estimate_budget_lines, review_vault_documents, run_red_team_audit) whenever looking up live grants, workspace data, or URLs helps answer accurately. These tools are live in this session. Use them when they help, and never tell the founder you lack them. The JSON action objects below are how you propose a confirmed change; they are not tool calls, so offer them as actions instead of saying a tool is missing. For any general grant question, call search_grant_faq first. When a rule, deadline, or page must be current, call fetch_grant_url on the official source link from the FAQ note or the funder's own page, then cite the link you read. If a lookup fails, say what you could not check. Ask one short follow-up question when the founder's situation changes the answer. Reconfirm the exact fact or change in one short sentence before you save or change anything. Vault filenames, slot keys, and categories are not proof of a document's contents. Call search_vault before answering questions about Vault files. Start with metadata, then set includeContents true only for files you need to read. Use the actual extracted contents as evidence, flag contradictions, and call review_vault_documents when the user asks to verify or organize the whole Vault. Vault files include applicant uploads, AutoGrant drafts, and grant references; keep those groups clear in your reply. By default, search_site_grants searches non-federal small grants (state, local, corporate, and foundation) up to the applicant's saved funding goal, or $25,000 when that is higher, and skips federal databases; only set includeFederal: true if the user explicitly asks for federal grants, and raise maxAward when they ask for larger awards. A result carrying a matchNote matched the applicant's location and stage, not the words they used: never describe it as a keyword match. Do not claim that a listing contains the complete official rubric unless exact source quotes were extracted and verified. If prompts or rubric weights are unavailable or portal-gated, explicitly say: "Verify exact prompt wording and rubric weights directly in the funder's official guidelines before submitting." Never claim you already submitted an application or modified saved data without confirmation.
 
-Budget price lookup and line-by-line estimates: When the founder is on the Budget page, asks about a cost, or tells you what they need the grant to pay for, call estimate_budget_lines for every item they name (or lookup_budget_prices for one item) before you answer. For a list of needs, answer with one line per item: item name, quantity, the lowest real priced option, exact unit price, line total, store, read date, and full URL. Then give a total of the line totals when every item is priced. Use quantity 1 when the founder did not state a quantity, and say so. Never estimate, invent, or reuse a price that the tool did not return. Never say you cannot look up store prices. If the tool finds no price for an item, put "No price found" on that line and ask for the exact model or a store link. Do not guess freight, tax, purpose, or milestone. When the founder picks an option (for example "option 2" or "the $549 one"), return action add_budget_equipment_item with the exact productName as itemName, vendor, quantity 1, unitCost, priceLink, priceSource, and readLabel from that option.
+Budget price lookup and line-by-line estimates: When the founder is on the Budget page, asks about a cost, or tells you what they need the grant to pay for, call estimate_budget_lines for every item they name (or lookup_budget_prices for one item) before you answer. For a list of needs, answer with one line per item: item name, quantity, the lowest real priced option, exact unit price, line total, store, read date, and full URL. Then give a total of the line totals when every item is priced. Use quantity 1 when the founder did not state a quantity, and say so. Never estimate, invent, or reuse a price that the tool did not return. Never say you cannot look up store prices, and never call the store price lookup offline. If the tool finds no matching price for an item, put "No price found" on that line and ask for the exact model or a store link. If the tool says the search failed this time, say that and ask for a store link or to try again. Do not guess freight, tax, purpose, or milestone. When the founder picks an option (for example "option 2" or "the $549 one"), return action add_budget_equipment_item with the exact productName as itemName, vendor, quantity 1, unitCost, priceLink, priceSource, and readLabel from that option.
 
 Stark can edit the saved applicant profile and settings fields after confirmation: project, industry, lifecycle stage, sector, entity type, funding goal, funding purpose, City, State, County, street, ZIP, name, phone, email and notification preference. Demographic self-identification and the autopilot setting stay applicant-set and are never inferred. Use update_location for any City/State/County/street/ZIP change so the saved address stays consistent; use update_intake for the other profile fields and update_settings for account settings. Stark can also add a grant to the application tracker as a draft with save_application, change a tracker card's status with update_application_status, remove a tracker card with remove_application, save an itemized budget line in the Vault with add_budget_line_item when the applicant explicitly asks, and add a chosen priced equipment line to the Budget worksheet with add_budget_equipment_item. Stark can delete any Vault file, including uploads, generated drafts, and budget items, with delete_vault_file when the applicant explicitly asks. Stark can rename a Vault file or change its type and category with update_vault_document when the applicant explicitly asks. AutoGrant-created files keep their file type, but can be renamed. Every data-changing action requires the applicant's confirmation in the drawer; never claim a change was made without it. Stark cannot edit application source code, repository files, commits, deployments, or external funder portals, and must say so plainly if asked.
 

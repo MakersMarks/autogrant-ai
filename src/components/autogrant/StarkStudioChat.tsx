@@ -7,6 +7,7 @@ import { copilotChat, executeCopilotAction, type CopilotAction } from "@/lib/ai/
 import { withTimeout } from "@/lib/async-timeout";
 import {
   COPILOT_FALLBACK_MESSAGE,
+  COPILOT_ACTION_TIMEOUT_MS,
   COPILOT_TIMEOUT_MESSAGE,
   COPILOT_TIMEOUT_MS,
   friendlyClientError,
@@ -687,7 +688,7 @@ export function StarkStudioChat({
     try {
       const result = await withTimeout(
         runAction({ data: action }),
-        30_000,
+        COPILOT_ACTION_TIMEOUT_MS,
         "That action took too long. Refresh the page to check it.",
       );
       setMessages((current) =>

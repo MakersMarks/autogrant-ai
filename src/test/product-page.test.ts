@@ -4,6 +4,7 @@ import {
   parseProductLinks,
   productLinksFromHtml,
   pricesFromHtml,
+  productMatchScore,
   readProductPage,
   storeLabelFromUrl,
 } from "@/lib/grants/product-page";
@@ -68,6 +69,58 @@ describe("product page reading", () => {
     expect(
       productLinksFromHtml(html, "https://shop.example.com/category/dryers", ["pedicure", "tub"]),
     ).toEqual([]);
+  });
+
+  it("scores only pages whose title names the item, never an accessory", () => {
+    const words = ["mac", "mini"];
+    expect(
+      productMatchScore(
+        { title: "Buy Mac mini", url: "https://www.apple.com/shop/buy-mac/mac-mini" },
+        words,
+      ),
+    ).toBeGreaterThan(0);
+    expect(
+      productMatchScore(
+        {
+          title: "Logitech MX Keys Mini for Mac Keyboard - Office Depot",
+          url: "https://www.officedepot.com/a/products/9538752/Logitech-MX-Keys-Mini-for-MAC/",
+        },
+        words,
+      ),
+    ).toBe(0);
+    expect(
+      productMatchScore(
+        {
+          title: "Belkin Flip for Mac mini KVM audio switch",
+          url: "https://www.officedepot.com/a/products/789038/Belkin-Flip-for-Mac-mini-KVM/",
+        },
+        words,
+      ),
+    ).toBe(0);
+    expect(
+      productMatchScore(
+        {
+          title: "Tryten Mac Mini Security Mount - Office Depot",
+          url: "https://www.officedepot.com/a/products/827617/Tryten-Mac-Mini-Security-Mount/",
+        },
+        words,
+      ),
+    ).toBe(0);
+    expect(
+      productMatchScore(
+        { title: "Hood Dryer with Stand", url: "https://spasalon.us/dryer" },
+        ["hood", "dryer"],
+      ),
+    ).toBeGreaterThan(0);
+    expect(
+      productMatchScore(
+        {
+          title: "Apple Mac mini Desktop Computer with M4 chip",
+          url: "https://www.costco.com/p/-/mac-mini-m4/4000225178",
+        },
+        ["mac", "mini", "m4"],
+      ),
+    ).toBeGreaterThan(0);
   });
 
   it("marks a page whose data says it is one product", () => {

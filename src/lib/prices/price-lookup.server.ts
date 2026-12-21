@@ -1,9 +1,14 @@
 import {
   productLinksFromHtml,
+  productMatchScore,
   readProductPage,
   type ProductPageReading,
 } from "@/lib/grants/product-page";
-import { productResultsFromBrave, type ProductSearchResult } from "@/lib/grants/product-search";
+import {
+  productResultsFromBrave,
+  productResultsFromExa,
+  type ProductSearchResult,
+} from "@/lib/grants/product-search";
 import {
   centsFromPriceText,
   isOldPrice,
@@ -127,13 +132,13 @@ async function logSearch(
   await client.from("price_searches").insert({ query: query.slice(0, 200), month, found });
 }
 
-type BraveAnswer =
-  | { status: "ok"; payload: unknown }
+type StoreSearchAnswer =
+  | { status: "ok"; results: ProductSearchResult[] }
   | { status: "key_refused" }
   | { status: "budget" }
   | { status: "search_failed" };
 
-async function searchBrave(query: string, key: string): Promise<BraveAnswer> {
+async function searchBrave(query: string, key: string): Promise<StoreSearchAnswer> {
   try {
     const response = await fetch(
       `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=10&safesearch=moderate`,
@@ -145,7 +150,23 @@ async function searchBrave(query: string, key: string): Promise<BraveAnswer> {
     if (response.status === 401 || response.status === 403) return { status: "key_refused" };
     if (response.status === 429) return { status: "budget" };
     if (!response.ok) return { status: "search_failed" };
-    return { status: "ok", payload: await response.json() };
+    return { status: "ok", results: productResultsFromBrave(await response.json(), 10) };
+  } catch {
+    return { status: "search_failed" };
+  }
+}
+
+async function searchExa(query: string, key: string): Promise<StoreSearchAnswer> {
+  try {
+    const response = await fetch("https://api.exa.ai/search", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": key },
+      body: JSON.stringify({ query, numResults: 10, type: "auto" }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (response.status === 401 || response.status === 403) return { status: "key_refused" };
+    if (!response.ok) return { status: "search_failed" };
+    return { status: "ok", results: productResultsFromExa(await response.json(), 10) };
   } catch {
     return { status: "search_failed" };
   }
@@ -184,8 +205,9 @@ export async function lookupEquipmentPrices(
       : { status: "budget", options: [], used, cap: MONTHLY_SEARCH_CAP };
   }
 
-  const key = process.env["BRAVE_SEARCH_API_KEY"]?.trim();
-  if (!key)
+  const braveKey = process.env["BRAVE_SEARCH_API_KEY"]?.trim();
+  const exaKey = process.env["EXA_API_KEY"]?.trim();
+  if (!braveKey && !exaKey)
     return options.length ? { status: "saved", options } : { status: "no_key", options: [] };
 
   const words = productKey(query).split("-").filter(Boolean);
@@ -200,6 +222,8 @@ export async function lookupEquipmentPrices(
     fallbackTitle: string,
   ): Promise<FoundPrice | null> => {
     if (!pagePublishesOneProduct(page)) return null;
+    if (productMatchScore({ title: page.title || fallbackTitle, url: page.url }, words) <= 0)
+      return null;
     const cents = centsFromPriceText(page.prices[0] ?? "");
     if (!cents) return null;
     const urlKey = normalizeUrl(page.url);
@@ -244,9 +268,21 @@ export async function lookupEquipmentPrices(
   const readFound = async (
     batch: { link: { url: string; title: string }; fetched: FetchedPage | null }[],
   ) => {
-    for (const item of batch) {
+    const ranked = batch
+      .filter((item): item is { link: { url: string; title: string }; fetched: FetchedPage } =>
+        Boolean(item.fetched),
+      )
+      .map((item) => ({
+        ...item,
+        score: productMatchScore(
+          { title: item.fetched.page.title || item.link.title, url: item.fetched.page.url },
+          words,
+        ),
+      }))
+      .filter((item) => item.score > 0)
+      .sort((left, right) => right.score - left.score);
+    for (const item of ranked) {
       if (options.length >= limit) break;
-      if (!item.fetched) continue;
       await saveFromPage(item.fetched.page, item.link.title);
     }
   };
@@ -279,6 +315,27 @@ export async function lookupEquipmentPrices(
     await readFound(await fetchLinks(links.slice(0, 8)));
   };
 
+  const searchStores = async (searchQuery: string): Promise<StoreSearchAnswer> => {
+    let failure: "key_refused" | "budget" | "search_failed" | null = null;
+    let anyOk = false;
+    if (braveKey) {
+      const brave = await searchBrave(searchQuery, braveKey);
+      if (brave.status === "ok") {
+        anyOk = true;
+        if (brave.results.length || !exaKey) return brave;
+      } else {
+        failure = brave.status;
+      }
+    }
+    if (exaKey) {
+      const exa = await searchExa(searchQuery, exaKey);
+      if (exa.status === "ok") return exa;
+      failure = exa.status;
+    }
+    if (anyOk) return { status: "ok", results: [] };
+    return { status: failure ?? "search_failed" };
+  };
+
   const queries = [query, `site:officedepot.com ${query}`];
   for (const searchQuery of queries) {
     if (options.length >= limit) break;
@@ -286,14 +343,14 @@ export async function lookupEquipmentPrices(
       latestFailure = "budget";
       break;
     }
-    const answer = await searchBrave(searchQuery, key);
+    const answer = await searchStores(searchQuery);
     if (answer.status !== "ok") {
       latestFailure = answer.status;
       break;
     }
     searchesRun += 1;
     const before = options.length;
-    await collectFromCandidates(productResultsFromBrave(answer.payload, 10));
+    await collectFromCandidates(answer.results);
     searchLogs.push({ query: searchQuery, found: options.length > before });
   }
 
