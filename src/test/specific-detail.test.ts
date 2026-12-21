@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { genericParagraphs, genericParagraphSummary } from "@/lib/drafting/specific-detail";
+import {
+  genericParagraphDetails,
+  genericParagraphs,
+  genericParagraphSummary,
+} from "@/lib/drafting/specific-detail";
 
 const filler =
   "Our team is deeply committed to serving every family with care, respect and a strong focus on quality, and we believe that this work matters to the whole region in a lasting way.";
@@ -54,5 +58,15 @@ describe("paragraphs with no checkable detail", () => {
 
   it("writes nothing when every long paragraph carries a detail", () => {
     expect(genericParagraphSummary([])).toBe("");
+  });
+
+  it("keeps a paragraph excerpt and one inline fix for each low-density paragraph", () => {
+    const text = ["## Approach", "", filler].join("\n");
+    const details = genericParagraphDetails(text);
+    expect(details).toHaveLength(1);
+    expect(details[0]).toMatchObject({ section: "Approach", words: expect.any(Number) });
+    expect(details[0]?.excerpt).toContain("Our team is deeply committed");
+    expect(details[0]?.suggestion).toContain("metric");
+    expect(details[0]?.suggestion).toContain("named partner");
   });
 });

@@ -1,5 +1,5 @@
 import type { BudgetCalculation, BudgetInput } from "@/lib/budget";
-import type { RedTeamBudget } from "@/lib/ai/red-team";
+import type { RedTeamBudget, RedTeamEquipmentLine } from "@/lib/ai/red-team";
 
 export type AuditBudgetLine = {
   label: string;
@@ -26,11 +26,36 @@ export function auditBudgetFor(input: {
   const { budgetInput, budgetCalculation, lineItems } = input;
   const matchPercentage = budgetInput?.costSharingPercentage;
   const matchRequired = matchRequiredForCostShare(matchPercentage);
+  const equipmentLines: RedTeamEquipmentLine[] = [];
+  if (
+    budgetCalculation?.valid &&
+    budgetInput &&
+    (budgetInput.track ?? "small_business") === "small_business"
+  ) {
+    for (const item of budgetInput.equipment) {
+      const lineTotal =
+        Math.round(
+          (item.quantity * item.unitCost + item.freight + item.tax + Number.EPSILON) * 100,
+        ) / 100;
+      if (lineTotal <= 0) continue;
+      equipmentLines.push({
+        vendor: item.vendor,
+        quantity: item.quantity,
+        unitCost: item.unitCost,
+        freight: item.freight,
+        tax: item.tax,
+        lineTotal,
+      });
+    }
+  }
   return {
     matchRequired,
     ...(budgetCalculation?.valid
       ? {
           requestedAmount: budgetCalculation.grantRequest,
+          totalProjectCost: budgetCalculation.totalProjectCost,
+          equipmentTotal: budgetCalculation.equipmentTotal,
+          institutionalTotal: budgetCalculation.institutionalTotal,
           ...(matchRequired ? { requiredMatchAmount: budgetCalculation.requiredMatch } : {}),
         }
       : {}),
@@ -39,5 +64,6 @@ export function auditBudgetFor(input: {
       ? { matchRate: matchPercentage / 100 }
       : {}),
     ...(lineItems.length ? { lineItems: [...lineItems] } : {}),
+    ...(equipmentLines.length ? { equipmentLines } : {}),
   };
 }

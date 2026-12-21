@@ -5,7 +5,7 @@ import {
 } from "@/lib/drafting/generate-gate";
 import type { FunderRequirements } from "@/lib/ai/proposal-policy";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
-import type { RedTeamResult } from "@/lib/ai/red-team";
+import { evaluateProposalRedTeam, type RedTeamResult } from "@/lib/ai/red-team";
 import { buildGrantPlaybook } from "@/lib/grants/grant-playbook";
 
 const verifiedRequirements = {
@@ -239,5 +239,77 @@ describe("package gate", () => {
     } as unknown as RedTeamResult;
     const blocked = packageGateBlockers({ ...passing, audit });
     expect(blocked.map((blocker) => blocker.id)).toContain("rubric:Community need");
+  });
+
+  it("blocks export on preflight budget and space-budget failures", () => {
+    const audit = evaluateProposalRedTeam({
+      proposalText: "## Plan\nWe will buy tools for $9,999.",
+      bom: {
+        ...verifiedRequirements,
+        aiDraftableDocuments: [],
+        userRequiredEvidence: [],
+      } as unknown as GrantRequirementBOM,
+      budget: { requestedAmount: 8000, ceiling: 10000 },
+      spaceBudget: {
+        sections: [{ title: "Plan", targetWords: 2, sharePercent: 20 }],
+      },
+    });
+    const blocked = packageGateBlockers({ ...passing, audit });
+    expect(blocked.map((blocker) => blocker.id)).toEqual(
+      expect.arrayContaining([
+        "audit:budget_total_narrative_mismatch",
+        "audit:budget_amount_narrative_mismatch",
+        "audit:space_budget_exceeded",
+      ]),
+    );
+    expect(blocked.every((blocker) => blocker.fix === "audit")).toBe(true);
+  });
+
+  it("shows review-level low-density findings without locking export", () => {
+    const filler =
+      "Our team is deeply committed to serving every family with care, respect and a strong focus on quality, and we believe that this work matters to the whole region in a lasting way.";
+    const audit = evaluateProposalRedTeam({
+      proposalText: `## Approach\n\n${filler}`,
+      bom: {
+        ...verifiedRequirements,
+        extractedPrompts: [],
+        rubricCriteria: [],
+        aiDraftableDocuments: [{ documentType: "project_narrative", requiredHeadings: [] }],
+        userRequiredEvidence: [],
+      } as unknown as GrantRequirementBOM,
+    });
+    expect(audit.reviewerReadiness.criticalCount).toBe(0);
+    expect(audit.reviewerReadiness.fixes.some((fix) => fix.code === "paragraphs_without_detail")).toBe(
+      true,
+    );
+    expect(packageGateBlockers({ ...passing, audit }).map((blocker) => blocker.id)).not.toContain(
+      "audit:paragraphs_without_detail",
+    );
+  });
+
+  it("treats identical paragraph lengths as a review, not an export block", () => {
+    const audit = evaluateProposalRedTeam({
+      proposalText: [
+        "## Need",
+        "Staff visit each farm twice a year.",
+        "Families bring produce to market each week.",
+        "Partners meet at the office every month.",
+      ].join("\n\n"),
+      bom: {
+        ...verifiedRequirements,
+        extractedPrompts: [],
+        rubricCriteria: [],
+        aiDraftableDocuments: [{ documentType: "project_narrative", requiredHeadings: [] }],
+        userRequiredEvidence: [],
+      } as unknown as GrantRequirementBOM,
+    });
+    const codes =
+      audit.modules.find((module) => module.id === "writing")?.findings.map(({ code }) => code) ??
+      [];
+    expect(codes).toContain("repetitive_lengths_or_sentences");
+    expect(audit.reviewerReadiness.criticalCount).toBe(0);
+    expect(packageGateBlockers({ ...passing, audit }).map((blocker) => blocker.id)).not.toContain(
+      "audit:repetitive_lengths_or_sentences",
+    );
   });
 });

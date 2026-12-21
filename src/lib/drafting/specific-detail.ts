@@ -24,11 +24,28 @@ function hasNamedDetail(paragraph: string): boolean {
   });
 }
 
+export type LowDensityParagraph = {
+  section: string;
+  paragraph: string;
+  words: number;
+  excerpt: string;
+  suggestion: string;
+};
+
+function excerptOf(paragraph: string): string {
+  const flat = paragraph.replace(/\s+/gu, " ").trim();
+  return flat.length > 160 ? `${flat.slice(0, 157).trimEnd()}...` : flat;
+}
+
 /**
  * Paragraphs of 30 words or more with no figure and no named detail. Shorter
  * paragraphs are not checked, because a short transition sentence is normal.
+ * Each result keeps the paragraph excerpt and one inline fix suggestion.
  */
-export function genericParagraphs(text: string, minimumWords = 30): string[] {
+export function genericParagraphDetails(
+  text: string,
+  minimumWords = 30,
+): LowDensityParagraph[] {
   const sections = parseSections(text);
   const blocks = sections.length
     ? sections.map((section) => ({
@@ -36,7 +53,7 @@ export function genericParagraphs(text: string, minimumWords = 30): string[] {
         paragraphs: section.body.split(/\n\s*\n/u),
       }))
     : [{ heading: "", paragraphs: text.split(/\n\s*\n/u) }];
-  const found: string[] = [];
+  const found: LowDensityParagraph[] = [];
   for (const block of blocks) {
     for (const raw of block.paragraphs) {
       const paragraph = raw.trim();
@@ -46,10 +63,22 @@ export function genericParagraphs(text: string, minimumWords = 30): string[] {
       if (HAS_NUMBER_WORD.test(paragraph)) continue;
       if (hasNamedDetail(paragraph)) continue;
       if (METHOD_OR_MEASURE.test(paragraph)) continue;
-      found.push(block.heading);
+      found.push({
+        section: block.heading,
+        paragraph,
+        words,
+        excerpt: excerptOf(paragraph),
+        suggestion:
+          "Add one metric (a count, percent, dollar amount or date) and one named partner or place. Or cut the paragraph.",
+      });
     }
   }
   return found;
+}
+
+/** Headings of low-density paragraphs, kept for the older summary callers. */
+export function genericParagraphs(text: string, minimumWords = 30): string[] {
+  return genericParagraphDetails(text, minimumWords).map((item) => item.section);
 }
 
 /** One sentence for the audit, or "" when every long paragraph has a detail. */

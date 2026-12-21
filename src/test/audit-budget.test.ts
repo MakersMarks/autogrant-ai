@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { auditBudgetFor, matchRequiredForCostShare } from "@/lib/drafting/audit-budget";
-import type { BudgetCalculation, BudgetInput } from "@/lib/budget";
+import { calculateBudget, type BudgetCalculation, type BudgetInput } from "@/lib/budget";
 
 const budgetInput = (costSharingPercentage: number | null): BudgetInput => ({
   track: "small_business",
@@ -61,5 +61,56 @@ describe("auditBudgetFor", () => {
       ceiling: 1_000,
     });
     expect(matchRequiredForCostShare(20)).toBe(true);
+  });
+
+  it("passes calculated totals and equipment lines for narrative reconciliation", () => {
+    const input: BudgetInput = {
+      track: "small_business",
+      equipment: [
+        {
+          vendor: "Cedar Vending",
+          quantity: 2,
+          unitCost: 1_500,
+          freight: 100,
+          tax: 0,
+          purpose: "Make the pilot product",
+          milestone: "Pilot launch",
+          basis: "Written quote",
+        },
+      ],
+      institutional: [
+        {
+          category: "Project costs",
+          basis: "Estimate",
+          amount: 1_000,
+          purpose: "Train staff",
+          milestone: "Launch month",
+        },
+      ],
+      awardCeiling: 5_000,
+      costSharingPercentage: 20,
+      exactAward: null,
+    };
+    const calculation = calculateBudget(input);
+    const budget = auditBudgetFor({
+      budgetInput: input,
+      budgetCalculation: calculation,
+      lineItems: [{ label: "Project costs", amount: 1_000 }],
+    });
+    expect(budget).toMatchObject({
+      requestedAmount: 3_280,
+      requiredMatchAmount: 820,
+      totalProjectCost: 4_100,
+      equipmentTotal: 3_100,
+      institutionalTotal: 1_000,
+    });
+    expect(budget.equipmentLines?.[0]).toMatchObject({
+      vendor: "Cedar Vending",
+      quantity: 2,
+      unitCost: 1_500,
+      freight: 100,
+      tax: 0,
+      lineTotal: 3_100,
+    });
   });
 });

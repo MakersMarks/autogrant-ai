@@ -245,9 +245,43 @@ export type PackageGateInput = {
 };
 
 /**
+ * The automated preflight compliance audit that runs before packaging. Any
+ * unresolved critical finding from the deterministic audit blocks export;
+ * review-level suggestions stay visible in the studio without locking it.
+ */
+export function preflightComplianceBlockers(
+  audit: RedTeamResult | null | undefined,
+): GateBlocker[] {
+  if (!audit) return [];
+  const blockers: GateBlocker[] = [];
+  const add = (id: string, message: string) => {
+    if (!blockers.some((item) => item.id === id && item.message === message)) {
+      blockers.push({ id, message, fix: "audit" });
+    }
+  };
+  const criticalFixes = audit.reviewerReadiness?.fixes?.filter(
+    (fix) => fix.severity === "critical",
+  );
+  if (audit.reviewerReadiness?.fixes) {
+    for (const fix of criticalFixes ?? []) add(`audit:${fix.code}`, fix.message);
+    return blockers;
+  }
+  // Older saved audit shapes have no readiness summary; use the findings map.
+  for (const module of audit.modules ?? []) {
+    for (const finding of module.findings) {
+      if (redTeamFindingIsProblem(finding.code)) {
+        add(`audit:${finding.code}`, finding.message);
+      }
+    }
+  }
+  return blockers;
+}
+
+/**
  * The last lock before export and submission-ready. It keeps the standards
- * check, zero brackets, zero scaffolds, critical audit findings, high-weight
- * rubric proof, the Funder budget rule, and Applicant approval in one list.
+ * check, zero brackets, zero scaffolds, preflight compliance findings,
+ * high-weight rubric proof, the Funder budget rule, and Applicant approval in
+ * one list.
  */
 export function packageGateBlockers(input: PackageGateInput): GateBlocker[] {
   const blockers: GateBlocker[] = [];
@@ -289,11 +323,8 @@ export function packageGateBlockers(input: PackageGateInput): GateBlocker[] {
     add("no-structure", NO_STRUCTURE_MESSAGE, "requirements");
   }
 
-  const criticalFindings = (input.audit?.modules ?? [])
-    .flatMap((module) => module.findings)
-    .filter((finding) => redTeamFindingIsProblem(finding.code));
-  for (const finding of criticalFindings) {
-    add(`audit:${finding.code}`, finding.message, "audit");
+  for (const blocker of preflightComplianceBlockers(input.audit)) {
+    add(blocker.id, blocker.message, blocker.fix);
   }
 
   const weakHighWeight = (input.audit?.funderRubric?.criteria ?? []).filter(

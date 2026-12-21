@@ -56,13 +56,29 @@ export function repeatedParagraphOpeners(text: string, minimum = 3): OpenerRun[]
   return runs;
 }
 
-/** Sentences that run past `maxWords`. Long sentences bury the point. */
-export function longSentences(text: string, maxWords = 35): string[] {
+export type LongSentenceDetail = {
+  sentence: string;
+  words: number;
+  suggestion: string;
+};
+
+/** Sentences that run past `maxWords`, with the word count and a fix. */
+export function longSentenceDetails(text: string, maxWords = 35): LongSentenceDetail[] {
   const plain = text
     .replace(/^#{1,6}\s+.*$/gmu, " ")
     .replace(/^(?:[-*+]|\d+[.)])\s+/gmu, " ")
     .replace(/[*_`>#]/gu, " ");
   return splitSentences(plain)
     .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence && wordsIn(sentence).length > maxWords);
+    .filter((sentence) => sentence && wordsIn(sentence).length > maxWords)
+    .map((sentence) => ({
+      sentence,
+      words: wordsIn(sentence).length,
+      suggestion: "Split this sentence into two shorter sentences.",
+    }));
+}
+
+/** Sentences that run past `maxWords`. Long sentences bury the point. */
+export function longSentences(text: string, maxWords = 35): string[] {
+  return longSentenceDetails(text, maxWords).map((item) => item.sentence);
 }

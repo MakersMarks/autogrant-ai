@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { evaluateProposalRedTeam } from "@/lib/ai/red-team";
-import { longSentences, repeatedParagraphOpeners } from "@/lib/drafting/humanization";
+import {
+  longSentenceDetails,
+  longSentences,
+  repeatedParagraphOpeners,
+} from "@/lib/drafting/humanization";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
 
 const bom: GrantRequirementBOM = {
@@ -37,6 +41,8 @@ describe("draft humanization checks", () => {
     const short = "We will open two rooms in March 2027.";
     expect(longSentences(short)).toEqual([]);
     expect(longSentences(short + " " + long)).toHaveLength(1);
+    expect(longSentenceDetails(long)[0]?.words).toBe(40);
+    expect(longSentenceDetails(long)[0]?.suggestion).toContain("Split");
   });
 
   it("reports repeated openers and long sentences as humanization reviews", () => {
@@ -53,6 +59,24 @@ describe("draft humanization checks", () => {
     expect(codes).toContain("repeated_paragraph_openers");
     expect(codes).toContain("long_sentences");
     expect(result.fiveCs.find((item) => item.id === "coherence")?.status).toBe("review");
+    const longFix = result.reviewerReadiness.fixes.find((fix) => fix.code === "long_sentences");
+    const openerFix = result.reviewerReadiness.fixes.find(
+      (fix) => fix.code === "repeated_paragraph_openers",
+    );
+    expect(longFix?.suggestion).toContain("Split");
+    expect(openerFix?.suggestion).toContain("different way");
+  });
+
+  it("keeps low-density paragraph excerpts and inline fixes in the readiness report", () => {
+    const filler =
+      "Our team is deeply committed to serving every family with care, respect and a strong focus on quality, and we believe that this work matters to the whole region in a lasting way.";
+    const result = evaluateProposalRedTeam({ proposalText: `## Approach\n\n${filler}`, bom });
+    const fix = result.reviewerReadiness.fixes.find(
+      (item) => item.code === "paragraphs_without_detail",
+    );
+    expect(fix?.severity).toBe("review");
+    expect(fix?.excerpt).toContain("Our team is deeply committed");
+    expect(fix?.suggestion).toContain("named partner");
   });
 
   it("passes a short draft with varied openings and short sentences", () => {

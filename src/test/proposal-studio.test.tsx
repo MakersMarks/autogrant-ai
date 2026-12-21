@@ -399,6 +399,42 @@ describe("Proposal studio document selection", () => {
     clicked.mockRestore();
   });
 
+  it("locks copy and download while a critical audit finding remains", async () => {
+    seedLegalFact();
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    serverFns.draftDocumentStep.mockImplementation(async () => ({
+      done: true,
+      total: 1,
+      drafted: [
+        {
+          title: "Community & Market Need",
+          body: "We serve 96 families in Cedar Rapids, Iowa and will delve into one oven for $18,400.",
+        },
+      ],
+      applicationId: "app-1",
+      fileName: "Statement of Need",
+    }));
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: "Open Statement of Need" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+    await screen.findByText(/Saved to Vault as/);
+
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click");
+    fireEvent.click(screen.getByRole("button", { name: "Copy Clean Text" }));
+    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+
+    expect(writeText).not.toHaveBeenCalled();
+    expect(clicked).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith("Fix Audit problems before export.");
+    clicked.mockRestore();
+  });
+
   it("records a regenerate as counts, never the draft text", async () => {
     const { trackEvent } = await import("@/lib/analytics/tracker");
     seedLegalFact();
@@ -896,10 +932,40 @@ describe("Proposal studio document selection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Audit & readiness" }));
 
     expect(await screen.findByText("Funder rubric score")).toBeInTheDocument();
-    expect(screen.getByText("AutoGrant readiness check")).toBeInTheDocument();
+    expect(screen.getByText("Reviewer Readiness Score")).toBeInTheDocument();
     expect(screen.getByText("AutoGrant readiness modules")).toBeInTheDocument();
     expect(screen.getByText("5 Cs rapid review")).toBeInTheDocument();
     expect(screen.getByText(/funder-specific check is unavailable/)).toBeInTheDocument();
+  });
+
+  it("shows the Reviewer Readiness Score and highlights low-density paragraphs", async () => {
+    seedLegalFact();
+    serverFns.draftDocumentStep.mockImplementation(async () => ({
+      done: true,
+      total: 1,
+      drafted: [
+        {
+          title: "Community & Market Need",
+          body: "Our team is deeply committed to serving every family with care, respect and a strong focus on quality, and we believe that this work matters to the whole region in a lasting way.",
+        },
+      ],
+      applicationId: "app-1",
+      fileName: "Statement of Need",
+    }));
+    render(<ProposalStudio grant={grant} voiceCalibrated onClose={() => {}} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Grant Requirements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fetch and extract" }));
+    await screen.findByText("Required documents");
+    fireEvent.click(screen.getByRole("button", { name: "Open Statement of Need" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Generate/ }));
+    await screen.findByText(/Saved to Vault as/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Audit & readiness" }));
+
+    expect(await screen.findByText("Reviewer Readiness Score")).toBeInTheDocument();
+    expect(screen.getByText("Low-density paragraphs")).toBeInTheDocument();
+    expect(screen.getByText(/Add one metric.*named partner/)).toBeInTheDocument();
   });
 
   it("shows the private pre-draft audit in the studio, not in the document", async () => {

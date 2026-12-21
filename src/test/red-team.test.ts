@@ -323,4 +323,177 @@ describe("deterministic proposal red-team rubric", () => {
     expect(findings?.map(({ code }) => code)).toContain("prompt_word_limit_exceeded");
     expect(findings?.map(({ code }) => code)).toContain("prompt_character_limit_exceeded");
   });
+
+  it("reconciles budget totals, narrative amounts, and equipment lines against calculateBudget values", () => {
+    const budget = {
+      requestedAmount: 8000,
+      requiredMatchAmount: 2000,
+      committedMatchAmount: 2500,
+      totalProjectCost: 10000,
+      equipmentTotal: 3500,
+      institutionalTotal: 6500,
+      ceiling: 10000,
+      matchRequired: true,
+      lineItems: [
+        {
+          label: "Scheduling software",
+          amount: 6500,
+          purpose: "Build the scheduling platform",
+          milestone: "Pilot launch",
+        },
+      ],
+      equipmentLines: [
+        {
+          vendor: "Cedar Vending",
+          quantity: 2,
+          unitCost: 1700,
+          freight: 100,
+          tax: 0,
+          lineTotal: 3500,
+        },
+      ],
+    };
+    const alignedText = [
+      "## Project Need",
+      "We serve 96 clinics in Linn County. Baseline wait times average 14 days.",
+      "## Project Plan",
+      "The grant request is $8,000.00. The total project cost is $10,000.00.",
+      "We commit $2,500.00 in cash against the required match of $2,000.00 for this project.",
+      "Equipment total is $3,500.00. Institutional total is $6,500.00 for the first pilot.",
+      "Cedar Vending: 2 unit(s) at $1,700.00 each, plus $100.00 freight and $0.00 tax; line total $3,500.00.",
+      "Purpose: Build the scheduling platform. Milestone: Pilot launch.",
+      "Scheduling software costs $6,500.00. Purpose: Build the scheduling platform for the new pilot. Milestone: Pilot launch and train staff.",
+    ].join("\n\n");
+    const aligned = evaluateProposalRedTeam({
+      proposalText: alignedText,
+      bom,
+      availableEvidenceIds: ["quote-1"],
+      budget,
+    });
+    const alignedBudget = aligned.modules.find(({ id }) => id === "budgetCeiling");
+    const alignedCodes = alignedBudget?.findings.map(({ code }) => code) ?? [];
+    expect(alignedCodes).not.toContain("budget_amount_narrative_mismatch");
+    expect(alignedCodes).not.toContain("budget_total_narrative_mismatch");
+    expect(alignedCodes).not.toContain("equipment_line_narrative_mismatch");
+    expect(aligned.reviewerReadiness.criticalCount).toBe(0);
+
+    const brokenText = alignedText
+      .replace("$10,000.00", "$12,000.00")
+      .replace("line total $3,500.00", "line total $3,000.00");
+    const broken = evaluateProposalRedTeam({
+      proposalText: brokenText,
+      bom,
+      availableEvidenceIds: ["quote-1"],
+      budget,
+    });
+    const brokenCodes =
+      broken.modules.find(({ id }) => id === "budgetCeiling")?.findings.map(({ code }) => code) ?? [];
+    expect(brokenCodes).toContain("budget_total_narrative_mismatch");
+    expect(brokenCodes).toContain("budget_amount_narrative_mismatch");
+    expect(brokenCodes).toContain("equipment_line_narrative_mismatch");
+    expect(broken.reviewerReadiness.status).toBe("blocked");
+    expect(
+      broken.reviewerReadiness.fixes.some(
+        (fix) => fix.severity === "critical" && fix.suggestion.length > 0,
+      ),
+    ).toBe(true);
+  });
+
+  it("flags a section over its point-weighted space budget", () => {
+    const result = evaluateProposalRedTeam({
+      proposalText: [
+        "## Project Need",
+        "We serve 96 clinics.",
+        "",
+        "## Project Plan",
+        Array(12).fill("word").join(" "),
+      ].join("\n"),
+      bom: {
+        ...bom,
+        formatting: { submissionMedium: "portal_text_fields" },
+        aiDraftableDocuments: [
+          { documentType: "project_narrative", requiredHeadings: ["Project Need", "Project Plan"] },
+        ],
+        userRequiredEvidence: [],
+      },
+      spaceBudget: {
+        totalWords: 20,
+        sections: [{ title: "Project Plan", targetWords: 6, sharePercent: 30 }],
+      },
+    });
+    const structure = result.modules.find(({ id }) => id === "structure");
+    const finding = structure?.findings.find(({ code }) => code === "space_budget_exceeded");
+    expect(finding?.message).toContain("space budget is 6 words (30%");
+    expect(redTeamFindingIsProblem("space_budget_exceeded")).toBe(true);
+    expect(result.reviewerReadiness.criticalCount).toBeGreaterThan(0);
+  });
+
+  it("checks a space budget when the draft heading is shorter than the question title", () => {
+    const result = evaluateProposalRedTeam({
+      proposalText: [
+        "## Community & Market Need",
+        Array(40).fill("word").join(" "),
+        "",
+        "## Approach",
+        "We serve 96 farms and will train six staff.",
+      ].join("\n"),
+      bom: {
+        ...bom,
+        formatting: { submissionMedium: "portal_text_fields" },
+        aiDraftableDocuments: [
+          {
+            documentType: "project_narrative",
+            requiredHeadings: ["Community & Market Need", "Approach"],
+          },
+        ],
+        userRequiredEvidence: [],
+      },
+      spaceBudget: {
+        totalWords: 20,
+        sections: [
+          { title: "Describe the local need and the market you serve.", targetWords: 10, sharePercent: 60 },
+          { title: "Describe your plan.", targetWords: 10, sharePercent: 40 },
+        ],
+      },
+    });
+    const structure = result.modules.find(({ id }) => id === "structure");
+    const findings = structure?.findings.filter(({ code }) => code === "space_budget_exceeded") ?? [];
+    expect(
+      findings.some((finding) =>
+        finding.message.includes(
+          "Community & Market Need has 40 words; its space budget is 10 words (60% ",
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it("catches a role-stated budget amount that conflicts with calculateBudget", () => {
+    const result = evaluateProposalRedTeam({
+      proposalText: [
+        "## Project Need",
+        "We serve 96 clinics in Linn County.",
+        "",
+        "## Project Plan",
+        "The total project cost is $8,000. The grant request is $8,000.",
+        "",
+        "## Budget Justification",
+        "The total project cost is $10,000. The applicant requests $8,000.",
+      ].join("\n"),
+      bom,
+      budget: {
+        requestedAmount: 8000,
+        totalProjectCost: 10000,
+        equipmentTotal: 0,
+        institutionalTotal: 0,
+      },
+    });
+    const mismatch = result.modules
+      .find(({ id }) => id === "budgetCeiling")
+      ?.findings.find(
+        ({ code, message }) =>
+          code === "budget_total_narrative_mismatch" && message.includes("total project cost"),
+      );
+    expect(mismatch?.message).toContain("$8,000");
+    expect(mismatch?.message).toContain("$10,000");
+  });
 });

@@ -32,7 +32,7 @@ import { grantDeadlinePassed, type Grant, type UnifiedGrant } from "@/lib/grants
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import { hasEinEvidence } from "@/lib/grants/eligibility-screen";
 import { einExplanation, einLabel, grantNeeds } from "@/lib/grants/grant-needs";
-import { evaluateProposalRedTeam, redTeamFindingIsProblem } from "@/lib/ai/red-team";
+import { evaluateProposalRedTeam } from "@/lib/ai/red-team";
 import { trackEvent } from "@/lib/analytics/tracker";
 import { draftSignal } from "@/lib/analytics/export-signal";
 import { writerDraftText } from "@/lib/drafting/writer-text";
@@ -1393,12 +1393,18 @@ function ProposalStudioForGrant({
     );
   };
   const overLimitSections = current ? current.sections.filter(sectionOverLimit) : [];
+  const criticalAuditLeft = () => {
+    if (!audit?.reviewerReadiness.fixes.some((fix) => fix.severity === "critical")) return false;
+    toast.error("Fix Audit problems before export.");
+    return true;
+  };
   const copy = async () => {
     if (!current || placeholdersLeft() || scaffoldLeft(current.sections)) return;
     if (overLimitSections.length > 0) {
       toast.error("Shorten the sections that are too long before you copy.");
       return;
     }
+    if (criticalAuditLeft()) return;
     await navigator.clipboard.writeText(plain(current.sections));
     toast.success("Clean text copied");
   };
@@ -1420,6 +1426,7 @@ function ProposalStudioForGrant({
       toast.error("Shorten the sections that are too long before you download.");
       return;
     }
+    if (criticalAuditLeft()) return;
     void saveBlobToDevice(current.fileName, plain(current.sections), {
       mimeType: "text/plain;charset=utf-8",
       title: current.fileName,
@@ -1433,6 +1440,7 @@ function ProposalStudioForGrant({
       toast.error("Shorten the sections that are too long before you download.");
       return;
     }
+    if (criticalAuditLeft()) return;
     try {
       const requiredFont = parsedBOM?.formatting.fontFamilyRequired ?? "";
       const bytes = createPdf(
@@ -1721,6 +1729,7 @@ function ProposalStudioForGrant({
     return evaluateProposalRedTeam({
       proposalText,
       bom,
+      ...(playbook.spaceBudget ? { spaceBudget: playbook.spaceBudget } : {}),
       availableEvidenceIds,
       // The facts this screen can see. The copilot audit adds the full Vault
       // text; here the notice quotes and the budget give the same check.
@@ -1911,6 +1920,14 @@ function ProposalStudioForGrant({
     audit: writerAudit,
     draftId,
   });
+  const criticalFixes =
+    audit?.reviewerReadiness.fixes.filter((fix) => fix.severity === "critical") ?? [];
+  const lowDensityFixes =
+    audit?.reviewerReadiness.fixes.filter((fix) => fix.code === "paragraphs_without_detail") ?? [];
+  const reviewFixes =
+    audit?.reviewerReadiness.fixes.filter(
+      (fix) => fix.severity === "review" && fix.code !== "paragraphs_without_detail",
+    ) ?? [];
   const moduleLabels: Record<string, string> = {
     structure: "Format, Prompts & Rubric",
     evidence: "Vault Evidence",
@@ -1923,6 +1940,71 @@ function ProposalStudioForGrant({
     review: { label: "Review", className: "text-amber-700" },
     fail: { label: "Fix", className: "text-destructive" },
   };
+  const readinessFixesPanel = audit ? (
+    <div className="rounded-xl border border-border bg-background p-5 space-y-4">
+      <div>
+        <h4 className="text-sm font-bold">Fixes before export</h4>
+        {criticalFixes.length ? (
+          <ul className="mt-2 space-y-2">
+            {criticalFixes.map((fix) => (
+              <li
+                key={fix.id}
+                className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 space-y-1"
+              >
+                <p className="text-xs font-semibold text-destructive">{fix.message}</p>
+                {fix.excerpt && (
+                  <p className="text-[11px] italic text-muted-foreground">“{fix.excerpt}”</p>
+                )}
+                <p className="text-[11px] text-muted-foreground">Fix: {fix.suggestion}</p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-xs text-success">No critical fixes found.</p>
+        )}
+      </div>
+      {lowDensityFixes.length > 0 && (
+        <div>
+          <h5 className="text-sm font-bold">Low-density paragraphs</h5>
+          <p className="text-xs text-muted-foreground">
+            These paragraphs have no metric and no named partner.
+          </p>
+          <ul className="mt-2 space-y-2">
+            {lowDensityFixes.map((fix) => (
+              <li
+                key={fix.id}
+                className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-1"
+              >
+                <p className="text-xs font-semibold text-amber-900">{fix.message}</p>
+                {fix.excerpt && (
+                  <blockquote className="border-l-2 border-amber-500 pl-2 text-[11px] italic text-amber-950">
+                    “{fix.excerpt}”
+                  </blockquote>
+                )}
+                <p className="text-[11px] text-amber-900">Fix: {fix.suggestion}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {reviewFixes.length > 0 && (
+        <div>
+          <h5 className="text-sm font-bold">Review suggestions</h5>
+          <ul className="mt-2 space-y-2">
+            {reviewFixes.map((fix) => (
+              <li key={fix.id} className="rounded-lg border border-border p-3 space-y-1">
+                <p className="text-xs font-semibold">{fix.message}</p>
+                {fix.excerpt && (
+                  <p className="text-[11px] italic text-muted-foreground">“{fix.excerpt}”</p>
+                )}
+                <p className="text-[11px] text-muted-foreground">Fix: {fix.suggestion}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  ) : null;
   const studioStage =
     view === "overview" || view === "history" || view === "requirements"
       ? 0
@@ -3250,24 +3332,27 @@ function ProposalStudioForGrant({
                     </div>
                     <div className="p-5 bg-background border border-border rounded-xl">
                       <p className="text-xs font-bold uppercase text-muted-foreground">
-                        AutoGrant readiness check
+                        Reviewer Readiness Score
                       </p>
                       <p className="text-4xl font-display font-bold text-primary">
-                        {audit.score}
+                        {audit.reviewerReadiness.score}
                         <span className="text-lg text-muted-foreground">/{audit.maxScore}</span>
                       </p>
-                      <p className="text-xs text-muted-foreground">{audit.assessment}</p>
+                      <p className="text-xs font-semibold">{audit.reviewerReadiness.label}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {audit.reviewerReadiness.criticalCount} critical{" "}
+                        {audit.reviewerReadiness.criticalCount === 1 ? "fix" : "fixes"} block export.{" "}
+                        {audit.reviewerReadiness.reviewCount}{" "}
+                        {audit.reviewerReadiness.reviewCount === 1 ? "suggestion" : "suggestions"} to
+                        review.
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        AutoGrant checks rules, money, word limits and clear writing. It does not
+                        replace a human reviewer.
+                      </p>
                     </div>
                   </div>
-                  <div className="p-4 bg-background border border-border rounded-xl">
-                    <p className="text-xs text-muted-foreground">
-                      How this works: the funder&apos;s own rubric is the main score. The 5 Cs are a
-                      quick review list. The AutoGrant modules are a second check. This is a final
-                      check of rules and consistency. It does not rewrite the draft. It does not
-                      score winning themes. It does not replace a human reviewer. For NIH/SBIR, use
-                      the funder&apos;s 1–9 criteria.
-                    </p>
-                  </div>
+                  {readinessFixesPanel}
                   <div>
                     <h4 className="text-sm font-bold">AutoGrant readiness modules</h4>
                     <p className="text-xs text-muted-foreground">
@@ -3434,25 +3519,6 @@ function ProposalStudioForGrant({
                         </div>
                       ))}
                     </div>
-                  </div>
-                  <div className="p-5 bg-background border border-border rounded-xl">
-                    <h4 className="text-sm font-bold mb-3">Fixes Needed Before Submitting</h4>
-                    <ul className="space-y-2">
-                      {audit.modules
-                        .flatMap((module) =>
-                          module.findings.filter((finding) =>
-                            redTeamFindingIsProblem(finding.code),
-                          ),
-                        )
-                        .map((finding) => (
-                          <li key={finding.code} className="text-xs text-destructive">
-                            • {finding.message}
-                          </li>
-                        ))}
-                    </ul>
-                    {!audit.modules.some((module) =>
-                      module.findings.some((finding) => redTeamFindingIsProblem(finding.code)),
-                    ) && <p className="text-xs text-success">The audit found no critical fixes.</p>}
                   </div>
                 </div>
               ) : (

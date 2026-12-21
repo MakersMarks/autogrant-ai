@@ -76,6 +76,18 @@ const CODE_INFO: Record<string, CodeInfo> = {
     label: "A total the narrative does not match",
     suggestion: DEFAULT_SUGGESTION,
   },
+  budget_amount_narrative_mismatch: {
+    label: "A narrative amount that is not in the budget",
+    suggestion: DEFAULT_SUGGESTION,
+  },
+  equipment_line_narrative_mismatch: {
+    label: "An equipment line the narrative does not match",
+    suggestion: DEFAULT_SUGGESTION,
+  },
+  space_budget_exceeded: {
+    label: "A section over its word space budget",
+    suggestion: DEFAULT_SUGGESTION,
+  },
   required_evidence_missing: {
     label: "Required evidence that is not in the Vault",
     suggestion: DEFAULT_SUGGESTION,
