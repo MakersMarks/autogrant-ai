@@ -132,7 +132,7 @@ describe("Step 2 opportunity buckets", () => {
     expect(classifyOpportunity(future, new Date("2026-12-20T12:00:00Z"))).toBe("watchlist");
     const decision = goNoGoDecision({ listing: future });
     expect(decision.canStartDraft).toBe(false);
-    expect(decision.label).toBe("Watchlist — not open now");
+    expect(decision.label).toBe("Not open now");
   });
 
   it("puts a resource directory page in the directory bucket", () => {

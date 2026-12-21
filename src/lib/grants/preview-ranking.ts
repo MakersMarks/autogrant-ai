@@ -191,6 +191,15 @@ export function curatedPreviewRows(
     // only when the funder's own rules publish a hardship waiver.
     if (!isFreeToEnter(grant)) return [];
     if (grant.status === "closed" || grant.status === "archived") return [];
+    // A program that opens later is not money a visitor can apply for today.
+    // It stays on the deadline calendar and returns here on its opening day.
+    if (
+      grant.openDate &&
+      /^\d{4}-\d{2}-\d{2}/u.test(grant.openDate) &&
+      grant.openDate.slice(0, 10) > today
+    ) {
+      return [];
+    }
     const amount = grant.awardCeiling ?? 0;
     const close = grant.closeDate ? grant.closeDate.slice(0, 10) : null;
     if (close && close < today) return [];

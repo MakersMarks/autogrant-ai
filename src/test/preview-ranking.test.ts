@@ -208,7 +208,7 @@ describe("public preview ranking", () => {
       summary_text: null,
       deadline_text: null,
       amount_max: 50_000,
-      close_date: "2026-12-20",
+      close_date: "2027-12-20",
       is_rolling: false,
       states: ["IA"],
       scope_stated: true,
@@ -216,6 +216,13 @@ describe("public preview ranking", () => {
       keywords: ["child care"],
     };
     expect(isBetweenCyclesProgram(open)).toBe(false);
+  });
+
+  it("keeps a program with a future open date out of the public preview until it opens", () => {
+    const before = curatedPreviewRows(corporateRegistry, "2026-12-31").map((row) => row.id);
+    expect(before).not.toContain("girlfuture-business-entrepreneurship-grant");
+    const openingDay = curatedPreviewRows(corporateRegistry, "2027-01-01").map((row) => row.id);
+    expect(openingDay).toContain("girlfuture-business-entrepreneurship-grant");
   });
 
   it("does not let a between-cycle program claim a deadline it was not given", () => {

@@ -588,8 +588,8 @@ function IndexComponent() {
     () => [...proposals].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null,
     [proposals],
   );
-  // Opening days for the founder's state, so the header notices and the
-  // tracker calendar read one list.
+  // Opening days for the founder's state, so the tracker calendar can show
+  // them. Upcoming opening days stay off the feed and the notification list.
   const deadlineState = useMemo(
     () => parseLocation(intake?.location).stateCode,
     [intake?.location],
@@ -656,7 +656,6 @@ function IndexComponent() {
       });
       return;
     }
-    const isOpening = notice.kind === "opening";
     setNoticeTarget({
       kind: "grant",
       notice,
@@ -670,8 +669,8 @@ function IndexComponent() {
         categoryCode: intake?.sector_code ?? "BC",
         eligibilityReason:
           "Confirm who can apply and the current funding round on the funder's official page.",
-        deadline: isOpening ? notice.detail : (notice.date ?? "Check current cycle"),
-        ...(!isOpening && notice.date ? { closeDate: notice.date } : {}),
+        deadline: notice.date ?? "Check current cycle",
+        ...(notice.date ? { closeDate: notice.date } : {}),
         ...(notice.url ? { officialUrl: notice.url } : {}),
       },
     });
@@ -1761,7 +1760,7 @@ function IndexComponent() {
   };
 
   return (
-    <div className="operator-workspace min-h-screen bg-[#f5f8f7] p-3 font-sans text-slate-900 space-y-3 sm:p-6 sm:space-y-5">
+    <div className="operator-workspace min-h-screen bg-paper p-3 font-sans text-slate-900 space-y-3 sm:p-6 sm:space-y-5">
       {showAuth && (
         <AuthModal
           recovery={showRecovery}
@@ -1981,17 +1980,17 @@ function IndexComponent() {
       )}
 
       {/* Header & Workspace Bar */}
-      <header className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-3 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:px-5 sm:py-4">
+      <header className="flex items-center justify-between gap-3 rounded-2xl border border-forest/10 bg-white px-3 py-3 shadow-[0_10px_30px_-24px_rgba(10,46,35,0.45)] sm:px-5 sm:py-4">
         <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#062e2f] font-display text-xs font-bold text-[#fcd34d] shadow-sm sm:h-11 sm:w-11 sm:rounded-xl sm:text-sm">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-forest font-headline text-xs font-bold text-brass-pale shadow-sm sm:h-11 sm:w-11 sm:rounded-xl sm:text-sm">
             AG
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <h1 className="whitespace-nowrap font-display text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+              <h1 className="whitespace-nowrap font-headline text-lg font-bold tracking-tight text-forest sm:text-xl">
                 AutoGrant AI
               </h1>
-              <span className="hidden rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-800 ring-1 ring-teal-700/10 sm:inline">
+              <span className="hidden rounded-full bg-brass-soft px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-brass-ink ring-1 ring-brass/30 sm:inline">
                 Applicant Workspace
               </span>
             </div>
@@ -2016,9 +2015,9 @@ function IndexComponent() {
             aria-label="Ask Stark"
             aria-expanded={starkOpen}
             onClick={() => setStarkOpen(true)}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-800 sm:px-3"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-forest/15 bg-white px-2.5 text-xs font-semibold text-slate-600 transition hover:border-brass hover:bg-brass-soft hover:text-forest sm:px-3"
           >
-            <Sparkles className="h-3.5 w-3.5 text-teal-700" aria-hidden />
+            <Sparkles className="h-3.5 w-3.5 text-brass-ink" aria-hidden />
             <span className="hidden sm:inline">Ask Stark</span>
           </button>
           <select
@@ -2056,7 +2055,7 @@ function IndexComponent() {
               }
             }}
             aria-label={userSession ? "Sign out" : "Sign in"}
-            className="inline-flex min-h-10 max-w-[16rem] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-500 transition hover:border-teal-300 hover:text-teal-800 sm:px-3"
+            className="inline-flex min-h-10 max-w-[16rem] items-center gap-1.5 rounded-full border border-forest/15 bg-white px-2.5 text-xs font-semibold text-slate-500 transition hover:border-brass hover:bg-brass-soft hover:text-forest sm:px-3"
           >
             <LogOut className="h-3.5 w-3.5 sm:hidden" aria-hidden />
             <span className="hidden truncate xl:inline">

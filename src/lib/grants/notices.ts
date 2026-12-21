@@ -2,15 +2,15 @@
  * The few things a founder needs to know when the workspace opens.
  *
  * Every line comes from a record the founder owns: an application in the
- * tracker, a saved opportunity, or a checked directory programme with a stated
- * opening day. A line with no real date says so; nothing is estimated.
+ * tracker or a saved opportunity. A line with no real date says so; nothing
+ * is estimated. Opening days stay in the deadline calendar, not in this list.
  */
 
 import type { ProposalDraft } from "@/lib/autopilot";
 import { daysUntil, type DeadlineItem } from "./deadlines";
 import type { SavedGrant } from "./watchlist";
 
-export type NoticeKind = "application" | "saved" | "opening";
+export type NoticeKind = "application" | "saved";
 
 export type NeedNotice = {
   id: string;
@@ -23,7 +23,7 @@ export type NeedNotice = {
   days: number | null;
   /** The saved row or directory program to open when the founder clicks this line. */
   grantId?: string;
-  /** The funder's own page, when the saved row or opening states one. */
+  /** The funder's own page, when the saved row states one. */
   url?: string;
 };
 
@@ -32,8 +32,6 @@ const OPEN_APPLICATION = new Set<ProposalDraft["status"]>(["draft", "submission_
 
 /** How many days ahead a saved grant counts as coming up. */
 const SAVED_WINDOW_DAYS = 14;
-/** How many days ahead an opening counts as coming up. */
-const OPENING_WINDOW_DAYS = 30;
 
 export function needToKnow(input: {
   proposals: readonly ProposalDraft[];
@@ -85,25 +83,6 @@ export function needToKnow(input: {
       days,
       grantId: grant.id,
       ...(grant.url ? { url: grant.url } : {}),
-    });
-  }
-
-  for (const item of input.items) {
-    if (item.kind !== "opens") continue;
-    const days = daysUntil(item.date, now);
-    if (days === null || days < 0 || days > OPENING_WINDOW_DAYS) continue;
-    const grantId = item.id.replace(/^(?:opening|opportunity):/u, "");
-    notices.push({
-      id: `notice:${item.id}`,
-      kind: "opening",
-      title: item.title,
-      detail: [item.expected ? "Expected open" : "Opens", item.date, item.detail]
-        .filter(Boolean)
-        .join(" · "),
-      date: item.date,
-      days,
-      ...(grantId !== item.id ? { grantId } : {}),
-      ...(item.url ? { url: item.url } : {}),
     });
   }
 

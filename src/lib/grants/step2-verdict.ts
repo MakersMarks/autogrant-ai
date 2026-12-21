@@ -457,8 +457,8 @@ export function goNoGoDecision(input: {
       : "This program is closed or between cycles.";
     return {
       verdict: "NO_GO",
-      label: "Watchlist — not open now",
-      summary: `${openNote} Check the funder's page for the next opening.`,
+      label: "Not open now",
+      summary: `${openNote} Check the funder's page before you apply.`,
       blockers: ["This program is not taking applications right now."],
       cautions: [],
       bucket,

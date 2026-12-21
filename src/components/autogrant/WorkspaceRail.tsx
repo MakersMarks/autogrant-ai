@@ -62,12 +62,12 @@ export function WorkspaceRail({
               view === "Settings" ? "md:mt-auto" : ""
             } ${
               current === view
-                ? "bg-[#0b3d3a] text-amber-100 shadow-sm"
-                : "text-slate-600 hover:bg-teal-50/70 hover:text-teal-900"
+                ? "bg-forest text-brass-pale shadow-sm"
+                : "text-slate-600 hover:bg-brass-soft hover:text-forest"
             }`}
           >
             <Icon
-              className={`h-4 w-4 shrink-0 ${current === view ? "text-[#fcd34d]" : "text-slate-400 group-hover:text-teal-700"}`}
+              className={`h-4 w-4 shrink-0 ${current === view ? "text-brass-pale" : "text-slate-400 group-hover:text-brass-ink"}`}
               aria-hidden
             />
             <span className="min-w-0">{label}</span>
@@ -84,17 +84,17 @@ export function WorkspaceRail({
       })}
       <a
         href="/discover-profile"
-        className="flex min-h-10 min-w-0 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-dashed border-slate-200 px-3 py-2 text-left text-xs font-semibold leading-snug text-slate-600 transition hover:border-teal-300 hover:bg-teal-50/60 hover:text-teal-900 md:mt-1 md:w-full md:shrink md:whitespace-normal md:gap-2.5 md:rounded-xl md:px-3 md:py-2.5 md:text-[13px]"
+        className="flex min-h-10 min-w-0 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-dashed border-forest/15 px-3 py-2 text-left text-xs font-semibold leading-snug text-slate-600 transition hover:border-brass hover:bg-brass-soft hover:text-forest md:mt-1 md:w-full md:shrink md:whitespace-normal md:gap-2.5 md:rounded-xl md:px-3 md:py-2.5 md:text-[13px]"
       >
-        <Sparkles className="h-4 w-4 shrink-0 text-teal-600" aria-hidden />
+        <Sparkles className="h-4 w-4 shrink-0 text-brass-ink" aria-hidden />
         Smart match quiz
       </a>
       {owner && (
         <a
           href="/admin/analytics"
-          className="flex min-h-10 min-w-0 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-teal-700/20 bg-teal-50 px-3 py-2 text-left text-xs font-semibold leading-snug text-teal-900 transition hover:bg-teal-100 md:mt-1 md:w-full md:shrink md:whitespace-normal md:gap-2.5 md:rounded-xl md:px-3 md:py-2.5 md:text-[13px]"
+          className="flex min-h-10 min-w-0 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-brass/30 bg-brass-soft px-3 py-2 text-left text-xs font-semibold leading-snug text-forest transition hover:bg-brass-soft/80 md:mt-1 md:w-full md:shrink md:whitespace-normal md:gap-2.5 md:rounded-xl md:px-3 md:py-2.5 md:text-[13px]"
         >
-          <ShieldCheck className="h-4 w-4 shrink-0 text-amber-300" aria-hidden />
+          <ShieldCheck className="h-4 w-4 shrink-0 text-brass-ink" aria-hidden />
           Owner analytics
         </a>
       )}

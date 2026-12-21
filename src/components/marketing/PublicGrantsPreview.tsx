@@ -340,18 +340,18 @@ export function PublicGrantsPreview({
       aria-modal="true"
       aria-label="Live grant directory preview"
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#C59B27] sm:items-start sm:overflow-y-auto sm:p-8"
+      className="fixed inset-0 z-50 flex items-stretch justify-center bg-forest/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#C59B27] sm:items-start sm:overflow-y-auto sm:p-8"
     >
-      <div className="flex h-[100dvh] w-full max-w-3xl flex-col bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
+      <div className="flex h-[100dvh] w-full max-w-3xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-forest/10">
         {/* On a phone every fixed row steals height from the program list, so
             the title row, the filters and the footer each stay as short as they
             can and the list keeps the rest. */}
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 py-2.5 sm:p-6">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b-2 border-brass bg-forest px-4 py-2.5 text-white sm:p-6">
           <div className="min-w-0">
-            <h2 className="font-headline text-lg font-semibold leading-tight text-slate-900 sm:text-2xl">
+            <h2 className="font-headline text-lg font-semibold leading-tight text-white sm:text-2xl">
               Live grant directory
             </h2>
-            <p className="mt-1 hidden text-sm text-slate-600 sm:block">
+            <p className="mt-1 hidden text-sm text-white/70 sm:block">
               Checked programs and live federal grants. Pick your business type and state. A program
               is a match only when a business like yours may apply. An account is needed only to
               save, match or draft.
@@ -361,13 +361,13 @@ export function PublicGrantsPreview({
             type="button"
             onClick={onClose}
             aria-label="Close preview"
-            className="shrink-0 rounded-full p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 sm:p-2"
+            className="shrink-0 rounded-full p-1.5 text-white/75 transition hover:bg-white/10 hover:text-white sm:p-2"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="grid max-h-[18dvh] shrink-0 grid-cols-3 gap-2 overflow-y-auto overscroll-contain border-b border-slate-200 bg-slate-50 px-3 py-2 sm:max-h-[16dvh] sm:grid-cols-2 sm:px-6 sm:py-3 md:max-h-none md:overflow-visible lg:grid-cols-3">
+        <div className="grid max-h-[18dvh] shrink-0 grid-cols-3 gap-2 overflow-y-auto overscroll-contain border-b border-forest/10 bg-paper px-3 py-2 sm:max-h-[16dvh] sm:grid-cols-2 sm:px-6 sm:py-3 md:max-h-none md:overflow-visible lg:grid-cols-3">
           <label className="min-w-0 space-y-0.5 text-xs sm:space-y-1">
             <span className="hidden font-medium text-slate-700 sm:block">Business type</span>
             <select
@@ -521,8 +521,8 @@ export function PublicGrantsPreview({
                 onClick={() => setClosesThisMonth((value) => !value)}
                 className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
                   closesThisMonth
-                    ? "border-teal-600 bg-teal-600 text-white"
-                    : "border-slate-300 bg-white text-slate-700"
+                    ? "border-forest bg-forest text-white"
+                    : "border-forest/15 bg-white text-forest"
                 }`}
               >
                 Closes this month
@@ -533,8 +533,8 @@ export function PublicGrantsPreview({
                 onClick={() => setMicroOnly((value) => !value)}
                 className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
                   microOnly
-                    ? "border-teal-600 bg-teal-600 text-white"
-                    : "border-slate-300 bg-white text-slate-700"
+                    ? "border-forest bg-forest text-white"
+                    : "border-forest/15 bg-white text-forest"
                 }`}
               >
                 Microgrants ≤ $25k
@@ -562,7 +562,7 @@ export function PublicGrantsPreview({
           <button
             type="button"
             onClick={() => setShowMoreFilters(false)}
-            className="w-full shrink-0 border-b border-slate-200 bg-teal-700 px-3 py-2 text-xs font-semibold text-white md:hidden"
+            className="w-full shrink-0 border-b border-forest/10 bg-forest px-3 py-2 text-xs font-semibold text-white md:hidden"
           >
             Show results
           </button>
@@ -574,7 +574,7 @@ export function PublicGrantsPreview({
             aria-pressed={mobilePanel === "programs"}
             aria-controls="preview-programs"
             onClick={() => setMobilePanel("programs")}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${mobilePanel === "programs" ? "bg-[#062e2f] text-white" : "bg-slate-100 text-slate-700"}`}
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${mobilePanel === "programs" ? "bg-forest text-white" : "bg-slate-100 text-slate-700"}`}
           >
             Programs
           </button>
@@ -586,14 +586,14 @@ export function PublicGrantsPreview({
               setMobilePanel("prices");
               setShowMoreFilters(false);
             }}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${mobilePanel === "prices" ? "bg-[#062e2f] text-white" : "bg-slate-100 text-slate-700"}`}
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${mobilePanel === "prices" ? "bg-forest text-white" : "bg-slate-100 text-slate-700"}`}
           >
             Prices
           </button>
         </div>
 
         <div
-          className={`${showMoreFilters || mobilePanel === "prices" ? "hidden sm:block" : ""} shrink-0 space-y-1 border-b border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-500 sm:px-6 sm:py-2`}
+          className={`${showMoreFilters || mobilePanel === "prices" ? "hidden sm:block" : ""} shrink-0 space-y-1 border-b border-forest/10 bg-white px-3 py-1.5 text-xs text-slate-600 sm:px-6 sm:py-2`}
         >
           <p role="status" className="line-clamp-2 sm:line-clamp-none">
             <span className="sm:hidden">
@@ -663,7 +663,7 @@ export function PublicGrantsPreview({
                     )}
                   </div>
                   <div className="shrink-0 text-left sm:max-w-[15rem] sm:text-right">
-                    <p className="text-xs font-semibold text-teal-700">
+                    <p className="inline-flex rounded-full bg-brass-soft px-2.5 py-1 text-xs font-semibold text-brass-ink">
                       {grant.amount_max && grant.amount_max > 0
                         ? `Up to $${grant.amount_max.toLocaleString("en-US")}`
                         : "Amount not listed"}
@@ -703,7 +703,7 @@ export function PublicGrantsPreview({
                       href={grant.source_url}
                       target="_blank"
                       rel="noreferrer noopener"
-                      className="font-medium text-teal-700 underline"
+                      className="font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
                     >
                       Program page
                     </a>
@@ -713,7 +713,7 @@ export function PublicGrantsPreview({
                       href={grant.apply_url}
                       target="_blank"
                       rel="noreferrer noopener"
-                      className="font-medium text-teal-700 underline"
+                      className="font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
                     >
                       Apply page
                     </a>
@@ -753,7 +753,7 @@ export function PublicGrantsPreview({
                           href={grant.source_url}
                           target="_blank"
                           rel="noreferrer noopener"
-                          className="text-[11px] font-medium text-teal-700 underline"
+                          className="text-[11px] font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
                         >
                           Read the funder page
                         </a>
@@ -807,7 +807,7 @@ export function PublicGrantsPreview({
                               href={item.price.productUrl}
                               target="_blank"
                               rel="noreferrer noopener"
-                              className="text-xs text-teal-700 underline"
+                              className="text-xs text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
                             >
                               {item.price.productName}
                             </a>
@@ -860,7 +860,7 @@ export function PublicGrantsPreview({
         </div>
         {/* The count is already in the status row above, so on a phone this bar
             keeps one short button and gives the list the rest of the screen. */}
-        <div className="flex shrink-0 flex-col gap-2 border-t border-slate-200 bg-slate-50 p-2.5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="flex shrink-0 flex-col gap-2 border-t border-forest/10 bg-paper p-2.5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <p className="hidden text-xs text-slate-600 sm:block">
             {rows === null
               ? "Preview only."
@@ -870,7 +870,7 @@ export function PublicGrantsPreview({
           <button
             type="button"
             onClick={onSignIn}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#062e2f] px-4 py-2 text-sm font-bold text-white transition hover:bg-teal-800 sm:px-5 sm:py-2.5"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-forest px-4 py-2 text-sm font-bold text-white transition hover:bg-forest-hover sm:px-5 sm:py-2.5"
           >
             Save and draft with an account
             <ArrowRight className="h-4 w-4" />

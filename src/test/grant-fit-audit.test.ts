@@ -220,7 +220,7 @@ describe("server Go / No-Go check for curated site_grants rows", () => {
       grant: { id: future.id, title: future.title },
     });
     expect(futureResult.verdict).toBe("NO_GO");
-    expect(futureResult.label).toBe("Watchlist — not open now");
+    expect(futureResult.label).toBe("Not open now");
     expect(futureResult.canStartDraft).toBe(false);
 
     const directory = siteGrant({

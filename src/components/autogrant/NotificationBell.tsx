@@ -7,7 +7,6 @@ import type { NeedNotice } from "@/lib/grants/notices";
 const KIND_LABEL: Record<NeedNotice["kind"], string> = {
   application: "Application to finish",
   saved: "Saved grant",
-  opening: "Programme opens",
 };
 
 function toneClass(notice: NeedNotice): string {
@@ -18,9 +17,9 @@ function toneClass(notice: NeedNotice): string {
 
 /**
  * The notification button near the top of the workspace. It lists only dates
- * the founder owns or a checked directory row states: an application to finish,
- * a saved grant that closes soon, and a programme that opens soon. Nothing is
- * invented, and an empty list says so.
+ * the founder owns: an application to finish and a saved grant that closes
+ * soon. Nothing is invented, and an empty list says so. Opening days stay on
+ * the deadline calendar.
  */
 export function NotificationBell({
   notices,
@@ -145,8 +144,8 @@ export function NotificationBell({
             Open the deadline calendar
           </button>
           <p className="mt-2 text-[10px] leading-snug text-slate-500">
-            Dates come from your tracker, your saved grants and the checked directory. Check each
-            date on the funder&apos;s official notice.
+            Dates come from your tracker and your saved grants. Opening days are on the deadline
+            calendar. Check each date on the funder&apos;s official notice.
           </p>
         </div>
       ) : null}

@@ -29,6 +29,27 @@ const KIND_SECTIONS: { kind: PublicHubKind; heading: string }[] = [
   { kind: "amount", heading: "By award size" },
 ];
 
+const KIND_STYLES: Record<
+  PublicHubKind,
+  { accent: string; chip: string; swatch: string }
+> = {
+  owner: {
+    accent: "border-t-brass",
+    chip: "bg-brass-soft text-brass-ink",
+    swatch: "bg-brass",
+  },
+  industry: {
+    accent: "border-t-sage",
+    chip: "bg-sage-soft text-sage",
+    swatch: "bg-sage",
+  },
+  amount: {
+    accent: "border-t-clay",
+    chip: "bg-clay-soft text-clay",
+    swatch: "bg-clay",
+  },
+};
+
 function dateText(iso: string): string {
   return checkedLabel(iso).replace("Checked ", "");
 }
@@ -48,7 +69,7 @@ export function GrantsIndexPage({
   const description =
     "Browse checked small business grants by owner group, industry and state. See the amount, deadline and the funder's own application page on every listing.";
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-paper text-forest">
       <JsonLd
         data={pageGraph({
           path: "/grants",
@@ -59,41 +80,60 @@ export function GrantsIndexPage({
         })}
       />
       <MarketingHeader />
-      <section id="main-content" className="border-b border-[#C59B27]/40 bg-[#062e2f] text-white">
-        <div className="mx-auto max-w-5xl px-6 py-12 sm:py-16">
-          <h1 className="text-balance font-headline text-3xl font-bold tracking-[-0.015em] sm:text-5xl">
+      <section
+        id="main-content"
+        className="ag-hero-glow border-b border-brass/50 bg-forest text-white"
+      >
+        <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+          <p className="font-headline text-[11px] font-semibold uppercase tracking-[0.2em] text-brass-pale">
+            Grant directory
+          </p>
+          <h1 className="mt-3 text-balance font-headline text-3xl font-bold tracking-[-0.015em] sm:text-5xl">
             Small business grants, sorted the way you search.
           </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-teal-50/80 sm:text-base">
+          <div className="mt-5 h-1 w-14 rounded-full bg-brass" aria-hidden />
+          <p className="mt-5 max-w-2xl text-sm leading-relaxed text-white/75 sm:text-base">
             Pick your owner group, your trade or your state. Each page shows the amount and
             deadline. It links to the funder&apos;s own page.
           </p>
-          <p className="mt-4 text-xs text-teal-100/70">
+          <p className="mt-5 inline-flex rounded-full border border-brass/40 bg-white/5 px-3 py-1.5 text-xs font-medium text-brass-pale">
             {total !== undefined ? `${total} open programs. ` : ""}
             Directory checked {dateText(checkedDate)}. Counts move as programs open and close.
           </p>
         </div>
       </section>
 
-      <div className="mx-auto max-w-5xl px-6 py-10 sm:py-14">
+      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
         {KIND_SECTIONS.map((section) => {
           const rows = hubs.filter((hub) => hub.kind === section.kind);
           if (!rows.length) return null;
+          const styles = KIND_STYLES[section.kind];
           return (
             <section key={section.kind} className="mb-12">
-              <h2 className="font-headline text-2xl font-semibold tracking-[-0.01em] text-slate-900">
-                {section.heading}
-              </h2>
-              <ul className="mt-6 grid gap-x-10 gap-y-6 sm:grid-cols-2">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className={`h-2.5 w-2.5 rounded-sm ${styles.swatch}`}
+                  aria-hidden="true"
+                />
+                <h2 className="font-headline text-2xl font-semibold tracking-[-0.01em] text-forest">
+                  {section.heading}
+                </h2>
+              </div>
+              <ul className="mt-6 grid gap-4 sm:grid-cols-2">
                 {rows.map((hub) => (
-                  <li key={hub.slug} className="border-t-2 border-slate-900/80 pt-4">
-                    <a href={`/grants/${hub.slug}`} className="group block">
-                      <h3 className="font-headline text-lg font-semibold text-slate-900 group-hover:text-teal-800">
+                  <li
+                    key={hub.slug}
+                    className={`ag-lift-tilt rounded-2xl border border-forest/10 border-t-4 bg-white shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)] ${styles.accent}`}
+                  >
+                    <a href={`/grants/${hub.slug}`} className="group block p-5">
+                      <h3 className="font-headline text-lg font-semibold leading-snug text-forest group-hover:text-brass-ink">
                         {hub.heading}
                       </h3>
-                      <p className="mt-1.5 text-xs font-semibold text-teal-800">
+                      <span
+                        className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${styles.chip}`}
+                      >
                         {hub.count === 1 ? "1 program listed" : `${hub.count} programs listed`}
-                      </p>
+                      </span>
                     </a>
                   </li>
                 ))}
@@ -102,8 +142,8 @@ export function GrantsIndexPage({
           );
         })}
 
-        <section className="mt-12 border-t border-slate-200 pt-8">
-          <h2 className="font-headline text-2xl font-semibold tracking-[-0.01em] text-slate-900">
+        <section className="rounded-2xl border border-forest/10 bg-white p-5 shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)] sm:p-7">
+          <h2 className="font-headline text-2xl font-semibold tracking-[-0.01em] text-forest">
             By state
           </h2>
           <p className="mt-2 max-w-2xl text-sm text-slate-600">
@@ -118,10 +158,10 @@ export function GrantsIndexPage({
                   <a
                     href={`/grants/state/${state.slug}`}
                     title={`${state.statePrograms} state programs and ${state.nationalPrograms} national programs`}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-[#C59B27] hover:text-[#0A2E23] sm:min-h-0"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-forest/15 bg-paper px-3 py-1.5 text-xs font-semibold text-forest transition hover:border-brass hover:bg-brass-soft sm:min-h-0"
                   >
                     {state.name}
-                    <span className="tabular-nums text-slate-500">{count}</span>
+                    <span className="tabular-nums text-brass-ink">{count}</span>
                   </a>
                 </li>
               );
@@ -129,12 +169,15 @@ export function GrantsIndexPage({
           </ul>
         </section>
 
-        <section className="mt-12 border-t border-slate-200 pt-6">
-          <p className="max-w-3xl text-sm text-slate-600">
+        <section className="mt-8 rounded-2xl border border-brass/30 bg-brass-soft/60 p-4 sm:p-5">
+          <p className="max-w-3xl text-sm leading-relaxed text-slate-700">
             Amounts and deadlines come from each funder&apos;s own page. Federal notices come from
             Grants.gov. We list grants and prizes only, and we leave out programs that charge an
             entry fee. Read more on the{" "}
-            <a href="/trust" className="font-semibold text-teal-800 underline">
+            <a
+              href="/trust"
+              className="font-semibold text-forest underline decoration-brass decoration-2 underline-offset-4 transition hover:text-brass-ink"
+            >
               trust page
             </a>
             .

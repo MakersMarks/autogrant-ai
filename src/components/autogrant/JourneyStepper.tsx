@@ -38,14 +38,14 @@ export function JourneyStepper({
                 "grid h-6 w-6 place-items-center rounded-full border text-[11px] font-bold",
                 complete
                   ? dark
-                    ? "border-teal-400 bg-teal-400 text-[#062e2f]"
-                    : "border-teal-700 bg-teal-700 text-white"
+                    ? "border-brass bg-brass text-forest"
+                    : "border-forest bg-forest text-white"
                   : current
                     ? dark
-                      ? "border-amber-300 bg-amber-300 text-[#062e2f]"
-                      : "border-teal-700 bg-teal-50 text-teal-800"
+                      ? "border-brass-pale bg-brass-pale text-forest"
+                      : "border-brass bg-brass-soft text-brass-ink"
                     : dark
-                      ? "border-teal-800 text-teal-200/60"
+                      ? "border-white/25 text-white/60"
                       : "border-slate-300 text-slate-400",
               )}
               aria-hidden
@@ -57,10 +57,10 @@ export function JourneyStepper({
                 "max-w-full text-[10px] font-semibold leading-tight",
                 current
                   ? dark
-                    ? "text-amber-200"
-                    : "text-teal-900"
+                    ? "text-brass-pale"
+                    : "text-brass-ink"
                   : dark
-                    ? "text-teal-200/70"
+                    ? "text-white/65"
                     : "text-slate-500",
               )}
             >

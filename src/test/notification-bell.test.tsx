@@ -14,10 +14,10 @@ const notices: NeedNotice[] = [
     days: 6,
   },
   {
-    id: "notice:opening:jan",
-    kind: "opening",
+    id: "notice:saved:jan",
+    kind: "saved",
     title: "January grant",
-    detail: "Opens · 2027-01-04 · Example Fund",
+    detail: "Saved grant closes 2027-01-04",
     date: "2027-01-04",
     days: 21,
   },

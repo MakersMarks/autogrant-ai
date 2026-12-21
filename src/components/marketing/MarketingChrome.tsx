@@ -26,7 +26,7 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
   const close = () => setMenuOpen(false);
   const trustHref = "/trust";
   const mobileLink =
-    "flex min-h-12 items-center rounded-lg px-3 text-sm font-medium text-slate-700 transition hover:bg-[#F8FAF9] hover:text-[#0A2E23]";
+    "flex min-h-12 items-center rounded-lg px-3 text-sm font-medium text-slate-700 transition hover:bg-brass-soft hover:text-forest";
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#0A2E23]/10 bg-[#F7F5EF]/92 backdrop-blur">
@@ -39,8 +39,9 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           to="/"
-          className="shrink-0 whitespace-nowrap font-headline text-lg font-semibold tracking-[-0.01em] text-[#0A2E23] sm:text-xl"
+          className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-headline text-lg font-semibold tracking-[-0.01em] text-forest sm:text-xl"
         >
+          <span className="inline-block h-2 w-2 rounded-sm bg-brass" aria-hidden="true" />
           AutoGrant AI
         </Link>
         <nav className="hidden items-center gap-7 text-sm font-medium text-slate-700 md:flex">

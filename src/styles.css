@@ -20,8 +20,20 @@
 
 @theme inline {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Space Grotesk", ui-sans-serif, sans-serif;
+  --font-display: "Archivo", "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-headline: "Archivo", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Brand palette shared by the public site and the workspace. */
+  --color-paper: #f7f5ef;
+  --color-forest: #0a2e23;
+  --color-forest-hover: #124435;
+  --color-brass: #c59b27;
+  --color-brass-ink: #7a5b0e;
+  --color-brass-pale: #e8cd7c;
+  --color-brass-soft: #f6efd9;
+  --color-sage: #3f6b56;
+  --color-sage-soft: #eaf1ec;
+  --color-clay: #a85736;
+  --color-clay-soft: #f7eae2;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -533,27 +545,27 @@
  * of a dark panel whose text the workspace has already forced dark.
  */
 .operator-workspace {
-  --background: oklch(1 0 0);
+  --background: #ffffff;
   --foreground: oklch(0.208 0.042 265.755);
-  --card: oklch(1 0 0);
+  --card: #ffffff;
   --card-foreground: var(--foreground);
-  --popover: oklch(1 0 0);
+  --popover: #ffffff;
   --popover-foreground: var(--foreground);
-  --secondary: oklch(0.97 0.004 255.508);
+  --secondary: #f1ede2;
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.97 0.004 255.508);
+  --muted: #f1ede2;
   --muted-foreground: oklch(0.45 0.03 256.788);
-  --accent: oklch(0.96 0.025 160);
+  --accent: #f6efd9;
   --accent-foreground: var(--foreground);
-  --primary: oklch(0.46 0.13 160);
-  --primary-foreground: oklch(0.985 0.003 247.858);
+  --primary: #0a2e23;
+  --primary-foreground: #ffffff;
   --destructive: oklch(0.48 0.18 25);
-  --border: oklch(0.82 0.01 255.508);
-  --input: oklch(0.65 0.01 255.508);
-  --ring: oklch(0.46 0.13 160);
-  --success: oklch(0.42 0.12 160);
+  --border: #ded7c8;
+  --input: #b8ae99;
+  --ring: #c59b27;
+  --success: #3f6b56;
   --warning: oklch(0.45 0.11 75);
-  background-color: oklch(0.985 0.003 247.858);
+  background-color: #f7f5ef;
   color: var(--foreground);
 }
 
@@ -589,8 +601,8 @@
 .operator-workspace .bg-emerald-600,
 .operator-workspace .bg-emerald-700,
 .operator-workspace .bg-blue-600 {
-  background-color: oklch(0.45 0.13 160);
-  color: oklch(0.985 0.003 247.858);
+  background-color: #0a2e23;
+  color: #ffffff;
 }
 
 .operator-workspace .bg-red-500,
@@ -603,7 +615,7 @@
 .operator-workspace .text-blue-200,
 .operator-workspace .text-blue-300,
 .operator-workspace .text-blue-400 {
-  color: oklch(0.45 0.13 160);
+  color: #7a5b0e;
 }
 
 .operator-workspace .operator-rail {
@@ -625,8 +637,8 @@
 }
 
 .operator-workspace .operator-rail [aria-current="page"] {
-  background-color: oklch(0.45 0.13 160);
-  color: oklch(0.985 0.003 247.858);
+  background-color: #0a2e23;
+  color: #f1e4b6;
 }
 
 /* Surfaces and borders authored for the dark palette. */
@@ -641,7 +653,7 @@
 
 .operator-workspace .bg-emerald-950,
 .operator-workspace .bg-emerald-950\/60 {
-  background-color: oklch(0.96 0.03 160);
+  background-color: #f6efd9;
 }
 
 .operator-workspace .bg-amber-950\/40,
@@ -804,11 +816,11 @@
 }
 
 .operator-workspace [class*="bg-teal-950"] {
-  background-color: oklch(0.96 0.03 160);
+  background-color: #f6efd9;
 }
 
 .operator-workspace [class*="bg-teal-900"] {
-  background-color: oklch(0.93 0.03 160);
+  background-color: #efe3c1;
 }
 
 .operator-workspace [class*="text-teal-50"],
@@ -819,13 +831,45 @@
 
 .operator-workspace [class*="text-teal-300"],
 .operator-workspace [class*="text-teal-400"] {
-  color: oklch(0.45 0.13 160);
+  color: #7a5b0e;
 }
 
+.operator-workspace [class~="text-teal-600"],
+.operator-workspace [class~="text-teal-700"] {
+  color: #7a5b0e;
+}
+
+.operator-workspace [class~="text-teal-800"],
+.operator-workspace [class~="text-teal-900"] {
+  color: #0a2e23;
+}
+
+.operator-workspace [class~="border-teal-200"],
+.operator-workspace [class~="border-teal-300"],
 .operator-workspace [class*="border-teal-600"],
 .operator-workspace [class*="border-teal-700"],
 .operator-workspace [class*="border-teal-800"] {
-  border-color: oklch(0.82 0.01 255.508);
+  border-color: #d8c38a;
+}
+
+.operator-workspace .bg-teal-50,
+.operator-workspace .bg-teal-50\/60,
+.operator-workspace .bg-teal-50\/70,
+.operator-workspace .hover\:bg-teal-50:hover,
+.operator-workspace .hover\:bg-teal-50\/60:hover,
+.operator-workspace .hover\:bg-teal-50\/70:hover {
+  background-color: #f6efd9;
+}
+
+.operator-workspace .bg-teal-100,
+.operator-workspace .hover\:bg-teal-100:hover {
+  background-color: #efe3c1;
+}
+
+.operator-workspace .hover\:border-teal-300:hover,
+.operator-workspace .hover\:border-teal-600:hover,
+.operator-workspace .hover\:border-teal-700:hover {
+  border-color: #c59b27;
 }
 
 /* Solid accent buttons: dark enough for white labels. */
@@ -833,15 +877,16 @@
 .operator-workspace .bg-teal-600,
 .operator-workspace .bg-teal-700,
 .operator-workspace .hover\:bg-teal-500:hover,
-.operator-workspace .hover\:bg-teal-600:hover {
-  background-color: oklch(0.45 0.13 160);
-  color: oklch(0.985 0.003 247.858);
+.operator-workspace .hover\:bg-teal-600:hover,
+.operator-workspace .hover\:bg-teal-700:hover {
+  background-color: #0a2e23;
+  color: #ffffff;
 }
 
 .operator-workspace input[class*="border-teal-"],
 .operator-workspace textarea[class*="border-teal-"],
 .operator-workspace select[class*="border-teal-"] {
-  border-color: oklch(0.65 0.01 255.508);
+  border-color: #c9b581;
 }
 
 /*
@@ -859,14 +904,20 @@
   color: #115e59;
 }
 
-.operator-workspace .bg-amber-950,
-.operator-workspace .bg-sky-950\/40,
-.operator-workspace .bg-cyan-950\/40 {
+.operator-workspace .bg-amber-950 {
   background-color: #fffbeb;
 }
 
+.operator-workspace .bg-sky-950\/40,
+.operator-workspace .bg-cyan-950\/40 {
+  background-color: #eaf1ec;
+}
+
 .operator-workspace .border-sky-800,
-.operator-workspace .border-cyan-700,
+.operator-workspace .border-cyan-700 {
+  border-color: #9db8a8;
+}
+
 .operator-workspace .border-amber-600 {
   border-color: #fcd34d;
 }
@@ -876,6 +927,58 @@
  * search field that cannot run shakes once. Both stop for a visitor who asks
  * for less motion.
  */
+/* Soft color light on dark hero bands across the public pages. */
+.ag-hero-glow {
+  background-image:
+    radial-gradient(ellipse 60% 85% at 92% 0%, rgba(197, 155, 39, 0.24), transparent 68%),
+    radial-gradient(ellipse 55% 75% at 0% 100%, rgba(63, 107, 86, 0.4), transparent 70%);
+}
+
+/* Legal pages keep their copy plain and add a brass marker beside each heading. */
+.ag-legal > section {
+  border-top: 1px solid rgba(10, 46, 35, 0.1);
+  padding-top: 1.5rem;
+}
+
+.ag-legal > header + section {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ag-legal h2 {
+  position: relative;
+  padding-left: 0.9rem;
+}
+
+.ag-legal h2::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.28em;
+  bottom: 0.28em;
+  width: 3px;
+  border-radius: 999px;
+  background-color: #c59b27;
+}
+
+.ag-legal a {
+  color: #0a2e23;
+  text-decoration-color: #c59b27;
+  text-underline-offset: 3px;
+}
+
+.ag-legal a:hover {
+  color: #7a5b0e;
+}
+
+.ag-legal strong {
+  color: #0a2e23;
+}
+
+.ag-legal ul > li::marker {
+  color: #c59b27;
+}
+
 /* One authored entrance for the marketing hero. Everything else stays still. */
 @keyframes ag-rise {
   from {

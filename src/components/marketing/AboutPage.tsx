@@ -1,4 +1,4 @@
-import { Building2, FileText, FolderArchive, Mail, Search, Sparkles } from "lucide-react";
+import { ArrowRight, Building2, FileText, FolderArchive, Mail, Search, Sparkles } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { pageGraph } from "@/lib/seo";
@@ -10,22 +10,43 @@ const helpItems = [
     icon: Search,
     title: "Find grants",
     body: "Search live federal grants from Grants.gov and state, local, corporate and foundation programs checked by hand. Filter by your trade, your state and your owner group.",
+    tone: "brass",
   },
   {
     icon: FileText,
     title: "Draft your documents",
     body: "Our AI writes draft proposals, budgets, summaries and supporting stories for your grant. Each one is made to meet strict reviewer rules.",
+    tone: "sage",
   },
   {
     icon: FolderArchive,
     title: "Get a ready-to-file package",
     body: "We gather your core records, like your EIN letter, leases and vendor quotes. We format them into one clean ZIP folder that is ready to file.",
+    tone: "clay",
   },
-];
+] as const;
+
+const helpTones = {
+  brass: {
+    top: "border-t-brass",
+    tile: "bg-brass-soft text-brass-ink",
+    number: "text-brass-ink",
+  },
+  sage: {
+    top: "border-t-sage",
+    tile: "bg-sage-soft text-sage",
+    number: "text-sage",
+  },
+  clay: {
+    top: "border-t-clay",
+    tile: "bg-clay-soft text-clay",
+    number: "text-clay",
+  },
+};
 
 export function AboutPage() {
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-paper text-forest">
       <JsonLd
         data={pageGraph({
           path: "/about",
@@ -37,12 +58,19 @@ export function AboutPage() {
       />
       <MarketingHeader active="about" />
 
-      <section id="main-content" className="border-b border-[#C59B27]/40 bg-[#062e2f] text-white">
-        <div className="mx-auto max-w-6xl px-6 py-16 sm:py-20">
-          <h1 className="max-w-4xl text-balance font-headline text-4xl font-bold leading-[1.04] tracking-[-0.02em] sm:text-5xl lg:text-6xl">
+      <section
+        id="main-content"
+        className="ag-hero-glow border-b border-brass/50 bg-forest text-white"
+      >
+        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
+          <p className="font-headline text-[11px] font-semibold uppercase tracking-[0.2em] text-brass-pale">
+            About AutoGrant AI
+          </p>
+          <h1 className="mt-3 max-w-4xl text-balance font-headline text-4xl font-bold leading-[1.04] tracking-[-0.02em] sm:text-5xl lg:text-6xl">
             You should not need to pay a grant writer to get funding.
           </h1>
-          <div className="mt-6 max-w-2xl space-y-4 text-base leading-relaxed text-teal-50/75">
+          <div className="mt-5 h-1 w-14 rounded-full bg-brass" aria-hidden />
+          <div className="mt-6 max-w-2xl space-y-4 text-base leading-relaxed text-white/75">
             <p>
               Grant writing is slow, costly and easy to get wrong. A grant writer can cost thousands
               of dollars. Doing it yourself takes hours of research, formatting and paperwork. One
@@ -56,13 +84,17 @@ export function AboutPage() {
           <div className="mt-8 flex flex-wrap gap-3">
             <a
               href="/?signin=1"
-              className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#F7F5EF] px-6 py-3 text-sm font-bold text-[#0A2E23] transition hover:bg-white"
+              className="ag-arrow-trigger inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-paper px-6 py-3 text-sm font-bold text-forest transition hover:bg-white"
             >
               Start your grant package
+              <span className="ag-arrow" aria-hidden="true">
+                <ArrowRight />
+                <ArrowRight />
+              </span>
             </a>
             <a
               href="#how-we-help"
-              className="ag-trace inline-flex min-h-[48px] items-center justify-center overflow-hidden rounded-lg border border-white/25 px-6 py-3 text-sm font-semibold text-white transition hover:border-white/50"
+              className="ag-trace inline-flex min-h-[48px] items-center justify-center overflow-hidden rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white transition hover:border-brass-pale"
             >
               <span className="ag-trace-line ag-trace-top" aria-hidden />
               <span className="ag-trace-line ag-trace-right" aria-hidden />
@@ -75,38 +107,69 @@ export function AboutPage() {
       </section>
 
       <section id="how-we-help" className="scroll-mt-20 bg-white py-16 sm:py-20">
-        <div className="mx-auto max-w-6xl px-6">
-          <h2 className="max-w-2xl text-balance font-headline text-3xl font-semibold leading-tight tracking-[-0.015em] sm:text-4xl">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <p className="font-headline text-[11px] font-semibold uppercase tracking-[0.2em] text-brass-ink">
+            What we do
+          </p>
+          <h2 className="mt-2 max-w-2xl text-balance font-headline text-3xl font-semibold leading-tight tracking-[-0.015em] text-forest sm:text-4xl">
             We do the paperwork so you can run your business.
           </h2>
-          <div className="mt-12 grid gap-8 md:grid-cols-3">
-            {helpItems.map(({ icon: Icon, title, body }) => (
-              <div key={title} className="border-t-2 border-[#0A2E23] pt-6">
-                <Icon className="h-5 w-5 text-[#0A2E23]" aria-hidden />
-                <h3 className="mt-4 font-headline text-xl font-semibold">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{body}</p>
-              </div>
-            ))}
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
+            {helpItems.map(({ icon: Icon, title, body, tone }, index) => {
+              const styles = helpTones[tone];
+              return (
+                <div
+                  key={title}
+                  className={`ag-lift-tilt rounded-2xl border border-forest/10 border-t-4 bg-white p-5 shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)] sm:p-6 ${styles.top}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`grid h-11 w-11 place-items-center rounded-xl ${styles.tile}`}
+                    >
+                      <Icon className="h-5 w-5" aria-hidden />
+                    </span>
+                    <span
+                      className={`font-headline text-xl font-semibold tabular-nums ${styles.number}`}
+                    >
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 font-headline text-xl font-semibold text-forest">{title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{body}</p>
+                </div>
+              );
+            })}
           </div>
-          <p className="mt-8 max-w-3xl rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
+          <p className="mt-8 max-w-3xl rounded-2xl border border-brass/30 bg-brass-soft/60 p-4 text-xs leading-relaxed text-slate-700">
             AutoGrant AI helps you write grant papers. It does not make binding contracts. It does
             not give legal advice.
           </p>
         </div>
       </section>
 
-      <section className="border-y border-slate-200 bg-slate-50 py-16 sm:py-20">
-        <div className="mx-auto grid max-w-6xl gap-10 px-6 lg:grid-cols-[0.9fr_1.1fr]">
+      <section className="border-y border-forest/10 bg-paper py-16 sm:py-20">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.9fr_1.1fr]">
           <div>
-            <h2 className="text-balance font-headline text-3xl font-semibold leading-tight tracking-[-0.015em] sm:text-4xl">
-              I&apos;m Jeremiah Daniels.
-            </h2>
-            <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-600">
-              <Building2 className="h-3.5 w-3.5 text-teal-700" aria-hidden />
+            <p className="font-headline text-[11px] font-semibold uppercase tracking-[0.2em] text-brass-ink">
+              Who built this
+            </p>
+            <div className="mt-4 flex items-start gap-4">
+              <span
+                className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-forest font-headline text-lg font-bold text-brass-pale shadow-sm"
+                aria-hidden
+              >
+                JD
+              </span>
+              <h2 className="text-balance font-headline text-3xl font-semibold leading-tight tracking-[-0.015em] text-forest sm:text-4xl">
+                I&apos;m Jeremiah Daniels.
+              </h2>
+            </div>
+            <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-brass/35 bg-white px-3 py-1.5 text-[11px] font-medium text-brass-ink">
+              <Building2 className="h-3.5 w-3.5 text-brass-ink" aria-hidden />
               Iowa-based software development company
             </div>
           </div>
-          <div className="space-y-4 text-base leading-relaxed text-slate-600">
+          <div className="space-y-4 text-base leading-relaxed text-slate-700">
             <p>
               I started Magonee. I grew up in New York and was the first in my family to go to
               college. I went to the University of Iowa, where I was in the Tippie program. I worked
@@ -130,14 +193,14 @@ export function AboutPage() {
         </div>
       </section>
 
-      <section className="border-t border-slate-200 bg-slate-50 py-16 sm:py-20">
-        <div className="mx-auto max-w-6xl px-6">
+      <section className="border-t border-forest/10 bg-white py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex items-start gap-4">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sage text-white">
               <Sparkles className="h-5 w-5" aria-hidden />
             </span>
             <div>
-              <h2 className="text-balance font-headline text-3xl font-semibold leading-tight tracking-[-0.015em] sm:text-4xl">
+              <h2 className="text-balance font-headline text-3xl font-semibold leading-tight tracking-[-0.015em] text-forest sm:text-4xl">
                 We read every note.
               </h2>
               <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
@@ -145,11 +208,11 @@ export function AboutPage() {
                 businesses everywhere. Tell us where you get stuck and what you would change.
               </p>
               <p className="mt-6 flex flex-wrap items-center gap-2 text-sm text-slate-600">
-                <Mail className="h-4 w-4 text-teal-700" aria-hidden />
+                <Mail className="h-4 w-4 text-brass-ink" aria-hidden />
                 Have a question or feedback? Email us at{" "}
                 <a
                   href={`mailto:${supportEmail}`}
-                  className="font-semibold text-teal-700 underline decoration-teal-700/40 underline-offset-2 hover:decoration-teal-700"
+                  className="font-semibold text-forest underline decoration-brass decoration-2 underline-offset-4 transition hover:text-brass-ink"
                 >
                   {supportEmail}
                 </a>

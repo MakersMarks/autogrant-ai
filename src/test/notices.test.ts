@@ -88,7 +88,7 @@ describe("needToKnow", () => {
     expect(notices[0]!.grantId).toBe("saved-1");
   });
 
-  it("names a checked programme that opens within 30 days and sorts by date", () => {
+  it("keeps an opening day in the deadline calendar, not in notifications", () => {
     const items: DeadlineItem[] = [
       {
         id: "opening:jan",
@@ -98,22 +98,11 @@ describe("needToKnow", () => {
         date: "2027-01-04",
         detail: "Example Fund · up to $5,000",
       },
-      {
-        id: "opening:far",
-        source: "opportunity",
-        kind: "opens",
-        title: "Far grant",
-        date: "2027-02-20",
-      },
     ];
 
     const notices = needToKnow({ proposals: [], items, saved: [], now: NOW });
 
-    expect(notices).toHaveLength(1);
-    expect(notices[0]!.kind).toBe("opening");
-    expect(notices[0]!.detail).toContain("Opens · 2027-01-04");
-    expect(notices[0]!.detail).toContain("Example Fund");
-    expect(notices[0]!.grantId).toBe("jan");
+    expect(notices).toEqual([]);
   });
 
   it("puts the soonest date first", () => {

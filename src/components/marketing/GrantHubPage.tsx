@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import {
@@ -29,16 +30,16 @@ function dateText(iso: string): string {
 function GrantRow({ row, today }: { row: PreviewProgram; today: string }) {
   const restriction = restrictionLine(row);
   return (
-    <article className="border-t border-slate-200 py-5">
+    <article className="border-t border-forest/10 py-5 first:border-t-0 first:pt-0 last:pb-0">
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:gap-6">
         <div className="min-w-0">
-          <h3 className="font-headline text-lg font-semibold leading-snug text-slate-900">
+          <h3 className="font-headline text-lg font-semibold leading-snug text-forest">
             {row.source_url ? (
               <a
                 href={row.source_url}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="inline-flex min-h-11 items-center underline decoration-slate-300 decoration-1 underline-offset-4 hover:decoration-teal-600 sm:min-h-0"
+                className="inline-flex min-h-11 items-center underline decoration-brass/50 decoration-1 underline-offset-4 hover:decoration-brass sm:min-h-0"
               >
                 {row.title}
               </a>
@@ -50,27 +51,27 @@ function GrantRow({ row, today }: { row: PreviewProgram; today: string }) {
           <p className="text-xs text-slate-600">{regionLabel(row)}</p>
           <p className="mt-2 text-sm text-slate-700">{eligibilityLine(row)}</p>
           {restriction && (
-            <p className="mt-1 text-xs font-semibold text-amber-800">{restriction}</p>
+            <p className="mt-1.5 text-xs font-semibold text-amber-800">{restriction}</p>
           )}
         </div>
         <div className="shrink-0 sm:w-52 sm:text-right">
-          <p className="text-sm font-semibold text-teal-800">{moneyText(row)}</p>
-          <p className="mt-1 text-xs text-slate-600">
-            {row.openDate && row.openDate.slice(0, 10) > today
-              ? `Opens ${dateText(row.openDate)}`
-              : closeLabel(row.close_date, today, row.is_rolling === true)}
+          <p className="inline-flex rounded-full bg-brass-soft px-2.5 py-1 text-xs font-semibold text-brass-ink">
+            {moneyText(row)}
+          </p>
+          <p className="mt-1.5 text-xs text-slate-600">
+            {closeLabel(row.close_date, today, row.is_rolling === true)}
           </p>
           <p className="mt-1 text-[11px] text-slate-500">{checkedLabel(row.checked_on)}</p>
         </div>
       </div>
       {(row.source_url || row.apply_url) && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 text-xs sm:mt-3">
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs sm:mt-3">
           {row.source_url && (
             <a
               href={row.source_url}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex min-h-11 items-center font-semibold text-teal-800 underline sm:min-h-0"
+              className="inline-flex min-h-11 items-center rounded-full border border-forest/15 bg-white px-3 py-1.5 font-semibold text-forest transition hover:border-brass hover:bg-brass-soft sm:min-h-0"
             >
               Program page
             </a>
@@ -80,7 +81,7 @@ function GrantRow({ row, today }: { row: PreviewProgram; today: string }) {
               href={row.apply_url}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex min-h-11 items-center font-semibold text-teal-800 underline sm:min-h-0"
+              className="inline-flex min-h-11 items-center rounded-full bg-forest px-3 py-1.5 font-semibold text-white transition hover:bg-forest-hover sm:min-h-0"
             >
               Apply page
             </a>
@@ -114,7 +115,7 @@ export function GrantHubPage({
   related,
 }: GrantHubPageProps) {
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-paper text-forest">
       <JsonLd
         data={pageGraph({
           path,
@@ -125,42 +126,55 @@ export function GrantHubPage({
         })}
       />
       <MarketingHeader />
-      <section id="main-content" className="border-b border-[#C59B27]/40 bg-[#062e2f] text-white">
-        <div className="mx-auto max-w-4xl px-6 py-12 sm:py-16">
-          <nav aria-label="Breadcrumb" className="text-xs text-teal-100/70">
-            <a href="/" className="hover:text-white">
+      <section
+        id="main-content"
+        className="ag-hero-glow border-b border-brass/50 bg-forest text-white"
+      >
+        <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
+          <nav aria-label="Breadcrumb" className="text-xs text-brass-pale/85">
+            <a href="/" className="transition hover:text-white">
               Home
             </a>
-            <span className="mx-2">/</span>
-            <a href="/grants" className="hover:text-white">
+            <span className="mx-2 text-white/40">/</span>
+            <a href="/grants" className="transition hover:text-white">
               Grants
             </a>
           </nav>
-          <h1 className="mt-4 text-balance font-headline text-3xl font-bold tracking-[-0.015em] sm:text-5xl">
+          <p className="mt-5 w-fit rounded-full border border-brass/40 bg-white/5 px-2.5 py-1 font-headline text-[10px] font-semibold uppercase tracking-[0.16em] text-brass-pale">
+            Checked grants
+          </p>
+          <h1 className="mt-3 text-balance font-headline text-3xl font-bold tracking-[-0.015em] sm:text-5xl">
             {heading}
           </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-teal-50/80 sm:text-base">
+          <div className="mt-5 h-1 w-14 rounded-full bg-brass" aria-hidden />
+          <p className="mt-5 max-w-2xl text-sm leading-relaxed text-white/75 sm:text-base">
             {intro}
           </p>
-          <p className="mt-4 text-xs text-teal-100/70">
+          <p className="mt-4 inline-flex rounded-full border border-brass/40 bg-white/5 px-3 py-1 text-xs font-medium text-brass-pale">
             Directory checked {dateText(checkedDate)}.
           </p>
         </div>
       </section>
 
-      <div className="mx-auto max-w-4xl px-6 py-10 sm:py-14">
+      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
         {groups.map((group) => (
-          <section key={group.key} className="mb-12">
-            <h2 className="font-headline text-2xl font-semibold tracking-[-0.01em] text-slate-900">
-              {group.heading}
-            </h2>
+          <section
+            key={group.key}
+            className="mb-8 rounded-2xl border border-forest/10 bg-white p-5 shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)] sm:p-7"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="h-5 w-1 rounded-full bg-brass" aria-hidden="true" />
+              <h2 className="font-headline text-2xl font-semibold tracking-[-0.01em] text-forest">
+                {group.heading}
+              </h2>
+            </div>
             <div className="mt-4">
               {group.rows.map((row) => (
                 <GrantRow key={row.id} row={row} today={today} />
               ))}
             </div>
             {group.truncated && (
-              <p className="border-t border-slate-200 pt-4 text-sm text-slate-600">
+              <p className="mt-4 rounded-xl border border-brass/30 bg-brass-soft/60 p-3.5 text-sm text-slate-700">
                 More programs are open to any small business. The match quiz ranks the full list for
                 your trade and state.
               </p>
@@ -168,41 +182,43 @@ export function GrantHubPage({
           </section>
         ))}
 
-        <section className="border-y border-slate-200 py-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-headline text-xl font-semibold text-slate-900">
-                Match this list to your business
-              </h2>
-              <p className="mt-1.5 max-w-xl text-sm text-slate-600">
-                Answer two questions about your trade and state to see the programs that fit you.
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-3">
-              <a
-                href="/discover-profile"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#0A2E23] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#124435]"
-              >
-                Take the quiz
-              </a>
-              <a
-                href="/?try=1"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-[#0A2E23]/20 px-5 py-2.5 text-sm font-semibold text-[#0A2E23] transition hover:border-[#C59B27]"
-              >
-                Browse the directory
-              </a>
-            </div>
+        <section className="ag-hero-glow mb-8 flex flex-col gap-5 rounded-2xl border border-brass/40 bg-forest p-6 text-white shadow-[0_24px_55px_-36px_rgba(10,46,35,0.8)] sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div>
+            <h2 className="font-headline text-xl font-semibold text-white">
+              Match this list to your business
+            </h2>
+            <p className="mt-1.5 max-w-xl text-sm text-white/75">
+              Answer two questions about your trade and state to see the programs that fit you.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-3">
+            <a
+              href="/discover-profile"
+              className="ag-arrow-trigger inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-paper px-5 py-2.5 text-sm font-bold text-forest transition hover:bg-white"
+            >
+              Take the quiz
+              <span className="ag-arrow" aria-hidden="true">
+                <ArrowRight />
+                <ArrowRight />
+              </span>
+            </a>
+            <a
+              href="/?try=1"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-white/30 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-brass-pale"
+            >
+              Browse the directory
+            </a>
           </div>
         </section>
 
-        <section className="mt-10">
-          <h2 className="font-headline text-xl font-semibold text-slate-900">More grant pages</h2>
+        <section className="rounded-2xl border border-forest/10 bg-white p-5 shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)] sm:p-6">
+          <h2 className="font-headline text-xl font-semibold text-forest">More grant pages</h2>
           <ul className="mt-4 flex flex-wrap gap-2">
             {related.map((item) => (
               <li key={item.href}>
                 <a
                   href={item.href}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-[#C59B27] hover:text-[#0A2E23] sm:min-h-0"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-forest/15 bg-paper px-3 py-1.5 text-xs font-semibold text-forest transition hover:border-brass hover:bg-brass-soft sm:min-h-0"
                 >
                   {item.label}
                 </a>
@@ -211,7 +227,7 @@ export function GrantHubPage({
           </ul>
         </section>
 
-        <section className="mt-10 border-t border-slate-200 pt-6 text-xs leading-relaxed text-slate-600">
+        <section className="mt-6 border-l-2 border-brass pl-4 text-xs leading-relaxed text-slate-600">
           <p>
             Funder pages change. Confirm the amount, deadline and place rules on the funder&apos;s
             page before you apply. A limited program names the state, county or city it serves.

@@ -37,20 +37,36 @@ export const Route = createFileRoute("/privacy")({
   component: PrivacyPage,
 });
 
-const heading = "font-headline text-lg font-semibold text-slate-900";
-const subheading = "pt-2 text-sm font-bold text-slate-900";
+const heading = "font-headline text-lg font-semibold text-forest";
+const subheading = "pt-2 text-sm font-bold text-forest";
 const body = "text-sm leading-relaxed text-slate-700";
 const list = "list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-700";
 const nestedList = "mt-1 list-disc space-y-1 pl-5";
 
 function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-paper text-forest">
       <MarketingHeader />
-      <main id="main-content" className="mx-auto max-w-3xl space-y-9 px-6 py-12">
+      <section className="ag-hero-glow border-b border-brass/50 bg-forest text-white">
+        <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+          <p className="font-headline text-[11px] font-semibold uppercase tracking-[0.2em] text-brass-pale">
+            Legal
+          </p>
+          <h1 className="mt-3 font-headline text-3xl font-bold tracking-[-0.01em] sm:text-5xl">
+            Privacy Policy
+          </h1>
+          <div className="mt-5 h-1 w-14 rounded-full bg-brass" aria-hidden />
+          <p className="mt-5 text-xs font-medium text-brass-pale">
+            Last updated 20 December 2026.
+          </p>
+        </div>
+      </section>
+      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+        <main
+          id="main-content"
+          className="ag-legal space-y-8 rounded-2xl border border-forest/10 bg-white p-5 shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)] sm:p-8"
+        >
         <header className="space-y-3">
-          <h1 className="font-headline text-3xl font-bold tracking-[-0.01em]">Privacy Policy</h1>
-          <p className="text-sm text-slate-600">Last updated 20 December 2026.</p>
           <p className={body}>This page tells you how we handle your data.</p>
           <p className={body}>
             It covers our website, our iPhone app and our Android app. It also lists your choices
@@ -466,7 +482,8 @@ function PrivacyPage() {
             </a>
           </p>
         </section>
-      </main>
+        </main>
+      </div>
       <MarketingFooter />
     </div>
   );

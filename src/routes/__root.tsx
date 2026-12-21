@@ -20,17 +20,20 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="ag-hero-glow flex min-h-screen items-center justify-center bg-forest px-4 text-white">
       <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="font-headline text-xs font-semibold uppercase tracking-[0.2em] text-brass-pale">
+          AutoGrant AI
+        </p>
+        <h1 className="mt-3 font-headline text-7xl font-bold text-white">404</h1>
+        <h2 className="mt-4 font-headline text-xl font-semibold text-white">Page not found</h2>
+        <p className="mt-2 text-sm text-white/75">
           The page you're looking for doesn't exist or has been moved.
         </p>
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-paper px-5 py-3 text-sm font-bold text-forest transition-colors hover:bg-white"
           >
             Go home
           </Link>
@@ -50,23 +53,23 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const copy = describeLoadError(error);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="ag-hero-glow flex min-h-screen items-center justify-center bg-forest px-4 text-white">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">{copy.title}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{copy.message}</p>
+        <h1 className="font-headline text-xl font-semibold tracking-tight text-white">{copy.title}</h1>
+        <p className="mt-2 text-sm text-white/75">{copy.message}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-paper px-5 py-3 text-sm font-bold text-forest transition-colors hover:bg-white"
           >
             Try again
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/30 px-5 py-3 text-sm font-semibold text-white transition-colors hover:border-brass-pale"
           >
             Go home
           </a>
@@ -111,7 +114,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=DM+Sans:wght@400;500;700&display=swap",
       },
     ],
   }),
