@@ -220,7 +220,7 @@ export function StateGrantMap({ states }: { states: StateMapDatum[] }) {
         <p className="text-xs leading-relaxed text-slate-500">
           Counts reflect the checked directory as of its latest review. State-specific counts
           exclude national programs; national opportunities are shown separately on state pages.
-          Map boundaries: deytah/svg-us-map, CC BY-SA 3.0.
+          Map adapted from <a href="https://github.com/deytah/svg-us-map" target="_blank" rel="noreferrer" className="underline decoration-brass underline-offset-2">deytah/svg-us-map</a>, licensed under <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer" className="underline decoration-brass underline-offset-2">CC BY-SA 3.0</a>. State colors and grant counts have been added.
         </p>
       </div>
     </section>
