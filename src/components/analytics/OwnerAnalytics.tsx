@@ -604,7 +604,7 @@ export function OwnerAnalytics() {
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
               <span>
                 {result.directory
-                  ? `${result.directory.programs} checked programs are open or between cycles.`
+                  ? `${result.directory.programs} checked programs are open now.`
                   : "Directory facts are not available."}
               </span>
               <span>

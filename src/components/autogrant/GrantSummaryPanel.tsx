@@ -3,16 +3,22 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { Button } from "@/components/ui/button";
 import type { Grant } from "@/lib/grants";
+import {
+  deadlineRepeatText,
+  deadlineTimeText,
+  resolveDeadlineDetail,
+} from "@/lib/grants/deadline-detail";
+import {
+  funderIdentityText,
+  hasFunderIdentity,
+  resolveGrantFunderIdentity,
+} from "@/lib/grants/funder-identity";
 import { summarizeGrantListing } from "@/lib/grants-gov/grants.functions";
 import { grantNeeds } from "@/lib/grants/grant-needs";
 import { visibleSamTextLines } from "@/lib/grants/sam-registration";
 import { GrantNeedsPanel } from "./GrantNeedsPanel";
 import { ApplicationRequirementsPreview } from "./ApplicationRequirementsPreview";
-import {
-  costShareObligation,
-  effortTier,
-  step2ListingFromGrant,
-} from "@/lib/grants/step2-verdict";
+import { costShareObligation, effortTier, step2ListingFromGrant } from "@/lib/grants/step2-verdict";
 
 type SummaryGrant = Grant & {
   eligibleEntityTypes?: readonly string[];
@@ -53,6 +59,16 @@ export function GrantSummaryPanel({ grant }: { grant: SummaryGrant }) {
       : "Not stated in the saved listing.");
   const requirements = visibleSamTextLines(grant.prerequisites);
   const summaryText = grant.summaryText?.trim() ?? "";
+  const deadlineDetail = resolveDeadlineDetail({
+    text: grant.deadline,
+    closeDate: grant.closeDate ?? null,
+    stored: grant.deadlineDetail,
+  });
+  const deadlineTime = deadlineTimeText(deadlineDetail);
+  const deadlineRepeat = deadlineRepeatText(deadlineDetail);
+  const funderIdentity = resolveGrantFunderIdentity(grant, {
+    pageUrl: officialUrl || grant.officialUrl || grant.portalUrl,
+  });
   const listing = step2ListingFromGrant(grant);
   const costShare = costShareObligation(listing);
   const effort = effortTier(listing);
@@ -76,7 +92,9 @@ export function GrantSummaryPanel({ grant }: { grant: SummaryGrant }) {
           summaryText,
           eligibility,
           amount: grant.amount ?? "",
-          deadline: grant.deadline ?? "",
+          deadline: [grant.deadline ?? "", deadlineTime ?? "", deadlineRepeat ?? ""]
+            .filter(Boolean)
+            .join(" · "),
           requirements,
           ...(officialUrl ? { officialUrl } : {}),
         },
@@ -106,7 +124,16 @@ export function GrantSummaryPanel({ grant }: { grant: SummaryGrant }) {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Fact label="Award" value={grant.amount ?? ""} />
         <Fact label="Deadline" value={grant.deadline ?? ""} />
-        <Fact label="Funder" value={grant.funder ?? ""} />
+        {deadlineTime && <Fact label="Deadline time" value={deadlineTime} />}
+        {deadlineRepeat && <Fact label="Repeat dates" value={deadlineRepeat} />}
+        <Fact
+          label="Funder"
+          value={
+            (hasFunderIdentity(funderIdentity) ? funderIdentityText(funderIdentity) : null) ??
+            grant.funder ??
+            ""
+          }
+        />
         <Fact label="Who can apply" value={eligibility} />
       </div>
 

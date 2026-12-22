@@ -166,6 +166,10 @@ const PROFILE_OR_CHOICE_FIELD: readonly RegExp[] = [
   /^which\s+(?:digital\s+|accounting\s+|bookkeeping\s+)?(?:accounting\s+|bookkeeping\s+)?system\b/iu,
   /^(?:do|does)\s+you\s+(?:currently\s+)?(?:have|own|operate)\b/iu,
   /^(?:is|are)\s+your\s+(?:business|company|organization)\b/iu,
+  /^(?:business|company|organization|organisation|applicant|owner|founder|contact|primary|work|office|mobile|legal|registered|mailing)\s+(?:name|e-?mail(?: address)?|phone(?: number)?|telephone(?: number)?|mobile(?: number)?|fax(?: number)?|website(?: url)?|url|address|city|state|zip(?: code)?|postal code|country|ein(?: number)?|tax id)\b/iu,
+  /^(?:year|date)\s+(?:founded|established|started|incorporated|opened)\b/iu,
+  /^ein(?: number)?\b/iu,
+  /^how\s+(?:many|much)\s+(?:employees|full[- ]time employees|part[- ]time employees|people|staff|revenue|sales|income)\b/iu,
 ];
 
 export function isProfileOrChoiceField(value: string): boolean {
@@ -317,8 +321,7 @@ function extractGoogleFormQuestions(html: string): ApplicationFormQuestion[] | n
     // Type 1 is a paragraph answer. A short text (0) can also ask for a
     // sentence; multiple choice, checkbox, dropdown and scale answers cannot.
     const narrative =
-      !isProfileOrChoiceField(title) &&
-      (type === 1 || (type === 0 && isNarrativeLabel(title)));
+      !isProfileOrChoiceField(title) && (type === 1 || (type === 0 && isNarrativeLabel(title)));
     questions.push({ question: title, narrative, required: false });
   }
   return questions.length ? questions : null;
@@ -347,16 +350,9 @@ const TALLY_STYLE_KEYS = new Set([
 function tallySchemaText(value: unknown): string {
   if (typeof value === "string") return value;
   if (!Array.isArray(value)) return "";
-  if (
-    value.length >= 1 &&
-    typeof value[0] === "string" &&
-    TALLY_STYLE_KEYS.has(value[0])
-  )
+  if (value.length >= 1 && typeof value[0] === "string" && TALLY_STYLE_KEYS.has(value[0]))
     return "";
-  return value
-    .map(tallySchemaText)
-    .filter(Boolean)
-    .join(" ");
+  return value.map(tallySchemaText).filter(Boolean).join(" ");
 }
 
 /** Find the form's blocks array inside Tally's Next.js load data. */
@@ -371,10 +367,7 @@ function findTallyBlocks(value: unknown, depth = 0): unknown[] | null {
   }
   const record = value as Record<string, unknown>;
   const blocks = record["blocks"];
-  if (
-    Array.isArray(blocks) &&
-    blocks.some((item) => recordOf(item)?.["type"] === "TITLE")
-  )
+  if (Array.isArray(blocks) && blocks.some((item) => recordOf(item)?.["type"] === "TITLE"))
     return blocks as unknown[];
   for (const child of Object.values(record)) {
     const found = findTallyBlocks(child, depth + 1);
@@ -388,10 +381,7 @@ function findTallyBlocks(value: unknown, depth = 0): unknown[] | null {
  * directly after a question title counts as an essay prompt. Short text,
  * email, phone, choice, checkbox and dropdown blocks stay out.
  */
-function extractTallyFormQuestions(
-  html: string,
-  url: string,
-): ApplicationFormQuestion[] | null {
+function extractTallyFormQuestions(html: string, url: string): ApplicationFormQuestion[] | null {
   let host = "";
   try {
     host = new URL(url).hostname.toLowerCase();
@@ -429,7 +419,11 @@ function extractTallyFormQuestions(
     if (seen.has(key)) continue;
     seen.add(key);
     const nextPayload = recordOf(next["payload"]);
-    questions.push({ question: title, narrative: true, required: nextPayload?.["isRequired"] === true });
+    questions.push({
+      question: title,
+      narrative: true,
+      required: nextPayload?.["isRequired"] === true,
+    });
   }
   return questions;
 }

@@ -10,6 +10,12 @@ import {
   profileMatchesProgramDomain,
 } from "@/lib/grants/program-domain";
 import { businessForIndustry, tradeFitsText } from "@/lib/grants/preview-fit";
+import {
+  entityRequirementDisqualification,
+  semanticProfileForBusiness,
+  semanticTradeDisqualification,
+  stageRequirementDisqualification,
+} from "@/lib/grants/business-semantic-profile";
 import { businessStageFromLifecycle } from "@/lib/business-stage";
 import {
   isNonBusinessFederalNotice,
@@ -21,6 +27,13 @@ import {
   sectorMismatchReason,
 } from "@/lib/grants/sector-gate";
 import { federalGeographicScope, mergeGeographicScopes } from "@/lib/grants/federal-geography";
+import { ageRangeForBand } from "@/lib/grants-gov/applicant-requirements";
+import {
+  compactLimits,
+  evaluateHardLimits,
+  extractHardEligibilityLimits,
+} from "@/lib/grants/hard-limits";
+import { reportedAwardOdds, resolveAwardOdds, type ReportedOdds } from "@/lib/grants/award-odds";
 import {
   evaluateHonestEligibility,
   demographicRequirementMatches,
@@ -30,6 +43,7 @@ import {
   isOtherStateOnly,
   monthsInBusinessRange,
   parseLocation,
+  placeNameMatches,
   stateCodeFromLocation,
   stateFromLocation,
   type HonestEligibilityGrant,
@@ -60,6 +74,9 @@ export type GrantScoringProfile = {
   incomeBand?: string | null;
   samStatus?: string | null;
   naicsCode?: string | null;
+  ownerAge?: number | null;
+  ownerAgeBand?: string | null;
+  hasRequiredLicenses?: boolean | null;
 };
 
 export type GrantScoringEvidence = {
@@ -127,6 +144,14 @@ export type ScoringOpportunity = {
   minMonthsInBusiness?: number | null;
   /** Inclusive employee cap the funder states (e.g. "five or fewer employees"). */
   maxEmployees?: number | null;
+  /** Structured hard limits read from the funder's own words. */
+  maxAnnualRevenue?: number | null;
+  maxYearsInBusiness?: number | null;
+  minAge?: number | null;
+  maxAge?: number | null;
+  eligibleIndustries?: readonly string[];
+  excludedIndustries?: readonly string[];
+  requiredLicenses?: readonly string[];
   /** Program requires low/moderate-income (HUD) eligibility. */
   requiresLowIncome?: boolean;
   stageTags?: readonly string[];
@@ -170,6 +195,8 @@ export type GrantScore = {
   whyLowCompetition: string[];
   qualificationProof: string[];
   historicalAwardRatePct: number | null;
+  /** Share from reported award and applicant counts; never guessed. */
+  reportedOdds: ReportedOdds;
   competitionDataStatus: "reported" | "mixed" | "estimated" | "partial" | "insufficient data";
   competitionComponents: CompetitionComponent[];
   eligibilityReasons: string[];
@@ -643,11 +670,25 @@ function buildCompetitionComponents(
   const scope = opportunity.geographicScope;
   if (scope && opportunity.grantTier) {
     const stateMatch = !!scope.allowedStates?.includes(stateCodeFromLocation(profile.location));
+    const localPlace = parseLocation(profile.location);
+    const localCityOk = scope.allowedCities?.length
+      ? placeNameMatches(scope.allowedCities, localPlace.city)
+      : null;
+    const localCountyOk = scope.allowedCounties?.length
+      ? placeNameMatches(scope.allowedCounties, localPlace.county)
+      : null;
+    const localPlaceMatch =
+      localCityOk === null && localCountyOk === null
+        ? true
+        : localCityOk === true || localCountyOk === true;
+    const localMatch = scope.allowedStates?.length
+      ? stateMatch && localPlaceMatch
+      : localPlaceMatch;
     let geographicScore = 10;
     let geographicExplanation = "National / open geographic scope";
     if (scope.level === "local_county") {
-      geographicScore = stateMatch ? 45 : 0;
-      geographicExplanation = stateMatch
+      geographicScore = localMatch ? 45 : 0;
+      geographicExplanation = localMatch
         ? "Local/county eligibility is restricted to your intake location"
         : "Local/county eligibility does not match your intake location";
     } else if (scope.level === "state_specific") {
@@ -784,6 +825,11 @@ export function scoreGrantOpportunity(input: {
   evidence: readonly GrantScoringEvidence[];
 }): GrantScore {
   const { opportunity, profile, evidence } = input;
+  const semanticProfile = semanticProfileForBusiness({
+    businessStory: profile.businessStory,
+    industry: profile.industry,
+    fundingPurpose: profile.fundingPurpose,
+  });
   const hardDisqualifiers: string[] = [];
   const eligibilityReasons: string[] = [];
   const fitWarnings: string[] = [];
@@ -941,6 +987,29 @@ export function scoreGrantOpportunity(input: {
   ]
     .filter(Boolean)
     .join(" ");
+  // Semantic trade gate: a software company never sees a salon, farm,
+  // restaurant, diesel, clinical-trial, maritime, construction or daycare
+  // program, even when the notice says "small businesses" are eligible. The
+  // same gate keeps physical trade and food businesses out of software-only
+  // R&D grants.
+  const semanticTradeBlock = semanticTradeDisqualification(semanticProfile, requirementsText);
+  if (semanticTradeBlock && !hardDisqualifiers.includes(semanticTradeBlock)) {
+    hardDisqualifiers.push(semanticTradeBlock);
+  }
+  // Strict nonprofit-only rules and pre-launch revenue or tenure rules are
+  // hard gates, never cautions.
+  const entityBlock = entityRequirementDisqualification(profile.entityType, requirementsText);
+  if (entityBlock && !hardDisqualifiers.includes(entityBlock)) {
+    hardDisqualifiers.push(entityBlock);
+  }
+  const stageBlock = stageRequirementDisqualification(
+    profile.lifecycleStage,
+    profile.monthsInBusiness,
+    requirementsText,
+  );
+  if (stageBlock && !hardDisqualifiers.includes(stageBlock)) {
+    hardDisqualifiers.push(stageBlock);
+  }
   // A program that pays a college, city or partner, not the applicant, is not a
   // direct grant match even when its applicant list includes for-profit firms.
   if (
@@ -1065,17 +1134,6 @@ export function scoreGrantOpportunity(input: {
       "Only businesses inside the program's designated district or zone qualify; confirm the address with the funder — AutoGrant cannot verify boundaries.",
     );
   }
-  if (
-    typeof opportunity.minEmployees === "number" &&
-    opportunity.minEmployees > 0 &&
-    typeof profile.employeeCount === "number" &&
-    profile.employeeCount > 0 &&
-    profile.employeeCount < opportunity.minEmployees
-  ) {
-    hardDisqualifiers.push(
-      `This program requires at least ${opportunity.minEmployees} employees; the profile reports ${profile.employeeCount}.`,
-    );
-  }
 
   if (listedStates.length && !stateMatches(listedStates, profile.location)) {
     hardDisqualifiers.push(
@@ -1094,24 +1152,61 @@ export function scoreGrantOpportunity(input: {
     }
   }
 
-  const maxEmployees = opportunity.maxEmployees;
-  if (typeof maxEmployees === "number" && maxEmployees >= 0) {
-    const employees = profile.employeeCount;
-    if (typeof employees === "number" && Number.isFinite(employees) && employees > 0) {
-      if (employees > maxEmployees) {
-        hardDisqualifiers.push(
-          `This program is limited to businesses with ${maxEmployees} or fewer employees; the profile reports ${employees}.`,
-        );
-      } else {
-        eligibilityReasons.push(
-          `The profile reports ${employees} employees; this program allows up to ${maxEmployees}.`,
-        );
-      }
-    } else {
-      eligibilityReasons.push(
-        `This program is limited to businesses with ${maxEmployees} or fewer employees; the profile does not state a team size.`,
-      );
-    }
+  const structuredLimits = compactLimits({
+    ...(typeof opportunity.maxEmployees === "number"
+      ? { maxEmployees: opportunity.maxEmployees }
+      : {}),
+    ...(typeof opportunity.minEmployees === "number"
+      ? { minEmployees: opportunity.minEmployees }
+      : {}),
+    ...(typeof opportunity.maxAnnualRevenue === "number"
+      ? { maxAnnualRevenue: opportunity.maxAnnualRevenue }
+      : {}),
+    ...(typeof opportunity.maxYearsInBusiness === "number"
+      ? { maxYearsInBusiness: opportunity.maxYearsInBusiness }
+      : {}),
+    ...(typeof opportunity.minAge === "number" ? { minAge: opportunity.minAge } : {}),
+    ...(typeof opportunity.maxAge === "number" ? { maxAge: opportunity.maxAge } : {}),
+    ...(opportunity.eligibleIndustries?.length
+      ? { eligibleIndustries: [...opportunity.eligibleIndustries] }
+      : {}),
+    ...(opportunity.excludedIndustries?.length
+      ? { excludedIndustries: [...opportunity.excludedIndustries] }
+      : {}),
+    ...(opportunity.requiredLicenses?.length
+      ? { requiredLicenses: [...opportunity.requiredLicenses] }
+      : {}),
+    ...(opportunity.stageTags?.length ? { stageTags: [...opportunity.stageTags] } : {}),
+  });
+  const hardFindings = evaluateHardLimits(
+    structuredLimits,
+    {
+      annualRevenue: profile.annualRevenue,
+      employeeCount: profile.employeeCount,
+      ownerAge: profile.ownerAge,
+      ownerAgeBand: profile.ownerAgeBand,
+      monthsInBusiness: profile.monthsInBusiness,
+      hasRequiredLicenses: profile.hasRequiredLicenses,
+      lifecycleStage: profile.lifecycleStage,
+      industryText: `${profile.industry} ${profile.businessStory ?? ""}`.trim(),
+    },
+    { subject: "This program" },
+  );
+  for (const finding of hardFindings) {
+    // The existing tenure engine adds its own verified months verdict.
+    if (finding.code === "min_months") continue;
+    if (finding.severity === "block") hardDisqualifiers.push(finding.message);
+    else fitWarnings.push(`${finding.message} The profile does not confirm this yet.`);
+  }
+  if (
+    typeof opportunity.maxEmployees === "number" &&
+    typeof profile.employeeCount === "number" &&
+    profile.employeeCount > 0 &&
+    profile.employeeCount <= opportunity.maxEmployees
+  ) {
+    eligibilityReasons.push(
+      `The profile reports ${profile.employeeCount} employees; this program allows ${opportunity.maxEmployees} employees or fewer.`,
+    );
   }
 
   if (opportunity.requiresLowIncome === true) {
@@ -1283,6 +1378,20 @@ export function scoreGrantOpportunity(input: {
   const fitScore = eligible ? honestFit.fitScore : 0;
 
   const competitionComponents = buildCompetitionComponents(opportunity, profile, evidence);
+  const metrics = opportunity.competitionMetrics;
+  const resolvedOdds = resolveAwardOdds({
+    text: [opportunity.title, opportunity.summaryText ?? "", ...(opportunity.prerequisites ?? [])]
+      .filter(Boolean)
+      .join("\n"),
+    awardCount: opportunity.numberOfAwards ?? metrics?.awardsPerCycle?.value,
+    applicantCount: metrics?.applicantCount?.value,
+  });
+  const reportedOdds = reportedAwardOdds({
+    awardCount: resolvedOdds.awardCount,
+    applicantCount: resolvedOdds.applicantCount,
+    historicalAwards: metrics?.historicalAwards?.value ?? null,
+    historicalApplications: metrics?.historicalApplications?.value ?? null,
+  });
   const measuredComponents = competitionComponents.filter(
     (
       component,
@@ -1360,6 +1469,7 @@ export function scoreGrantOpportunity(input: {
     whyLowCompetition,
     qualificationProof,
     historicalAwardRatePct,
+    reportedOdds,
     competitionDataStatus,
     competitionComponents,
     eligibilityReasons,
@@ -1384,8 +1494,19 @@ export function evaluateAutopilotGate(input: {
 }
 
 export function scoringInputFromLiveGrant(grant: LiveGrant): ScoringOpportunity {
-  const reportedApplicantCount = grant.historicalApplicantCount;
+  const hardLimits = extractHardEligibilityLimits(
+    [grant.title, grant.description ?? "", grant.eligibilityNotes ?? ""].filter(Boolean).join("\n"),
+  );
+  const resolvedOdds = resolveAwardOdds({
+    text: [grant.title, grant.description ?? "", grant.eligibilityNotes ?? ""]
+      .filter(Boolean)
+      .join("\n"),
+    awardCount: grant.numberOfAwards,
+    applicantCount: grant.historicalApplicantCount,
+  });
+  const reportedApplicantCount = resolvedOdds.applicantCount;
   const reportedAwards = grant.historicalAwards;
+  const numberOfAwards = resolvedOdds.awardCount ?? null;
   const derived = federalGeographicScope({
     title: grant.title,
     summary: grant.description,
@@ -1412,7 +1533,7 @@ export function scoringInputFromLiveGrant(grant: LiveGrant): ScoringOpportunity 
     geographicRestriction: derived?.restriction ?? grant.geographicRestriction,
     ...(geographicScope ? { geographicScope } : {}),
     ...(derived?.allowedStates.length ? { eligibleStates: derived.allowedStates } : {}),
-    numberOfAwards: grant.numberOfAwards,
+    numberOfAwards,
     ...(grant.naicsCodes ? { naicsCodes: grant.naicsCodes } : {}),
     openDate: grant.openDate,
     closeDate: grant.closeDate,
@@ -1421,6 +1542,26 @@ export function scoringInputFromLiveGrant(grant: LiveGrant): ScoringOpportunity 
       : {}),
     costSharingRequired: (grant.costSharePercentage ?? 0) > 0,
     ...(grant.prerequisites ? { prerequisites: grant.prerequisites } : {}),
+    ...(hardLimits.maxAnnualRevenue !== undefined
+      ? { maxAnnualRevenue: hardLimits.maxAnnualRevenue }
+      : {}),
+    ...(hardLimits.maxYearsInBusiness !== undefined
+      ? { maxYearsInBusiness: hardLimits.maxYearsInBusiness }
+      : {}),
+    ...(hardLimits.minAge !== undefined ? { minAge: hardLimits.minAge } : {}),
+    ...(hardLimits.maxAge !== undefined ? { maxAge: hardLimits.maxAge } : {}),
+    ...(hardLimits.maxEmployees !== undefined ? { maxEmployees: hardLimits.maxEmployees } : {}),
+    ...(hardLimits.minEmployees !== undefined ? { minEmployees: hardLimits.minEmployees } : {}),
+    ...(hardLimits.eligibleIndustries?.length
+      ? { eligibleIndustries: hardLimits.eligibleIndustries }
+      : {}),
+    ...(hardLimits.excludedIndustries?.length
+      ? { excludedIndustries: hardLimits.excludedIndustries }
+      : {}),
+    ...(hardLimits.requiredLicenses?.length
+      ? { requiredLicenses: hardLimits.requiredLicenses }
+      : {}),
+    ...(hardLimits.stageTags?.length ? { stageTags: hardLimits.stageTags } : {}),
     competitionMetrics: {
       ...(reportedApplicantCount !== undefined
         ? { applicantCount: { value: reportedApplicantCount, sourceUrl: grant.url } }
@@ -1428,8 +1569,8 @@ export function scoringInputFromLiveGrant(grant: LiveGrant): ScoringOpportunity 
       ...(reportedAwards !== undefined
         ? { historicalAwards: { value: reportedAwards, sourceUrl: grant.url } }
         : {}),
-      ...(grant.numberOfAwards !== null
-        ? { awardsPerCycle: { value: grant.numberOfAwards, sourceUrl: grant.url } }
+      ...(numberOfAwards !== null
+        ? { awardsPerCycle: { value: numberOfAwards, sourceUrl: grant.url } }
         : {}),
     },
   };
@@ -1457,6 +1598,30 @@ export function scoringInputFromUnifiedGrant(grant: UnifiedGrant): ScoringOpport
     (code) => !["ALL", "US", "NATIONAL"].includes(String(code).trim().toUpperCase()),
   );
   const eligibleStates = mergedScopeStates.length ? mergedScopeStates : grant.eligibleStates;
+  const resolvedOdds = resolveAwardOdds({
+    text: [grant.title, grant.summaryText ?? "", ...(grant.prerequisites ?? [])]
+      .filter(Boolean)
+      .join("\n"),
+    awardCount: grant.awardCount,
+    applicantCount: grant.historicalApplicantCount,
+  });
+  const awardCount = resolvedOdds.awardCount ?? null;
+  const applicantCount = resolvedOdds.applicantCount;
+  const oddsSourceUrl = grant.officialApplicationUrl ?? grant.directApplyUrl;
+  const derivedLimits = extractHardEligibilityLimits(
+    [grant.title, grant.summaryText ?? "", ...(grant.prerequisites ?? [])]
+      .filter(Boolean)
+      .join("\n"),
+  );
+  // A text that explicitly includes both new and established businesses is
+  // broad, so it overrides a stale narrow tag. A narrow phrase inside a larger
+  // program (for example one prize category) must not gate the whole program.
+  const derivedStages = derivedLimits.stageTags?.some(
+    (tag) => tag === "all_stages" || tag === "0_plus",
+  )
+    ? derivedLimits.stageTags
+    : undefined;
+  const stageTags = derivedStages?.length ? derivedStages : grant.stageTags;
   return {
     id: grant.id,
     title: grant.title,
@@ -1483,7 +1648,8 @@ export function scoringInputFromUnifiedGrant(grant: UnifiedGrant): ScoringOpport
     ...(grant.requiresLowIncome !== undefined
       ? { requiresLowIncome: grant.requiresLowIncome }
       : {}),
-    ...(grant.stageTags !== undefined ? { stageTags: grant.stageTags } : {}),
+    ...(stageTags !== undefined ? { stageTags } : {}),
+    numberOfAwards: awardCount,
     awardFloor: grant.awardFloor,
     awardCeiling: grant.awardCeiling,
     costSharingRequired: grant.costSharingRequired,
@@ -1509,13 +1675,31 @@ export function scoringInputFromUnifiedGrant(grant: UnifiedGrant): ScoringOpport
       ? { requiresDesignatedDistrict: grant.requiresDesignatedDistrict }
       : {}),
     ...(grant.minEmployees !== undefined ? { minEmployees: grant.minEmployees } : {}),
-    ...(grant.historicalApplicantCount !== undefined
+    ...(grant.maxAnnualRevenue !== undefined && grant.maxAnnualRevenue !== null
+      ? { maxAnnualRevenue: grant.maxAnnualRevenue }
+      : {}),
+    ...(grant.maxYearsInBusiness !== undefined && grant.maxYearsInBusiness !== null
+      ? { maxYearsInBusiness: grant.maxYearsInBusiness }
+      : {}),
+    ...(grant.minAge !== undefined && grant.minAge !== null ? { minAge: grant.minAge } : {}),
+    ...(grant.maxAge !== undefined && grant.maxAge !== null ? { maxAge: grant.maxAge } : {}),
+    ...(grant.eligibleIndustries?.length ? { eligibleIndustries: grant.eligibleIndustries } : {}),
+    ...(grant.excludedIndustries?.length ? { excludedIndustries: grant.excludedIndustries } : {}),
+    ...(grant.requiredLicenses?.length ? { requiredLicenses: grant.requiredLicenses } : {}),
+    ...(applicantCount !== undefined || awardCount !== null
       ? {
           competitionMetrics: {
-            applicantCount: {
-              value: grant.historicalApplicantCount,
-              sourceUrl: grant.officialApplicationUrl ?? grant.directApplyUrl,
-            },
+            ...(applicantCount !== undefined
+              ? {
+                  applicantCount: {
+                    value: applicantCount,
+                    sourceUrl: oddsSourceUrl,
+                  },
+                }
+              : {}),
+            ...(awardCount !== null
+              ? { awardsPerCycle: { value: awardCount, sourceUrl: oddsSourceUrl } }
+              : {}),
           },
         }
       : {}),

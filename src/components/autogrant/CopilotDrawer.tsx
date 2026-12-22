@@ -478,6 +478,8 @@ export function CopilotDrawer({
     if (action.type === "draft_summary") label = "Draft a short summary for Vault";
     if (action.type === "draft_custom_document") label = "Create document in Vault";
     if (action.type === "update_intake") label = `Update ${action.field.replaceAll("_", " ")}`;
+    if (action.type === "update_business_story") label = "Update business story";
+    if (action.type === "start_grant_playbook") label = "Add to tracker and open playbook";
     if (action.type === "update_location") label = "Save location";
     if (action.type === "save_application") label = "Save grant to tracker";
     if (action.type === "update_application_status") label = "Update tracker status";
@@ -496,6 +498,17 @@ export function CopilotDrawer({
           <p>
             {action.field}: {action.value}
           </p>
+        )}
+        {action.type === "update_business_story" && (
+          <p className="whitespace-pre-wrap break-words">{action.story}</p>
+        )}
+        {action.type === "start_grant_playbook" && (
+          <div>
+            <p>
+              {action.title} · {action.funder}
+            </p>
+            <p>{action.amount}</p>
+          </div>
         )}
         {action.type === "update_location" && (
           <div>

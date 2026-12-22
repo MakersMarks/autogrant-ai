@@ -13,6 +13,8 @@ import {
   classify,
   classifyGuest,
   closeLabel,
+  criteriaFor,
+  criterionLabel,
   entityFit,
   eligibilityLine,
   regionFromText,
@@ -20,6 +22,7 @@ import {
   publishedAwardMaximum,
   regionLabel,
   restrictionLine,
+  scoringCriteriaSummary,
   tradeFits,
   type PreviewFilters,
 } from "@/lib/grants/preview-fit";
@@ -272,6 +275,32 @@ describe("the real directory", () => {
     expect(ids(cedarRapids.hard)).toContain("ia-main-street-open-4-business");
   });
 
+  it("matches a county program from a full location and lets a local row without a state still reach place matching", () => {
+    const countyOnly = row({
+      counties: ["Linn County"],
+      region: { scope: "state", states: ["IA"] },
+    });
+    expect(
+      classify(countyOnly, filters({ state: "IA", location: "Cedar Rapids, Linn County, IA" })),
+    ).toBe("match");
+    expect(
+      classify(countyOnly, filters({ state: "IA", location: "Davenport, Scott County, IA" })),
+    ).toBe("no");
+    expect(regionFromScope("local_county", undefined)).toEqual({
+      scope: "nationwide",
+      states: [],
+    });
+    expect(
+      regionLabel(
+        row({
+          states: [],
+          cities: ["Los Angeles"],
+          region: { scope: "nationwide", states: [] },
+        }),
+      ),
+    ).toBe("Los Angeles only");
+  });
+
   it("keeps a city-only program out when no town is given", () => {
     const cityOnly = row({
       cities: ["Davenport"],
@@ -434,5 +463,40 @@ describe("guest legal setup and readiness groups", () => {
     expect(classifyGuest(cityOnly, base)?.missing).toBe("city or county");
     expect(classifyGuest(cityOnly, { ...base, location: "Davenport, IA" })?.readiness).toBe("fit");
     expect(classifyGuest(cityOnly, { ...base, location: "Cedar Rapids, IA" })).toBeNull();
+  });
+});
+
+describe("preview scoring criteria", () => {
+  it("shows published weights and drops a duplicate or invented weight", () => {
+    const criteria = criteriaFor(
+      row({
+        rubric_criteria: [
+          { criterion: "Business need", weightPercent: 30 },
+          { criterion: "Impact" },
+          { criterion: "Business need", weightPercent: 50 },
+        ],
+      }),
+    );
+    expect(criteria).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Impact" },
+    ]);
+    expect(criteria.map(criterionLabel)).toEqual(["Business need (30%)", "Impact"]);
+  });
+
+  it("summarizes public card criteria with truncation and a plain fallback", () => {
+    expect(scoringCriteriaSummary(row())).toBe("Not listed — check the funder page");
+    expect(
+      scoringCriteriaSummary(
+        row({
+          rubric_criteria: [
+            { criterion: "Business need", weightPercent: 30 },
+            { criterion: "Impact", weightPercent: 40 },
+            { criterion: "Team", weightPercent: 30 },
+          ],
+        }),
+        2,
+      ),
+    ).toBe("Business need (30%) · Impact (40%) +1 more");
   });
 });

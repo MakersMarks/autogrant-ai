@@ -81,12 +81,17 @@ export const Route = createFileRoute("/grants/state/$code")({
 function StateRoute() {
   const data = Route.useLoaderData();
   const heading = `${data.name} Small Business Grants`;
+  const hasStateRows = data.groups.some((group) => group.key === "in-state");
   return (
     <GrantHubPage
       path={`/grants/state/${data.slug}`}
       heading={heading}
       description={`Checked ${data.name} small business grants and the national programs open to a business in ${data.name}, with the funder's own amount and deadline.`}
-      intro={`The first list holds checked programs that name ${data.name} as the place the business must be. The second list holds national programs open to a business in ${data.name}.`}
+      intro={
+        hasStateRows
+          ? `The first list holds checked programs that name ${data.name} as the place the business must be. The second list holds national programs open to a business in ${data.name}.`
+          : `No checked program names ${data.name} as the place the business must be yet. These national programs are open to a business in ${data.name}.`
+      }
       groups={data.groups}
       today={data.today}
       checkedDate={data.checkedDate}

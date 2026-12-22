@@ -57,6 +57,16 @@ import { identityTagsOnly, standardizedDemographicTags } from "@/lib/grants-gov/
 import { directoryPreviewPrograms } from "@/lib/grants/directory";
 import { dedupePreviewRows, type PreviewProgram } from "@/lib/grants/preview-ranking";
 import {
+  deadlineRepeatText,
+  deadlineTimeText,
+  resolveDeadlineDetail,
+} from "@/lib/grants/deadline-detail";
+import {
+  funderIdentityText,
+  hasFunderIdentity,
+  resolveGrantFunderIdentity,
+} from "@/lib/grants/funder-identity";
+import {
   applyFilters,
   applyGuestFilters,
   businessForIndustry,
@@ -67,6 +77,7 @@ import {
   legalEntityProfileValue,
   localToday,
   OTHER_BUSINESS_KEY,
+  previewHardFacts,
   regionLabel,
   type GuestReadiness,
   type LegalEntity,
@@ -517,6 +528,8 @@ export type GuestSetup = {
   businessDescription: string;
   /** The visitor's town, when they gave one. Optional; it sharpens local matches. */
   city?: string;
+  /** The visitor's county, when they gave one. Optional; county programs need it. */
+  county?: string;
 };
 
 /**
@@ -598,21 +611,26 @@ function guestPreviewFilters(
   businessDescription = "",
   city = "",
   entityOverride?: LegalEntity | null,
+  answers: Readonly<Record<string, unknown>> = {},
+  county = "",
 ): PreviewFilters {
   if (!state || !businessKey) throw new Error("Choose a state and a business type first.");
   if (businessKey === OTHER_BUSINESS_KEY && !businessDescription.trim()) {
     throw new Error("Type your business in your own words first.");
   }
-  const entity =
-    entityOverride !== undefined ? entityOverride : legalEntityFromTags(tags);
+  const entity = entityOverride !== undefined ? entityOverride : legalEntityFromTags(tags);
   const months = monthsFromTags(tags);
+  const hardFacts = previewHardFacts(answers);
+  const place = [city.trim(), county.trim(), state.trim()].filter(Boolean).join(", ");
   return {
     business: businessFromInput(businessKey, businessDescription),
     state,
-    // A town makes city-fenced programs accurate: one for Davenport is not a
-    // match for a founder in Cedar Rapids.
-    ...(city.trim() ? { location: `${city.trim()}, ${state}` } : {}),
+    // A town or county makes local programs accurate: one for Davenport is not
+    // a match for a founder in Cedar Rapids, and a county program needs the
+    // county the visitor is in.
+    ...(place ? { location: place } : {}),
     ...(months === null ? {} : { monthsInBusiness: months }),
+    ...hardFacts,
     owner: ownersFromTags(tags),
     matchRequired: "any",
     fundingForm: "any",
@@ -635,6 +653,8 @@ function filteredGuestMatches(
   businessDescription = "",
   city = "",
   entityOverride?: LegalEntity | null,
+  answers: Readonly<Record<string, unknown>> = {},
+  county = "",
 ) {
   const rows = dedupePreviewRows(directoryPreviewPrograms());
   const filters = guestPreviewFilters(
@@ -644,6 +664,8 @@ function filteredGuestMatches(
     businessDescription,
     city,
     entityOverride,
+    answers,
+    county,
   );
   if (entityOverride === undefined && legalEntityFromTags(tags) === null) {
     return applyFilters(rows, filters).matches;
@@ -658,6 +680,8 @@ export function guestMatchCount(
   businessDescription = "",
   city = "",
   entityOverride?: LegalEntity | null,
+  answers: Readonly<Record<string, unknown>> = {},
+  county = "",
 ): number {
   return filteredGuestMatches(
     state,
@@ -666,6 +690,8 @@ export function guestMatchCount(
     businessDescription,
     city,
     entityOverride,
+    answers,
+    county,
   ).length;
 }
 
@@ -709,12 +735,34 @@ function guestMatchFromRow(
     missingDocuments?: string[];
   },
 ): GuestMatch {
+  const deadlineDetail = resolveDeadlineDetail({
+    text: row.deadline_text,
+    closeDate: row.close_date,
+    stored: row.deadline_detail,
+    today,
+  });
+  const deadlineTime = deadlineTimeText(deadlineDetail);
+  const deadlineRepeat = deadlineRepeatText(deadlineDetail);
+  const closingText = closeLabel(row.close_date, today, row.is_rolling === true, deadlineDetail);
+  const funderIdentity = resolveGrantFunderIdentity(row, { funderType: null, tier: null });
   return {
     id: row.id,
     title: row.title,
-    funder: row.funder_name ?? row.funder ?? "",
+    funder:
+      (hasFunderIdentity(funderIdentity) ? funderIdentityText(funderIdentity) : null) ??
+      row.funder_name ??
+      row.funder ??
+      "",
     region: regionLabel(row),
-    deadline: closeLabel(row.close_date, today, row.is_rolling === true),
+    deadline: [
+      closingText,
+      deadlineTime && !closingText.includes(deadlineDetail.time ?? "__no_time__")
+        ? deadlineTime
+        : "",
+      deadlineRepeat ?? "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
     reason: eligibilityLine(row),
     audienceNote: row.audience_note ?? null,
     url: row.apply_url ?? row.source_url ?? null,
@@ -737,6 +785,7 @@ export function guestMatchList(
   limit = Number.POSITIVE_INFINITY,
   city = "",
   entityOverride?: LegalEntity | null,
+  county = "",
 ): GuestMatch[] {
   const today = localToday();
   return filteredGuestMatches(
@@ -746,6 +795,8 @@ export function guestMatchList(
     businessDescription,
     city,
     entityOverride,
+    {},
+    county,
   )
     .slice(0, limit)
     .map((row) => guestMatchFromRow(row, today));
@@ -762,6 +813,8 @@ export function guestReadinessGroups(
   businessDescription = "",
   city = "",
   entityOverride?: LegalEntity | null,
+  answers: Readonly<Record<string, unknown>> = {},
+  county = "",
 ): GuestMatchGroups {
   const today = localToday();
   const rows = dedupePreviewRows(directoryPreviewPrograms());
@@ -772,11 +825,16 @@ export function guestReadinessGroups(
     businessDescription,
     city,
     entityOverride,
+    answers,
+    county,
   );
   const groups = applyGuestFilters(rows, filters);
   const map = (rowsInGroup: typeof rows, readiness: GuestReadiness) =>
     rowsInGroup.map((row) =>
-      guestMatchFromRow(row, today, { ...(groups.details[row.id] ?? { readiness, reason: "" }), readiness }),
+      guestMatchFromRow(row, today, {
+        ...(groups.details[row.id] ?? { readiness, reason: "" }),
+        readiness,
+      }),
     );
   return {
     fitsNow: map(groups.fitsNow, "fit"),
@@ -826,8 +884,9 @@ export function useSmartYesNoQuiz() {
           businessKey: saved.key,
           businessDescription: saved.description,
           city: saved.city ?? "",
+          county: saved.county ?? "",
         }
-      : { state: "", businessKey: "", businessDescription: "", city: "" };
+      : { state: "", businessKey: "", businessDescription: "", city: "", county: "" };
   });
   const [profileContext, setProfileContext] = useState({
     state: "",
@@ -894,12 +953,11 @@ export function useSmartYesNoQuiz() {
       // already holds answers is never overwritten.
       const choice = loadQuizBusiness();
       const profileLocation = (profile?.location ?? "").trim();
+      const carriedPlace = [choice?.city?.trim(), choice?.county?.trim(), choice?.state]
+        .filter(Boolean)
+        .join(", ");
       const carriedLocation =
-        !profileLocation && choice?.state
-          ? choice.city?.trim()
-            ? `${choice.city.trim()}, ${choice.state}`
-            : choice.state
-          : profileLocation;
+        !profileLocation && choice?.state ? carriedPlace || choice.state : profileLocation;
       if (profileTags.length === 0 && savedSitting) {
         const carried: {
           demographics?: string[];
@@ -1012,8 +1070,15 @@ export function useSmartYesNoQuiz() {
       description: guestSetup.businessDescription,
       state: guestSetup.state,
       city: guestSetup.city ?? "",
+      county: guestSetup.county ?? "",
     });
-  }, [guestSetup.businessKey, guestSetup.businessDescription, guestSetup.state, guestSetup.city]);
+  }, [
+    guestSetup.businessKey,
+    guestSetup.businessDescription,
+    guestSetup.state,
+    guestSetup.city,
+    guestSetup.county,
+  ]);
 
   useEffect(() => {
     if (!guestReady) return;
@@ -1026,6 +1091,8 @@ export function useSmartYesNoQuiz() {
           guestSetup.businessDescription,
           guestSetup.city ?? "",
           legalEntityFromTags(tags),
+          answers as unknown as Record<string, unknown>,
+          guestSetup.county ?? "",
         ),
       );
       setMatchCountError("");
@@ -1044,7 +1111,9 @@ export function useSmartYesNoQuiz() {
     guestSetup.businessKey,
     guestSetup.businessDescription,
     guestSetup.city,
+    guestSetup.county,
     tags,
+    answers,
   ]);
 
   // A known trade skips the work questions it cannot use: a salon is never
@@ -1228,11 +1297,13 @@ export function useSmartYesNoQuiz() {
         guestSetup.businessDescription,
         guestSetup.city ?? "",
         legalEntityFromTags(tags),
+        answers as unknown as Record<string, unknown>,
+        guestSetup.county ?? "",
       );
     } catch {
       return { fitsNow: [], fixFirst: [], notEligible: [] };
     }
-  }, [guest, guestReady, guestSetup, tags]);
+  }, [guest, guestReady, guestSetup, tags, answers]);
   const guestMatches = guestGroups.fitsNow;
 
   const chooseGuestSetup = useCallback((patch: Partial<GuestSetup>) => {

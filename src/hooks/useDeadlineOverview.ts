@@ -17,6 +17,11 @@ import {
 import type { SavedGrant } from "@/lib/grants/watchlist";
 import { useSavedGrants } from "@/hooks/useSavedGrants";
 import { loadHiddenOpenings, saveHiddenOpenings } from "@/lib/grants/hidden-openings";
+import {
+  deadlineRepeatText,
+  deadlineTimeText,
+  resolveDeadlineDetail,
+} from "@/lib/grants/deadline-detail";
 
 export type DeadlineOverview = {
   today: Date;
@@ -96,11 +101,21 @@ export function useDeadlineOverview(
   }
   for (const grant of saved) {
     if (!grant.deadline) continue;
+    const detail = resolveDeadlineDetail({
+      closeDate: grant.deadline,
+      stored: grant.deadlineDetail,
+      today,
+    });
+    const deadlineNote = [deadlineTimeText(detail), deadlineRepeatText(detail)]
+      .filter(Boolean)
+      .join(" · ");
     entries.push({
       id: `opportunity:${grant.id}`,
       source: "opportunity",
       title: grant.title,
-      detail: [grant.funder, grant.amount].filter(Boolean).join(" · ") || "Saved opportunity",
+      detail:
+        [grant.funder, grant.amount, deadlineNote].filter(Boolean).join(" · ") ||
+        "Saved opportunity",
       date: grant.deadline,
       ...(grant.url ? { url: grant.url } : {}),
     });

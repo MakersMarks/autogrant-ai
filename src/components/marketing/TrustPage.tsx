@@ -1,7 +1,11 @@
 import { ArrowRight, Database, Lock, ShieldCheck, Sparkles } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { JsonLd } from "@/components/marketing/JsonLd";
-import { directoryProgramCount, directoryUpdatedAt } from "@/lib/grants/directory";
+import {
+  directoryCoverage,
+  directoryProgramCount,
+  directoryUpdatedAt,
+} from "@/lib/grants/directory";
 import { pageGraph } from "@/lib/seo";
 
 const SUPPORT_EMAIL = "magoneesupport@gmail.com";
@@ -110,8 +114,9 @@ export function TrustPage() {
             the page says so.
           </p>
           <p className="mt-5 inline-flex rounded-full border border-brass/40 bg-white/5 px-3 py-1.5 text-xs font-medium text-brass-pale">
-            {directoryProgramCount} programs checked by hand. Updated{" "}
-            {writtenDate(directoryUpdatedAt)}.
+            {directoryProgramCount} programs checked by hand.{" "}
+            {directoryCoverage(directoryUpdatedAt.slice(0, 10)).open} were open at that check.
+            Updated {writtenDate(directoryUpdatedAt)}.
           </p>
         </div>
       </section>
@@ -201,9 +206,7 @@ export function TrustPage() {
                     <td className="p-3 align-top">Depends on the award</td>
                   </tr>
                   <tr className="even:bg-paper/50">
-                    <td className="p-3 align-top font-medium text-forest">
-                      Scale beyond a grant
-                    </td>
+                    <td className="p-3 align-top font-medium text-forest">Scale beyond a grant</td>
                     <td className="p-3 align-top">
                       Not available as a grant. Growth money usually means a loan or giving up
                       ownership. This plan leaves both out.
@@ -308,7 +311,9 @@ export function TrustPage() {
               </article>
             </div>
 
-            <h3 className="mt-7 font-headline text-lg font-semibold text-forest">What is excluded</h3>
+            <h3 className="mt-7 font-headline text-lg font-semibold text-forest">
+              What is excluded
+            </h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
               We leave out loans and loan guarantees. We also leave out equity and royalties. We
               leave out offtake prepayments too. You must repay them, or they take a share of your
@@ -338,7 +343,9 @@ export function TrustPage() {
                 </ol>
               </div>
               <div className="rounded-xl border border-forest/10 bg-paper p-4">
-                <h3 className="font-headline text-lg font-semibold text-forest">Before you apply</h3>
+                <h3 className="font-headline text-lg font-semibold text-forest">
+                  Before you apply
+                </h3>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-600 marker:text-brass">
                   <li>
                     A grant you do not repay still has rules. You must follow rules for spending,
@@ -371,7 +378,9 @@ export function TrustPage() {
           </section>
 
           <section className="rounded-2xl border border-brass/35 bg-brass-soft/70 p-5 sm:p-7">
-            <h2 className="font-headline text-xl font-semibold text-forest">What we do not claim</h2>
+            <h2 className="font-headline text-xl font-semibold text-forest">
+              What we do not claim
+            </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-700">
               AutoGrant AI helps you write grant papers. It does not give legal advice or promise an
               award. You review and edit every draft, then submit on the funder&apos;s own portal.

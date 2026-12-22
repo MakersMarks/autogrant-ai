@@ -39,11 +39,44 @@ import {
 } from "@/lib/grants/portal-browser";
 import { PORTAL_SIGNIN_EVALUATE_SOURCE } from "@/lib/grants/portal-signin-script";
 import {
+  parsePortalScanStopReason,
+  PORTAL_SCAN_QUEUE_ITEM_LIMIT,
+  PORTAL_SCAN_STOP_MESSAGES,
+  PORTAL_SCAN_VISITED_URL_LIMIT,
+  sanitizePortalScanResume,
+  type PortalSiteScanQueueItem,
+  type PortalSiteScanResume,
+  type PortalSiteScanStopReason,
+} from "@/lib/grants/portal-scan-coverage";
+import {
   extractSectionRequirements,
   type SectionCriterion,
   type SectionPrompt,
 } from "@/lib/grants/section-requirements";
 import { mapSiteGrantToUnified, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
+import {
+  DEFAULT_STAGE_TAGS,
+  extractHardEligibilityLimits,
+  hardLimitLabels,
+  hasHardLimits,
+} from "@/lib/grants/hard-limits";
+import { extractAwardOdds } from "@/lib/grants/award-odds";
+import {
+  deadlineInstantPassed,
+  deadlineLocalDate,
+  deadlineTimeText,
+  hasDeadlineDetail,
+  resolveDeadlineDetail,
+  storableDeadlineDetail,
+  type DeadlineCadence,
+  type DeadlineDetail,
+} from "@/lib/grants/deadline-detail";
+import {
+  funderIdentityText,
+  resolveFunderIdentity,
+  storableFunderIdentity,
+  type SponsorType,
+} from "@/lib/grants/funder-identity";
 
 export const PORTAL_SITE_SCAN_SOURCE_SYSTEM = "owner_portal_scan";
 export const PORTAL_SITE_SCAN_TIMEOUT_MS = 115_000;
@@ -56,6 +89,12 @@ export const PORTAL_SITE_SCAN_TIME_BUDGET_MS = 110_000;
 export const PORTAL_SITE_SCAN_PAGE_DELAY_MIN_MS = 700;
 export const PORTAL_SITE_SCAN_PAGE_DELAY_MAX_MS = 1_500;
 
+export type {
+  PortalSiteScanQueueItem,
+  PortalSiteScanResume,
+  PortalSiteScanStopReason,
+} from "@/lib/grants/portal-scan-coverage";
+
 export type PortalSiteScanPage = {
   url: string;
   title: string;
@@ -64,6 +103,33 @@ export type PortalSiteScanPage = {
   description: string;
   text: string;
   fields: SnapshotField[];
+  /** True when the page text was cut at the per-page character cap. */
+  textTruncated?: boolean;
+  /** True when the page had more form fields than the field cap. */
+  fieldsTruncated?: boolean;
+  /** True when the page had more candidate links than the link cap. */
+  linksTruncated?: boolean;
+  /** URL of the grant page that linked to this application form page. */
+  applicationFor?: string;
+  /** Application links on another website; the scan records them and does not open them. */
+  applyLinks?: string[];
+  /** Text of an apply button on the page, when the page has no application link. */
+  applyControl?: string;
+  /** How an application page was read: signed-in browser page or public server fetch. */
+  applicationSource?: "browser" | "public";
+  /** Official rules, guidelines, instructions or checklist links shown on the page. */
+  documentLinks?: PortalSiteScanDocumentLink[];
+  /** URL of the grant page that linked to this official document. */
+  documentFor?: string;
+  /** Label of the official document as shown on the grant page. */
+  documentLabel?: string;
+  /** How an official document was read: public server fetch from a link. */
+  documentSource?: "public";
+};
+
+export type PortalSiteScanDocumentLink = {
+  url: string;
+  text: string;
 };
 
 export type PortalSiteScanRunnerResult =
@@ -73,6 +139,14 @@ export type PortalSiteScanRunnerResult =
       pagesVisited: number;
       linksFound: number;
       truncated: boolean;
+      unreadPages: number;
+      droppedPages: number;
+      stopReason: PortalSiteScanStopReason;
+      pagesTextTrimmed: number;
+      pagesFieldsTrimmed: number;
+      pagesLinksTrimmed: number;
+      nextQueue?: PortalSiteScanQueueItem[];
+      visitedUrls?: string[];
       message: string;
       startUrl?: string;
     }
@@ -112,6 +186,15 @@ export type PortalSiteScanReport = {
   pagesVisited: number;
   linksFound: number;
   truncated: boolean;
+  unreadPages: number;
+  droppedPages: number;
+  stopReason: PortalSiteScanStopReason;
+  pagesTextTrimmed: number;
+  pagesFieldsTrimmed: number;
+  pagesLinksTrimmed: number;
+  unreadApplyLinks: number;
+  unreadDocumentLinks: number;
+  continueQueued: boolean;
   saved: number;
   admitted: PortalSiteScanAdmitted[];
   skipped: PortalSiteScanSkipped[];
@@ -154,6 +237,7 @@ export function buildPortalSiteScanScript(input: {
   scanUrl?: string | undefined;
   username: string;
   password: string;
+  resume?: PortalSiteScanResume | undefined;
 }): string {
   const loginUrl = portalHttpsUrl(input.loginUrl, "sign-in link").toString();
   const scanUrl = input.scanUrl?.trim()
@@ -162,6 +246,18 @@ export function buildPortalSiteScanScript(input: {
   if (scanUrl && !portalSiteMatches(loginUrl, scanUrl)) {
     throw new Error("Enter a grant list link on the same website as the sign-in page.");
   }
+  const sameSite = (value: string): string => {
+    if (!value.trim()) return "";
+    try {
+      const url = portalHttpsUrl(value, "scan link").toString();
+      return portalSiteMatches(loginUrl, url) ? url : "";
+    } catch {
+      return "";
+    }
+  };
+  const resume = sanitizePortalScanResume(input.resume, sameSite);
+  const resumeQueue = resume?.queue ?? [];
+  const resumeVisited = resume?.visited ?? [];
   const cfg = scriptSafeJson({
     loginUrl,
     loginHost: portalHost(loginUrl),
@@ -172,9 +268,14 @@ export function buildPortalSiteScanScript(input: {
     maxText: PORTAL_SITE_SCAN_MAX_TEXT,
     maxFields: PORTAL_SITE_SCAN_MAX_FIELDS,
     maxLinks: PORTAL_SITE_SCAN_MAX_LINKS,
+    maxQueueLinks: PORTAL_SCAN_QUEUE_ITEM_LIMIT,
+    visitedLimit: PORTAL_SCAN_VISITED_URL_LIMIT,
+    stopMessages: PORTAL_SCAN_STOP_MESSAGES,
     timeBudgetMs: PORTAL_SITE_SCAN_TIME_BUDGET_MS,
     minDelayMs: PORTAL_SITE_SCAN_PAGE_DELAY_MIN_MS,
     maxDelayMs: PORTAL_SITE_SCAN_PAGE_DELAY_MAX_MS,
+    resumeQueue,
+    resumeVisited,
   });
   return String.raw`async ({ page }) => {
   const cfg = ${cfg};
@@ -322,19 +423,37 @@ export function buildPortalSiteScanScript(input: {
         "write here",
       ];
       const fields = [];
-      const nodes = document.querySelectorAll("textarea, [contenteditable='true'], [role='textbox']");
-      for (let i = 0; i < nodes.length && fields.length < maxFields; i += 1) {
+      let fieldsTruncated = false;
+      const nodes = document.querySelectorAll(
+        "textarea, input:not([type]), input[type='text'], input[type='email'], input[type='tel'], input[type='url'], input[type='number'], [contenteditable='true'], [role='textbox']",
+      );
+      for (let i = 0; i < nodes.length; i += 1) {
         const el = nodes[i];
-        if (el.tagName === "INPUT" && el.type === "hidden") continue;
+        if (
+          el.tagName === "INPUT" &&
+          ["hidden", "password", "submit", "button", "reset", "file"].includes(
+            String(el.type || "").toLowerCase(),
+          )
+        ) continue;
         const info = labelFor(el);
         const lowerLabel = info.label.toLowerCase();
         if (info.label.length < 3 || skipStart.some((word) => lowerLabel.startsWith(word))) continue;
+        if (fields.length >= maxFields) {
+          fieldsTruncated = true;
+          break;
+        }
         const max = Number(el.getAttribute("maxlength") || 0);
         fields.push({
           label: info.label,
           help: info.help,
           required: !!(el.required || el.getAttribute("aria-required") === "true"),
           maxLength: max > 0 ? max : 0,
+          kind:
+            el.tagName === "TEXTAREA" ||
+            el.getAttribute("contenteditable") === "true" ||
+            el.getAttribute("role") === "textbox"
+              ? "long"
+              : "short",
         });
       }
       const headingNode = document.querySelector('h1, [role="heading"][aria-level="1"]');
@@ -353,11 +472,17 @@ export function buildPortalSiteScanScript(input: {
       const footerLinkText = /^(?:about(?: us)?|contact(?: us)?|privacy(?: policy)?|terms(?: of (?:use|service))?|cookie(?: policy| settings)?|donate(?: now)?|follow us)$/i;
       const socialHost = /(?:^|\.)(?:facebook|linkedin|twitter|x|instagram|youtube|tiktok)\.com$/i;
       const grantWord = /(?:grant|fund|program|opportunit|award|microgrant|capital|financ|eligib|apply)/i;
+      const grantDetailWord = /(?:grant|fund|program|opportunit|award|microgrant|capital|financ|eligib)/i;
+      const applyWord = /\b(?:apply\s+(?:now|here|today|online|for (?:this|the) grant)|start\s+(?:your\s+|the\s+)?application|start\s+applying|begin\s+(?:your\s+|the\s+)?(?:application|applying)|application\s+form|complete\s+(?:your\s+|the\s+)?application|submit\s+(?:your\s+|the\s+)?application)\b|^apply$/i;
       const pageWord = /^(?:next|previous|prev|older|newer|more|page\s*\d+|\d{1,2})$/i;
       const pageHref = /(?:\?|&)(?:page|p|pg|paged|offset)=|\/page\/\d+/i;
       const links = [];
+      let linksTruncated = false;
+      const externalApplyLinks = [];
+      const documentLinks = [];
+      const docWord = /\b(?:guidelines?|official rules|rules|instructions|application (?:guide|instructions|requirements|checklist|form)|program guide|funding guide|checklist|required documents|supporting documents|scoring rubric|rubric|review criteria|eligibility requirements?|frequently asked questions|faqs?)\b/i;
       const anchors = document.querySelectorAll("a[href]");
-      for (let i = 0; i < anchors.length && links.length < maxLinks; i += 1) {
+      for (let i = 0; i < anchors.length; i += 1) {
         const el = anchors[i];
         const raw = String(el.href || el.getAttribute("href") || "");
         if (!/^https:/i.test(raw)) continue;
@@ -367,36 +492,86 @@ export function buildPortalSiteScanScript(input: {
         } catch (error) {
           continue;
         }
-        if (!hostMatches(parsed.hostname, loginHost)) continue;
         if (socialHost.test(parsed.hostname)) continue;
         const text = clean(
           el.innerText || el.textContent || el.getAttribute("aria-label") || el.title || "",
         ).slice(0, 180);
         const rel = String(el.getAttribute("rel") || "").toLowerCase();
         const trimmedText = text.trim();
+        const isApplyLink = applyWord.test(trimmedText);
         if (
           skipLink.test(parsed.pathname + parsed.search) ||
           skipLinkText.test(trimmedText) ||
           footerLinkText.test(trimmedText)
         ) continue;
+        const isDocFile = /\.(?:pdf|docx?)(?:$|[?#])/i.test(raw);
+        const isDocWord = docWord.test(trimmedText);
+        if (
+          !isApplyLink &&
+          documentLinks.length < 4 &&
+          (isDocFile || isDocWord) &&
+          (isDocWord ||
+            /(?:applications?|grants?|funding|program|guidelines?|instructions|requirements?|checklist|rules?|rubric|criteria|faq|how to apply)/i.test(
+              trimmedText,
+            ))
+        ) {
+          const docHref = raw.split("#")[0].slice(0, 600);
+          if (!documentLinks.some((entry) => entry.url === docHref)) {
+            documentLinks.push({ url: docHref, text: trimmedText.slice(0, 160) });
+          }
+        }
+        if (!isApplyLink && (isDocFile || isDocWord)) continue;
+        if (!hostMatches(parsed.hostname, loginHost)) {
+          if (isApplyLink && externalApplyLinks.length < 3) {
+            const cleanHref = raw.split("#")[0].slice(0, 600);
+            if (!externalApplyLinks.includes(cleanHref)) externalApplyLinks.push(cleanHref);
+          }
+          continue;
+        }
         const isPagination =
           rel.includes("next") || rel.includes("prev") || (pageWord.test(text) && pageHref.test(raw));
+        const isApplication = isApplyLink && !grantDetailWord.test(text);
         const isGrant = grantWord.test(text) || grantWord.test(parsed.pathname + parsed.search);
-        if (!isPagination && !isGrant) continue;
-        links.push({ href: raw, text, kind: isPagination ? "page" : "grant" });
+        if (!isPagination && !isGrant && !isApplication) continue;
+        if (links.length >= maxLinks) {
+          linksTruncated = true;
+          break;
+        }
+        links.push({
+          href: raw,
+          text,
+          kind: isPagination ? "page" : isApplication ? "application" : "grant",
+        });
       }
+      let applyControl = "";
+      const controls = document.querySelectorAll(
+        "button, [role='button'], input[type='submit'], input[type='button']",
+      );
+      for (let i = 0; i < controls.length && !applyControl; i += 1) {
+        const el = controls[i];
+        const label = clean(
+          el.innerText || el.value || el.getAttribute("aria-label") || "",
+        ).slice(0, 80);
+        if (label && applyWord.test(label)) applyControl = label;
+      }
+      const fullText = String((document.body && document.body.innerText) || "")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
       return {
         url: location.href,
         title: clean(document.title).slice(0, 300),
         heading: textOf(headingNode).slice(0, 200),
         siteName: meta("og:site_name").slice(0, 160),
         description: (meta("description") || meta("og:description")).slice(0, 600),
-        text: String((document.body && document.body.innerText) || "")
-          .replace(/\n{3,}/g, "\n\n")
-          .trim()
-          .slice(0, maxText),
+        text: fullText.slice(0, maxText),
+        textTruncated: fullText.length > maxText,
+        fieldsTruncated,
+        linksTruncated,
         fields,
         links,
+        applyLinks: externalApplyLinks,
+        applyControl,
+        documentLinks,
       };
     },
     { loginHost: cfg.loginHost, maxText: cfg.maxText, maxFields: cfg.maxFields, maxLinks: cfg.maxLinks },
@@ -493,23 +668,49 @@ export function buildPortalSiteScanScript(input: {
       );
     }
 
-    const queue = [start];
-    const queued = new Set([start]);
+    const queue = [];
+    const droppedLinks = new Set();
     const visited = new Set();
+    for (const value of Array.isArray(cfg.resumeVisited) ? cfg.resumeVisited : []) {
+      const url = normalizeUrl(value, start);
+      if (url) visited.add(url);
+    }
+    for (const item of Array.isArray(cfg.resumeQueue) ? cfg.resumeQueue : []) {
+      const url = normalizeUrl(item && item.url, start);
+      if (!url || visited.has(url) || queue.some((entry) => entry.url === url)) continue;
+      queue.push({
+        url,
+        from: normalizeUrl(item && item.from, start),
+        application: !!(item && item.application),
+      });
+    }
+    const resumed = queue.length > 0;
+    if (!resumed) queue.push({ url: start, from: "", application: false });
+    const queued = new Set(visited);
+    for (const entry of queue) queued.add(entry.url);
+    if (!resumed) queued.add(start);
     const pages = [];
     let linksFound = 0;
     let truncated = false;
     let blockedReason = "";
+    let stopReason = "";
+    let pagesTextTrimmed = 0;
+    let pagesFieldsTrimmed = 0;
+    let pagesLinksTrimmed = 0;
     let currentInBrowser = normalizeUrl(page.url());
-    let firstPage = true;
+    let firstPage = !resumed;
+    let attempts = 0;
 
-    for (let index = 0; index < cfg.maxPages && queue.length > 0; index += 1) {
+    while (pages.length < cfg.maxPages && queue.length > 0 && attempts < cfg.maxPages * 6) {
+      attempts += 1;
       if (Date.now() - startedAt > cfg.timeBudgetMs) {
         truncated = true;
+        stopReason = "time_limit";
         break;
       }
-      const nextUrl = queue.shift();
-      if (!nextUrl || visited.has(nextUrl)) continue;
+      const next = queue.shift();
+      const nextUrl = next ? next.url : "";
+      if (!next || !nextUrl || visited.has(nextUrl)) continue;
       if (currentInBrowser !== nextUrl) {
         try {
           await page.goto(nextUrl, { waitUntil: "domcontentloaded", timeout: 12000 });
@@ -529,7 +730,15 @@ export function buildPortalSiteScanScript(input: {
       } catch (error) {
         landedHost = "";
       }
+      const skipApplicationWall = () => {
+        visited.add(nextUrl);
+        currentInBrowser = normalizeUrl(page.url());
+      };
       if (!siteMatches(landedHost, cfg.loginHost)) {
+        if (next.application) {
+          skipApplicationWall();
+          continue;
+        }
         if (pages.length === 0) {
           return result(
             "needs_user",
@@ -538,10 +747,15 @@ export function buildPortalSiteScanScript(input: {
           );
         }
         blockedReason = "off_site";
+        stopReason = "off_site";
         truncated = true;
         break;
       }
       if (pageState.hasCaptcha) {
+        if (next.application) {
+          skipApplicationWall();
+          continue;
+        }
         if (pages.length === 0) {
           return result(
             "needs_user",
@@ -550,10 +764,15 @@ export function buildPortalSiteScanScript(input: {
           );
         }
         blockedReason = "captcha";
+        stopReason = "captcha";
         truncated = true;
         break;
       }
       if (pageState.hasMfa) {
+        if (next.application) {
+          skipApplicationWall();
+          continue;
+        }
         if (pages.length === 0) {
           return result(
             "needs_user",
@@ -562,16 +781,20 @@ export function buildPortalSiteScanScript(input: {
           );
         }
         blockedReason = "mfa";
+        stopReason = "mfa";
         truncated = true;
         break;
       }
       const info = await screen();
-      if (pageRole(info) === "settings") {
-        visited.add(nextUrl);
-        currentInBrowser = normalizeUrl(page.url());
+      if (!next.application && pageRole(info) === "settings") {
+        skipApplicationWall();
         continue;
       }
       if (pageState.hasPassword) {
+        if (next.application) {
+          skipApplicationWall();
+          continue;
+        }
         if (pages.length === 0) {
           return result(
             "needs_user",
@@ -580,6 +803,7 @@ export function buildPortalSiteScanScript(input: {
           );
         }
         blockedReason = "sign_in";
+        stopReason = "sign_in";
         truncated = true;
         break;
       }
@@ -591,7 +815,7 @@ export function buildPortalSiteScanScript(input: {
       }
       visited.add(nextUrl);
       visited.add(snapshotUrl);
-      pages.push({
+      const pageRecord = {
         url: snapshotUrl,
         title: cleanValue(snapshot.title, 300),
         heading: cleanValue(snapshot.heading, 200),
@@ -599,11 +823,28 @@ export function buildPortalSiteScanScript(input: {
         description: cleanValue(snapshot.description, 600),
         text: cleanLong(snapshot.text, cfg.maxText),
         fields: Array.isArray(snapshot.fields) ? snapshot.fields.slice(0, cfg.maxFields) : [],
-      });
+        ...(snapshot.textTruncated ? { textTruncated: true } : {}),
+        ...(snapshot.fieldsTruncated ? { fieldsTruncated: true } : {}),
+        ...(snapshot.linksTruncated ? { linksTruncated: true } : {}),
+        ...(next.application && next.from ? { applicationFor: next.from } : {}),
+        ...(Array.isArray(snapshot.applyLinks) && snapshot.applyLinks.length
+          ? { applyLinks: snapshot.applyLinks.slice(0, 3) }
+          : {}),
+        ...(snapshot.applyControl ? { applyControl: cleanValue(snapshot.applyControl, 80) } : {}),
+        ...(Array.isArray(snapshot.documentLinks) && snapshot.documentLinks.length
+          ? { documentLinks: snapshot.documentLinks.slice(0, 4) }
+          : {}),
+      };
+      pages.push(pageRecord);
+      if (snapshot.textTruncated) pagesTextTrimmed += 1;
+      if (snapshot.fieldsTruncated) pagesFieldsTrimmed += 1;
+      if (snapshot.linksTruncated) pagesLinksTrimmed += 1;
       const links = Array.isArray(snapshot.links) ? snapshot.links : [];
       linksFound += links.length;
       const pageLinks = [];
       const grantLinks = [];
+      const applicationLinks = [];
+      const applicationHrefs = [];
       for (const link of links) {
         if (!link || typeof link !== "object") continue;
         const href = normalizeUrl(link.href, snapshotUrl);
@@ -620,20 +861,38 @@ export function buildPortalSiteScanScript(input: {
         if (!host || !siteMatches(host, cfg.loginHost)) continue;
         if (socialHost.test(host)) continue;
         if (skipLinkPath.test(pathAndSearch)) continue;
-        if (queued.size >= cfg.maxPages * 4) {
+        const application = link.kind === "application";
+        if (!next.application && application && applicationHrefs.length < 2) {
+          applicationHrefs.push(href);
+        }
+        if (application && (next.application || applicationLinks.length >= 2)) continue;
+        if (queued.size >= cfg.maxQueueLinks) {
           truncated = true;
-          break;
+          if (droppedLinks.size < cfg.maxQueueLinks) droppedLinks.add(href);
+          continue;
         }
         queued.add(href);
-        if (link.kind === "page") pageLinks.push(href);
-        else grantLinks.push(href);
+        if (link.kind === "page") pageLinks.push({ url: href, from: "", application: false });
+        else if (application) applicationLinks.push({ url: href, from: snapshotUrl, application: true });
+        else grantLinks.push({ url: href, from: "", application: false });
+      }
+      if (applicationHrefs.length) {
+        const existing = Array.isArray(pageRecord.applyLinks) ? pageRecord.applyLinks.slice() : [];
+        for (const href of applicationHrefs) {
+          if (!existing.includes(href)) existing.push(href);
+        }
+        pageRecord.applyLinks = existing.slice(0, 3);
       }
       if (pageLinks.length) queue.unshift(...pageLinks);
+      if (applicationLinks.length) queue.unshift(...applicationLinks);
       queue.push(...grantLinks);
       currentInBrowser = normalizeUrl(page.url());
     }
 
-    if (queue.length > 0) truncated = true;
+    if (queue.length > 0 || droppedLinks.size > 0) {
+      truncated = true;
+      if (!stopReason) stopReason = pages.length >= cfg.maxPages ? "page_limit" : "queue_limit";
+    }
     if (pages.length === 0) {
       return result(
         "error",
@@ -643,22 +902,25 @@ export function buildPortalSiteScanScript(input: {
     }
     let message =
       "Read " + pages.length + " page" + (pages.length === 1 ? "" : "s") + " from the grant site.";
-    if (blockedReason === "captcha") {
-      message += " AutoGrant stopped at a CAPTCHA or human check.";
-    } else if (blockedReason === "mfa") {
-      message += " AutoGrant stopped at a verification code.";
-    } else if (blockedReason === "sign_in") {
-      message += " AutoGrant stopped when the site asked for a sign-in again.";
-    } else if (blockedReason === "off_site") {
-      message += " AutoGrant stopped at a link to another website.";
+    if (blockedReason && cfg.stopMessages[blockedReason]) {
+      message += " " + cfg.stopMessages[blockedReason];
     } else if (truncated) {
       message += " The scan reached its page or time limit.";
     }
+    const nextQueue = queue.slice(0, cfg.maxQueueLinks);
     return result("ok", message, {
       pages,
       pagesVisited: pages.length,
       linksFound,
       truncated,
+      unreadPages: queue.length + droppedLinks.size,
+      droppedPages: droppedLinks.size,
+      stopReason,
+      pagesTextTrimmed,
+      pagesFieldsTrimmed,
+      pagesLinksTrimmed,
+      ...(truncated && nextQueue.length ? { nextQueue } : {}),
+      visitedUrls: Array.from(visited).slice(0, cfg.visitedLimit),
       startUrl: start,
     });
   } catch (error) {
@@ -697,7 +959,12 @@ export function parsePortalSiteScanResult(value: unknown): PortalSiteScanRunnerR
     if (!row) continue;
     const url = safeHttpsUrl(row["url"]);
     if (!url) continue;
+    const rawText = typeof row["text"] === "string" ? row["text"].trim() : "";
     const text = cleanText(row["text"], PORTAL_SITE_SCAN_MAX_TEXT);
+    const textTruncated =
+      row["textTruncated"] === true || rawText.length > PORTAL_SITE_SCAN_MAX_TEXT;
+    const fieldsTruncated = row["fieldsTruncated"] === true;
+    const linksTruncated = row["linksTruncated"] === true;
     const fields: SnapshotField[] = [];
     const rawFields = Array.isArray(row["fields"]) ? row["fields"] : [];
     for (const fieldItem of rawFields) {
@@ -709,14 +976,37 @@ export function parsePortalSiteScanResult(value: unknown): PortalSiteScanRunnerR
       const length = Number(field["maxLength"]);
       const maxLength =
         Number.isFinite(length) && length > 0 && length <= 100_000 ? Math.floor(length) : undefined;
+      const fieldKind =
+        field["kind"] === "short" ? "short" : field["kind"] === "long" ? "long" : undefined;
       fields.push({
         label,
         help: clean(field["help"], 300),
         required: field["required"] === true,
         ...(maxLength ? { maxLength } : {}),
+        ...(fieldKind ? { kind: fieldKind } : {}),
       });
     }
     if (!text && fields.length === 0) continue;
+    const applicationFor = safeHttpsUrl(row["applicationFor"]);
+    const applyLinks = (Array.isArray(row["applyLinks"]) ? row["applyLinks"] : [])
+      .map((link) => safeHttpsUrl(link))
+      .filter((link): link is string => Boolean(link))
+      .filter((link, index, list) => list.indexOf(link) === index)
+      .slice(0, 3);
+    const applyControl = clean(row["applyControl"], 80);
+    const documentLinks: PortalSiteScanDocumentLink[] = [];
+    const rawDocumentLinks = Array.isArray(row["documentLinks"]) ? row["documentLinks"] : [];
+    for (const item of rawDocumentLinks) {
+      if (documentLinks.length >= 4) break;
+      const doc = asRecord(item);
+      const docUrl = doc ? safeHttpsUrl(doc["url"]) : undefined;
+      if (!doc || !docUrl) continue;
+      if (documentLinks.some((entry) => entry.url === docUrl)) continue;
+      documentLinks.push({ url: docUrl, text: clean(doc["text"], 160) });
+    }
+    const documentFor = safeHttpsUrl(row["documentFor"]);
+    const documentLabel = clean(row["documentLabel"], 160);
+    const documentSource = row["documentSource"] === "public" ? ("public" as const) : undefined;
     pages.push({
       url,
       title: clean(row["title"], 300),
@@ -725,6 +1015,16 @@ export function parsePortalSiteScanResult(value: unknown): PortalSiteScanRunnerR
       description: clean(row["description"], 600),
       text,
       fields,
+      ...(textTruncated ? { textTruncated: true } : {}),
+      ...(fieldsTruncated ? { fieldsTruncated: true } : {}),
+      ...(linksTruncated ? { linksTruncated: true } : {}),
+      ...(applicationFor && applicationFor !== url ? { applicationFor } : {}),
+      ...(applyLinks.length ? { applyLinks } : {}),
+      ...(applyControl ? { applyControl } : {}),
+      ...(documentLinks.length ? { documentLinks } : {}),
+      ...(documentFor && documentFor !== url ? { documentFor } : {}),
+      ...(documentLabel ? { documentLabel } : {}),
+      ...(documentSource ? { documentSource } : {}),
     });
   }
   const pagesVisitedRaw = Number(record["pagesVisited"]);
@@ -734,6 +1034,32 @@ export function parsePortalSiteScanResult(value: unknown): PortalSiteScanRunnerR
       : pages.length;
   const linksRaw = Number(record["linksFound"]);
   const linksFound = Number.isFinite(linksRaw) && linksRaw >= 0 ? Math.floor(linksRaw) : 0;
+  const unreadRaw = Number(record["unreadPages"]);
+  const unreadPages = Number.isFinite(unreadRaw) && unreadRaw >= 0 ? Math.floor(unreadRaw) : 0;
+  const droppedRaw = Number(record["droppedPages"]);
+  const droppedPages = Number.isFinite(droppedRaw) && droppedRaw >= 0 ? Math.floor(droppedRaw) : 0;
+  const textTrimmedRaw = Number(record["pagesTextTrimmed"]);
+  const pagesTextTrimmed =
+    Number.isFinite(textTrimmedRaw) && textTrimmedRaw >= 0
+      ? Math.floor(textTrimmedRaw)
+      : pages.filter((page) => page.textTruncated).length;
+  const fieldsTrimmedRaw = Number(record["pagesFieldsTrimmed"]);
+  const pagesFieldsTrimmed =
+    Number.isFinite(fieldsTrimmedRaw) && fieldsTrimmedRaw >= 0
+      ? Math.floor(fieldsTrimmedRaw)
+      : pages.filter((page) => page.fieldsTruncated).length;
+  const linksTrimmedRaw = Number(record["pagesLinksTrimmed"]);
+  const pagesLinksTrimmed =
+    Number.isFinite(linksTrimmedRaw) && linksTrimmedRaw >= 0
+      ? Math.floor(linksTrimmedRaw)
+      : pages.filter((page) => page.linksTruncated).length;
+  const stopReason = parsePortalScanStopReason(record["stopReason"]);
+  const resume = sanitizePortalScanResume(
+    { queue: record["nextQueue"], visited: record["visitedUrls"] },
+    (url) => safeHttpsUrl(url) ?? "",
+  );
+  const nextQueue: PortalSiteScanQueueItem[] = resume?.queue ?? [];
+  const visitedUrls = resume?.visited ?? [];
   const startUrl = safeHttpsUrl(record["startUrl"]);
   return {
     status: "ok",
@@ -741,6 +1067,14 @@ export function parsePortalSiteScanResult(value: unknown): PortalSiteScanRunnerR
     pagesVisited,
     linksFound,
     truncated: record["truncated"] === true,
+    unreadPages,
+    droppedPages,
+    stopReason,
+    pagesTextTrimmed,
+    pagesFieldsTrimmed,
+    pagesLinksTrimmed,
+    ...(nextQueue.length ? { nextQueue } : {}),
+    ...(visitedUrls.length ? { visitedUrls } : {}),
     message: message || "Read the grant pages on this site.",
     ...(startUrl ? { startUrl } : {}),
   };
@@ -891,10 +1225,26 @@ function scanUnits(text: string): string[] {
         ? `${line}: ${next}`
         : "";
     for (const piece of joined ? [line, joined] : [line]) {
-      const sentences = piece
-        .split(/(?<=[.!?])\s+/u)
-        .map((part) => part.trim())
-        .filter(Boolean);
+      const sentences: string[] = [];
+      for (const part of piece.split(/(?<=[.!?])\s+/u)) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+        const previous = sentences[sentences.length - 1];
+        const joinsZone =
+          Boolean(previous) &&
+          /\b(?:a|p)\.m\.$/iu.test(previous ?? "") &&
+          /^(?:Eastern|Central|Mountain|Pacific|Alaska|Hawaii|Atlantic|UTC|GMT|ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|AKST|AKDT|HST|AST|ADT|local\s+time)\b/iu.test(
+            trimmed,
+          );
+        const joinsAbbreviation =
+          Boolean(previous) &&
+          /\b(?:e\.g|i\.e|u\.s|no|st|ft|mt|dr|mr|mrs|ms|jr|sr)\.$/iu.test(previous ?? "");
+        if (previous && (joinsZone || joinsAbbreviation)) {
+          sentences[sentences.length - 1] = `${previous} ${trimmed}`;
+        } else {
+          sentences.push(trimmed);
+        }
+      }
       for (const sentence of sentences) add(sentence);
     }
   }
@@ -919,11 +1269,13 @@ function pageGrantTitle(page: PortalSiteScanPage): string {
 }
 
 function pageFunder(page: PortalSiteScanPage): string {
-  const label =
-    /\b(?:funder|grantor)\s*[:\-–]\s*([^\n]{2,100})/iu.exec(page.text) ??
-    /\b(?:offered|administered|awarded|sponsored|funded|presented|powered|backed)\s+by\s+([A-Z][^\n.]{2,80})/u.exec(
-      page.text,
-    );
+  const identity = resolveFunderIdentity({
+    text: page.text,
+    pageUrl: page.url,
+    siteName: page.siteName,
+  });
+  if (identity?.name && !isJunkListingFunder(identity.name)) return identity.name;
+  const label = /\b(?:funder|grantor)\s*[:\-–]\s*([^\n]{2,100})/iu.exec(page.text);
   const fromLabel = clean(label?.[1] ?? "", 120);
   if (fromLabel.length >= 2 && !isJunkListingFunder(fromLabel)) return fromLabel;
   const siteName =
@@ -1130,11 +1482,14 @@ function findOpenWindow(
   isRolling: boolean;
   closed: boolean;
   explicitOpen: boolean;
+  deadlineDetail: DeadlineDetail;
 } {
   const units = scanUnits(text);
   const fallbackYear = now.getUTCFullYear();
   const closes: string[] = [];
   const opens: string[] = [];
+  const closeUnits: string[] = [];
+  const scheduleUnits: string[] = [];
   let isRolling = false;
   let closed = false;
   let explicitOpen = false;
@@ -1190,6 +1545,7 @@ function findOpenWindow(
     const rollingMatch = rollingPattern.exec(unit);
     if (rollingMatch) {
       isRolling = true;
+      if (!scheduleUnits.includes(unit)) scheduleUnits.push(unit);
     } else if (
       /\b(?:year[- ]round|ongoing|continuous)\b/iu.test(unit) &&
       /\b(?:applications?|grant|funding|program|apply)\b/iu.test(unit)
@@ -1206,16 +1562,28 @@ function findOpenWindow(
       if (first && second) {
         opens.push(first);
         closes.push(second);
+        closeUnits.push(unit);
         rangeFound = true;
       }
     }
     if (!rangeFound) {
+      const closesBefore = closes.length;
       for (const pattern of closePatterns) {
         const match = pattern.exec(unit);
         if (!match) continue;
         const value = parseDateToken(match[1] ?? "", year);
         if (value) closes.push(value);
       }
+      if (closes.length > closesBefore) closeUnits.push(unit);
+    }
+    if (
+      /\b(?:monthly|quarterly|annual(?:ly)?|yearly|each\s+month|every\s+month|each\s+quarter|every\s+quarter|each\s+year|every\s+year|last\s+day\s+of\s+the\s+month|postmarked\s+by)\b/iu.test(
+        unit,
+      ) &&
+      /\b(?:applications?|apply|submissions?|deadline|due|postmarked|closes?)\b/iu.test(unit) &&
+      !scheduleUnits.includes(unit)
+    ) {
+      scheduleUnits.push(unit);
     }
     const openMatch = openPattern.exec(unit);
     if (openMatch) {
@@ -1226,13 +1594,31 @@ function findOpenWindow(
 
   const closeDate = closes.length ? (closes.slice().sort().at(-1) ?? null) : null;
   const openDate = opens.length ? (opens.slice().sort()[0] ?? null) : null;
-  return { openDate, closeDate, isRolling, closed, explicitOpen };
+  const deadlineSource = [
+    ...closeUnits,
+    ...scheduleUnits.filter((unit) => !closeUnits.includes(unit)),
+  ]
+    .slice(0, 4)
+    .join("\n");
+  const deadlineDetail = resolveDeadlineDetail({
+    text: deadlineSource,
+    closeDate,
+    today: now,
+  });
+  return {
+    openDate,
+    closeDate,
+    isRolling,
+    closed,
+    explicitOpen: explicitOpen || Boolean(deadlineDetail.cadence),
+    deadlineDetail,
+  };
 }
 
 function findEligibility(text: string): { eligible: boolean; quote: string; reason: string } {
   const units = scanUnits(text);
   const excludedPattern =
-    /\b(?:for[- ]profit(?:\s+(?:businesses|companies|entities|organizations))?\s+(?:are|is)\s+(?:not|ineligible)|not\s+(?:eligible|open)\s+to\s+for[- ]profit|(?:only|exclusively)\s+(?:open\s+to\s+|available\s+to\s+|for\s+)?(?:non-?profits?|501\(c\)\(3\)|individuals|students)|must\s+be\s+(?:a\s+)?(?:non-?profit|501\(c\)\(3\))|(?:for\s+)?non-?profits?(?:\s+organizations?)?[^.]{0,20}\bonly\b|non-?profits?\s+only|(?:small[- ]business(?:es)?|business(?:es)?|for[- ]profit)\b[^.]{0,30}\b(?:are|is)?\s*(?:not|aren't|ineligible)\s+(?:eligible|able to apply|permitted))\b/iu;
+    /\b(?:for[- ]profit(?:\s+(?:businesses|companies|entities|organizations))?\s+(?:are|is)\s+(?:not|ineligible)|not\s+(?:eligible|open)\s+to\s+for[- ]profit|(?:open\s+)?(?:only|exclusively)\s+(?:open\s+to\s+|available\s+to\s+|to\s+|for\s+)?(?:non-?profits?|501\(c\)\(3\)|individuals|students)|must\s+be\s+(?:a\s+)?(?:non-?profit|501\(c\)\(3\))|(?:for\s+)?non-?profits?(?:\s+organizations?)?[^.]{0,20}\bonly\b|non-?profits?\s+only|(?:small[- ]business(?:es)?|business(?:es)?|for[- ]profit)\b[^.]{0,30}\b(?:are|is)?\s*(?:not|aren't|ineligible)\s+(?:eligible|able to apply|permitted))(?!\w)/iu;
   const forProfitPattern = /\bfor[- ]profit\b/iu;
   const businessPattern =
     /\b(?:small[- ]business(?:es)?|business(?:es)?|business owners?|entrepreneurs?|startups?|founders?|companies|corporations?|LLCs?|sole proprietors?)\b/iu;
@@ -1257,7 +1643,7 @@ function findEligibility(text: string): { eligible: boolean; quote: string; reas
     }
   }
   if (excludedQuote) {
-    const nonprofitOnly = /\b(?:non-?profit|501\(c\)\(3\))\b/iu.test(excludedQuote);
+    const nonprofitOnly = /\bnon-?profit|501\(c\)\(3\)(?!\w)/iu.test(excludedQuote);
     return {
       eligible: false,
       quote: excludedQuote,
@@ -1365,8 +1751,104 @@ function findSizeLimit(text: string): string {
   return unit ? clean(unit, 280) : "";
 }
 
+const LOCAL_PLACE_STOP =
+  /^(?:small|business|businesses|grant|grants|program|programs|fund|funds|funding|loan|loans|microgrant|microgrants|application|applications|award|awards|relief|revitalization|improvement|opportunity|initiative|economic|development|office|department|authority|chamber|coalition|services|service|eligibility|resources?)$/iu;
+
+const NOT_A_PLACE =
+  /^(?:the|this|that|our|your|united\s+states|u\.?s\.?a?|usa|america|nationwide|statewide|january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|spring|summer|fall|autumn|winter)$/iu;
+
+function cleanPlaceName(raw: string): string {
+  const words = clean(raw, 80)
+    .replace(/[.,;:]+$/u, "")
+    .split(/\s+/u)
+    .filter(Boolean);
+  while (words.length && LOCAL_PLACE_STOP.test(words[words.length - 1]!)) words.pop();
+  const name = words
+    .join(" ")
+    .replace(/^The\s+/u, "")
+    .trim();
+  if (name.length < 2 || name.length > 60) return "";
+  if (NOT_A_PLACE.test(name)) return "";
+  if (
+    STATE_NAME_ENTRIES.some(
+      (entry) =>
+        entry.name.toLowerCase() === name.toLowerCase() || entry.code === name.toUpperCase(),
+    )
+  ) {
+    return "";
+  }
+  return name;
+}
+
+function findLocalPlaces(
+  units: string[],
+  contextPattern: RegExp,
+): { cities: string[]; counties: string[]; quote: string } {
+  const cities = new Set<string>();
+  const counties = new Set<string>();
+  let quote = "";
+  const localPattern =
+    /\b(?:city of|county of|town of|village of|borough of|parish of|zip codes?|metro(?:politan)? area|local\s+area|city limits|county limits|within (?:the )?(?:city|town|county|village)|inside (?:the )?(?:city|town|county)|(?:residents?|businesses?|companies|organizations?|applicants?|founders?)\s+(?:located\s+|based\s+)?in\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:county|city|area))\b/u;
+  const stateNamesPattern = STATE_NAME_ENTRIES.map((entry) =>
+    entry.name.replace(/\s+/gu, "\\s+"),
+  ).join("|");
+  const cityStatePattern = new RegExp(
+    `\\b(?:in|of|within)\\s+([A-Z][A-Za-z'’.-]*(?:\\s+[A-Z][A-Za-z'’.-]*){0,2})(?=\\s*,\\s*(?:${stateNamesPattern}|[A-Z]{2})\\b)`,
+    "gu",
+  );
+  const addCity = (raw: string): boolean => {
+    const name = cleanPlaceName(raw);
+    if (!name) return false;
+    if (/\b(?:county|parish|borough)\b/iu.test(name)) return false;
+    if (cities.has(name)) return true;
+    cities.add(name);
+    return true;
+  };
+  for (const unit of units) {
+    if (!contextPattern.test(unit)) continue;
+    let matched = localPattern.test(unit);
+    const cityPatterns = [
+      /\b(?:[Cc]ity|[Tt]own|[Vv]illage|[Bb]orough|[Tt]ownship)\s+(?:limits?\s+)?of\s+([A-Z][A-Za-z'’.-]*(?:\s+(?:[A-Z][A-Za-z'’.-]*|of|the)){0,3})/gu,
+      /\b([A-Z][A-Za-z'’.-]*(?:\s+[A-Z][A-Za-z'’.-]*){0,2})\s+(?:[Cc]ity|[Tt]own|[Vv]illage)\s+limits?\b/gu,
+      /\b(?:located|based|headquartered|operating)\s+(?:in|at)\s+([A-Z][A-Za-z'’.-]*(?:\s+[A-Z][A-Za-z'’.-]*){0,2})/gu,
+      /\b(?:serv(?:e|es|ing)|open\s+to|available\s+to)\b[^.;]{0,50}?\b(?:in|within|of)\s+([A-Z][A-Za-z'’.-]*(?:\s+[A-Z][A-Za-z'’.-]*){0,2})/gu,
+      /\b(?:businesses?|companies?|residents?|organizations?|applicants?|founders?)\b[^.;]{0,40}?\b(?:in|within)\s+([A-Z][A-Za-z'’.-]*(?:\s+[A-Z][A-Za-z'’.-]*){0,2})/gu,
+      cityStatePattern,
+    ];
+    for (const pattern of cityPatterns) {
+      for (const match of unit.matchAll(pattern)) {
+        if (addCity(match[1] ?? "")) matched = true;
+      }
+    }
+    for (const match of unit.matchAll(
+      /\bCounty\s+of\s+([A-Z][A-Za-z'’.-]*(?:\s+[A-Z][A-Za-z'’.-]*){0,3})/gu,
+    )) {
+      const name = cleanPlaceName(match[1] ?? "");
+      if (!name) continue;
+      counties.add(`${name} County`);
+      matched = true;
+    }
+    for (const match of unit.matchAll(
+      /\b([A-Z][A-Za-z'’.-]*(?:\s+[A-Z][A-Za-z'’.-]*){0,2})\s+County\b/gu,
+    )) {
+      const name = cleanPlaceName(match[1] ?? "");
+      if (!name || /^County$/iu.test(name)) continue;
+      counties.add(`${name} County`);
+      matched = true;
+    }
+    if (matched && !quote) quote = clean(unit, 280);
+  }
+  return {
+    cities: Array.from(cities).slice(0, 12),
+    counties: Array.from(counties).slice(0, 12),
+    quote,
+  };
+}
+
 function findGeography(text: string): {
   states: string[];
+  cities: string[];
+  counties: string[];
   level: "national" | "state_specific" | "local";
   restriction: string | null;
   stated: boolean;
@@ -1376,16 +1858,20 @@ function findGeography(text: string): {
   const nationalPattern =
     /\b(?:nationwide|nation-?wide|all\s+50\s+states|throughout\s+the\s+(?:u\.?s\.?a?\.?|united states)|anywhere\s+in\s+the\s+(?:u\.?s\.?a?\.?|united states)|(?:u\.?s\.?a?\.?|united states)[- ]based\s+(?:business(?:es)?|small business(?:es)?|compan(?:y|ies)|organizations?|entities|entrepreneurs?|applicants?|founders?|owners?|business owners?|startups?|residents?|individuals?)|businesses?\s+(?:in|across)\s+the\s+(?:u\.?s\.?a?\.?|united states)|open\s+to\s+(?:applicants?\s+)?(?:in\s+)?(?:the\s+)?(?:u\.?s\.?a?\.?|united states)|(?:u\.?s\.?|us)[- ]wide|open\s+to\s+all\s+(?:u\.?s\.?|us))\b/iu;
   const contextPattern =
-    /\b(?:located|based|headquartered|reside|residents?|operat(?:e|es|ing)|businesses?\s+in|companies?\s+in|open to|available to|serv(?:e|es|ing)|eligib\w*|must be|counties?|state of|across|throughout)\b/iu;
+    /\b(?:located|based|headquartered|reside|residents?|operat(?:e|es|ing)|businesses?\s+in|companies?\s+in|open to|available to|serv(?:e|es|ing)|eligib\w*|must be|counties?|state of|across|throughout|(?:city|town|village|borough|township|county|parish)\s+(?:of|limits?))\b/iu;
   const states = new Set<string>();
+  const localPlaces = findLocalPlaces(units, contextPattern);
+  const hasLocal = localPlaces.cities.length > 0 || localPlaces.counties.length > 0;
   let quote = "";
   let stated = false;
 
   for (const unit of units) {
     const national = nationalPattern.test(unit);
-    if (national && contextPattern.test(unit)) {
+    if (!hasLocal && national && contextPattern.test(unit)) {
       return {
         states: ["ALL"],
+        cities: [],
+        counties: [],
         level: "national",
         restriction: null,
         stated: true,
@@ -1416,9 +1902,28 @@ function findGeography(text: string): {
       stated = true;
     }
   }
+  if (hasLocal) {
+    const localStates = Array.from(states);
+    return {
+      states: localStates,
+      cities: localPlaces.cities,
+      counties: localPlaces.counties,
+      level: "local",
+      restriction:
+        localPlaces.cities.length && localPlaces.counties.length
+          ? "local"
+          : localPlaces.cities.length
+            ? "city"
+            : "county",
+      stated: true,
+      quote: localPlaces.quote || quote,
+    };
+  }
   if (states.size > 0) {
     return {
       states: Array.from(states),
+      cities: [],
+      counties: [],
       level: "state_specific",
       restriction: "state",
       stated: true,
@@ -1426,7 +1931,7 @@ function findGeography(text: string): {
     };
   }
   const localPattern =
-    /\b(?:city of|county of|town of|village of|borough of|parish of|zip codes?|metro(?:politan)? area|city limits|county limits|within (?:the )?(?:city|town|county|village)|inside (?:the )?(?:city|town|county)|(?:residents?|businesses?|companies|organizations?|applicants?|founders?)\s+(?:located\s+|based\s+)?in\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:county|city|area))\b/u;
+    /\b(?:city of|county of|town of|village of|borough of|parish of|zip codes?|metro(?:politan)? area|local\s+area|city limits|county limits|within (?:the )?(?:city|town|county|village)|inside (?:the )?(?:city|town|county)|(?:residents?|businesses?|companies|organizations?|applicants?|founders?)\s+(?:located\s+|based\s+)?in\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:county|city|area))\b/u;
   let localQuote = "";
   for (const unit of units) {
     if (!contextPattern.test(unit)) continue;
@@ -1438,6 +1943,8 @@ function findGeography(text: string): {
   if (localQuote) {
     return {
       states: [],
+      cities: [],
+      counties: [],
       level: "local",
       restriction: "local",
       stated: true,
@@ -1446,6 +1953,8 @@ function findGeography(text: string): {
   }
   return {
     states: ["ALL"],
+    cities: [],
+    counties: [],
     level: "national",
     restriction: null,
     stated: false,
@@ -1456,11 +1965,39 @@ function findGeography(text: string): {
 function findFunderKind(
   page: PortalSiteScanPage,
   funder: string,
+  sponsorType?: SponsorType,
 ): {
   funderType: string;
-  poolTier: "foundation" | "state_territory";
+  poolTier: "foundation" | "state_territory" | "corporate_diversity";
   grantTier: "Federal" | "State" | "Local" | "Foundation";
 } {
+  if (sponsorType === "federal_agency") {
+    return { funderType: "government", poolTier: "state_territory", grantTier: "Federal" };
+  }
+  if (sponsorType === "state_agency" || sponsorType === "government_agency") {
+    return { funderType: "government", poolTier: "state_territory", grantTier: "State" };
+  }
+  if (sponsorType === "local_government" || sponsorType === "tribal_government") {
+    return { funderType: "government", poolTier: "state_territory", grantTier: "Local" };
+  }
+  if (
+    sponsorType === "private_foundation" ||
+    sponsorType === "community_foundation" ||
+    sponsorType === "corporate_foundation"
+  ) {
+    return { funderType: "private_foundation", poolTier: "foundation", grantTier: "Foundation" };
+  }
+  if (sponsorType === "corporation") {
+    return { funderType: "corporate", poolTier: "corporate_diversity", grantTier: "Foundation" };
+  }
+  if (
+    sponsorType === "nonprofit" ||
+    sponsorType === "university" ||
+    sponsorType === "industry_association" ||
+    sponsorType === "public_private_partnership"
+  ) {
+    return { funderType: "nonprofit", poolTier: "foundation", grantTier: "Foundation" };
+  }
   const host = portalHost(page.url);
   const combined = `${funder} ${page.siteName} ${host}`;
   const government =
@@ -1509,10 +2046,111 @@ function informationalPrompt(question: string): boolean {
   return true;
 }
 
+const REQUIRED_DOCS_HEADING =
+  /\b(?:(?:required|supporting|application|submission|upload|needed|necessary)\s+(?:documents?|documentation|materials?|files?|attachments?|requirements?|checklist|information)|(?:documents?|materials?|files?)\s+(?:you(?:'ll| will)?\s+need|required|needed|to\s+(?:submit|upload|provide|include))|what\s+(?:to|you(?:'ll| will)?)\s+(?:submit|upload|include|provide|need)|application\s+checklist|checklist\s+of\s+(?:required\s+)?(?:documents?|materials?))\b/iu;
+const REQUIRED_DOCS_OPTIONAL =
+  /\b(?:optional|not required|not mandatory|not needed|not necessary|no need|do not (?:need|have) to|don't (?:need|have) to|if you have|if available|if (?:applicable|needed|required)|may need|might need|could need|can be required|may (?:also )?(?:submit|include|upload))\b/iu;
+const REQUIRED_DOCS_CONTEXT =
+  /\b(?:required?|submit(?:ted|ting)?|upload(?:ed|ing)?|attach(?:ed|ing)?|include(?:d|ing)?|provide(?:d|ing)?|prepare|send|bring|have ready|you(?:'ll| will) need|checklist|application (?:must|should|needs?)|apply(?:ing)? (?:requires?|needs?))\b/iu;
+const DOC_OBJECT_WORD =
+  /\b(?:w-?9|id|identification|licenses?|permits?|receipts?|registrations?|certificates?|letters?|statements?|returns?|financials?|plans?|decks?|budget|insurance|quotes?|invoices?|contracts?|agreements?|resumes?|cvs?|transcripts?|documentation|proof|photos?|filings?|articles|bylaws|ein|uei|duns|entity|resale|tax|payroll|wages|leases?|mou|references?|recommendations?|bank|credit|balance)\b/iu;
+
+function documentKey(label: string): string {
+  return label
+    .toLowerCase()
+    .split(/[^a-z0-9]+/u)
+    .filter(Boolean)
+    .map((word) => (word.length > 3 ? word.replace(/s$/u, "") : word))
+    .join("");
+}
+
+/** Pull required documents from a "Required documents" heading or bullet list. */
+function listedRequiredDocuments(text: string): string[] {
+  const lines = String(text ?? "")
+    .split(/\r?\n/u)
+    .map((line) => line.replace(/\s+/gu, " ").trim());
+  const results: string[] = [];
+  const seen = new Set<string>();
+  const push = (value: string) => {
+    if (results.length >= 12) return;
+    let label = clean(value, 120)
+      .replace(/^(?:[-*•–—▪◦]|\d{1,2}[.)]|[a-z][.)])\s+/iu, "")
+      .replace(/[.;]+$/u, "")
+      .trim();
+    const sentenceBreak = /^(.{3,90}?)[.:]\s+[A-Z0-9(]/u.exec(label);
+    if (sentenceBreak) label = (sentenceBreak[1] ?? "").trim();
+    if (label.length < 3 || label.length > 110) return;
+    if (/^(?:a|an|the)\s/iu.test(label)) return;
+    if (
+      /^(?:startups?|businesses|applicants?|owners?|organizations?|entities|those|new|existing|for-profit|nonprofits?|companies|individuals)\b/iu.test(
+        label,
+      )
+    ) {
+      return;
+    }
+    if (/\?/u.test(label) || REQUIRED_DOCS_OPTIONAL.test(label)) return;
+    const key = documentKey(label);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    results.push(label);
+  };
+  const bulletPattern = /^(?:[-*•–—▪◦]|\d{1,2}[.)]|[a-z][.)])\s+/iu;
+  for (let index = 0; index < lines.length && results.length < 12; index += 1) {
+    const line = lines[index] ?? "";
+    if (!REQUIRED_DOCS_HEADING.test(line)) continue;
+    const inline = line.replace(/^[^:]{0,90}:\s*/u, "");
+    if (inline !== line && /[;,]/u.test(inline) && !/\?$/u.test(line)) {
+      for (const part of inline.split(/;\s*|,\s*(?:and\s+)?|\s+and\s+/u)) push(part);
+    }
+    let count = 0;
+    for (
+      let next = index + 1;
+      next < lines.length && next <= index + 45 && results.length < 12;
+      next += 1
+    ) {
+      const raw = lines[next] ?? "";
+      if (!raw) {
+        if (count > 0) break;
+        continue;
+      }
+      if (count > 0 && raw.length > 160) break;
+      const bullet = bulletPattern.test(raw);
+      const itemLike =
+        bullet ||
+        (raw.length <= 58 &&
+          /^[A-Z0-9(]/u.test(raw) &&
+          DOC_OBJECT_WORD.test(raw) &&
+          !REQUIRED_DOCS_HEADING.test(raw) &&
+          !/[.!?,;:]$/u.test(raw) &&
+          !/\.\s+[A-Z0-9(]/u.test(raw) &&
+          !/^(?:a|an|the|to|for|if|you|your|this|these|all|submit|applicants?|businesses?)\b/iu.test(
+            raw,
+          ));
+      if (!itemLike) {
+        // A short title-case line after the list starts the next section.
+        const sectionTitle =
+          count > 0 &&
+          raw.length <= 80 &&
+          /^[A-Z][A-Za-z0-9&/'-]*(?:\s+(?:[A-Z][A-Za-z0-9&/'-]*|and|of|or|the|for|to|in|on))*$/u.test(
+            raw,
+          ) &&
+          !/[.:;!?]$/u.test(raw);
+        if (sectionTitle) break;
+        if (count === 0 && next - index > 3) break;
+        continue;
+      }
+      push(raw);
+      count += 1;
+    }
+  }
+  return results;
+}
+
 function collectQuestions(
   page: PortalSiteScanPage,
   pageUrl: string,
   privateTerms: readonly string[],
+  applicationPages: readonly PortalSiteScanPage[] = [],
 ): { prompts: SectionPrompt[]; criteria: SectionCriterion[]; requiredDocuments: string[] } {
   const snapshot = {
     url: pageUrl,
@@ -1520,16 +2158,32 @@ function collectQuestions(
     text: page.text,
     fields: page.fields,
   };
-  const fieldPrompts = pageSnapshotFieldQuestions(snapshot).map((prompt) => {
-    const { userProvided: _userProvided, ...rest } = prompt;
-    return rest;
-  });
-  const section = extractSectionRequirements(page.text, {
-    sourceUrl: pageUrl,
-    maxPrompts: 60,
-    maxDocuments: 12,
-  });
-  const lineParsed = pageSnapshotQuestions(snapshot);
+  const appSnapshots = applicationPages.map((appPage) => ({
+    url: appPage.url,
+    title: appPage.title,
+    text: appPage.text,
+    fields: appPage.fields,
+  }));
+  const fieldPrompts = [...appSnapshots, snapshot].flatMap((entry) =>
+    pageSnapshotFieldQuestions(entry).map((prompt) => {
+      const { userProvided: _userProvided, ...rest } = prompt;
+      return rest;
+    }),
+  );
+  const sections = [...applicationPages, page].map((entry) => ({
+    page: entry,
+    section: extractSectionRequirements(entry.text, {
+      sourceUrl: entry.url,
+      maxPrompts: 60,
+      maxDocuments: 12,
+    }),
+    lineParsed: pageSnapshotQuestions({
+      url: entry.url,
+      title: entry.title,
+      text: entry.text,
+      fields: entry.fields,
+    }),
+  }));
   const prompts: SectionPrompt[] = [];
   const promptKeys = new Set<string>();
   const addPrompt = (prompt: Omit<SectionPrompt, "userProvided">) => {
@@ -1541,56 +2195,203 @@ function collectQuestions(
     prompts.push(prompt);
   };
   for (const prompt of fieldPrompts) addPrompt(prompt);
-  for (const prompt of section.prompts) {
-    const { userProvided: _userProvided, ...rest } = prompt;
-    if (informationalPrompt(rest.question)) continue;
-    addPrompt(rest);
+  for (const entry of sections) {
+    for (const prompt of entry.section.prompts) {
+      const { userProvided: _userProvided, ...rest } = prompt;
+      if (informationalPrompt(rest.question)) continue;
+      addPrompt(rest);
+    }
   }
-  for (const prompt of lineParsed.prompts) {
-    const { userProvided: _userProvided, ...rest } = prompt;
-    if (informationalPrompt(rest.question)) continue;
-    addPrompt(rest);
+  for (const entry of sections) {
+    for (const prompt of entry.lineParsed.prompts) {
+      const { userProvided: _userProvided, ...rest } = prompt;
+      if (informationalPrompt(rest.question)) continue;
+      addPrompt(rest);
+    }
   }
 
   const criteria: SectionCriterion[] = [];
-  const criterionKeys = new Set<string>();
+  const criterionByKey = new Map<string, SectionCriterion>();
   const addCriterion = (criterion: Omit<SectionCriterion, "userProvided">) => {
-    if (criteria.length >= 40) return;
     if (isPrivateTerm(`${criterion.criterion} ${criterion.evidenceQuote}`, privateTerms)) return;
     const key = normalizeQuestionKey(criterion.criterion);
-    if (!key || criterionKeys.has(key)) return;
-    criterionKeys.add(key);
-    criteria.push(criterion);
+    if (!key) return;
+    const existing = criterionByKey.get(key);
+    if (existing) {
+      // The page outline and the line reader can find the same criterion. Keep
+      // the published weight whichever pass found it.
+      if (existing.weightPercent === undefined && criterion.weightPercent !== undefined) {
+        existing.weightPercent = criterion.weightPercent;
+      }
+      if (!existing.sourceUrl && criterion.sourceUrl) existing.sourceUrl = criterion.sourceUrl;
+      if (existing.evidenceQuote.length < 20 && criterion.evidenceQuote) {
+        existing.evidenceQuote = criterion.evidenceQuote;
+      }
+      return;
+    }
+    if (criteria.length >= 30) return;
+    const copy: SectionCriterion = { ...criterion };
+    criterionByKey.set(key, copy);
+    criteria.push(copy);
   };
-  for (const criterion of section.criteria) {
-    const { userProvided: _userProvided, ...rest } = criterion;
-    addCriterion(rest);
+  for (const entry of sections) {
+    for (const criterion of entry.section.criteria) {
+      const { userProvided: _userProvided, ...rest } = criterion;
+      addCriterion(rest);
+    }
   }
-  for (const criterion of lineParsed.criteria) {
-    const { userProvided: _userProvided, ...rest } = criterion;
-    addCriterion(rest);
+  for (const entry of sections) {
+    for (const criterion of entry.lineParsed.criteria) {
+      const { userProvided: _userProvided, ...rest } = criterion;
+      addCriterion(rest);
+    }
   }
 
-  const admin = extractAdministrativeRequirementsReport(page.text, {
-    sourceUrl: pageUrl,
-    maxPerCategory: 8,
-    maxTotal: 60,
-  });
-  const requiredDocuments = Array.from(
-    new Set(
-      admin.items
-        .filter((item) => item.category === "attachment")
-        .map((item) => clean(item.label.replace(/^Attachment:\s*/iu, ""), 160))
-        .filter(Boolean),
-    ),
-  ).slice(0, 12);
+  const requiredDocuments: string[] = [];
+  const documentKeys: string[] = [];
+  const addDocument = (value: string) => {
+    const label = clean(
+      String(value ?? "")
+        .replace(/^(?:Attachment|Required document):\s*/iu, "")
+        .replace(/[.;]+$/u, ""),
+      140,
+    );
+    const key = documentKey(label);
+    if (!label || label.length < 2 || !key) return;
+    const known = documentKeys.findIndex(
+      (existing) => existing === key || (key.length >= 2 && existing.includes(key)),
+    );
+    if (known >= 0) return;
+    const shorter = documentKeys.findIndex(
+      (existing) => existing.length >= 3 && key.includes(existing),
+    );
+    if (shorter >= 0) {
+      documentKeys[shorter] = key;
+      requiredDocuments[shorter] = label;
+      return;
+    }
+    if (requiredDocuments.length >= 12) return;
+    documentKeys.push(key);
+    requiredDocuments.push(label);
+  };
+  const DOC_QUESTION =
+    /^(?:do|does|is|are|can|should|could|would|will|what|when|where|which|who|why|how)\b/iu;
+  // Read explicit document lists first so prose matches cannot fill the cap.
+  for (const entry of sections) {
+    for (const item of listedRequiredDocuments(entry.page.text)) addDocument(item);
+  }
+  for (const entry of sections) {
+    for (const item of extractAdministrativeRequirementsReport(entry.page.text, {
+      sourceUrl: entry.page.url,
+      maxPerCategory: 8,
+      maxTotal: 60,
+    }).items) {
+      if (item.category !== "attachment") continue;
+      const quote = String(item.evidenceQuote ?? "").trim();
+      if (/\?/u.test(quote) || DOC_QUESTION.test(quote)) continue;
+      if (REQUIRED_DOCS_OPTIONAL.test(quote)) continue;
+      if (!REQUIRED_DOCS_CONTEXT.test(quote)) continue;
+      addDocument(item.label);
+    }
+  }
 
   return { prompts, criteria, requiredDocuments };
 }
 
-const FEE_PATTERN = /\b(?:application|entry|submission)\s+fee\b/iu;
+/**
+ * Turn a public application form read by the server (no saved login) into a
+ * form page attached to its grant. Only exact "Form question:" lines from the
+ * public form reader become fields; a login wall or script-only form yields
+ * nothing and the row keeps its plain outside-link note.
+ */
+export function buildPublicApplicationPage(input: {
+  url: string;
+  parentUrl: string;
+  grantTitle?: string | undefined;
+  documents: ReadonlyArray<{ text: string }>;
+}): PortalSiteScanPage | null {
+  const url = safeHttpsUrl(input.url);
+  const parentUrl = safeHttpsUrl(input.parentUrl);
+  if (!url || !parentUrl) return null;
+  const labels: string[] = [];
+  const seen = new Set<string>();
+  for (const doc of input.documents) {
+    for (const line of String(doc.text ?? "").split(/\r?\n/u)) {
+      const match = /^Form question:\s*(.+)$/iu.exec(line.trim());
+      if (!match) continue;
+      const label = clean(match[1] ?? "", 480);
+      const key = label.toLowerCase();
+      if (label.length < 8 || seen.has(key)) continue;
+      seen.add(key);
+      labels.push(label);
+    }
+  }
+  if (labels.length === 0) return null;
+  let host = "";
+  try {
+    host = new URL(url).hostname.replace(/^www\./iu, "");
+  } catch {
+    host = "";
+  }
+  return {
+    url,
+    title: clean(input.grantTitle, 160) || "Application form",
+    heading: "",
+    siteName: host,
+    description: "",
+    text: "",
+    fields: labels.slice(0, 40).map((label) => ({ label, help: "", required: false })),
+    applicationFor: parentUrl,
+    applicationSource: "public",
+  };
+}
+
+/**
+ * Turn a public official rules or guidelines file read by the server (no saved
+ * login) into a document page attached to its grant. The file's rules and
+ * required documents merge into the grant row; a short or empty read yields
+ * nothing and the row keeps the plain document-link note.
+ */
+export function buildPublicDocumentPage(input: {
+  url: string;
+  parentUrl: string;
+  label?: string | undefined;
+  documents: ReadonlyArray<{ text: string }>;
+}): PortalSiteScanPage | null {
+  const url = safeHttpsUrl(input.url);
+  const parentUrl = safeHttpsUrl(input.parentUrl);
+  if (!url || !parentUrl) return null;
+  const text = input.documents
+    .map((doc) => cleanText(doc.text, PORTAL_SITE_SCAN_MAX_TEXT))
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, PORTAL_SITE_SCAN_MAX_TEXT);
+  if (text.replace(/\s+/gu, "").length < 80) return null;
+  let host = "";
+  try {
+    host = new URL(url).hostname.replace(/^www\./iu, "");
+  } catch {
+    host = "";
+  }
+  const label = clean(input.label, 160);
+  return {
+    url,
+    title: label || "Official guidelines",
+    heading: "",
+    siteName: host,
+    description: "",
+    text,
+    fields: [],
+    documentFor: parentUrl,
+    ...(label ? { documentLabel: label } : {}),
+    documentSource: "public",
+  };
+}
+
+const FEE_PATTERN =
+  /\b(?:application|entry|submission|administrative|processing|registration|admin)\s+fees?\b/iu;
 const FEE_REQUIRED_PATTERN =
-  /\$\s*\d{1,4}(?:\.\d{2})?\s+(?:non-?refundable\s+)?(?:application|entry|submission)\s+fee\b/iu;
+  /\$\s*\d{1,4}(?:\.\d{2})?\s+(?:non-?refundable\s+)?(?:application|entry|submission|administrative|processing|registration|admin)\s+fee\b/iu;
 const FEE_NEGATED_PATTERN = /\b(?:no|not|none|free|waived|waive|without|never)\b/iu;
 
 function requiresEntryFee(text: string): boolean {
@@ -1645,7 +2446,7 @@ function ensureSentence(value: string): string {
   return /[.!?]$/u.test(text) ? text : `${text}.`;
 }
 
-function pageLooksLikeListing(title: string): boolean {
+export function pageLooksLikeListing(title: string): boolean {
   return LISTING_TITLE.test(title);
 }
 
@@ -1676,6 +2477,30 @@ export function buildPortalScanSiteGrantRows(input: {
   const seenIds = new Set<string>();
   const seenListings = new Set<string>();
   const seenUrls = new Set<string>();
+  const applicationPagesFor = new Map<string, PortalSiteScanPage[]>();
+  for (const page of input.pages) {
+    if (!page.applicationFor || page.applicationFor === page.url) continue;
+    if (!safeHttpsUrl(page.applicationFor)) continue;
+    const list = applicationPagesFor.get(page.applicationFor) ?? [];
+    if (list.length < 3) list.push(page);
+    applicationPagesFor.set(page.applicationFor, list);
+  }
+  const documentPagesFor = new Map<string, PortalSiteScanPage[]>();
+  for (const page of input.pages) {
+    if (!page.documentFor || page.documentFor === page.url) continue;
+    if (!safeHttpsUrl(page.documentFor)) continue;
+    const list = documentPagesFor.get(page.documentFor) ?? [];
+    if (list.length < 6) list.push(page);
+    documentPagesFor.set(page.documentFor, list);
+  }
+  const documentLinkPages = new Set<string>();
+  for (const page of input.pages) {
+    if (page.documentFor) continue;
+    for (const link of page.documentLinks ?? []) {
+      const linkUrl = safeHttpsUrl(link.url);
+      if (linkUrl && linkUrl !== page.url) documentLinkPages.add(linkUrl);
+    }
+  }
 
   for (const page of input.pages) {
     const rawTitle = pageGrantTitle(page);
@@ -1691,6 +2516,20 @@ export function buildPortalScanSiteGrantRows(input: {
     }
     if (isJunkListingUrl(pageUrl)) {
       skip("This is a sign-in, legal or help page.");
+      continue;
+    }
+    if (page.applicationFor) {
+      skip("This is an application form page, not a grant page.");
+      continue;
+    }
+    if (page.documentFor) {
+      skip("This is an official rules or guidelines file, not a separate grant page.");
+      continue;
+    }
+    if (documentLinkPages.has(pageUrl)) {
+      skip(
+        "This page is linked as an official rules or guidelines document, not a separate grant page.",
+      );
       continue;
     }
     if (!rawTitle || rawTitle.length < 5) {
@@ -1715,29 +2554,73 @@ export function buildPortalScanSiteGrantRows(input: {
     }
     seenUrls.add(pageUrl);
 
-    const funder = pageFunder(page);
-    if (!funder || isJunkListingFunder(funder)) {
+    const baseFunder = pageFunder(page);
+    if (!baseFunder || isJunkListingFunder(baseFunder)) {
       skip("No funder name was found for this grant.");
       continue;
     }
     const title = clean(rawTitle, 160);
     const description = pageDescription(page);
     const pageHead = [page.title, page.heading, page.description].filter(Boolean).join("\n");
-    const amount = parseAmountFromText(pageHead) ?? parseAmountFromText(mainPageText(page.text));
+    const applications = applicationPagesFor.get(pageUrl) ?? [];
+    const documents = documentPagesFor.get(pageUrl) ?? [];
+    const documentLinks = [
+      ...(page.documentLinks ?? []),
+      ...applications.flatMap((entry) => entry.documentLinks ?? []),
+    ]
+      .map((link) => ({ url: safeHttpsUrl(link.url) ?? "", text: clean(link.text, 160) }))
+      .filter((link) => Boolean(link.url))
+      .filter((link, index, list) => list.findIndex((entry) => entry.url === link.url) === index)
+      .slice(0, 6);
+    const readDocumentUrls = new Set(documents.map((entry) => safeHttpsUrl(entry.url) ?? ""));
+    // Official rules files govern over the summary page when both state a rule.
+    const documentRuleText = documents
+      .map((entry) => entry.text)
+      .filter(Boolean)
+      .join("\n\n");
+    const ruleText = [documentRuleText, page.text].filter(Boolean).join("\n\n");
+    const funderIdentity = resolveFunderIdentity({
+      name: baseFunder,
+      text: ruleText,
+      pageUrl,
+      siteName: page.siteName,
+    });
+    const funder = funderIdentity?.name || baseFunder;
+    const documentAmount = documentRuleText
+      ? parseAmountFromText(mainPageText(documentRuleText))
+      : null;
+    const amount =
+      parseAmountFromText(pageHead) ??
+      documentAmount ??
+      parseAmountFromText(mainPageText(ruleText));
     if (!amount || amount.max < 100) {
       skip("No usable award amount was found on the page.");
       continue;
     }
-    if (requiresEntryFee(page.text)) {
+    if (requiresEntryFee(ruleText)) {
       skip("The page mentions an application fee.");
       continue;
     }
-    const window = findOpenWindow(page.text, now);
+    const ruleWindow = findOpenWindow(ruleText, now);
+    const documentWindow = documentRuleText ? findOpenWindow(documentRuleText, now) : null;
+    const documentHasWindow = Boolean(
+      documentWindow &&
+      (documentWindow.closeDate ||
+        documentWindow.isRolling ||
+        documentWindow.closed ||
+        documentWindow.explicitOpen),
+    );
+    const window = documentHasWindow && documentWindow ? documentWindow : ruleWindow;
     if (window.closed) {
       skip("The page says this grant is closed.");
       continue;
     }
-    if (window.closeDate && window.closeDate < checkedOn) {
+    const closeLocalDay = deadlineLocalDate(window.deadlineDetail, now);
+    if (
+      window.closeDate &&
+      (window.closeDate < (closeLocalDay ?? checkedOn) ||
+        deadlineInstantPassed(window.closeDate, window.deadlineDetail, now))
+    ) {
       skip("The grant deadline has passed.");
       continue;
     }
@@ -1750,34 +2633,74 @@ export function buildPortalScanSiteGrantRows(input: {
       skip("The page does not clearly say this grant is open or rolling.");
       continue;
     }
-    const eligibility = findEligibility(page.text);
+    const eligibility = findEligibility(ruleText);
     if (!eligibility.eligible) {
       skip(eligibility.reason);
       continue;
     }
-    const geography = findGeography(page.text);
-    if (geography.level === "local") {
-      skip("The page limits this grant to a specific city, county or local area.");
+    const geography = findGeography(ruleText);
+    if (
+      geography.level === "local" &&
+      geography.cities.length === 0 &&
+      geography.counties.length === 0
+    ) {
+      skip("The page limits this grant to a local area and does not name the city or county.");
       continue;
     }
-    const demographicSetAsides = findDemographicSetAsides(page.text);
-    const sizeLimit = findSizeLimit(page.text);
-    const kind = findFunderKind(page, funder);
-    const questions = collectQuestions(page, pageUrl, privateTerms);
+    const demographicSetAsides = findDemographicSetAsides(ruleText);
+    const sizeLimit = findSizeLimit(ruleText);
+    const hardLimits = extractHardEligibilityLimits(ruleText);
+    const limitLabels = hardLimitLabels(hardLimits);
+    const kind = findFunderKind(page, funder, funderIdentity?.sponsorType);
+    const questions = collectQuestions(page, pageUrl, privateTerms, [
+      ...applications,
+      ...documents,
+    ]);
+    const applicationPage = applications.find((entry) => Boolean(safeHttpsUrl(entry.url)));
+    const applicationPageUrl = applicationPage ? (safeHttpsUrl(applicationPage.url) ?? "") : "";
+    const applicationReadFrom =
+      applicationPage?.applicationSource === "public" ? "the public form" : "this page";
+    const externalApplyUrl =
+      (page.applyLinks ?? []).map((link) => safeHttpsUrl(link)).find(Boolean) ?? "";
+    const applyUrl = applicationPageUrl || externalApplyUrl || pageUrl;
 
-    const deadlineText = window.closeDate ?? (window.isRolling ? "Rolling" : "Check current cycle");
+    const deadlineDetail = window.deadlineDetail;
+    const deadlineTime = deadlineTimeText(deadlineDetail);
+    const cadenceWords: Record<DeadlineCadence, string> = {
+      annual: "annually",
+      quarterly: "quarterly",
+      monthly: "monthly",
+      weekly: "weekly",
+    };
+    const deadlineText =
+      window.closeDate ??
+      (window.isRolling
+        ? "Rolling"
+        : deadlineDetail.cadence
+          ? `Repeats ${cadenceWords[deadlineDetail.cadence]}`
+          : "Check current cycle");
+    const repeatStored = deadlineDetail.cadence
+      ? `Deadline repeats ${cadenceWords[deadlineDetail.cadence]}${deadlineDetail.repeatRule ? ` (${deadlineDetail.repeatRule})` : ""}.`
+      : "";
+    const storedDeadlineDetail = hasDeadlineDetail(deadlineDetail)
+      ? storableDeadlineDetail(deadlineDetail)
+      : null;
+    const localPlaces = [...geography.cities, ...geography.counties];
+    const localPlaceText = [...localPlaces, ...geography.states].filter(Boolean).join(", ");
     const locationNote =
       geography.states.includes("ALL") && geography.stated
         ? "Location: open to applicants in the United States."
-        : geography.stated
-          ? `Location: open to applicants in ${geography.states.join(", ")}.`
-          : "Location: the page did not state a location limit. Confirm before you apply.";
+        : geography.level === "local" && localPlaces.length
+          ? `Location: open to applicants in ${localPlaceText}.`
+          : geography.stated
+            ? `Location: open to applicants in ${geography.states.join(", ")}.`
+            : "Location: the page did not state a location limit. Confirm before you apply.";
     const awardText = amountLabel(amount.min, amount.max);
     const cost = costShareObligation(
       step2ListingFromGrant({
         id: "portal-scan-check",
         title,
-        summaryText: `${description} ${page.text}`,
+        summaryText: `${description} ${ruleText}`,
         prerequisites: [eligibility.quote, deadlineText],
         status: "open",
         openDate: window.openDate ?? "",
@@ -1790,19 +2713,53 @@ export function buildPortalScanSiteGrantRows(input: {
         funderName: funder,
       }),
     );
+    const awardOdds = extractAwardOdds(
+      [title, description, awardText, page.text.slice(0, PORTAL_SITE_SCAN_MAX_TEXT)]
+        .filter(Boolean)
+        .join("\n"),
+    );
     const prerequisites = [
+      ...(funderIdentity ? [`Funder identity: ${funderIdentityText(funderIdentity)}.`] : []),
       `Award: ${awardText}.`,
       window.closeDate
         ? `Deadline: ${window.closeDate}.`
         : window.isRolling
           ? "Deadline: rolling applications."
           : "Deadline: the page did not state a closing date.",
+      ...(deadlineTime ? [`Deadline time: ${deadlineTime}.`] : []),
+      ...(repeatStored ? [repeatStored] : []),
       locationNote,
       `Eligibility: "${eligibility.quote}"`,
+      ...(awardOdds.awardCount !== undefined ? [`Awards listed: ${awardOdds.awardCount}.`] : []),
+      ...(awardOdds.applicantCount !== undefined
+        ? [`Applicants reported: ${awardOdds.applicantCount}.`]
+        : []),
+      ...limitLabels.map((label) => `Eligibility limit: ${label}.`),
       ...(sizeLimit && !eligibility.quote.toLowerCase().includes(sizeLimit.toLowerCase())
         ? [`Size limit: "${sizeLimit}"`]
         : []),
       ...(cost.required ? [`Cost share: ${cost.label.replace(/\.$/u, "")}.`] : []),
+      ...(applicationPageUrl
+        ? [`Application page: ${applicationPageUrl} (questions read from ${applicationReadFrom}).`]
+        : []),
+      ...(externalApplyUrl && !applicationPageUrl
+        ? [
+            portalSiteMatches(pageUrl, externalApplyUrl)
+              ? `Application link: ${externalApplyUrl} (AutoGrant did not read this form).`
+              : `Application link: ${externalApplyUrl} (another website; AutoGrant did not open it).`,
+          ]
+        : []),
+      ...(!applicationPageUrl && !externalApplyUrl && page.applyControl
+        ? [
+            `Application start: the page has a "${clean(page.applyControl, 80)}" button. AutoGrant did not click it.`,
+          ]
+        : []),
+      ...documentLinks.map((link) => {
+        const label = link.text ? ` "${link.text}"` : "";
+        return readDocumentUrls.has(link.url)
+          ? `Official document: ${link.url}${label} (AutoGrant read this file).`
+          : `Document link: ${link.url}${label} (AutoGrant did not read this file; open it yourself).`;
+      }),
       `Read from ${pageUrl} on ${checkedOn}. Confirm the cycle and rules on the funder page before applying.`,
     ].filter(Boolean);
     const summary = [
@@ -1814,6 +2771,13 @@ export function buildPortalScanSiteGrantRows(input: {
         : window.isRolling
           ? "Deadline: rolling applications."
           : "Deadline: the page did not state a closing date.",
+      ...(deadlineTime || repeatStored
+        ? [
+            [deadlineTime ? `Deadline time: ${deadlineTime}.` : "", repeatStored]
+              .filter(Boolean)
+              .join(" "),
+          ]
+        : []),
       `Eligibility: ${eligibility.quote}`,
       locationNote,
       "Confirm the current cycle and rules on the funder page before applying.",
@@ -1841,7 +2805,7 @@ export function buildPortalScanSiteGrantRows(input: {
       amount_max: amount.max,
       award_floor: amount.min,
       award_ceiling: amount.max,
-      min_months_in_business: null,
+      min_months_in_business: hardLimits.minMonthsInBusiness ?? null,
       status: "open",
       deadline: deadlineText,
       open_date: window.openDate,
@@ -1853,18 +2817,41 @@ export function buildPortalScanSiteGrantRows(input: {
       eligible_entity_types: ["for_profit"],
       eligible_states: geography.states,
       states: geography.states,
-      stage_tags: ["0_plus", "all_stages"],
+      stage_tags: hardLimits.stageTags ?? [...DEFAULT_STAGE_TAGS],
       demographic_tags: demographicSetAsides,
       demographic_set_asides: demographicSetAsides,
       requires_strict_demographic: demographicSetAsides.length > 0,
       geographic_restriction: geography.restriction,
-      geographic_scope:
-        geography.level === "national"
+      geographic_scope: {
+        ...(geography.level === "national"
           ? { level: "national", allowedStates: ["ALL"] }
-          : { level: "state_specific", allowedStates: geography.states },
+          : geography.level === "local"
+            ? {
+                level: "local_county",
+                ...(geography.states.length ? { allowedStates: geography.states } : {}),
+                ...(geography.cities.length ? { allowedCities: geography.cities } : {}),
+                ...(geography.counties.length ? { allowedCounties: geography.counties } : {}),
+              }
+            : { level: "state_specific", allowedStates: geography.states }),
+        // The table has no columns for these limits; the existing JSON scope
+        // carries the structured fields so preview and feed readers use them.
+        ...(hasHardLimits(hardLimits) ? { eligibilityLimits: hardLimits } : {}),
+        ...(awardOdds.awardCount !== undefined || awardOdds.applicantCount !== undefined
+          ? {
+              competition: {
+                ...(awardOdds.awardCount !== undefined ? { awardCount: awardOdds.awardCount } : {}),
+                ...(awardOdds.applicantCount !== undefined
+                  ? { applicantCount: awardOdds.applicantCount }
+                  : {}),
+              },
+            }
+          : {}),
+        ...(storedDeadlineDetail ? { deadlineDetail: storedDeadlineDetail } : {}),
+        ...(funderIdentity ? { funderIdentity: storableFunderIdentity(funderIdentity) } : {}),
+      },
       application_method: "online_portal",
-      direct_apply_url: pageUrl,
-      official_application_url: pageUrl,
+      direct_apply_url: applyUrl,
+      official_application_url: applyUrl,
       portal_url: pageUrl,
       source_solicitation_url: pageUrl,
       is_free_to_apply: true,

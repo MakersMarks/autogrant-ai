@@ -42,6 +42,14 @@ import { localRegistry } from "@/lib/grants/sources/local-registry";
 import { stateRegistry } from "@/lib/grants/sources/state-registry";
 import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
 import { fetchSbirSolicitations } from "./sbir-search.server";
+import { fetchOpenDsipTopics } from "./dsip-search.server";
+import {
+  entityRequirementDisqualification,
+  semanticProfileForBusiness,
+  semanticScoutTerms,
+  semanticTradeDisqualification,
+  stageRequirementDisqualification,
+} from "@/lib/grants/business-semantic-profile";
 import { parseGrantsGovSearchResponse } from "./search-response";
 import {
   SAM_UEI_PATTERN,
@@ -77,7 +85,12 @@ import {
 } from "@/lib/grants/step2-verdict";
 import { buildGrantPlaybook, evaluateGrantPlaybook } from "@/lib/grants/grant-playbook";
 import { mapSiteGrantToUnified, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
-import { extractSectionRequirements } from "@/lib/grants/section-requirements";
+import { extractHardEligibilityLimits } from "@/lib/grants/hard-limits";
+import { resolveAwardOdds } from "@/lib/grants/award-odds";
+import {
+  extractSectionRequirements,
+  type SectionCriterion,
+} from "@/lib/grants/section-requirements";
 import { extractAdministrativeRequirementsReport } from "@/lib/grants/admin-requirements";
 import { readGrantDocumentFromUrl, readGrantsGovOpportunity } from "@/lib/ai/grant-source.server";
 
@@ -393,6 +406,10 @@ type SiteGrantSearch = {
   demographics?: string[];
   includeFederal?: boolean;
   maxAward?: number;
+  /** Founder story and profile fields drive semantic scouting. */
+  businessStory?: string;
+  industry?: string;
+  fundingPurpose?: string;
 };
 
 const registryGrants = [...stateRegistry, ...localRegistry, ...corporateRegistry];
@@ -435,6 +452,23 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
   const entityType = input.entityType?.toLowerCase() ?? "";
   const includeFederal = input.includeFederal === true;
   const maxAwardCap = input.maxAward ?? SMALL_GRANT_CEILING;
+  const semanticProfile = semanticProfileForBusiness({
+    businessStory: input.businessStory,
+    industry: input.industry,
+    fundingPurpose: input.fundingPurpose,
+  });
+  const hasSemanticSource = Boolean(input.businessStory || input.industry || input.fundingPurpose);
+  const semanticTerms = semanticScoutTerms(semanticProfile, {
+    demographics: input.demographics,
+  });
+  // No manual keywords needed: when the box is empty, the extracted profile
+  // supplies the tiered terms for the directory and federal queries.
+  const effectiveQuery =
+    query || (hasSemanticSource ? semanticTerms.tier1.slice(0, 2).join(" ") : "");
+  const semanticGate = (text: string) =>
+    !semanticTradeDisqualification(semanticProfile, text) &&
+    !entityRequirementDisqualification(input.entityType, text) &&
+    !stageRequirementDisqualification(input.lifecycleStage, null, text);
   const isFounderOrSmallBiz =
     /small.?business|for.?profit|llc|sole|founder|startup|idea|pre.?launch|new startup/i.test(
       `${entityType} ${stage}`,
@@ -449,7 +483,7 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
   let federalResults: Array<Record<string, unknown> | null> = [];
   if (includeFederal) {
     const response = await gov("search2", {
-      keyword: query,
+      keyword: effectiveQuery,
       rows: 10,
       oppStatuses: "posted",
       sortBy: "closeDate|asc",
@@ -468,6 +502,7 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
         const closeDate = String(hit["closeDate"] ?? "");
         if (daysUntil(closeDate) !== null && (daysUntil(closeDate) ?? -1) < 0) return null;
         const combinedText = `${title}\n${grant.eligibility.join(" ")}\n${grant.description}\n${grant.eligibilityNotes}`;
+        if (hasSemanticSource && !semanticGate(combinedText)) return null;
         if (
           isFounderOrSmallBiz &&
           !explicitlyAskedForAcademic &&
@@ -505,13 +540,14 @@ export async function searchSiteGrantListings(input: SiteGrantSearch) {
     );
   }
 
-  const queryTerms = query
+  const queryTerms = (query || (hasSemanticSource ? semanticTerms.all.join(" ") : ""))
     .toLowerCase()
     .split(/\s+/u)
     .filter((term) => term.length > 2);
 
   const regionalPool = registryGrants.filter((grant) => {
     const regionalText = `${grant.title} ${grant.summaryText} ${grant.eligibleEntityTypes.join(" ")}`;
+    if (hasSemanticSource && !semanticGate(regionalText)) return false;
     if (
       isFounderOrSmallBiz &&
       !explicitlyAskedForAcademic &&
@@ -726,6 +762,10 @@ const searchSchema = z.object({
   location: z.string().max(200).default(""),
   includeFederal: z.boolean().default(false),
   maxAward: z.number().positive().optional(),
+  /** Founder story and profile fields drive the semantic scout and gates. */
+  businessStory: z.string().max(4000).default(""),
+  industry: z.string().max(200).default(""),
+  fundingPurpose: z.string().max(200).default(""),
 });
 
 export const searchLiveGrants = createServerFn({ method: "POST" })
@@ -817,7 +857,53 @@ export const searchLiveGrants = createServerFn({ method: "POST" })
       }
     }
 
+    const semanticProfile = semanticProfileForBusiness({
+      businessStory: data.businessStory,
+      industry: data.industry,
+      fundingPurpose: data.fundingPurpose,
+    });
+    const hasSemanticSource = Boolean(data.businessStory || data.industry);
     const mode = entityMode(data.entityType);
+    if (
+      hasSemanticSource &&
+      (semanticProfile.productType === "software_digital" ||
+        semanticProfile.productType === "manufacturing_hardware" ||
+        /\b(?:sbir|sttr|innovation|high[- ]tech|hardware|ai|artificial intelligence)\b/i.test(
+          `${data.industry} ${data.businessStory}`,
+        ))
+    ) {
+      const dsip = await fetchOpenDsipTopics(queries[0] ?? "");
+      const seen = new Set(grants.map((g) => g.id));
+      for (const topic of dsip) {
+        if (seen.has(topic.id)) continue;
+        seen.add(topic.id);
+        const eligible = !data.entityType || isEntityEligible(topic.eligibleEntityTypes, mode);
+        if (!eligible) continue;
+        grants.push({
+          id: topic.id,
+          number: topic.id.toUpperCase(),
+          title: topic.title,
+          agency: topic.funderName,
+          openDate: topic.openDate ?? "",
+          closeDate: topic.closeDate ?? "",
+          daysLeft: daysUntil(topic.closeDate ?? ""),
+          awardCeiling: null,
+          awardFloor: null,
+          numberOfAwards: null,
+          eligibility: topic.eligibleEntityTypes,
+          categories: ["SBIR/STTR"],
+          url: topic.directApplyUrl,
+          grantTier: "Federal",
+          geographicRestriction: "national",
+          costSharePercentage: 0,
+          prerequisites: [/sam|uei|cage/i.test(`${topic.summaryText}`) ? "SAM.gov/UEI" : ""].filter(
+            Boolean,
+          ),
+          description: topic.summaryText,
+          eligibilityNotes: "",
+        });
+      }
+    }
     const earlyStage = /idea|pre.?launch|new startup|under 1 year|creator/i.test(
       data.lifecycleStage,
     );
@@ -839,6 +925,20 @@ export const searchLiveGrants = createServerFn({ method: "POST" })
         // The notice's own summary can fence the program to a state, county or
         // city even when the title does not name it.
         liveNoticeMatchesLocation(g, data.location) &&
+        (!hasSemanticSource ||
+          (!semanticTradeDisqualification(
+            semanticProfile,
+            `${g.title} ${g.description ?? ""} ${g.eligibilityNotes ?? ""}`,
+          ) &&
+            !entityRequirementDisqualification(
+              data.entityType,
+              `${g.title} ${g.description ?? ""} ${g.eligibilityNotes ?? ""}`,
+            ) &&
+            !stageRequirementDisqualification(
+              data.lifecycleStage,
+              null,
+              `${g.title} ${g.description ?? ""} ${g.eligibilityNotes ?? ""}`,
+            ))) &&
         (!data.entityType ||
           (isEntityEligible(g.eligibility, mode) && !isInstitutionOnlyTitle(g.title, mode))) &&
         !(
@@ -1160,15 +1260,39 @@ type FitEvidenceRow = {
   grant_id?: string | null;
 };
 
+async function loadSavedGrantEligibility(
+  supabase: SupabaseClient,
+): Promise<Record<string, unknown>> {
+  try {
+    const auth = (
+      supabase as unknown as {
+        auth?: {
+          getUser?: () => Promise<{
+            data?: { user?: { user_metadata?: Record<string, unknown> } } | null;
+          } | null>;
+        };
+      }
+    ).auth;
+    if (!auth?.getUser) return {};
+    const result = await auth.getUser();
+    const saved = result?.data?.user?.user_metadata?.["grant_eligibility"];
+    return saved && typeof saved === "object" && !Array.isArray(saved)
+      ? (saved as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
 async function loadFitProfile(
   supabase: SupabaseClient,
   userId: string,
-): Promise<{ row: FitProfileRow; evidence: GrantScoringEvidence[] }> {
-  const profileResult = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", userId)
-    .maybeSingle();
+): Promise<{
+  row: FitProfileRow;
+  evidence: GrantScoringEvidence[];
+  savedEligibility: Record<string, unknown>;
+}> {
+  const profileResult = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
   if (profileResult.error) throw new Error("Could not read your intake profile.");
   if (!profileResult.data) throw new Error("Save your intake profile before checking fit.");
   const row = profileResult.data as unknown as FitProfileRow;
@@ -1188,11 +1312,19 @@ async function loadFitProfile(
           ...(doc.category_tag ? { categoryTag: doc.category_tag } : {}),
           ...(doc.grant_id ? { grantId: doc.grant_id } : {}),
         }));
-  return { row, evidence };
+  const savedEligibility = await loadSavedGrantEligibility(supabase);
+  return { row, evidence, savedEligibility };
 }
 
-function scoringProfileFromRow(row: FitProfileRow): GrantScoringProfile {
+function scoringProfileFromRow(
+  row: FitProfileRow,
+  saved: Record<string, unknown> = {},
+): GrantScoringProfile {
   const months = monthsInBusinessFromProfile(row);
+  const ownerAgeBand =
+    typeof saved["ownerAgeBand"] === "string" ? saved["ownerAgeBand"].trim() : "";
+  const hasRequiredLicenses =
+    typeof saved["hasRequiredLicenses"] === "boolean" ? saved["hasRequiredLicenses"] : null;
   return {
     projectName: row.project_name ?? "",
     entityType: row.entity_type ?? "",
@@ -1213,10 +1345,16 @@ function scoringProfileFromRow(row: FitProfileRow): GrantScoringProfile {
     ...(row.income_band ? { incomeBand: row.income_band } : {}),
     ...(row.naics_code ? { naicsCode: row.naics_code } : {}),
     ...(row.voice_sample?.trim() ? { businessStory: row.voice_sample } : {}),
+    ...(ownerAgeBand ? { ownerAgeBand } : {}),
+    ...(hasRequiredLicenses !== null ? { hasRequiredLicenses } : {}),
   };
 }
 
-function ownerFactsFromRow(row: FitProfileRow, evidence: readonly GrantScoringEvidence[]): OwnerFacts {
+function ownerFactsFromRow(
+  row: FitProfileRow,
+  evidence: readonly GrantScoringEvidence[],
+  saved: Record<string, unknown> = {},
+): OwnerFacts {
   const identifiers = evidence.map((doc) => `${doc.slotKey} ${doc.categoryTag ?? ""}`).join(" ");
   const months = monthsInBusinessFromProfile(row);
   const place = parseLocation(row.location ?? "");
@@ -1227,10 +1365,8 @@ function ownerFactsFromRow(row: FitProfileRow, evidence: readonly GrantScoringEv
   else if (tags.some((tag) => /minority|black|hispanic|asian|indigenous|pacific|mena/.test(tag))) {
     ownerType = "minority";
   } else if (tags.length) ownerType = "none";
-  const hasEin =
-    Boolean(row.ein?.trim()) || /\bein\b|(?:^|[_-])ein(?:[_-]|$)/iu.test(identifiers);
-  const hasUei =
-    Boolean(row.uei?.trim()) || /\bsam\b|\buei\b|unique entity/iu.test(identifiers);
+  const hasEin = Boolean(row.ein?.trim()) || /\bein\b|(?:^|[_-])ein(?:[_-]|$)/iu.test(identifiers);
+  const hasUei = Boolean(row.uei?.trim()) || /\bsam\b|\buei\b|unique entity/iu.test(identifiers);
   return {
     entityType: row.entity_type ?? "",
     hasEin: hasEin ? true : null,
@@ -1238,10 +1374,15 @@ function ownerFactsFromRow(row: FitProfileRow, evidence: readonly GrantScoringEv
     employeeCount: row.employee_count ?? null,
     state: place.stateCode,
     city: place.city,
+    county: place.county,
     ownerType,
     hasUei: hasUei ? true : null,
     monthsInBusiness: months,
     lifecycleStage: row.lifecycle_stage ?? "",
+    annualRevenue: row.annual_revenue ?? null,
+    ownerAgeBand: typeof saved["ownerAgeBand"] === "string" ? saved["ownerAgeBand"] : "",
+    hasRequiredLicenses:
+      typeof saved["hasRequiredLicenses"] === "boolean" ? saved["hasRequiredLicenses"] : null,
   };
 }
 
@@ -1265,6 +1406,7 @@ function screenProgramForOpportunity(
     federal: opportunity.grantTier === "Federal",
     ...(states.length ? { states: [...new Set(states)] } : {}),
     ...(scope?.allowedCities?.length ? { cities: scope.allowedCities } : {}),
+    ...(scope?.allowedCounties?.length ? { counties: scope.allowedCounties } : {}),
     ...(typeof opportunity.minMonthsInBusiness === "number"
       ? { minMonthsInBusiness: opportunity.minMonthsInBusiness }
       : {}),
@@ -1274,6 +1416,24 @@ function screenProgramForOpportunity(
     ...(typeof opportunity.minEmployees === "number"
       ? { minEmployees: opportunity.minEmployees }
       : {}),
+    ...(typeof opportunity.maxAnnualRevenue === "number"
+      ? { maxAnnualRevenue: opportunity.maxAnnualRevenue }
+      : {}),
+    ...(typeof opportunity.maxYearsInBusiness === "number"
+      ? { maxYearsInBusiness: opportunity.maxYearsInBusiness }
+      : {}),
+    ...(typeof opportunity.minAge === "number" ? { minAge: opportunity.minAge } : {}),
+    ...(typeof opportunity.maxAge === "number" ? { maxAge: opportunity.maxAge } : {}),
+    ...(opportunity.eligibleIndustries?.length
+      ? { eligibleIndustries: opportunity.eligibleIndustries }
+      : {}),
+    ...(opportunity.excludedIndustries?.length
+      ? { excludedIndustries: opportunity.excludedIndustries }
+      : {}),
+    ...(opportunity.requiredLicenses?.length
+      ? { requiredLicenses: opportunity.requiredLicenses }
+      : {}),
+    ...(opportunity.stageTags?.length ? { stageTags: opportunity.stageTags } : {}),
     ...(/\b(?:actively operating|already operating|currently operating|not an idea|existing business only)\b/iu.test(
       text,
     )
@@ -1302,10 +1462,7 @@ type GrantPlaybookContent = {
   playbook: ReturnType<typeof buildGrantPlaybook>;
 };
 
-function noticeTargetFor(
-  grantId: string,
-  officialUrl: string | null | undefined,
-): NoticeTarget {
+function noticeTargetFor(grantId: string, officialUrl: string | null | undefined): NoticeTarget {
   if (/^\d{3,}$/u.test(grantId)) return { grantsGovId: grantId };
   const url = String(officialUrl ?? "").trim();
   return url ? { officialUrl: url } : {};
@@ -1335,7 +1492,8 @@ async function loadGrantPlaybookContent(input: {
   const { grantsGovId, officialUrl } = input.noticeTarget;
   if (!grantsGovId && !officialUrl) {
     return {
-      unreadable: "This listing has no public notice page to read. Open the funder's application page and confirm its rules.",
+      unreadable:
+        "This listing has no public notice page to read. Open the funder's application page and confirm its rules.",
     };
   }
   const cacheKey = `grant-playbook:${input.grantId}:${grantsGovId ?? ""}:${officialUrl ?? ""}:${input.deadline ?? ""}`;
@@ -1352,8 +1510,7 @@ async function loadGrantPlaybookContent(input: {
   const text = source.text.trim();
   if (!text) {
     return {
-      unreadable:
-        source.notes[0] ?? "AutoGrant found no readable text on the public notice page.",
+      unreadable: source.notes[0] ?? "AutoGrant found no readable text on the public notice page.",
     };
   }
   const section = extractSectionRequirements(text, { maxPrompts: 60, maxDocuments: 20 });
@@ -1371,6 +1528,136 @@ async function loadGrantPlaybookContent(input: {
   });
   const content: GrantPlaybookContent = { source, section, admin, playbook };
   return { content: setCached(cacheKey, content, 10 * 60 * 1000) };
+}
+
+const criterionKey = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, " ")
+    .trim();
+
+/** Add missing criteria and fill an unweighted copy with a published weight. */
+export function mergeCriterionLists(
+  base: readonly SectionCriterion[],
+  additions: readonly SectionCriterion[],
+): SectionCriterion[] {
+  const merged = base.map((item) => ({ ...item }));
+  for (const addition of additions) {
+    const key = criterionKey(addition.criterion);
+    if (!key) continue;
+    const existing = merged.find((item) => criterionKey(item.criterion) === key);
+    if (existing) {
+      if (existing.weightPercent === undefined && addition.weightPercent !== undefined) {
+        existing.weightPercent = addition.weightPercent;
+      }
+      continue;
+    }
+    merged.push({ ...addition });
+  }
+  return merged;
+}
+
+/** Clean the rubric saved by the owner portal site scan before it is shown. */
+export function normalizeSavedRubric(value: unknown): SectionCriterion[] {
+  if (!Array.isArray(value)) return [];
+  const criteria: SectionCriterion[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const raw = item as {
+      criterion?: unknown;
+      evidenceQuote?: unknown;
+      sourceUrl?: unknown;
+      weightPercent?: unknown;
+    };
+    const criterion = String(raw.criterion ?? "")
+      .replace(/\s+/gu, " ")
+      .trim()
+      .slice(0, 220);
+    const key = criterionKey(criterion);
+    if (criterion.length < 3 || !key || seen.has(key)) continue;
+    seen.add(key);
+    const rawWeight =
+      typeof raw.weightPercent === "number"
+        ? raw.weightPercent
+        : typeof raw.weightPercent === "string" && raw.weightPercent.trim()
+          ? Number(raw.weightPercent)
+          : NaN;
+    const weight =
+      Number.isFinite(rawWeight) && rawWeight > 0 && rawWeight <= 100
+        ? Math.round(rawWeight * 10) / 10
+        : undefined;
+    const quote = String(raw.evidenceQuote ?? "")
+      .replace(/\s+/gu, " ")
+      .trim()
+      .slice(0, 980);
+    const sourceRaw = String(raw.sourceUrl ?? "").trim();
+    const sourceUrl = /^https?:\/\//iu.test(sourceRaw) ? sourceRaw : undefined;
+    criteria.push({
+      criterion,
+      evidenceQuote: quote || criterion,
+      ...(sourceUrl ? { sourceUrl } : {}),
+      ...(weight !== undefined ? { weightPercent: weight } : {}),
+    });
+    if (criteria.length >= 30) break;
+  }
+  return criteria;
+}
+
+/**
+ * A grant saved by the portal site scan can carry the rubric AutoGrant read
+ * while signed in. Use it when the public page is gated or its rubric was not
+ * found again, so the saved scan is not wasted.
+ */
+export async function loadSavedSiteGrantRubric(
+  supabase: SupabaseClient,
+  grantId: string,
+  officialUrl?: string,
+): Promise<SectionCriterion[]> {
+  const columns = "rubric_criteria";
+  const read = async (
+    query: PromiseLike<{ data: unknown; error: unknown }>,
+  ): Promise<SectionCriterion[]> => {
+    try {
+      const result = await query;
+      if (result.error || !result.data) return [];
+      return normalizeSavedRubric((result.data as { rubric_criteria?: unknown }).rubric_criteria);
+    } catch {
+      return [];
+    }
+  };
+  const fromId = await read(
+    supabase
+      .from("site_grants")
+      .select(columns)
+      .eq("id", grantId)
+      .maybeSingle() as unknown as PromiseLike<{ data: unknown; error: unknown }>,
+  );
+  if (fromId.length) return fromId;
+  const url = officialUrl?.trim();
+  if (!url) return [];
+  const lookups = [
+    () => supabase.from("site_grants").select(columns).eq("portal_url", url).limit(1).maybeSingle(),
+    () =>
+      supabase
+        .from("site_grants")
+        .select(columns)
+        .eq("source_solicitation_url", url)
+        .limit(1)
+        .maybeSingle(),
+    () =>
+      supabase
+        .from("site_grants")
+        .select(columns)
+        .eq("source_external_id", url)
+        .limit(1)
+        .maybeSingle(),
+  ];
+  for (const lookup of lookups) {
+    const found = await read(lookup() as unknown as PromiseLike<{ data: unknown; error: unknown }>);
+    if (found.length) return found;
+  }
+  return [];
 }
 
 function auditGrantFromUnified(
@@ -1402,6 +1689,16 @@ async function resolveAuditGrant(
     const summaryText = [d.description, d.eligibilityNotes].filter(Boolean).join(" ");
     const prerequisites = d.eligibilityNotes ? [d.eligibilityNotes] : [];
     const title = d.title || data.title;
+    const federalLimits = extractHardEligibilityLimits(
+      [title, d.description, d.eligibilityNotes].filter(Boolean).join("\n"),
+    );
+    const federalOdds = resolveAwardOdds({
+      text: [title, d.description, d.eligibilityNotes].filter(Boolean).join("\n"),
+      awardCount: d.numberOfAwards,
+    });
+    const federalAwardCount = federalOdds.awardCount ?? null;
+    const federalOddsSource =
+      d.moreInfoUrl ?? `https://www.grants.gov/search-results-detail/${data.id}`;
     const opportunity: ScoringOpportunity = {
       id: data.id,
       title,
@@ -1411,11 +1708,67 @@ async function resolveAuditGrant(
       categories: d.categories,
       awardFloor: d.awardFloor,
       awardCeiling: d.awardCeiling,
-      numberOfAwards: d.numberOfAwards,
+      numberOfAwards: federalAwardCount,
+      ...(federalOdds.applicantCount !== undefined ||
+      federalAwardCount !== null ||
+      d.historicalAwards !== null
+        ? {
+            competitionMetrics: {
+              ...(federalOdds.applicantCount !== undefined
+                ? {
+                    applicantCount: {
+                      value: federalOdds.applicantCount,
+                      sourceUrl: federalOddsSource,
+                    },
+                  }
+                : {}),
+              ...(federalAwardCount !== null
+                ? {
+                    awardsPerCycle: {
+                      value: federalAwardCount,
+                      sourceUrl: federalOddsSource,
+                    },
+                  }
+                : {}),
+              ...(d.historicalAwards !== null
+                ? {
+                    historicalAwards: {
+                      value: d.historicalAwards,
+                      sourceUrl: federalOddsSource,
+                    },
+                  }
+                : {}),
+            },
+          }
+        : {}),
       costSharePercentage: null,
       costSharingRequired: Boolean(d.costSharing),
       prerequisites,
       summaryText,
+      ...(federalLimits.maxAnnualRevenue !== undefined
+        ? { maxAnnualRevenue: federalLimits.maxAnnualRevenue }
+        : {}),
+      ...(federalLimits.maxEmployees !== undefined
+        ? { maxEmployees: federalLimits.maxEmployees }
+        : {}),
+      ...(federalLimits.minEmployees !== undefined
+        ? { minEmployees: federalLimits.minEmployees }
+        : {}),
+      ...(federalLimits.maxYearsInBusiness !== undefined
+        ? { maxYearsInBusiness: federalLimits.maxYearsInBusiness }
+        : {}),
+      ...(federalLimits.minAge !== undefined ? { minAge: federalLimits.minAge } : {}),
+      ...(federalLimits.maxAge !== undefined ? { maxAge: federalLimits.maxAge } : {}),
+      ...(federalLimits.eligibleIndustries?.length
+        ? { eligibleIndustries: federalLimits.eligibleIndustries }
+        : {}),
+      ...(federalLimits.excludedIndustries?.length
+        ? { excludedIndustries: federalLimits.excludedIndustries }
+        : {}),
+      ...(federalLimits.requiredLicenses?.length
+        ? { requiredLicenses: federalLimits.requiredLicenses }
+        : {}),
+      ...(federalLimits.stageTags?.length ? { stageTags: federalLimits.stageTags } : {}),
       ...(closed ? { status: "closed" } : {}),
     };
     const listing = step2ListingFromGrant({
@@ -1443,11 +1796,7 @@ async function resolveAuditGrant(
   const curated = [...directoryPrograms, ...registryGrants].find((grant) => grant.id === data.id);
   if (curated) return auditGrantFromUnified(curated);
 
-  const siteResult = await supabase
-    .from("site_grants")
-    .select("*")
-    .eq("id", data.id)
-    .maybeSingle();
+  const siteResult = await supabase.from("site_grants").select("*").eq("id", data.id).maybeSingle();
   if (siteResult.error) {
     throw new Error("Could not read this program record. Try again.");
   }
@@ -1479,18 +1828,17 @@ export async function auditGrantFitForUser(input: {
   userId: string;
   grant: { id: string; title: string };
 }) {
-  const { row, evidence } = await loadFitProfile(input.supabase, input.userId);
-  const profile = scoringProfileFromRow(row);
+  const { row, evidence, savedEligibility } = await loadFitProfile(input.supabase, input.userId);
+  const profile = scoringProfileFromRow(row, savedEligibility);
   const { opportunity, listing, needs, noticeTarget } = await resolveAuditGrant(
     input.supabase,
     input.grant,
   );
   const baseScore = scoreGrantOpportunity({ opportunity, profile, evidence });
-  const ownerFacts = ownerFactsFromRow(row, evidence);
-  const screening = screenEligibility(
-    ownerFacts,
-    screenProgramForOpportunity(opportunity, needs),
-  );
+  const ownerFacts = ownerFactsFromRow(row, evidence, savedEligibility);
+  const screening = screenEligibility(ownerFacts, screenProgramForOpportunity(opportunity, needs), {
+    industryText: `${row.industry ?? ""} ${row.voice_sample ?? ""}`.trim(),
+  });
   const extraBlockers =
     screening.status === "blocked" && screening.reason ? [screening.reason] : [];
   const newBlockers = extraBlockers.filter(
@@ -1514,9 +1862,7 @@ export async function auditGrantFitForUser(input: {
       : baseScore;
   const screeningGaps =
     screening.status === "unknown"
-      ? screening.missing
-          .map((key) => OWNER_FACT_LABELS[key])
-          .filter((label) => Boolean(label))
+      ? screening.missing.map((key) => OWNER_FACT_LABELS[key]).filter((label) => Boolean(label))
       : [];
   const playbookBlockers: string[] = [];
   const playbookCautions: string[] = [];
@@ -1536,7 +1882,9 @@ export async function auditGrantFitForUser(input: {
     });
     if (loaded.content) {
       const playbook = loaded.content.playbook;
-      const goalText = String(row.funding_goal ?? "").replace(/[$,]/gu, "").trim();
+      const goalText = String(row.funding_goal ?? "")
+        .replace(/[$,]/gu, "")
+        .trim();
       const goal = goalText ? Number(goalText) : NaN;
       const evaluation = evaluateGrantPlaybook(playbook, {
         industry: row.industry ?? "",
@@ -1545,6 +1893,14 @@ export async function auditGrantFitForUser(input: {
         employeeCount: row.employee_count ?? null,
         monthsInBusiness: monthsInBusinessFromProfile(row),
         annualRevenue: row.annual_revenue ?? null,
+        ownerAgeBand:
+          typeof savedEligibility["ownerAgeBand"] === "string"
+            ? savedEligibility["ownerAgeBand"]
+            : "",
+        hasRequiredLicenses:
+          typeof savedEligibility["hasRequiredLicenses"] === "boolean"
+            ? savedEligibility["hasRequiredLicenses"]
+            : null,
         fundingGoal: Number.isFinite(goal) && goal > 0 ? goal : null,
         hasEin: ownerFacts.hasEin === true ? true : null,
         hasUei: ownerFacts.hasUei === true ? true : null,
@@ -1563,12 +1919,30 @@ export async function auditGrantFitForUser(input: {
         uploads: playbook.uploads.length,
         steps: playbook.steps.length,
         constraints: [
-          ...(playbook.constraints.eligibleActivities
-            ? ["eligible activities"]
-            : []),
+          ...(playbook.constraints.eligibleActivities ? ["eligible activities"] : []),
           ...(playbook.constraints.minInvestment ? ["minimum investment"] : []),
           ...(playbook.constraints.minJobs ? ["minimum jobs"] : []),
-          ...(playbook.constraints.maxRevenue ? ["revenue cap"] : []),
+          ...(playbook.constraints.maxRevenue ||
+          playbook.constraints.hardLimits?.maxAnnualRevenue !== undefined
+            ? ["revenue cap"]
+            : []),
+          ...(playbook.constraints.hardLimits?.maxEmployees !== undefined ? ["employee cap"] : []),
+          ...(playbook.constraints.hardLimits?.minEmployees !== undefined
+            ? ["minimum employees"]
+            : []),
+          ...(playbook.constraints.hardLimits?.minMonthsInBusiness !== undefined
+            ? ["years in business"]
+            : []),
+          ...(playbook.constraints.hardLimits?.maxYearsInBusiness !== undefined
+            ? ["age in business cap"]
+            : []),
+          ...(playbook.constraints.hardLimits?.excludedIndustries?.length
+            ? ["excluded industries"]
+            : []),
+          ...(playbook.constraints.hardLimits?.requiredLicenses?.length
+            ? ["license requirement"]
+            : []),
+          ...(playbook.constraints.hardLimits?.stageTags?.length ? ["stage limit"] : []),
           ...(playbook.constraints.requiresExistingBusiness ? ["existing business"] : []),
           ...(playbook.constraints.requiresPriorFederalAward ? ["prior federal award"] : []),
           ...(playbook.constraints.costShare?.required ? ["cost share"] : []),
@@ -1576,7 +1950,8 @@ export async function auditGrantFitForUser(input: {
       };
     } else {
       playbookCautions.push(
-        loaded.unreadable ?? "AutoGrant could not read this grant's notice. Confirm its rules on the funder page before you write.",
+        loaded.unreadable ??
+          "AutoGrant could not read this grant's notice. Confirm its rules on the funder page before you write.",
       );
     }
   }
@@ -1632,7 +2007,12 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
         id: z.string().trim().min(1).max(200),
         title: z.string().trim().min(1).max(500),
         officialUrl: z.string().trim().url().max(2048).optional(),
-        grantsGovId: z.string().trim().regex(/^\d{3,}$/u).max(20).optional(),
+        grantsGovId: z
+          .string()
+          .trim()
+          .regex(/^\d{3,}$/u)
+          .max(20)
+          .optional(),
         deadline: z.string().trim().max(200).optional(),
       })
       .parse(i),
@@ -1649,8 +2029,7 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
       administrativeItems: [],
       notes: [...new Set(notes)].slice(0, 20),
     });
-    const grantsGovId =
-      data.grantsGovId ?? (/^\d{3,}$/u.test(data.id) ? data.id : undefined);
+    const grantsGovId = data.grantsGovId ?? (/^\d{3,}$/u.test(data.id) ? data.id : undefined);
     // Portal questions saved for this account, plus questions the owner read
     // from a funder portal and shared with every signed-in user.
     let savedRequirements = await loadSavedRequirements(
@@ -1660,9 +2039,8 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
     ).catch(() => null);
     let sharedApplied = hasSharedPortalSourceNote(savedRequirements?.extractionNotes);
     try {
-      const { applySharedPortalLibraryToUser } = await import(
-        "@/lib/grants/shared-portal-library.server"
-      );
+      const { applySharedPortalLibraryToUser } =
+        await import("@/lib/grants/shared-portal-library.server");
       const shared = await applySharedPortalLibraryToUser({
         supabase: context.supabase as unknown as SupabaseClient,
         userId: context.userId,
@@ -1731,9 +2109,8 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
               );
               savedRequirements = requirements;
               try {
-                const { publishSharedPortalLibraryFromSnapshot } = await import(
-                  "@/lib/grants/shared-portal-library.server"
-                );
+                const { publishSharedPortalLibraryFromSnapshot } =
+                  await import("@/lib/grants/shared-portal-library.server");
                 await publishSharedPortalLibraryFromSnapshot({
                   context,
                   grantId: data.id,
@@ -1750,6 +2127,11 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
         // The public preview still works when the saved-login read cannot run.
       }
     }
+    const savedRubric = await loadSavedSiteGrantRubric(
+      context.supabase as unknown as SupabaseClient,
+      data.id,
+      data.officialUrl,
+    ).catch(() => []);
     const portalPrompts = pastedPortalQuestions(savedRequirements);
     const portalCriteria = pastedPortalCriteria(savedRequirements);
     const planPrompts = portalPrompts.map((prompt) => ({
@@ -1763,25 +2145,25 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
     const planCriteria = portalCriteria.map((criterion) => ({
       criterion: criterion.criterion,
       evidenceQuote: criterion.evidenceQuote,
-      ...(criterion.weightPercent !== undefined
-        ? { weightPercent: criterion.weightPercent }
-        : {}),
+      ...(criterion.weightPercent !== undefined ? { weightPercent: criterion.weightPercent } : {}),
       userProvided: true,
     }));
     if (!loaded.content) {
-      if (!portalPrompts.length && !portalCriteria.length) {
+      const savedOnly = mergeCriterionLists(savedRubric, planCriteria);
+      if (!portalPrompts.length && !savedOnly.length) {
         return empty("unreadable", [
           loaded.unreadable ?? "The public page could not be read.",
           "AutoGrant could not read the public notice. Open the funder's page.",
         ]);
       }
-      // The public page is gated, but the founder pasted the portal's own
-      // questions. Show those in the same playbook and keep the wall visible.
+      // The public page is gated, but the scan saved the rubric or the founder
+      // pasted the portal's own questions. Show those in the same playbook and
+      // keep the wall visible.
       const portalPlaybook = buildGrantPlaybook({
         grantId: data.id,
         title: data.title,
         ...(data.deadline ? { deadline: data.deadline } : {}),
-        section: { prompts: planPrompts, criteria: planCriteria, documents: [] },
+        section: { prompts: planPrompts, criteria: savedOnly, documents: [] },
         adminItems: [],
       });
       return {
@@ -1793,23 +2175,43 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
         playbook: portalPlaybook,
         notes: [
           loaded.unreadable ?? "The public page could not be read.",
-          sharedApplied
-            ? "These questions were shared from AutoGrant's portal library. AutoGrant's owner read them in the funder portal; they were not checked against a public notice. Confirm the exact wording, limits and weights in the portal before you submit."
-            : "These questions were added from the funder portal by your account. Confirm the exact wording, limits and weights in the portal before you submit.",
+          ...(savedRubric.length
+            ? [
+                "Scoring criteria come from AutoGrant's saved portal scan read of this grant. Confirm the wording and weights on the funder page before you draft.",
+              ]
+            : []),
+          ...(portalPrompts.length || portalCriteria.length
+            ? [
+                sharedApplied
+                  ? "These questions were shared from AutoGrant's portal library. AutoGrant's owner read them in the funder portal; they were not checked against a public notice. Confirm the exact wording, limits and weights in the portal before you submit."
+                  : "These questions were added from the funder portal by your account. Confirm the exact wording, limits and weights in the portal before you submit.",
+              ]
+            : []),
         ],
       };
     }
     const base = loaded.content;
     const source = base.source;
-    // Rebuild the plan with the founder-pasted portal items so every surface
-    // reads one playbook, including the crosswalk and the space budget.
+    // Saved scan rubric fills gaps or weights the re-read did not find.
+    const savedRubricChanged = savedRubric.some((item) => {
+      const key = criterionKey(item.criterion);
+      const existing = base.section.criteria.find(
+        (criterion) => criterionKey(criterion.criterion) === key,
+      );
+      return (
+        !existing || (existing.weightPercent === undefined && item.weightPercent !== undefined)
+      );
+    });
+    const baseWithSaved = mergeCriterionLists(base.section.criteria, savedRubric);
+    // Rebuild the plan with saved and pasted criteria so every surface reads
+    // one playbook, including the crosswalk and the space budget.
     const section = {
       ...base.section,
       prompts: [...base.section.prompts, ...planPrompts],
-      criteria: [...base.section.criteria, ...planCriteria],
+      criteria: mergeCriterionLists(baseWithSaved, planCriteria),
     };
     const playbook =
-      portalPrompts.length || portalCriteria.length
+      portalPrompts.length || portalCriteria.length || savedRubricChanged
         ? buildGrantPlaybook({
             grantId: data.id,
             title: data.title,
@@ -1839,13 +2241,7 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
       ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
       ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
     }));
-    const allowedCategories = new Set([
-      "length",
-      "format",
-      "deadline",
-      "submission",
-      "budget",
-    ]);
+    const allowedCategories = new Set(["length", "format", "deadline", "submission", "budget"]);
     const administrativeItems: GrantApplicationPreview["administrativeItems"] = playbook.rules
       .filter((item) => allowedCategories.has(item.category))
       .slice(0, 30)
@@ -1857,12 +2253,18 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
         ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
       }));
     const notes = [...source.notes];
-    if (source.truncated) notes.push("Part of the notice was not read. Check the full official notice.");
+    if (source.truncated)
+      notes.push("Part of the notice was not read. Check the full official notice.");
     if (portalPrompts.length || portalCriteria.length) {
       notes.push(
         sharedApplied
           ? "Questions from AutoGrant's portal library sit beside the public notice. They were read in the funder portal and were not checked against the public notice. Confirm each one in the portal before you submit."
           : "Your pasted portal questions sit beside the public notice. Confirm each one in the portal before you submit.",
+      );
+    }
+    if (savedRubricChanged) {
+      notes.push(
+        "Some scoring criteria come from AutoGrant's saved portal scan read. Confirm the wording and weights on the funder page before you draft.",
       );
     }
     if (!prompts.length && !criteria.length && !administrativeItems.length) {

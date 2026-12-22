@@ -14,6 +14,10 @@
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
+  sanitizePortalScanResume,
+  type PortalSiteScanResume,
+} from "@/lib/grants/portal-scan-coverage";
+import {
   PORTAL_CONNECTIONS_METADATA_KEY,
   PORTAL_CONNECTION_LIMIT,
   PORTAL_RUN_COOLDOWN_MS,
@@ -70,7 +74,10 @@ async function credentialKey(): Promise<CryptoKey> {
       try {
         const decoded = fromBase64(configured);
         if (decoded.length !== 32) throw new Error("bad length");
-        raw = decoded.buffer.slice(decoded.byteOffset, decoded.byteOffset + decoded.byteLength) as ArrayBuffer;
+        raw = decoded.buffer.slice(
+          decoded.byteOffset,
+          decoded.byteOffset + decoded.byteLength,
+        ) as ArrayBuffer;
       } catch {
         throw new Error(
           "The portal login key is not valid. Set PORTAL_CREDENTIALS_KEY to 32 random bytes in base64.",
@@ -80,7 +87,9 @@ async function credentialKey(): Promise<CryptoKey> {
   } else {
     const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"]?.trim() ?? "";
     if (!serviceKey) {
-      throw new Error("Portal logins cannot be encrypted yet. Server encryption is not configured.");
+      throw new Error(
+        "Portal logins cannot be encrypted yet. Server encryption is not configured.",
+      );
     }
     const derived = await crypto.subtle.digest(
       "SHA-256",
@@ -111,11 +120,7 @@ async function decryptSecret(credential: string): Promise<PortalLoginSecret> {
     if (bytes.length < 13) throw new Error("short");
     const iv = bytes.slice(0, 12);
     const body = bytes.slice(12);
-    const plain = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv },
-      await credentialKey(),
-      body,
-    );
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await credentialKey(), body);
     payload = JSON.parse(decoder.decode(plain));
   } catch {
     throw new Error("One saved portal login could not be read. Save it again.");
@@ -226,7 +231,8 @@ export async function savePortalLogin(
     throw new Error("Enter an application form link on the same website as the sign-in page.");
   }
   const { metadata, records } = await readAccountMetadata(userId);
-  let existingId = input.id && records.some((record) => record.id === input.id) ? input.id : undefined;
+  let existingId =
+    input.id && records.some((record) => record.id === input.id) ? input.id : undefined;
   if (!existingId) {
     for (const record of records) {
       if (record.loginUrl !== loginUrl) continue;
@@ -288,6 +294,7 @@ export async function savePortalLogin(
         ...(fresh.lastScanStatus ? { lastScanStatus: fresh.lastScanStatus } : {}),
         ...(fresh.lastScanMessage ? { lastScanMessage: fresh.lastScanMessage } : {}),
         ...(fresh.lastScanSaved !== undefined ? { lastScanSaved: fresh.lastScanSaved } : {}),
+        ...(fresh.scanResume ? { scanResume: fresh.scanResume } : {}),
       };
       return current.map((record) => (record.id === nextId ? savedRecord : record));
     }
@@ -338,7 +345,7 @@ export async function claimPortalLogin(
   userId: string,
   id: string,
   options?: { scanUrl?: string | undefined },
-): Promise<PortalLoginSecret> {
+): Promise<PortalLoginSecret & { scanResume?: PortalSiteScanResume }> {
   const { metadata, records } = await readAccountMetadata(userId);
   const index = records.findIndex((record) => record.id === id);
   if (index < 0) throw new Error("That saved portal login was not found. Save it again.");
@@ -358,6 +365,7 @@ export async function claimPortalLogin(
     }
   }
   let nextScanUrl: string | undefined;
+  let nextScanResume: PortalSiteScanResume | undefined;
   const claimed = await commitPortalRecords(userId, (current) => {
     const latestIndex = current.findIndex((row) => row.id === id);
     if (latestIndex < 0) return null;
@@ -372,11 +380,18 @@ export async function claimPortalLogin(
       options?.scanUrl !== undefined
         ? requestedScanUrl
         : portalScanStartUrl(latest.scanUrl, secret.scanUrl);
-    const { scanUrl: _oldScanUrl, ...recordWithoutScan } = latest;
+    // A saved queue belongs to the same grant list page. Changing the start
+    // link starts a fresh scan instead of mixing two lists.
+    nextScanResume =
+      options?.scanUrl !== undefined && requestedScanUrl !== latest.scanUrl
+        ? undefined
+        : latest.scanResume;
+    const { scanUrl: _oldScanUrl, scanResume: _oldScanResume, ...recordWithoutScan } = latest;
     const updated = current.slice();
     updated[latestIndex] = {
       ...recordWithoutScan,
       ...(nextScanUrl ? { scanUrl: nextScanUrl } : {}),
+      ...(nextScanResume ? { scanResume: nextScanResume } : {}),
       lastRunAt: now,
       lastUsedAt: new Date(now).toISOString(),
     };
@@ -384,7 +399,11 @@ export async function claimPortalLogin(
   });
   if (!claimed) throw new Error("That saved portal login was not found. Save it again.");
   const { scanUrl: _oldSecretScan, ...secretWithoutScan } = secret;
-  return { ...secretWithoutScan, ...(nextScanUrl ? { scanUrl: nextScanUrl } : {}) };
+  return {
+    ...secretWithoutScan,
+    ...(nextScanUrl ? { scanUrl: nextScanUrl } : {}),
+    ...(nextScanResume ? { scanResume: nextScanResume } : {}),
+  };
 }
 
 /**
@@ -415,15 +434,20 @@ export async function setPortalScanCadence(
         nextScanUrl = requested;
       }
     }
+    const keepResume =
+      Boolean(record.scanResume) &&
+      (options?.scanUrl === undefined || nextScanUrl === record.scanUrl);
     const {
       scanCadence: _previousCadence,
       scanUrl: _previousScanUrl,
+      scanResume: _previousResume,
       ...withoutSchedule
     } = record;
     next = {
       ...withoutSchedule,
       ...(nextCadence === "off" ? {} : { scanCadence: nextCadence }),
       ...(nextScanUrl ? { scanUrl: nextScanUrl } : {}),
+      ...(keepResume && record.scanResume ? { scanResume: record.scanResume } : {}),
     };
     const updated = records.slice();
     updated[index] = next;
@@ -442,6 +466,8 @@ export async function recordPortalScanOutcome(
     message: string;
     saved: number;
     at?: string | undefined;
+    /** Omit to keep a saved queue, null to clear it, or pass the next queue. */
+    resume?: PortalSiteScanResume | null | undefined;
   },
 ): Promise<PortalLoginSummary> {
   const parsedAt = input.at ? new Date(input.at) : new Date();
@@ -452,8 +478,24 @@ export async function recordPortalScanOutcome(
   const saved = await commitPortalRecords(userId, (records) => {
     const index = records.findIndex((record) => record.id === id);
     if (index < 0) return null;
+    const current = records[index]!;
+    const { scanResume: previousResume, ...withoutResume } = current;
+    const nextResume =
+      input.resume === undefined
+        ? previousResume
+        : input.resume === null
+          ? undefined
+          : sanitizePortalScanResume(input.resume, (value) => {
+              try {
+                const url = portalHttpsUrl(value, "scan link").toString();
+                return portalSiteMatches(current.loginUrl, url) ? url : "";
+              } catch {
+                return "";
+              }
+            });
     next = {
-      ...records[index]!,
+      ...withoutResume,
+      ...(nextResume ? { scanResume: nextResume } : {}),
       lastScanAt: at.toISOString(),
       lastScanStatus: input.status,
       lastScanMessage: message,
@@ -487,7 +529,9 @@ export async function findDuePortalScanConnectionForOwners(now: Date = new Date(
     const users = data?.users ?? [];
     for (const user of users) {
       if (!user.id) continue;
-      const email = String(user.email ?? "").trim().toLowerCase();
+      const email = String(user.email ?? "")
+        .trim()
+        .toLowerCase();
       if (!email || !isOwnerEmail(email)) continue;
       const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
       const records = parsePortalConnectionRecords(metadata[PORTAL_CONNECTIONS_METADATA_KEY]);

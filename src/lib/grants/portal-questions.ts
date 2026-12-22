@@ -13,6 +13,9 @@ import { evaluateDossier } from "@/lib/grants/dossier-state";
 import {
   extractSectionRequirements,
   findLimitsInText,
+  percentShares,
+  readCriterionValue,
+  statedPointTotal,
 } from "@/lib/grants/section-requirements";
 import { cleanCriterionText } from "@/lib/ai/proposal-policy";
 import { isProfileOrChoiceField } from "@/lib/grants/application-form";
@@ -42,8 +45,7 @@ export type PortalQuestionParse = {
 const MAX_ITEMS = 60;
 const IMPERATIVE_START =
   /^(?:describe|explain|provide|discuss|identify|outline|list|detail|state|specify|summari[sz]e|tell us|share|walk us through|what|how|why|who|when|where|which)\b/iu;
-const PROMPT_LABEL =
-  /^(?:[A-Z][^.!?]{2,110}?)\s*:\s*$/u;
+const PROMPT_LABEL = /^(?:[A-Z][^.!?]{2,110}?)\s*:\s*$/u;
 const PROMPT_LABEL_WORDS =
   /\b(?:description|summary|narrative|statement|overview|story|impact|plan|market|need|use|budget|team|experience|background|project|business|organization|problem|solution|customers?|goals?|outcomes?|evaluation|timeline|sustainability|capacity|qualifications?|approach)\b/iu;
 const NOT_A_QUESTION =
@@ -52,7 +54,10 @@ const LIMIT_SUFFIX =
   /\s*\(?\s*(?:(?:no more than|max(?:imum)?\.?|up to|limited to)\s*)?\d[\d,]*\s*(?:words?|characters?|chars?|pages?)(?:\s*(?:max(?:imum)?|limit|including spaces|excluding spaces))?\s*\)?\s*$/iu;
 
 function normalizeKey(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/gu, "").slice(0, 240);
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, "")
+    .slice(0, 240);
 }
 
 function cleanQuestion(value: string): string {
@@ -192,36 +197,67 @@ export function portalQuestionsFromText(text: string): PortalQuestionParse {
 function portalCriteriaFromText(text: string): PortalCriterion[] {
   const report = extractSectionRequirements(text, { maxPrompts: 1, maxDocuments: 1 });
   const criteria: PortalCriterion[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, PortalCriterion>();
   const add = (criterion: string, quote: string, weightPercent?: number) => {
-    const name = cleanCriterionText(criterion);
+    const name = cleanCriterionText(criterion, { minLength: 3 });
     if (!name) return;
     const key = normalizeKey(name);
-    if (!key || seen.has(key) || criteria.length >= 40) return;
-    seen.add(key);
-    criteria.push({
+    if (!key) return;
+    const existing = seen.get(key);
+    if (existing) {
+      if (existing.weightPercent === undefined && weightPercent !== undefined) {
+        existing.weightPercent = weightPercent;
+      }
+      return;
+    }
+    if (criteria.length >= 30) return;
+    const item: PortalCriterion = {
       criterion: name,
       evidenceQuote: quote.replace(/\s+/gu, " ").trim().slice(0, 980),
       ...(weightPercent !== undefined ? { weightPercent } : {}),
       userProvided: true,
-    });
+    };
+    seen.set(key, item);
+    criteria.push(item);
   };
   for (const item of report.criteria) {
     add(item.criterion, item.evidenceQuote, item.weightPercent);
   }
-  // Lines written as "Impact and outcomes — 25%" or "Need (20 points)".
+  // Lines written as "Impact and outcomes — 25%", "Need (20 points)",
+  // "30 points: Business need" or "Impact | 25%". Lines that use points share
+  // the points total the same way the notice reader does.
+  const parsedLines: Array<{
+    criterion: string;
+    evidenceQuote: string;
+    weightPercent?: number;
+    points?: number;
+  }> = [];
   for (const rawLine of text.split("\n")) {
     const line = rawLine.replace(/\s+/gu, " ").trim();
     if (line.length < 6 || line.length > 220) continue;
-    const match =
-      /^(.{3,140}?)\s*(?:[:–—-]\s*)?\(?\s*(\d{1,3})\s*(%|points?|pts?\.?)\s*\)?\s*$/iu.exec(
-        line,
-      );
-    if (!match) continue;
-    const value = Number(match[2]);
-    if (!Number.isFinite(value) || value <= 0 || value > 100) continue;
-    const weight = match[3] === "%" ? value : undefined;
-    add(match[1] ?? "", line, weight);
+    const row = readCriterionValue(line);
+    if (!row) continue;
+    if (row.weightPercent === undefined && row.points === undefined) continue;
+    parsedLines.push(row);
+  }
+  const pointRows = parsedLines.filter(
+    (row) => row.weightPercent === undefined && row.points !== undefined,
+  );
+  const shares =
+    pointRows.length >= 2 || (pointRows.length === 1 && statedPointTotal(text) !== undefined)
+      ? percentShares(
+          pointRows.map((row) => row.points ?? 0),
+          statedPointTotal(text),
+        )
+      : null;
+  let pointIndex = 0;
+  for (const row of parsedLines) {
+    let weight = row.weightPercent;
+    if (weight === undefined && row.points !== undefined) {
+      weight = shares?.[pointIndex];
+      pointIndex += 1;
+    }
+    add(row.criterion, row.evidenceQuote, weight);
   }
   return criteria;
 }
@@ -251,7 +287,20 @@ export function mergePortalQuestions(
   }
   for (const criterion of parsed.criteria) {
     const key = normalizeKey(criterion.criterion);
-    if (!key || criterionKeys.has(key)) continue;
+    if (!key) continue;
+    if (criterionKeys.has(key)) {
+      // Keep a published weight when an earlier copy of this criterion had none.
+      const existing = criteria.find((item) => normalizeKey(item.criterion) === key);
+      if (
+        existing &&
+        existing.weightPercent === undefined &&
+        criterion.weightPercent !== undefined
+      ) {
+        existing.weightPercent = criterion.weightPercent;
+        addedCriteria += 1;
+      }
+      continue;
+    }
     criterionKeys.add(key);
     criteria.push(criterion);
     addedCriteria += 1;
@@ -261,9 +310,7 @@ export function mergePortalQuestions(
   }
   const pastedParts = [
     addedPrompts > 0 ? `${addedPrompts} question${addedPrompts === 1 ? "" : "s"}` : "",
-    addedCriteria > 0
-      ? `${addedCriteria} scoring item${addedCriteria === 1 ? "" : "s"}`
-      : "",
+    addedCriteria > 0 ? `${addedCriteria} scoring item${addedCriteria === 1 ? "" : "s"}` : "",
   ].filter(Boolean);
   const pastedNote =
     options.source === "shared"

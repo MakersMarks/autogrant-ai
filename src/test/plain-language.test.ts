@@ -110,6 +110,7 @@ const USER_FACING_FILES = [
   "src/components/marketing/TrustPage.tsx",
   "src/components/marketing/GrantHubPage.tsx",
   "src/components/marketing/GrantsIndexPage.tsx",
+  "src/components/marketing/StateGrantMap.tsx",
   "src/components/marketing/MarketingChrome.tsx",
   "src/components/marketing/StorageNotice.tsx",
   "src/components/marketing/PublicGrantsPreview.tsx",

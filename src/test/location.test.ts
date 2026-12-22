@@ -207,6 +207,26 @@ describe("city and county grant matching", () => {
     expect(grantMatchesLocation(greene, "Jefferson, Greene County, IA")).toBe(true);
   });
 
+  it("does not match a longer city to a shorter allowed name", () => {
+    const kansas = {
+      geographicScope: {
+        level: "local_county" as const,
+        allowedStates: ["MO"],
+        allowedCities: ["Kansas"],
+      },
+    };
+    expect(grantMatchesLocation(kansas, "Kansas City, MO")).toBe(false);
+    expect(grantMatchesLocation(kansas, "Kansas, MO")).toBe(true);
+    const nyc = {
+      geographicScope: {
+        level: "local_county" as const,
+        allowedStates: ["NY"],
+        allowedCities: ["New York"],
+      },
+    };
+    expect(grantMatchesLocation(nyc, "New York City, NY")).toBe(true);
+  });
+
   it("fails closed for a county-only program until the county is known", () => {
     const countyOnly = {
       geographicScope: {

@@ -1,4 +1,4 @@
-import { parseLocation } from "@/lib/grants-gov/rules";
+import { parseLocation, placeNameMatches } from "@/lib/grants-gov/rules";
 import { businessStageFromLifecycle } from "@/lib/business-stage";
 import {
   isoCalendarDate,
@@ -6,6 +6,7 @@ import {
   monthsSinceSavedAnswer,
 } from "@/lib/business-age";
 import { SAM_REGISTRATION_UI_VISIBLE } from "./sam-registration";
+import { compactLimits, evaluateHardLimits } from "@/lib/grants/hard-limits";
 
 /**
  * The eligibility screen that runs before a draft.
@@ -26,12 +27,17 @@ export type OwnerFacts = {
   employeeCount: number | null;
   state: string;
   city: string;
+  county?: string;
   ownerType: OwnerType;
   hasUei: boolean | null;
   /** Precise operating age when the profile states months; never required in the form. */
   monthsInBusiness?: number | null;
   /** Saved business stage, so a pre-launch answer can meet a published operating rule. */
   lifecycleStage?: string;
+  /** Structured limit facts, when the profile or quiz states them. */
+  annualRevenue?: number | null;
+  ownerAgeBand?: string;
+  hasRequiredLicenses?: boolean | null;
 };
 
 export const EMPTY_OWNER_FACTS: OwnerFacts = {
@@ -41,10 +47,14 @@ export const EMPTY_OWNER_FACTS: OwnerFacts = {
   employeeCount: null,
   state: "",
   city: "",
+  county: "",
   ownerType: "",
   hasUei: null,
   monthsInBusiness: null,
   lifecycleStage: "",
+  annualRevenue: null,
+  ownerAgeBand: "",
+  hasRequiredLicenses: null,
 };
 
 export const OWNER_TYPE_OPTIONS: ReadonlyArray<{ value: OwnerType; label: string }> = [
@@ -62,10 +72,14 @@ export const OWNER_FACT_LABELS: Record<keyof OwnerFacts, string> = {
   employeeCount: "employee count",
   state: "state",
   city: "city",
+  county: "county",
   ownerType: "owner type",
   hasUei: "SAM.gov UEI",
   monthsInBusiness: "months in business",
   lifecycleStage: "business stage",
+  annualRevenue: "annual revenue",
+  ownerAgeBand: "owner age band",
+  hasRequiredLicenses: "required license or permit",
 };
 
 /** The published rules a program carries, when the data states them. */
@@ -77,6 +91,8 @@ export type ScreenProgram = {
   states?: readonly string[];
   /** Cities the program is limited to, when the record names them. */
   cities?: readonly string[];
+  /** Counties the program is limited to, when the record names them. */
+  counties?: readonly string[];
   /** Published set-asides, e.g. WOSB, Veteran, Minority. */
   setAsides?: readonly string[];
   /** Entity labels the program accepts, when it names them. */
@@ -93,6 +109,14 @@ export type ScreenProgram = {
   /** The program states that a UEI or EIN is required. */
   requiresUei?: boolean;
   requiresEin?: boolean;
+  /** Structured hard limits read from the program's own words. */
+  maxAnnualRevenue?: number;
+  minAge?: number;
+  maxAge?: number;
+  eligibleIndustries?: readonly string[];
+  excludedIndustries?: readonly string[];
+  requiredLicenses?: readonly string[];
+  stageTags?: readonly string[];
 };
 
 export type EligibilityVerdict = {
@@ -201,7 +225,7 @@ function ownerLabel(owner: OwnerType): string {
 export function screenEligibility(
   facts: OwnerFacts,
   program: ScreenProgram,
-  options: { includeSam?: boolean } = {},
+  options: { includeSam?: boolean; industryText?: string } = {},
 ): EligibilityVerdict {
   const includeSam = options.includeSam ?? SAM_REGISTRATION_UI_VISIBLE;
   const missing: Array<keyof OwnerFacts> = [];
@@ -242,16 +266,54 @@ export function screenEligibility(
     };
   }
 
-  const cities = (program.cities ?? []).map((city) => city.trim().toLowerCase()).filter(Boolean);
-  if (cities.length) {
-    const home = facts.city.trim().toLowerCase();
-    if (!home) missing.push("city");
-    else if (!cities.some((city) => home === city || home.includes(city))) {
+  const cities = (program.cities ?? []).map((city) => city.trim()).filter(Boolean);
+  const counties = (program.counties ?? []).map((county) => county.trim()).filter(Boolean);
+  if (cities.length || counties.length) {
+    const homeCity = (facts.city ?? "").trim();
+    const homeCounty = (facts.county ?? "").trim();
+    const cityOk = cities.length ? placeNameMatches(cities, homeCity) : null;
+    const countyOk = counties.length ? placeNameMatches(counties, homeCounty) : null;
+    const pretty = (name: string) =>
+      name
+        .toLowerCase()
+        .replace(/\b\w/gu, (letter) => letter.toUpperCase())
+        .replace(/\bCounty\b/gu, "County");
+    const allowedText = [...cities, ...counties].map(pretty).join(" or ");
+    if (cities.length && counties.length) {
+      if (!homeCity && !homeCounty) {
+        missing.push("city", "county");
+      } else if (cityOk === true || countyOk === true) {
+        // One matching city or county satisfies a city-or-county service area.
+      } else if (!homeCounty) {
+        missing.push("county");
+      } else if (!homeCity) {
+        missing.push("city");
+      } else {
+        return {
+          status: "blocked",
+          reason: `Limited to ${allowedText}. Your business is in ${[homeCity, homeCounty].filter(Boolean).join(", ")}.`,
+          missing: [],
+          code: "local_limit",
+        };
+      }
+    } else if (cities.length) {
+      if (!homeCity) missing.push("city");
+      else if (!cityOk) {
+        return {
+          status: "blocked",
+          reason: `Limited to ${cities.map(pretty).join(", ")}. Your business is in ${homeCity}.`,
+          missing: [],
+          code: "city_limit",
+        };
+      }
+    } else if (!homeCounty) {
+      missing.push("county");
+    } else if (!countyOk) {
       return {
         status: "blocked",
-        reason: `Limited to ${cities.map((city) => city.replace(/\b\w/gu, (letter) => letter.toUpperCase())).join(", ")}. Your business is in ${facts.city.trim()}.`,
+        reason: `Limited to ${counties.map(pretty).join(", ")}. Your business is in ${homeCounty}.`,
         missing: [],
-        code: "city_limit",
+        code: "county_limit",
       };
     }
   }
@@ -287,63 +349,94 @@ export function screenEligibility(
     }
   }
 
-  if (program.maxYearsInBusiness !== undefined) {
-    if (facts.yearsInBusiness === null) missing.push("yearsInBusiness");
-    else if (facts.yearsInBusiness > program.maxYearsInBusiness) {
-      return {
-        status: "blocked",
-        reason: `The program is for businesses ${program.maxYearsInBusiness} years old or younger.`,
-        missing: [],
-        code: "too_old",
-      };
-    }
+  if (preLaunch && program.minMonthsInBusiness !== undefined) {
+    return {
+      status: "blocked",
+      reason: `This program requires a business that has operated for at least ${program.minMonthsInBusiness} months. Apply in a future round once you have launched.`,
+      missing: [],
+      code: "too_new",
+    };
   }
-
-  if (program.minMonthsInBusiness !== undefined) {
-    const months =
-      facts.monthsInBusiness ??
-      (facts.yearsInBusiness === null ? null : facts.yearsInBusiness * 12);
-    if (preLaunch) {
-      return {
-        status: "blocked",
-        reason: `This program requires a business that has operated for at least ${program.minMonthsInBusiness} months. Apply in a future round once you have launched.`,
-        missing: [],
-        code: "too_new",
-      };
-    }
-    if (months === null) missing.push("yearsInBusiness");
-    else if (months < program.minMonthsInBusiness) {
-      return {
-        status: "blocked",
-        reason: `The program is for businesses open at least ${program.minMonthsInBusiness} months.`,
-        missing: [],
-        code: "too_new",
-      };
-    }
+  const hardFindings = evaluateHardLimits(
+    compactLimits({
+      ...(program.maxYearsInBusiness !== undefined
+        ? { maxYearsInBusiness: program.maxYearsInBusiness }
+        : {}),
+      ...(program.minMonthsInBusiness !== undefined
+        ? { minMonthsInBusiness: program.minMonthsInBusiness }
+        : {}),
+      ...(program.minEmployees !== undefined ? { minEmployees: program.minEmployees } : {}),
+      ...(program.maxEmployees !== undefined ? { maxEmployees: program.maxEmployees } : {}),
+      ...(program.maxAnnualRevenue !== undefined
+        ? { maxAnnualRevenue: program.maxAnnualRevenue }
+        : {}),
+      ...(program.minAge !== undefined ? { minAge: program.minAge } : {}),
+      ...(program.maxAge !== undefined ? { maxAge: program.maxAge } : {}),
+      ...(program.eligibleIndustries?.length
+        ? { eligibleIndustries: [...program.eligibleIndustries] }
+        : {}),
+      ...(program.excludedIndustries?.length
+        ? { excludedIndustries: [...program.excludedIndustries] }
+        : {}),
+      ...(program.requiredLicenses?.length
+        ? { requiredLicenses: [...program.requiredLicenses] }
+        : {}),
+      ...(program.stageTags?.length ? { stageTags: [...program.stageTags] } : {}),
+    }),
+    {
+      annualRevenue: facts.annualRevenue,
+      employeeCount: facts.employeeCount,
+      ownerAgeBand: facts.ownerAgeBand,
+      monthsInBusiness: facts.monthsInBusiness,
+      yearsInBusiness: facts.yearsInBusiness,
+      hasRequiredLicenses: facts.hasRequiredLicenses,
+      lifecycleStage: facts.lifecycleStage,
+      industryText: options.industryText ?? "",
+    },
+    { subject: "This program" },
+  );
+  const codeForFinding: Record<string, string> = {
+    age_min: "too_young",
+    age_max: "too_old_owner",
+    revenue_cap: "revenue_cap",
+    max_employees: "too_many_employees",
+    min_employees: "too_few_employees",
+    min_months: "too_new",
+    max_years: "too_old",
+    excluded_industry: "industry_limit",
+    eligible_industry: "industry_limit",
+    license: "needs_license",
+    stage: "stage_limit",
+  };
+  const blockedFinding = hardFindings.find((finding) => finding.severity === "block");
+  if (blockedFinding) {
+    return {
+      status: "blocked",
+      reason: blockedFinding.message,
+      missing: [],
+      code: codeForFinding[blockedFinding.code] ?? "hard_limit",
+    };
   }
-
-  if (program.minEmployees !== undefined) {
-    if (facts.employeeCount === null) missing.push("employeeCount");
-    else if (facts.employeeCount < program.minEmployees) {
-      return {
-        status: "blocked",
-        reason: `The program is for businesses with at least ${program.minEmployees} employees.`,
-        missing: [],
-        code: "too_few_employees",
-      };
+  for (const finding of hardFindings) {
+    if (finding.severity !== "unknown" || !finding.fact) continue;
+    if (
+      finding.fact === "monthsInBusiness" &&
+      facts.monthsInBusiness == null &&
+      facts.yearsInBusiness !== null
+    ) {
+      continue;
     }
-  }
-
-  if (program.maxEmployees !== undefined) {
-    if (facts.employeeCount === null) missing.push("employeeCount");
-    else if (facts.employeeCount > program.maxEmployees) {
-      return {
-        status: "blocked",
-        reason: `The program is for businesses with ${program.maxEmployees} employees or fewer.`,
-        missing: [],
-        code: "too_many_employees",
-      };
+    if (
+      finding.fact === "monthsInBusiness" &&
+      program.minMonthsInBusiness !== undefined &&
+      program.maxYearsInBusiness === undefined &&
+      facts.monthsInBusiness == null &&
+      facts.yearsInBusiness === null
+    ) {
+      missing.push("yearsInBusiness");
+      continue;
     }
+    missing.push(finding.fact);
   }
 
   if (includeSam) {
@@ -420,10 +513,14 @@ export function factsFromProfile(
     employeeCount: number(profile["employee_count"]),
     state: place.stateCode,
     city: place.city,
+    county: place.county,
     ownerType,
     hasUei: uei ? true : null,
     monthsInBusiness: months,
     lifecycleStage: String(profile["lifecycle_stage"] ?? ""),
+    annualRevenue: number(profile["annual_revenue"]),
+    ownerAgeBand: String(profile["age_band"] ?? ""),
+    hasRequiredLicenses: null,
   };
 }
 
@@ -485,6 +582,9 @@ export function factsFromSaved(
     hasUei: bool(input["hasUei"]) ?? base.hasUei,
     monthsInBusiness: months,
     ...(base.lifecycleStage ? { lifecycleStage: base.lifecycleStage } : {}),
+    annualRevenue: number(input["annualRevenue"]) ?? base.annualRevenue ?? null,
+    ownerAgeBand: String(input["ownerAgeBand"] ?? "") || base.ownerAgeBand || "",
+    hasRequiredLicenses: bool(input["hasRequiredLicenses"]) ?? base.hasRequiredLicenses ?? null,
   };
 }
 
@@ -524,7 +624,68 @@ export function factsWithQuizAnswers(
     facts.hasEin === null && typeof quiz["e_ein"] === "boolean" ? quiz["e_ein"] : facts.hasEin;
   const hasUei =
     facts.hasUei === null && typeof quiz["f_uei"] === "boolean" ? quiz["f_uei"] : facts.hasUei;
-  return hasEin === facts.hasEin && hasUei === facts.hasUei ? facts : { ...facts, hasEin, hasUei };
+  const revenue = quiz["b_revenue"];
+  const annualRevenue =
+    facts.annualRevenue === null || facts.annualRevenue === undefined
+      ? typeof revenue === "number" && Number.isFinite(revenue) && revenue >= 0
+        ? revenue
+        : typeof revenue === "string" && revenue.trim()
+          ? Number(revenue.replace(/[^0-9.]/gu, ""))
+          : null
+      : facts.annualRevenue;
+  const ageBand =
+    facts.ownerAgeBand || (typeof quiz["i_age_band"] === "string" ? quiz["i_age_band"] : "");
+  const hasRequiredLicenses =
+    facts.hasRequiredLicenses === null || facts.hasRequiredLicenses === undefined
+      ? typeof quiz["e_permits"] === "boolean"
+        ? quiz["e_permits"]
+        : null
+      : facts.hasRequiredLicenses;
+  const quizNumber = (key: string): number | null => {
+    const value = quiz[key];
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
+    if (typeof value === "string" && value.trim()) {
+      const parsed = Number(value.replace(/[^0-9.]/gu, ""));
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+    }
+    return null;
+  };
+  const quizEmployees = quizNumber("b_employees");
+  const quizMonths = quizNumber("b_months");
+  const employeeCount =
+    facts.employeeCount === null || facts.employeeCount === undefined
+      ? quizEmployees
+      : facts.employeeCount;
+  const monthsInBusiness =
+    facts.monthsInBusiness === null || facts.monthsInBusiness === undefined
+      ? quizMonths
+      : facts.monthsInBusiness;
+  const yearsInBusiness =
+    facts.yearsInBusiness === null && monthsInBusiness !== null
+      ? Math.floor(monthsInBusiness / 12)
+      : facts.yearsInBusiness;
+  const changed =
+    hasEin !== facts.hasEin ||
+    hasUei !== facts.hasUei ||
+    annualRevenue !== (facts.annualRevenue ?? null) ||
+    ageBand !== (facts.ownerAgeBand ?? "") ||
+    hasRequiredLicenses !== (facts.hasRequiredLicenses ?? null) ||
+    employeeCount !== (facts.employeeCount ?? null) ||
+    monthsInBusiness !== (facts.monthsInBusiness ?? null) ||
+    yearsInBusiness !== facts.yearsInBusiness;
+  return changed
+    ? {
+        ...facts,
+        hasEin,
+        hasUei,
+        annualRevenue: Number.isFinite(annualRevenue) ? annualRevenue : null,
+        ownerAgeBand: ageBand,
+        hasRequiredLicenses,
+        employeeCount,
+        monthsInBusiness,
+        yearsInBusiness,
+      }
+    : facts;
 }
 
 export function factsWithVaultEin(

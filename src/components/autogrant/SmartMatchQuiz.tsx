@@ -245,277 +245,288 @@ export function SmartMatchQuiz() {
       </header>
 
       <div className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-4">
-          {matchCountError && (
-            <p role="status" className="mb-2 text-xs text-amber-700">
-              {matchCountError}
-            </p>
-          )}
+        {matchCountError && (
+          <p role="status" className="mb-2 text-xs text-amber-700">
+            {matchCountError}
+          </p>
+        )}
 
-          {setupIncomplete ? (
-            <section
-              aria-labelledby="quiz-setup-heading"
-              className="rounded-2xl border border-forest/10 bg-white p-4 shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)] sm:p-5"
-            >
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brass-ink">
-                Set up · Step {setupStep} of 2
+        {setupIncomplete ? (
+          <section
+            aria-labelledby="quiz-setup-heading"
+            className="rounded-2xl border border-forest/10 bg-white p-4 shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)] sm:p-5"
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brass-ink">
+              Set up · Step {setupStep} of 2
+            </p>
+            {linkedTradeKey && guestSetup.businessKey === linkedTradeKey && (
+              <p className="mt-2 rounded-lg border border-brass/40 bg-brass-soft px-3 py-2 text-xs font-semibold text-forest">
+                Industry matched: {linkedTradeLabel} · {stepsDone + 1} of {stepsTotal} steps done
               </p>
-              {linkedTradeKey && guestSetup.businessKey === linkedTradeKey && (
-                <p className="mt-2 rounded-lg border border-brass/40 bg-brass-soft px-3 py-2 text-xs font-semibold text-forest">
-                  Industry matched: {linkedTradeLabel} · {stepsDone + 1} of {stepsTotal} steps done
+            )}
+            {setupStep === 1 ? (
+              <>
+                <h1
+                  id="quiz-setup-heading"
+                  className="mt-1 font-headline text-xl font-bold leading-snug text-forest sm:text-2xl"
+                >
+                  Where is your business located?
+                </h1>
+                <p className="mt-1.5 text-sm leading-6 text-slate-600">
+                  Pick your state to start. A town or county is optional. Add it to keep programs
+                  for other places off your list.
                 </p>
-              )}
-              {setupStep === 1 ? (
-                <>
-                  <h1
-                    id="quiz-setup-heading"
-                    className="mt-1 font-headline text-xl font-bold leading-snug text-forest sm:text-2xl"
+                <label className="mt-4 block text-xs font-semibold text-slate-700">
+                  Your state
+                  <select
+                    aria-label="Your state"
+                    value={guestSetup.state}
+                    onChange={(event) => chooseGuestSetup({ state: event.target.value })}
+                    className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
                   >
-                    Where is your business located?
-                  </h1>
-                  <p className="mt-1.5 text-sm leading-6 text-slate-600">
-                    Pick your state to start. A town is optional. Add it to keep programs for other
-                    cities off your list.
-                  </p>
-                  <label className="mt-4 block text-xs font-semibold text-slate-700">
-                    Your state
-                    <select
-                      aria-label="Your state"
-                      value={guestSetup.state}
-                      onChange={(event) => chooseGuestSetup({ state: event.target.value })}
-                      className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
-                    >
-                      <option value="">Choose your state</option>
-                      {US_STATE_OPTIONS.map(([code, name]) => (
-                        <option key={code} value={code}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                    <option value="">Choose your state</option>
+                    {US_STATE_OPTIONS.map(([code, name]) => (
+                      <option key={code} value={code}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="mt-3 block text-xs font-semibold text-slate-700">
+                  Your town or city (optional)
+                  <input
+                    type="text"
+                    aria-label="Your town or city"
+                    value={guestSetup.city ?? ""}
+                    maxLength={60}
+                    onChange={(event) => chooseGuestSetup({ city: event.target.value })}
+                    placeholder="e.g. Cedar Rapids"
+                    className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
+                  />
+                </label>
+                <label className="mt-3 block text-xs font-semibold text-slate-700">
+                  Your county (optional)
+                  <input
+                    type="text"
+                    aria-label="Your county"
+                    value={guestSetup.county ?? ""}
+                    maxLength={60}
+                    onChange={(event) => chooseGuestSetup({ county: event.target.value })}
+                    placeholder="e.g. Linn County"
+                    className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <h1
+                  id="quiz-setup-heading"
+                  className="mt-1 font-headline text-xl font-bold leading-snug text-forest sm:text-2xl"
+                >
+                  What kind of business do you run?
+                </h1>
+                <p className="mt-1.5 text-sm leading-6 text-slate-600">
+                  Pick the closest trade. Up to ten short questions follow.
+                </p>
+                <div role="radiogroup" aria-label="Kind of business" className="mt-4 grid gap-2">
+                  {sortedBusinessOptions().map((type) => {
+                    const active = guestSetup.businessKey === type.key;
+                    return (
+                      <button
+                        key={type.key}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => chooseGuestSetup({ businessKey: type.key })}
+                        className={`min-h-12 w-full rounded-xl border px-4 py-3 text-left text-sm font-semibold transition ${
+                          active
+                            ? "border-forest bg-brass-soft text-forest"
+                            : "border-forest/15 bg-white text-forest hover:border-brass"
+                        }`}
+                      >
+                        {type.label}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={guestSetup.businessKey === OTHER_BUSINESS_KEY}
+                    onClick={() => chooseGuestSetup({ businessKey: OTHER_BUSINESS_KEY })}
+                    className={`min-h-12 w-full rounded-xl border px-4 py-3 text-left text-sm font-semibold transition ${
+                      guestSetup.businessKey === OTHER_BUSINESS_KEY
+                        ? "border-forest bg-brass-soft text-forest"
+                        : "border-forest/15 bg-white text-forest hover:border-brass"
+                    }`}
+                  >
+                    {OTHER_BUSINESS_LABEL}
+                  </button>
+                </div>
+                {guestSetup.businessKey === OTHER_BUSINESS_KEY && (
                   <label className="mt-3 block text-xs font-semibold text-slate-700">
-                    Your town or city (optional)
+                    Your business, in your own words
                     <input
                       type="text"
-                      aria-label="Your town or city"
-                      value={guestSetup.city ?? ""}
-                      maxLength={60}
-                      onChange={(event) => chooseGuestSetup({ city: event.target.value })}
-                      placeholder="e.g. Cedar Rapids"
+                      aria-label="Your business, in your own words"
+                      value={guestSetup.businessDescription}
+                      maxLength={80}
+                      onChange={(event) =>
+                        chooseGuestSetup({ businessDescription: event.target.value })
+                      }
+                      placeholder="e.g. mobile dog grooming or HVAC repair"
                       className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
                     />
+                    <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                      We match your words to the closest trade. Then we use that trade&apos;s rules.
+                    </span>
                   </label>
-                </>
-              ) : (
-                <>
-                  <h1
-                    id="quiz-setup-heading"
-                    className="mt-1 font-headline text-xl font-bold leading-snug text-forest sm:text-2xl"
-                  >
-                    What kind of business do you run?
-                  </h1>
-                  <p className="mt-1.5 text-sm leading-6 text-slate-600">
-                    Pick the closest trade. Up to ten short questions follow.
-                  </p>
-                  <div role="radiogroup" aria-label="Kind of business" className="mt-4 grid gap-2">
-                    {sortedBusinessOptions().map((type) => {
-                      const active = guestSetup.businessKey === type.key;
-                      return (
-                        <button
-                          key={type.key}
-                          type="button"
-                          role="radio"
-                          aria-checked={active}
-                          onClick={() => chooseGuestSetup({ businessKey: type.key })}
-                          className={`min-h-12 w-full rounded-xl border px-4 py-3 text-left text-sm font-semibold transition ${
-                            active
-                              ? "border-forest bg-brass-soft text-forest"
-                              : "border-forest/15 bg-white text-forest hover:border-brass"
-                          }`}
-                        >
-                          {type.label}
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={guestSetup.businessKey === OTHER_BUSINESS_KEY}
-                      onClick={() => chooseGuestSetup({ businessKey: OTHER_BUSINESS_KEY })}
-                      className={`min-h-12 w-full rounded-xl border px-4 py-3 text-left text-sm font-semibold transition ${
-                        guestSetup.businessKey === OTHER_BUSINESS_KEY
-                          ? "border-forest bg-brass-soft text-forest"
-                          : "border-forest/15 bg-white text-forest hover:border-brass"
-                      }`}
-                    >
-                      {OTHER_BUSINESS_LABEL}
-                    </button>
-                  </div>
-                  {guestSetup.businessKey === OTHER_BUSINESS_KEY && (
-                    <label className="mt-3 block text-xs font-semibold text-slate-700">
-                      Your business, in your own words
-                      <input
-                        type="text"
-                        aria-label="Your business, in your own words"
-                        value={guestSetup.businessDescription}
-                        maxLength={80}
-                        onChange={(event) =>
-                          chooseGuestSetup({ businessDescription: event.target.value })
-                        }
-                        placeholder="e.g. mobile dog grooming or HVAC repair"
-                        className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
-                      />
-                      <span className="mt-1 block text-[11px] font-normal text-slate-500">
-                        We match your words to the closest trade. Then we use that trade&apos;s
-                        rules.
-                      </span>
-                    </label>
-                  )}
-                </>
-              )}
-            </section>
-          ) : currentQuestion ? (
-            <section
-              aria-labelledby="smart-match-question"
-              className="rounded-2xl border border-forest/10 bg-white p-4 shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)] sm:p-5"
+                )}
+              </>
+            )}
+          </section>
+        ) : currentQuestion ? (
+          <section
+            aria-labelledby="smart-match-question"
+            className="rounded-2xl border border-forest/10 bg-white p-4 shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)] sm:p-5"
+          >
+            <h1
+              id="smart-match-question"
+              className="font-headline text-xl font-bold leading-snug text-forest sm:text-2xl"
             >
-              <h1
-                id="smart-match-question"
-                className="font-headline text-xl font-bold leading-snug text-forest sm:text-2xl"
-              >
-                {currentQuestion.question}
-              </h1>
-              <p className="mt-1.5 text-sm leading-6 text-slate-600">{currentQuestion.helper}</p>
+              {currentQuestion.question}
+            </h1>
+            <p className="mt-1.5 text-sm leading-6 text-slate-600">{currentQuestion.helper}</p>
 
-              <div className="mt-4">
-                {currentQuestion.options ? (
-                  <ChoiceAnswer
-                    key={currentQuestion.id}
-                    disabled={saving}
-                    question={currentQuestion}
-                    onAnswer={(values) => void answer(values)}
-                  />
-                ) : (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => void answer("no")}
-                        className="min-h-12 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:border-slate-400 disabled:opacity-50"
-                      >
-                        No
-                      </button>
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => void answer("yes")}
-                        className="min-h-12 rounded-xl bg-forest px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-forest-hover disabled:opacity-50"
-                      >
-                        {saving ? "Saving…" : "Yes"}
-                      </button>
-                    </div>
+            <div className="mt-4">
+              {currentQuestion.options ? (
+                <ChoiceAnswer
+                  key={currentQuestion.id}
+                  disabled={saving}
+                  question={currentQuestion}
+                  onAnswer={(values) => void answer(values)}
+                />
+              ) : (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       disabled={saving}
-                      onClick={() => void answer("skip")}
-                      className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-medium text-slate-600 transition hover:border-slate-300 disabled:opacity-50"
+                      onClick={() => void answer("no")}
+                      className="min-h-12 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:border-slate-400 disabled:opacity-50"
                     >
-                      Prefer not to say
+                      No
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void answer("yes")}
+                      className="min-h-12 rounded-xl bg-forest px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-forest-hover disabled:opacity-50"
+                    >
+                      {saving ? "Saving…" : "Yes"}
                     </button>
                   </div>
-                )}
-              </div>
-
-              {guest && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSetupComplete(false);
-                    setSetupStep(1);
-                  }}
-                  className="mt-3 self-start text-[11px] font-semibold text-brass-ink underline decoration-brass underline-offset-4 hover:text-forest"
-                >
-                  Change my state or business type
-                </button>
-              )}
-            </section>
-          ) : (
-            <section className="rounded-2xl border border-forest/10 bg-white p-5 text-center shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)]">
-              <h1 className="flex items-center justify-center gap-2 font-headline text-2xl font-bold text-forest">
-                <CheckCircle2 className="h-6 w-6 text-brass-ink" aria-hidden />
-                Your matches
-              </h1>
-              <p className="mt-1.5 text-sm text-slate-600">
-                {guest ? guestGroups.fitsNow.length : matchCount} checked programs fit your
-                answers. A match is not a promise of money. The funder decides.
-              </p>
-              {guest && guestGroups.fixFirst.length > 0 && (
-                <p className="mt-1 text-xs font-semibold text-amber-800">
-                  {guestGroups.fixFirst.length} need a fix first.
-                </p>
-              )}
-              {guest && guestGroups.fitsNow.length + guestGroups.fixFirst.length === 0 && (
-                  <p className="mt-3 text-sm text-slate-600">
-                    No checked program fits those answers yet. Try another state or business type.
-                  </p>
-                )}
-              {guest && guestGroups.fitsNow.length > 0 && (
-                <section aria-label="Fits now" className="mt-4 text-left">
-                  <h2 className="text-sm font-bold text-forest">Fits now</h2>
-                  <ul className="mt-2 space-y-2">
-                    {guestGroups.fitsNow.map((match) => (
-                      <GuestMatchCard key={match.id} match={match} readiness="fit" />
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {guest && guestGroups.fixFirst.length > 0 && (
-                <section aria-label="Fix this first" className="mt-4 text-left">
-                  <h2 className="text-sm font-bold text-amber-900">Fix this first</h2>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
-                    These programs fit your trade and place. Finish the named step before you
-                    start a draft.
-                  </p>
-                  <ul className="mt-2 space-y-2">
-                    {guestGroups.fixFirst.map((match) => (
-                      <GuestMatchCard key={match.id} match={match} readiness="fix" />
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {guest ? (
-                <>
-                  <a
-                    href={matchesHref}
-                    className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-forest px-5 py-3 font-bold text-white shadow-sm transition hover:bg-forest-hover"
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void answer("skip")}
+                    className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-medium text-slate-600 transition hover:border-slate-300 disabled:opacity-50"
                   >
-                    See federal and state programs
-                  </a>
-                  <p className="mt-3 text-xs text-slate-500">
-                    <a
-                      href="/?signin=1"
-                      className="font-semibold text-forest underline decoration-brass decoration-2 underline-offset-4 hover:text-brass-ink"
-                    >
-                      Make an account
-                    </a>{" "}
-                    to save these answers and draft an application.
-                  </p>
-                </>
-              ) : (
+                    Prefer not to say
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {guest && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSetupComplete(false);
+                  setSetupStep(1);
+                }}
+                className="mt-3 self-start text-[11px] font-semibold text-brass-ink underline decoration-brass underline-offset-4 hover:text-forest"
+              >
+                Change my state or business type
+              </button>
+            )}
+          </section>
+        ) : (
+          <section className="rounded-2xl border border-forest/10 bg-white p-5 text-center shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)]">
+            <h1 className="flex items-center justify-center gap-2 font-headline text-2xl font-bold text-forest">
+              <CheckCircle2 className="h-6 w-6 text-brass-ink" aria-hidden />
+              Your matches
+            </h1>
+            <p className="mt-1.5 text-sm text-slate-600">
+              {guest ? guestGroups.fitsNow.length : matchCount} checked programs fit your answers. A
+              match is not a promise of money. The funder decides.
+            </p>
+            {guest && guestGroups.fixFirst.length > 0 && (
+              <p className="mt-1 text-xs font-semibold text-amber-800">
+                {guestGroups.fixFirst.length} need a fix first.
+              </p>
+            )}
+            {guest && guestGroups.fitsNow.length + guestGroups.fixFirst.length === 0 && (
+              <p className="mt-3 text-sm text-slate-600">
+                No checked program fits those answers yet. Try another state or business type.
+              </p>
+            )}
+            {guest && guestGroups.fitsNow.length > 0 && (
+              <section aria-label="Fits now" className="mt-4 text-left">
+                <h2 className="text-sm font-bold text-forest">Fits now</h2>
+                <ul className="mt-2 space-y-2">
+                  {guestGroups.fitsNow.map((match) => (
+                    <GuestMatchCard key={match.id} match={match} readiness="fit" />
+                  ))}
+                </ul>
+              </section>
+            )}
+            {guest && guestGroups.fixFirst.length > 0 && (
+              <section aria-label="Fix this first" className="mt-4 text-left">
+                <h2 className="text-sm font-bold text-amber-900">Fix this first</h2>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                  These programs fit your trade and place. Finish the named step before you start a
+                  draft.
+                </p>
+                <ul className="mt-2 space-y-2">
+                  {guestGroups.fixFirst.map((match) => (
+                    <GuestMatchCard key={match.id} match={match} readiness="fix" />
+                  ))}
+                </ul>
+              </section>
+            )}
+            {guest ? (
+              <>
                 <a
-                  href="/"
+                  href={matchesHref}
                   className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-forest px-5 py-3 font-bold text-white shadow-sm transition hover:bg-forest-hover"
                 >
-                  View my matches
+                  See federal and state programs
                 </a>
-              )}
-            </section>
-          )}
-        </div>
+                <p className="mt-3 text-xs text-slate-500">
+                  <a
+                    href="/?signin=1"
+                    className="font-semibold text-forest underline decoration-brass decoration-2 underline-offset-4 hover:text-brass-ink"
+                  >
+                    Make an account
+                  </a>{" "}
+                  to save these answers and draft an application.
+                </p>
+              </>
+            ) : (
+              <a
+                href="/"
+                className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-forest px-5 py-3 font-bold text-white shadow-sm transition hover:bg-forest-hover"
+              >
+                View my matches
+              </a>
+            )}
+          </section>
+        )}
+      </div>
 
-        {setupIncomplete ? (
-          <footer className="shrink-0 border-t border-forest/10 bg-white">
-            <div className="mx-auto w-full max-w-lg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+      {setupIncomplete ? (
+        <footer className="shrink-0 border-t border-forest/10 bg-white">
+          <div className="mx-auto w-full max-w-lg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
             {setupStep === 2 ? (
               <div className="flex gap-2">
                 <button
@@ -553,11 +564,11 @@ export function SmartMatchQuiz() {
                 Continue
               </button>
             )}
-            </div>
-          </footer>
-        ) : currentQuestion ? (
-          <footer className="shrink-0 border-t border-forest/10 bg-white">
-            <div className="mx-auto w-full max-w-lg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+          </div>
+        </footer>
+      ) : currentQuestion ? (
+        <footer className="shrink-0 border-t border-forest/10 bg-white">
+          <div className="mx-auto w-full max-w-lg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
             <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
               <button
                 type="button"
@@ -579,9 +590,9 @@ export function SmartMatchQuiz() {
             >
               Finish &amp; View My Matches Now
             </button>
-            </div>
-          </footer>
-        ) : null}
+          </div>
+        </footer>
+      ) : null}
     </main>
   );
 }
@@ -667,13 +678,7 @@ function ChoiceAnswer({
 }
 
 /** One guest program card, in its readiness group. Only a fit gets a draft link. */
-function GuestMatchCard({
-  match,
-  readiness,
-}: {
-  match: GuestMatch;
-  readiness: "fit" | "fix";
-}) {
+function GuestMatchCard({ match, readiness }: { match: GuestMatch; readiness: "fit" | "fix" }) {
   const reason = readiness === "fit" ? match.reason : (match.readinessReason ?? match.reason);
   return (
     <li className="rounded-xl border border-forest/10 bg-paper p-3">

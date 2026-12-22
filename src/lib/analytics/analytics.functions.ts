@@ -33,11 +33,12 @@ import {
   recordUnauthorizedAttempt,
 } from "./owner-alert";
 import { directoryPreviewPrograms } from "@/lib/grants/directory";
+import { isConfirmedOpenOpportunity } from "@/lib/grants/opportunity-status";
 
 type DirectoryFacts = { programs: number; largestAward: number | null; programsWithAward: number };
 
 function directoryFacts(): DirectoryFacts {
-  const rows = directoryPreviewPrograms();
+  const rows = directoryPreviewPrograms().filter(isConfirmedOpenOpportunity);
   let largest: number | null = null;
   let withAward = 0;
   for (const row of rows) {

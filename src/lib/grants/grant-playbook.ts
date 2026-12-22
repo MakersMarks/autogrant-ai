@@ -1,8 +1,5 @@
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
-import {
-  requiredDocumentsFromNotice,
-  type RequiredDocument,
-} from "@/lib/ai/document-standards";
+import { requiredDocumentsFromNotice, type RequiredDocument } from "@/lib/ai/document-standards";
 import {
   allocateSectionWords,
   criterionSectionIndex,
@@ -11,6 +8,13 @@ import {
 } from "@/lib/ai/proposal-policy";
 import { buildNoticeTasks, type NoticeTask } from "@/lib/drafting/submission-tasks";
 import type { AdminRequirement } from "./admin-requirements";
+import {
+  compactLimits,
+  evaluateHardLimits,
+  extractHardEligibilityLimits,
+  hasHardLimits,
+  type HardEligibilityLimits,
+} from "./hard-limits";
 import { portalFileNaming, portalSafeFileName } from "./portal-file-names";
 import type { SectionRequirementReport } from "./section-requirements";
 
@@ -183,7 +187,8 @@ export type GrantPlaybookConstraints = {
   requiresPriorFederalAward?: { evidenceQuote: string } | undefined;
   requiresEin?: { evidenceQuote: string } | undefined;
   requiresUei?: { evidenceQuote: string } | undefined;
-  costShare?: { required: boolean; percentage?: number | undefined; evidenceQuote: string } | undefined;
+  costShare?:
+    { required: boolean; percentage?: number | undefined; evidenceQuote: string } | undefined;
   requiresCheckingAccount?: { evidenceQuote: string } | undefined;
   /** Costs the notice says the money cannot pay for, in its own words. */
   unallowableCosts?: { items: string[]; evidenceQuote: string } | undefined;
@@ -200,6 +205,8 @@ export type GrantPlaybookConstraints = {
     | undefined;
   /** How a character cap counts spaces, when the notice says so. */
   characterCountMode?: "including_spaces" | "excluding_spaces" | "not_stated" | undefined;
+  /** Structured hard limits read from the notice's own words. */
+  hardLimits?: HardEligibilityLimits | undefined;
 };
 
 export type GrantPlaybook = {
@@ -237,10 +244,7 @@ export type GrantPlaybookInput = {
   today?: string | undefined;
   noticeText?: string | undefined;
   bom?: GrantRequirementBOM | null | undefined;
-  section?:
-    | Pick<SectionRequirementReport, "prompts" | "criteria" | "documents">
-    | null
-    | undefined;
+  section?: Pick<SectionRequirementReport, "prompts" | "criteria" | "documents"> | null | undefined;
   adminItems?: readonly GrantPlaybookAdminItem[] | null | undefined;
 };
 
@@ -255,6 +259,8 @@ export type GrantPlaybookFacts = {
   hasEin?: boolean | null | undefined;
   hasUei?: boolean | null | undefined;
   hasPriorFederalAward?: boolean | null | undefined;
+  ownerAgeBand?: string | null | undefined;
+  hasRequiredLicenses?: boolean | null | undefined;
   evidenceNames?: readonly string[] | null | undefined;
 };
 
@@ -340,9 +346,7 @@ export function extractPlaybookConstraints(text: string): GrantPlaybookConstrain
   }
 
   const jobs =
-    /(?:create|creating)[^.]{0,80}?(?:minimum of|at least)\s*(\d+)[^.]{0,90}?jobs/iu.exec(
-      source,
-    ) ??
+    /(?:create|creating)[^.]{0,80}?(?:minimum of|at least)\s*(\d+)[^.]{0,90}?jobs/iu.exec(source) ??
     /(?:create|creating)[^.]{0,80}?(\d+)[^.]{0,80}?(?:new\s+)?(?:permanent\s+)?(?:full[- ]time\s+)?(?:equivalent\s+)?jobs/iu.exec(
       source,
     ) ??
@@ -416,9 +420,10 @@ export function extractPlaybookConstraints(text: string): GrantPlaybookConstrain
     /\bno\s+(?:cash\s+)?(?:cost[- ]?share|matching(?: funds)?|match)\b|\b(?:cost[- ]?share|matching funds|match)\b[^.]{0,25}\b(?:is|are)?\s*(?:not|isn't|aren't)\s+(?:required|needed)\b/iu.test(
       source,
     );
-  const costShare = /(?:(\d{1,3})\s*%\s*(?:cash\s+)?(?:cost[- ]?share|match)|(?:cost[- ]?share|matching funds|match)(?: requirement| required)?)/iu.exec(
-    source,
-  );
+  const costShare =
+    /(?:(\d{1,3})\s*%\s*(?:cash\s+)?(?:cost[- ]?share|match)|(?:cost[- ]?share|matching funds|match)(?: requirement| required)?)/iu.exec(
+      source,
+    );
   if (costShare && !noCostShare) {
     const percentage = costShare[1] ? Number(costShare[1]) : undefined;
     constraints.costShare = {
@@ -439,6 +444,8 @@ export function extractPlaybookConstraints(text: string): GrantPlaybookConstrain
   if (fileNaming) constraints.fileNaming = fileNaming;
   const characterCountMode = extractCharacterCountMode(source);
   if (characterCountMode !== "not_stated") constraints.characterCountMode = characterCountMode;
+  const hardLimits = compactLimits(extractHardEligibilityLimits(source));
+  if (hasHardLimits(hardLimits)) constraints.hardLimits = hardLimits;
 
   return constraints;
 }
@@ -454,7 +461,10 @@ function tidyCostItem(value: string): string {
   const item = value
     .replace(/^(?:[-–—•]\s*)+/u, "")
     .replace(/^(?:\(?[a-z0-9]{1,2}[).:]\s*)+/iu, "")
-    .replace(/^(?:any|the|a|an|such as|including|including but not limited to|for example)\s+/iu, "")
+    .replace(
+      /^(?:any|the|a|an|such as|including|including but not limited to|for example)\s+/iu,
+      "",
+    )
     .replace(/^(?:or|and)\s+/iu, "")
     .replace(/^for\s*:\s*/iu, "")
     .replace(/^(?:[-–—•]\s*)+/u, "")
@@ -654,7 +664,8 @@ function wordStem(word: string): string {
   let value = word;
   if (value.length > 4 && value.endsWith("ies")) value = `${value.slice(0, -3)}y`;
   else if (value.length > 4 && /(?:sses|xes|ches|shes)$/u.test(value)) value = value.slice(0, -2);
-  else if (value.length > 3 && value.endsWith("s") && !value.endsWith("ss")) value = value.slice(0, -1);
+  else if (value.length > 3 && value.endsWith("s") && !value.endsWith("ss"))
+    value = value.slice(0, -1);
   if (value.length > 5 && value.endsWith("ing")) value = value.slice(0, -3);
   else if (value.length > 4 && value.endsWith("ed")) value = value.slice(0, -2);
   if (value.length > 4 && value.endsWith("e")) value = value.slice(0, -1);
@@ -769,7 +780,10 @@ export function allocatePlaybookSpaceBudget(input: {
         Number.isFinite(criterion.weightPercent) &&
         criterion.weightPercent > 0,
     )
-    .map((criterion) => ({ criterion: criterion.criterion, weightPercent: criterion.weightPercent }));
+    .map((criterion) => ({
+      criterion: criterion.criterion,
+      weightPercent: criterion.weightPercent,
+    }));
   const titles = questions.map((question) => question.question.slice(0, 220));
   let publishedWeightPercent = 0;
   for (const criterion of input.criteria) {
@@ -923,24 +937,31 @@ export function buildGrantPlaybook(input: GrantPlaybookInput): GrantPlaybook {
     .join("\n");
   const noticeRead = Boolean(
     input.noticeText?.trim() ||
-      (bom.extractedPrompts?.length ?? 0) > 0 ||
-      (bom.aiDraftableDocuments?.length ?? 0) > 0 ||
-      adminItems.length > 0,
+    (bom.extractedPrompts?.length ?? 0) > 0 ||
+    (bom.aiDraftableDocuments?.length ?? 0) > 0 ||
+    adminItems.length > 0,
   );
 
   // Only what this notice names. A silent notice gets no invented documents.
   const documents = requiredDocumentsFromNotice(bom, "executive_summary", {
     verifiedOnly: true,
   });
-  const questions: GrantPlaybookQuestion[] = (bom.extractedPrompts ?? []).slice(0, 40).map((item) => ({
-    question: (item.question ?? "").replace(/\s*\b\d[\d,]*\s*(?:words?|characters?)\s*(?:max(?:imum)?|limit)\s*$/iu, "").trim() || item.question || "",
-    ...(item.maxWords ? { maxWords: item.maxWords } : {}),
-    ...(item.maxCharacters ? { maxCharacters: item.maxCharacters } : {}),
-    ...(item.maxPages ? { maxPages: item.maxPages } : {}),
-    ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
-    ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
-    ...(item.userProvided === true ? { userProvided: true } : {}),
-  }));
+  const questions: GrantPlaybookQuestion[] = (bom.extractedPrompts ?? [])
+    .slice(0, 40)
+    .map((item) => ({
+      question:
+        (item.question ?? "")
+          .replace(/\s*\b\d[\d,]*\s*(?:words?|characters?)\s*(?:max(?:imum)?|limit)\s*$/iu, "")
+          .trim() ||
+        item.question ||
+        "",
+      ...(item.maxWords ? { maxWords: item.maxWords } : {}),
+      ...(item.maxCharacters ? { maxCharacters: item.maxCharacters } : {}),
+      ...(item.maxPages ? { maxPages: item.maxPages } : {}),
+      ...(item.evidenceQuote ? { evidenceQuote: item.evidenceQuote } : {}),
+      ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
+      ...(item.userProvided === true ? { userProvided: true } : {}),
+    }));
   const criteria: GrantPlaybookCriterion[] = (bom.rubricCriteria ?? []).slice(0, 30).map((item) => {
     const reviewerInstructions =
       criterionReviewerInstructions(item.criterion, item.evidenceQuote) ??
@@ -971,9 +992,7 @@ export function buildGrantPlaybook(input: GrantPlaybookInput): GrantPlaybook {
   }
 
   const constraints = extractPlaybookConstraints(sourceText);
-  const { separator: fileSeparator, prefix: filePrefix } = portalFileNaming(
-    constraints.fileNaming,
-  );
+  const { separator: fileSeparator, prefix: filePrefix } = portalFileNaming(constraints.fileNaming);
   const uploads: GrantPlaybook["uploads"] = [];
   const seenUploads = new Set<string>();
   const addUpload = (nameValue: string, mandatory: boolean, evidenceQuote?: string) => {
@@ -1083,7 +1102,10 @@ function activityMatches(activity: string, haystack: string): boolean {
 }
 
 function evidenceContains(evidenceNames: readonly string[], uploadNameValue: string): boolean {
-  const normalized = evidenceNames.join(" ").toLowerCase().replace(/[^a-z0-9]+/gu, " ");
+  const normalized = evidenceNames
+    .join(" ")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, " ");
   const compact = normalized.replace(/\s+/gu, "");
   const words = (uploadNameValue.toLowerCase().match(/[a-z0-9]+/gu) ?? []).filter(
     (word) => !["the", "and", "for", "form", "your", "copy"].includes(word),
@@ -1161,11 +1183,17 @@ export function evaluateGrantPlaybook(
     );
   }
   if (c.requiresExistingBusiness && preLaunch) {
-    push(blockers, "This grant requires an existing operating business. Your profile is pre-launch.");
+    push(
+      blockers,
+      "This grant requires an existing operating business. Your profile is pre-launch.",
+    );
   }
   if (c.requiresPriorFederalAward) {
     if (facts.hasPriorFederalAward === false) {
-      push(blockers, "This grant requires a prior federal award. Your profile says you do not have one.");
+      push(
+        blockers,
+        "This grant requires a prior federal award. Your profile says you do not have one.",
+      );
     } else if (facts.hasPriorFederalAward !== true) {
       push(
         cautions,
@@ -1174,15 +1202,45 @@ export function evaluateGrantPlaybook(
     }
   }
   if (c.requiresEin) {
-    if (facts.hasEin === false) push(blockers, "This grant requires an EIN. Your profile says you do not have one.");
-    else if (facts.hasEin !== true) push(cautions, "This grant requires an EIN. Add it to your profile or Vault.");
+    if (facts.hasEin === false)
+      push(blockers, "This grant requires an EIN. Your profile says you do not have one.");
+    else if (facts.hasEin !== true)
+      push(cautions, "This grant requires an EIN. Add it to your profile or Vault.");
   }
   if (c.requiresUei) {
-    if (facts.hasUei === false) push(blockers, "This grant requires an active UEI. Your profile says you do not have one.");
-    else if (facts.hasUei !== true) push(cautions, "This grant requires an active UEI. Confirm your SAM.gov registration.");
+    if (facts.hasUei === false)
+      push(blockers, "This grant requires an active UEI. Your profile says you do not have one.");
+    else if (facts.hasUei !== true)
+      push(cautions, "This grant requires an active UEI. Confirm your SAM.gov registration.");
   }
   if (c.minAge && c.minAge.age > 18) {
-    push(cautions, `This grant requires applicants to be age ${c.minAge.age} or older. Confirm you meet it.`);
+    push(
+      cautions,
+      `This grant requires applicants to be age ${c.minAge.age} or older. Confirm you meet it.`,
+    );
+  }
+  const hard = c.hardLimits;
+  if (hard) {
+    const findings = evaluateHardLimits(
+      hard,
+      {
+        annualRevenue: facts.annualRevenue,
+        employeeCount: facts.employeeCount,
+        ownerAgeBand: facts.ownerAgeBand,
+        monthsInBusiness: facts.monthsInBusiness,
+        hasRequiredLicenses: facts.hasRequiredLicenses,
+        lifecycleStage: preLaunch ? "pre-launch" : facts.lifecycleStage,
+        industryText: industry || story ? `${industry} ${story}` : "",
+      },
+      { subject: "This grant" },
+    );
+    for (const finding of findings) {
+      if (finding.code === "revenue_cap" && c.maxRevenue) continue;
+      if (finding.code === "age_min" && c.minAge) continue;
+      if (finding.code === "eligible_industry" && c.eligibleActivities) continue;
+      if (finding.severity === "block") push(blockers, finding.message);
+      else push(cautions, `${finding.message} Confirm you meet it.`);
+    }
   }
   if (c.costShare?.required) {
     push(

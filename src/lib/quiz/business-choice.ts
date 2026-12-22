@@ -24,6 +24,8 @@ export type QuizBusinessChoice = {
   state?: string;
   /** The town the visitor typed, so local programs are judged by their town. */
   city?: string;
+  /** The county the visitor typed, so county programs can match too. */
+  county?: string;
 };
 
 /**
@@ -88,6 +90,7 @@ export function saveQuizBusiness(choice: QuizBusinessChoice): void {
           choice.key === OTHER_BUSINESS_KEY ? choice.description.trim().slice(0, 80) : "",
         state: (choice.state ?? "").trim().slice(0, 2),
         city: (choice.city ?? "").trim().slice(0, 60),
+        county: (choice.county ?? "").trim().slice(0, 60),
       }),
     );
   } catch {
@@ -126,11 +129,12 @@ export function loadQuizBusiness(): QuizBusinessChoice | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const { key, description, state, city } = parsed as {
+    const { key, description, state, city, county } = parsed as {
       key?: unknown;
       description?: unknown;
       state?: unknown;
       city?: unknown;
+      county?: unknown;
     };
     if (typeof key !== "string" || !key) return null;
     return {
@@ -138,6 +142,7 @@ export function loadQuizBusiness(): QuizBusinessChoice | null {
       description: typeof description === "string" ? description.slice(0, 80) : "",
       state: typeof state === "string" ? state.slice(0, 2) : "",
       city: typeof city === "string" ? city.slice(0, 60) : "",
+      county: typeof county === "string" ? county.slice(0, 60) : "",
     };
   } catch {
     return null;

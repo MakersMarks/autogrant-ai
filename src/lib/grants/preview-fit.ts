@@ -1,5 +1,23 @@
-import type { FundingForm, PreviewProgram, PreviewRegion } from "@/lib/grants/preview-ranking";
+import {
+  normalizePreviewCriteria,
+  type FundingForm,
+  type PreviewCriterion,
+  type PreviewProgram,
+  type PreviewRegion,
+} from "@/lib/grants/preview-ranking";
 import { parseLocation, placeNameMatches } from "@/lib/grants-gov/rules";
+import {
+  deadlineInstantPassed,
+  deadlineLocalDate,
+  formatDeadlineDate,
+  type DeadlineDetail,
+} from "@/lib/grants/deadline-detail";
+import {
+  compactLimits,
+  evaluateHardLimits,
+  hardLimitLabels,
+  type HardEligibilityLimits,
+} from "@/lib/grants/hard-limits";
 
 /**
  * Whether a real program fits a real business.
@@ -515,6 +533,9 @@ export function regionFromScope(
   if (level === "national") return { scope: "nationwide", states: [] };
   if (codes.length > 1) return { scope: "states", states: codes };
   if (codes.length === 1) return { scope: "state", states: codes };
+  // A local program with no state still declares its city/county fence, and
+  // placeFits enforces that fence. It is not an unstated geography.
+  if (level === "local_county") return { scope: "nationwide", states: [] };
   return { scope: "unstated", states: [] };
 }
 
@@ -617,11 +638,10 @@ const placeTitle = (value: string) =>
   value.trim().replace(/\b\w/gu, (letter) => letter.toUpperCase());
 
 export function regionLabel(row: PreviewProgram): string {
-  const region = regionFor(row);
-  if (region.scope === "nationwide") return "Nationwide";
-  if (region.scope === "unstated") return "Scope not stated";
   // A town or county fence is the useful fact on the card: "Davenport only"
-  // tells a founder in another town that the program is not for them.
+  // tells a founder in another town that the program is not for them. Check it
+  // before the region label so a city/county row with no state is not called
+  // "Nationwide".
   const cities = (row.cities ?? []).filter(Boolean);
   const counties = (row.counties ?? []).filter(Boolean);
   if (cities.length && !counties.length) return `${cities.map(placeTitle).join(", ")} only`;
@@ -629,6 +649,9 @@ export function regionLabel(row: PreviewProgram): string {
   if (cities.length && counties.length) {
     return `${cities.map(placeTitle).join(", ")} or ${counties.map(placeTitle).join(", ")} only`;
   }
+  const region = regionFor(row);
+  if (region.scope === "nationwide") return "Nationwide";
+  if (region.scope === "unstated") return "Scope not stated";
   return `${region.states.join(", ")} only`;
 }
 
@@ -675,21 +698,39 @@ export function closeLabel(
   iso: string | null | undefined,
   today = localToday(),
   rolling = false,
+  detail?: DeadlineDetail | null,
+  now: Date = new Date(),
 ): string {
-  if (!iso) return rolling ? "Rolling applications — check the next cycle" : "Deadline not stated";
+  if (!iso) {
+    if (detail?.nextExpectedDate) {
+      return `Next expected ${formatDeadlineDate(detail.nextExpectedDate)} (recurring; not confirmed)`;
+    }
+    return rolling ? "Rolling applications — check the next cycle" : "Deadline not stated";
+  }
   const date = localDate(iso);
   if (!date) return "Deadline not stated";
-  const left = daysLeft(iso, today);
+  const effectiveToday = deadlineLocalDate(detail, now) ?? today;
+  const left = daysLeft(iso, effectiveToday);
   const written = date.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
-  if (left === null) return `Closes ${written}`;
+  const timeLabel = detail?.time
+    ? ` at ${detail.time}${detail.timeZone ? ` ${detail.timeZone}` : " (time zone not stated)"}`
+    : "";
+  if (left === null) return `Closes ${written}${timeLabel}`;
   if (left < 0) return "Closed — check the next cycle";
-  if (left === 0) return `Closes today, ${written}`;
-  if (left <= 90) return `Closes ${written} (${left} day${left === 1 ? "" : "s"} left)`;
-  return `Closes ${written}`;
+  if (left === 0) {
+    if (deadlineInstantPassed(iso, detail, now)) {
+      return `Closed — deadline passed${timeLabel}`;
+    }
+    return `Closes today${timeLabel}, ${written}`;
+  }
+  if (left <= 90) {
+    return `Closes ${written}${timeLabel} (${left} day${left === 1 ? "" : "s"} left)`;
+  }
+  return `Closes ${written}${timeLabel}`;
 }
 
 /**
@@ -744,6 +785,28 @@ export function eligibilityLine(row: PreviewProgram): string {
 
 export function documentsFor(row: PreviewProgram): string[] {
   return [...new Set((row.documents ?? []).map((item) => item.trim()).filter(Boolean))];
+}
+
+/** Published scoring criteria for a public card, already cleaned and capped. */
+export function criteriaFor(row: PreviewProgram): PreviewCriterion[] {
+  return normalizePreviewCriteria(row.rubric_criteria);
+}
+
+/** "Business need (30%)", or just the criterion when no weight is published. */
+export function criterionLabel(item: PreviewCriterion): string {
+  if (item.weightPercent === undefined) return item.criterion;
+  const weight = Number.isInteger(item.weightPercent)
+    ? String(item.weightPercent)
+    : String(Math.round(item.weightPercent * 10) / 10);
+  return `${item.criterion} (${weight}%)`;
+}
+
+/** One line of scoring criteria for a public card, or the honest fallback. */
+export function scoringCriteriaSummary(row: PreviewProgram, maxShown = 8): string {
+  const criteria = criteriaFor(row);
+  if (!criteria.length) return "Not listed — check the funder page";
+  const shown = criteria.slice(0, maxShown).map(criterionLabel).join(" · ");
+  return criteria.length > maxShown ? `${shown} +${criteria.length - maxShown} more` : shown;
 }
 
 /** One line about the EIN rule, with silence kept as "not stated". */
@@ -906,7 +969,140 @@ export type PreviewFilters = {
   /** The guest's legal setup. Undefined keeps the older preview behavior;
    * null means the guest has not answered yet, so the rule is unknown. */
   entityType?: LegalEntity | null;
+  /** Hard eligibility facts from the quiz or saved profile. Unknown keeps a row. */
+  annualRevenue?: number | null;
+  employeeCount?: number | null;
+  ownerAge?: number | null;
+  ownerAgeBand?: string | null;
+  hasRequiredLicenses?: boolean | null;
+  /** The founder's own industry words, for a program's named industries. */
+  industryText?: string;
 };
+
+/** The structured hard limits a preview card carries. */
+export function hardLimitsForPreview(row: PreviewProgram): HardEligibilityLimits {
+  return compactLimits({
+    ...(typeof row.minAge === "number" ? { minAge: row.minAge } : {}),
+    ...(typeof row.maxAge === "number" ? { maxAge: row.maxAge } : {}),
+    ...(typeof row.maxAnnualRevenue === "number" ? { maxAnnualRevenue: row.maxAnnualRevenue } : {}),
+    ...(typeof row.minEmployees === "number" ? { minEmployees: row.minEmployees } : {}),
+    ...(typeof row.maxEmployees === "number" ? { maxEmployees: row.maxEmployees } : {}),
+    ...(typeof row.minMonthsInBusiness === "number" && row.minMonthsInBusiness > 0
+      ? { minMonthsInBusiness: row.minMonthsInBusiness }
+      : {}),
+    ...(typeof row.maxYearsInBusiness === "number"
+      ? { maxYearsInBusiness: row.maxYearsInBusiness }
+      : {}),
+    ...(row.eligible_industries?.length
+      ? { eligibleIndustries: [...row.eligible_industries] }
+      : {}),
+    ...(row.excluded_industries?.length
+      ? { excludedIndustries: [...row.excluded_industries] }
+      : {}),
+    ...(row.required_licenses?.length ? { requiredLicenses: [...row.required_licenses] } : {}),
+    ...(row.stage_tags?.length ? { stageTags: [...row.stage_tags] } : {}),
+  });
+}
+
+/** Plain lines shown on the card for the limits the funder stated. */
+export function previewHardLimitLabels(row: PreviewProgram): string[] {
+  return hardLimitLabels(hardLimitsForPreview(row));
+}
+
+type HardLimitVerdict = {
+  status: "ok" | "no" | "fix";
+  reason?: string;
+  missing?: string;
+};
+
+/** Facts the quiz asks that map directly to the structured hard limits. */
+export function previewHardFacts(
+  answers: Readonly<Record<string, unknown>>,
+): Partial<PreviewFilters> {
+  const number = (key: string): number | null => {
+    const value = answers[key];
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
+    if (typeof value === "string" && value.trim()) {
+      const parsed = Number(value.replace(/[^0-9.]/gu, ""));
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+    }
+    return null;
+  };
+  const text = (key: string): string =>
+    typeof answers[key] === "string" ? String(answers[key]).trim() : "";
+  const revenue = number("b_revenue");
+  const employees = number("b_employees");
+  const months = number("b_months");
+  const ageBand = text("i_age_band");
+  const permits = answers["e_permits"];
+  const industryText = [text("b_industry"), text("b_sector")].filter(Boolean).join(" ");
+  return {
+    ...(revenue !== null ? { annualRevenue: revenue } : {}),
+    ...(employees !== null ? { employeeCount: employees } : {}),
+    ...(months !== null ? { monthsInBusiness: months } : {}),
+    ...(ageBand ? { ownerAgeBand: ageBand } : {}),
+    ...(typeof permits === "boolean" ? { hasRequiredLicenses: permits } : {}),
+    ...(industryText ? { industryText } : {}),
+  };
+}
+
+/**
+ * The funder's structured limits against what the visitor told us. A missing
+ * fact never hides a row in the plain filter; the guest readiness flow asks for
+ * it. A fact that contradicts a stated limit is a real no.
+ */
+function hardLimitVerdict(
+  row: PreviewProgram,
+  filters: PreviewFilters,
+  askForMissing: boolean,
+): HardLimitVerdict {
+  const limits = hardLimitsForPreview(row);
+  const businessText = `${filters.business.label} ${filters.business.words.join(" ")} ${
+    filters.industryText ?? ""
+  }`.trim();
+  const businessKnown =
+    filters.business.key !== "any" || Boolean((filters.industryText ?? "").trim());
+  const findings = evaluateHardLimits(
+    limits,
+    {
+      annualRevenue: filters.annualRevenue,
+      employeeCount: filters.employeeCount,
+      ownerAge: filters.ownerAge,
+      ownerAgeBand: filters.ownerAgeBand,
+      monthsInBusiness: filters.monthsInBusiness,
+      hasRequiredLicenses: filters.hasRequiredLicenses,
+      industryText: businessKnown ? businessText : "",
+    },
+    { subject: "This program" },
+  );
+  const blocked = findings.find((finding) => finding.severity === "block");
+  if (blocked) return { status: "no", reason: blocked.message };
+  if (askForMissing) {
+    const missing = findings.find((finding) => finding.severity === "unknown");
+    if (missing) {
+      return {
+        status: "fix",
+        reason: `Tell us your ${missing.missingLabel ?? "eligibility details"}. ${missing.message}`,
+        missing: missing.missingLabel ?? missing.fact ?? "eligibility fact",
+      };
+    }
+  }
+  return { status: "ok" };
+}
+
+export function filtersWithQuizFacts(
+  filters: PreviewFilters,
+  answers: Readonly<Record<string, unknown>>,
+): PreviewFilters {
+  const facts = previewHardFacts(answers);
+  return {
+    ...filters,
+    ...facts,
+    ...(facts.monthsInBusiness === undefined && filters.monthsInBusiness !== undefined
+      ? { monthsInBusiness: filters.monthsInBusiness }
+      : {}),
+  };
+}
 
 /**
  * A town or county restriction, checked against the place the visitor gave.
@@ -976,6 +1172,7 @@ export function classify(row: PreviewProgram, filters: PreviewFilters): MatchSec
   if (!regionFits(row, filters.state)) return "no";
   if (!placeFits(row, filters.location)) return "no";
   if (!ageFits(row, filters.monthsInBusiness)) return "no";
+  if (hardLimitVerdict(row, filters, false).status === "no") return "no";
   if (!ownerFits(row, filters.owner)) return "hard";
   const form = fundingFormFor(row);
   if (filters.fundingForm === "reimbursement" && form !== "reimbursement") return "no";
@@ -1160,6 +1357,21 @@ export function classifyGuest(
         reason: `This program requires a business open at least ${requiredMonths} months.`,
       };
     }
+  }
+
+  const hardLimit = hardLimitVerdict(row, filters, true);
+  if (hardLimit.status === "no") {
+    notEligible = {
+      readiness: "not_eligible",
+      reason:
+        hardLimit.reason ?? "Your business does not meet the Funder's stated eligibility limit.",
+    };
+  } else if (hardLimit.status === "fix") {
+    fix ??= {
+      readiness: "fix",
+      reason: hardLimit.reason ?? "Answer one more question to check this program's limit.",
+      ...(hardLimit.missing ? { missing: hardLimit.missing } : {}),
+    };
   }
 
   if (notEligible) return notEligible;

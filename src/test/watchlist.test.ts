@@ -63,6 +63,31 @@ describe("savedGrantFrom", () => {
     expect(savedGrantFrom({ id: "x", title: "   " }, NOW)).toBeNull();
   });
 
+  it("keeps exact deadline detail without a stale computed next date", () => {
+    const grant = savedGrantFrom(
+      {
+        ...base,
+        deadline: "2027-01-31",
+        deadlineDetail: {
+          time: "11:59 p.m.",
+          timeZone: "Pacific",
+          cadence: "monthly",
+          repeatLastDay: true,
+          nextExpectedDate: "2099-01-01",
+        },
+      },
+      NOW,
+    );
+    expect(grant?.deadlineDetail).toEqual({
+      time: "11:59 p.m.",
+      timeZone: "Pacific",
+      cadence: "monthly",
+      repeatLastDay: true,
+    });
+    const roundTrip = parseSavedGrants(JSON.stringify([grant]));
+    expect(roundTrip[0]?.deadlineDetail).toEqual(grant?.deadlineDetail);
+  });
+
   it("keeps classification fields for later filtering", () => {
     const grant = savedGrantFrom(
       {

@@ -12,11 +12,19 @@ export function RollingLabel({ text }: { text: string }) {
       {Array.from(text).map((letter, index) => {
         const step = order++;
         if (letter === " ") {
-          return <span key={index} className="ag-roll-space" />;
+          return (
+            <span key={index} className="ag-roll-space">
+              {" "}
+            </span>
+          );
         }
         return (
-          <span key={index} className="ag-roll-letter" style={{ "--ag-i": step } as CSSProperties}>
-            <span>{letter}</span>
+          <span
+            key={index}
+            className="ag-roll-letter"
+            data-char={letter}
+            style={{ "--ag-i": step } as CSSProperties}
+          >
             <span>{letter}</span>
           </span>
         );

@@ -68,7 +68,7 @@ export function EligibilityScreenPanel({
         if (userId && profileQuery) {
           const { data: profile } = await profileQuery
             .select(
-              "ein, uei, employee_count, months_in_business, formation_date, created_at, lifecycle_stage",
+              "ein, uei, employee_count, months_in_business, annual_revenue, formation_date, created_at, lifecycle_stage",
             )
             .eq("id", userId)
             .maybeSingle();
@@ -173,7 +173,7 @@ export function EligibilityScreenPanel({
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
   };
 
-  const field = "rounded-lg border border-border bg-background px-3 py-2 text-sm";
+  const field = "rounded-lg border border-border bg-background px-3 py-2 text-base";
 
   return (
     <section className="space-y-3 rounded-xl border border-border bg-background p-4">
@@ -259,6 +259,51 @@ export function EligibilityScreenPanel({
                 className={`${field} w-full`}
                 placeholder="3"
               />
+            </label>
+
+            <label className="space-y-1 text-xs">
+              <span className="block font-medium">Annual revenue (last 12 months)</span>
+              <input
+                aria-label="Annual revenue"
+                inputMode="numeric"
+                value={facts.annualRevenue ?? ""}
+                onChange={(event) => update("annualRevenue", numberChange(event.target.value))}
+                className={`${field} w-full`}
+                placeholder="180000"
+              />
+            </label>
+
+            <label className="space-y-1 text-xs">
+              <span className="block font-medium">Owner age band</span>
+              <select
+                aria-label="Owner age band"
+                value={facts.ownerAgeBand ?? ""}
+                onChange={(event) => update("ownerAgeBand", event.target.value)}
+                className={`${field} w-full`}
+              >
+                <option value="">Not stated</option>
+                <option value="under_25">Under 25</option>
+                <option value="25_39">25 to 39</option>
+                <option value="40_54">40 to 54</option>
+                <option value="55_plus">55 or older</option>
+              </select>
+            </label>
+
+            <label className="space-y-1 text-xs">
+              <span className="block font-medium">Required licenses or permits</span>
+              <span className="block text-[11px] text-muted-foreground">
+                The permits or licenses your industry requires. AutoGrant never guesses this.
+              </span>
+              <select
+                aria-label="Required licenses or permits"
+                value={boolValue(facts.hasRequiredLicenses ?? null)}
+                onChange={(event) => update("hasRequiredLicenses", boolChange(event.target.value))}
+                className={`${field} w-full`}
+              >
+                <option value="">Not stated</option>
+                <option value="yes">Yes, I hold them</option>
+                <option value="no">No, not yet</option>
+              </select>
             </label>
 
             <label className="space-y-1 text-xs">

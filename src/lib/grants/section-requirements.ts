@@ -17,6 +17,9 @@ import { extractLimitStatements } from "./admin-requirements";
 import { cleanCriterionText } from "@/lib/ai/proposal-policy";
 import { isProfileOrChoiceField } from "./application-form";
 
+/** Rubric names can be short ("Team", "Plan"); proposal headings need 6 letters. */
+const cleanRubricText = (value: string) => cleanCriterionText(value, { minLength: 3 });
+
 export type SectionPrompt = {
   question: string;
   evidenceQuote: string;
@@ -67,9 +70,31 @@ export type SectionCriterion = {
  * "0 - 10 points", "up to 5 pts". A range scores its upper bound.
  */
 function statedPoints(text: string): number | undefined {
-  const match = /\b(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:points?|pts?\.?)\b/iu.exec(text);
+  const match =
+    /\b(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:points?|pts?\.?)(?:\s+(?:possible|maximum|max\.?))?\b/iu.exec(
+      text,
+    );
   const points = match ? Number(match[2] ?? match[1]) : NaN;
   return Number.isFinite(points) && points > 0 && points <= 100 ? points : undefined;
+}
+
+/**
+ * The total the funder prints for the whole rubric: "Total: 100 points",
+ * "out of 50 points", "100-point rubric". Partial rubrics use it so published
+ * points do not get stretched into 100% when some rows were not read.
+ */
+export function statedPointTotal(text: string): number | undefined {
+  const patterns = [
+    /\btotal(?:\s+possible|\s+available)?(?:\s+(?:points?|score|pts?\.?))?\s*[:=\-–—]?\s*(\d{1,3})(?:\s*(?:points?|pts?\.?))?\b/iu,
+    /\b(\d{1,3})\s*[- ]?\s*(?:points?|pts?\.?)\s+(?:possible\s+)?(?:total|rubric|scale|scoring)\b/iu,
+    /\bout\s+of\s+(\d{1,3})\s*(?:points?|pts?\.?)\b/iu,
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(text);
+    const value = match ? Number(match[1]) : NaN;
+    if (Number.isFinite(value) && value >= 10 && value <= 400) return value;
+  }
+  return undefined;
 }
 
 type CriterionRow = {
@@ -80,58 +105,216 @@ type CriterionRow = {
   quote: string;
 };
 
+/** One rubric row read on its own, with its published weight when stated. */
+export type ParsedCriterionLine = {
+  criterion: string;
+  evidenceQuote: string;
+  weightPercent?: number;
+  points?: number;
+};
+
 /** Wording that addresses the applicant: instructions about a row, not a row. */
 const APPLICANT_PROSE = /\b(?:applicants?|you|your|must|will|should|may|shall|would)\b/iu;
 const PROSE_OPENING =
   /^(?:the|a|an|if|for|in|this|these|those|simply|responses?|applications?)\b/iu;
+const PROMPT_OPENING =
+  /^(?:describe|explain|provide|discuss|outline|identify|summari[sz]e|list|detail|state|specify|indicate|articulate|demonstrate|justify|propose|present|address|quantify|estimate|analy[sz]e|assess|document|include|give|tell)\b/iu;
 const ROMAN = /^(?:i|ii|iii|iv|v|vi|vii|viii|ix|x)$/u;
+const TABLE_HEADER =
+  /^(?:(?:assessment|scoring|evaluation|selection|review|rating)\s+)?(?:criteria|criterion)$|^(?:how\s+we\s+score(?:\s+applications?)?|points?|score|weight|weighting|maximum score|possible points|total points?)$/iu;
+
+/** A total line is not a criterion. Keep headings such as "Total project cost". */
+function isTotalRow(value: string): boolean {
+  const raw = value.replace(/\s+/gu, " ").trim();
+  if (
+    /^(?:totals?|overall total|total possible|total points?|total score|maximum possible|maximum points?|max(?:imum)? points?)\b/iu.test(
+      raw,
+    ) &&
+    !/\b(?:project|program(?:me)?|budget|cost|costs|funding|award|request|expense|revenue)\b/iu.test(
+      raw,
+    )
+  ) {
+    return true;
+  }
+  return /^\d{1,3}\s*(?:points?|pts?\.?)\s+(?:total|possible)(?:\s+points?)?[\s.:]*$/iu.test(raw);
+}
+
+/** A weight in parentheses: "(0 to 30 points)", "(up to 5 pts)", "(30%)". */
+const WEIGHT_PAREN =
+  /\(\s*(?:[a-z][a-z ]{0,24})?\d{1,3}(?:\.\d+)?(?:\s*(?:-|–|to)\s*\d{1,3})?\s*(?:points?|pts?\.?|%|percent)\s*\)/iu;
+/** A weight after the criterion: "Business plan: 30 points", "Impact | 25%". */
+const TRAILING_WEIGHT =
+  /[\s:;|/–—-]+(?:\(\s*)?(?:(?:up\s+to|maximum(?:\s+of)?|max\.?|total(?:\s+of)?)\s+)?(\d{1,3}(?:\.\d+)?)(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:points?|pts?\.?|%|percent)(?:\s+(?:possible|maximum|max\.?))?\s*\)?\s*\.?\s*$/iu;
+/** A weight before the criterion: "30 points: Business need", "40% community impact". */
+const LEADING_WEIGHT =
+  /^\(?\s*(?:(?:up\s+to|maximum(?:\s+of)?|max\.?|total(?:\s+of)?)\s+)?(\d{1,3}(?:\.\d+)?)(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:points?|pts?\.?|%|percent)(?:\s+(?:possible|maximum|max\.?))?\s*\)?\s*(?:[:;|/–—-]\s*)?(.+)$/iu;
+/** A weight inside a bullet or sentence, followed by its explanation. */
+const MID_WEIGHT =
+  /(?:^|[\s:;|–—-]+)\(?(?:up\s+to\s+)?(\d{1,3}(?:\.\d+)?)\s*(points?|pts?\.?|%|percent)(?:\s+(?:possible|maximum|max\.?|total))?\s*\)?(?=\s*(?:[.!?]|—|–|-|:)\s+\S)/iu;
+
+function weightParts(snippet: string): { points?: number; percent?: number } {
+  const percent = statedPercent(snippet);
+  const points = statedPoints(snippet);
+  return {
+    ...(points !== undefined ? { points } : {}),
+    ...(percent !== undefined ? { percent } : {}),
+  };
+}
 
 /**
  * Read one sentence under a review/scoring heading as a rubric row.
  *
- * Funders publish the scored rows as a markered list ("a. Nature of the
- * proposed venture (0 to 30 points)"). The prose paragraphs around them explain
- * the rows to the applicant, so they must not become criteria or headings.
+ * Funders publish scored rows in several shapes: a markered list ("a. Nature
+ * of the proposed venture (0 to 30 points)"), a label and weight separated by
+ * a colon or dash ("Business plan: 25 points"), a table row ("Impact | 25%"),
+ * or the weight first ("30 points: Business need"). The prose paragraphs around
+ * them explain the rows to the applicant, so they must not become criteria.
  */
-/** A weight in parentheses: "(0 to 30 points)", "(up to 5 pts)", "(30%)". */
-const WEIGHT_PAREN =
-  /\(\s*(?:[a-z][a-z ]{0,24})?\d{1,3}(?:\s*(?:-|–|to)\s*\d{1,3})?\s*(?:points?|pts?\.?|%)\s*\)/iu;
-
-function criterionRow(value: string): CriterionRow | null {
+function criterionRow(
+  value: string,
+  options: { allowUnweighted?: boolean } = {},
+): CriterionRow | null {
   const text = value.replace(/\s+/gu, " ").trim();
-  const weight = WEIGHT_PAREN.exec(text);
-  // The scored row ends at its weight. The sentence after it explains the row
-  // to the applicant and is not part of the criterion.
-  const rowText = weight ? text.slice(0, (weight.index ?? 0) + weight[0].length) : text;
+  if (!text || isTotalRow(text)) return null;
+  // A slash table is read as separate rows by slashTableRows, never as one.
+  if (parseSlashTableLine(text).length >= 2) return null;
+  // A comma- or semicolon-separated list of weighted items is a one-line
+  // rubric, not a single criterion. The inline list reader handles it.
+  const weightTokens = /\d{1,3}(?:\.\d+)?\s*(?:points?|pts?\.?|%|percent)\b/giu;
+  if ((text.match(weightTokens) ?? []).length > 1 && /[;,]/.test(text)) return null;
   const marker = /^(\d{1,2}|[a-z]|[ivxlc]{1,5})[.)]\s+/iu.exec(text);
   let level: CriterionRow["level"] = "none";
-  let rest = rowText;
+  let rest = text;
   if (marker) {
     const raw = (marker[1] ?? "").toLowerCase();
     level = /^\d+$/u.test(raw) ? "number" : ROMAN.test(raw) ? "roman" : "letter";
-    rest = rowText.slice(marker[0].length);
+    rest = text.slice(marker[0].length);
   }
-  const clean = cleanCriterionText(rest);
+  // A list bullet ("- Business need – 30 points") is list formatting, not part
+  // of the funder's criterion name.
+  rest = rest.replace(/^[-*•]\s+/u, "");
+  // A table row with several columns ("Business need | 30% | 30 points") ends
+  // its name at the first weight column.
+  if (/[|\t]/u.test(rest)) {
+    const cells = rest
+      .split(/\s*\|\s*|\t+/u)
+      .map((cell) => cell.trim())
+      .filter(Boolean);
+    const weightAt = cells.findIndex(
+      (cell, index) =>
+        index > 0 && /^\d{1,3}(?:\.\d+)?\s*(?:points?|pts?\.?|%|percent)$/iu.test(cell),
+    );
+    if (weightAt > 0) {
+      const name = cleanRubricText(cells.slice(0, weightAt).join(" "));
+      const parts = weightParts(cells[weightAt] ?? "");
+      if (
+        name &&
+        (parts.points !== undefined || parts.percent !== undefined) &&
+        !TABLE_HEADER.test(name) &&
+        !isTotalRow(name)
+      ) {
+        return {
+          text: name.slice(0, 480),
+          level,
+          ...(parts.points !== undefined ? { points: parts.points } : {}),
+          ...(parts.percent !== undefined ? { percent: parts.percent } : {}),
+          quote: text.slice(0, 980),
+        };
+      }
+    }
+  }
+  let body = rest;
+  let snippet = "";
+  const paren = WEIGHT_PAREN.exec(rest);
+  if (paren) {
+    snippet = paren[0];
+    // The scored row ends at its weight. The sentence after it explains the row
+    // to the applicant and is not part of the criterion.
+    body = rest.slice(0, (paren.index ?? 0) + paren[0].length);
+  } else {
+    const lead = LEADING_WEIGHT.exec(rest);
+    if (lead) {
+      const name = lead[3] ?? "";
+      snippet = rest.slice(0, rest.length - name.length);
+      body = name;
+    } else {
+      const trail = TRAILING_WEIGHT.exec(rest);
+      if (trail) {
+        snippet = trail[0];
+        body = rest.slice(0, trail.index);
+      } else {
+        const mid = MID_WEIGHT.exec(rest);
+        if (mid && (mid.index ?? 0) > 0) {
+          snippet = mid[0];
+          body = rest.slice(0, mid.index);
+        }
+      }
+    }
+  }
+  const parts = snippet ? weightParts(snippet) : {};
+  const hasWeight = parts.points !== undefined || parts.percent !== undefined;
+  const clean = cleanRubricText(body);
   if (!clean) return null;
-  const points = statedPoints(rowText);
-  const percent = statedPercent(rowText);
-  if (weight === null && /\?$/u.test(text) && text.length >= 30) {
+  if (TABLE_HEADER.test(clean) || isTotalRow(clean)) return null;
+  if (!hasWeight && /\?$/u.test(rest) && text.length >= 30) {
     // A review question is a criterion even when it carries no weight.
     return { text: clean.slice(0, 480), level, quote: text.slice(0, 980) };
   }
-  if (weight === null) {
-    // No published weight: only a short noun phrase can be a scored subject.
-    if (marker === null || APPLICANT_PROSE.test(clean) || PROSE_OPENING.test(clean)) return null;
-    if (clean.split(/\s+/u).length > 12) return null;
-  } else if (APPLICANT_PROSE.test(clean)) {
+  if (!hasWeight) {
+    if (APPLICANT_PROSE.test(clean) || PROSE_OPENING.test(clean)) return null;
+    if (options.allowUnweighted) {
+      // Under a criteria heading an unweighted list is the rubric itself.
+      if (/[.!?]$/u.test(rest) || rest.length > 80) return null;
+      // An all-caps section heading such as "PROJECT NARRATIVE" is not a row.
+      if (/^[A-Z0-9\s&/()-]{4,}$/u.test(rest) && rest.trim().split(/\s+/u).length > 1) {
+        return null;
+      }
+      if (clean.split(/\s+/u).filter(Boolean).length > 7) return null;
+    } else {
+      // No published weight: only a marked short noun phrase can be a subject.
+      if (marker === null) return null;
+      if (clean.split(/\s+/u).length > 12) return null;
+    }
+  } else if (APPLICANT_PROSE.test(clean) && !PROMPT_OPENING.test(clean)) {
+    // A scored prompt such as "Describe your project — 20 points" is a real
+    // criterion. Instructions that address the reader in prose are not.
     return null;
+  }
+  if (hasWeight) {
+    // A wrapped PDF sentence can leave a lowercase fragment ("its operations.
+    // 20%") at the end of a line. That is explanation, not a criterion.
+    if (
+      /^[a-z]/u.test(rest) &&
+      /^(?:and|or|but|of|to|for|with|the|a|an|its|their|our|your|in|on|at|by|from|that|which|where|who|as|if)\b/u.test(
+        rest,
+      )
+    ) {
+      return null;
+    }
+    if (/^If yes\b/iu.test(rest)) return null;
   }
   return {
     text: clean.slice(0, 480),
     level,
-    ...(points !== undefined ? { points } : {}),
-    ...(percent !== undefined ? { percent } : {}),
+    ...(parts.points !== undefined ? { points: parts.points } : {}),
+    ...(parts.percent !== undefined ? { percent: parts.percent } : {}),
     quote: text.slice(0, 980),
+  };
+}
+
+/**
+ * Read one copied portal line as a rubric criterion, including a trailing or
+ * leading weight, so the paste reader and the notice reader agree.
+ */
+export function readCriterionValue(value: string): ParsedCriterionLine | undefined {
+  const row = criterionRow(value);
+  if (!row) return undefined;
+  if (row.points === undefined && row.percent === undefined) return undefined;
+  return {
+    criterion: row.text,
+    evidenceQuote: row.quote,
+    ...(row.percent !== undefined ? { weightPercent: row.percent } : {}),
+    ...(row.points !== undefined ? { points: row.points } : {}),
   };
 }
 
@@ -139,14 +322,15 @@ function criterionRow(value: string): CriterionRow | null {
 const ROW_START =
   /^(?:\d{1,2}\s*[.:\u2013\u2014-]\s+|(?:describe|explain|provide|discuss|outline|identify|summari[sz]e|list|detail|articulate|demonstrate|show)\b)/iu;
 
-/** A weight printed at the end of a row: "20 points", "5 points possible", "(20 pts)". */
-function finalWeight(value: string): number | undefined {
+/** A weight printed at the end of a row: "20 points", "5 points possible", "(20%)". */
+function finalWeight(value: string): { points?: number; percent?: number } | undefined {
   const match =
-    /\(?\s*(\d{1,3})\s*(?:points?|pts?\.?)(?:\s+(?:possible|maximum|max\.?))?\s*\)?\s*$/iu.exec(
+    /\(?\s*(\d{1,3}(?:\.\d+)?)\s*(points?|pts?\.?|%|percent)(?:\s+(?:possible|maximum|max\.?))?\s*\)?\s*$/iu.exec(
       value.trim(),
     );
-  const points = match ? Number(match[1]) : NaN;
-  return Number.isFinite(points) && points > 0 && points <= 100 ? points : undefined;
+  const weight = match ? Number(match[1]) : NaN;
+  if (!Number.isFinite(weight) || weight <= 0 || weight > 100) return undefined;
+  return /^(?:%|percent)/iu.test(match?.[2] ?? "") ? { percent: weight } : { points: weight };
 }
 
 /**
@@ -158,18 +342,23 @@ function finalWeight(value: string): number | undefined {
  */
 function tabulatedRows(text: string): CriterionRow[] {
   const rows: CriterionRow[] = [];
-  let open: { start: string; lines: string[]; weight?: number } | null = null;
+  let open: {
+    start: string;
+    lines: string[];
+    weight?: { points?: number; percent?: number };
+  } | null = null;
   const flush = () => {
     if (!open) return;
     const { start, lines, weight } = open;
     open = null;
     if (weight === undefined) return;
-    const clean = cleanCriterionText(start);
+    const clean = cleanRubricText(start);
     if (!clean) return;
     rows.push({
       text: clean.slice(0, 480),
       level: "none",
-      points: weight,
+      ...(weight.points !== undefined ? { points: weight.points } : {}),
+      ...(weight.percent !== undefined ? { percent: weight.percent } : {}),
       quote: lines.join(" ").slice(0, 980),
     });
   };
@@ -197,6 +386,417 @@ function tabulatedRows(text: string): CriterionRow[] {
   return rows;
 }
 
+function bareUnitForText(text: string): "points" | "percent" | null {
+  if (
+    /weight\s*\(\s*%\s*\)|percent(?:age)?\s+weight|weight\s+percent|%\s*weight|weighting\b/iu.test(
+      text,
+    )
+  ) {
+    return "percent";
+  }
+  if (/\b(?:maximum\s+|max\.?\s+)?(?:points?|score)\b|\bpossible\s+points\b/iu.test(text)) {
+    return "points";
+  }
+  if (/\bweights?\b/iu.test(text)) return "points";
+  return null;
+}
+
+/** A weight at the end of a line, with or without a unit. */
+const TRAILING_LINE_WEIGHT =
+  /(?:^|[\s:;|–—-]+)\(?((?:up\s+to\s+)?\d{1,3}(?:\.\d+)?)(?:\s*(?:-|–|to)\s*\d{1,3})?\s*(points?|pts?\.?|%|percent)(?:\s+(?:possible|maximum|max\.?|total))?\s*\)?\.?\s*$/iu;
+const INLINE_LABEL_SPLIT =
+  /^(.{4,60}?)\s+(?=(?:Refer to|Does\b|Is the\b|Has the\b|Are the\b|Did the\b|Applicants?\b|Applications?\b|Provide\b|Explain\b|Describe\b))/u;
+
+function tableLabelLine(line: string): string | null {
+  let raw = line.replace(/^[-*•]\s*/u, "").trim();
+  if (raw.length < 2 || raw.length > 80) return null;
+  if (/[|\t]/u.test(raw)) {
+    const cells = raw
+      .split(/\s*\|\s*|\t+/u)
+      .map((cell) => cell.trim())
+      .filter(Boolean);
+    const weightAt = cells.findIndex(
+      (cell, index) =>
+        index > 0 && /^\d{1,3}(?:\.\d+)?\s*(?:points?|pts?\.?|%|percent)?$/iu.test(cell),
+    );
+    if (weightAt > 0) raw = cells.slice(0, weightAt).join(" ");
+    else if (weightAt < 0 && cells.length > 1 && cells[0]) raw = cells[0];
+    else if (weightAt === 0) return null;
+  }
+  if (/[.!?]$/u.test(raw)) return null;
+  if (
+    /^(?:criteria|consideration|weighting|weights?|points?|score|scoring|total|maximum|minimum|section|page|category)\b/iu.test(
+      raw,
+    )
+  ) {
+    return null;
+  }
+  if (/\b(?:possible\s+points?|points?\s+possible|weighting|weights?|score)\b/iu.test(raw)) {
+    return null;
+  }
+  if (/^(?:does|is|has|are|did|the|this|these)\b/iu.test(raw)) {
+    return null;
+  }
+  if (/^\(?\d/u.test(raw)) return null;
+  const inline = INLINE_LABEL_SPLIT.exec(raw);
+  const value = (inline ? (inline[1] ?? "") : raw).trim();
+  if (value.length < 2 || value.length > 40) return null;
+  if (
+    /\b(?:and|or|of|the|to|for|with|in|on|at|by|from|a|an|up|into|out|off|over|under|than|then|that|which|who|whom|whose|as|is|are|was|were|be|been|being|so|nor|yet|while|when|where|if|because|although|though|unless|until|&)\s*$/iu.test(
+      value,
+    )
+  ) {
+    return null;
+  }
+  if (value.split(/\s+/u).filter(Boolean).length > 5) return null;
+  return value;
+}
+
+function plausibleInlineLabel(value: string): boolean {
+  if (/[:;]/u.test(value)) return false;
+  if (/^\s*[-–—*•]/u.test(value)) return false;
+  if (
+    /^(?:if yes|and|or|of|to|for|with|its|their|our|your|in|on|at|by|from|that|which|where|who)\b/iu.test(
+      value.trim(),
+    )
+  ) {
+    return false;
+  }
+  const clean = cleanRubricText(value);
+  if (!clean || TABLE_HEADER.test(clean) || isTotalRow(clean)) return false;
+  if (/\b(?:must|minimum|maximum|total|score|points?)\b/iu.test(clean)) {
+    return false;
+  }
+  return clean.split(/\s+/u).filter(Boolean).length <= 8;
+}
+
+/**
+ * Read a rubric printed as a PDF table. Weight cells often sit on their own
+ * line or after a long description, and a criterion name can wrap over two
+ * short lines ("Business\nproposal"). Read the block line by line, keep the
+ * weight and the short label lines that precede it, and skip the prose that
+ * explains the row. A bare-number column uses the unit its header names.
+ */
+function structuralCriteriaRows(
+  text: string,
+  bareUnit: "points" | "percent" | null,
+): CriterionRow[] {
+  const rows: CriterionRow[] = [];
+  const explicitTexts = new Set<string>();
+  let inBonus = false;
+  let segment: string[] = [];
+  const TABLE_HEADER_LINE =
+    /\b(?:scoring\s+rubric|scoring\s+criteria|review\s+criteria|selection\s+criteria|rating\s+criteria|possible\s+points?|points?\s+possible|criteria\s+(?:consideration|weighting)|weighting|bonus\s+points?|evaluation\s+criteria|assessment\s+criteria)\b|^(?:criteria|criterion|category)\b.*\b(?:points?|score|weight)\b/iu;
+  const push = (
+    label: string,
+    parts: { points?: number; percent?: number },
+    quote: string,
+  ): string | undefined => {
+    if (inBonus) return undefined;
+    const trimmedLabel = label.trim();
+    if (
+      (/^[a-z]/u.test(trimmedLabel) &&
+        /^(?:and|or|but|of|to|for|with|the|a|an|its|their|our|your|in|on|at|by|from|that|which|where|who|as|if)\b/u.test(
+          trimmedLabel,
+        )) ||
+      /^If yes\b/iu.test(trimmedLabel)
+    ) {
+      return undefined;
+    }
+    const clean = cleanRubricText(trimmedLabel.replace(/[\s|:;–—-]+$/u, ""));
+    if (!clean || TABLE_HEADER.test(clean) || isTotalRow(clean)) return undefined;
+    const words = clean.split(/\s+/u).filter(Boolean);
+    if (words.length > 28) return undefined;
+    if (
+      APPLICANT_PROSE.test(clean) &&
+      !PROMPT_OPENING.test(clean) &&
+      (/\b(?:you|your|must|will|should|may|shall|would)\b/iu.test(clean) || words.length > 3)
+    ) {
+      return undefined;
+    }
+    if (APPLICANT_PROSE.test(clean) && !PROMPT_OPENING.test(clean)) {
+      // A short row such as "Applicant profile" is a criterion name, not prose.
+      if (!/^applicants?\b/iu.test(clean)) return undefined;
+    }
+    if (rows.some((row) => row.text.toLowerCase() === clean.toLowerCase())) {
+      return clean;
+    }
+    rows.push({
+      text: clean.slice(0, 480),
+      level: "none",
+      ...(parts.points !== undefined ? { points: parts.points } : {}),
+      ...(parts.percent !== undefined ? { percent: parts.percent } : {}),
+      quote: quote.slice(0, 980),
+    });
+    return clean;
+  };
+  const labelFromSegment = (prefix: string): string => {
+    const trimmed = prefix.trim();
+    // A numbered row that states its weight at the end of the same line.
+    if (/^\d{1,2}\s*[.):–—-]\s+/u.test(trimmed)) {
+      const clean = cleanRubricText(trimmed);
+      if (clean) return clean;
+    }
+    // The criterion name sits right before the weight on the same line.
+    const direct = trimmed ? tableLabelLine(trimmed) : null;
+    if (direct) return direct;
+    const lines = [...segment, ...(trimmed ? [trimmed] : [])]
+      .map((line) => line.replace(/^[-*•]\s*/u, "").trim())
+      .filter(Boolean);
+    let run: string[] = [];
+    let lastRun: string[] = [];
+    const closeRun = () => {
+      if (run.length) lastRun = run;
+      run = [];
+    };
+    for (const line of lines) {
+      const label = tableLabelLine(line);
+      if (label) run.push(label);
+      else closeRun();
+    }
+    closeRun();
+    if (lastRun.length) {
+      const joined = lastRun.join(" ").replace(/\s+/gu, " ").trim();
+      if (joined.length >= 3 && joined.length <= 120) return joined;
+    }
+    const candidate = lines.join(" ").replace(/\s+/gu, " ").trim();
+    if (!candidate) return "";
+    // A criterion phrased as a statement: keep its first sentence.
+    const sentence = candidate.split(/(?<=[.!?])\s+/u)[0] ?? candidate;
+    return sentence.length <= 220 ? sentence : "";
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\s+/gu, " ").trim();
+    if (!line) continue;
+    if (parseSlashTableLine(line).length >= 2) {
+      segment = [];
+      continue;
+    }
+    if (isTotalRow(line)) {
+      inBonus = false;
+      segment = [];
+      continue;
+    }
+    if (TABLE_HEADER_LINE.test(line) && !/\d{1,3}\s*(?:points?|pts?\.?|%|percent)\b/iu.test(line)) {
+      if (/\bbonus\s+points?\b/iu.test(line)) inBonus = true;
+      segment = [];
+      continue;
+    }
+    if (bareUnit) {
+      const inline = /^(.{5,100}?)\s+(\d{1,3}(?:\.\d+)?)\s+(\S.{2,})$/u.exec(line);
+      if (inline) {
+        const value = Number(inline[2]);
+        if (
+          value > 0 &&
+          value <= 100 &&
+          plausibleInlineLabel(inline[1] ?? "") &&
+          !/^\s*[-*•]/u.test(inline[3] ?? "") &&
+          !/^(?:points?|pts?\.?|%|percent)\b/iu.test(inline[3] ?? "") &&
+          !/^\(\s*\d{1,3}\s*(?:points?|pts?\.?|%|percent)/iu.test(inline[3] ?? "") &&
+          !/\(\s*\d{1,3}\s*(?:points?|pts?\.?|%|percent)\s*\)\s*\.?$/iu.test(line)
+        ) {
+          push(
+            inline[1] ?? "",
+            bareUnit === "percent" ? { percent: value } : { points: value },
+            line,
+          );
+          segment = [];
+          continue;
+        }
+      }
+    }
+    const unitMatch = TRAILING_LINE_WEIGHT.exec(line);
+    if (unitMatch) {
+      const parts = weightParts(unitMatch[0]);
+      if (parts.points !== undefined || parts.percent !== undefined) {
+        const prefix = line
+          .slice(0, unitMatch.index)
+          .replace(/[\s:;|–—-]+$/u, "")
+          .trim();
+        const bulletSentence = /^[-*•]\s+/u.test(line) && /[.!?]\s*$/u.test(prefix);
+        const explicit = /^\d{1,2}\s*[.):–—-]\s+/u.test(prefix);
+        if (!bulletSentence) {
+          const pushed = push(labelFromSegment(prefix), parts, [...segment, line].join(" "));
+          if (explicit && pushed) explicitTexts.add(pushed);
+        }
+        segment = [];
+        continue;
+      }
+    }
+    if (bareUnit) {
+      const totalPoints = /\b(?:up\s+to\s+)?(\d{1,3})\s*(?:points?|pts?\.?)\s+total\b/iu.exec(line);
+      if (totalPoints) {
+        const value = Number(totalPoints[1]);
+        if (value > 0 && value <= 100) {
+          const prefix = line.slice(0, totalPoints.index).trim();
+          push(
+            labelFromSegment(prefix),
+            bareUnit === "percent" ? { percent: value } : { points: value },
+            [...segment, line].join(" "),
+          );
+          segment = [];
+          continue;
+        }
+      }
+      const bare = /^(.*?)\s*(\d{1,3}(?:\.\d+)?)\s*$/u.exec(line);
+      if (bare && (bare[1] ?? "").trim() !== "") {
+        const value = Number(bare[2]);
+        if (value > 0 && value <= 100) {
+          push(
+            labelFromSegment(bare[1] ?? ""),
+            bareUnit === "percent" ? { percent: value } : { points: value },
+            [...segment, line].join(" "),
+          );
+          segment = [];
+          continue;
+        }
+      }
+      const standalone = /^\s*(\d{1,3}(?:\.\d+)?)\s*$/u.exec(line);
+      if (standalone) {
+        const value = Number(standalone[1]);
+        if (value > 0 && value <= 100) {
+          push(
+            labelFromSegment(""),
+            bareUnit === "percent" ? { percent: value } : { points: value },
+            [...segment, line].join(" "),
+          );
+          segment = [];
+          continue;
+        }
+      }
+    }
+    segment.push(line);
+    if (segment.length > 24) segment = segment.slice(-24);
+  }
+  if (explicitTexts.size >= 2) {
+    return rows.filter((row) => explicitTexts.has(row.text));
+  }
+  return rows;
+}
+
+/** Parse one slash-table line; context gating lives in slashTableRows. */
+function parseSlashTableLine(raw: string): CriterionRow[] {
+  const rows: CriterionRow[] = [];
+  const line = raw.replace(/\s+/gu, " ").trim();
+  if (line.length < 8 || line.length > 320) return rows;
+  if (!line.includes("/") || !/\d/u.test(line)) return rows;
+  const SEP = /^(.+?)\s+(?:—|–|-|:)\s+(.+)$/u;
+  const sep = SEP.exec(line);
+  if (!sep) return rows;
+  const left = sep[1] ?? "";
+  const right = sep[2] ?? "";
+  if (/\d/u.test(left) || !left.includes("/")) return rows;
+  const names = left
+    .split(/\s*\/\s*/u)
+    .map((part) => cleanRubricText(part))
+    .filter(Boolean);
+  if (names.length < 2) return rows;
+  const tokens = right
+    .split(/\s*\/\s*/u)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (tokens.length !== names.length) return rows;
+  const unit =
+    /(points?|pts?\.?|%|percent)\s*$/iu.exec(tokens[tokens.length - 1] ?? "")?.[1] ??
+    /(points?|pts?\.?|%|percent)/iu.exec(right)?.[1];
+  if (!unit) return rows;
+  const unitIsPercent = /^(?:%|percent)$/iu.test(unit);
+  const partsList: Array<{ points?: number; percent?: number }> = [];
+  for (const token of tokens) {
+    const match = /^\(?(\d{1,3}(?:\.\d+)?)\)?\s*(?:points?|pts?\.?|%|percent)?$/iu.exec(token);
+    if (!match) return rows;
+    const value = Number(match[1]);
+    if (!Number.isFinite(value) || value <= 0 || value > 100) return rows;
+    const explicit = weightParts(token);
+    partsList.push(
+      explicit.points !== undefined || explicit.percent !== undefined
+        ? explicit
+        : unitIsPercent
+          ? { percent: value }
+          : { points: value },
+    );
+  }
+  for (const [index, name] of names.entries()) {
+    const parts = partsList[index] ?? {};
+    rows.push({
+      text: name.slice(0, 480),
+      level: "none",
+      ...(parts.points !== undefined ? { points: parts.points } : {}),
+      ...(parts.percent !== undefined ? { percent: parts.percent } : {}),
+      quote: line.slice(0, 980),
+    });
+  }
+  return rows;
+}
+
+/**
+ * Read slash tables near rubric language. Budget and cost-share slash lines are
+ * funding splits, not scoring criteria, so they are always skipped.
+ */
+function slashTableRows(text: string): CriterionRow[] {
+  const rows: CriterionRow[] = [];
+  const CUE =
+    /\b(?:scoring|criteria|criterion|rubric|evaluat\w*|assessment|weights?|how\s+we\s+score|merit[\s-]+review)\b/iu;
+  const NOT_RUBRIC =
+    /\b(?:budget|cost[\s-]?share|matching|personnel|travel|equipment|supplies|overhead|indirect|expenses?|funding\s+split)\b/iu;
+  let cueUntil = Number.NEGATIVE_INFINITY;
+  let offset = 0;
+  for (const raw of text.split("\n")) {
+    const start = offset;
+    offset += raw.length + 1;
+    const line = raw.replace(/\s+/gu, " ").trim();
+    if (!line) continue;
+    if (CUE.test(line) && !parseSlashTableLine(line).length) cueUntil = start + 700;
+    if (start > cueUntil) continue;
+    if (NOT_RUBRIC.test(line)) continue;
+    rows.push(...parseSlashTableLine(line));
+  }
+  return rows;
+}
+
+/**
+ * Read a one-line rubric such as "Scoring criteria: Business need (30 points),
+ * financial plan (40 points), impact (30 points)". Only an explicit scoring
+ * sentence with at least two weighted items is read, so ordinary prose with
+ * percentages in it never becomes a rubric.
+ */
+function inlineWeightedRows(text: string): CriterionRow[] {
+  const rows: CriterionRow[] = [];
+  const CONTEXT =
+    /\b(?:scor(?:e|es|ed|ing)|criteria|criterion|rubric|evaluat\w*|rated?|rating|weights?|points?\s+possible)\b/iu;
+  const logical: string[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\s+/gu, " ").trim();
+    if (!line) continue;
+    const last = logical.length - 1;
+    if (last >= 0 && /[,;:]$/u.test(logical[last] ?? "")) logical[last] += ` ${line}`;
+    else logical.push(line);
+  }
+  for (const raw of logical) {
+    for (const sentence of raw.split(/(?<=[.!?])\s+(?=[A-Z(])/u)) {
+      const line = sentence.trim();
+      if (line.length < 20 || line.length > 900 || !CONTEXT.test(line)) continue;
+      const colon = line.lastIndexOf(":");
+      const list = colon >= 0 ? line.slice(colon + 1).trim() : line;
+      if (list.length < 10) continue;
+      const found: CriterionRow[] = [];
+      for (const segment of list.split(/\s*[;,•·]\s*/u)) {
+        const candidate = segment
+          .replace(/^(?:and|or)\s+/iu, "")
+          .replace(/[.!?]+$/u, "")
+          .trim();
+        if (!candidate) continue;
+        const row = criterionRow(candidate);
+        if (!row || (row.points === undefined && row.percent === undefined)) continue;
+        if (found.some((item) => item.text.toLowerCase() === row.text.toLowerCase())) continue;
+        found.push({ ...row, quote: line.slice(0, 980) });
+      }
+      if (found.length >= 2) rows.push(...found);
+    }
+  }
+  return rows;
+}
+
 /** A published percentage: "(30%)", "40 percent of the score". */
 function statedPercent(text: string): number | undefined {
   const match = /\b(\d{1,3}(?:\.\d+)?)\s*(?:%|percent\b)/iu.exec(text);
@@ -209,10 +809,18 @@ function statedPercent(text: string): number | undefined {
  * Rounding each row alone can report a 45-point rubric as 99%, which looks like
  * a missing criterion to the founder; the largest remainder keeps the total.
  */
-function percentShares(points: readonly number[]): number[] | null {
+export function percentShares(points: readonly number[], statedTotal?: number): number[] | null {
   const total = points.reduce((sum, value) => sum + value, 0);
   if (!(total >= 10 && total <= 400)) return null;
-  const raw = points.map((value) => (value / total) * 100);
+  const denominator =
+    statedTotal !== undefined && statedTotal >= total && statedTotal <= 400 ? statedTotal : total;
+  if (points.length < 2 && denominator === total) return null;
+  if (denominator !== total) {
+    // A stated total larger than the rows read means the rubric is partial.
+    // Keep the real share of each row and leave the unread share unpainted.
+    return points.map((value) => Math.min(100, Math.round((value / denominator) * 100)));
+  }
+  const raw = points.map((value) => (value / denominator) * 100);
   const shares = raw.map((value) => Math.floor(value));
   let left = 100 - shares.reduce((sum, value) => sum + value, 0);
   const order = raw
@@ -544,7 +1152,7 @@ const NARRATIVE_HEADING =
 const FILE_FORMAT = /\b(PDF|DOCX?|XLSX?|Excel|Word|CSV|TXT|MP4|MOV)\b/gu;
 
 const CRITERIA_HEADING =
-  /\b(?:criteria|criterion|scoring|scored review|merit review|review and selection|review considerations|review information)\b|\(\s*\d+\s*(?:-|–)?\s*\d*\s*points?\s*\)/iu;
+  /\b(?:criteria|criterion|scoring|scored review|merit review|review and selection|review considerations|review information|how (?:we|applications? (?:are|will be)|the review (?:committee|panel)|reviewers?) (?:score|scored|evaluate|evaluated|rate|rated|judge|judged)|evaluation (?:rubric|matrix|weights?)|rating (?:criteria|rubric|scale))\b|\(\s*\d+\s*(?:-|–)?\s*\d*\s*points?\s*\)/iu;
 
 /** "(0-10 points)" marks a rubric row, not a heading the applicant must write. */
 const SCORED_HEADING = /\(\s*\d+\s*(?:-|–)?\s*\d*\s*points?\s*\)/iu;
@@ -626,11 +1234,61 @@ export function extractSectionRequirements(
   const seen = new Set<string>();
   const criteriaSeen = new Set<string>();
   const rows: CriterionRow[] = [];
+  const cappedKeys = new Set<string>();
   const omitted = { prompts: 0, criteria: 0, headings: 0 };
+  const addCriterionRow = (row: CriterionRow) => {
+    const key = row.text.toLowerCase();
+    const existing = rows.findIndex((item) => item.text.toLowerCase() === key);
+    if (existing >= 0) {
+      const kept = rows[existing]!;
+      let merged = kept;
+      if (kept.level === "none" && row.level !== "none") {
+        merged = { ...row, ...(kept.points !== undefined ? { points: kept.points } : {}) };
+      }
+      if (merged.points === undefined && row.points !== undefined) {
+        merged = { ...merged, points: row.points };
+      }
+      if (merged.percent === undefined && row.percent !== undefined) {
+        merged = { ...merged, percent: row.percent };
+      }
+      if (
+        kept.points === undefined &&
+        kept.percent === undefined &&
+        (row.points !== undefined || row.percent !== undefined)
+      ) {
+        merged = { ...merged, quote: row.quote };
+      }
+      rows[existing] = merged;
+      return;
+    }
+    // The same capped row can be met by more than one reader pass. Count it
+    // once, not once per pass.
+    if (cappedKeys.has(key)) return;
+    cappedKeys.add(key);
+    if (rows.length >= 150) {
+      omitted.criteria += 1;
+      return;
+    }
+    rows.push(row);
+  };
 
   if (!text.trim()) return { prompts, criteria, documents: [], sectionsScanned: 0, omitted };
 
   const sections = splitDocumentSections(text);
+  // Rubric tables with wrapped labels or a separate weight column are read as
+  // one block per section. When the block yields criteria, it replaces the
+  // generic sentence reader for that section so wrapped descriptions cannot
+  // turn into criteria.
+  const structuralByStart = new Map<number, CriterionRow[]>();
+  const structuralRanges: Array<{ start: number; end: number }> = [];
+  for (const section of sections) {
+    if (!CRITERIA_HEADING.test(section.heading)) continue;
+    const structural = structuralCriteriaRows(section.text, bareUnitForText(section.text));
+    if (structural.length >= 2) {
+      structuralByStart.set(section.start, structural);
+      structuralRanges.push({ start: section.start, end: section.end });
+    }
+  }
   const spans = sentenceSpans(text);
   const period = findPeriodOfPerformance(text, options.sourceUrl);
   const perQuestionLimits = findPerQuestionLimits(text);
@@ -743,6 +1401,7 @@ export function extractSectionRequirements(
     const container = sectionAt(span.start);
     const section = container.heading;
     if (CRITERIA_HEADING.test(section)) {
+      if (structuralByStart.has(container.start)) continue;
       // A PDF break, a list number or a running footer under a "Review
       // Criteria" heading is not a criterion. Drop it here, so neither the
       // outline nor the scorecard can be built from junk.
@@ -750,12 +1409,7 @@ export function extractSectionRequirements(
       // A rejected line is not an omitted criterion. `omitted` counts only
       // findings past the display cap, and the note that reads it says so.
       if (!row || !row.text) continue;
-      if (rows.some((item) => item.text.toLowerCase() === row.text.toLowerCase())) continue;
-      if (rows.length >= 150) {
-        omitted.criteria += 1;
-        continue;
-      }
-      rows.push(row);
+      addCriterionRow(row);
       continue;
     }
     // A "Form question:" line was already copied verbatim above.
@@ -795,37 +1449,202 @@ export function extractSectionRequirements(
   // sections line by line and give a markered row its true level.
   for (const section of sections) {
     if (!CRITERIA_HEADING.test(section.heading)) continue;
+    const structural = structuralByStart.get(section.start);
+    if (structural) {
+      for (const row of structural) addCriterionRow(row);
+      continue;
+    }
+    // A table with a "Weight (%)" or "Points" header may put bare numbers in
+    // its rows ("Business need | 30"). The header names the unit.
+    const bareUnit = bareUnitForText(section.text);
+    let openBlock = false;
     for (const raw of section.text.split("\n")) {
       const line = raw.trim();
-      if (line.length < 8 || line.length > 400) continue;
-      if (!/^(\d{1,2}|[a-z]|[ivxlc]{1,5})[.)]\s+/iu.test(line)) continue;
-      const row = criterionRow(line);
-      if (!row || !row.text) continue;
-      const existing = rows.findIndex((item) => item.text.toLowerCase() === row.text.toLowerCase());
-      if (existing >= 0) {
-        if (rows[existing]?.level === "none") rows[existing] = row;
+      if (line.length < 6 || line.length > 400) continue;
+      // A table-shaped rubric puts the explanation of a prompt in sub-bullets.
+      // tabulatedRows reads that whole block; do not score the sub-bullets too.
+      if (
+        ROW_START.test(line) &&
+        line.length >= 12 &&
+        finalWeight(line) === undefined &&
+        !/^\d{1,2}\s*[.):–—-]\s+/u.test(line)
+      ) {
+        openBlock = true;
         continue;
       }
-      rows.push(row);
+      if (openBlock) {
+        if (finalWeight(line) !== undefined) openBlock = false;
+        continue;
+      }
+      const row = criterionRow(line, { allowUnweighted: true });
+      let parsed = row;
+      if (!parsed && bareUnit && /[|\t]/u.test(line)) {
+        const cells = line
+          .split(/\s*[|\t]\s*/u)
+          .map((cell) => cell.trim())
+          .filter(Boolean);
+        const name = cleanRubricText(cells[0] ?? "");
+        const value = cells
+          .slice(1)
+          .map((cell) => (/^\d{1,3}(?:\.\d+)?$/u.test(cell) ? Number(cell) : NaN))
+          .find((number) => Number.isFinite(number) && number > 0 && number <= 100);
+        if (name && value !== undefined) {
+          parsed = {
+            text: name.slice(0, 480),
+            level: "none",
+            ...(bareUnit === "percent" ? { percent: value } : { points: value }),
+            quote: line.slice(0, 980),
+          };
+        }
+      }
+      if (!parsed || !parsed.text) continue;
+      addCriterionRow(parsed);
     }
     // A rubric laid out as a table states its weight at the end of the row, not
     // in the sentence that names the criterion.
-    for (const row of tabulatedRows(section.text)) {
-      const existing = rows.findIndex((item) => item.text.toLowerCase() === row.text.toLowerCase());
-      if (existing >= 0) {
-        const kept = rows[existing]!;
-        if (kept.points === undefined && row.points !== undefined) {
-          rows[existing] = { ...kept, points: row.points, quote: row.quote };
-        }
-        continue;
+    for (const row of tabulatedRows(section.text)) addCriterionRow(row);
+  }
+  // A rubric table under a plain heading that the section splitter did not
+  // recognize (for example "Scoring criteria" on a web page) still has a
+  // strong cue and its own header. Read that block too.
+  const inStructuralRange = (offset: number) =>
+    structuralRanges.some((range) => offset >= range.start && offset < range.end);
+  {
+    const earliestStructural = Math.min(...structuralByStart.keys());
+    const blockCue =
+      /\b(?:scoring[^\S\n]+criteria|evaluation[^\S\n]+criteria|assessment[^\S\n]+criteria|review[^\S\n]+criteria|selection[^\S\n]+criteria|scoring[^\S\n]+rubric|criteria[^\S\n]+(?:consideration|weighting|weights?)|possible[^\S\n]+points|weighting)\b/giu;
+    for (const match of text.matchAll(blockCue)) {
+      const at = match.index;
+      if (at === undefined || inStructuralRange(at)) continue;
+      // A criteria section the splitter already read is the main rubric; a
+      // later block (for example stream-only criteria) is not read again.
+      if (structuralByStart.size > 0 && at > earliestStructural) continue;
+      const lineStart = text.lastIndexOf("\n", at) + 1;
+      const lineEndRaw = text.indexOf("\n", at);
+      const lineEnd = lineEndRaw === -1 ? text.length : lineEndRaw;
+      const cueLine = text.slice(lineStart, lineEnd).trim();
+      // A table-of-contents entry ("Assessment criteria 10") is an index
+      // line, not a rubric. Skip it so page numbers never become weights.
+      if (/\s\d{1,3}\s*$/u.test(cueLine)) continue;
+      // A sentence that mentions the criteria is prose, not a rubric heading.
+      if (cueLine.length > 80 || /[.!?,;:]$/u.test(cueLine)) continue;
+      if (!/^(?:[A-Z0-9]|\()/u.test(cueLine)) continue;
+      const block = text.slice(at, at + 5000);
+      const structural = structuralCriteriaRows(block, bareUnitForText(block));
+      if (structural.length >= 2) {
+        for (const row of structural) addCriterionRow(row);
+        structuralRanges.push({ start: at, end: at + block.length });
+        break;
       }
-      if (rows.length >= 150) {
-        omitted.criteria += 1;
-        continue;
-      }
-      rows.push(row);
     }
   }
+  // Plain web pages lose heading markup, so a rubric often sits under a plain
+  // line such as "How we score your application" or "Scoring". Read weighted
+  // rows near the page's own scoring language even when that line was not
+  // split as a heading.
+  const RUBRIC_CUE =
+    /\b(?:rubric|scor(?:e|es|ed|ing)|merit\s+review|how\s+(?:we|applications?[^.\n]{0,30})\s+(?:score|evaluate|rate|judge)|(?:will|are|is)\s+(?:scored|evaluated|rated|judged)\s+(?:on|against|using)|(?:assessment|review|selection|evaluation|scoring|rating)\s+criteria|weights?\s+(?:for|of)|points?\s+possible)\b/iu;
+  const TABLE_HEADER_LINE =
+    /\b(?:criteria|criterion)\b.*\b(?:weights?|points?|score)%?\b|\b(?:weights?|points?|score)\b.*\b(?:criteria|criterion)\b/iu;
+  let lastCueEnd = Number.NEGATIVE_INFINITY;
+  let bareUnit: "points" | "percent" | null = null;
+  let openTableBlock = false;
+  let criterionLineOffset = 0;
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\s+/gu, " ").trim();
+    const lineStart = criterionLineOffset;
+    criterionLineOffset += raw.length + 1;
+    if (!line) continue;
+    if (inStructuralRange(lineStart)) continue;
+    if (
+      ROW_START.test(line) &&
+      line.length >= 12 &&
+      line.length <= 400 &&
+      finalWeight(line) === undefined &&
+      !/^\d{1,2}\s*[.):–—-]\s+/u.test(line)
+    ) {
+      openTableBlock = true;
+      continue;
+    }
+    if (openTableBlock) {
+      if (finalWeight(line) !== undefined) openTableBlock = false;
+      continue;
+    }
+    if (isTotalRow(line)) {
+      lastCueEnd = Math.max(lastCueEnd, lineStart + line.length);
+      continue;
+    }
+    const hasCue = RUBRIC_CUE.test(line);
+    if (hasCue) {
+      lastCueEnd = lineStart + line.length;
+      if (!/\b(?:weights?|points?|score|marks?|percent(?:age)?|%)\b/iu.test(line)) bareUnit = null;
+    }
+    if (lineStart - lastCueEnd > 700) continue;
+    if (TABLE_HEADER_LINE.test(line)) {
+      if (
+        /weight\s*\(\s*%\s*\)|percent(?:age)?\s+weight|weight\s+percent|%\s*weight/iu.test(line)
+      ) {
+        bareUnit = "percent";
+      } else if (/\b(?:points?|score|marks?)\b/iu.test(line)) {
+        bareUnit = "points";
+      } else if (/\bweights?\b/iu.test(line)) {
+        bareUnit = "points";
+      }
+      continue;
+    }
+    if (line.length < 6 || line.length > 400) continue;
+    const row = criterionRow(line, { allowUnweighted: true });
+    if (row && row.text) {
+      const unweighted = row.points === undefined && row.percent === undefined;
+      if (
+        !unweighted ||
+        (lineStart - lastCueEnd <= 500 &&
+          !/\b(?:applications?|deadline|eligible|eligibility|apply|contact|website|email|phone|opens?|closes?|award|amount)\b/iu.test(
+            line,
+          ) &&
+          !/[.!]$/u.test(line) &&
+          !/\s\d{1,3}\s*$/u.test(line))
+      ) {
+        addCriterionRow(row);
+        continue;
+      }
+    }
+    if (!bareUnit || /^(?:total|totals|overall)\b/iu.test(line)) continue;
+    const cells = line
+      .split(/\s*[|\t]\s*/u)
+      .map((cell) => cell.trim())
+      .filter(Boolean);
+    let name = "";
+    let value: number | undefined;
+    if (cells.length >= 2) {
+      name = cleanRubricText(cells[0] ?? "");
+      value = cells
+        .slice(1)
+        .map((cell) => (/^\d{1,3}(?:\.\d+)?$/u.test(cell) ? Number(cell) : NaN))
+        .find((number) => Number.isFinite(number) && number > 0 && number <= 100);
+    } else {
+      const match = /^(.{5,140}?)\s+(\d{1,3}(?:\.\d+)?)\s*$/u.exec(line);
+      if (match) {
+        name = cleanRubricText(match[1] ?? "");
+        value = Number(match[2]);
+      }
+    }
+    if (!name || value === undefined || !Number.isFinite(value) || value <= 0 || value > 100) {
+      continue;
+    }
+    addCriterionRow({
+      text: name.slice(0, 480),
+      level: "none",
+      ...(bareUnit === "percent" ? { percent: value } : { points: value }),
+      quote: line.slice(0, 980),
+    });
+  }
+  // A slash table ("Business need / Impact / Team — 30 / 30 / 40 points")
+  // splits names and weights with slashes.
+  for (const row of slashTableRows(text)) addCriterionRow(row);
+  // A one-line list ("Scoring criteria: Business need (30 points), ...") has no
+  // table or markered lines, so read its weighted items from the sentence.
+  for (const row of inlineWeightedRows(text)) addCriterionRow(row);
 
   /*
    * Keep the rubric the funder actually scores. When the criteria are a
@@ -839,15 +1658,33 @@ export function extractSectionRequirements(
   const chosen =
     letterRows.length >= 2 ? letterRows : weightedRows.length >= 2 ? weightedRows : rows;
   const pointTotal = chosen.reduce((sum, row) => sum + (row.points ?? 0), 0);
+  const statedTotal = statedPointTotal(text);
   const shares =
-    chosen.every((row) => row.points !== undefined) && pointTotal >= 10 && pointTotal <= 400
-      ? percentShares(chosen.map((row) => row.points ?? 0))
+    chosen.every((row) => row.points !== undefined) &&
+    pointTotal >= 10 &&
+    pointTotal <= 400 &&
+    (chosen.length >= 2 || statedTotal !== undefined)
+      ? percentShares(
+          chosen.map((row) => row.points ?? 0),
+          statedTotal,
+        )
+      : null;
+  // A rubric that mixes percentages and points adds up to 100 only when both
+  // units mean the same share ("30%, 30 points, 40%"). Use it only in that case.
+  const mixedTotal = chosen.reduce((sum, row) => sum + (row.percent ?? row.points ?? 0), 0);
+  const mixedShares =
+    shares === null &&
+    mixedTotal === 100 &&
+    chosen.some((row) => row.percent !== undefined) &&
+    chosen.some((row) => row.points !== undefined) &&
+    chosen.every((row) => row.percent !== undefined || row.points !== undefined)
+      ? chosen.map((row) => row.percent ?? row.points ?? 0)
       : null;
   for (const [index, row] of chosen.entries()) {
     const key = row.text.toLowerCase().slice(0, 200);
     if (criteriaSeen.has(key)) continue;
     criteriaSeen.add(key);
-    const weight = row.percent ?? shares?.[index];
+    const weight = row.percent ?? shares?.[index] ?? mixedShares?.[index];
     criteria.push({
       criterion: row.text,
       evidenceQuote: row.quote,

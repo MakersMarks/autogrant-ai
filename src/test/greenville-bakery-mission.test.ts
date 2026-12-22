@@ -119,7 +119,7 @@ describe("mission: the business facts decide her eligibility", () => {
     });
 
     expect(result.eligible).toBe(false);
-    expect(result.hardDisqualifiers.join(" ")).toMatch(/5 or fewer employees/);
+    expect(result.hardDisqualifiers.join(" ")).toMatch(/5 employees or fewer/);
   });
 
   it("does not read an unanswered employee count as a stated headcount", () => {
@@ -169,7 +169,8 @@ describe("mission: the business facts decide her eligibility", () => {
     });
 
     expect(result.eligible).toBe(true);
-    expect(result.eligibilityReasons.join(" ")).toMatch(/does not state a team size/);
+    expect(result.fitWarnings.join(" ")).toMatch(/5 employees or fewer/);
+    expect(result.fitWarnings.join(" ")).toMatch(/does not confirm this yet/);
   });
 
   it("disqualifies income above the limit but only warns when the band is unknown", () => {

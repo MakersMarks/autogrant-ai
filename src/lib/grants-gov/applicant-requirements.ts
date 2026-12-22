@@ -36,7 +36,10 @@ const CITIZEN_ONLY =
 
 const AGE_RANGE = /\b(?:ages?|aged)\s*(\d{1,2})\s*(?:-|to|through|–)\s*(\d{1,2})\b/i;
 const AGE_MIN =
-  /\b(?:at least|minimum(?: age)?(?: of)?|must be|aged?|older than)\s*(\d{1,2})\b(?:\s*(?:years|yrs))?/i;
+  /\b(?:at least|minimum(?: age)?(?: of)?|must be(?:\s+at least)?|aged?|older than)\s*(\d{1,2})\b(?:\s*(?:years|yrs))?/i;
+/** "18+" and "18 years or older" spell the same floor without a leading verb. */
+const AGE_PLUS =
+  /\b(\d{1,2})\s*(?:\+\b(?!\s*(?:employees?|staff|workers?|people|months?|acres?|full[- ]time))|(?:years?|yrs?)?\s*(?:of age\s*)?or\s+(?:older|over)\b)/i;
 const AGE_MAX =
   /\b(?:under|younger than|no older than|up to)\s*(?:the\s+age\s+of\s*)?(\d{1,2})\b(?:\s*(?:years|yrs))?(?:\s*(?:of age|old))?/i;
 
@@ -66,19 +69,44 @@ function sentences(value: string): string[] {
  */
 function scanAge(value: string): { ageMin: number | null; ageMax: number | null } {
   for (const sentence of sentences(value)) {
-    if (!AGE_RANGE.test(sentence) && !AGE_MIN.test(sentence) && !AGE_MAX.test(sentence)) continue;
+    if (
+      !AGE_RANGE.test(sentence) &&
+      !AGE_MIN.test(sentence) &&
+      !AGE_MAX.test(sentence) &&
+      !AGE_PLUS.test(sentence)
+    ) {
+      continue;
+    }
     if (PARTICIPANT_CONTEXT.test(sentence)) continue;
     if (!APPLICANT_CONTEXT.test(sentence)) continue;
+    const ageClue =
+      /\b(?:ages?|aged|years?\s+(?:of\s+age|old)|years?\s+or\s+(?:older|over|younger)|months?\s+of\s+age)\b|\b\d{1,2}\s*\+/iu;
+    const personRule =
+      /\b(?:applicants?|founders?|owners?|entrepreneurs?|individuals?)\b[^.]{0,40}\b(?:must be|shall be|be at least|minimum age|at least)\b/iu;
+    const range = AGE_RANGE.exec(sentence);
+    if (!range) {
+      const clue = ageClue.test(sentence) || personRule.test(sentence);
+      if (!clue) continue;
+      // "Businesses under 25 years old" is business tenure, not the owner's age.
+      const namesBusiness =
+        /\b(?:business(?:es)?|compan(?:y|ies)|organizations?|entities)\b/iu.test(sentence);
+      const namesPerson =
+        /\b(?:applicants?|founders?|owners?|entrepreneurs?|individuals?)\b/iu.test(sentence);
+      if (namesBusiness && !namesPerson && !/\b(?:ages?|aged|of\s+age)\b/iu.test(sentence)) {
+        continue;
+      }
+    }
 
     let ageMin: number | null = null;
     let ageMax: number | null = null;
-    const range = AGE_RANGE.exec(sentence);
     if (range) {
       ageMin = Number(range[1]);
       ageMax = Number(range[2]);
     } else {
       const minimum = AGE_MIN.exec(sentence);
+      const plus = AGE_PLUS.exec(sentence);
       if (minimum) ageMin = Number(minimum[1]);
+      else if (plus) ageMin = Number(plus[1]);
       const maximum = AGE_MAX.exec(sentence);
       if (maximum) ageMax = Number(maximum[1]);
     }
@@ -166,6 +194,13 @@ const AGE_BANDS: Record<string, { minYears: number; maxYears: number }> = {
   "40_54": { minYears: 40, maxYears: 54 },
   "55_plus": { minYears: 55, maxYears: 120 },
 };
+
+/** The inclusive age range a quiz band answer covers, or null when unanswered. */
+export function ageRangeForBand(
+  band: string | null | undefined,
+): { minYears: number; maxYears: number } | null {
+  return AGE_BANDS[String(band ?? "")] ?? null;
+}
 
 const WORK_AUTH: Record<string, CitizenshipStatus> = {
   citizen: "us_citizen",

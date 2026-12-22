@@ -41,6 +41,16 @@ function baseScore(overrides: Partial<GrantScore> = {}): GrantScore {
     whyLowCompetition: [],
     qualificationProof: [],
     historicalAwardRatePct: null,
+    reportedOdds: {
+      awardCount: null,
+      applicantCount: null,
+      historicalAwards: null,
+      historicalApplications: null,
+      oddsPercent: null,
+      basis: "none",
+      awardLabel: "Not published",
+      oddsLabel: "Not published — funder does not state award and applicant counts",
+    },
     competitionDataStatus: "insufficient data",
     competitionComponents: [],
     eligibilityReasons: [],
@@ -151,7 +161,10 @@ describe("Step 2 opportunity buckets", () => {
 });
 
 describe("Step 2 effort tier", () => {
-  const preview = (prompts: number, readStatus: GrantApplicationPreview["readStatus"]): GrantApplicationPreview => ({
+  const preview = (
+    prompts: number,
+    readStatus: GrantApplicationPreview["readStatus"],
+  ): GrantApplicationPreview => ({
     grantId: "open-program",
     readStatus,
     prompts: Array.from({ length: prompts }, (_, index) => ({

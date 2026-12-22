@@ -17,6 +17,8 @@ import {
   stateRouteAction,
 } from "@/lib/grants/public-hubs";
 import { businessFor, regionFor, restrictionLine, tradeFits } from "@/lib/grants/preview-fit";
+import type { PreviewProgram } from "@/lib/grants/preview-ranking";
+import { isConfirmedOpenOpportunity } from "@/lib/grants/opportunity-status";
 
 /** The date the directory itself was last checked, so the counts are stable. */
 const TODAY = directoryUpdatedAt.slice(0, 10);
@@ -133,6 +135,38 @@ describe("public grant hubs", () => {
         expect(regionFor(row).scope).toBe("nationwide");
       }
     }
+  });
+
+  it("counts only verified open opportunities on the state map", () => {
+    const base = directoryPreviewPrograms(TODAY).find((row) => isConfirmedOpenOpportunity(row))!;
+    const verified: PreviewProgram = {
+      ...base,
+      id: "verified-ia",
+      states: ["IA"],
+      region: { scope: "state", states: ["IA"] },
+      opportunity_status: "open",
+      opportunity_verified: true,
+      opportunity_missing: [],
+    };
+    const unknown: PreviewProgram = {
+      ...verified,
+      id: "unknown-ia",
+      opportunity_status: "unknown",
+      opportunity_verified: false,
+      opportunity_missing: ["deadline"],
+    };
+    const map = stateMapData(TODAY, [verified, unknown]);
+    const iowa = map.find((state) => state.code === "IA")!;
+    const wyoming = map.find((state) => state.code === "WY")!;
+    expect(iowa.statePrograms).toBe(1);
+    expect(iowa.nationalPrograms).toBe(0);
+    expect(iowa.hasPage).toBe(true);
+    expect(wyoming.statePrograms).toBe(0);
+    expect(wyoming.hasPage).toBe(false);
+    expect(stateHubs(TODAY, [verified, unknown]).map((state) => state.code)).toEqual(["IA"]);
+    expect(stateHubGroups("IA", TODAY, [verified, unknown])[0]?.rows.map((row) => row.id)).toEqual([
+      "verified-ia",
+    ]);
   });
 
   it("gives every hub one address", () => {

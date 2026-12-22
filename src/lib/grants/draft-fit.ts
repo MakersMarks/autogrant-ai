@@ -8,6 +8,7 @@ import {
 } from "@/lib/grants/eligibility-screen";
 import { businessForIndustry, tradeFits } from "@/lib/grants/preview-fit";
 import { einNeed, recordRequiresOperatingBusiness } from "@/lib/grants/grant-needs";
+import { extractHardEligibilityLimits } from "@/lib/grants/hard-limits";
 
 /**
  * The rules a pooled program publishes, in the shape the eligibility screen
@@ -39,6 +40,15 @@ export function screenProgramForPool(pool: UnifiedGrant): ScreenProgram {
     ...(requiresOperatingBusiness ? { requiresOperatingBusiness: true } : {}),
     ...(pool.maxEmployees ? { maxEmployees: pool.maxEmployees } : {}),
     ...(pool.minEmployees ? { minEmployees: pool.minEmployees } : {}),
+    ...(pool.maxAnnualRevenue !== undefined && pool.maxAnnualRevenue !== null
+      ? { maxAnnualRevenue: pool.maxAnnualRevenue }
+      : {}),
+    ...(pool.minAge !== undefined && pool.minAge !== null ? { minAge: pool.minAge } : {}),
+    ...(pool.maxAge !== undefined && pool.maxAge !== null ? { maxAge: pool.maxAge } : {}),
+    ...(pool.eligibleIndustries?.length ? { eligibleIndustries: pool.eligibleIndustries } : {}),
+    ...(pool.excludedIndustries?.length ? { excludedIndustries: pool.excludedIndustries } : {}),
+    ...(pool.requiredLicenses?.length ? { requiredLicenses: pool.requiredLicenses } : {}),
+    ...(pool.stageTags?.length ? { stageTags: pool.stageTags } : {}),
     ...(pool.eligibleEntityTypes.length && !pool.eligibleEntityTypes.includes("for_profit")
       ? { allowsForProfit: false }
       : {}),
@@ -61,14 +71,53 @@ type EligibilityGrant = Pick<
 /** A program's published operating rule, whether stored on its screen or its words. */
 function screenForGrant(grant: EligibilityGrant): ScreenProgram {
   const base = grant.screen ?? { title: grant.title };
-  if (base.requiresOperatingBusiness || base.minMonthsInBusiness !== undefined) return base;
-  return recordRequiresOperatingBusiness({
+  const limits = extractHardEligibilityLimits(
+    [
+      grant.title,
+      grant.summaryText ?? "",
+      grant.eligibilityReason ?? "",
+      ...(grant.prerequisites ?? []),
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  );
+  const needsOperating = recordRequiresOperatingBusiness({
     summaryText: grant.summaryText,
     prerequisites: grant.prerequisites,
     eligibilityLine: grant.eligibilityReason,
-  })
-    ? { ...base, requiresOperatingBusiness: true }
-    : base;
+  });
+  return {
+    ...base,
+    ...(base.minMonthsInBusiness === undefined && limits.minMonthsInBusiness !== undefined
+      ? { minMonthsInBusiness: limits.minMonthsInBusiness }
+      : {}),
+    ...(base.maxEmployees === undefined && limits.maxEmployees !== undefined
+      ? { maxEmployees: limits.maxEmployees }
+      : {}),
+    ...(base.minEmployees === undefined && limits.minEmployees !== undefined
+      ? { minEmployees: limits.minEmployees }
+      : {}),
+    ...(base.maxAnnualRevenue === undefined && limits.maxAnnualRevenue !== undefined
+      ? { maxAnnualRevenue: limits.maxAnnualRevenue }
+      : {}),
+    ...(base.minAge === undefined && limits.minAge !== undefined ? { minAge: limits.minAge } : {}),
+    ...(base.maxAge === undefined && limits.maxAge !== undefined ? { maxAge: limits.maxAge } : {}),
+    ...(base.eligibleIndustries === undefined && limits.eligibleIndustries?.length
+      ? { eligibleIndustries: limits.eligibleIndustries }
+      : {}),
+    ...(base.excludedIndustries === undefined && limits.excludedIndustries?.length
+      ? { excludedIndustries: limits.excludedIndustries }
+      : {}),
+    ...(base.requiredLicenses === undefined && limits.requiredLicenses?.length
+      ? { requiredLicenses: limits.requiredLicenses }
+      : {}),
+    ...(base.stageTags === undefined && limits.stageTags?.length
+      ? { stageTags: limits.stageTags }
+      : {}),
+    ...(needsOperating && !base.requiresOperatingBusiness
+      ? { requiresOperatingBusiness: true }
+      : {}),
+  };
 }
 
 export function draftVerdictForFacts(
@@ -103,7 +152,11 @@ export function draftVerdictForFacts(
       code: "different_trade",
     };
   }
-  return screenEligibility(facts, screenForGrant(grant), options);
+  const screen = screenForGrant(grant);
+  const profileText = industry.trim()
+    ? `${industry} ${business.label} ${business.words.join(" ")}`
+    : "";
+  return screenEligibility(facts, screen, { ...options, industryText: profileText });
 }
 
 /** The same verdict from a saved profile and the owner's saved answers. */

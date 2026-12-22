@@ -59,6 +59,37 @@ describe("EligibilityScreenPanel EIN answer", () => {
     expect(screen.getByText(/EIN on file: 12-3456789/)).toBeTruthy();
   });
 
+  it("loads annual revenue, age band and licence facts into the new fields", async () => {
+    from.mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: { annual_revenue: 180000 } }),
+        }),
+      }),
+    });
+    getSession.mockResolvedValue({
+      data: {
+        session: {
+          user: {
+            id: "user-1",
+            user_metadata: {
+              grant_eligibility: { ownerAgeBand: "25_39", hasRequiredLicenses: false },
+            },
+          },
+        },
+      },
+    });
+    render(<EligibilityScreenPanel />);
+
+    const revenue = (await screen.findByLabelText("Annual revenue")) as HTMLInputElement;
+    await waitFor(() => expect(revenue.value).toBe("180000"));
+    expect((screen.getByLabelText("Owner age band") as HTMLSelectElement).value).toBe("25_39");
+    expect((screen.getByLabelText("Required licenses or permits") as HTMLSelectElement).value).toBe(
+      "no",
+    );
+    expect(revenue.className).toContain("text-base");
+  });
+
   it("keeps a saved No answer even when the Vault has an EIN letter", async () => {
     getSession.mockResolvedValue({
       data: {

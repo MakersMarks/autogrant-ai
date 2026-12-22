@@ -31,6 +31,8 @@ export type SnapshotField = {
   help: string;
   required: boolean;
   maxLength?: number;
+  /** "short" marks a single-line input; only narrative labels become prompts. */
+  kind?: "long" | "short";
 };
 
 export type PageSnapshot = {
@@ -46,10 +48,11 @@ const PROFILE_LABEL =
 const UI_CONTROL_LABEL =
   /^(?:search|search the site|search this site|search grants?|filter(?: by)?|subscribe|newsletter|ask a question|type here|write here)\b/iu;
 
+const SHORT_NARRATIVE_LABEL =
+  /^(?:please\s+)?(?:describe|explain|tell|share|provide|list|outline|summari[sz]e|detail|how|what|why|who|when|where|which)\b|\?$/iu;
+
 function clean(value: unknown, limit: number): string {
-  return typeof value === "string"
-    ? value.replace(/\r\n?/gu, "\n").trim().slice(0, limit)
-    : "";
+  return typeof value === "string" ? value.replace(/\r\n?/gu, "\n").trim().slice(0, limit) : "";
 }
 
 function normalizeKey(value: string): string {
@@ -99,11 +102,14 @@ export function parsePageSnapshot(raw: string): PageSnapshot | null {
     const length = Number(field["maxLength"]);
     const maxLength =
       Number.isFinite(length) && length > 0 && length <= 100_000 ? Math.floor(length) : undefined;
+    const kind =
+      field["kind"] === "short" ? "short" : field["kind"] === "long" ? "long" : undefined;
     fields.push({
       label,
       help: clean(field["help"], MAX_HELP).replace(/[ \t]+/gu, " "),
       required: field["required"] === true,
       ...(maxLength ? { maxLength } : {}),
+      ...(kind ? { kind } : {}),
     });
   }
   if (!text.trim() && fields.length === 0) return null;
@@ -125,6 +131,7 @@ function fieldPrompt(field: SnapshotField): PortalQuestion | null {
   if (isProfileOrChoiceField(label) || PROFILE_LABEL.test(label) || UI_CONTROL_LABEL.test(label)) {
     return null;
   }
+  if (field.kind === "short" && !SHORT_NARRATIVE_LABEL.test(label)) return null;
   const quote = `${label}${field.help ? ` (${field.help})` : ""}`.slice(0, 980);
   const limits = field.help ? findLimitsInText(field.help) : {};
   const maxCharacters = limits.maxCharacters ?? field.maxLength;
@@ -202,7 +209,11 @@ export function snapshotLooksSignedOut(snapshot: PageSnapshot): boolean {
   } catch {
     return false;
   }
-  if (/\/(?:login|log-?in|signin|sign-?in|logon|user_sessions|oauth2?|authorize|auth)(?:[/.?]|$)/iu.test(path)) {
+  if (
+    /\/(?:login|log-?in|signin|sign-?in|logon|user_sessions|oauth2?|authorize|auth)(?:[/.?]|$)/iu.test(
+      path,
+    )
+  ) {
     return true;
   }
   return /\b(?:sign ?in|log ?in|welcome back|forgot (?:your )?password|create (?:an? |your )?account)\b/iu.test(

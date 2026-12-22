@@ -279,6 +279,55 @@ describe("eligibility screen, new published rules", () => {
     expect(verdict.missing).toContain("city");
   });
 
+  it("matches a county-limited program by county and blocks another county", () => {
+    const linn = { title: "County growth grant", counties: ["Linn County"] };
+    expect(
+      screenEligibility(facts({ city: "Cedar Rapids", county: "Linn County" }), linn).status,
+    ).toBe("eligible");
+    expect(
+      screenEligibility(facts({ city: "St. Louis", county: "St. Louis County" }), linn).status,
+    ).toBe("blocked");
+    const missing = screenEligibility(facts({ city: "Cedar Rapids", county: "" }), linn);
+    expect(missing.status).toBe("unknown");
+    expect(missing.missing).toContain("county");
+    expect(
+      screenEligibility(facts({ city: "St. Louis" }), { title: "City", cities: ["St. Louis"] })
+        .status,
+    ).toBe("eligible");
+    expect(
+      screenEligibility(facts({ city: "New York" }), { title: "City", cities: ["York"] }).status,
+    ).toBe("blocked");
+    expect(
+      screenEligibility(facts({ city: "New York City" }), { title: "City", cities: ["New York"] })
+        .status,
+    ).toBe("eligible");
+  });
+
+  it("matches a city-or-county program by either place and asks for the missing other place", () => {
+    const program = {
+      title: "Local growth grant",
+      cities: ["Jefferson"],
+      counties: ["Greene County"],
+    };
+    expect(
+      screenEligibility(facts({ city: "Jefferson", county: "Greene County" }), program).status,
+    ).toBe("eligible");
+    expect(
+      screenEligibility(facts({ city: "Grand Junction", county: "Greene County" }), program).status,
+    ).toBe("eligible");
+    const needCounty = screenEligibility(facts({ city: "Grand Junction", county: "" }), program);
+    expect(needCounty.status).toBe("unknown");
+    expect(needCounty.missing).toContain("county");
+    const needCity = screenEligibility(facts({ city: "", county: "Scott County" }), program);
+    expect(needCity.status).toBe("unknown");
+    expect(needCity.missing).toContain("city");
+    const outside = screenEligibility(
+      facts({ city: "Des Moines", county: "Polk County" }),
+      program,
+    );
+    expect(outside.status).toBe("blocked");
+  });
+
   it("keeps a program that leaves out for-profit businesses out", () => {
     const verdict = screenEligibility(facts(), {
       title: "Nonprofit community fund",

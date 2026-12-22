@@ -1,4 +1,9 @@
 // Pure, testable rules for the live Grants.gov feed.
+import {
+  extractBusinessSemanticProfile,
+  semanticScoutTerms,
+} from "@/lib/grants/business-semantic-profile";
+
 export type LiveGrant = {
   id: string;
   number: string;
@@ -374,7 +379,7 @@ export function normalizePlaceName(value: string | null | undefined): string {
     .replace(/\bst\.?\b/gu, "saint")
     .replace(/\bft\.?\b/gu, "fort")
     .replace(/\bmt\.?\b/gu, "mount")
-    .replace(/\b(?:city|county|parish|borough)\b/gu, " ")
+    .replace(/\b(?:county|parish|borough)\b/gu, " ")
     .replace(/[^a-z0-9]+/gu, " ")
     .trim();
 }
@@ -389,13 +394,18 @@ export function placeNameMatches(
 ): boolean {
   const normalizedValue = normalizePlaceName(value);
   if (!normalizedValue) return false;
+  const withoutCitySuffix = (value: string) => {
+    if (!value.endsWith(" city")) return value;
+    const base = value.slice(0, -5).trim();
+    // "New York City" is the same place as "New York"; "Kansas City" is not
+    // "Kansas". Only a multi-word base can drop a trailing city word.
+    return base.includes(" ") ? base : value;
+  };
+  const valueForms = [normalizedValue, withoutCitySuffix(normalizedValue)];
   return allowed.some((candidate) => {
     const normalized = normalizePlaceName(candidate);
-    return (
-      normalized === normalizedValue ||
-      normalized.startsWith(`${normalizedValue} `) ||
-      normalizedValue.startsWith(`${normalized} `)
-    );
+    const candidateForms = [normalized, withoutCitySuffix(normalized)];
+    return valueForms.some((value) => candidateForms.includes(value));
   });
 }
 
@@ -1059,6 +1069,14 @@ export function scoutKeywords(p: {
   } else {
     capabilityKeywords.push("community grants");
   }
+  const semantic = extractBusinessSemanticProfile({
+    story: safeStory,
+    industry: safeIndustry,
+    fundingPurpose: safePurpose,
+  });
+  const semanticTerms = semanticScoutTerms(semantic, {
+    demographics: p.demographics,
+  }).all;
   return [
     ...new Set(
       [
@@ -1069,6 +1087,7 @@ export function scoutKeywords(p: {
         ...matchedIntentPhrases,
         ...domainKeywords,
         ...anchors.slice(0, 3),
+        ...semanticTerms,
       ]
         .map((keyword) => keyword.trim().toLowerCase())
         .filter(Boolean),

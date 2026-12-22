@@ -48,49 +48,131 @@ const LIST_HTML = `<!doctype html>
   </body>
 </html>`;
 
-describe("portal sign-in script on a real page", () => {
-  it(
-    "page reader turns off optional marketing opt-ins anywhere on the page and keeps consent and remember boxes",
-    async () => {
-      const portal = new FakePortal({
-        loginUrl: LOGIN,
-        landingUrl: LANDING,
-        loginHtml: LOGIN_HTML,
-        pages: {},
-      });
-      const script = buildPortalBrowserScript({
-        loginUrl: LOGIN,
-        username: "magoneesupport@gmail.com",
-        password: "secret-password",
-      });
-      const result = await runScript(script, portal);
-      expect(result).toMatchObject({ status: "ok" });
-      assertSignInBehavior(portal);
-    },
-    15_000,
-  );
+const GRANT = "https://portal.example.com/grants/growth";
+const APPLY = "https://portal.example.com/grants/growth/apply";
+const STEP2 = "https://portal.example.com/grants/growth/apply/step2";
 
-  it(
-    "site scan turns off optional marketing opt-ins anywhere on the page and keeps consent and remember boxes",
-    async () => {
-      const portal = new FakePortal({
-        loginUrl: LOGIN,
-        landingUrl: LANDING,
-        loginHtml: LOGIN_HTML,
-        pages: { [LIST]: LIST_HTML },
-      });
-      const script = buildPortalSiteScanScript({
-        loginUrl: LOGIN,
-        scanUrl: LIST,
-        username: "magoneesupport@gmail.com",
-        password: "secret-password",
-      });
-      const result = await runScript(script, portal);
-      expect(result).toMatchObject({ status: "ok", pagesVisited: 1 });
-      assertSignInBehavior(portal);
-    },
-    15_000,
-  );
+const GRANT_LIST_HTML = `<!doctype html>
+<html>
+  <body>
+    <h1>Grants</h1>
+    <p>Available grants</p>
+    <a href="/grants/growth">Small Business Growth Grant</a>
+  </body>
+</html>`;
+
+const GRANT_HTML = `<!doctype html>
+<html>
+  <head><title>Small Business Growth Grant</title></head>
+  <body>
+    <h1>Small Business Growth Grant</h1>
+    <p>Offered by Example Foundation. For-profit small businesses in Iowa may apply. Awards up to $5,000. Applications are due March 15, 2027.</p>
+    <a href="/grants/growth/apply">Application form</a>
+    <a href="https://forms.example.net/apply">Application form</a>
+    <a href="/files/2027-program-guidelines.pdf">2027 Program Guidelines (PDF)</a>
+    <a href="https://cdn.example.net/rules/official-rules.pdf">Official rules (PDF)</a>
+    <a href="/program-guidelines">Program guidelines</a>
+    <button type="button">Start Applying</button>
+  </body>
+</html>`;
+
+const APPLY_HTML = `<!doctype html>
+<html>
+  <head><title>Start your application</title></head>
+  <body>
+    <h1>Start your application</h1>
+    <form>
+      <label for="q1">Describe how you will use the grant.</label>
+      <textarea id="q1"></textarea>
+      <label for="q2">How many employees do you have?</label>
+      <input id="q2" type="text" />
+      <label for="q3">Email address</label>
+      <input id="q3" type="email" />
+    </form>
+    <a href="/grants/growth/apply/step2">Begin your application</a>
+    <a href="https://forms.example.net/other">Apply online</a>
+  </body>
+</html>`;
+
+describe("portal sign-in script on a real page", () => {
+  it("page reader turns off optional marketing opt-ins anywhere on the page and keeps consent and remember boxes", async () => {
+    const portal = new FakePortal({
+      loginUrl: LOGIN,
+      landingUrl: LANDING,
+      loginHtml: LOGIN_HTML,
+      pages: {},
+    });
+    const script = buildPortalBrowserScript({
+      loginUrl: LOGIN,
+      username: "magoneesupport@gmail.com",
+      password: "secret-password",
+    });
+    const result = await runScript(script, portal);
+    expect(result).toMatchObject({ status: "ok" });
+    assertSignInBehavior(portal);
+  }, 15_000);
+
+  it("site scan turns off optional marketing opt-ins anywhere on the page and keeps consent and remember boxes", async () => {
+    const portal = new FakePortal({
+      loginUrl: LOGIN,
+      landingUrl: LANDING,
+      loginHtml: LOGIN_HTML,
+      pages: { [LIST]: LIST_HTML },
+    });
+    const script = buildPortalSiteScanScript({
+      loginUrl: LOGIN,
+      scanUrl: LIST,
+      username: "magoneesupport@gmail.com",
+      password: "secret-password",
+    });
+    const result = await runScript(script, portal);
+    expect(result).toMatchObject({ status: "ok", pagesVisited: 1 });
+    assertSignInBehavior(portal);
+  }, 15_000);
+
+  it("site scan reads a same-site application page, captures written questions and never opens outside apply links", async () => {
+    const portal = new FakePortal({
+      loginUrl: LOGIN,
+      landingUrl: LANDING,
+      loginHtml: LOGIN_HTML,
+      pages: { [LIST]: GRANT_LIST_HTML, [GRANT]: GRANT_HTML, [APPLY]: APPLY_HTML },
+    });
+    const script = buildPortalSiteScanScript({
+      loginUrl: LOGIN,
+      scanUrl: LIST,
+      username: "magoneesupport@gmail.com",
+      password: "secret-password",
+    });
+    const result = await runScript(script, portal);
+    expect(result).toMatchObject({ status: "ok", pagesVisited: 3 });
+    const pages = result["pages"] as Array<Record<string, unknown>>;
+    const grantPage = pages.find((entry) => entry["url"] === GRANT);
+    const applyPage = pages.find((entry) => entry["url"] === APPLY);
+    expect(grantPage?.["applyLinks"]).toEqual([
+      "https://forms.example.net/apply",
+      "https://portal.example.com/grants/growth/apply",
+    ]);
+    expect(grantPage?.["applyControl"]).toBe("Start Applying");
+    expect(grantPage?.["documentLinks"]).toEqual([
+      {
+        url: "https://portal.example.com/files/2027-program-guidelines.pdf",
+        text: "2027 Program Guidelines (PDF)",
+      },
+      { url: "https://cdn.example.net/rules/official-rules.pdf", text: "Official rules (PDF)" },
+      { url: "https://portal.example.com/program-guidelines", text: "Program guidelines" },
+    ]);
+    expect(applyPage?.["applicationFor"]).toBe(GRANT);
+    const labels = ((applyPage?.["fields"] as Array<Record<string, unknown>>) ?? []).map((field) =>
+      String(field["label"]),
+    );
+    expect(labels).toContain("Describe how you will use the grant.");
+    expect(labels).toContain("How many employees do you have?");
+    expect(portal.navigations).toContain(APPLY);
+    expect(portal.navigations).not.toContain(STEP2);
+    expect(portal.navigations.some((url) => /forms\.example\.net/u.test(url))).toBe(false);
+    expect(portal.navigations.some((url) => /\.pdf(?:$|[?#])/iu.test(url))).toBe(false);
+    expect(portal.navigations).not.toContain("https://portal.example.com/program-guidelines");
+  }, 20_000);
 });
 
 function assertSignInBehavior(portal: FakePortal) {
@@ -118,10 +200,14 @@ function assertSignInBehavior(portal: FakePortal) {
   expect(checked("hidden-newsletter")).toBe(true);
   expect(aria("sw-required")).toBe("true");
   // A slow switch is clicked once and is not clicked back on.
-  expect(portal.clicks.filter((click) => click.isButton && click.id === "sw-marketing")).toHaveLength(1);
+  expect(
+    portal.clicks.filter((click) => click.isButton && click.id === "sw-marketing"),
+  ).toHaveLength(1);
 
   // The login button was clicked once and no subscribe button was clicked.
-  expect(portal.clicks.filter((click) => click.isButton && click.id === "login-btn")).toHaveLength(1);
+  expect(portal.clicks.filter((click) => click.isButton && click.id === "login-btn")).toHaveLength(
+    1,
+  );
   expect(
     portal.clicks.some((click) => click.isButton && /subscribe|newsletter/iu.test(click.text)),
   ).toBe(false);
@@ -180,11 +266,15 @@ class FakePortal {
     Object.defineProperty(win.Element.prototype, "getClientRects", {
       configurable: true,
       value(this: Element) {
-        let node: Element | null = this;
-        while (node) {
-          const style = win.getComputedStyle(node);
+        const stack: Element[] = [this];
+        let cursor: Element | null = this.parentElement;
+        while (cursor) {
+          stack.push(cursor);
+          cursor = cursor.parentElement;
+        }
+        for (const element of stack) {
+          const style = win.getComputedStyle(element);
           if (style.display === "none" || style.visibility === "hidden") return [];
-          node = node.parentElement;
         }
         return [{}];
       },
@@ -227,7 +317,8 @@ class FakePortal {
         this.clicks.push({
           id: String(target?.id || button?.id || ""),
           text,
-          isButton: target?.tagName === "BUTTON" || (target?.tagName === "INPUT" && type === "submit"),
+          isButton:
+            target?.tagName === "BUTTON" || (target?.tagName === "INPUT" && type === "submit"),
         });
         if (button && String(button.getAttribute("type") || "").toLowerCase() === "submit") {
           event.preventDefault();
@@ -266,9 +357,10 @@ class FakePortal {
   }
 
   async evaluate(fn: (arg?: unknown) => unknown, arg?: unknown): Promise<unknown> {
-    const win = this.dom.window as unknown as Window & typeof globalThis & {
-      __portalArg?: unknown;
-    };
+    const win = this.dom.window as unknown as Window &
+      typeof globalThis & {
+        __portalArg?: unknown;
+      };
     const source = `(${fn.toString()})(window.__portalArg)`;
     win.__portalArg = arg;
     try {

@@ -4,12 +4,20 @@ import {
   decodePreviewText,
   dedupePreviewRows,
   isBusinessPreviewProgram,
+  normalizePreviewCriteria,
   type PreviewProgram,
   type PreviewRegion,
 } from "@/lib/grants/preview-ranking";
 import { regionFromScope } from "@/lib/grants/preview-fit";
 import { mapSiteGrantsForFeed, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
+import {
+  deadlineLocalDate,
+  hasDeadlineDetail,
+  resolveDeadlineDetail,
+} from "@/lib/grants/deadline-detail";
+import { hasFunderIdentity, resolveFunderIdentity } from "@/lib/grants/funder-identity";
+import { applyOpportunityAudit, isConfirmedOpenOpportunity } from "@/lib/grants/opportunity-status";
 
 /**
  * The live half of the public grant directory.
@@ -65,9 +73,24 @@ function eligibilityFor(grant: UnifiedGrant): string {
   return "Check the funder page for who may apply.";
 }
 
-function toPreviewProgram(row: SiteGrantDbRow, grant: UnifiedGrant): PreviewProgram {
+function toPreviewProgram(
+  row: SiteGrantDbRow,
+  grant: UnifiedGrant,
+  today: string,
+  now?: Date,
+  resolved?: ReturnType<typeof resolveDeadlineDetail>,
+): PreviewProgram {
   const region: PreviewRegion = regionForGrant(grant);
   const close = grant.closeDate ? grant.closeDate.slice(0, 10) : null;
+  const deadlineDetail =
+    resolved ??
+    resolveDeadlineDetail({
+      text: grant.deadline,
+      closeDate: close,
+      stored: grant.deadlineDetail,
+      today,
+      now,
+    });
   const sourceUrl =
     grant.sourceUrl ||
     grant.officialApplicationUrl ||
@@ -78,11 +101,21 @@ function toPreviewProgram(row: SiteGrantDbRow, grant: UnifiedGrant): PreviewProg
     null;
   const applyUrl = grant.directApplyUrl || row.portal_url || null;
   const checkedOn = row.last_synced_at ? row.last_synced_at.slice(0, 10) : null;
+  const funderIdentity = resolveFunderIdentity({
+    name: grant.funderName || row.funder_name || row.funder || "",
+    text: [grant.summaryText ?? "", ...(grant.prerequisites ?? [])].filter(Boolean).join("\n"),
+    funderType: grant.funderType,
+    tier: grant.grantTier ?? (grant.poolTier === "foundation" ? "Foundation" : null),
+    pageUrl: sourceUrl || applyUrl,
+    siteName: grant.funderName || row.funder_name || row.funder || undefined,
+    stored: grant.funderIdentity,
+  });
   return {
     id: grant.id,
     title: decodePreviewText(grant.title),
     funder_name: grant.funderName || row.funder_name || row.funder || "Funder not stated",
     funder: grant.funderName || row.funder || "Funder not stated",
+    funder_identity: hasFunderIdentity(funderIdentity) ? funderIdentity : null,
     amount_max: grant.awardCeiling > 0 ? grant.awardCeiling : null,
     close_date: close,
     is_rolling: grant.isRolling === true,
@@ -91,6 +124,7 @@ function toPreviewProgram(row: SiteGrantDbRow, grant: UnifiedGrant): PreviewProg
     region,
     summary_text: grant.summaryText ?? "",
     deadline_text: grant.deadline ?? row.deadline ?? null,
+    deadline_detail: hasDeadlineDetail(deadlineDetail) ? deadlineDetail : null,
     origin: "live",
     keywords: grant.industryTags ?? [],
     source_url: sourceUrl,
@@ -101,8 +135,21 @@ function toPreviewProgram(row: SiteGrantDbRow, grant: UnifiedGrant): PreviewProg
     demographic_match: grant.demographicMatch ?? "any",
     match_required: row.cost_sharing_required ?? null,
     documents: (row.required_documents ?? []).filter(Boolean),
+    rubric_criteria: normalizePreviewCriteria(row.rubric_criteria),
     apply_url: applyUrl,
     minMonthsInBusiness: grant.minMonthsInBusiness ?? null,
+    award_count: grant.awardCount ?? null,
+    applicant_count: grant.historicalApplicantCount ?? null,
+    minAge: grant.minAge ?? null,
+    maxAge: grant.maxAge ?? null,
+    maxAnnualRevenue: grant.maxAnnualRevenue ?? null,
+    minEmployees: grant.minEmployees ?? null,
+    maxEmployees: grant.maxEmployees ?? null,
+    maxYearsInBusiness: grant.maxYearsInBusiness ?? null,
+    eligible_industries: grant.eligibleIndustries ?? [],
+    excluded_industries: grant.excludedIndustries ?? [],
+    required_licenses: grant.requiredLicenses ?? [],
+    stage_tags: grant.stageTags ?? [],
     openDate: grant.openDate ?? null,
     ...(grant.geographicScope?.allowedCities?.length
       ? { cities: grant.geographicScope.allowedCities }
@@ -116,6 +163,7 @@ function toPreviewProgram(row: SiteGrantDbRow, grant: UnifiedGrant): PreviewProg
 export function livePublicDirectoryRows(
   siteRows: readonly SiteGrantDbRow[],
   today = new Date().toISOString().slice(0, 10),
+  now = new Date(),
 ): { rows: PreviewProgram[]; newestSync: string | null } {
   const syncById = new Map<string, string>();
   for (const row of siteRows) {
@@ -125,7 +173,6 @@ export function livePublicDirectoryRows(
   // The shared feed mapping drops junk, historical spend, loans and duplicate
   // listings before any row can become a public card.
   const mapped = mapSiteGrantsForFeed(siteRows as unknown as SiteGrantRow[]);
-  const now = new Date(`${today}T00:00:00Z`);
   const rows: PreviewProgram[] = [];
   for (const grant of mapped) {
     if (grant.directoryOnly === true) continue;
@@ -137,7 +184,17 @@ export function livePublicDirectoryRows(
     // A public card states a current window or a rolling intake. A row with no
     // date at all is left for the signed-in feed to check.
     const closeDay = grant.closeDate ? grant.closeDate.slice(0, 10) : null;
-    const hasWindow = (closeDay !== null && closeDay >= today) || grant.isRolling === true;
+    const detail = resolveDeadlineDetail({
+      text: grant.deadline,
+      closeDate: closeDay,
+      stored: grant.deadlineDetail,
+      today,
+      now,
+    });
+    const hasRecurring = Boolean(detail.cadence && detail.nextExpectedDate);
+    const localToday = deadlineLocalDate(detail, now) ?? today;
+    const hasWindow =
+      (closeDay !== null && closeDay >= localToday) || grant.isRolling === true || hasRecurring;
     if (!hasWindow) continue;
     const isFederal = grant.grantTier === "Federal";
     if (isFederal) {
@@ -146,7 +203,13 @@ export function livePublicDirectoryRows(
     }
     const row =
       siteRows.find((item) => item.id === grant.id) ?? ({ id: grant.id } as SiteGrantDbRow);
-    rows.push(toPreviewProgram(row, grant));
+    const preview = applyOpportunityAudit(
+      toPreviewProgram(row, grant, today, now, detail),
+      localToday,
+      grant.status,
+    );
+    if (!isConfirmedOpenOpportunity(preview)) continue;
+    rows.push(preview);
   }
   const newestSync =
     [...syncById.values()].sort((left, right) => right.localeCompare(left))[0] ?? null;

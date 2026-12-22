@@ -12,6 +12,11 @@ import {
   saveIcsFile,
 } from "@/lib/grants/ics";
 import { useDeadlineOverview } from "@/hooks/useDeadlineOverview";
+import {
+  deadlineRepeatText,
+  deadlineTimeText,
+  resolveDeadlineDetail,
+} from "@/lib/grants/deadline-detail";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -459,11 +464,28 @@ export function DeadlineCalendar({
         ) : (
           <ul className="space-y-2">
             {saved.map((grant) => {
+              const savedDetail = resolveDeadlineDetail({
+                closeDate: grant.deadline,
+                stored: grant.deadlineDetail,
+                today,
+              });
+              const savedDeadlineNote = [
+                deadlineTimeText(savedDetail),
+                deadlineRepeatText(savedDetail),
+              ]
+                .filter(Boolean)
+                .join(" · ");
               const googleUrl = grant.deadline
                 ? googleCalendarUrl({
                     date: grant.deadline,
                     title: grant.title,
-                    ...(grant.funder ? { description: grant.funder } : {}),
+                    ...(grant.funder || savedDeadlineNote
+                      ? {
+                          description: [grant.funder, savedDeadlineNote]
+                            .filter(Boolean)
+                            .join(" · "),
+                        }
+                      : {}),
                     ...(grant.url ? { url: grant.url } : {}),
                   })
                 : null;
@@ -480,6 +502,7 @@ export function DeadlineCalendar({
                       {grant.deadline
                         ? ` · Due ${formatDeadline(grant.deadline)} (${deadlineCountdown(grant.deadline)})`
                         : " · No dated deadline; confirm the current cycle"}
+                      {savedDeadlineNote ? ` · ${savedDeadlineNote}` : ""}
                     </p>
                     <div className="mt-1 flex flex-wrap gap-3 text-[11px]">
                       {grant.url ? (

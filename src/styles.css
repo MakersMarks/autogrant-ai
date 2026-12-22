@@ -258,19 +258,24 @@
   transition-delay: calc(var(--ag-i, 0) * 16ms);
 }
 
-.ag-roll-letter > span + span {
+/* The second copy is drawn with CSS, so screen readers and scrapers read one letter. */
+.ag-roll-letter::after {
+  content: attr(data-char);
   position: absolute;
   inset: 0;
+  display: block;
   transform: translateY(105%);
+  transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(var(--ag-i, 0) * 16ms);
 }
 
-.ag-roll-trigger:hover .ag-roll-letter > span:first-child,
-.ag-roll-trigger:focus-visible .ag-roll-letter > span:first-child {
+.ag-roll-trigger:hover .ag-roll-letter > span,
+.ag-roll-trigger:focus-visible .ag-roll-letter > span {
   transform: translateY(-105%);
 }
 
-.ag-roll-trigger:hover .ag-roll-letter > span + span,
-.ag-roll-trigger:focus-visible .ag-roll-letter > span + span {
+.ag-roll-trigger:hover .ag-roll-letter::after,
+.ag-roll-trigger:focus-visible .ag-roll-letter::after {
   transform: translateY(0);
 }
 
@@ -516,6 +521,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ag-roll-letter > span,
+  .ag-roll-letter::after,
   .ag-arrow > svg,
   .ag-square-toggle > .ag-square-fill,
   .ag-trace > .ag-trace-line,

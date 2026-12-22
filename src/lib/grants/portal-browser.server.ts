@@ -19,6 +19,7 @@ import {
   PORTAL_SITE_SCAN_TIMEOUT_MS,
   buildPortalSiteScanScript,
   parsePortalSiteScanResult,
+  type PortalSiteScanResume,
   type PortalSiteScanRunnerResult,
 } from "@/lib/grants/portal-site-scan";
 
@@ -60,7 +61,9 @@ async function parseReply(response: Response): Promise<CloudflareReply | null> {
  * close, and any CAPTCHA, one-time code or off-site sign-in redirect ends the
  * run with a plain message instead of trying to get past it.
  */
-export async function runPortalBrowser(secret: PortalLoginSecret): Promise<PortalBrowserRunnerResult> {
+export async function runPortalBrowser(
+  secret: PortalLoginSecret,
+): Promise<PortalBrowserRunnerResult> {
   const accountId = browserAccount();
   const token = browserToken();
   if (!accountId || !token) {
@@ -76,7 +79,8 @@ export async function runPortalBrowser(secret: PortalLoginSecret): Promise<Porta
   } catch (error) {
     return {
       status: "error",
-      message: error instanceof Error ? error.message : "Check the saved portal links and try again.",
+      message:
+        error instanceof Error ? error.message : "Check the saved portal links and try again.",
     };
   }
   let response: Response | null = null;
@@ -163,14 +167,15 @@ export async function runPortalBrowser(secret: PortalLoginSecret): Promise<Porta
 }
 
 /**
- * Sign in once with the owner's saved portal login and scan the grant pages on
- * that same site. The script uses Cloudflare Browser Run's maximum 120-second
- * window (a 60-page and 110-second budget inside it) and stops at a page limit,
- * time limit, CAPTCHA or one-time code. The browser session is always asked to
- * close; no cookie or password is stored.
+ * Sign in with the owner's saved portal login and scan the grant pages on that
+ * same site. Each call uses Cloudflare Browser Run's maximum 120-second window
+ * (a 60-page and 110-second budget inside it) and may continue from a queued
+ * link list in a fresh call. The browser session is always asked to close; no
+ * cookie or password is stored.
  */
 export async function runPortalSiteScan(
   secret: PortalLoginSecret & { scanUrl?: string },
+  resume?: PortalSiteScanResume,
 ): Promise<PortalSiteScanRunnerResult> {
   const accountId = browserAccount();
   const token = browserToken();
@@ -183,11 +188,12 @@ export async function runPortalSiteScan(
   }
   let code: string;
   try {
-    code = buildPortalSiteScanScript(secret);
+    code = buildPortalSiteScanScript({ ...secret, ...(resume ? { resume } : {}) });
   } catch (error) {
     return {
       status: "error",
-      message: error instanceof Error ? error.message : "Check the saved portal links and try again.",
+      message:
+        error instanceof Error ? error.message : "Check the saved portal links and try again.",
     };
   }
   let response: Response | null = null;

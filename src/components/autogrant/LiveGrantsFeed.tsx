@@ -44,6 +44,7 @@ import { grantMatchesLocation } from "@/lib/grants/geography";
 import { isDraftableGrant } from "@/lib/grants/draftable";
 import { directoryPrograms } from "@/lib/grants/directory";
 import { mergeGrantSources } from "@/lib/grants/merge-sources";
+import { semanticProfileForBusiness } from "@/lib/grants/business-semantic-profile";
 import {
   isActionableGrant,
   isNonDilutiveGrant,
@@ -51,6 +52,7 @@ import {
 } from "@/lib/grants/feed-policy";
 import { matchesPoolFilters, poolDaysLeft } from "@/lib/grants/feed-filters";
 import { visibleSamTextLines } from "@/lib/grants/sam-registration";
+import { funderIdentityText, resolveGrantFunderIdentity } from "@/lib/grants/funder-identity";
 import { mapSiteGrantsForFeed, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
 import { hasIndustryTopics, industryTopicTerms } from "@/lib/grants/topic-search";
 import { stateFundingPortals } from "@/lib/grants/sources/state-portals";
@@ -65,6 +67,12 @@ import {
   type GrantScore,
 } from "@/lib/grants-gov/scoring";
 import { createGrantIssueUrl } from "@/lib/grant-feedback";
+import { reportedAwardOdds, resolveAwardOdds } from "@/lib/grants/award-odds";
+import {
+  deadlineRepeatText,
+  deadlineTimeText,
+  resolveDeadlineDetail,
+} from "@/lib/grants/deadline-detail";
 import { describeFetchTime } from "@/lib/grants/freshness";
 import {
   applicantFactsFromQuiz,
@@ -116,6 +124,7 @@ import {
 import { EmptyState } from "./EmptyState";
 import { ApplicationRequirementsPreview } from "./ApplicationRequirementsPreview";
 import {
+  cashMatchAmountFromAnswers,
   costShareOptInFromAnswers,
   costShareObligation,
   goNoGoDecision,
@@ -214,10 +223,21 @@ export function LiveGrantsFeed({
   const applicantFacts = useMemo(() => applicantFactsFromQuiz(loadQuizAnswers()), [profile]);
   // Cost-share programs stay hidden unless the intake says the founder can
   // match, or the founder has already won a grant.
-  const costShareVisible = costShareOptInFromAnswers(loadQuizAnswers(), wonGrantBefore);
+  const costShareVisible =
+    costShareOptInFromAnswers(loadQuizAnswers(), wonGrantBefore) ||
+    cashMatchAmountFromAnswers(loadQuizAnswers()) === 0;
   const profileEntityType = profile?.entityType ?? "";
   const profileProblem = profile?.problemStatement ?? "";
   const profileSolution = profile?.solutionArchitecture ?? "";
+  const semanticProfile = useMemo(
+    () =>
+      semanticProfileForBusiness({
+        businessStory: profile?.businessStory,
+        industry: profile?.industry,
+        fundingPurpose: profile?.fundingPurpose,
+      }),
+    [profile?.businessStory, profile?.industry, profile?.fundingPurpose],
+  );
   const scout = useMemo(
     () =>
       hasProfile
@@ -410,8 +430,7 @@ export function LiveGrantsFeed({
       setSiteGrants([]);
       setPoolError(
         (prev) =>
-          prev ||
-          (cause instanceof Error ? cause.message : "Could not load the grant list."),
+          prev || (cause instanceof Error ? cause.message : "Could not load the grant list."),
       );
     });
 
@@ -469,11 +488,10 @@ export function LiveGrantsFeed({
       try {
         const searchKeywords =
           keywords ?? (keywordRef.current.trim() ? [keywordRef.current.trim()] : scout);
-        const shouldSearchSbir = shouldSearchSbirSolicitations(
-          profile?.sector ?? "",
-          profileIndustry,
-          searchKeywords,
-        );
+        const shouldSearchSbir =
+          shouldSearchSbirSolicitations(profile?.sector ?? "", profileIndustry, searchKeywords) ||
+          semanticProfile.productType === "software_digital" ||
+          semanticProfile.productType === "manufacturing_hardware";
         const [r, sbirResult] = await Promise.all([
           searchLiveGrants({
             data: {
@@ -484,6 +502,9 @@ export function LiveGrantsFeed({
               lifecycleStage: profile?.lifecycleStage ?? "",
               location: profile?.location ?? "",
               includeFederal,
+              businessStory: profile?.businessStory ?? "",
+              industry: profile?.industry ?? "",
+              fundingPurpose: profile?.fundingPurpose ?? "",
             },
           }),
           shouldSearchSbir
@@ -562,6 +583,7 @@ export function LiveGrantsFeed({
       profile?.projectName,
       profile?.fundingPurpose,
       profileIndustry,
+      semanticProfile.productType,
       includeFederal,
     ],
   );
@@ -763,6 +785,7 @@ export function LiveGrantsFeed({
     const decision = goNoGoDecision({
       listing: step2ListingFromGrant(grant),
       score: scoreById.get(grant.id),
+      cashMatchAvailable: cashMatchAmountFromAnswers(loadQuizAnswers()),
       ...(noticeAudit?.playbookEvaluation
         ? { playbookEvaluation: noticeAudit.playbookEvaluation }
         : {}),
@@ -937,11 +960,20 @@ export function LiveGrantsFeed({
           .join(" "),
       };
     }
+    const savedDeadlineDetail = resolveDeadlineDetail({
+      text: grant.deadline,
+      closeDate: grant.closeDate ?? null,
+      stored: grant.deadlineDetail,
+      today: todayDate,
+    });
     return {
       id: grant.id,
       title: grant.title,
       funder: grant.funderName,
       deadline: grant.closeDate || grant.deadline,
+      ...(savedDeadlineDetail.time || savedDeadlineDetail.cadence
+        ? { deadlineDetail: savedDeadlineDetail }
+        : {}),
       amount: grantAmountLabel(grant),
       url: grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl,
       source: `${grant.grantTier ?? "Program"} — ${grant.funderName}`,
@@ -977,7 +1009,37 @@ export function LiveGrantsFeed({
       .join(" + ");
   const freshness = fetchedAt ? describeFetchTime(fetchedAt, freshnessNow) : null;
   const openScore = open ? scoreById.get(open.id) : undefined;
+  const openDeadlineText = detail?.responseDate ?? "";
+  const openDeadlineDetail = open
+    ? resolveDeadlineDetail({
+        text: openDeadlineText,
+        closeDate: open.closeDate,
+        today: todayDate,
+      })
+    : null;
+  const openFunderIdentity = open
+    ? resolveGrantFunderIdentity(
+        { agency: open.agency },
+        { funderType: "government", tier: "Federal", siteName: open.agency },
+      )
+    : null;
   const openProvenance = open ? provenance.get(open.id) : undefined;
+  const openCounts = open
+    ? resolveAwardOdds({
+        text: [open.title, open.description ?? "", open.eligibilityNotes ?? ""]
+          .filter(Boolean)
+          .join("\n"),
+        awardCount: open.numberOfAwards,
+        applicantCount: open.historicalApplicantCount,
+      })
+    : {};
+  const openOdds = open
+    ? reportedAwardOdds({
+        awardCount: openCounts.awardCount,
+        applicantCount: openCounts.applicantCount,
+        historicalAwards: open.historicalAwards,
+      })
+    : null;
   const openMatchEvidence = summarizeMatchEvidence(openScore?.qualificationProof);
   const openListing = open ? step2ListingFromGrant(open) : null;
   const openCostShareInput = openListing
@@ -1002,6 +1064,7 @@ export function LiveGrantsFeed({
       ? goNoGoDecision({
           listing: openCostShareInput,
           score: openScore,
+          cashMatchAvailable: cashMatchAmountFromAnswers(loadQuizAnswers()),
           ...(openNoticeAudit?.playbookEvaluation
             ? { playbookEvaluation: openNoticeAudit.playbookEvaluation }
             : {}),
@@ -1469,32 +1532,31 @@ export function LiveGrantsFeed({
                 : "All current matches are already in your tracker. Applied grants stay hidden for 12 months."}
             </p>
           )}
-          {!loading &&
-            !error &&
-            suppressedIds.size === 0 &&
-            allEligibleGrants.length === 0 && (
-              <EmptyState
-                tone="dark"
-                icon={SearchX}
-                title="No grants match these filters"
-                description="Clear a filter, widen the award range or try another word. The funder still decides who gets it."
-                action={
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    className="rounded-lg bg-amber-300 px-4 py-2 text-xs font-bold text-slate-900"
-                  >
-                    Clear all filters
-                  </button>
-                }
-              />
-            )}
+          {!loading && !error && suppressedIds.size === 0 && allEligibleGrants.length === 0 && (
+            <EmptyState
+              tone="dark"
+              icon={SearchX}
+              title="No grants match these filters"
+              description="Clear a filter, widen the award range or try another word. The funder still decides who gets it."
+              action={
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="rounded-lg bg-amber-300 px-4 py-2 text-xs font-bold text-slate-900"
+                >
+                  Clear all filters
+                </button>
+              }
+            />
+          )}
           {allEligibleGrants.length > 0 && (
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-sm font-bold text-teal-100">
                 Active open grants ({allEligibleGrants.length})
               </h3>
-              <p className="text-[11px] text-teal-200/70">Open now. Check the fit before you write.</p>
+              <p className="text-[11px] text-teal-200/70">
+                Open now. Check the fit before you write.
+              </p>
             </div>
           )}
           {allEligibleGrants.map((grant) => {
@@ -1582,6 +1644,7 @@ export function LiveGrantsFeed({
             const decision = goNoGoDecision({
               listing,
               score,
+              cashMatchAvailable: cashMatchAmountFromAnswers(loadQuizAnswers()),
               ...(noticeAudit?.playbookEvaluation
                 ? { playbookEvaluation: noticeAudit.playbookEvaluation }
                 : {}),
@@ -1596,6 +1659,23 @@ export function LiveGrantsFeed({
               stateOnly && grant.geographicScope?.level === "state_specific"
                 ? (grant.geographicScope.allowedStates ?? [])
                 : [];
+            const cardDeadlineDetail = isLiveGrant
+              ? null
+              : resolveDeadlineDetail({
+                  text: grant.deadline,
+                  closeDate: grant.closeDate ?? null,
+                  stored: grant.deadlineDetail,
+                  today: todayDate,
+                });
+            const closingHasTime = /\b(?:a\.m\.|p\.m\.|noon|midnight)\b/iu.test(closing);
+            const cardDeadlineTime = closingHasTime ? null : deadlineTimeText(cardDeadlineDetail);
+            const cardDeadlineRepeat = deadlineRepeatText(cardDeadlineDetail);
+            const cardFunderIdentity = isLiveGrant
+              ? resolveGrantFunderIdentity(
+                  { agency: grant.agency },
+                  { funderType: "government", tier: "Federal", siteName: grant.agency },
+                )
+              : resolveGrantFunderIdentity(grant);
 
             return (
               <article
@@ -1618,7 +1698,9 @@ export function LiveGrantsFeed({
                       {grant.title}
                     </h3>
                     <p className="mt-1 text-xs text-teal-200/70">
-                      {isLiveGrant ? `${grant.agency} · ${grant.number}` : grant.funderName}
+                      {isLiveGrant
+                        ? `${funderIdentityText(cardFunderIdentity) || grant.agency} · ${grant.number}`
+                        : funderIdentityText(cardFunderIdentity) || grant.funderName}
                     </p>
                   </div>
                   <span className="shrink-0 whitespace-nowrap rounded-md bg-teal-950/60 px-2 py-1 text-xs font-semibold text-teal-200">
@@ -1699,6 +1781,16 @@ export function LiveGrantsFeed({
                     </span>
                   )}
                 </div>
+                {(cardDeadlineTime || cardDeadlineRepeat) && (
+                  <p className="text-[11px] leading-snug text-teal-200/80">
+                    {[
+                      cardDeadlineTime ? `Deadline time: ${cardDeadlineTime}.` : "",
+                      cardDeadlineRepeat ?? "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </p>
+                )}
                 {requirementWarnings.length ? (
                   <p className="text-[11px] leading-snug text-amber-300">
                     <span className="font-semibold">Applicant requirement:</span>{" "}
@@ -1865,9 +1957,7 @@ export function LiveGrantsFeed({
                     grantId={grant.id}
                     title={grant.title}
                     officialUrl={isLiveGrant ? grant.url : directApplyHref}
-                    grantsGovId={
-                      isLiveGrant && /^\d{3,}$/u.test(grant.id) ? grant.id : undefined
-                    }
+                    grantsGovId={isLiveGrant && /^\d{3,}$/u.test(grant.id) ? grant.id : undefined}
                     deadline={isLiveGrant ? grant.closeDate : (grant.deadline ?? grant.closeDate)}
                     tone="dark"
                   />
@@ -1998,7 +2088,7 @@ export function LiveGrantsFeed({
               </DrawerHeader>
               <div className="space-y-4 overflow-y-auto px-4 pb-8 text-sm">
                 <p className="text-muted-foreground">
-                  {open.agency} · {open.number}
+                  {funderIdentityText(openFunderIdentity) || open.agency} · {open.number}
                 </p>
                 {openProvenance && freshness && (
                   <p className="text-xs text-muted-foreground">
@@ -2027,12 +2117,28 @@ export function LiveGrantsFeed({
                   <div>
                     <b>Closes:</b> {open.closeDate} ({open.daysLeft ?? "?"} days)
                   </div>
+                  {deadlineTimeText(openDeadlineDetail) && (
+                    <div>
+                      <b>Deadline time:</b> {deadlineTimeText(openDeadlineDetail)}
+                    </div>
+                  )}
+                  {deadlineRepeatText(openDeadlineDetail) && (
+                    <div className="col-span-2">
+                      <b>Repeat dates:</b> {deadlineRepeatText(openDeadlineDetail)}
+                    </div>
+                  )}
                   <div>
                     <b>Award range:</b> {formatMoney(open.awardFloor)} –{" "}
                     {formatMoney(open.awardCeiling)}
                   </div>
                   <div>
-                    <b>Number of awards:</b> {open.numberOfAwards ?? "Not listed"}
+                    <b>Number of awards:</b> {openCounts.awardCount ?? "Not listed"}
+                    {openOdds && (
+                      <>
+                        {" "}
+                        · <b>Odds from reported counts:</b> {openOdds.oddsLabel}
+                      </>
+                    )}
                   </div>
                   <div>
                     <b>Cost sharing:</b>{" "}
@@ -2065,9 +2171,7 @@ export function LiveGrantsFeed({
                     <p className="text-teal-100/80">{openDecision.summary}</p>
                     <p
                       className={
-                        openCostShare.required
-                          ? "font-semibold text-amber-200"
-                          : "text-teal-200/80"
+                        openCostShare.required ? "font-semibold text-amber-200" : "text-teal-200/80"
                       }
                     >
                       {openCostShare.label}
@@ -2128,9 +2232,7 @@ export function LiveGrantsFeed({
                 <div className="flex flex-wrap gap-2">
                   <Button
                     disabled={
-                      drafting ||
-                      !enabled ||
-                      (openDecision ? !openDecision.canStartDraft : false)
+                      drafting || !enabled || (openDecision ? !openDecision.canStartDraft : false)
                     }
                     onClick={() => onDraft(open)}
                   >
@@ -2339,6 +2441,10 @@ function ScoreBreakdown({ score }: { score: GrantScore | undefined }) {
           {score.historicalAwardRatePct === null
             ? "Not estimable"
             : `${score.historicalAwardRatePct}%`}
+        </span>
+        <span>
+          Awards and odds from reported counts: {score.reportedOdds.awardLabel} ·{" "}
+          {score.reportedOdds.oddsLabel}
         </span>
       </summary>
       <div className="mt-2 space-y-2 border-t border-teal-800 pt-2">

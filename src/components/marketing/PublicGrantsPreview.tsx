@@ -7,12 +7,14 @@ import {
   type PreviewProgram,
 } from "../../lib/grants/preview-ranking";
 import { directoryUpdatedAt } from "../../lib/grants/directory";
+import { isConfirmedOpenOpportunity } from "../../lib/grants/opportunity-status";
 import { getLiveFederalPreview } from "../../lib/grants-gov/public-federal";
 import { getPublicDirectory } from "../../lib/grants/public-directory.functions";
 import { getPublicStarterPack, type PublicPackItem } from "../../lib/prices/public-pack.functions";
 import { US_STATE_OPTIONS } from "../../lib/intake-choices";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { supabase } from "@/integrations/supabase/client";
+import { loadQuizAnswers } from "@/lib/quiz/storage";
 
 import { packTotalText } from "../../lib/prices/price-table";
 import {
@@ -20,6 +22,7 @@ import {
   businessFromInput,
   checkedLabel,
   closeLabel,
+  scoringCriteriaSummary,
   documentsFor,
   eligibilityLine,
   fundingFormLabel,
@@ -29,6 +32,8 @@ import {
   OTHER_BUSINESS_LABEL,
   PREVIEW_BUSINESSES,
   sortedBusinessOptions,
+  previewHardFacts,
+  previewHardLimitLabels,
   publishedAwardMaximum,
   regionLabel,
   restrictionLine,
@@ -36,6 +41,18 @@ import {
   type OwnerType,
   type PreviewBusiness,
 } from "../../lib/grants/preview-fit";
+import { previewReportedOdds } from "../../lib/grants/award-odds";
+import {
+  deadlineRepeatText,
+  deadlineTimeText,
+  hasDeadlineDetail,
+  resolveDeadlineDetail,
+} from "../../lib/grants/deadline-detail";
+import {
+  funderIdentityText,
+  hasFunderIdentity,
+  resolveGrantFunderIdentity,
+} from "../../lib/grants/funder-identity";
 
 /**
  * The public directory: real checked programs and live federal opportunities,
@@ -77,17 +94,42 @@ type DodRow = {
   min_months_in_business: number | null;
 };
 
+function previewDeadlineDetail(grant: PreviewProgram, today: string) {
+  return resolveDeadlineDetail({
+    text: grant.deadline_text,
+    closeDate: grant.close_date,
+    stored: grant.deadline_detail,
+    today,
+  });
+}
+
+function previewFunderIdentity(grant: PreviewProgram) {
+  return resolveGrantFunderIdentity(grant, { funderType: null, tier: null });
+}
+
 function dodRowToPreview(row: DodRow): PreviewProgram {
   const scope = row.geographic_scope ?? {};
   const states = row.eligible_states?.length ? row.eligible_states : (scope.allowedStates ?? []);
+  const deadlineDetail = resolveDeadlineDetail({
+    text: row.deadline,
+    closeDate: row.close_date,
+    today: localToday(),
+  });
+  const funderName = row.funder_name ?? row.funder ?? "U.S. Department of Defense";
+  const funderIdentity = resolveGrantFunderIdentity(
+    { funder: funderName },
+    { funderType: "government", tier: "Federal", siteName: funderName },
+  );
   return {
     id: row.id,
     title: row.title,
-    funder_name: row.funder_name ?? row.funder ?? "U.S. Department of Defense",
+    funder_name: funderName,
     funder: row.funder ?? row.funder_name ?? "U.S. Department of Defense",
+    funder_identity: hasFunderIdentity(funderIdentity) ? funderIdentity : null,
     is_rolling: row.is_rolling,
     summary_text: row.summary_text,
     deadline_text: row.deadline,
+    deadline_detail: hasDeadlineDetail(deadlineDetail) ? deadlineDetail : null,
     amount_max: row.award_ceiling ?? row.amount_max ?? null,
     close_date: row.close_date,
     states,
@@ -230,6 +272,10 @@ export function PublicGrantsPreview({
   const loadPack = useServerFn(getPublicStarterPack);
   const business = businessFromInput(businessKey, businessDescription);
   const businessOptions = useMemo(() => sortedBusinessOptions(), []);
+  const quizFacts = useMemo(
+    () => previewHardFacts(typeof window === "undefined" ? {} : loadQuizAnswers()),
+    [],
+  );
   const today = localToday();
 
   useEffect(() => {
@@ -282,23 +328,32 @@ export function PublicGrantsPreview({
     };
   }, [loadPack, businessKey, businessDescription]);
 
+  const availableRows = useMemo(
+    () =>
+      (rows ?? []).filter(
+        (row) => row.opportunity_status === undefined || isConfirmedOpenOpportunity(row),
+      ),
+    [rows],
+  );
+
   const searched = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const synonyms = Object.entries(SEARCH_SYNONYMS)
       .filter(([word]) => needle.includes(word))
       .flatMap(([, values]) => values);
     const needles = [needle, ...synonyms].filter(Boolean);
-    const base = (rows ?? []).filter(
+    const base = availableRows.filter(
       (row) => needles.length === 0 || needles.some((value) => matchesText(row, value)),
     );
     return microOnly
       ? base.filter((row) => (row.amount_max ?? 0) > 0 && (row.amount_max ?? 0) <= 25_000)
       : base;
-  }, [rows, query, microOnly]);
+  }, [availableRows, query, microOnly]);
 
   const filtered = useMemo(
     () =>
       applyFilters(searched, {
+        ...quizFacts,
         business,
         state,
         owner,
@@ -308,7 +363,18 @@ export function PublicGrantsPreview({
         sort,
         today,
       }),
-    [searched, business, state, owner, matchRequired, closesThisMonth, fundingForm, sort, today],
+    [
+      searched,
+      quizFacts,
+      business,
+      state,
+      owner,
+      matchRequired,
+      closesThisMonth,
+      fundingForm,
+      sort,
+      today,
+    ],
   );
 
   useEffect(() => {
@@ -321,11 +387,11 @@ export function PublicGrantsPreview({
     return () => window.clearTimeout(timer);
   }, [query, filtered.matches.length, filtered.hard.length]);
 
-  const checkedStates = useMemo(() => verifiedStates(rows ?? []), [rows]);
+  const checkedStates = useMemo(() => verifiedStates(availableRows), [availableRows]);
   const stateName = (code: string) =>
     US_STATE_OPTIONS.find(([value]) => value === code)?.[1] ?? code;
   const stateUnverified = state !== "all" && !checkedStates.has(state);
-  const total = rows?.length ?? 0;
+  const total = rows === null ? 0 : availableRows.length;
   const shownCount = filtered.matches.length + filtered.hard.length;
   /** A typed word with no result is an error state, not an empty page. */
   const noMatch = query.trim().length >= 2 && shownCount === 0;
@@ -640,88 +706,137 @@ export function PublicGrantsPreview({
                 }. Try another business type or state, or clear a filter. We only list programs open to a business like yours. Winning is still competitive.`}
               </p>
             )}
-            {shown.map((grant) => (
-              <article key={grant.id} className="border-b border-slate-100 px-4 py-4 sm:px-6">
-                <div className="flex flex-col gap-1 sm:flex-row sm:justify-between sm:gap-4">
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-semibold leading-snug text-slate-900">
-                      {decodePreviewText(grant.title)}
-                    </h3>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {grant.funder_name || "Funder listed on the record"} · {regionLabel(grant)}
-                    </p>
-                    <p className="mt-1 text-xs font-medium text-slate-700">
-                      {eligibilityLine(grant)}
-                    </p>
-                    {restrictionLine(grant) && (
-                      <p className="mt-1 text-xs font-semibold text-amber-800">
-                        {restrictionLine(grant)}
+            {shown.map((grant) => {
+              const scoringCriteria = scoringCriteriaSummary(grant);
+              const limitLabels = previewHardLimitLabels(grant);
+              const awardOdds = previewReportedOdds(grant);
+              const deadlineDetail = previewDeadlineDetail(grant, today);
+              const funderIdentity = previewFunderIdentity(grant);
+              const deadlineTime = deadlineTimeText(deadlineDetail);
+              const deadlineRepeat = deadlineRepeatText(deadlineDetail);
+              const closingText = closeLabel(
+                grant.close_date,
+                today,
+                grant.is_rolling === true,
+                deadlineDetail,
+              );
+              const showDeadlineTime = Boolean(
+                deadlineTime && !closingText.includes(deadlineDetail.time ?? "__no_time__"),
+              );
+              return (
+                <article key={grant.id} className="border-b border-slate-100 px-4 py-4 sm:px-6">
+                  <div className="flex flex-col gap-1 sm:flex-row sm:justify-between sm:gap-4">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold leading-snug text-slate-900">
+                        {decodePreviewText(grant.title)}
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {funderIdentityText(funderIdentity) ||
+                          grant.funder_name ||
+                          "Funder listed on the record"}{" "}
+                        · {regionLabel(grant)}
                       </p>
-                    )}
-                    {grant.audience_note && (
-                      <p className="mt-1 text-xs text-slate-500">{grant.audience_note}</p>
-                    )}
-                  </div>
-                  <div className="shrink-0 text-left sm:max-w-[15rem] sm:text-right">
-                    <p className="inline-flex rounded-full bg-brass-soft px-2.5 py-1 text-xs font-semibold text-brass-ink">
-                      {grant.amount_max && grant.amount_max > 0
-                        ? `Up to $${grant.amount_max.toLocaleString("en-US")}`
-                        : "Amount not listed"}
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      {closeLabel(grant.close_date, today, grant.is_rolling === true)}
-                    </p>
-                  </div>
-                </div>
-                <dl className="mt-2 grid gap-1 text-[11px] text-slate-600 sm:grid-cols-2">
-                  <div>
-                    <dt className="inline font-semibold text-slate-700">Match: </dt>
-                    <dd className="inline">{matchLabel(grant).replace(/^Match: /u, "")}</dd>
-                  </div>
-                  <div>
-                    <dt className="inline font-semibold text-slate-700">Money: </dt>
-                    <dd className="inline">{fundingFormLabel(grant)}</dd>
-                  </div>
-                  <div>
-                    <dt className="inline font-semibold text-slate-700">Files to upload: </dt>
-                    <dd className="inline">
-                      {documentsFor(grant).length
-                        ? documentsFor(grant).join(" · ")
-                        : "Not listed — check the funder page"}
-                    </dd>
-                  </div>
-                  {grant.info_needs && grant.info_needs.length > 0 && (
-                    <div className="sm:col-span-2">
-                      <dt className="inline font-semibold text-slate-700">Info they ask for: </dt>
-                      <dd className="inline">{grant.info_needs.join(" · ")}</dd>
+                      <p className="mt-1 text-xs font-medium text-slate-700">
+                        {eligibilityLine(grant)}
+                      </p>
+                      {restrictionLine(grant) && (
+                        <p className="mt-1 text-xs font-semibold text-amber-800">
+                          {restrictionLine(grant)}
+                        </p>
+                      )}
+                      {grant.audience_note && (
+                        <p className="mt-1 text-xs text-slate-500">{grant.audience_note}</p>
+                      )}
                     </div>
-                  )}
-                </dl>
-                <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px]">
-                  {grant.source_url && (
-                    <a
-                      href={grant.source_url}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
-                    >
-                      Program page
-                    </a>
-                  )}
-                  {grant.apply_url && (
-                    <a
-                      href={grant.apply_url}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
-                    >
-                      Apply page
-                    </a>
-                  )}
-                  <span className="text-slate-400">{checkedLabel(grant.checked_on)}</span>
-                </div>
-              </article>
-            ))}
+                    <div className="shrink-0 text-left sm:max-w-[15rem] sm:text-right">
+                      <p className="inline-flex rounded-full bg-brass-soft px-2.5 py-1 text-xs font-semibold text-brass-ink">
+                        {grant.amount_max && grant.amount_max > 0
+                          ? `Up to $${grant.amount_max.toLocaleString("en-US")}`
+                          : "Amount not listed"}
+                      </p>
+                      <p className="text-xs text-slate-600">{closingText}</p>
+                    </div>
+                  </div>
+                  <dl className="mt-2 grid gap-1 text-[11px] text-slate-600 sm:grid-cols-2">
+                    <div>
+                      <dt className="inline font-semibold text-slate-700">Match: </dt>
+                      <dd className="inline">{matchLabel(grant).replace(/^Match: /u, "")}</dd>
+                    </div>
+                    <div>
+                      <dt className="inline font-semibold text-slate-700">Money: </dt>
+                      <dd className="inline">{fundingFormLabel(grant)}</dd>
+                    </div>
+                    {showDeadlineTime && (
+                      <div>
+                        <dt className="inline font-semibold text-slate-700">Deadline time: </dt>
+                        <dd className="inline">{deadlineTime}</dd>
+                      </div>
+                    )}
+                    {deadlineRepeat && (
+                      <div className="sm:col-span-2">
+                        <dt className="inline font-semibold text-slate-700">Repeat dates: </dt>
+                        <dd className="inline">{deadlineRepeat}</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt className="inline font-semibold text-slate-700">Files to upload: </dt>
+                      <dd className="inline">
+                        {documentsFor(grant).length
+                          ? documentsFor(grant).join(" · ")
+                          : "Not listed — check the funder page"}
+                      </dd>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <dt className="inline font-semibold text-slate-700">Scoring criteria: </dt>
+                      <dd className="inline">{scoringCriteria}</dd>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <dt className="inline font-semibold text-slate-700">Awards and odds: </dt>
+                      <dd className="inline">
+                        {awardOdds.awardLabel} · {awardOdds.oddsLabel}
+                      </dd>
+                    </div>
+                    {limitLabels.length > 0 && (
+                      <div className="sm:col-span-2">
+                        <dt className="inline font-semibold text-slate-700">
+                          Eligibility limits:{" "}
+                        </dt>
+                        <dd className="inline">{limitLabels.join(" · ")}</dd>
+                      </div>
+                    )}
+                    {grant.info_needs && grant.info_needs.length > 0 && (
+                      <div className="sm:col-span-2">
+                        <dt className="inline font-semibold text-slate-700">Info they ask for: </dt>
+                        <dd className="inline">{grant.info_needs.join(" · ")}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px]">
+                    {grant.source_url && (
+                      <a
+                        href={grant.source_url}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
+                      >
+                        Program page
+                      </a>
+                    )}
+                    {grant.apply_url && (
+                      <a
+                        href={grant.apply_url}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
+                      >
+                        Apply page
+                      </a>
+                    )}
+                    <span className="text-slate-400">{checkedLabel(grant.checked_on)}</span>
+                  </div>
+                </article>
+              );
+            })}
 
             {filtered.hard.length > 0 && (
               <div className="border-t border-amber-200 bg-amber-50/60 px-4 py-3 sm:px-6">
@@ -738,28 +853,54 @@ export function PublicGrantsPreview({
                   do not put them in your match list.
                 </p>
                 {showHard &&
-                  hardShown.map((grant) => (
-                    <div key={grant.id} className="mt-3 border-t border-amber-200 pt-2">
-                      <p className="text-xs font-semibold text-slate-900">
-                        {decodePreviewText(grant.title)}
-                      </p>
-                      <p className="text-[11px] text-slate-600">
-                        {regionLabel(grant)} ·{" "}
-                        {closeLabel(grant.close_date, today, grant.is_rolling === true)} ·{" "}
-                        {restrictionLine(grant) ?? eligibilityLine(grant)}
-                      </p>
-                      {grant.source_url && (
-                        <a
-                          href={grant.source_url}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          className="text-[11px] font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
-                        >
-                          Read the funder page
-                        </a>
-                      )}
-                    </div>
-                  ))}
+                  hardShown.map((grant) => {
+                    const hardDetail = previewDeadlineDetail(grant, today);
+                    const hardFunder = previewFunderIdentity(grant);
+                    const hardTime = deadlineTimeText(hardDetail);
+                    const hardRepeat = deadlineRepeatText(hardDetail);
+                    const hardClosing = closeLabel(
+                      grant.close_date,
+                      today,
+                      grant.is_rolling === true,
+                      hardDetail,
+                    );
+                    const showHardTime = Boolean(
+                      hardTime && !hardClosing.includes(hardDetail.time ?? "__no_time__"),
+                    );
+                    return (
+                      <div key={grant.id} className="mt-3 border-t border-amber-200 pt-2">
+                        <p className="text-xs font-semibold text-slate-900">
+                          {decodePreviewText(grant.title)}
+                        </p>
+                        <p className="text-[11px] text-slate-600">
+                          {funderIdentityText(hardFunder)}
+                          {funderIdentityText(hardFunder) ? " · " : ""}
+                          {regionLabel(grant)} · {hardClosing} ·{" "}
+                          {restrictionLine(grant) ?? eligibilityLine(grant)}
+                        </p>
+                        {(showHardTime || hardRepeat) && (
+                          <p className="text-[11px] text-slate-600">
+                            {[
+                              showHardTime && hardTime ? `Deadline time: ${hardTime}` : "",
+                              hardRepeat ?? "",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        )}
+                        {grant.source_url && (
+                          <a
+                            href={grant.source_url}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="text-[11px] font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
+                          >
+                            Read the funder page
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
               </div>
             )}
           </div>

@@ -179,11 +179,7 @@ export type FunderRequirements = {
 };
 
 export type ProposalOutlineSource =
-  | "notice-headings"
-  | "notice-prompts"
-  | "notice-criteria"
-  | "open-proposal"
-  | "none";
+  "notice-headings" | "notice-prompts" | "notice-criteria" | "open-proposal" | "none";
 export type ProposalPlan = {
   source: ProposalOutlineSource;
   sections: SectionSpec[];
@@ -255,7 +251,7 @@ const BARE_ENUMERATOR = /^(?:[a-z]|[ivxlc]{1,5}|\d{1,2}|\d{1,3}\s*\|\s*[a-z])\s*
  * point value or a page marker. Returns "" when the text is not a criterion at
  * all, so one broken PDF line cannot become a proposal section.
  */
-export function cleanCriterionText(value: string): string {
+export function cleanCriterionText(value: string, options: { minLength?: number } = {}): string {
   const cleaned = value
     .replace(/\s+/gu, " ")
     .trim()
@@ -276,9 +272,10 @@ export function cleanCriterionText(value: string): string {
     )
     .replace(/[\s:;,.-]+$/u, "")
     .trim();
-  if (cleaned.length < 6 || cleaned.length > 220) return "";
+  const minLength = options.minLength ?? 6;
+  if (cleaned.length < minLength || cleaned.length > 220) return "";
   if (CRITERION_JUNK.test(cleaned) || BARE_ENUMERATOR.test(cleaned)) return "";
-  if (!/[a-z]{3}/iu.test(cleaned)) return "";
+  if (!(minLength < 6 ? /[a-z]{2}/iu : /[a-z]{3}/iu).test(cleaned)) return "";
   if (cleaned.split(/\s+/u).filter((word) => /[a-z]{2}/iu.test(word)).length < 1) return "";
   return cleaned;
 }
@@ -477,7 +474,10 @@ function totalWordsFor(
     }
   }
   if (sectionLimitsStated)
-    return { totalWords: limits.reduce<number>((sum, limit) => sum + (limit ?? 0), 0), basis: "section-limits" };
+    return {
+      totalWords: limits.reduce<number>((sum, limit) => sum + (limit ?? 0), 0),
+      basis: "section-limits",
+    };
   return { totalWords: DEFAULT_PROPOSAL_WORDS, basis: "default" };
 }
 
@@ -521,7 +521,12 @@ export function planProposalSections(requirements?: FunderRequirements | null): 
         totalWords: total.totalWords,
         totalWordsBasis: total.basis,
         ...(total.pageLimit ? { pageLimit: total.pageLimit } : {}),
-        sections: allocateSectionWords(sections, criteria, total.totalWords, weightedOptions(criteria)),
+        sections: allocateSectionWords(
+          sections,
+          criteria,
+          total.totalWords,
+          weightedOptions(criteria),
+        ),
       };
     }
   }
@@ -533,7 +538,12 @@ export function planProposalSections(requirements?: FunderRequirements | null): 
       totalWords: total.totalWords,
       totalWordsBasis: total.basis,
       ...(total.pageLimit ? { pageLimit: total.pageLimit } : {}),
-      sections: allocateSectionWords(promptSections, criteria, total.totalWords, weightedOptions(criteria)),
+      sections: allocateSectionWords(
+        promptSections,
+        criteria,
+        total.totalWords,
+        weightedOptions(criteria),
+      ),
     };
   }
   /*
@@ -559,7 +569,12 @@ export function planProposalSections(requirements?: FunderRequirements | null): 
       totalWords: total.totalWords,
       totalWordsBasis: total.basis,
       ...(total.pageLimit ? { pageLimit: total.pageLimit } : {}),
-      sections: allocateSectionWords(criteriaSections, criteria, total.totalWords, weightedOptions(criteria)),
+      sections: allocateSectionWords(
+        criteriaSections,
+        criteria,
+        total.totalWords,
+        weightedOptions(criteria),
+      ),
     };
   }
   if (requirements?.openProposalAllowed === true) {
@@ -571,7 +586,12 @@ export function planProposalSections(requirements?: FunderRequirements | null): 
       totalWords: total.totalWords,
       totalWordsBasis: total.basis,
       ...(total.pageLimit ? { pageLimit: total.pageLimit } : {}),
-      sections: allocateSectionWords(openSections, criteria, total.totalWords, weightedOptions(criteria)),
+      sections: allocateSectionWords(
+        openSections,
+        criteria,
+        total.totalWords,
+        weightedOptions(criteria),
+      ),
     };
   }
   return {
@@ -1869,7 +1889,9 @@ function funderRulesDirective(grant: object, sections: readonly SectionSpec[]) {
     rules.push(`use the funder's required font size (${formatting.fontSizePoints} pt)`);
   }
   if (formatting?.submissionMedium === "portal_text_fields") {
-    rules.push("these answers are entered in portal text fields, so use plain text without markdown");
+    rules.push(
+      "these answers are entered in portal text fields, so use plain text without markdown",
+    );
   }
   if (formatting?.submissionMedium === "hard_copy_mail") {
     rules.push("the funder requires a mailed hard copy, so keep formatting simple and print-ready");
@@ -1973,7 +1995,10 @@ function step3Architecture(grant: object): Record<string, unknown> | null {
       ? { unallowableCosts: constraints.unallowableCosts.items }
       : {}),
     ...(constraints.fileNaming
-      ? { fileNamingRule: constraints.fileNaming.rule, safeFileNameRule: constraints.fileNaming.allowed }
+      ? {
+          fileNamingRule: constraints.fileNaming.rule,
+          safeFileNameRule: constraints.fileNaming.allowed,
+        }
       : {}),
     characterCountMode: constraints.characterCountMode ?? "including_spaces",
   };

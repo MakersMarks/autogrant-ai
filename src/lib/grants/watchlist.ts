@@ -5,6 +5,7 @@
  */
 
 import { isIsoDate } from "./deadlines";
+import { hasDeadlineDetail, normalizeDeadlineDetail, type DeadlineDetail } from "./deadline-detail";
 
 export type SavedGrant = {
   id: string;
@@ -13,6 +14,8 @@ export type SavedGrant = {
   /** ISO timestamp of when the applicant saved it. */
   savedAt: string;
   deadline?: string;
+  /** Exact deadline time, time zone and stated repeat cycle; no computed date. */
+  deadlineDetail?: DeadlineDetail;
   amount?: string;
   url?: string;
   source?: string;
@@ -27,6 +30,7 @@ export type SavedGrantInput = {
   title: string;
   funder?: string | null | undefined;
   deadline?: string | null | undefined;
+  deadlineDetail?: DeadlineDetail | null | undefined;
   amount?: string | null | undefined;
   url?: string | null | undefined;
   source?: string | null | undefined;
@@ -103,6 +107,8 @@ function parseSavedGrant(value: unknown): SavedGrant | null {
   };
   const deadline = clean(record["deadline"], 10);
   if (isIsoDate(deadline)) grant.deadline = deadline;
+  const deadlineDetail = normalizeDeadlineDetail(record["deadlineDetail"]);
+  if (hasDeadlineDetail(deadlineDetail)) grant.deadlineDetail = deadlineDetail;
   const amount = clean(record["amount"], MAX_AMOUNT_LENGTH);
   if (amount) grant.amount = amount;
   const source = clean(record["source"], MAX_SOURCE_LENGTH);
@@ -182,6 +188,8 @@ export function savedGrantFrom(input: SavedGrantInput, now: Date = new Date()): 
   };
   const deadline = clean(input.deadline, 10);
   if (isIsoDate(deadline)) grant.deadline = deadline;
+  const deadlineDetail = normalizeDeadlineDetail(input.deadlineDetail);
+  if (hasDeadlineDetail(deadlineDetail)) grant.deadlineDetail = deadlineDetail;
   const amount = clean(input.amount, MAX_AMOUNT_LENGTH);
   if (amount) grant.amount = amount;
   const source = clean(input.source, MAX_SOURCE_LENGTH);

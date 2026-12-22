@@ -201,8 +201,7 @@ export function Onboarding({
         funding_purpose: initial.funding_purpose ?? "",
         entity_type:
           initial.entity_type?.trim() || (guestEntity ? legalEntityProfileValue(guestEntity) : ""),
-        demographics:
-          initial.demographics?.length > 0 ? initial.demographics : guestIdentity,
+        demographics: initial.demographics?.length > 0 ? initial.demographics : guestIdentity,
         voice_sample: initial.voice_sample ?? "",
         business_answers: initial.business_answers ?? [],
       },
@@ -528,236 +527,239 @@ export function Onboarding({
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-8 sm:py-6"
         >
           <div className="space-y-5">
-        {step === 1 && (
-          <div className="space-y-4">
-            <div>
-              <h2 className="text-xl font-display font-bold">Who is applying?</h2>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                We put this name on every application you make.
-              </p>
-            </div>
-            <label className="block space-y-1 text-xs text-muted-foreground">
-              Project / business name
-              <input
-                aria-label="Project / business name"
-                value={p.project_name ?? ""}
-                onChange={(e) => setP({ ...p, project_name: e.target.value })}
-                placeholder="e.g., Mom's Catering Kitchen"
-                className="w-full rounded-xl border border-slate-300 bg-white p-3 text-foreground"
-              />
-              <span className="block text-[11px] leading-relaxed">
-                Leave it blank if the business does not have a name yet.
-              </span>
-            </label>
-            <BusinessStoryField
-              value={p.voice_sample ?? ""}
-              onChange={(voice_sample) => setP({ ...p, voice_sample })}
-            />
-            {choiceList(
-              "What is your business entity type?",
-              "The legal type of your business. Pick the closest one. You can change it later.",
-              ONBOARDING_ENTITY_CHOICES,
-              "entity_type",
+            {step === 1 && (
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-xl font-display font-bold">Who is applying?</h2>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    We put this name on every application you make.
+                  </p>
+                </div>
+                <label className="block space-y-1 text-xs text-muted-foreground">
+                  Project / business name
+                  <input
+                    aria-label="Project / business name"
+                    value={p.project_name ?? ""}
+                    onChange={(e) => setP({ ...p, project_name: e.target.value })}
+                    placeholder="e.g., Mom's Catering Kitchen"
+                    className="w-full rounded-xl border border-slate-300 bg-white p-3 text-foreground"
+                  />
+                  <span className="block text-[11px] leading-relaxed">
+                    Leave it blank if the business does not have a name yet.
+                  </span>
+                </label>
+                <BusinessStoryField
+                  value={p.voice_sample ?? ""}
+                  industry={p.industry}
+                  fundingPurpose={p.funding_purpose}
+                  onChange={(voice_sample) => setP({ ...p, voice_sample })}
+                />
+                {choiceList(
+                  "What is your business entity type?",
+                  "The legal type of your business. Pick the closest one. You can change it later.",
+                  ONBOARDING_ENTITY_CHOICES,
+                  "entity_type",
+                )}
+              </div>
             )}
-          </div>
-        )}
-        {step === 2 &&
-          choiceList(
-            "Which sector fits best?",
-            "The sector decides which federal and state programs we search. Pick the closest fit.",
-            SECTOR_CHOICES,
-            "sector_code",
-          )}
-        {step === 3 && (
-          <div className="space-y-4">
-            <div>
-              <h2 className="text-xl font-display font-bold">How much funding do you need?</h2>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                A rough total is fine. We use it to match award sizes. It is not a promise of money.
-              </p>
-            </div>
-            <label className="block space-y-1 text-xs text-muted-foreground">
-              Funding goal amount
-              <input
-                aria-label="Funding goal amount"
-                type="number"
-                min="1"
-                value={p.funding_goal.replace(/[^\d]/g, "")}
-                onChange={(e) => setP({ ...p, funding_goal: e.target.value })}
-                placeholder="e.g., 250000"
-                className="w-full p-3 rounded-xl border border-slate-300 bg-white text-foreground"
-              />
-              <span className="block text-[11px] leading-relaxed">
-                Dollars, no commas needed. You can change it at any time.
-              </span>
-            </label>
-          </div>
-        )}
-        {step === 4 && (
-          <QuizStep answers={quizAnswers} onChange={applyQuiz} skipQuestionIds={quizSkipIds} />
-        )}
-        {step === 5 && (
-          <div className="space-y-5">
-            <div>
-              <h2 className="text-xl font-display font-bold">Review your details</h2>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                These facts come from your earlier answers. Change any that are wrong. We do not
-                ask the same fact twice.
-              </p>
-            </div>
-            {qualifierCards.map((card, index) => (
-              <section
-                key={card.title}
-                aria-label={`Section ${index + 1} of ${qualifierCards.length}: ${card.title}`}
-                className="space-y-2 border-t border-border pt-4 first:border-0 first:pt-0"
-              >
-                <h3 className="text-base font-semibold">{card.title}</h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">{card.subtitle}</p>
-                {card.content}
-              </section>
-            ))}
-          </div>
-        )}
-        {step === 6 && (
-          <div className="space-y-3">
-            <h2 className="text-xl font-display font-bold">Your profile is ready</h2>
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
-              <p>
-                <strong>Project:</strong> {p.project_name || "Not specified"}
-              </p>
-              <p>
-                <strong>Business story:</strong>{" "}
-                {p.voice_sample?.trim()
-                  ? `${p.voice_sample.trim().slice(0, 180)}${p.voice_sample.trim().length > 180 ? "…" : ""}`
-                  : "Not specified"}
-              </p>
-              <p>
-                <strong>Follow-ups answered:</strong> {answeredFollowUps}
-              </p>
-              <p>
-                <strong>Entity type:</strong> {p.entity_type}
-              </p>
-              <p>
-                <strong>Sector:</strong>{" "}
-                {p.sector_code ? sectorName(p.sector_code) : "Not chosen yet"}
-              </p>
-              <p>
-                <strong>Goal:</strong> {p.funding_goal}
-              </p>
-              <p>
-                <strong>Demographics:</strong> {p.demographics.join(", ") || "None"}
-              </p>
-              <p>
-                <strong>Lifecycle:</strong> {p.lifecycle_stage || "Not specified"}
-              </p>
-              {p.lifecycle_stage ? (
-                <>
+            {step === 2 &&
+              choiceList(
+                "Which sector fits best?",
+                "The sector decides which federal and state programs we search. Pick the closest fit.",
+                SECTOR_CHOICES,
+                "sector_code",
+              )}
+            {step === 3 && (
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-xl font-display font-bold">How much funding do you need?</h2>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    A rough total is fine. We use it to match award sizes. It is not a promise of
+                    money.
+                  </p>
+                </div>
+                <label className="block space-y-1 text-xs text-muted-foreground">
+                  Funding goal amount
+                  <input
+                    aria-label="Funding goal amount"
+                    type="number"
+                    min="1"
+                    value={p.funding_goal.replace(/[^\d]/g, "")}
+                    onChange={(e) => setP({ ...p, funding_goal: e.target.value })}
+                    placeholder="e.g., 250000"
+                    className="w-full p-3 rounded-xl border border-slate-300 bg-white text-foreground"
+                  />
+                  <span className="block text-[11px] leading-relaxed">
+                    Dollars, no commas needed. You can change it at any time.
+                  </span>
+                </label>
+              </div>
+            )}
+            {step === 4 && (
+              <QuizStep answers={quizAnswers} onChange={applyQuiz} skipQuestionIds={quizSkipIds} />
+            )}
+            {step === 5 && (
+              <div className="space-y-5">
+                <div>
+                  <h2 className="text-xl font-display font-bold">Review your details</h2>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    These facts come from your earlier answers. Change any that are wrong. We do not
+                    ask the same fact twice.
+                  </p>
+                </div>
+                {qualifierCards.map((card, index) => (
+                  <section
+                    key={card.title}
+                    aria-label={`Section ${index + 1} of ${qualifierCards.length}: ${card.title}`}
+                    className="space-y-2 border-t border-border pt-4 first:border-0 first:pt-0"
+                  >
+                    <h3 className="text-base font-semibold">{card.title}</h3>
+                    <p className="text-sm leading-relaxed text-muted-foreground">{card.subtitle}</p>
+                    {card.content}
+                  </section>
+                ))}
+              </div>
+            )}
+            {step === 6 && (
+              <div className="space-y-3">
+                <h2 className="text-xl font-display font-bold">Your profile is ready</h2>
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
                   <p>
-                    <strong>Readiness track:</strong>{" "}
-                    {readinessTrackLabel(readinessTrackFor(p.lifecycle_stage, p.entity_type))}
+                    <strong>Project:</strong> {p.project_name || "Not specified"}
                   </p>
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    {readinessNextStep(readinessTrackFor(p.lifecycle_stage, p.entity_type))}
+                  <p>
+                    <strong>Business story:</strong>{" "}
+                    {p.voice_sample?.trim()
+                      ? `${p.voice_sample.trim().slice(0, 180)}${p.voice_sample.trim().length > 180 ? "…" : ""}`
+                      : "Not specified"}
                   </p>
-                </>
-              ) : null}
-              <p>
-                <strong>City:</strong> {place.city || "Not specified"}
-              </p>
-              <p>
-                <strong>State:</strong> {place.stateName || "Not specified"}
-              </p>
-              <p>
-                <strong>Capital Need:</strong> {p.funding_purpose || "Not specified"}
-              </p>
-            </div>
-            {saveError && (
-              <p role="alert" className="text-sm text-destructive">
-                {saveError}
-              </p>
+                  <p>
+                    <strong>Follow-ups answered:</strong> {answeredFollowUps}
+                  </p>
+                  <p>
+                    <strong>Entity type:</strong> {p.entity_type}
+                  </p>
+                  <p>
+                    <strong>Sector:</strong>{" "}
+                    {p.sector_code ? sectorName(p.sector_code) : "Not chosen yet"}
+                  </p>
+                  <p>
+                    <strong>Goal:</strong> {p.funding_goal}
+                  </p>
+                  <p>
+                    <strong>Demographics:</strong> {p.demographics.join(", ") || "None"}
+                  </p>
+                  <p>
+                    <strong>Lifecycle:</strong> {p.lifecycle_stage || "Not specified"}
+                  </p>
+                  {p.lifecycle_stage ? (
+                    <>
+                      <p>
+                        <strong>Readiness track:</strong>{" "}
+                        {readinessTrackLabel(readinessTrackFor(p.lifecycle_stage, p.entity_type))}
+                      </p>
+                      <p className="text-[11px] leading-relaxed text-muted-foreground">
+                        {readinessNextStep(readinessTrackFor(p.lifecycle_stage, p.entity_type))}
+                      </p>
+                    </>
+                  ) : null}
+                  <p>
+                    <strong>City:</strong> {place.city || "Not specified"}
+                  </p>
+                  <p>
+                    <strong>State:</strong> {place.stateName || "Not specified"}
+                  </p>
+                  <p>
+                    <strong>Capital Need:</strong> {p.funding_purpose || "Not specified"}
+                  </p>
+                </div>
+                {saveError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {saveError}
+                  </p>
+                )}
+              </div>
             )}
-          </div>
-        )}
           </div>
         </div>
         <div className="shrink-0 border-t border-slate-200 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-8 sm:py-4">
-        <div className="flex gap-3">
-          {step > 1 && (
+          <div className="flex gap-3">
+            {step > 1 && (
+              <button
+                onClick={() => setStep(step - 1)}
+                className="min-h-11 rounded-xl bg-secondary px-5 py-3 text-xs font-bold uppercase text-secondary-foreground"
+              >
+                Back
+              </button>
+            )}
             <button
-              onClick={() => setStep(step - 1)}
-              className="min-h-11 rounded-xl bg-secondary px-5 py-3 text-xs font-bold uppercase text-secondary-foreground"
+              disabled={saving}
+              onClick={async () => {
+                if (step < 6) return setStep(step + 1);
+                // Without these two the dashboard cannot leave its empty state and
+                // grant scoring refuses to run, so the wizard must not certify a
+                // profile that is missing them.
+                const missingIntake = [
+                  !p.entity_type.trim() && "business entity type",
+                  !p.sector_code.trim() && "sector",
+                  !p.industry?.trim() && "industry",
+                  !p.lifecycle_stage.trim() && "business stage",
+                  !p.funding_purpose.trim() && "primary capital need",
+                  !p.funding_goal.trim() && "funding goal",
+                  (p.voice_sample?.trim().length ?? 0) < 20 && "business story",
+                ].filter(Boolean) as string[];
+                if (missingIntake.length) {
+                  setSaveError(
+                    `Grant matching needs a few more answers. Add: ${missingIntake.join(", ")}. Use Back to fill them in.`,
+                  );
+                  return;
+                }
+                if (!place.city.trim() || !place.stateCode) {
+                  setSaveError(
+                    "Add your city and state. Grant matching and drafts use your location.",
+                  );
+                  return;
+                }
+                setSaving(true);
+                setSaveError("");
+                try {
+                  const questions = businessFollowUpQuestionsFor({
+                    story: p.voice_sample ?? "",
+                    sectorCode: p.sector_code,
+                    industry: p.industry,
+                    stage: p.lifecycle_stage,
+                  });
+                  const business_answers = answersWithQuizPrefills(
+                    p.business_answers ?? [],
+                    questions,
+                    quizAnswers,
+                  )
+                    .map((answer) => {
+                      const question = questions.find((item) => item.id === answer.id);
+                      return question
+                        ? { ...answer, label: question.label, question: question.question }
+                        : null;
+                    })
+                    .filter((answer): answer is BusinessAnswer => Boolean(answer));
+                  await onComplete({ ...p, business_answers });
+                  if (draftKey) window.localStorage.removeItem(draftKey);
+                  const savedStepKey = stepKeyFor(userId);
+                  if (savedStepKey) window.localStorage.removeItem(savedStepKey);
+                } catch (error) {
+                  setSaveError(
+                    error instanceof Error
+                      ? error.message
+                      : "Could not save your profile. Please try again.",
+                  );
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              className="min-h-11 flex-1 rounded-xl bg-primary px-4 py-3 text-xs font-bold uppercase text-primary-foreground disabled:opacity-50"
             >
-              Back
+              {step === 6 ? (saving ? "Saving…" : "Launch Web Platform") : "Continue"}
             </button>
-          )}
-          <button
-            disabled={saving}
-            onClick={async () => {
-              if (step < 6) return setStep(step + 1);
-              // Without these two the dashboard cannot leave its empty state and
-              // grant scoring refuses to run, so the wizard must not certify a
-              // profile that is missing them.
-              const missingIntake = [
-                !p.entity_type.trim() && "business entity type",
-                !p.sector_code.trim() && "sector",
-                !p.industry?.trim() && "industry",
-                !p.lifecycle_stage.trim() && "business stage",
-                !p.funding_purpose.trim() && "primary capital need",
-                !p.funding_goal.trim() && "funding goal",
-                (p.voice_sample?.trim().length ?? 0) < 20 && "business story",
-              ].filter(Boolean) as string[];
-              if (missingIntake.length) {
-                setSaveError(
-                  `Grant matching needs a few more answers. Add: ${missingIntake.join(", ")}. Use Back to fill them in.`,
-                );
-                return;
-              }
-              if (!place.city.trim() || !place.stateCode) {
-                setSaveError(
-                  "Add your city and state. Grant matching and drafts use your location.",
-                );
-                return;
-              }
-              setSaving(true);
-              setSaveError("");
-              try {
-                const questions = businessFollowUpQuestionsFor({
-                  story: p.voice_sample ?? "",
-                  sectorCode: p.sector_code,
-                  industry: p.industry,
-                  stage: p.lifecycle_stage,
-                });
-                const business_answers = answersWithQuizPrefills(
-                  p.business_answers ?? [],
-                  questions,
-                  quizAnswers,
-                )
-                  .map((answer) => {
-                    const question = questions.find((item) => item.id === answer.id);
-                    return question
-                      ? { ...answer, label: question.label, question: question.question }
-                      : null;
-                  })
-                  .filter((answer): answer is BusinessAnswer => Boolean(answer));
-                await onComplete({ ...p, business_answers });
-                if (draftKey) window.localStorage.removeItem(draftKey);
-                const savedStepKey = stepKeyFor(userId);
-                if (savedStepKey) window.localStorage.removeItem(savedStepKey);
-              } catch (error) {
-                setSaveError(
-                  error instanceof Error
-                    ? error.message
-                    : "Could not save your profile. Please try again.",
-                );
-              } finally {
-                setSaving(false);
-              }
-            }}
-            className="min-h-11 flex-1 rounded-xl bg-primary px-4 py-3 text-xs font-bold uppercase text-primary-foreground disabled:opacity-50"
-          >
-            {step === 6 ? (saving ? "Saving…" : "Launch Web Platform") : "Continue"}
-          </button>
-        </div>
+          </div>
         </div>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { GrantsIndexPage, type GrantsIndexHub } from "@/components/marketing/Gra
 import { hubListedCount, publishedHubs, stateMapData } from "@/lib/grants/public-hubs";
 import { getPublicDirectory } from "@/lib/grants/public-directory.functions";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { countConfirmedOpen } from "@/lib/grants/opportunity-status";
 
 const TITLE = "Small Business Grants by Trade and State | AutoGrant AI";
 const DESCRIPTION =
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/grants/")({
       hubs,
       states: stateMapData(today, rows),
       checkedDate: directory.checkedDate,
-      total: rows.length,
+      total: countConfirmedOpen(rows),
     };
   },
   head: () => ({

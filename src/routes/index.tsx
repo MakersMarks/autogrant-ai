@@ -1016,238 +1016,243 @@ function IndexComponent() {
     return () => subscription.unsubscribe();
   }, []);
 
-  const reloadWorkspace = useCallback(async function reloadWorkspace() {
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError) {
-      setStatusMessage(`Could not check your sign-in while reloading: ${authError.message}`);
-      return;
-    }
-    try {
-      await repairWorkspaceDuplicates();
-    } catch {
-      // Workspace loading continues even if cleanup is unavailable.
-    }
-    const [profileResult, documentsResult, applicationsResult] = await Promise.all([
-      supabase.from("profiles").select("*").maybeSingle(),
-      supabase.from("vault_documents").select("*").order("created_at", { ascending: false }),
-      supabase.from("applications").select("*").order("created_at", { ascending: false }),
-    ]);
-    const loadErrors = [
-      profileResult.error,
-      documentsResult.error,
-      applicationsResult.error,
-    ].filter(Boolean);
-    if (loadErrors.length) {
-      setStatusMessage(
-        `Could not load all of your workspace: ${loadErrors.map((error) => error?.message).join("; ")}`,
-      );
-      return;
-    }
-    const profile = profileResult.data;
-    const documents = documentsResult.data;
-    const applications = applicationsResult.data;
-
-    const metaBank = authData.user?.user_metadata?.["business_bank_account"] as
-      LinkedBusinessBankAccount | undefined;
-    const metaDeposits = authData.user?.user_metadata?.["business_bank_deposits"] as
-      BankDepositRecord[] | undefined;
-    if (metaBank) {
-      setBankAccount({ ...DEFAULT_BANK_ACCOUNT, ...metaBank });
-    } else if (typeof window !== "undefined") {
-      const rawBank = window.localStorage.getItem("autogrant.bankAccount");
-      if (rawBank) {
-        try {
-          setBankAccount({ ...DEFAULT_BANK_ACCOUNT, ...JSON.parse(rawBank) });
-        } catch {
-          setBankAccount(DEFAULT_BANK_ACCOUNT);
-        }
+  const reloadWorkspace = useCallback(
+    async function reloadWorkspace() {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) {
+        setStatusMessage(`Could not check your sign-in while reloading: ${authError.message}`);
+        return;
       }
-    }
-    if (Array.isArray(metaDeposits)) {
-      setBankDeposits(metaDeposits);
-    } else if (typeof window !== "undefined") {
-      const rawDeposits = window.localStorage.getItem("autogrant.bankDeposits");
-      if (rawDeposits) {
-        try {
-          const parsed = JSON.parse(rawDeposits);
-          if (Array.isArray(parsed)) setBankDeposits(parsed);
-        } catch {
-          setBankDeposits([]);
-        }
-      }
-    }
-
-    if (profile) {
-      // A row the signup trigger created still carries the column defaults. On a
-      // first login those are placeholders, not answers, so they are cleared
-      // before they can appear as the applicant's legal entity or funding goal.
-      // "Finish later" writes a browser draft. Fill blank profile fields from it
-      // so the wizard answers are not lost, and never overwrite a saved answer.
-      const loadedProfile = mergeOnboardingDraft(
-        stripUnsavedProfileDefaults(profile),
-        authData.user?.id,
-      );
-      // Older builds could save a stage-selector label in entity_type. Never
-      // feed that back into the legal-entity field; show the honest unset
-      // value so the next intake save repairs the record.
-      const legalEntityType = normalizeLegalEntityType(loadedProfile.entity_type);
-      setIntake({
-        project_name: loadedProfile.project_name,
-        industry: loadedProfile.industry,
-        lifecycle_stage: loadedProfile.lifecycle_stage,
-        sector_code: loadedProfile.sector_code,
-        entity_type: legalEntityType,
-        funding_goal: loadedProfile.funding_goal,
-        demographics: loadedProfile.demographics,
-        location: loadedProfile.location,
-        funding_purpose: loadedProfile.funding_purpose,
-        voice_sample: loadedProfile.voice_sample ?? "",
-      });
-      setBusinessStory(loadedProfile.voice_sample ?? "");
-      setBusinessAnswers(
-        businessAnswersFromMetadata(authData.user?.user_metadata?.["business_answers"]),
-      );
-      setShowQuestionnaire(loadedProfile.onboarded !== true);
-      setSelectedSector(loadedProfile.sector_code);
-      const persistedStage =
-        authData.user?.user_metadata?.["business_stage"] ??
-        window.localStorage.getItem("autogrant.businessStage");
-      const persistedBusinessStage =
-        persistedStage === "pre_launch" ||
-        persistedStage === "early_business" ||
-        persistedStage === "established"
-          ? persistedStage
-          : null;
-      // A legal entity is not a lifecycle. Only a legacy exact stage label in
-      // entity_type is used as a last-resort stage signal, never a legal
-      // entity such as "Sole Proprietor / Creator".
-      const legacyEntityStage = isStageOptionValue(loadedProfile.entity_type)
-        ? businessStageFromLifecycle(loadedProfile.entity_type)
-        : null;
-      const resolvedStage =
-        businessStageFromLifecycle(loadedProfile.lifecycle_stage) ??
-        persistedBusinessStage ??
-        legacyEntityStage ??
-        "established";
-      setBusinessStage(resolvedStage);
-      setEntityType(stageOptionForStage(resolvedStage));
-      window.localStorage.setItem("autogrant.businessStage", resolvedStage);
-      setFundingGoal(Number(String(loadedProfile.funding_goal ?? "").replace(/[^0-9.]/g, "")) || 0);
-      setAutopilot(!!loadedProfile.autopilot);
-      setVoiceProfile(loadedProfile.voice_profile ?? "");
-      setSettingsEmail(loadedProfile.email ?? "");
-      setSettingsProjectName(loadedProfile.project_name ?? "");
-      {
-        const parsed = parseLocation(loadedProfile.location ?? "");
-        setSettingsStreet(parsed.street);
-        setSettingsCity(parsed.city);
-        setSettingsCounty(parsed.county);
-        setSettingsStateCode(parsed.stateCode);
-        setSettingsPostalCode(parsed.postalCode);
-      }
-      setSettingsFundingGoal(String(loadedProfile.funding_goal ?? ""));
-      setEligibilityFacts(eligibilityFactsFromProfile(profile));
-      setEligibilityFactsSupported(profileSupportsEligibilityFacts(profile));
-      const profileRow = profile as { ein?: unknown; uei?: unknown };
-      setProfileEin(typeof profileRow.ein === "string" ? profileRow.ein.trim() : "");
-      setProfileUei(typeof profileRow.uei === "string" ? profileRow.uei.trim() : "");
-    } else {
-      setShowQuestionnaire(true);
-      setProfileEin("");
-      setProfileUei("");
-      setSettingsProjectName("");
-      setSettingsStreet("");
-      setSettingsCity("");
-      setSettingsCounty("");
-      setSettingsStateCode("");
-      setSettingsPostalCode("");
-      setSettingsFundingGoal("");
-      setIntake({
-        project_name: "",
-        industry: "",
-        lifecycle_stage: "",
-        // Empty, not the schema default: a brand-new row must not look answered.
-        sector_code: "",
-        entity_type: "Not registered yet",
-        funding_goal: "",
-        demographics: [],
-        location: "",
-        funding_purpose: "",
-        voice_sample: "",
-      });
-      setBusinessStory("");
-      setBusinessAnswers([]);
-      setEligibilityFacts(EMPTY_ELIGIBILITY_FACTS);
-      setEligibilityFactsSupported(false);
-    }
-    setSettingsName(authData.user?.user_metadata?.["name"] ?? "");
-    setSettingsPhone(authData.user?.user_metadata?.["phone"] ?? "");
-    setNotificationsEnabled(authData.user?.user_metadata?.["notification_opt_in"] === true);
-    const savedSupportEmail = authData.user?.user_metadata?.[SUPPORT_EMAIL_METADATA_KEY];
-    const normalizedSupportEmail =
-      typeof savedSupportEmail === "string" ? normalizeSupportEmail(savedSupportEmail) : "";
-    setSupportEmail(normalizedSupportEmail);
-    setSupportEmailDraft(normalizedSupportEmail);
-    setSupportStatusRequest(
-      parseSupportStatusRequest(
-        authData.user?.user_metadata?.[SUPPORT_STATUS_REQUEST_METADATA_KEY],
-      ),
-    );
-    const lastAccess = authData.user?.user_metadata?.[SUPPORT_LAST_ACCESS_METADATA_KEY];
-    setSupportLastAccessAt(typeof lastAccess === "string" ? lastAccess : "");
-    const lastAccessBy = authData.user?.user_metadata?.["support_last_access_by"];
-    setSupportLastAccessBy(typeof lastAccessBy === "string" ? lastAccessBy : "");
-    setVaultDocs(
-      (documents ?? []).map((d) => {
-        const categoryTag = resolveVaultCategory(d.slot_key, d.category_tag);
-        return {
-          id: d.id,
-          name: d.file_name,
-          size: d.size_bytes,
-          type: d.mime_type,
-          uploadedAt: d.created_at,
-          storagePath: d.storage_path,
-          slotKey: resolveVaultSlotKey(d.slot_key, d.file_name),
-          ...(categoryTag ? { categoryTag } : {}),
-          ...(d.grant_id ? { grantId: d.grant_id } : {}),
-        };
-      }),
-    );
-    // Deadlines and task lists follow the account: copy the saved plan into the
-    // browser cache before the tracker reads it, and upload any older plan that
-    // only ever existed in this browser.
-    hydrateApplicationPlans(applications ?? []);
-    setProposals((applications ?? []).map(applicationToProposal));
-    setProfileLoaded(true);
-
-    // Older Vault uploads may predate a parser fix. Read them once per account
-    // in this browser and fill empty profile columns from real document text.
-    const loadedUserId = authData.user?.id;
-    if (loadedUserId && (documents?.length ?? 0) > 0) {
-      const syncKey = `autogrant.vaultFactsSync.v1:${loadedUserId}`;
-      let alreadySynced = false;
       try {
-        alreadySynced = window.localStorage.getItem(syncKey) === "1";
+        await repairWorkspaceDuplicates();
       } catch {
-        alreadySynced = false;
+        // Workspace loading continues even if cleanup is unavailable.
       }
-      if (!alreadySynced && vaultFactsSyncedFor.current !== loadedUserId) {
-        vaultFactsSyncedFor.current = loadedUserId;
-        void syncVaultProfileFacts()
-          .then((result) => {
-            try {
-              window.localStorage.setItem(syncKey, "1");
-            } catch {
-              // A blocked browser store only means the scan checks again later.
-            }
-            if (result.applied.length > 0) void reloadWorkspace();
-          })
-          .catch(() => {
-            vaultFactsSyncedFor.current = null;
-          });
+      const [profileResult, documentsResult, applicationsResult] = await Promise.all([
+        supabase.from("profiles").select("*").maybeSingle(),
+        supabase.from("vault_documents").select("*").order("created_at", { ascending: false }),
+        supabase.from("applications").select("*").order("created_at", { ascending: false }),
+      ]);
+      const loadErrors = [
+        profileResult.error,
+        documentsResult.error,
+        applicationsResult.error,
+      ].filter(Boolean);
+      if (loadErrors.length) {
+        setStatusMessage(
+          `Could not load all of your workspace: ${loadErrors.map((error) => error?.message).join("; ")}`,
+        );
+        return;
       }
-    }
-  }, [syncVaultProfileFacts]);
+      const profile = profileResult.data;
+      const documents = documentsResult.data;
+      const applications = applicationsResult.data;
+
+      const metaBank = authData.user?.user_metadata?.["business_bank_account"] as
+        LinkedBusinessBankAccount | undefined;
+      const metaDeposits = authData.user?.user_metadata?.["business_bank_deposits"] as
+        BankDepositRecord[] | undefined;
+      if (metaBank) {
+        setBankAccount({ ...DEFAULT_BANK_ACCOUNT, ...metaBank });
+      } else if (typeof window !== "undefined") {
+        const rawBank = window.localStorage.getItem("autogrant.bankAccount");
+        if (rawBank) {
+          try {
+            setBankAccount({ ...DEFAULT_BANK_ACCOUNT, ...JSON.parse(rawBank) });
+          } catch {
+            setBankAccount(DEFAULT_BANK_ACCOUNT);
+          }
+        }
+      }
+      if (Array.isArray(metaDeposits)) {
+        setBankDeposits(metaDeposits);
+      } else if (typeof window !== "undefined") {
+        const rawDeposits = window.localStorage.getItem("autogrant.bankDeposits");
+        if (rawDeposits) {
+          try {
+            const parsed = JSON.parse(rawDeposits);
+            if (Array.isArray(parsed)) setBankDeposits(parsed);
+          } catch {
+            setBankDeposits([]);
+          }
+        }
+      }
+
+      if (profile) {
+        // A row the signup trigger created still carries the column defaults. On a
+        // first login those are placeholders, not answers, so they are cleared
+        // before they can appear as the applicant's legal entity or funding goal.
+        // "Finish later" writes a browser draft. Fill blank profile fields from it
+        // so the wizard answers are not lost, and never overwrite a saved answer.
+        const loadedProfile = mergeOnboardingDraft(
+          stripUnsavedProfileDefaults(profile),
+          authData.user?.id,
+        );
+        // Older builds could save a stage-selector label in entity_type. Never
+        // feed that back into the legal-entity field; show the honest unset
+        // value so the next intake save repairs the record.
+        const legalEntityType = normalizeLegalEntityType(loadedProfile.entity_type);
+        setIntake({
+          project_name: loadedProfile.project_name,
+          industry: loadedProfile.industry,
+          lifecycle_stage: loadedProfile.lifecycle_stage,
+          sector_code: loadedProfile.sector_code,
+          entity_type: legalEntityType,
+          funding_goal: loadedProfile.funding_goal,
+          demographics: loadedProfile.demographics,
+          location: loadedProfile.location,
+          funding_purpose: loadedProfile.funding_purpose,
+          voice_sample: loadedProfile.voice_sample ?? "",
+        });
+        setBusinessStory(loadedProfile.voice_sample ?? "");
+        setBusinessAnswers(
+          businessAnswersFromMetadata(authData.user?.user_metadata?.["business_answers"]),
+        );
+        setShowQuestionnaire(loadedProfile.onboarded !== true);
+        setSelectedSector(loadedProfile.sector_code);
+        const persistedStage =
+          authData.user?.user_metadata?.["business_stage"] ??
+          window.localStorage.getItem("autogrant.businessStage");
+        const persistedBusinessStage =
+          persistedStage === "pre_launch" ||
+          persistedStage === "early_business" ||
+          persistedStage === "established"
+            ? persistedStage
+            : null;
+        // A legal entity is not a lifecycle. Only a legacy exact stage label in
+        // entity_type is used as a last-resort stage signal, never a legal
+        // entity such as "Sole Proprietor / Creator".
+        const legacyEntityStage = isStageOptionValue(loadedProfile.entity_type)
+          ? businessStageFromLifecycle(loadedProfile.entity_type)
+          : null;
+        const resolvedStage =
+          businessStageFromLifecycle(loadedProfile.lifecycle_stage) ??
+          persistedBusinessStage ??
+          legacyEntityStage ??
+          "established";
+        setBusinessStage(resolvedStage);
+        setEntityType(stageOptionForStage(resolvedStage));
+        window.localStorage.setItem("autogrant.businessStage", resolvedStage);
+        setFundingGoal(
+          Number(String(loadedProfile.funding_goal ?? "").replace(/[^0-9.]/g, "")) || 0,
+        );
+        setAutopilot(!!loadedProfile.autopilot);
+        setVoiceProfile(loadedProfile.voice_profile ?? "");
+        setSettingsEmail(loadedProfile.email ?? "");
+        setSettingsProjectName(loadedProfile.project_name ?? "");
+        {
+          const parsed = parseLocation(loadedProfile.location ?? "");
+          setSettingsStreet(parsed.street);
+          setSettingsCity(parsed.city);
+          setSettingsCounty(parsed.county);
+          setSettingsStateCode(parsed.stateCode);
+          setSettingsPostalCode(parsed.postalCode);
+        }
+        setSettingsFundingGoal(String(loadedProfile.funding_goal ?? ""));
+        setEligibilityFacts(eligibilityFactsFromProfile(profile));
+        setEligibilityFactsSupported(profileSupportsEligibilityFacts(profile));
+        const profileRow = profile as { ein?: unknown; uei?: unknown };
+        setProfileEin(typeof profileRow.ein === "string" ? profileRow.ein.trim() : "");
+        setProfileUei(typeof profileRow.uei === "string" ? profileRow.uei.trim() : "");
+      } else {
+        setShowQuestionnaire(true);
+        setProfileEin("");
+        setProfileUei("");
+        setSettingsProjectName("");
+        setSettingsStreet("");
+        setSettingsCity("");
+        setSettingsCounty("");
+        setSettingsStateCode("");
+        setSettingsPostalCode("");
+        setSettingsFundingGoal("");
+        setIntake({
+          project_name: "",
+          industry: "",
+          lifecycle_stage: "",
+          // Empty, not the schema default: a brand-new row must not look answered.
+          sector_code: "",
+          entity_type: "Not registered yet",
+          funding_goal: "",
+          demographics: [],
+          location: "",
+          funding_purpose: "",
+          voice_sample: "",
+        });
+        setBusinessStory("");
+        setBusinessAnswers([]);
+        setEligibilityFacts(EMPTY_ELIGIBILITY_FACTS);
+        setEligibilityFactsSupported(false);
+      }
+      setSettingsName(authData.user?.user_metadata?.["name"] ?? "");
+      setSettingsPhone(authData.user?.user_metadata?.["phone"] ?? "");
+      setNotificationsEnabled(authData.user?.user_metadata?.["notification_opt_in"] === true);
+      const savedSupportEmail = authData.user?.user_metadata?.[SUPPORT_EMAIL_METADATA_KEY];
+      const normalizedSupportEmail =
+        typeof savedSupportEmail === "string" ? normalizeSupportEmail(savedSupportEmail) : "";
+      setSupportEmail(normalizedSupportEmail);
+      setSupportEmailDraft(normalizedSupportEmail);
+      setSupportStatusRequest(
+        parseSupportStatusRequest(
+          authData.user?.user_metadata?.[SUPPORT_STATUS_REQUEST_METADATA_KEY],
+        ),
+      );
+      const lastAccess = authData.user?.user_metadata?.[SUPPORT_LAST_ACCESS_METADATA_KEY];
+      setSupportLastAccessAt(typeof lastAccess === "string" ? lastAccess : "");
+      const lastAccessBy = authData.user?.user_metadata?.["support_last_access_by"];
+      setSupportLastAccessBy(typeof lastAccessBy === "string" ? lastAccessBy : "");
+      setVaultDocs(
+        (documents ?? []).map((d) => {
+          const categoryTag = resolveVaultCategory(d.slot_key, d.category_tag);
+          return {
+            id: d.id,
+            name: d.file_name,
+            size: d.size_bytes,
+            type: d.mime_type,
+            uploadedAt: d.created_at,
+            storagePath: d.storage_path,
+            slotKey: resolveVaultSlotKey(d.slot_key, d.file_name),
+            ...(categoryTag ? { categoryTag } : {}),
+            ...(d.grant_id ? { grantId: d.grant_id } : {}),
+          };
+        }),
+      );
+      // Deadlines and task lists follow the account: copy the saved plan into the
+      // browser cache before the tracker reads it, and upload any older plan that
+      // only ever existed in this browser.
+      hydrateApplicationPlans(applications ?? []);
+      setProposals((applications ?? []).map(applicationToProposal));
+      setProfileLoaded(true);
+
+      // Older Vault uploads may predate a parser fix. Read them once per account
+      // in this browser and fill empty profile columns from real document text.
+      const loadedUserId = authData.user?.id;
+      if (loadedUserId && (documents?.length ?? 0) > 0) {
+        const syncKey = `autogrant.vaultFactsSync.v1:${loadedUserId}`;
+        let alreadySynced = false;
+        try {
+          alreadySynced = window.localStorage.getItem(syncKey) === "1";
+        } catch {
+          alreadySynced = false;
+        }
+        if (!alreadySynced && vaultFactsSyncedFor.current !== loadedUserId) {
+          vaultFactsSyncedFor.current = loadedUserId;
+          void syncVaultProfileFacts()
+            .then((result) => {
+              try {
+                window.localStorage.setItem(syncKey, "1");
+              } catch {
+                // A blocked browser store only means the scan checks again later.
+              }
+              if (result.applied.length > 0) void reloadWorkspace();
+            })
+            .catch(() => {
+              vaultFactsSyncedFor.current = null;
+            });
+        }
+      }
+    },
+    [syncVaultProfileFacts],
+  );
 
   const syncBankDeposits = useCallback(async () => {
     setSyncingBank(true);
@@ -1706,12 +1711,7 @@ function IndexComponent() {
     } catch {
       // Keep the answers already loaded with the session.
     }
-    const verdict = draftVerdict(
-      grant,
-      verdictProfile,
-      savedEligibility,
-      intake?.industry ?? "",
-    );
+    const verdict = draftVerdict(grant, verdictProfile, savedEligibility, intake?.industry ?? "");
     if (verdict.status === "blocked") {
       setStatusMessage(`${grant.title}: ${verdict.reason}`);
       trackEvent("draft_blocked", {
@@ -1783,7 +1783,8 @@ function IndexComponent() {
   const remainingNeeded = Math.max(fundingGoal - totalAwarded, 0);
   const fundingProgress =
     fundingGoal > 0 ? Math.min(Math.round((totalAwarded / fundingGoal) * 100), 100) : 0;
-  const setupDialogOpen = showQuestionnaire && Boolean(userSession) && !showAuth && !onboardingDismissed;
+  const setupDialogOpen =
+    showQuestionnaire && Boolean(userSession) && !showAuth && !onboardingDismissed;
 
   useEffect(() => {
     if (!setupDialogOpen) return;
@@ -2343,9 +2344,7 @@ function IndexComponent() {
               )}
               <section className="space-y-4 rounded-2xl border border-forest/10 bg-white p-5 shadow-[0_12px_30px_-24px_rgba(10,46,35,0.45)]">
                 <div>
-                  <h3 className="font-headline text-base font-bold text-forest">
-                    Grant readiness
-                  </h3>
+                  <h3 className="font-headline text-base font-bold text-forest">Grant readiness</h3>
                   <p className="text-xs text-slate-600">
                     The profile and files saved in your workspace right now.
                   </p>
@@ -3522,6 +3521,27 @@ function IndexComponent() {
           }
           if (action.type === "search_grants" || action.type === "analyze_guidelines")
             setCockpitView("Grants");
+          if (action.type === "start_grant_playbook") {
+            setCockpitView("Tracker");
+            setStatusMessage("Stark added the grant to your tracker and opened its playbook.");
+            void handleDraftProposal({
+              id: action.grantId,
+              title: action.title,
+              funder: action.funder,
+              amount: action.amount,
+              fit: "",
+              tier: "",
+              categoryCode: selectedSector,
+              eligibilityReason: "",
+              deadline: "",
+              ...(action.guidelinesUrl ? { guidelinesUrl: action.guidelinesUrl } : {}),
+              ...(action.portalUrl
+                ? { portalUrl: action.portalUrl, officialUrl: action.portalUrl }
+                : {}),
+            });
+            void reloadWorkspace();
+            return;
+          }
           if (
             action.type === "save_application" ||
             action.type === "update_application_status" ||

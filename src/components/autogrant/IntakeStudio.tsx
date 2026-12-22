@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
+import { BusinessSemanticReflection } from "./BusinessInterview";
+import { SEMANTIC_STORY_PLACEHOLDER } from "@/lib/grants/business-semantic-profile";
 import { saveEligibilityFacts, saveIntake } from "@/lib/ai/ai.functions";
 import type { Intake } from "@/lib/ai/proposal-policy";
 import {
@@ -44,6 +46,7 @@ export function IntakeStudio({
   onError: (message: string) => void;
 }) {
   const [intake, setIntake] = useState(initial);
+  const storyRef = useRef<HTMLTextAreaElement>(null);
   const [factsDraft, setFactsDraft] = useState(() => answeredEligibilityFacts(facts));
   const [busy, setBusy] = useState(false);
   const save = useServerFn(saveIntake);
@@ -112,21 +115,34 @@ export function IntakeStudio({
         </p>
       </div>
       <h3 className="text-sm font-semibold">Business basics</h3>
-      <label className="block space-y-1 text-xs text-muted-foreground">
-        Tell us about your business
-        <textarea
-          className={`${inputClass} min-h-28`}
-          aria-label="Tell us about your business"
-          value={intake.voice_sample ?? ""}
-          maxLength={4000}
-          onChange={(e) => setIntake({ ...intake, voice_sample: e.target.value })}
-          placeholder="What do you make or do? Who do you serve? What have you already done? What do you need the money to pay for?"
-        />
+      <div className="space-y-2 text-xs text-muted-foreground">
+        <label className="block space-y-1">
+          <span className="text-sm font-semibold text-foreground">Tell us about your business</span>
+          <textarea
+            ref={storyRef}
+            className={`${inputClass} min-h-28 text-base sm:text-sm`}
+            aria-label="Tell us about your business"
+            value={intake.voice_sample ?? ""}
+            maxLength={4000}
+            onChange={(e) => setIntake({ ...intake, voice_sample: e.target.value })}
+            placeholder={SEMANTIC_STORY_PLACEHOLDER}
+          />
+        </label>
         <span className="block text-[11px] leading-relaxed">
-          We use this to find grants, ask follow-ups and match your voice in drafts. You can change
-          it here at any time. Save to apply it.
+          Describe your business in 3 to 5 sentences. Say what you make or provide. Say who you
+          serve. Say where your work happens. Say what you need grant money for. Share your founder
+          or community focus. Save to apply changes.
         </span>
-      </label>
+        <BusinessSemanticReflection
+          story={intake.voice_sample ?? ""}
+          industry={intake.industry}
+          fundingPurpose={intake.funding_purpose}
+          onRefine={() => {
+            storyRef.current?.focus();
+            storyRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+          }}
+        />
+      </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {fields.map(({ key, label, help, required }) => (
           <label key={key} className="space-y-1 text-xs text-muted-foreground">

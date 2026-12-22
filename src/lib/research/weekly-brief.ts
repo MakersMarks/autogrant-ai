@@ -13,6 +13,8 @@
  * the page.
  */
 
+import { directoryCoverage } from "@/lib/grants/directory";
+
 export type BriefKind = "user_voice" | "market" | "competitor";
 
 export type SiteVerdict = "solved" | "partial" | "missing";
@@ -84,8 +86,10 @@ export function briefWindow(brief: WeeklyBrief): { from: string; to: string } {
  * read from the site at run time, so a model cannot claim a feature the product
  * does not have. Keep it current when a capability ships.
  */
+const coverage = directoryCoverage();
+
 export const CAPABILITY_SHEET = [
-  "Discover: the live Grants.gov feed plus a checked directory of 154 programs (state, local, foundation, corporate, federal) across 29 states. A program is shown with its source link and checked date.",
+  `Discover: the live Grants.gov feed plus ${coverage.open} checked programs open now (state, local, foundation, corporate, federal) across ${coverage.states} states. Each program shows its source link and checked date.`,
   "Match: a short quiz asks trade, state and a few eligibility facts. It hides programs that are closed, for another state or city, for another entity type, or outside the funder's published rule.",
   "Draft: a readiness interview collects the founder's own facts, then the writer drafts only from those facts. A long paragraph with no number, name or measure is reported as a nudge.",
   "Trust: every figure must appear in the intake, budget, Vault evidence or the notice, or it becomes a placeholder. Template text cannot be exported. The draft is scored against the funder's published rubric when the notice carries one.",

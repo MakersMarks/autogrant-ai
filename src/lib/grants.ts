@@ -1,3 +1,10 @@
+import {
+  deadlineInstantPassed,
+  deadlineLocalDate,
+  type DeadlineDetail,
+} from "@/lib/grants/deadline-detail";
+import type { FunderIdentity } from "@/lib/grants/funder-identity";
+
 export const OFFICIAL_SECTORS = [
   { code: "BC", name: "BC - Business and Commerce" },
   { code: "ST", name: "ST - Science & Technology (SBIR/STTR)" },
@@ -22,6 +29,10 @@ export type Grant = {
   categoryCode: string;
   eligibilityReason: string;
   deadline: string;
+  /** Exact time, time zone and repeat cycle read from the funder's deadline text. */
+  deadlineDetail?: DeadlineDetail;
+  /** Who is behind the grant and the kind of organization it is. */
+  funderIdentity?: FunderIdentity;
   /** The funder's close date in `YYYY-MM-DD`, when the programme states one. */
   closeDate?: string;
   /** True when the funder requires the owner to put money in. */
@@ -48,6 +59,10 @@ export interface UnifiedGrant {
   setAsides?: Array<"WOSB" | "HUBZone" | "Veteran" | "Tribal" | "Rural" | string>;
   openDate?: string;
   closeDate?: string;
+  /** Exact time, time zone and repeat cycle read from the funder's deadline text. */
+  deadlineDetail?: DeadlineDetail;
+  /** Funder identity, stated role and sponsor type. */
+  funderIdentity?: FunderIdentity;
   fundingPool?: number;
   awardCount?: number;
   historicalApplicantCount?: number;
@@ -68,6 +83,14 @@ export interface UnifiedGrant {
   isDilutive?: boolean;
   /** Minimum employee count when the funder states one. */
   minEmployees?: number | null;
+  /** Structured hard limits read from the funder's own words. */
+  minAge?: number | null;
+  maxAge?: number | null;
+  maxAnnualRevenue?: number | null;
+  maxYearsInBusiness?: number | null;
+  eligibleIndustries?: string[];
+  excludedIndustries?: string[];
+  requiredLicenses?: string[];
   stageTags?: string[];
   demographicTags?: string[];
   /** All listed set-asides apply, not just one of them. */
@@ -141,7 +164,7 @@ export interface UnifiedGrant {
 }
 
 export function isUnifiedGrantOpen(
-  grant: Pick<UnifiedGrant, "isRolling" | "closeDate"> & {
+  grant: Pick<UnifiedGrant, "isRolling" | "closeDate" | "deadlineDetail"> & {
     status?: string | null;
     reviewReason?: string;
     openDate?: string | null;
@@ -163,7 +186,13 @@ export function isUnifiedGrantOpen(
 
   const closeDate = new Date(grant.closeDate);
   if (Number.isNaN(closeDate.getTime())) return false;
-  return closeDate.toISOString().slice(0, 10) >= now.toISOString().slice(0, 10);
+  const closeDay = closeDate.toISOString().slice(0, 10);
+  const todayDay = deadlineLocalDate(grant.deadlineDetail, now) ?? now.toISOString().slice(0, 10);
+  if (closeDay < todayDay) return false;
+  if (closeDay === todayDay && deadlineInstantPassed(grant.closeDate, grant.deadlineDetail, now)) {
+    return false;
+  }
+  return true;
 }
 
 /**

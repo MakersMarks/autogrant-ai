@@ -1,6 +1,15 @@
 import type { UnifiedGrant } from "@/lib/grants";
 import { isNonDilutiveGrant } from "@/lib/grants/feed-policy";
+import {
+  extractHardEligibilityLimits,
+  hardLimitGrantFields,
+  mergeHardLimits,
+  normalizeHardLimits,
+} from "@/lib/grants/hard-limits";
 import { isDraftableGrant } from "@/lib/grants/draftable";
+import { resolveAwardOdds } from "@/lib/grants/award-odds";
+import { hasDeadlineDetail, resolveDeadlineDetail } from "@/lib/grants/deadline-detail";
+import { hasFunderIdentity, resolveFunderIdentity } from "@/lib/grants/funder-identity";
 import { listingRequiresPriorFederalAward } from "@/lib/grants/prior-award";
 import { federalGeographicScope, mergeGeographicScopes } from "@/lib/grants/federal-geography";
 import {
@@ -31,6 +40,8 @@ export interface SiteGrantRow {
   stage_tags?: string[] | null;
   demographic_tags?: string[] | null;
   required_documents?: string[] | null;
+  /** Published scoring rubric saved by the portal site scan. */
+  rubric_criteria?: unknown;
   requires_strict_demographic?: boolean | null;
   /** Present only when the shared table names a Black-women-style all-tags rule. */
   requires_all_demographics?: boolean | null;
@@ -45,7 +56,14 @@ export interface SiteGrantRow {
   eligible_entity_types: string[] | null;
   demographic_set_asides: string[] | null;
   geographic_restriction: string | null;
-  geographic_scope: UnifiedGrant["geographicScope"] | null;
+  geographic_scope:
+    | (UnifiedGrant["geographicScope"] & {
+        eligibilityLimits?: unknown;
+        competition?: unknown;
+        deadlineDetail?: unknown;
+        funderIdentity?: unknown;
+      })
+    | null;
   application_method: string | null;
   direct_apply_url: string | null;
   official_application_url: string | null;
@@ -121,6 +139,63 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
   );
   const eligibleStates = restrictedScopeStates.length ? restrictedScopeStates : states;
 
+  // Hard eligibility limits. The shared table has no columns for age, revenue,
+  // employees, licence rules or industry lists, so the portal scan stores the
+  // structured object in geographic_scope. Older rows without it are read again
+  // from their own title, summary and prerequisites. Nothing is invented.
+  const storedLimits = normalizeHardLimits(row.geographic_scope?.eligibilityLimits);
+  const derivedLimits = extractHardEligibilityLimits(
+    [row.title, row.summary_text ?? "", ...(row.prerequisites ?? [])].filter(Boolean).join("\n"),
+  );
+  const limits = mergeHardLimits(derivedLimits, storedLimits);
+  const minMonths =
+    row.min_months_in_business !== null && row.min_months_in_business !== undefined
+      ? row.min_months_in_business
+      : limits.minMonthsInBusiness;
+  const rowStageTags = row.stage_tags ?? [];
+  const genericStageTags =
+    rowStageTags.length === 0 || rowStageTags.every((tag) => /^(?:0_plus|all_stages)$/iu.test(tag));
+  const stageTags = !genericStageTags
+    ? rowStageTags
+    : limits.stageTags?.length
+      ? limits.stageTags
+      : rowStageTags;
+
+  // Award counts and reported applicant counts. Stored scan facts win; older
+  // rows are read again from their own title, summary and prerequisites.
+  const awardOdds = resolveAwardOdds({
+    text: [row.title, row.summary_text ?? "", ...(row.prerequisites ?? [])]
+      .filter(Boolean)
+      .join("\n"),
+    stored: row.geographic_scope?.competition,
+  });
+  const awardCount = awardOdds.awardCount;
+  const applicantCount = awardOdds.applicantCount;
+  // Exact time, time zone and repeat cycle. Stored scan facts win; older
+  // rows are read again from their deadline text, summary and prerequisites.
+  const deadlineDetail = resolveDeadlineDetail({
+    text: [row.deadline, row.summary_text ?? "", ...(row.prerequisites ?? [])]
+      .filter(Boolean)
+      .join("\n"),
+    closeDate: row.close_date,
+    stored: row.geographic_scope?.deadlineDetail,
+  });
+  // Funder identity, role and sponsor type. Stored scan facts win; older
+  // rows are read again from their funder name, summary and prerequisites.
+  const funderIdentity = resolveFunderIdentity({
+    name: row.funder || row.funder_name || "",
+    text: [row.summary_text ?? "", ...(row.prerequisites ?? [])].filter(Boolean).join("\n"),
+    funderType: row.funder_type,
+    tier: row.grant_tier,
+    pageUrl:
+      row.direct_apply_url ||
+      row.official_application_url ||
+      row.portal_url ||
+      row.source_solicitation_url,
+    siteName: row.funder || row.funder_name,
+    stored: row.geographic_scope?.funderIdentity,
+  });
+
   return {
     id: row.id,
     ...(requiresPriorFederalAward ? { requiresPriorFederalAward: true } : {}),
@@ -131,11 +206,12 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
     funderType: row.funder_type ?? "government",
     awardFloor: Number(row.amount_min ?? row.award_floor ?? 0),
     awardCeiling: Number(row.amount_max ?? row.award_ceiling ?? 0),
-    ...(row.min_months_in_business !== null
-      ? { minMonthsInBusiness: row.min_months_in_business }
-      : {}),
+    ...(minMonths !== undefined ? { minMonthsInBusiness: minMonths } : {}),
+    ...(awardCount !== undefined ? { awardCount } : {}),
+    ...(applicantCount !== undefined ? { historicalApplicantCount: applicantCount } : {}),
+    ...hardLimitGrantFields(limits),
     eligibleStates,
-    stageTags: row.stage_tags ?? [],
+    stageTags,
     demographicTags: row.demographic_tags ?? [],
     requiredDocuments: row.required_documents ?? [],
     requiresStrictDemographic: row.requires_strict_demographic ?? false,
@@ -149,6 +225,8 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
       (row.is_rolling ? "Rolling" : "Check with funder"),
     ...(row.open_date ? { openDate: row.open_date } : {}),
     ...(row.close_date ? { closeDate: row.close_date } : {}),
+    ...(hasDeadlineDetail(deadlineDetail) ? { deadlineDetail } : {}),
+    ...(hasFunderIdentity(funderIdentity) && funderIdentity ? { funderIdentity } : {}),
     isRolling: row.is_rolling === true,
     costSharingRequired: row.cost_sharing_required ?? false,
     ...(row.cost_sharing_percentage !== null

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildPortalSiteScanScript,
   buildPortalScanSiteGrantRows,
+  buildPublicApplicationPage,
+  buildPublicDocumentPage,
   parsePortalSiteScanResult,
   PORTAL_SITE_SCAN_MAX_PAGES,
   PORTAL_SITE_SCAN_MAX_TEXT,
@@ -157,6 +159,57 @@ describe("portal site scan script", () => {
     expect(pages.some((entry) => /newsletter/iu.test(entry.url))).toBe(false);
   }, 20_000);
 
+  it("continues a long scan from a saved link queue and returns the links left over", async () => {
+    const grantUrl = "https://portal.example.com/grants/second";
+    const run = await runScanScriptWithFakePage(
+      buildPortalSiteScanScript({
+        loginUrl: LOGIN,
+        scanUrl: LIST,
+        username: "owner",
+        password: "secret",
+        resume: {
+          queue: [{ url: grantUrl, from: "", application: false }],
+          visited: [LIST],
+        },
+      }),
+      {
+        loginUrl: LOGIN,
+        landingUrl: "https://portal.example.com/dashboard",
+        snapshots: {
+          [grantUrl]: {
+            url: grantUrl,
+            title: "Small Business Growth Grant",
+            heading: "Small Business Growth Grant",
+            siteName: "Example Community Foundation",
+            description: "",
+            text: GROWTH_TEXT,
+            fields: [],
+            links: [],
+          },
+          [LIST]: {
+            url: LIST,
+            title: "Grants",
+            heading: "Grants",
+            siteName: "Example Community Foundation",
+            description: "",
+            text: "Available grants",
+            fields: [],
+            links: [],
+          },
+        },
+      },
+    );
+    expect(run.result).toMatchObject({
+      status: "ok",
+      pagesVisited: 1,
+      truncated: false,
+      unreadPages: 0,
+      stopReason: "",
+    });
+    expect(run.navigations).toContain(grantUrl);
+    expect(run.navigations).not.toContain(LIST);
+  }, 20_000);
+
   it("reads page headers and skips account or settings pages and their links", async () => {
     const settingsUrl = "https://portal.example.com/menu/options";
     const hiddenGrantUrl = "https://portal.example.com/grants/hidden";
@@ -277,6 +330,95 @@ describe("portal site scan script", () => {
     expect(run.navigations).not.toContain("https://portal.example.com/newsletter");
   }, 20_000);
 
+  it("keeps reading other grants when an application page lands on a sign-in wall", async () => {
+    const grantA = "https://portal.example.com/grants/growth-a";
+    const grantB = "https://portal.example.com/grants/growth-b";
+    const applyWall = "https://portal.example.com/grants/growth-a/apply";
+    const applyB = "https://portal.example.com/grants/growth-b/apply";
+    const grantText = (name: string) =>
+      `${name}\nOffered by Example Community Foundation\nFor-profit small businesses in Iowa may apply.\nAwards up to $10,000.\nApplications are due March 15, 2027.\nNo application fee is required.`;
+    const detail = (
+      url: string,
+      name: string,
+      links: FakeSnapshot["links"] = [],
+    ): FakeSnapshot => ({
+      url,
+      title: name,
+      heading: name,
+      siteName: "Example Community Foundation",
+      description: "",
+      text: grantText(name),
+      fields: [],
+      links,
+    });
+    const run = await runScanScriptWithFakePage(
+      buildPortalSiteScanScript({
+        loginUrl: LOGIN,
+        scanUrl: LIST,
+        username: "owner",
+        password: "secret",
+      }),
+      {
+        loginUrl: LOGIN,
+        landingUrl: "https://portal.example.com/dashboard",
+        signInAgainUrls: [applyWall],
+        snapshots: {
+          [LIST]: {
+            url: LIST,
+            title: "Grants | Example Foundation",
+            heading: "Grants",
+            siteName: "Example Community Foundation",
+            description: "",
+            text: "Available grants",
+            fields: [],
+            links: [
+              { href: grantA, text: "Growth Grant A", kind: "grant" },
+              { href: grantB, text: "Growth Grant B", kind: "grant" },
+            ],
+          },
+          [grantA]: detail(grantA, "Growth Grant A", [
+            { href: applyWall, text: "Start your application", kind: "application" },
+          ]),
+          [grantB]: detail(grantB, "Growth Grant B", [
+            { href: applyB, text: "Apply now", kind: "application" },
+          ]),
+          [applyWall]: {
+            url: applyWall,
+            title: "Start your application",
+            heading: "Start your application",
+            siteName: "Example Community Foundation",
+            description: "",
+            text: "Sign in to continue your application.",
+            fields: [],
+            links: [],
+          },
+          [applyB]: {
+            url: applyB,
+            title: "Account Settings",
+            heading: "Start your application",
+            siteName: "Example Community Foundation",
+            description: "",
+            text: "Tell us about the project you want to fund.",
+            fields: [
+              {
+                label: "Describe the project you want to fund.",
+                help: "",
+                required: true,
+                kind: "long",
+              },
+            ],
+            links: [],
+          },
+        },
+      },
+    );
+    expect(run.result["status"]).toBe("ok");
+    const pages = run.result["pages"] as Array<Record<string, unknown>>;
+    expect(pages.map((entry) => entry["url"])).toEqual([LIST, grantA, grantB, applyB]);
+    expect(pages[3]).toMatchObject({ applicationFor: grantB });
+    expect(pages.map((entry) => entry["url"])).not.toContain(applyWall);
+  }, 20_000);
+
   it("stops on a CAPTCHA or verification code instead of trying to get past it", async () => {
     const captcha = await runScanScriptWithFakePage(
       buildPortalSiteScanScript({
@@ -336,6 +478,73 @@ describe("portal site scan script", () => {
     if (parsed?.status === "ok") {
       expect(parsed.pages).toHaveLength(1);
       expect(parsed.pages[0]?.text.length).toBeLessThanOrEqual(PORTAL_SITE_SCAN_MAX_TEXT);
+    }
+    const partial = parsePortalSiteScanResult({
+      status: "ok",
+      message: "Read 60 pages. The scan reached its page or time limit.",
+      pages: [],
+      pagesVisited: 60,
+      linksFound: 90,
+      truncated: true,
+      unreadPages: 30,
+      stopReason: "page_limit",
+      pagesTextTrimmed: 2,
+      nextQueue: [
+        { url: "https://portal.example.com/grants/next", from: "", application: false },
+        { url: "javascript:alert(1)", from: "", application: false },
+      ],
+      visitedUrls: ["https://portal.example.com/grants/one", "javascript:alert(1)"],
+    });
+    expect(partial).toMatchObject({
+      status: "ok",
+      truncated: true,
+      unreadPages: 30,
+      stopReason: "page_limit",
+      pagesTextTrimmed: 2,
+      visitedUrls: ["https://portal.example.com/grants/one"],
+      nextQueue: [{ url: "https://portal.example.com/grants/next", from: "", application: false }],
+    });
+    const trimmed = parsePortalSiteScanResult({
+      status: "ok",
+      message: "Read 1 page.",
+      pages: [
+        {
+          url: "https://portal.example.com/grants/long",
+          text: "x".repeat(PORTAL_SITE_SCAN_MAX_TEXT + 5),
+          fields: [],
+        },
+      ],
+      pagesVisited: 1,
+      linksFound: 0,
+      truncated: false,
+    });
+    if (trimmed?.status === "ok") expect(trimmed.pages[0]?.textTruncated).toBe(true);
+    const longQueue = Array.from({ length: 650 }, (_, index) => ({
+      url: `https://portal.example.com/grants/item-${index}`,
+      from: "",
+      application: false,
+    }));
+    const queued = parsePortalSiteScanResult({
+      status: "ok",
+      message: "Read 60 pages. The scan reached its page or time limit.",
+      pages: [],
+      pagesVisited: 60,
+      linksFound: 700,
+      truncated: true,
+      unreadPages: 650,
+      droppedPages: 0,
+      stopReason: "page_limit",
+      pagesTextTrimmed: 0,
+      pagesFieldsTrimmed: 1,
+      pagesLinksTrimmed: 2,
+      nextQueue: longQueue,
+      visitedUrls: ["https://portal.example.com/grants"],
+    });
+    if (queued?.status === "ok") {
+      expect(queued.nextQueue).toHaveLength(650);
+      expect(queued.unreadPages).toBe(650);
+      expect(queued.pagesFieldsTrimmed).toBe(1);
+      expect(queued.pagesLinksTrimmed).toBe(2);
     }
     expect(parsePortalSiteScanResult({ status: "other" })).toBeNull();
     expect(parsePortalSiteScanResult({ status: "needs_user", message: "Sign in." })).toMatchObject({
@@ -422,21 +631,37 @@ describe("portal scan schedule", () => {
         lastScanStatus: "ok",
         lastScanMessage: "Saved 2 grants.",
         lastScanSaved: 2,
+        scanResume: {
+          queue: [{ url: `${LIST}/next`, from: "", application: false }],
+          visited: [LIST],
+        },
       },
       { id: "two", loginUrl: LOGIN, credential: "cipher" },
+      {
+        id: "three",
+        loginUrl: LOGIN,
+        credential: "cipher",
+        scanResume: {
+          queue: [{ url: "https://other.example.net/grants/x", from: "", application: false }],
+          visited: ["https://other.example.net/"],
+        },
+      },
     ]);
-    expect(records).toHaveLength(2);
+    expect(records).toHaveLength(3);
     const summary = portalConnectionSummary(records[0]!, new Date("2026-12-02T00:00:00.000Z"));
     expect(summary).toMatchObject({
       scanUrl: LIST,
       scanCadence: "weekly",
-      scanNextAt: "2026-12-08T10:00:00.000Z",
+      scanNextAt: "2026-12-02T00:00:00.000Z",
       lastScanAt: "2026-12-01T10:00:00.000Z",
       lastScanStatus: "ok",
       lastScanMessage: "Saved 2 grants.",
       lastScanSaved: 2,
+      scanHasResume: true,
     });
     expect(portalConnectionSummary(records[1]!, NOW).scanCadence).toBe("off");
+    expect(records[2]?.scanResume).toBeUndefined();
+    expect(portalScanIsDue(records[0]!, new Date("2026-12-01T10:05:00.000Z"))).toBe(true);
   });
 });
 
@@ -492,6 +717,342 @@ describe("portal site scan grant rows", () => {
     const criteria = row["rubric_criteria"] as Array<Record<string, unknown>>;
     expect(criteria.some((item) => /Business need/iu.test(String(item["criterion"])))).toBe(true);
     expect(Array.isArray(row["prerequisites"])).toBe(true);
+  });
+
+  it("captures the exact deadline time and monthly repeat dates from the page", () => {
+    const result = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/monthly",
+          title: "Monthly Growth Grant",
+          heading: "Monthly Growth Grant",
+          text: `Monthly Growth Grant
+Provided by Example Community Foundation
+For-profit small businesses in Iowa may apply.
+Awards up to $5,000.
+Applications are due January 31, 2027 at 5 p.m. Central; applications are accepted monthly on the last day of the month.
+No application fee is required.`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(result.admitted).toHaveLength(1);
+    const row = result.rows[0]!;
+    expect(row["geographic_scope"]).toMatchObject({
+      deadlineDetail: {
+        time: "5 p.m.",
+        timeZone: "Central",
+        cadence: "monthly",
+        repeatLastDay: true,
+      },
+    });
+    expect(JSON.stringify(row["prerequisites"])).toContain("Deadline time: 5 p.m. Central.");
+    expect(JSON.stringify(row["prerequisites"])).toContain(
+      "Deadline repeats monthly (last day of each month).",
+    );
+    expect(JSON.stringify(row["summary_text"])).not.toContain("next expected");
+  });
+
+  it("keeps the time zone on a plain deadline sentence and closes it after the stated time", () => {
+    const plain = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/plain-time",
+          title: "Plain Time Grant",
+          heading: "Plain Time Grant",
+          text: `Plain Time Grant
+Provided by Example Community Foundation
+For-profit small businesses in Iowa may apply.
+Awards up to $5,000.
+Applications are due March 15, 2027 at 5 p.m. Eastern.
+No application fee is required.`,
+        }),
+      ],
+      now: new Date("2027-03-15T20:00:00.000Z"),
+    });
+    expect(plain.admitted).toHaveLength(1);
+    expect(plain.rows[0]?.["geographic_scope"]).toMatchObject({
+      deadlineDetail: { time: "5 p.m.", timeZone: "Eastern" },
+    });
+    expect(JSON.stringify(plain.rows[0]?.["prerequisites"])).toContain(
+      "Deadline time: 5 p.m. Eastern.",
+    );
+    const after = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/plain-time",
+          title: "Plain Time Grant",
+          heading: "Plain Time Grant",
+          text: `Plain Time Grant
+Provided by Example Community Foundation
+For-profit small businesses in Iowa may apply.
+Awards up to $5,000.
+Applications are due March 15, 2027 at 5 p.m. Eastern.
+No application fee is required.`,
+        }),
+      ],
+      now: new Date("2027-03-15T21:05:00.000Z"),
+    });
+    expect(after.rows).toHaveLength(0);
+    expect(after.skipped.map((item) => item.reason)).toContain("The grant deadline has passed.");
+    const boundary = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/plain-time",
+          title: "Plain Time Grant",
+          heading: "Plain Time Grant",
+          text: `Plain Time Grant
+Provided by Example Community Foundation
+For-profit small businesses in Iowa may apply.
+Awards up to $5,000.
+Applications are due March 15, 2027 at 5 p.m. The office is closed on holidays.
+No application fee is required.`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(boundary.admitted).toHaveLength(1);
+    expect(boundary.rows[0]?.["geographic_scope"]).toMatchObject({
+      deadlineDetail: { time: "5 p.m." },
+    });
+    expect(JSON.stringify(boundary.rows[0]?.["prerequisites"])).not.toContain(
+      "The office is closed on holidays.",
+    );
+  });
+
+  it("keeps a Pacific deadline open after UTC midnight until 5 p.m. Pacific", () => {
+    const pacificPage = page({
+      url: "https://portal.example.com/grants/pacific-time",
+      title: "Pacific Time Grant",
+      heading: "Pacific Time Grant",
+      text: `Pacific Time Grant
+Provided by Example Community Foundation
+For-profit small businesses in Iowa may apply.
+Awards up to $5,000.
+Applications are due January 15, 2027 at 5 p.m. Pacific.
+No application fee is required.`,
+    });
+    const open = buildPortalScanSiteGrantRows({
+      pages: [pacificPage],
+      now: new Date("2027-01-16T00:30:00.000Z"),
+    });
+    expect(open.admitted).toHaveLength(1);
+    expect(open.rows[0]?.["geographic_scope"]).toMatchObject({
+      deadlineDetail: { time: "5 p.m.", timeZone: "Pacific" },
+    });
+    const closed = buildPortalScanSiteGrantRows({
+      pages: [pacificPage],
+      now: new Date("2027-01-16T01:05:00.000Z"),
+    });
+    expect(closed.rows).toHaveLength(0);
+    expect(closed.skipped.map((item) => item.reason)).toContain("The grant deadline has passed.");
+  });
+
+  it("admits a recurring due day with no single close date and stores its repeat rule", () => {
+    const result = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/recurring",
+          title: "Monthly Micro Grant",
+          heading: "Monthly Micro Grant",
+          text: `Monthly Micro Grant
+Provided by Example Community Foundation
+For-profit small businesses in Iowa may apply.
+Awards up to $2,000.
+Applications are due on the 15th of each month at 5 p.m. Central.
+No application fee is required.`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(result.admitted).toHaveLength(1);
+    const row = result.rows[0]!;
+    expect(row["deadline"]).toBe("Repeats monthly");
+    expect(row["geographic_scope"]).toMatchObject({
+      deadlineDetail: {
+        time: "5 p.m.",
+        timeZone: "Central",
+        cadence: "monthly",
+        repeatRule: "due the 15th of each month",
+        repeatDayOfMonth: 15,
+      },
+    });
+    expect(JSON.stringify(row["prerequisites"])).toContain(
+      "Deadline repeats monthly (due the 15th of each month).",
+    );
+  });
+
+  it("stores the funder identity, role and sponsor type and keeps an administrator separate", () => {
+    const result = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/funder-identity",
+          title: "Main Street Foundation Grant",
+          heading: "Main Street Foundation Grant",
+          text: `Main Street Foundation Grant
+Offered by Example Community Foundation
+Administered by Iowa Economic Development Authority
+For-profit small businesses in Iowa may apply.
+Awards up to $5,000.
+Applications are due March 15, 2027.
+No application fee is required.`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(result.admitted).toHaveLength(1);
+    const row = result.rows[0]!;
+    expect(row).toMatchObject({
+      funder_name: "Example Community Foundation",
+      funder_type: "private_foundation",
+      pool_tier: "foundation",
+      grant_tier: "Foundation",
+    });
+    expect(row["geographic_scope"]).toMatchObject({
+      funderIdentity: {
+        name: "Example Community Foundation",
+        role: "funder",
+        sponsorType: "community_foundation",
+        source: "page",
+        organizations: [
+          {
+            name: "Iowa Economic Development Authority",
+            role: "administrator",
+            sponsorType: "state_agency",
+          },
+        ],
+      },
+    });
+    expect(JSON.stringify(row["prerequisites"])).toContain(
+      "Funder identity: Example Community Foundation (community foundation); Administrator: Iowa Economic Development Authority (state agency).",
+    );
+  });
+
+  it("uses a stated administrator or sponsor instead of the site name and keeps a long funder name", () => {
+    const body =
+      "For-profit small businesses in Iowa may apply.\nAwards up to $5,000.\nApplications are due March 15, 2027.\nNo application fee is required.";
+    const admin = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          siteName: "Example Portal",
+          title: "Main Street Grant",
+          heading: "Main Street Grant",
+          text: `Main Street Grant\nAdministered by Iowa Economic Development Authority\n${body}`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(admin.admitted).toHaveLength(1);
+    expect(admin.rows[0]).toMatchObject({
+      funder_name: "Iowa Economic Development Authority",
+      funder_type: "government",
+    });
+    expect(admin.rows[0]?.["geographic_scope"]).toMatchObject({
+      funderIdentity: {
+        name: "Iowa Economic Development Authority",
+        role: "administrator",
+        sponsorType: "state_agency",
+        source: "page",
+      },
+    });
+    const sponsor = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          siteName: "Example Portal",
+          title: "Main Street Grant",
+          heading: "Main Street Grant",
+          text: `Main Street Grant\nSponsored by Acme Bank\n${body}`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(sponsor.admitted).toHaveLength(1);
+    expect(sponsor.rows[0]).toMatchObject({ funder_name: "Acme Bank", funder_type: "corporate" });
+    expect(sponsor.rows[0]?.["geographic_scope"]).toMatchObject({
+      funderIdentity: { name: "Acme Bank", role: "sponsor", sponsorType: "corporation" },
+    });
+    const longName =
+      "The Community Foundation of the Greater Cedar Rapids and East Central Iowa Region for Small Business Development and Growth";
+    const long = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          siteName: "Example Portal",
+          title: "Main Street Grant",
+          heading: "Main Street Grant",
+          text: `Main Street Grant\nOffered by ${longName}\n${body}`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(long.admitted).toHaveLength(1);
+    expect(long.rows[0]).toMatchObject({
+      funder_name: longName,
+      funder_type: "private_foundation",
+    });
+    expect(long.rows[0]?.["geographic_scope"]).toMatchObject({
+      funderIdentity: { name: longName, sponsorType: "community_foundation" },
+    });
+    const split = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          siteName: "Example Portal",
+          title: "Main Street Grant",
+          heading: "Main Street Grant",
+          text: `Main Street Grant\nOffered by\nIowa Department of Agriculture\n${body}`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(split.admitted).toHaveLength(1);
+    expect(split.rows[0]).toMatchObject({
+      funder_name: "Iowa Department of Agriculture",
+      funder_type: "government",
+    });
+    expect(split.rows[0]?.["geographic_scope"]).toMatchObject({
+      funderIdentity: { name: "Iowa Department of Agriculture", sponsorType: "state_agency" },
+    });
+  });
+
+  it("captures scoring weights from a plain page outline and its official guidelines file", () => {
+    const grantUrl = "https://portal.example.com/grants/score";
+    const grant = page({
+      url: grantUrl,
+      title: "Main Street Growth Grant",
+      heading: "Main Street Growth Grant",
+      text: `Main Street Growth Grant
+Provided by Example Community Foundation
+For-profit small businesses in Iowa may apply.
+Awards range from $5,000 to $25,000.
+Applications are due March 15, 2027.
+No application fee is required.
+Review criteria
+1. Business need
+2. Use of funds
+3. Community impact`,
+    });
+    const guide: PortalSiteScanPage = {
+      url: "https://portal.example.com/guidelines.pdf",
+      title: "Official guidelines",
+      heading: "",
+      siteName: "portal.example.com",
+      description: "",
+      text: `Official Guidelines
+How we score your application
+- Business need – 30 points
+- Use of funds – 30 points
+- Community impact – 40 points`,
+      fields: [],
+      documentFor: grantUrl,
+      documentSource: "public",
+    };
+    const result = buildPortalScanSiteGrantRows({ pages: [grant, guide], now: NOW });
+    expect(result.admitted).toHaveLength(1);
+    const criteria = result.rows[0]?.["rubric_criteria"] as Array<Record<string, unknown>>;
+    expect(criteria.map((item) => [item["criterion"], item["weightPercent"]])).toEqual([
+      ["Business need", 30],
+      ["Use of funds", 30],
+      ["Community impact", 40],
+    ]);
   });
 
   it("accepts a rolling national program with a floor-less award and explicit business wording", () => {
@@ -602,23 +1163,630 @@ Get Notified`,
     });
   });
 
-  it("skips a grant limited to a city or county instead of offering it nationwide", () => {
-    const result = buildPortalScanSiteGrantRows({
+  it("captures a city or county program with its local fence instead of calling it national", () => {
+    const body =
+      "Offered by Example Fund\nAwards up to $5,000.\nApplications are due March 15, 2027.\nNo application fee is required.";
+    const city = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/davenport-relief",
+          title: "Local Relief Grant",
+          heading: "Local Relief Grant",
+          text: `Local Relief Grant\nOpen to small businesses in the city of Davenport, Iowa.\n${body}`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(city.admitted).toHaveLength(1);
+    expect(city.rows[0]).toMatchObject({
+      geographic_restriction: "city",
+      eligible_states: ["IA"],
+      geographic_scope: {
+        level: "local_county",
+        allowedStates: ["IA"],
+        allowedCities: ["Davenport"],
+      },
+    });
+    expect(JSON.stringify(city.rows[0]?.["prerequisites"])).toContain(
+      "Location: open to applicants in Davenport, IA.",
+    );
+    const cityNoState = buildPortalScanSiteGrantRows({
       pages: [
         page({
           url: "https://portal.example.com/grants/la-relief",
           title: "Local Relief Grant",
           heading: "Local Relief Grant",
-          text: `Offered by Example Fund
-Open to small businesses in the city of Los Angeles.
-Awards up to $5,000.
-Applications are due March 15, 2027.`,
+          text: `Local Relief Grant\nOpen to small businesses in the city of Los Angeles.\nAwards up to $5,000.\nApplications are due March 15, 2027.`,
         }),
       ],
       now: NOW,
     });
-    expect(result.rows).toHaveLength(0);
-    expect(result.skipped[0]?.reason).toMatch(/city, county or local area/iu);
+    expect(cityNoState.admitted).toHaveLength(1);
+    expect(cityNoState.rows[0]?.["geographic_scope"]).toMatchObject({
+      level: "local_county",
+      allowedCities: ["Los Angeles"],
+    });
+    const county = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/linn-county",
+          title: "County Growth Grant",
+          heading: "County Growth Grant",
+          text: `County Growth Grant\nOpen to small businesses in Linn County, Iowa.\n${body}`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(county.admitted).toHaveLength(1);
+    expect(county.rows[0]).toMatchObject({
+      geographic_restriction: "county",
+      geographic_scope: {
+        level: "local_county",
+        allowedStates: ["IA"],
+        allowedCounties: ["Linn County"],
+      },
+    });
+    expect(JSON.stringify(county.rows[0]?.["prerequisites"])).toContain(
+      "Location: open to applicants in Linn County, IA.",
+    );
+    const unnamed = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/local-area",
+          title: "Local Relief Grant",
+          heading: "Local Relief Grant",
+          text: `Local Relief Grant\nOpen to small businesses within the local area.\n${body}`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(unnamed.rows).toHaveLength(0);
+    expect(unnamed.skipped[0]?.reason).toMatch(/does not name the city or county/iu);
+  });
+
+  it("reads located-in, based-in and serving wording and keeps St. place names whole", () => {
+    const body =
+      "Offered by Example Fund\nFor-profit small businesses may apply.\nAwards up to $5,000.\nApplications are due March 15, 2027.\nNo application fee is required.";
+    for (const sentence of [
+      "Open to small businesses located in Davenport, Iowa.",
+      "Eligible businesses must be based in Davenport, Iowa.",
+      "Serving small businesses in Davenport, Iowa.",
+    ]) {
+      const result = buildPortalScanSiteGrantRows({
+        pages: [
+          page({
+            url: "https://portal.example.com/grants/davenport",
+            title: "Local Relief Grant",
+            heading: "Local Relief Grant",
+            text: `Local Relief Grant\n${sentence}\n${body}`,
+          }),
+        ],
+        now: NOW,
+      });
+      expect(result.admitted, sentence).toHaveLength(1);
+      expect(result.rows[0]?.["geographic_scope"], sentence).toMatchObject({
+        level: "local_county",
+        allowedStates: ["IA"],
+        allowedCities: ["Davenport"],
+      });
+    }
+    const saint = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/st-paul",
+          title: "Local Relief Grant",
+          heading: "Local Relief Grant",
+          text: `Local Relief Grant\nCity of St. Paul, Minnesota.\n${body}`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(saint.admitted).toHaveLength(1);
+    expect(saint.rows[0]?.["geographic_scope"]).toMatchObject({
+      level: "local_county",
+      allowedStates: ["MN"],
+      allowedCities: ["St. Paul"],
+    });
+    expect(JSON.stringify(saint.rows[0]?.["prerequisites"])).toContain(
+      "Location: open to applicants in St. Paul, MN.",
+    );
+    const saintLouis = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/st-louis",
+          title: "Local Relief Grant",
+          heading: "Local Relief Grant",
+          text: `Local Relief Grant\nCity of St. Louis, Missouri.\n${body}`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(saintLouis.admitted).toHaveLength(1);
+    expect(saintLouis.rows[0]?.["geographic_scope"]).toMatchObject({
+      allowedStates: ["MO"],
+      allowedCities: ["St. Louis"],
+    });
+  });
+
+  it("merges same-site application page questions into the grant and records outside apply links", () => {
+    const applyPage = {
+      ...page({
+        url: "https://portal.example.com/grants/growth/apply",
+        title: "Start your application",
+        heading: "Start your application",
+        text: "Tell us about your business goals.\nWhat Is the Growth Grant?\nHow will you use the grant?",
+        fields: [
+          {
+            label: "Describe how you will use the grant.",
+            help: "Up to 250 words.",
+            required: true,
+          },
+        ],
+      }),
+      applicationFor: "https://portal.example.com/grants/growth",
+    };
+    const result = buildPortalScanSiteGrantRows({ pages: [GROWTH_DETAILS, applyPage], now: NOW });
+    expect(result.rows).toHaveLength(1);
+    const row = result.rows[0]!;
+    expect(row).toMatchObject({
+      direct_apply_url: "https://portal.example.com/grants/growth/apply",
+      official_application_url: "https://portal.example.com/grants/growth/apply",
+      source_solicitation_url: "https://portal.example.com/grants/growth",
+    });
+    const prompts = (row["extracted_prompts"] as Array<Record<string, unknown>>).map((prompt) =>
+      String(prompt["question"]),
+    );
+    expect(prompts).toContain("Describe how you will use the grant.");
+    expect(prompts.some((question) => /How will you use the grant/iu.test(question))).toBe(true);
+    expect(prompts.some((question) => /What Is the Growth Grant/iu.test(question))).toBe(false);
+    expect(JSON.stringify(row["prerequisites"])).toMatch(
+      /Application page: .*apply \(questions read from this page\)/u,
+    );
+    expect(result.skipped.map((item) => item.reason)).toContain(
+      "This is an application form page, not a grant page.",
+    );
+  });
+
+  it("keeps an outside application link and an apply button as notes without opening them", () => {
+    const external = buildPortalScanSiteGrantRows({
+      pages: [{ ...GROWTH_DETAILS, applyLinks: ["https://forms.example.net/growth-apply"] }],
+      now: NOW,
+    });
+    expect(external.rows[0]).toMatchObject({
+      direct_apply_url: "https://forms.example.net/growth-apply",
+      official_application_url: "https://forms.example.net/growth-apply",
+    });
+    expect(JSON.stringify(external.rows[0]?.["prerequisites"])).toMatch(
+      /another website; AutoGrant did not open it/u,
+    );
+    const button = buildPortalScanSiteGrantRows({
+      pages: [{ ...GROWTH_DETAILS, applyControl: "Start Applying" }],
+      now: NOW,
+    });
+    expect(button.rows[0]).toMatchObject({
+      direct_apply_url: "https://portal.example.com/grants/growth",
+    });
+    expect(JSON.stringify(button.rows[0]?.["prerequisites"])).toMatch(
+      /button\. AutoGrant did not click it/u,
+    );
+  });
+
+  it("reads exact questions from a public outside form and skips administrative fees", () => {
+    const formPage = buildPublicApplicationPage({
+      url: "https://forms.example.net/growth-apply",
+      parentUrl: "https://portal.example.com/grants/growth",
+      grantTitle: "Small Business Growth Grant",
+      documents: [
+        {
+          text: `Application form questions (copied from the form): https://forms.example.net/growth-apply
+Form question: Describe how you will use the grant.
+Form question: Describe how you will use the grant.
+Form question: What is your business revenue?
+Just page text`,
+        },
+        { text: "Form question: Tell us about the customers you serve today." },
+      ],
+    });
+    expect(formPage).toMatchObject({
+      applicationFor: "https://portal.example.com/grants/growth",
+      applicationSource: "public",
+    });
+    expect(formPage?.fields.map((field) => field.label)).toEqual([
+      "Describe how you will use the grant.",
+      "What is your business revenue?",
+      "Tell us about the customers you serve today.",
+    ]);
+    expect(
+      buildPublicApplicationPage({
+        url: "https://forms.example.net/empty",
+        parentUrl: "https://portal.example.com/grants/growth",
+        documents: [{ text: "Sign in to continue." }],
+      }),
+    ).toBeNull();
+    const grant = { ...GROWTH_DETAILS, applyLinks: ["https://forms.example.net/growth-apply"] };
+    const result = buildPortalScanSiteGrantRows({ pages: [grant, formPage!], now: NOW });
+    const row = result.rows[0]!;
+    expect(row).toMatchObject({
+      direct_apply_url: "https://forms.example.net/growth-apply",
+      official_application_url: "https://forms.example.net/growth-apply",
+    });
+    expect(JSON.stringify(row["prerequisites"])).toMatch(
+      /Application page: .*growth-apply \(questions read from the public form\)/u,
+    );
+    expect(JSON.stringify(row["prerequisites"])).not.toMatch(/AutoGrant did not open it/u);
+    const prompts = (row["extracted_prompts"] as Array<Record<string, unknown>>).map((prompt) =>
+      String(prompt["question"]),
+    );
+    expect(prompts).toContain("Describe how you will use the grant.");
+    expect(prompts).toContain("Tell us about the customers you serve today.");
+
+    const fee = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/admin-fee",
+          title: "Admin Fee Grant",
+          heading: "Admin Fee Grant",
+          text: `Offered by Example Fund
+For-profit small businesses in Iowa may apply.
+Awards up to $5,000.
+Applications are due March 15, 2027.
+$15 administrative fee applies.`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(fee.rows).toHaveLength(0);
+    expect(fee.skipped[0]?.reason).toBe("The page mentions an application fee.");
+  });
+
+  it("does not turn single-line contact or profile fields into application questions", () => {
+    const result = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/profile-fields",
+          title: "Profile Fields Grant",
+          heading: "Profile Fields Grant",
+          text: `Offered by Example Fund
+For-profit small businesses in Iowa may apply.
+Awards up to $5,000.
+Applications are due March 15, 2027.
+No application fee is required.`,
+          fields: [
+            { label: "Business phone", help: "", required: true, kind: "short" },
+            { label: "Business website", help: "", required: false, kind: "short" },
+            { label: "Business address", help: "", required: true, kind: "short" },
+            { label: "Year founded", help: "", required: false, kind: "short" },
+            { label: "EIN number", help: "", required: false, kind: "short" },
+            { label: "How many employees do you have?", help: "", required: false, kind: "short" },
+            {
+              label: "Describe the problem your business solves.",
+              help: "",
+              required: true,
+              kind: "short",
+            },
+            {
+              label: "Describe how the funding will be used.",
+              help: "",
+              required: true,
+              kind: "long",
+            },
+          ],
+        }),
+      ],
+      now: NOW,
+    });
+    const prompts = (result.rows[0]?.["extracted_prompts"] as Array<Record<string, unknown>>).map(
+      (prompt) => String(prompt["question"]),
+    );
+    expect(prompts).toEqual([
+      "Describe the problem your business solves.",
+      "Describe how the funding will be used.",
+    ]);
+    expect(JSON.stringify(result.rows[0]?.["prerequisites"])).not.toMatch(
+      /Business phone|EIN number/u,
+    );
+  });
+
+  it("validates document links and official document pages in parsed replies", () => {
+    const parsed = parsePortalSiteScanResult({
+      status: "ok",
+      message: "Read 1 page.",
+      pages: [
+        {
+          url: "https://portal.example.com/grants/growth",
+          title: "Growth Grant",
+          text: "Grant text",
+          documentLinks: [
+            {
+              url: "https://portal.example.com/files/guidelines.pdf",
+              text: "Program guidelines (PDF)",
+            },
+            { url: "http://insecure.example.com/rules.pdf", text: "Rules" },
+            { url: "https://portal.example.com/files/guidelines.pdf", text: "Duplicate" },
+            { url: "https://portal.example.com/files/rubric.pdf", text: "Scoring rubric" },
+          ],
+        },
+        {
+          url: "https://portal.example.com/files/guidelines.pdf",
+          title: "Program guidelines (PDF)",
+          text: "Full official guidelines text.",
+          documentFor: "https://portal.example.com/grants/growth",
+          documentLabel: "Program guidelines (PDF)",
+          documentSource: "public",
+        },
+      ],
+    });
+    expect(parsed?.status).toBe("ok");
+    if (!parsed || parsed.status !== "ok") throw new Error("expected an ok reply");
+    expect(parsed.pages[0]?.documentLinks).toEqual([
+      {
+        url: "https://portal.example.com/files/guidelines.pdf",
+        text: "Program guidelines (PDF)",
+      },
+      { url: "https://portal.example.com/files/rubric.pdf", text: "Scoring rubric" },
+    ]);
+    expect(parsed.pages[1]).toMatchObject({
+      documentFor: "https://portal.example.com/grants/growth",
+      documentLabel: "Program guidelines (PDF)",
+      documentSource: "public",
+    });
+  });
+
+  it("reads official guidelines files and merges required documents into the grant", () => {
+    const parentUrl = "https://portal.example.com/grants/rules";
+    const readUrl = "https://portal.example.com/files/2027-guidelines.pdf";
+    const unreadUrl = "https://portal.example.com/files/checklist.pdf";
+    const docPage = buildPublicDocumentPage({
+      url: readUrl,
+      parentUrl,
+      label: "2027 Program Guidelines (PDF)",
+      documents: [
+        {
+          text: `2027 Small Business Growth Grant Guidelines
+Required documents:
+- Business plan
+- Two years of financial statements
+- Copy of your W-9
+- Pitch deck (optional)
+Applicants must submit a certificate of insurance with the application.
+Describe the project you will fund with this grant.`,
+        },
+      ],
+    });
+    expect(docPage).toMatchObject({
+      documentFor: parentUrl,
+      documentLabel: "2027 Program Guidelines (PDF)",
+      documentSource: "public",
+    });
+    expect(
+      buildPublicDocumentPage({
+        url: readUrl,
+        parentUrl,
+        documents: [{ text: "Too short." }],
+      }),
+    ).toBeNull();
+    const grant = {
+      ...GROWTH_DETAILS,
+      url: parentUrl,
+      documentLinks: [
+        { url: readUrl, text: "2027 Program Guidelines (PDF)" },
+        { url: unreadUrl, text: "Application checklist (PDF)" },
+      ],
+    };
+    const result = buildPortalScanSiteGrantRows({ pages: [grant, docPage!], now: NOW });
+    expect(result.rows).toHaveLength(1);
+    const row = result.rows[0]!;
+    expect(row["required_documents"]).toEqual(
+      expect.arrayContaining([
+        "Business plan",
+        "Two years of financial statements",
+        "Copy of your W-9",
+        "certificate of insurance",
+      ]),
+    );
+    expect(JSON.stringify(row["required_documents"])).not.toMatch(/Pitch deck/iu);
+    const notes = (row["prerequisites"] as string[]).join("\n");
+    expect(notes).toContain(
+      `Official document: ${readUrl} "2027 Program Guidelines (PDF)" (AutoGrant read this file).`,
+    );
+    expect(notes).toContain(
+      `Document link: ${unreadUrl} "Application checklist (PDF)" (AutoGrant did not read this file; open it yourself).`,
+    );
+    expect(result.skipped).toContainEqual(
+      expect.objectContaining({
+        url: readUrl,
+        reason: "This is an official rules or guidelines file, not a separate grant page.",
+      }),
+    );
+    const prompts = (row["extracted_prompts"] as Array<Record<string, unknown>>).map((prompt) =>
+      String(prompt["question"]),
+    );
+    expect(prompts).toContain("Describe the project you will fund with this grant.");
+  });
+
+  it("does not list optional or FAQ-mentioned documents as required", () => {
+    const result = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/docs-filter",
+          title: "Docs Filter Grant",
+          heading: "Docs Filter Grant",
+          text: `Offered by Example Fund
+For-profit small businesses in Iowa may apply.
+Awards up to $5,000.
+Applications are due March 15, 2027.
+No application fee is required.
+Do I need a W-9 to apply?
+Do I need to submit a W-9?
+Do I need to submit a business plan?
+Is a business license required to apply?
+You may need a business license.
+A resale certificate is not required.
+Business plans are optional and not required.
+Required documents:
+- Business license
+- Resale certificate`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(result.rows[0]?.["required_documents"]).toEqual([
+      "Business license",
+      "Resale certificate",
+    ]);
+  });
+
+  it("keeps explicit document lists ahead of prose matches and drops near duplicates", () => {
+    const result = buildPortalScanSiteGrantRows({
+      pages: [
+        page({
+          url: "https://portal.example.com/grants/ordered-docs",
+          title: "Ordered Docs Grant",
+          heading: "Ordered Docs Grant",
+          text: `Offered by Example Fund
+For-profit small businesses in Iowa may apply.
+Awards up to $5,000.
+Applications are due March 15, 2027.
+No application fee is required.
+Submit a W-9 with your application.
+Submit a business plan with your application.
+Required documents:
+1. Signed W-9
+2. Business plan
+3. Commercial lease
+4. Written authorization for representatives`,
+        }),
+      ],
+      now: NOW,
+    });
+    expect(result.rows[0]?.["required_documents"]).toEqual([
+      "Signed W-9",
+      "Business plan",
+      "Commercial lease",
+      "Written authorization for representatives",
+    ]);
+  });
+
+  it("does not admit a same-site guidelines page as a second grant row", () => {
+    const guidelinesUrl = "https://portal.example.com/grants/rules/guidelines";
+    const grant = {
+      ...GROWTH_DETAILS,
+      url: "https://portal.example.com/grants/rules",
+      documentLinks: [{ url: guidelinesUrl, text: "Program guidelines" }],
+    };
+    const guidelinesPage = {
+      ...GROWTH_DETAILS,
+      url: guidelinesUrl,
+      title: "2027 Program Guidelines",
+      heading: "2027 Program Guidelines",
+    };
+    const result = buildPortalScanSiteGrantRows({ pages: [grant, guidelinesPage], now: NOW });
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]?.["title"]).toBe("Small Business Growth Grant");
+    expect(result.skipped).toContainEqual(
+      expect.objectContaining({
+        url: guidelinesUrl,
+        reason:
+          "This page is linked as an official rules or guidelines document, not a separate grant page.",
+      }),
+    );
+  });
+
+  it("applies fee, eligibility, deadline and award rules from a guidelines file to the grant gates", () => {
+    const parentUrl = "https://portal.example.com/grants/rules-gate";
+    const makeDoc = (url: string, text: string) =>
+      buildPublicDocumentPage({
+        url,
+        parentUrl,
+        label: "Official program rules (PDF)",
+        documents: [{ text }],
+      })!;
+    const runWithRules = (doc: PortalSiteScanPage) => {
+      const grant = {
+        ...GROWTH_DETAILS,
+        url: parentUrl,
+        documentLinks: [{ url: doc.url, text: "Official program rules (PDF)" }],
+      };
+      return buildPortalScanSiteGrantRows({ pages: [grant, doc], now: NOW });
+    };
+
+    const fee = runWithRules(
+      makeDoc(
+        "https://portal.example.com/files/fee-rules.pdf",
+        "Official program rules. A non-refundable $25 application fee is required for every application. Awards up to $25,000. Applications are due March 15, 2027. For-profit small businesses may apply.",
+      ),
+    );
+    expect(fee.rows).toHaveLength(0);
+    expect(
+      fee.skipped.some((entry) => entry.reason === "The page mentions an application fee."),
+    ).toBe(true);
+
+    const nonprofit = runWithRules(
+      makeDoc(
+        "https://portal.example.com/files/nonprofit-rules.pdf",
+        "Official program rules. Only 501(c)(3) nonprofit organizations may apply. Awards up to $25,000. Applications are due March 15, 2027. No application fee is required.",
+      ),
+    );
+    expect(nonprofit.rows).toHaveLength(0);
+    expect(nonprofit.skipped[0]?.reason).toBe("This grant is limited to nonprofit organizations.");
+
+    const openOnly = runWithRules(
+      makeDoc(
+        "https://portal.example.com/files/open-only-rules.pdf",
+        "Official program rules. For-profit businesses are welcome to attend events, but this program is open only to 501(c)(3) nonprofits. Awards up to $25,000. Applications are due March 15, 2027. No application fee is required.",
+      ),
+    );
+    expect(openOnly.rows).toHaveLength(0);
+    expect(openOnly.skipped[0]?.reason).toBe("This grant is limited to nonprofit organizations.");
+
+    const past = runWithRules(
+      makeDoc(
+        "https://portal.example.com/files/past-rules.pdf",
+        "Official program rules. For-profit small businesses may apply. Awards up to $25,000. Applications are due January 15, 2026. No application fee is required.",
+      ),
+    );
+    expect(past.rows).toHaveLength(0);
+    expect(past.skipped[0]?.reason).toBe("The grant deadline has passed.");
+
+    const amount = runWithRules(
+      makeDoc(
+        "https://portal.example.com/files/amount-rules.pdf",
+        "Official program rules. For-profit small businesses may apply. Awards up to $8,000. Applications are due March 15, 2027. No application fee is required.",
+      ),
+    );
+    expect(amount.rows).toHaveLength(1);
+    expect(amount.rows[0]).toMatchObject({ amount_max: 8_000 });
+  });
+
+  it("keeps application page links and outside apply links in parsed replies", () => {
+    const parsed = parsePortalSiteScanResult({
+      status: "ok",
+      message: "Read 1 page.",
+      pages: [
+        {
+          url: "https://portal.example.com/grants/growth/apply",
+          title: "Start your application",
+          text: "Form",
+          fields: [],
+          applicationFor: "https://portal.example.com/grants/growth",
+          applyLinks: [
+            "https://forms.example.net/apply",
+            "javascript:alert(1)",
+            "https://forms.example.net/apply",
+          ],
+          applyControl: "Start Applying",
+        },
+      ],
+      pagesVisited: 1,
+      linksFound: 0,
+      truncated: false,
+    });
+    if (parsed?.status !== "ok") throw new Error("expected an ok reply");
+    expect(parsed.pages[0]).toMatchObject({
+      applicationFor: "https://portal.example.com/grants/growth",
+      applyLinks: ["https://forms.example.net/apply"],
+      applyControl: "Start Applying",
+    });
   });
 
   it("skips nonprofit-only, repayable, closed, future and incomplete pages with plain reasons", () => {
@@ -771,6 +1939,7 @@ async function runScanScriptWithFakePage(
     snapshots: Record<string, FakeSnapshot>;
     captcha?: boolean;
     mfaOnList?: boolean;
+    signInAgainUrls?: string[];
   },
 ): Promise<{ result: Record<string, unknown>; navigations: string[] }> {
   let url = options.loginUrl;
@@ -828,13 +1997,14 @@ async function runScanScriptWithFakePage(
           text: options.captcha ? "complete the captcha" : "sign in",
         };
       }
+      const wall = Boolean(options.signInAgainUrls?.includes(url));
       return {
         url,
-        title: "Grants",
-        hasPassword: false,
+        title: wall ? "Sign in" : "Grants",
+        hasPassword: wall,
         hasCaptcha: false,
         hasMfa: Boolean(options.mfaOnList) && url === LIST,
-        text: options.mfaOnList ? "verification code" : "welcome",
+        text: wall ? "sign in" : options.mfaOnList ? "verification code" : "welcome",
       };
     },
   };

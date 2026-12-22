@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { directoryCoverage } from "@/lib/grants/directory";
 import {
   BRIEF_FORCE_COOLDOWN_MS,
   BRIEF_MIN_AGE_MS,
@@ -115,6 +116,14 @@ describe("the weekly market brief", () => {
     });
     expect(result?.items).toHaveLength(MAX_ITEMS);
     expect(new Set(result?.items.map((entry) => entry.id)).size).toBe(MAX_ITEMS);
+  });
+
+  it("states the checked directory counts from the current data, not stale numbers", () => {
+    const coverage = directoryCoverage();
+    expect(CAPABILITY_SHEET[0]).toContain(`${coverage.open} checked programs open now`);
+    expect(CAPABILITY_SHEET[0]).toContain(`across ${coverage.states} states`);
+    expect(CAPABILITY_SHEET[0]).not.toContain("154 programs");
+    expect(CAPABILITY_SHEET[0]).not.toContain("29 states");
   });
 
   it("tells the model that sources are untrusted and quotes must be copied", () => {

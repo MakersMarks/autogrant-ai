@@ -22,6 +22,7 @@ import {
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { landingGraph } from "@/lib/seo";
 import { directoryPreviewPrograms } from "@/lib/grants/directory";
+import { isConfirmedOpenOpportunity } from "@/lib/grants/opportunity-status";
 import type { PreviewProgram } from "@/lib/grants/preview-ranking";
 import {
   businessFor,
@@ -139,16 +140,31 @@ function checklistFor(row: PreviewProgram): PreviewCheck[] {
   return items.slice(0, 3);
 }
 
-function buildPreviewMatches(): Partial<Record<HomeTrade, HeroPreviewMatch>> {
-  const rows = directoryPreviewPrograms();
-  const matches: Partial<Record<HomeTrade, HeroPreviewMatch>> = {};
+function buildPreviewMatches(): Partial<Record<HomeTrade, HeroPreviewMatch[]>> {
+  const rows = directoryPreviewPrograms().filter(isConfirmedOpenOpportunity);
+  const matches: Partial<Record<HomeTrade, HeroPreviewMatch[]>> = {};
   for (const key of HOME_TRADES) {
     const business = businessFor(key);
-    const row =
-      rows.find((item) => item.id === PREVIEW_PROGRAM_IDS[key] && tradeFits(item, business)) ??
-      rows.find((item) => tradeFits(item, business) && (item.amount_max ?? 0) > 0);
-    if (!row) continue;
-    matches[key] = {
+    const eligible = rows.filter((item) => tradeFits(item, business) && (item.amount_max ?? 0) > 0);
+    const preferred = rows.find(
+      (item) =>
+        item.id === PREVIEW_PROGRAM_IDS[key] &&
+        tradeFits(item, business) &&
+        (item.amount_max ?? 0) > 0,
+    );
+    const pool = preferred
+      ? [preferred, ...eligible.filter((item) => item.id !== preferred.id)]
+      : eligible;
+    const seen = new Set<string>();
+    const picks = pool
+      .filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      })
+      .slice(0, 3);
+    if (picks.length === 0) continue;
+    matches[key] = picks.map((row) => ({
       tradeKey: key,
       tradeLabel: business.label,
       shortLabel: HOME_TRADE_LABELS[key],
@@ -159,7 +175,7 @@ function buildPreviewMatches(): Partial<Record<HomeTrade, HeroPreviewMatch>> {
       checked: checkedLabel(row.checked_on),
       eligibility: row.eligibility_line ?? "Eligibility is not stated on this notice.",
       checklist: checklistFor(row),
-    };
+    }));
   }
   return matches;
 }
@@ -204,7 +220,9 @@ export function LandingPage({
   const [selectedTrade, setSelectedTrade] = useState<HomeTrade>("bakery");
   const [hoppingTrade, setHoppingTrade] = useState<HomeTrade | null>(null);
   const previewMatches = useMemo(buildPreviewMatches, []);
-  const activeMatch = previewMatches[selectedTrade];
+  const activeMatches = previewMatches[selectedTrade] ?? [];
+  const activeMatch = activeMatches[0];
+  const moreMatches = activeMatches.slice(1);
   const explore = onExplore ?? (() => setShowPreview(true));
   const tradeOptions = [
     ...ALL_TRADE_OPTIONS,
@@ -407,6 +425,37 @@ export function LandingPage({
                       </ul>
                     </div>
 
+                    {moreMatches.length > 0 && (
+                      <div className="mt-4 border-t border-[#0A2E23]/10 pt-4">
+                        <p className="text-xs font-semibold text-[#0A2E23]">
+                          More checked picks for {activeMatch.tradeLabel}
+                        </p>
+                        <ul className="mt-2.5 space-y-2">
+                          {moreMatches.map((match) => (
+                            <li
+                              key={match.title}
+                              className="flex items-start justify-between gap-3 rounded-lg border border-[#0A2E23]/10 bg-[#F7F5EF]/70 px-3 py-2"
+                            >
+                              <span className="min-w-0">
+                                <span className="block truncate text-xs font-semibold text-[#0A2E23]">
+                                  {match.title}
+                                </span>
+                                <span className="block truncate text-[11px] text-slate-600">
+                                  {match.funder} · {match.scope}
+                                </span>
+                              </span>
+                              <span className="shrink-0 text-xs font-semibold tabular-nums text-[#0A2E23]">
+                                {match.amountLabel}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+                          The quiz checks your state, stage and entity type against every pick.
+                        </p>
+                      </div>
+                    )}
+
                     <a
                       href={previewQuizHref}
                       onClick={() =>
@@ -423,7 +472,7 @@ export function LandingPage({
                       </span>
                     </a>
                     <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
-                      One checked grant for this trade. The quiz shows your full match list.
+                      Top checked picks for this trade. The quiz shows your full match list.
                     </p>
                   </div>
                 ) : (

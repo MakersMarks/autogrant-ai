@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  directoryCoverage,
   directoryPrograms,
   directoryPreviewPrograms,
   directoryUpdatedAt,
 } from "@/lib/grants/directory";
+import { isConfirmedOpenOpportunity } from "@/lib/grants/opportunity-status";
 import { isNonDilutiveGrant } from "@/lib/grants/feed-policy";
 import { isBusinessPreviewProgram, hasPreviewFacts } from "@/lib/grants/preview-ranking";
 
@@ -42,6 +44,26 @@ describe("the checked grant directory", () => {
     ]) {
       expect(ids, removed).not.toContain(removed);
     }
+  });
+
+  it("separates verified open programs from unknown records in the preview", () => {
+    const rows = directoryPreviewPrograms(TODAY);
+    const open = rows.filter(isConfirmedOpenOpportunity);
+    const unknown = rows.filter((row) => row.opportunity_status === "unknown");
+    expect(open.length).toBeGreaterThan(40);
+    expect(unknown.length).toBeGreaterThan(0);
+    for (const row of open) {
+      expect(row.opportunity_verified, row.id).toBe(true);
+      expect(row.opportunity_missing, row.id).toEqual([]);
+    }
+    for (const row of unknown) {
+      expect(row.opportunity_verified, row.id).toBe(false);
+      expect(row.opportunity_missing?.length, row.id).toBeGreaterThan(0);
+    }
+    const coverage = directoryCoverage(TODAY);
+    expect(coverage.open).toBe(open.length);
+    expect(coverage.checked).toBe(directoryPrograms.length);
+    expect(coverage.states).toBeGreaterThan(0);
   });
 
   it("does not show a closed program or a non-grant in the preview", () => {

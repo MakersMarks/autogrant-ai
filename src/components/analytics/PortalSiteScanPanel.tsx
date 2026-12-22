@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { listPortalLogins } from "@/lib/ai/ai.functions";
+import { listPortalLogins, savePortalLogin } from "@/lib/ai/ai.functions";
 import type { PortalLoginSummary, PortalScanCadence } from "@/lib/grants/portal-browser";
 import type { PortalSiteScanReport } from "@/lib/grants/portal-site-scan";
 import { runPortalSiteScan, setPortalScanSchedule } from "@/lib/grants/portal-site-scan.functions";
@@ -46,6 +46,13 @@ export function PortalSiteScanPanel() {
   const [error, setError] = useState("");
   const [report, setReport] = useState<PortalSiteScanReport | null>(null);
   const [reportLoginId, setReportLoginId] = useState("");
+  const [loginUrl, setLoginUrl] = useState("");
+  const [newScanUrl, setNewScanUrl] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
 
   const readLogins = useCallback(async () => {
     setLoading(true);
@@ -71,6 +78,42 @@ export function PortalSiteScanPanel() {
   useEffect(() => {
     void readLogins();
   }, [readLogins]);
+
+  const saveLogin = async () => {
+    if (saveBusy) return;
+    setSaveError("");
+    setSaveMessage("");
+    if (!authorized) {
+      setSaveError("Confirm that you own this portal account and may use automated access.");
+      return;
+    }
+    if (!loginUrl.trim() || !username.trim() || !password) {
+      setSaveError("Enter the sign-in page link, your email or username, and the password.");
+      return;
+    }
+    setSaveBusy(true);
+    try {
+      await savePortalLogin({
+        data: {
+          loginUrl: loginUrl.trim(),
+          ...(newScanUrl.trim() ? { scanUrl: newScanUrl.trim() } : {}),
+          username: username.trim(),
+          password,
+        },
+      });
+      setPassword("");
+      setLoginUrl("");
+      setNewScanUrl("");
+      setSaveMessage("Login saved. You can scan this site now.");
+      await readLogins();
+    } catch (cause) {
+      setSaveError(
+        cause instanceof Error ? cause.message : "AutoGrant could not save that login. Try again.",
+      );
+    } finally {
+      setSaveBusy(false);
+    }
+  };
 
   const scan = async (connectionId: string) => {
     if (busyId) return;
@@ -153,18 +196,9 @@ export function PortalSiteScanPanel() {
         </p>
       </div>
       <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
-        One saved portal login opens a grant website. AutoGrant reads the grant pages on that same
-        site and adds the eligible ones to the shared directory for all users. It stops for a
-        CAPTCHA, a verification code or a link to another website.
-      </p>
-      <p className="mt-1 text-[11px] leading-snug text-slate-500">
-        A grant is added only when the page shows an amount, an open or rolling window, a
-        for-profit eligibility rule and no application fee. Loans, equity and nonprofit-only
-        programs stay out.
-      </p>
-      <p className="mt-1 text-[11px] leading-snug text-slate-500">
-        Set Weekly or Monthly to run the scan again on its own. AutoGrant signs in with the saved
-        login each time. It still stops at a CAPTCHA or code.
+        Save one grant website login here. AutoGrant signs in, reads its grant pages and adds the
+        eligible grants to the shared directory. It stops for a CAPTCHA, a verification code or a
+        link to another website.
       </p>
 
       {loading ? <p className="mt-3 text-xs text-slate-500">Reading saved portal logins…</p> : null}
@@ -174,19 +208,17 @@ export function PortalSiteScanPanel() {
         </p>
       ) : null}
       {!loading && !configured ? (
-        <p className="mt-2 text-xs font-semibold text-amber-800" role="status">
-          Browser reading is not switched on yet. Add the browser token in the site secrets.
+        <p
+          className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+          role="status"
+        >
+          Browser reading is off. In the site secrets, add <code>CLOUDFLARE_BROWSER_TOKEN</code> (a
+          Cloudflare API token with Browser Run Edit permission) and{" "}
+          <code>CLOUDFLARE_ACCOUNT_ID</code>. You can still save a login below.
         </p>
       ) : null}
 
-      {!loading && connections.length === 0 ? (
-        <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-          No portal login is saved yet. Open a grant&apos;s portal reader in the studio and save the
-          owner login there. Then come back here to scan the whole site.
-        </p>
-      ) : null}
-
-      {connections.length > 0 ? (
+      {!loading ? (
         <>
           <label className="mt-3 flex items-start gap-2 text-[11px] text-slate-700">
             <input
@@ -198,7 +230,100 @@ export function PortalSiteScanPanel() {
             <span>I own these portal accounts and may use automated access.</span>
           </label>
 
-          <ul className="mt-3 space-y-3">
+          <form
+            className="mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveLogin();
+            }}
+          >
+            <p className="text-xs font-bold text-slate-900">Add a portal login</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1">
+                <span className="block text-[11px] font-semibold text-slate-700">
+                  Sign-in page link
+                </span>
+                <input
+                  type="url"
+                  inputMode="url"
+                  autoComplete="off"
+                  required
+                  value={loginUrl}
+                  onChange={(event) => setLoginUrl(event.target.value)}
+                  placeholder="https://.../login"
+                  className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:text-sm"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="block text-[11px] font-semibold text-slate-700">
+                  Grant list link (optional)
+                </span>
+                <input
+                  type="url"
+                  inputMode="url"
+                  autoComplete="off"
+                  value={newScanUrl}
+                  onChange={(event) => setNewScanUrl(event.target.value)}
+                  placeholder="https://.../grants"
+                  className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:text-sm"
+                />
+                <span className="block text-[11px] text-slate-500">
+                  Leave blank to start right after sign-in.
+                </span>
+              </label>
+              <label className="block space-y-1">
+                <span className="block text-[11px] font-semibold text-slate-700">
+                  Email or username
+                </span>
+                <input
+                  type="text"
+                  autoComplete="username"
+                  required
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:text-sm"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="block text-[11px] font-semibold text-slate-700">Password</span>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:text-sm"
+                />
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              AutoGrant encrypts the password and never shows it again.
+            </p>
+            <button
+              type="submit"
+              disabled={saveBusy}
+              className="min-h-11 rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+            >
+              {saveBusy ? "Saving…" : "Save login"}
+            </button>
+            {saveError ? (
+              <p role="alert" className="text-xs font-semibold text-rose-700">
+                {saveError}
+              </p>
+            ) : null}
+            {saveMessage ? (
+              <p role="status" className="text-xs font-semibold text-teal-800">
+                {saveMessage}
+              </p>
+            ) : null}
+          </form>
+        </>
+      ) : null}
+
+      {connections.length > 0 ? (
+        <>
+          <p className="mt-4 text-xs font-bold text-slate-900">Saved portals</p>
+          <ul className="mt-2 space-y-3">
             {connections.map((connection) => {
               const busy = busyId === connection.id;
               return (
@@ -240,9 +365,7 @@ export function PortalSiteScanPanel() {
                       onChange={(event) =>
                         void updateSchedule(connection.id, event.target.value as PortalScanCadence)
                       }
-                      disabled={
-                        Boolean(busyId) || scheduleBusyId === connection.id || !authorized
-                      }
+                      disabled={Boolean(busyId) || scheduleBusyId === connection.id || !authorized}
                       className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:text-sm"
                     >
                       <option value="off">Off</option>
@@ -262,10 +385,10 @@ export function PortalSiteScanPanel() {
                       {connection.lastScanAt
                         ? ` · Last scan: ${formatScanDate(connection.lastScanAt)}`
                         : ""}
-                      {connection.lastScanStatus === "ok" &&
-                      connection.lastScanSaved !== undefined
+                      {connection.lastScanStatus === "ok" && connection.lastScanSaved !== undefined
                         ? ` · saved ${connection.lastScanSaved}`
                         : ""}
+                      {connection.scanHasResume ? " · remaining pages queued" : ""}
                     </p>
                   ) : null}
                   {connection.scanCadence !== "off" &&
@@ -306,10 +429,37 @@ export function PortalSiteScanPanel() {
             {activeReport.pagesVisited} page{activeReport.pagesVisited === 1 ? "" : "s"} read ·{" "}
             {activeReport.linksFound} grant link{activeReport.linksFound === 1 ? "" : "s"} found ·{" "}
             {activeReport.saved} grant{activeReport.saved === 1 ? "" : "s"} saved
+            {activeReport.unreadPages > 0
+              ? ` · ${activeReport.unreadPages} page${activeReport.unreadPages === 1 ? "" : "s"} left unread`
+              : ""}
+            {activeReport.pagesTextTrimmed > 0
+              ? ` · ${activeReport.pagesTextTrimmed} page${activeReport.pagesTextTrimmed === 1 ? "" : "s"} cut at the page character cap`
+              : ""}
+            {activeReport.pagesFieldsTrimmed > 0
+              ? ` · ${activeReport.pagesFieldsTrimmed} page${activeReport.pagesFieldsTrimmed === 1 ? "" : "s"} cut at the field cap`
+              : ""}
+            {activeReport.pagesLinksTrimmed > 0
+              ? ` · ${activeReport.pagesLinksTrimmed} page${activeReport.pagesLinksTrimmed === 1 ? "" : "s"} cut at the link cap`
+              : ""}
+            {activeReport.droppedPages > 0
+              ? ` · ${activeReport.droppedPages} link${activeReport.droppedPages === 1 ? "" : "s"} past the list cap`
+              : ""}
+            {activeReport.unreadApplyLinks > 0
+              ? ` · ${activeReport.unreadApplyLinks} apply link${activeReport.unreadApplyLinks === 1 ? "" : "s"} unread`
+              : ""}
+            {activeReport.unreadDocumentLinks > 0
+              ? ` · ${activeReport.unreadDocumentLinks} document link${activeReport.unreadDocumentLinks === 1 ? "" : "s"} unread`
+              : ""}
           </p>
           {activeReport.truncated ? (
             <p className="text-[11px] font-semibold text-amber-800">
               This run reached its page or time limit. Some pages were not read.
+            </p>
+          ) : null}
+          {activeReport.continueQueued ? (
+            <p className="text-[11px] font-semibold text-teal-800">
+              The remaining pages are saved. Run the scan again or let the next scheduled scan
+              continue from them.
             </p>
           ) : null}
           {activeReport.admitted.length > 0 ? (

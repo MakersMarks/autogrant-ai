@@ -308,6 +308,47 @@ it("never infers rolling intake from missing timing data", () => {
   expect(grant?.deadline).toBe("Check with funder");
 });
 
+it("carries exact deadline time and repeat facts from stored or older row text", () => {
+  const [older, stored] = mapSiteGrantsForFeed([
+    row({
+      id: "older-time",
+      title: "Older Time Grant",
+      direct_apply_url: "https://example.org/older-time",
+      close_date: "2027-03-15",
+      summary_text: "Applications are due March 15, 2027 at 5 p.m. Central.",
+    }),
+    row({
+      id: "stored-detail",
+      title: "Stored Detail Grant",
+      direct_apply_url: "https://example.org/stored-detail",
+      portal_url: "https://example.org/stored-detail",
+      official_application_url: "https://example.org/stored-detail",
+      is_rolling: true,
+      close_date: null,
+      summary_text: "Small business grants.",
+      geographic_scope: {
+        level: "state_specific",
+        allowedStates: ["IA"],
+        deadlineDetail: {
+          time: "11:59 p.m.",
+          timeZone: "Pacific",
+          cadence: "monthly",
+          repeatLastDay: true,
+          repeatRule: "last day of each month",
+        },
+      },
+    }),
+  ]);
+  expect(older?.deadlineDetail).toMatchObject({ time: "5 p.m.", timeZone: "Central" });
+  expect(stored?.deadlineDetail).toMatchObject({
+    time: "11:59 p.m.",
+    timeZone: "Pacific",
+    cadence: "monthly",
+    repeatLastDay: true,
+  });
+  expect(stored?.deadlineDetail?.nextExpectedDate).toBeTruthy();
+});
+
 it("links a forecast to its exact funder notice instead of the generic portal", () => {
   const url = "https://www.grants.gov/search-results-detail/123";
   const [grant] = mapSiteGrantsForFeed([

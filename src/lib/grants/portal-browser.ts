@@ -19,6 +19,10 @@ import {
   type PageSnapshot,
 } from "@/lib/grants/page-snapshot";
 import { PORTAL_SIGNIN_EVALUATE_SOURCE } from "@/lib/grants/portal-signin-script";
+import {
+  sanitizePortalScanResume,
+  type PortalSiteScanResume,
+} from "@/lib/grants/portal-scan-coverage";
 
 export const PORTAL_CONNECTIONS_METADATA_KEY = "portal_connections_v1";
 export const PORTAL_CONNECTION_LIMIT = 20;
@@ -45,8 +49,12 @@ export function portalScanNextAt(
   lastScanAt: string | undefined,
   now: Date = new Date(),
   lastScanStatus?: PortalScanRunStatus,
+  continuationPending = false,
 ): string | undefined {
   if (cadence !== "weekly" && cadence !== "monthly") return undefined;
+  // A saved queue of unread pages runs on the next scheduled tick until the
+  // long list is finished, then the normal weekly or monthly interval resumes.
+  if (continuationPending && lastScanStatus === "ok") return now.toISOString();
   const last = lastScanAt ? new Date(lastScanAt) : null;
   if (!last || Number.isNaN(last.getTime())) return now.toISOString();
   if (lastScanStatus === "error" || lastScanStatus === "not_configured") {
@@ -76,10 +84,17 @@ export function portalScanIsDue(
     scanCadence?: PortalScanCadence | undefined;
     lastScanAt?: string | undefined;
     lastScanStatus?: PortalScanRunStatus | undefined;
+    scanResume?: PortalSiteScanResume | undefined;
   },
   now: Date = new Date(),
 ): boolean {
-  const next = portalScanNextAt(record.scanCadence, record.lastScanAt, now, record.lastScanStatus);
+  const next = portalScanNextAt(
+    record.scanCadence,
+    record.lastScanAt,
+    now,
+    record.lastScanStatus,
+    Boolean(record.scanResume?.queue.length),
+  );
   if (!next) return false;
   return now.getTime() >= new Date(next).getTime();
 }
@@ -109,12 +124,7 @@ export function portalHttpsUrl(value: string, label = "portal link"): URL {
     throw new Error(`Enter a full https:// link for the ${label}.`);
   }
   const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/gu, "");
-  if (
-    url.protocol !== "https:" ||
-    url.username ||
-    url.password ||
-    !isPublicHostname(hostname)
-  ) {
+  if (url.protocol !== "https:" || url.username || url.password || !isPublicHostname(hostname)) {
     throw new Error(`Enter a public https:// link for the ${label}.`);
   }
   url.hash = "";
@@ -135,11 +145,7 @@ export function portalSiteMatches(firstUrl: string, secondUrl: string): boolean 
   const first = portalHost(firstUrl);
   const second = portalHost(secondUrl);
   if (!first || !second) return false;
-  return (
-    first === second ||
-    first.endsWith(`.${second}`) ||
-    second.endsWith(`.${first}`)
-  );
+  return first === second || first.endsWith(`.${second}`) || second.endsWith(`.${first}`);
 }
 
 /** Saved grant list link wins over the older encrypted copy. */
@@ -176,6 +182,7 @@ export type PortalLoginSummary = {
   lastScanStatus?: PortalScanRunStatus;
   lastScanMessage?: string;
   lastScanSaved?: number;
+  scanHasResume?: boolean;
   hostLabel: string;
   usernameHint: string;
   updatedAt: string;
@@ -192,6 +199,8 @@ export type PortalConnectionRecord = {
   lastScanStatus?: PortalScanRunStatus;
   lastScanMessage?: string;
   lastScanSaved?: number;
+  /** Unread page links saved for the next scan of a cut-off long list. */
+  scanResume?: PortalSiteScanResume;
   usernameHint: string;
   /** Base64 of the 12-byte IV followed by the AES-GCM ciphertext. */
   credential: string;
@@ -270,7 +279,8 @@ export function parsePortalConnectionRecords(value: unknown): PortalConnectionRe
       Number.isFinite(lastScanSavedRaw) && lastScanSavedRaw >= 0
         ? Math.floor(lastScanSavedRaw)
         : undefined;
-    const usernameHint = typeof row["usernameHint"] === "string" ? row["usernameHint"].slice(0, 120) : "";
+    const usernameHint =
+      typeof row["usernameHint"] === "string" ? row["usernameHint"].slice(0, 120) : "";
     const updatedAt =
       typeof row["updatedAt"] === "string" && row["updatedAt"].trim()
         ? row["updatedAt"]
@@ -283,6 +293,10 @@ export function parsePortalConnectionRecords(value: unknown): PortalConnectionRe
       typeof row["lastRunAt"] === "number" && Number.isFinite(row["lastRunAt"])
         ? row["lastRunAt"]
         : undefined;
+    const scanResume = sanitizePortalScanResume(row["scanResume"], (value) => {
+      const url = safeHttpUrl(value);
+      return url && /^https:/iu.test(url) && portalSiteMatches(loginUrl, url) ? url : "";
+    });
     records.push({
       id,
       loginUrl,
@@ -293,6 +307,7 @@ export function parsePortalConnectionRecords(value: unknown): PortalConnectionRe
       ...(lastScanStatus ? { lastScanStatus } : {}),
       ...(lastScanMessage ? { lastScanMessage } : {}),
       ...(lastScanSaved !== undefined ? { lastScanSaved } : {}),
+      ...(scanResume ? { scanResume } : {}),
       usernameHint,
       credential,
       updatedAt,
@@ -314,6 +329,7 @@ export function portalConnectionSummary(
     record.lastScanAt,
     now,
     record.lastScanStatus,
+    Boolean(record.scanResume?.queue.length),
   );
   return {
     id: record.id,
@@ -326,6 +342,7 @@ export function portalConnectionSummary(
     ...(record.lastScanStatus ? { lastScanStatus: record.lastScanStatus } : {}),
     ...(record.lastScanMessage ? { lastScanMessage: record.lastScanMessage } : {}),
     ...(record.lastScanSaved !== undefined ? { lastScanSaved: record.lastScanSaved } : {}),
+    ...(record.scanResume?.queue.length ? { scanHasResume: true } : {}),
     hostLabel: portalHost(record.loginUrl) || "Portal",
     usernameHint: record.usernameHint,
     updatedAt: record.updatedAt,
@@ -338,7 +355,9 @@ export function portalBrowserSourceNote(snapshot: PageSnapshot): string {
 }
 
 function scriptSafeJson(value: unknown): string {
-  return JSON.stringify(value).replace(/</gu, "\\u003c").replace(/\u2028|\u2029/gu, "");
+  return JSON.stringify(value)
+    .replace(/</gu, "\\u003c")
+    .replace(/\u2028|\u2029/gu, "");
 }
 
 /**

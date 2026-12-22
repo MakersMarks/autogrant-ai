@@ -86,8 +86,7 @@ export type ApplicationPreviewPrompt = {
   sourceUrl?: string | undefined;
   /** Rubric criteria whose own words match this question. */
   matchedCriteria?:
-    | readonly { criterion: string; weightPercent?: number | undefined }[]
-    | undefined;
+    readonly { criterion: string; weightPercent?: number | undefined }[] | undefined;
   /** Word target from the whole-document limit and the rubric weights. */
   targetWords?: number | undefined;
   targetSharePercent?: number | undefined;
@@ -187,13 +186,13 @@ export function step2ListingFromGrant(grant: Step2GrantLike): Step2Listing {
     awardFloor: floor,
     awardCeiling: ceiling,
     directoryOnly: grant.directoryOnly === true,
-    status: String(grant.status ?? "").trim().toLowerCase(),
+    status: String(grant.status ?? "")
+      .trim()
+      .toLowerCase(),
     openDate: isoDay(grant.openDate),
     closeDate: isoDay(grant.closeDate) || closeFromDeadline,
     isRolling: grant.isRolling === true,
-    grantTier: String(
-      grant.grantTier ?? (grant.agency ? "Federal" : (grant.tier ?? "")),
-    ).trim(),
+    grantTier: String(grant.grantTier ?? (grant.agency ? "Federal" : (grant.tier ?? ""))).trim(),
     funderName: String(grant.funderName ?? grant.agency ?? grant.funder ?? "").trim(),
     officialUrl: String(
       grant.url ??
@@ -233,6 +232,21 @@ export function classifyOpportunity(listing: Step2Listing, now: Date = new Date(
  * A "yes" to cost share, a stated match amount above zero, or a past grant win
  * (from the intake or the tracker) opens them. Everything else hides them.
  */
+/**
+ * Matching cash the intake states. Returns 0 when the founder said they cannot
+ * match, a number when they named an amount, and null when the intake does not
+ * say. Only an explicit 0 or "no" triggers the cash-match caution.
+ */
+export function cashMatchAmountFromAnswers(
+  answers: Readonly<Record<string, unknown>> | null | undefined,
+): number | null {
+  if (!answers) return null;
+  const match = answers["c_match_funds"];
+  if (typeof match === "number" && Number.isFinite(match)) return Math.max(0, match);
+  if (answers["c_cost_share"] === false) return 0;
+  return null;
+}
+
 export function costShareOptInFromAnswers(
   answers: Readonly<Record<string, unknown>> | null | undefined,
   wonGrantBefore = false,
@@ -290,7 +304,8 @@ export function costShareObligation(listing: Step2Listing): CostShareObligation 
   // synopsis marks the award as requiring a match even when no percentage is
   // printed in the description.
   const prerequisiteRequires = listing.prerequisites.some(
-    (item) => /^\s*(?:cost[- ]?share|match(?:ing)?(?:\s+funds)?)\b/iu.test(item) && !/\bno\b/iu.test(item),
+    (item) =>
+      /^\s*(?:cost[- ]?share|match(?:ing)?(?:\s+funds)?)\b/iu.test(item) && !/\bno\b/iu.test(item),
   );
   const required =
     listing.costSharingRequired === true ||
@@ -342,7 +357,8 @@ export function costShareObligation(listing: Step2Listing): CostShareObligation 
       cashAmount,
       cashAward: fixedAward,
       label: `Cost share required: ${percentage}% (about ${money(cashAmount)} on a ${money(fixedAward)} award).`,
-      detail: "Set aside your own cash or matched funds. Confirm the match base on the funder's page.",
+      detail:
+        "Set aside your own cash or matched funds. Confirm the match base on the funder's page.",
     };
   }
   if (percentage !== null) {
@@ -372,7 +388,10 @@ export function costShareObligation(listing: Step2Listing): CostShareObligation 
  * signal. Without one, federal notices are complex, small awards are micro,
  * and other grants are standard.
  */
-export function effortTier(listing: Step2Listing, preview?: GrantApplicationPreview | null): EffortTier {
+export function effortTier(
+  listing: Step2Listing,
+  preview?: GrantApplicationPreview | null,
+): EffortTier {
   const federal =
     listing.grantTier === "Federal" ||
     /\b(?:SBIR|STTR|federal (?:grant|notice|opportunity)|\bNOFO\b)\b/iu.test(
@@ -432,10 +451,15 @@ export function goNoGoDecision(input: {
   score?: GrantScore | null | undefined;
   preview?: GrantApplicationPreview | null | undefined;
   screeningGaps?: readonly string[] | undefined;
-  playbookEvaluation?: {
-    blockers?: readonly string[] | undefined;
-    cautions?: readonly string[] | undefined;
-  } | null | undefined;
+  playbookEvaluation?:
+    | {
+        blockers?: readonly string[] | undefined;
+        cautions?: readonly string[] | undefined;
+      }
+    | null
+    | undefined;
+  /** Matching cash the founder has available; 0 means none is available. */
+  cashMatchAvailable?: number | null | undefined;
   now?: Date | undefined;
 }): GoNoGoDecision {
   const { listing, score, preview } = input;
@@ -503,11 +527,24 @@ export function goNoGoDecision(input: {
     blockers.push("Your profile does not meet the basic rules for this grant.");
   }
   const cautions: string[] = [];
-  if (costShare.required) cautions.push(costShare.label);
+  if (costShare.required) {
+    if (input.cashMatchAvailable === 0) {
+      const amount =
+        costShare.cashAmount !== null
+          ? `$${costShare.cashAmount.toLocaleString("en-US")}`
+          : costShare.percentage !== null
+            ? `a ${costShare.percentage}%`
+            : "a";
+      cautions.push(`Caution: Requires ${amount} cash match. ${costShare.detail}`.trim());
+    } else {
+      cautions.push(costShare.label);
+    }
+  }
   for (const caution of input.playbookEvaluation?.cautions ?? []) {
     if (caution && !cautions.includes(caution)) cautions.push(caution);
   }
-  const grantSpecificMissing = score.vaultReadiness.missing.length > 0 &&
+  const grantSpecificMissing =
+    score.vaultReadiness.missing.length > 0 &&
     score.vaultReadiness.reasons.some((reason) =>
       reason.startsWith("Required Vault evidence is missing"),
     );
@@ -527,10 +564,13 @@ export function goNoGoDecision(input: {
   }
 
   if (blockers.length > 0) {
+    const tradeBlocker = blockers.find((blocker) =>
+      blocker.startsWith("No-Go: Incompatible Trade"),
+    );
     return {
       verdict: "NO_GO",
-      label: "No-Go — blocked",
-      summary: `Do not write this grant. ${blockers[0]}`,
+      label: tradeBlocker ?? "No-Go — blocked",
+      summary: tradeBlocker ? tradeBlocker : `Do not write this grant. ${blockers[0]}`,
       blockers,
       cautions,
       bucket,

@@ -1,5 +1,16 @@
 import type { UnifiedGrant } from "@/lib/grants";
 import { isFreeToEnter } from "@/lib/grants/feed-policy";
+import {
+  hasDeadlineDetail,
+  resolveDeadlineDetail,
+  type DeadlineDetail,
+} from "@/lib/grants/deadline-detail";
+import {
+  hasFunderIdentity,
+  resolveFunderIdentity,
+  type FunderIdentity,
+} from "@/lib/grants/funder-identity";
+import type { OpportunityStatus } from "@/lib/grants/opportunity-status";
 
 /**
  * Ranking for the public preview, which has no profile to personalise with.
@@ -29,6 +40,47 @@ export type PreviewRegion = {
 /** How the money reaches the winner, only when the record says so. */
 export type FundingForm = "cash" | "reimbursement" | "unstated";
 
+/** One published scoring criterion, with its weight when the funder states one. */
+export type PreviewCriterion = {
+  criterion: string;
+  weightPercent?: number;
+};
+
+/** Clean saved or scanned criteria before they reach the public directory. */
+export function normalizePreviewCriteria(value: unknown): PreviewCriterion[] {
+  const source = Array.isArray(value) ? value : [];
+  const seen = new Set<string>();
+  const criteria: PreviewCriterion[] = [];
+  for (const item of source) {
+    if (!item || typeof item !== "object") continue;
+    const raw = item as { criterion?: unknown; weightPercent?: unknown };
+    const criterion = String(raw.criterion ?? "")
+      .replace(/\s+/gu, " ")
+      .trim()
+      .slice(0, 220);
+    if (criterion.length < 3) continue;
+    const key = criterion
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/gu, " ")
+      .trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const rawWeight =
+      typeof raw.weightPercent === "number"
+        ? raw.weightPercent
+        : typeof raw.weightPercent === "string" && raw.weightPercent.trim()
+          ? Number(raw.weightPercent)
+          : NaN;
+    const weight =
+      Number.isFinite(rawWeight) && rawWeight > 0 && rawWeight <= 100
+        ? Math.round(rawWeight * 10) / 10
+        : undefined;
+    criteria.push({ criterion, ...(weight !== undefined ? { weightPercent: weight } : {}) });
+    if (criteria.length >= 30) break;
+  }
+  return criteria;
+}
+
 export type PreviewProgram = PreviewScopeFields & {
   id: string;
   title: string;
@@ -38,6 +90,10 @@ export type PreviewProgram = PreviewScopeFields & {
   summary_text: string | null;
   /** The funder's own wording when the row carries no machine-readable date. */
   deadline_text: string | null;
+  /** Exact deadline time, time zone and stated repeat cycle; null when unstated. */
+  deadline_detail?: DeadlineDetail | null;
+  /** Who is behind the grant, the stated role and the kind of organization. */
+  funder_identity?: FunderIdentity | null;
   /** A live directory row, or a curated national programme loaded on open. */
   origin?: "live" | "curated" | "federal";
   /** The program's own industry tags, so a trade word finds it. */
@@ -62,6 +118,8 @@ export type PreviewProgram = PreviewScopeFields & {
   funding_form?: FundingForm;
   /** Files the record says the founder must upload, read from its own words. */
   documents?: readonly string[];
+  /** Published scoring criteria and weights, when the record states them. */
+  rubric_criteria?: readonly PreviewCriterion[];
   /** Does the record ask for an EIN, rule it out, or stay silent? */
   ein_status?: "required" | "not_required" | "not_stated";
   /** Base facts the record names, in short plain labels. */
@@ -75,8 +133,29 @@ export type PreviewProgram = PreviewScopeFields & {
   counties?: readonly string[];
   /** Months of operation the funder requires, when the record states one. */
   minMonthsInBusiness?: number | null;
+  /** Awards the funder states it will make, when the record names a count. */
+  award_count?: number | null;
+  /** Applicants or applications the funder reports, when it names a count. */
+  applicant_count?: number | null;
+  /** Structured hard eligibility limits read from the funder's own words. */
+  minAge?: number | null;
+  maxAge?: number | null;
+  maxAnnualRevenue?: number | null;
+  minEmployees?: number | null;
+  maxEmployees?: number | null;
+  maxYearsInBusiness?: number | null;
+  eligible_industries?: readonly string[];
+  excluded_industries?: readonly string[];
+  required_licenses?: readonly string[];
+  stage_tags?: readonly string[];
   /** The day the next application window opens, when the record states it. */
   openDate?: string | null;
+  /** Open, closed, upcoming or unknown after the public verification check. */
+  opportunity_status?: OpportunityStatus;
+  /** True only for a confirmed open row with every verified fact. */
+  opportunity_verified?: boolean;
+  /** Facts this row is missing, when the status is unknown. */
+  opportunity_missing?: readonly string[];
   /** Where the work must happen, with the states that are allowed. */
   region?: PreviewRegion;
   /** False when many programs share one application page, such as DoD topics. */
@@ -213,6 +292,21 @@ export function curatedPreviewRows(
     const stateDirectory = options.includeStateDirectories === true && states.length > 0;
     if (grant.directoryOnly === true && !stateDirectory) return [];
     if (!(amount > 0) && !stateDirectory) return [];
+    const deadlineDetail = resolveDeadlineDetail({
+      text: grant.deadline,
+      closeDate: grant.closeDate ?? null,
+      stored: grant.deadlineDetail,
+      today,
+    });
+    const funderIdentity = resolveFunderIdentity({
+      name: grant.funderName,
+      text: [grant.summaryText ?? "", ...(grant.prerequisites ?? [])].filter(Boolean).join("\n"),
+      funderType: grant.funderType,
+      tier: grant.grantTier ?? (grant.poolTier === "foundation" ? "Foundation" : null),
+      pageUrl: grant.sourceUrl,
+      siteName: grant.funderName,
+      stored: grant.funderIdentity,
+    });
     return [
       {
         id: grant.id,
@@ -228,6 +322,8 @@ export function curatedPreviewRows(
         states,
         summary_text: grant.summaryText ?? "",
         deadline_text: grant.deadline ?? null,
+        deadline_detail: hasDeadlineDetail(deadlineDetail) ? deadlineDetail : null,
+        funder_identity: hasFunderIdentity(funderIdentity) ? funderIdentity : null,
         scope_stated: grant.geographicScope !== undefined,
         origin: "curated" as const,
         keywords: grant.industryTags ?? [],
@@ -235,6 +331,8 @@ export function curatedPreviewRows(
         cities: grant.geographicScope?.allowedCities ?? [],
         counties: grant.geographicScope?.allowedCounties ?? [],
         minMonthsInBusiness: grant.minMonthsInBusiness ?? null,
+        award_count: grant.awardCount ?? null,
+        applicant_count: grant.historicalApplicantCount ?? null,
         openDate: grant.openDate ?? null,
       },
     ];

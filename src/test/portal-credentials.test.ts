@@ -19,10 +19,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           },
           error: null,
         })),
-        updateUserById: vi.fn(async (_id: string, input: { user_metadata: Record<string, unknown> }) => {
-          state.metadata = structuredClone(input.user_metadata);
-          return { error: null };
-        }),
+        updateUserById: vi.fn(
+          async (_id: string, input: { user_metadata: Record<string, unknown> }) => {
+            state.metadata = structuredClone(input.user_metadata);
+            return { error: null };
+          },
+        ),
         listUsers: vi.fn(async ({ page }: { page: number; perPage: number }) => ({
           data: { users: page === 1 ? structuredClone(state.users) : [] },
           error: null,
@@ -131,6 +133,50 @@ describe("saved portal login records", () => {
     expect(cleared.scanCadence).toBe("off");
   });
 
+  it("saves an unread page queue and resumes it on the next scan of the same list", async () => {
+    const saved = await savePortalLogin(USER, {
+      loginUrl: LOGIN,
+      scanUrl: OLD_LIST,
+      username: "owner",
+      password: "secret",
+    });
+    await setPortalScanCadence(USER, saved.id, "weekly");
+    const at = "2026-12-01T10:00:00.000Z";
+    const resume = {
+      queue: [{ url: `${OLD_LIST}/next`, from: "", application: false }],
+      visited: [OLD_LIST],
+    };
+    await recordPortalScanOutcome(USER, saved.id, {
+      status: "ok",
+      message: "Some pages remain.",
+      saved: 0,
+      at,
+      resume,
+    });
+    syncOwnerUser();
+    expect(
+      await findDuePortalScanConnectionForOwners(new Date("2026-12-01T10:05:00.000Z")),
+    ).toMatchObject({
+      userId: USER,
+      id: saved.id,
+    });
+    const secret = await claimPortalLogin(USER, saved.id);
+    expect(secret.scanResume).toEqual(resume);
+    expect((await listPortalLoginSummaries(USER))[0]?.scanHasResume).toBe(true);
+    await setPortalScanCadence(USER, saved.id, "weekly");
+    expect((await listPortalLoginSummaries(USER))[0]?.scanHasResume).toBe(true);
+    await setPortalScanCadence(USER, saved.id, "weekly", { scanUrl: NEW_LIST });
+    expect((await listPortalLoginSummaries(USER))[0]?.scanHasResume).toBeUndefined();
+    await recordPortalScanOutcome(USER, saved.id, {
+      status: "ok",
+      message: "Finished.",
+      saved: 0,
+      at: "2026-12-01T11:00:00.000Z",
+      resume: null,
+    });
+    expect((await listPortalLoginSummaries(USER))[0]?.scanHasResume).toBeUndefined();
+  });
+
   it("retries a temporary error in one hour and waits the full interval after a CAPTCHA", async () => {
     const saved = await savePortalLogin(USER, {
       loginUrl: LOGIN,
@@ -147,8 +193,12 @@ describe("saved portal login records", () => {
       at,
     });
     syncOwnerUser();
-    expect(await findDuePortalScanConnectionForOwners(new Date("2026-12-01T10:30:00.000Z"))).toBeNull();
-    expect(await findDuePortalScanConnectionForOwners(new Date("2026-12-01T11:01:00.000Z"))).toMatchObject({
+    expect(
+      await findDuePortalScanConnectionForOwners(new Date("2026-12-01T10:30:00.000Z")),
+    ).toBeNull();
+    expect(
+      await findDuePortalScanConnectionForOwners(new Date("2026-12-01T11:01:00.000Z")),
+    ).toMatchObject({
       userId: USER,
       id: saved.id,
       scanCadence: "weekly",
@@ -161,8 +211,12 @@ describe("saved portal login records", () => {
       at,
     });
     syncOwnerUser();
-    expect(await findDuePortalScanConnectionForOwners(new Date("2026-12-01T11:01:00.000Z"))).toBeNull();
-    expect(await findDuePortalScanConnectionForOwners(new Date("2026-12-08T10:00:00.000Z"))).toMatchObject({
+    expect(
+      await findDuePortalScanConnectionForOwners(new Date("2026-12-01T11:01:00.000Z")),
+    ).toBeNull();
+    expect(
+      await findDuePortalScanConnectionForOwners(new Date("2026-12-08T10:00:00.000Z")),
+    ).toMatchObject({
       userId: USER,
       id: saved.id,
       scanCadence: "weekly",

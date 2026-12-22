@@ -49,6 +49,7 @@ const SITE_GRANT_COLUMNS = [
   "stage_tags",
   "demographic_tags",
   "required_documents",
+  "rubric_criteria",
   "requires_strict_demographic",
   "status",
   "application_time_minutes",

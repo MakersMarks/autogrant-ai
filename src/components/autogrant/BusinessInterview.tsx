@@ -1,40 +1,149 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   businessFollowUpQuestionsFor,
   quizPrefillFor,
   type BusinessAnswer,
 } from "@/lib/business-interview";
+import {
+  extractBusinessSemanticProfile,
+  SEMANTIC_STORY_PLACEHOLDER,
+} from "@/lib/grants/business-semantic-profile";
+
+function StoryGuidance() {
+  return (
+    <span className="block space-y-1 text-[11px] leading-relaxed">
+      <span className="block">
+        Describe your business in 3 to 5 sentences. To match you with the right grants, include:
+      </span>
+      <span className="block">
+        1. <strong>What you make, build, or provide</strong> (software, a physical product, or a
+        local service).
+      </span>
+      <span className="block">
+        2. <strong>Who your customers or users are</strong> (buyers, other firms, agencies, schools,
+        or clinics).
+      </span>
+      <span className="block">
+        3. <strong>Where your work happens</strong> (online, a store, a kitchen, or a lab).
+      </span>
+      <span className="block">
+        4. <strong>What you need the grant money for</strong> (research, tools, stock, pay, or
+        permits).
+      </span>
+      <span className="block">
+        5. <strong>Founder or community focus</strong> (veteran, woman, rural, or tech).
+      </span>
+    </span>
+  );
+}
+
+/** Shows what AutoGrant understood from the story and lets the founder confirm or refine it. */
+export function BusinessSemanticReflection({
+  story,
+  industry,
+  fundingPurpose,
+  onRefine,
+}: {
+  story: string;
+  industry?: string | null | undefined;
+  fundingPurpose?: string | null | undefined;
+  onRefine?: (() => void) | undefined;
+}) {
+  const [confirmed, setConfirmed] = useState(false);
+  useEffect(() => {
+    setConfirmed(false);
+  }, [story]);
+  const trimmed = story.trim();
+  if (trimmed.length < 12) return null;
+  const profile = extractBusinessSemanticProfile({
+    story: trimmed,
+    industry,
+    fundingPurpose,
+  });
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="space-y-2 rounded-xl border border-emerald-900/20 bg-emerald-50/70 p-3 text-left text-sm text-foreground"
+    >
+      <p className="leading-relaxed">
+        <strong>Here&apos;s what we extracted:</strong> {profile.reflectionSummary}
+      </p>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {profile.excludedTrades.length > 0
+          ? "We will automatically exclude grants that need physical trades or infrastructure that do not match your profile."
+          : "Edit your story if any of this is wrong."}
+      </p>
+      {confirmed && (
+        <p className="text-xs font-semibold text-emerald-900">
+          Profile confirmed. We will use this for grant matching.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={confirmed}
+          onClick={() => setConfirmed(true)}
+          className="min-h-11 rounded-lg bg-emerald-900 px-4 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 disabled:opacity-60"
+        >
+          Confirm profile
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setConfirmed(false);
+            if (onRefine) onRefine();
+          }}
+          className="min-h-11 rounded-lg border border-emerald-900/30 bg-white px-4 text-sm font-semibold text-emerald-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
+        >
+          Refine story
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function BusinessStoryField({
   value,
   onChange,
+  industry,
+  fundingPurpose,
 }: {
   value: string;
   onChange: (value: string) => void;
+  industry?: string | null | undefined;
+  fundingPurpose?: string | null | undefined;
 }) {
+  const storyRef = useRef<HTMLTextAreaElement>(null);
   return (
-    <label className="block space-y-1 text-xs text-muted-foreground">
-      <span className="text-sm font-semibold text-foreground">
-        Tell us about your business or project
-      </span>
-      <textarea
-        aria-label="Tell us about your business"
-        value={value}
-        maxLength={4000}
-        rows={5}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder="What do you make or do? Who do you serve? What have you already done? What do you need the money to pay for?"
-        className="w-full rounded-xl border border-border bg-background p-3 text-sm leading-relaxed text-foreground"
-      />
-      <span className="block text-[11px] leading-relaxed">
-        Write two or three sentences as if you were telling a neighbor. AutoGrant uses this to find
-        grants and ask follow-ups. It also copies the sound of your writing in drafts. You can edit
-        this later.
-      </span>
+    <div className="block space-y-2 text-xs text-muted-foreground">
+      <label className="block space-y-1">
+        <span className="text-sm font-semibold text-foreground">Tell us about your business</span>
+        <textarea
+          ref={storyRef}
+          aria-label="Tell us about your business"
+          value={value}
+          maxLength={4000}
+          rows={5}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={SEMANTIC_STORY_PLACEHOLDER}
+          className="w-full rounded-xl border border-border bg-background p-3 text-base leading-relaxed text-foreground sm:text-sm"
+        />
+      </label>
+      <StoryGuidance />
       <span className="block text-[11px] text-muted-foreground">
         {value.length} / 4000 characters
       </span>
-    </label>
+      <BusinessSemanticReflection
+        story={value}
+        industry={industry}
+        fundingPurpose={fundingPurpose}
+        onRefine={() => {
+          storyRef.current?.focus();
+          storyRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+        }}
+      />
+    </div>
   );
 }
 

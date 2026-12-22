@@ -63,8 +63,7 @@ const RULES: Rule[] = [
     pattern:
       /\b(?:limited to|no more than|maximum(?: of)?|up to|not to exceed|between)\s*(\d{1,3})\s*(?:-|–|—|to)\s*(\d{1,3})\s*(?:pages?|pp\.?)\b/giu,
     // The upper bound is the hard cap; keep the full range in the label.
-    label: (match) =>
-      `Page limit: ${match[2]} pages (range ${match[1]}-${match[2]})`,
+    label: (match) => `Page limit: ${match[2]} pages (range ${match[1]}-${match[2]})`,
   },
   {
     id: "page-limit-suffix",
@@ -200,7 +199,7 @@ const RULES: Rule[] = [
     id: "required-attachment",
     category: "attachment",
     pattern:
-      /\b(W-?9|SAM\.gov registration|Unique Entity ID|UEI|DUNS|EIN|501\(c\)\(3\) determination letter|IRS determination letter|determination letter|business license|state registration|certificate of good standing|articles of incorporation|bylaws|board of directors list|financial statements?|audited financials?|tax returns?|bank statements?|letters? of (?:support|commitment|recommendation)|memorandum of understanding|resumes?|CVs?|biosketches?|organizational chart|logic model|budget (?:narrative|justification)|indirect cost rate agreement|certificate of insurance|lease agreement|business permits?|transcripts?|photo ID|proof of (?:address|ownership))\b/giu,
+      /\b(W-?9|SAM\.gov registration|Unique Entity ID|UEI|DUNS|EIN|501\(c\)\(3\) determination letter|IRS determination letter|determination letter|business license|state registration|certificate of good standing|articles of incorporation|bylaws|board of directors list|financial statements?|audited financials?|tax returns?|bank statements?|letters? of (?:support|commitment|recommendation)|memorandum of understanding|resumes?|CVs?|biosketches?|organizational chart|logic model|budget (?:narrative|justification)|indirect cost rate agreement|certificate of insurance|lease agreement|business permits?|transcripts?|photo ID|proof of (?:address|ownership|business registration)|business plans?|pitch decks?|executive summar(?:y|ies)|profit and loss statements?|balance sheets?|cash flow statements?|income statements?|articles of organization|articles of formation|certificate of formation|operating agreement|shareholder agreement|resale certificate|sales tax (?:permit|license)|business registration|credit reports?)\b/giu,
     label: (match) => `Required document: ${match[1]}`,
   },
   {

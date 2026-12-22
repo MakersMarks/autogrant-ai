@@ -7,6 +7,9 @@ import type { PreviewProgram } from "@/lib/grants/preview-ranking";
 import { localToday, regionFromText, setAsidesFromText } from "@/lib/grants/preview-fit";
 import { federalGeographicScope } from "@/lib/grants/federal-geography";
 import type { PreviewRegion } from "@/lib/grants/preview-ranking";
+import { resolveAwardOdds } from "@/lib/grants/award-odds";
+import { hasDeadlineDetail, resolveDeadlineDetail } from "@/lib/grants/deadline-detail";
+import { hasFunderIdentity, resolveFunderIdentity } from "@/lib/grants/funder-identity";
 
 /**
  * Live federal opportunities for the public directory.
@@ -250,23 +253,45 @@ async function loadFederalRows(): Promise<PreviewProgram[]> {
     const description = detail?.description ?? "";
     const notes = detail?.eligibilityNotes ?? "";
     const region = nationwideFederalRegion(federalRegion(title, description, notes));
+    const resolvedOdds = resolveAwardOdds({
+      text: [title, description, notes].filter(Boolean).join("\n"),
+      awardCount: detail?.numberOfAwards,
+    });
+    const deadlineDetail = resolveDeadlineDetail({
+      text: detail?.responseDate ?? "",
+      closeDate: close,
+      today: localToday(),
+    });
+    const awardCount = resolvedOdds.awardCount ?? null;
     const derivedScope = federalGeographicScope({
       title,
       summary: description,
       eligibilityNotes: notes,
     });
     const funder = federalAgencyName(hit, detail);
+    const funderIdentity = resolveFunderIdentity({
+      name: funder,
+      text: [description, notes].filter(Boolean).join("\n"),
+      funderType: "government",
+      tier: "Federal",
+      pageUrl: grantUrl(id),
+      siteName: funder,
+    });
     rows.push({
       id: `federal-${id}`,
       title,
       funder_name: funder,
       funder,
+      funder_identity: hasFunderIdentity(funderIdentity) ? funderIdentity : null,
       amount_max: detail?.awardCeiling ?? null,
       close_date: close,
+      award_count: awardCount,
+      applicant_count: resolvedOdds.applicantCount ?? null,
       is_rolling: false,
       states: region.scope === "nationwide" ? ["ALL"] : region.states,
       summary_text: description,
       deadline_text: detail?.responseDate ?? null,
+      deadline_detail: hasDeadlineDetail(deadlineDetail) ? deadlineDetail : null,
       // A federal notice is national unless its own text names a state or place.
       scope_stated: true,
       origin: "federal",

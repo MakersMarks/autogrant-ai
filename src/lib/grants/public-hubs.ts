@@ -12,6 +12,7 @@ import {
   type PreviewRegion,
 } from "@/lib/grants/preview-ranking";
 import { US_STATE_OPTIONS } from "@/lib/intake-choices";
+import { isConfirmedOpenOpportunity } from "@/lib/grants/opportunity-status";
 
 /**
  * The public grant hubs: one page per owner group, industry, award size and
@@ -396,6 +397,7 @@ function hubBaseRows(
   rows: readonly PreviewProgram[] = hubDirectory(today),
 ): PreviewProgram[] {
   return rows.filter((row) => {
+    if (!isConfirmedOpenOpportunity(row)) return false;
     if (hub.maxAward !== undefined) {
       if (!isMicrograntAmount(row.amount_max)) return false;
       if ((row.amount_max ?? 0) > hub.maxAward) return false;
@@ -604,9 +606,9 @@ function stateFits(region: PreviewRegion, code: string): boolean {
 }
 
 /**
- * State pages are published only where a checked program is fenced to that
- * state. A page with no state program would repeat the national list under 50
- * names, which helps no founder and no search engine.
+ * Every state gets a map tile. Only verified open opportunities are counted:
+ * state-fenced rows and national rows open to any business. A state page is
+ * published only when its own verified state programs exist.
  */
 export type StateMapDatum = StateHub & {
   /** True only when the state has its own checked programs and a public page. */
@@ -621,6 +623,7 @@ export function stateMapData(
   const scoped = new Map<string, number>();
   let national = 0;
   for (const row of directory) {
+    if (!isConfirmedOpenOpportunity(row)) continue;
     const region = regionFor(row);
     if (region.scope === "nationwide") {
       national += 1;
@@ -629,19 +632,19 @@ export function stateMapData(
     if (region.scope !== "state" && region.scope !== "states") continue;
     for (const code of region.states) scoped.set(code, (scoped.get(code) ?? 0) + 1);
   }
-  return US_STATE_OPTIONS
-    .filter(([code]) => !["DC", "PR", "GU", "AS", "MP", "VI"].includes(code))
-    .map(([code, name]) => {
-      const statePrograms = scoped.get(code) ?? 0;
-      return {
-        slug: stateSlug(name),
-        code,
-        name,
-        statePrograms,
-        nationalPrograms: national,
-        hasPage: statePrograms > 0,
-      };
-    });
+  return US_STATE_OPTIONS.filter(
+    ([code]) => !["DC", "PR", "GU", "AS", "MP", "VI"].includes(code),
+  ).map(([code, name]) => {
+    const statePrograms = scoped.get(code) ?? 0;
+    return {
+      slug: stateSlug(name),
+      code,
+      name,
+      statePrograms,
+      nationalPrograms: national,
+      hasPage: statePrograms > 0,
+    };
+  });
 }
 
 /** Public state pages stay limited to states with checked in-state programs. */
@@ -661,8 +664,11 @@ export function stateHubGroups(
   today = new Date().toISOString().slice(0, 10),
   rows: readonly PreviewProgram[] = hubDirectory(today),
 ): HubGroup[] {
-  const stateRows = rows.filter((row) => stateFits(regionFor(row), code)).sort(byClosing);
-  const nationalRows = rows.filter((row) => regionFor(row).scope === "nationwide").sort(byClosing);
+  const openRows = rows.filter(isConfirmedOpenOpportunity);
+  const stateRows = openRows.filter((row) => stateFits(regionFor(row), code)).sort(byClosing);
+  const nationalRows = openRows
+    .filter((row) => regionFor(row).scope === "nationwide")
+    .sort(byClosing);
   return [
     {
       key: "in-state" as const,

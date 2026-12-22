@@ -8,6 +8,16 @@ import {
   regionLabel,
   restrictionLine,
 } from "@/lib/grants/preview-fit";
+import {
+  deadlineRepeatText,
+  deadlineTimeText,
+  resolveDeadlineDetail,
+} from "@/lib/grants/deadline-detail";
+import {
+  funderIdentityText,
+  hasFunderIdentity,
+  resolveGrantFunderIdentity,
+} from "@/lib/grants/funder-identity";
 import { hubCheckedDate, type HubGroup } from "@/lib/grants/public-hubs";
 import type { PreviewProgram } from "@/lib/grants/preview-ranking";
 import { pageGraph } from "@/lib/seo";
@@ -29,6 +39,19 @@ function dateText(iso: string): string {
 
 function GrantRow({ row, today }: { row: PreviewProgram; today: string }) {
   const restriction = restrictionLine(row);
+  const deadlineDetail = resolveDeadlineDetail({
+    text: row.deadline_text,
+    closeDate: row.close_date,
+    stored: row.deadline_detail,
+    today,
+  });
+  const deadlineTime = deadlineTimeText(deadlineDetail);
+  const deadlineRepeat = deadlineRepeatText(deadlineDetail);
+  const funderIdentity = resolveGrantFunderIdentity(row, { funderType: null, tier: null });
+  const closingText = closeLabel(row.close_date, today, row.is_rolling === true, deadlineDetail);
+  const showDeadlineTime = Boolean(
+    deadlineTime && !closingText.includes(deadlineDetail.time ?? "__no_time__"),
+  );
   return (
     <article className="border-t border-forest/10 py-5 first:border-t-0 first:pt-0 last:pb-0">
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:gap-6">
@@ -47,7 +70,11 @@ function GrantRow({ row, today }: { row: PreviewProgram; today: string }) {
               row.title
             )}
           </h3>
-          <p className="mt-1 text-xs text-slate-600">{row.funder_name || "Funder on record"}</p>
+          <p className="mt-1 text-xs text-slate-600">
+            {hasFunderIdentity(funderIdentity)
+              ? funderIdentityText(funderIdentity)
+              : row.funder_name || "Funder on record"}
+          </p>
           <p className="text-xs text-slate-600">{regionLabel(row)}</p>
           <p className="mt-2 text-sm text-slate-700">{eligibilityLine(row)}</p>
           {restriction && (
@@ -58,9 +85,11 @@ function GrantRow({ row, today }: { row: PreviewProgram; today: string }) {
           <p className="inline-flex rounded-full bg-brass-soft px-2.5 py-1 text-xs font-semibold text-brass-ink">
             {moneyText(row)}
           </p>
-          <p className="mt-1.5 text-xs text-slate-600">
-            {closeLabel(row.close_date, today, row.is_rolling === true)}
-          </p>
+          <p className="mt-1.5 text-xs text-slate-600">{closingText}</p>
+          {showDeadlineTime && (
+            <p className="mt-1 text-xs text-slate-600">{`Deadline time: ${deadlineTime}`}</p>
+          )}
+          {deadlineRepeat && <p className="mt-1 text-[11px] text-slate-500">{deadlineRepeat}</p>}
           <p className="mt-1 text-[11px] text-slate-500">{checkedLabel(row.checked_on)}</p>
         </div>
       </div>

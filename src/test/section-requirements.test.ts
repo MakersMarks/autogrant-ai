@@ -485,6 +485,309 @@ describe("placeholder sections", () => {
   });
 });
 
+describe("scoring rubric formats", () => {
+  const read = (text: string) =>
+    extractSectionRequirements(text, { maxPrompts: 5, maxDocuments: 1 }).criteria.map((item) => ({
+      criterion: item.criterion,
+      weightPercent: item.weightPercent,
+    }));
+
+  it("reads a how-we-score bullet list and turns points into shares", () => {
+    expect(
+      read(
+        "How we score your application\n- Business need – 30 points\n- Use of funds – 30 points\n- Community impact – 40 points",
+      ),
+    ).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Use of funds", weightPercent: 30 },
+      { criterion: "Community impact", weightPercent: 40 },
+    ]);
+  });
+
+  it("reads percent tables, bare-number weight tables, leading weights and inline lists", () => {
+    expect(
+      read(
+        "Evaluation Criteria\nCriteria | Weight\nBusiness need | 30%\nUse of funds | 30%\nCommunity impact | 40%",
+      ),
+    ).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Use of funds", weightPercent: 30 },
+      { criterion: "Community impact", weightPercent: 40 },
+    ]);
+    expect(
+      read(
+        "Evaluation Criteria\nCriteria | Weight (%)\nBusiness need | 30\nUse of funds | 30\nCommunity impact | 40",
+      ),
+    ).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Use of funds", weightPercent: 30 },
+      { criterion: "Community impact", weightPercent: 40 },
+    ]);
+    expect(
+      read(
+        "Evaluation criteria\n30 points Business need\n30 points Use of funds\n40 points Community impact",
+      ),
+    ).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Use of funds", weightPercent: 30 },
+      { criterion: "Community impact", weightPercent: 40 },
+    ]);
+    expect(
+      read(
+        "Scoring Rubric: Business need (30 points), Financial plan (30 points), Impact (40 points)",
+      ),
+    ).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Financial plan", weightPercent: 30 },
+      { criterion: "Impact", weightPercent: 40 },
+    ]);
+    expect(
+      read("Reviewers score: 30% community impact, 30% business need, 40% financial plan"),
+    ).toEqual([
+      { criterion: "community impact", weightPercent: 30 },
+      { criterion: "business need", weightPercent: 30 },
+      { criterion: "financial plan", weightPercent: 40 },
+    ]);
+  });
+
+  it("keeps a partial point rubric partial when a stated total is larger", () => {
+    expect(
+      read(
+        "Review Criteria\nTotal possible points: 100\n1. Business need (30 points)\n2. Use of funds (20 points)",
+      ),
+    ).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Use of funds", weightPercent: 20 },
+    ]);
+  });
+
+  it("reads mixed percent and point rows only when they add up to 100", () => {
+    expect(
+      read("Review criteria\nBusiness need: 30%\nUse of funds — 30 points\nCommunity impact | 40%"),
+    ).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Use of funds", weightPercent: 30 },
+      { criterion: "Community impact", weightPercent: 40 },
+    ]);
+    expect(
+      read("Review criteria\nBusiness need: 30%\nUse of funds — 20 points\nCommunity impact | 40%"),
+    ).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Use of funds", weightPercent: undefined },
+      { criterion: "Community impact", weightPercent: 40 },
+    ]);
+  });
+
+  it("keeps short criterion names instead of dropping or renormalizing them", () => {
+    expect(read("Review criteria\nTeam 20%\nPlan 30%\nNeed 50%")).toEqual([
+      { criterion: "Team", weightPercent: 20 },
+      { criterion: "Plan", weightPercent: 30 },
+      { criterion: "Need", weightPercent: 50 },
+    ]);
+    expect(read("Review criteria\nTeam | 20%\nPlan | 30%\nNeed | 50%")).toEqual([
+      { criterion: "Team", weightPercent: 20 },
+      { criterion: "Plan", weightPercent: 30 },
+      { criterion: "Need", weightPercent: 50 },
+    ]);
+  });
+
+  it("does not use the review heading as the first criterion", () => {
+    expect(
+      read(
+        "Review criteria\nDescribe your market opportunity. 25 points\nTeam 25 points\nNeed 50 points",
+      ),
+    ).toEqual([
+      { criterion: "Describe your market opportunity", weightPercent: 25 },
+      { criterion: "Team", weightPercent: 25 },
+      { criterion: "Need", weightPercent: 50 },
+    ]);
+    expect(
+      read(
+        "Review criteria\nHow well does the project serve the community? (25 points)\nDoes the plan show a clear budget? (25 points)\nTeam 50 points",
+      ),
+    ).toEqual([
+      { criterion: "How well does the project serve the community?", weightPercent: 25 },
+      { criterion: "Does the plan show a clear budget?", weightPercent: 25 },
+      { criterion: "Team", weightPercent: 50 },
+    ]);
+  });
+
+  it("reads a weight inside a rubric bullet before its explanation", () => {
+    expect(
+      read(
+        "How we score applications\n- Business need — 30 points. Reviewers look for a clear market.\n- Use of funds — 30 points.\n- Impact — 40 points.",
+      ),
+    ).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Use of funds", weightPercent: 30 },
+      { criterion: "Impact", weightPercent: 40 },
+    ]);
+  });
+
+  it("keeps unweighted review questions under a mixed-case heading", () => {
+    expect(
+      read(
+        "Review criteria\nHow well does the project serve the community?\nDoes the plan show a clear budget?",
+      ),
+    ).toEqual([
+      { criterion: "How well does the project serve the community?", weightPercent: undefined },
+      { criterion: "Does the plan show a clear budget?", weightPercent: undefined },
+    ]);
+  });
+
+  it("reads multi-column pipe tables and slash tables without leaking weights into names", () => {
+    expect(
+      read("Review criteria\nBusiness need | 30% | 30 points\nImpact | 70% | 70 points"),
+    ).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Impact", weightPercent: 70 },
+    ]);
+    expect(read("Review criteria\nBusiness need / Impact / Team — 30 / 30 / 40 points")).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Impact", weightPercent: 30 },
+      { criterion: "Team", weightPercent: 40 },
+    ]);
+  });
+
+  it("keeps unweighted criteria under rating headings and skips budget slash splits", () => {
+    expect(read("Assessment criteria\n- Business need\n- Impact\n- Team")).toEqual([
+      { criterion: "Business need", weightPercent: undefined },
+      { criterion: "Impact", weightPercent: undefined },
+      { criterion: "Team", weightPercent: undefined },
+    ]);
+    expect(read("Scoring criteria\nBusiness need\nImpact")).toEqual([
+      { criterion: "Business need", weightPercent: undefined },
+      { criterion: "Impact", weightPercent: undefined },
+    ]);
+    expect(
+      read(
+        "Budget breakdown\nPersonnel / Travel — 50 / 50%\nCost share: equipment / staff — 50 / 50%",
+      ),
+    ).toEqual([]);
+  });
+
+  it("reads a weight followed by a dash explanation", () => {
+    expect(
+      read(
+        "Review criteria\n1. Business need — 30 points — reviewers check market fit.\n2. Impact — 70 points — reviewers check reach.",
+      ),
+    ).toEqual([
+      { criterion: "Business need", weightPercent: 30 },
+      { criterion: "Impact", weightPercent: 70 },
+    ]);
+  });
+
+  it("does not turn budget percentages or ordinary prose into a rubric", () => {
+    expect(
+      read(
+        "Budget breakdown\nPersonnel 40%, supplies 30%, marketing 30%.\nAwards cover 50% of costs, up to $10,000, and 30% of training.",
+      ),
+    ).toEqual([]);
+  });
+
+  it("reads a PDF rubric table with wrapped labels, prose cells and a page reference", () => {
+    expect(
+      read(
+        [
+          "ASSESSMENT",
+          "CRITERIA",
+          "Eligible applications will be reviewed against the weighted assessment criteria outlined below.",
+          "CRITERIA CONSIDERATION WEIGHTING",
+          "Business",
+          "proposal",
+          "Does the business clearly outline its core purpose with a realistic proposal and an innovative solution?",
+          "20%",
+          "Strategic",
+          "alignment",
+          "Does the business clearly demonstrate alignment with the City's strategic direction. 20%",
+          "Stream specific Refer to page 11 20%",
+          "TOTAL 100%",
+        ].join("\n"),
+      ),
+    ).toEqual([
+      { criterion: "Business proposal", weightPercent: 20 },
+      { criterion: "Strategic alignment", weightPercent: 20 },
+      { criterion: "Stream specific", weightPercent: 20 },
+    ]);
+  });
+
+  it("reads a PDF rubric table with own-line weights and skips bonus points", () => {
+    expect(
+      read(
+        [
+          "Direct Grant Scoring Rubric",
+          "Category Possible Points",
+          "Clearly defined and focused project goals, timelines, and",
+          "benchmarks. 15",
+          "The overall impact of the project drives stabilization or increases",
+          "revenue. (impacts the business’s ability to grow its customer base, or better sustains the business in some",
+          "way).",
+          "30",
+          "The proposed project is sound, sufficiently detailed, and",
+          "realistically achievable before September 30, 2026.",
+          "Up to 10 pts for sound and",
+          "sufficiently detailed project and up",
+          "to 10 pts for achievable by",
+          "9/30/2026. Up to 20 pts total.",
+          "The business has adapted or attempted to adapt to adverse",
+          "economic impacts/circumstances; OR the requested project is a",
+          "way to adapt. (e.g. introduce new products and/or services,",
+          "adapt existing product or service offerings, automate business",
+          "processes, or improve efficiency of staffing or processes to",
+          "maintain or increase revenue.",
+          "If no attempt to adapt, 0 pts. Up to",
+          "10 pts total if has adapted, or if",
+          "project is a way to adapt.",
+          "Total Rubric Points Score: ___/65",
+          "Bonus Points",
+          "Category Possible Points",
+          "6",
+          "Is the business SEDI-owned? Owner self-certifies access to credit is diminished.",
+          "If yes, 1 point for each of the 7",
+          "listed circumstances that",
+          "apply.",
+          "Total Bonus Points: ___/7",
+        ].join("\n"),
+      ),
+    ).toEqual([
+      {
+        criterion: "Clearly defined and focused project goals, timelines, and benchmarks",
+        weightPercent: 20,
+      },
+      {
+        criterion: "The overall impact of the project drives stabilization or increases revenue",
+        weightPercent: 40,
+      },
+      {
+        criterion:
+          "The proposed project is sound, sufficiently detailed, and realistically achievable before September 30, 2026",
+        weightPercent: 27,
+      },
+      {
+        criterion:
+          "The business has adapted or attempted to adapt to adverse economic impacts/circumstances; OR the requested project is a way to adapt",
+        weightPercent: 13,
+      },
+    ]);
+  });
+
+  it("does not read a table-of-contents page list as a rubric", () => {
+    expect(
+      read(
+        [
+          "Contents",
+          "Assessment criteria 10",
+          "Key performance measures 12",
+          "Application process 13",
+          "Funding agreements 15",
+          "Support and assistance 16",
+          "Child safe standards 16",
+        ].join("\n"),
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("scan limits", () => {
   it("counts questions over the scan limit instead of dropping them silently", () => {
     const notice = Array.from(

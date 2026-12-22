@@ -3,6 +3,14 @@ import type { UnifiedGrant } from "@/lib/grants";
 import { curatedPreviewRows, type PreviewProgram } from "@/lib/grants/preview-ranking";
 import { regionFromScope } from "@/lib/grants/preview-fit";
 import { grantNeeds } from "@/lib/grants/grant-needs";
+import {
+  compactLimits,
+  extractHardEligibilityLimits,
+  hardLimitPreviewFields,
+  mergeHardLimits,
+} from "@/lib/grants/hard-limits";
+import { resolveAwardOdds } from "@/lib/grants/award-odds";
+import { applyOpportunityAudit, isConfirmedOpenOpportunity } from "@/lib/grants/opportunity-status";
 
 /**
  * The one checked directory.
@@ -79,8 +87,77 @@ export function directoryPreviewPrograms(
   }).map((row) => {
     const program = byId.get(row.id);
     const needs = program ? grantNeeds(program) : null;
-    return {
+    const extractedLimits = program
+      ? extractHardEligibilityLimits(
+          [
+            program.title,
+            program.summaryText ?? "",
+            program.eligibilityLine ?? "",
+            ...(program.prerequisites ?? []),
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        )
+      : {};
+    const mergedLimits = program
+      ? mergeHardLimits(
+          extractedLimits,
+          compactLimits({
+            ...(program.minAge !== undefined && program.minAge !== null
+              ? { minAge: program.minAge }
+              : {}),
+            ...(program.maxAge !== undefined && program.maxAge !== null
+              ? { maxAge: program.maxAge }
+              : {}),
+            ...(program.maxAnnualRevenue !== undefined && program.maxAnnualRevenue !== null
+              ? { maxAnnualRevenue: program.maxAnnualRevenue }
+              : {}),
+            ...(program.minEmployees !== undefined && program.minEmployees !== null
+              ? { minEmployees: program.minEmployees }
+              : {}),
+            ...(program.maxEmployees !== undefined && program.maxEmployees !== null
+              ? { maxEmployees: program.maxEmployees }
+              : {}),
+            ...(program.minMonthsInBusiness !== undefined && program.minMonthsInBusiness !== null
+              ? { minMonthsInBusiness: program.minMonthsInBusiness }
+              : {}),
+            ...(program.maxYearsInBusiness !== undefined && program.maxYearsInBusiness !== null
+              ? { maxYearsInBusiness: program.maxYearsInBusiness }
+              : {}),
+            ...(program.excludedIndustries?.length
+              ? { excludedIndustries: program.excludedIndustries }
+              : {}),
+            ...(program.requiredLicenses?.length
+              ? { requiredLicenses: program.requiredLicenses }
+              : {}),
+          }),
+        )
+      : {};
+    const curatedStageTags = program?.stageTags?.filter((tag) => Boolean(tag)) ?? [];
+    const stageTags = extractedLimits.stageTags?.length
+      ? extractedLimits.stageTags
+      : curatedStageTags;
+    const hardLimits = stageTags.length > 0 ? { ...mergedLimits, stageTags } : mergedLimits;
+    const awardOdds = resolveAwardOdds({
+      text: program
+        ? [
+            program.title,
+            program.summaryText ?? "",
+            program.eligibilityLine ?? "",
+            ...(program.prerequisites ?? []),
+          ]
+            .filter(Boolean)
+            .join("\n")
+        : "",
+      awardCount: program?.awardCount,
+      applicantCount: program?.historicalApplicantCount,
+    });
+    const preview = {
       ...row,
+      minMonthsInBusiness: hardLimits.minMonthsInBusiness ?? row.minMonthsInBusiness ?? null,
+      ...hardLimitPreviewFields(hardLimits),
+      award_count: awardOdds.awardCount ?? row.award_count ?? null,
+      applicant_count: awardOdds.applicantCount ?? row.applicant_count ?? null,
       source_url: program?.sourceUrl ?? null,
       checked_on: program?.checkedOn ?? null,
       eligibility_line: program?.eligibilityLine ?? null,
@@ -104,5 +181,25 @@ export function directoryPreviewPrograms(
       ...(program?.reviewReason ? { review_reason: program.reviewReason } : {}),
       apply_url: program?.reviewReason ? null : (program?.directApplyUrl ?? null),
     };
+    return applyOpportunityAudit(preview, today, program?.status ?? null);
   });
+}
+
+/**
+ * Counts for public claims: checked records in the file, confirmed open rows,
+ * and states with at least one confirmed state-fenced row.
+ */
+export function directoryCoverage(today = new Date().toISOString().slice(0, 10)): {
+  checked: number;
+  open: number;
+  states: number;
+} {
+  const rows = directoryPreviewPrograms(today).filter(isConfirmedOpenOpportunity);
+  const states = new Set<string>();
+  for (const row of rows) {
+    for (const code of row.states ?? []) {
+      if (/^[A-Z]{2}$/u.test(code) && code !== "ALL") states.add(code);
+    }
+  }
+  return { checked: directoryProgramCount, open: rows.length, states: states.size };
 }
