@@ -35,7 +35,9 @@ Unknown records never count as confirmed open grants.
 - `src/test/grant-directory.test.ts`: directory status split and coverage counts.
 - `src/test/live-public-directory.test.ts`: unknown live rows and missing links are dropped.
 - `src/test/public-hubs.test.ts`: state map and state pages count only verified open rows.
-- Interactive map copy now labels verified state counts and passes the plain-language test.
+- `src/test/state-grant-map.test.tsx`: map labels verified counts, updates the selected-state
+  panel, and uses clean SVG path data.
+- `src/test/plain-language.test.ts`: changed public copy stays plain.
 - `src/test/weekly-brief.test.ts`: brief counts match directory coverage and contain no stale
   hard-coded numbers.
 - `src/test/plain-language.test.ts`: changed public copy stays plain.

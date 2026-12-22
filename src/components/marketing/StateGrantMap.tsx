@@ -4,7 +4,7 @@ import type { StateMapDatum } from "@/lib/grants/public-hubs";
 /**
  * Interactive U.S. state map. Boundary paths are from deytah/svg-us-map,
  * licensed CC BY-SA 3.0; the source map is based on Wikimedia's blank U.S. map.
- * Counts come from the checked public grant directory, not estimates.
+ * Counts come from verified open rows in the public grant directory, not estimates.
  */
 const STATE_SHAPES: Record<string, { paths: string[]; label: [number, number] }> = {
   AK: {
@@ -184,7 +184,7 @@ const STATE_SHAPES: Record<string, { paths: string[]; label: [number, number] }>
   },
   NH: {
     paths: [
-      'm 875.04902,135.51851 0.869,-1.0765 1.09022,-3.29102 -2.54308,-0.91347 -0.48499,-3.07156 -3.87985,-1.13162 -0.32332,-2.74824 -7.27475,-23.44082 -4.60142,-14.542988 -0.89708,-0.0051 -0.64664,1.616605 -0.64664,-0.484981 -0.96997,-0.969963 -1.45494,1.939925 -0.0485,5.032054 0.31165,5.667218 1.93992,2.74824 0,4.04152 -3.7182,5.06278 -2.58657,1.13164 0,1.13162 1.13163,1.77827 0,8.56802 -0.80831,9.21467 -0.16166,4.84982 0.96997,1.2933 -0.16166,4.52649 -0.48499,1.77828 0.96881,0.70922 16.78767,-4.42455 2.17487,-0.60245 1.84357,-2.77333 3.60523,-1.61312 z" style="fill:#aaaaaa;fill-opacity:1;stroke:#ffffff;stroke-width:1.25;stroke-miterlimit:4;stroke-opacity:1;stroke-dasharray:none',
+      "m 875.04902,135.51851 0.869,-1.0765 1.09022,-3.29102 -2.54308,-0.91347 -0.48499,-3.07156 -3.87985,-1.13162 -0.32332,-2.74824 -7.27475,-23.44082 -4.60142,-14.542988 -0.89708,-0.0051 -0.64664,1.616605 -0.64664,-0.484981 -0.96997,-0.969963 -1.45494,1.939925 -0.0485,5.032054 0.31165,5.667218 1.93992,2.74824 0,4.04152 -3.7182,5.06278 -2.58657,1.13164 0,1.13162 1.13163,1.77827 0,8.56802 -0.80831,9.21467 -0.16166,4.84982 0.96997,1.2933 -0.16166,4.52649 -0.48499,1.77828 0.96881,0.70922 16.78767,-4.42455 2.17487,-0.60245 1.84357,-2.77333 3.60523,-1.61312 z",
     ],
     label: [802.13989, 61.605423],
   },
@@ -353,7 +353,7 @@ export function StateGrantMap({ states }: { states: StateMapDatum[] }) {
               const count = state?.statePrograms ?? 0;
               const fill = stateFill(count);
               const label = state
-                ? `${state.name}: ${count} state-specific checked programs`
+                ? `${state.name}: ${count} verified state grant${count === 1 ? "" : "s"}`
                 : `${code}: no verified state grants`;
               const paths = shape.paths.map((d, index) => (
                 <path
