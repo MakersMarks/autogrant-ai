@@ -629,17 +629,19 @@ export function stateMapData(
     if (region.scope !== "state" && region.scope !== "states") continue;
     for (const code of region.states) scoped.set(code, (scoped.get(code) ?? 0) + 1);
   }
-  return US_STATE_OPTIONS.map(([code, name]) => {
-    const statePrograms = scoped.get(code) ?? 0;
-    return {
-      slug: stateSlug(name),
-      code,
-      name,
-      statePrograms,
-      nationalPrograms: national,
-      hasPage: statePrograms > 0,
-    };
-  });
+  return US_STATE_OPTIONS
+    .filter(([code]) => !["DC", "PR", "GU", "AS", "MP", "VI"].includes(code))
+    .map(([code, name]) => {
+      const statePrograms = scoped.get(code) ?? 0;
+      return {
+        slug: stateSlug(name),
+        code,
+        name,
+        statePrograms,
+        nationalPrograms: national,
+        hasPage: statePrograms > 0,
+      };
+    });
 }
 
 /** Public state pages stay limited to states with checked in-state programs. */
