@@ -13,6 +13,7 @@ import {
   stateHubFor,
   stateHubGroups,
   stateHubs,
+  stateMapData,
   stateRouteAction,
 } from "@/lib/grants/public-hubs";
 import { businessFor, regionFor, restrictionLine, tradeFits } from "@/lib/grants/preview-fit";
@@ -97,6 +98,19 @@ describe("public grant hubs", () => {
         expect(restrictionLine(row), `${hub.slug}: ${row.title}`).toBeNull();
         expect(regionFor(row).scope, `${hub.slug}: ${row.title}`).toBe("nationwide");
       }
+    }
+  });
+
+  it("shows all 50 states on the map and uses checked state-specific counts", () => {
+    const map = stateMapData(TODAY);
+    expect(map).toHaveLength(50);
+    expect(new Set(map.map((state) => state.code)).size).toBe(50);
+    const pages = new Set(stateHubs(TODAY).map((state) => state.code));
+    for (const state of map) {
+      expect(state.statePrograms).toBeGreaterThanOrEqual(0);
+      expect(state.nationalPrograms).toBeGreaterThan(0);
+      expect(state.hasPage).toBe(state.statePrograms > 0);
+      expect(state.hasPage).toBe(pages.has(state.code));
     }
   });
 

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GrantsIndexPage, type GrantsIndexHub } from "@/components/marketing/GrantsIndexPage";
-import { hubListedCount, publishedHubs, stateHubs } from "@/lib/grants/public-hubs";
+import { hubListedCount, publishedHubs, stateMapData } from "@/lib/grants/public-hubs";
 import { getPublicDirectory } from "@/lib/grants/public-directory.functions";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/grants/")({
     }));
     return {
       hubs,
-      states: stateHubs(today, rows),
+      states: stateMapData(today, rows),
       checkedDate: directory.checkedDate,
       total: rows.length,
     };

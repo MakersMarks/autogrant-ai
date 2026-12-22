@@ -3,11 +3,11 @@ import { JsonLd } from "@/components/marketing/JsonLd";
 import { checkedLabel } from "@/lib/grants/preview-fit";
 import {
   hubCheckedDate,
-  OPEN_ROW_CAP,
   type PublicHubKind,
-  type StateHub,
+  type StateMapDatum,
 } from "@/lib/grants/public-hubs";
 import { pageGraph, SITE_DESCRIPTION } from "@/lib/seo";
+import { StateGrantMap } from "@/components/marketing/StateGrantMap";
 
 /**
  * The door to every public grant hub. It links the owner-group and trade pages
@@ -61,7 +61,7 @@ export function GrantsIndexPage({
   total,
 }: {
   hubs: GrantsIndexHub[];
-  states: StateHub[];
+  states: StateMapDatum[];
   checkedDate?: string;
   total?: number;
 }) {
@@ -142,32 +142,7 @@ export function GrantsIndexPage({
           );
         })}
 
-        <section className="rounded-2xl border border-forest/10 bg-white p-5 shadow-[0_20px_45px_-34px_rgba(10,46,35,0.55)] sm:p-7">
-          <h2 className="font-headline text-2xl font-semibold tracking-[-0.01em] text-forest">
-            By state
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            Each state page lists the programs that name that state, plus national programs open to
-            a business there.
-          </p>
-          <ul className="mt-5 flex flex-wrap gap-2">
-            {states.map((state) => {
-              const count = state.statePrograms + Math.min(state.nationalPrograms, OPEN_ROW_CAP);
-              return (
-                <li key={state.slug}>
-                  <a
-                    href={`/grants/state/${state.slug}`}
-                    title={`${state.statePrograms} state programs and ${state.nationalPrograms} national programs`}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-forest/15 bg-paper px-3 py-1.5 text-xs font-semibold text-forest transition hover:border-brass hover:bg-brass-soft sm:min-h-0"
-                  >
-                    {state.name}
-                    <span className="tabular-nums text-brass-ink">{count}</span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <StateGrantMap states={states} />
 
         <section className="mt-8 rounded-2xl border border-brass/30 bg-brass-soft/60 p-4 sm:p-5">
           <p className="max-w-3xl text-sm leading-relaxed text-slate-700">

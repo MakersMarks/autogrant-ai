@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   metadata: {} as Record<string, unknown>,
@@ -59,8 +59,14 @@ function syncOwnerUser() {
 
 describe("saved portal login records", () => {
   beforeEach(() => {
+    // Use a deterministic test-only AES key; CI must not need production secrets.
+    vi.stubEnv("PORTAL_CREDENTIALS_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
     state.metadata = {};
     state.users = [];
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("saves the newest grant list link, encrypts the password and keeps it after a new save", async () => {

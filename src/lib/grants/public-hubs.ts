@@ -608,10 +608,16 @@ function stateFits(region: PreviewRegion, code: string): boolean {
  * state. A page with no state program would repeat the national list under 50
  * names, which helps no founder and no search engine.
  */
-export function stateHubs(
+export type StateMapDatum = StateHub & {
+  /** True only when the state has its own checked programs and a public page. */
+  hasPage: boolean;
+};
+
+/** All 50 states for the map, including states with no checked in-state program yet. */
+export function stateMapData(
   today = new Date().toISOString().slice(0, 10),
   directory: readonly PreviewProgram[] = hubDirectory(today),
-): StateHub[] {
+): StateMapDatum[] {
   const scoped = new Map<string, number>();
   let national = 0;
   for (const row of directory) {
@@ -623,13 +629,30 @@ export function stateHubs(
     if (region.scope !== "state" && region.scope !== "states") continue;
     for (const code of region.states) scoped.set(code, (scoped.get(code) ?? 0) + 1);
   }
-  const hubs: StateHub[] = [];
-  for (const [code, name] of US_STATE_OPTIONS) {
-    const statePrograms = scoped.get(code) ?? 0;
-    if (statePrograms === 0) continue;
-    hubs.push({ slug: stateSlug(name), code, name, statePrograms, nationalPrograms: national });
-  }
-  return hubs.sort((a, b) => a.name.localeCompare(b.name, "en"));
+  return US_STATE_OPTIONS
+    .filter(([code]) => !["DC", "PR", "GU", "AS", "MP", "VI"].includes(code))
+    .map(([code, name]) => {
+      const statePrograms = scoped.get(code) ?? 0;
+      return {
+        slug: stateSlug(name),
+        code,
+        name,
+        statePrograms,
+        nationalPrograms: national,
+        hasPage: statePrograms > 0,
+      };
+    });
+}
+
+/** Public state pages stay limited to states with checked in-state programs. */
+export function stateHubs(
+  today = new Date().toISOString().slice(0, 10),
+  directory: readonly PreviewProgram[] = hubDirectory(today),
+): StateHub[] {
+  return stateMapData(today, directory)
+    .filter((state) => state.hasPage)
+    .map(({ hasPage: _hasPage, ...state }) => state)
+    .sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
 /** The groups a state page shows: its own programs, then a short national list. */
