@@ -234,6 +234,7 @@ function portalCriteriaFromText(text: string): PortalCriterion[] {
 export function mergePortalQuestions(
   base: GrantRequirementBOM,
   parsed: PortalQuestionParse,
+  options: { source?: "applicant" | "shared" } = {},
 ): { requirements: GrantRequirementBOM; addedPrompts: number; addedCriteria: number } {
   const prompts = [...(base.extractedPrompts ?? [])];
   const criteria = [...(base.rubricCriteria ?? [])];
@@ -264,7 +265,10 @@ export function mergePortalQuestions(
       ? `${addedCriteria} scoring item${addedCriteria === 1 ? "" : "s"}`
       : "",
   ].filter(Boolean);
-  const pastedNote = `${pastedParts.join(" and ")} ${addedPrompts + addedCriteria > 1 ? "were" : "was"} pasted from the funder portal by the applicant. Confirm the exact wording, limits and weights in the portal before you submit.`;
+  const pastedNote =
+    options.source === "shared"
+      ? `${pastedParts.join(" and ")} ${addedPrompts + addedCriteria > 1 ? "were" : "was"} shared from AutoGrant's portal library. Confirm the exact wording, limits and weights in the portal before you submit.`
+      : `${pastedParts.join(" and ")} ${addedPrompts + addedCriteria > 1 ? "were" : "was"} pasted from the funder portal by the applicant. Confirm the exact wording, limits and weights in the portal before you submit.`;
   const extractionNotes = [...new Set([...(base.extractionNotes ?? []), pastedNote])];
   // Appending pasted items to a full public read keeps the read's status. The
   // dossier still stays partial because founder-pasted items are not verified.

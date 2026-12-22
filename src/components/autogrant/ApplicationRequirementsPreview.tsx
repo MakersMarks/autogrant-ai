@@ -346,7 +346,7 @@ export function ApplicationRequirementsPreview({
                           ) : null}
                           {prompt.userProvided && (
                             <p className={dark ? "text-amber-300" : "text-amber-800"}>
-                              Pasted from the funder portal. Confirm the wording and limits in the
+                              Added from the funder portal. Confirm the wording and limits in the
                               form before you submit.
                             </p>
                           )}
@@ -397,6 +397,7 @@ export function ApplicationRequirementsPreview({
               <PortalQuestionsPaste
                 grantId={grantId}
                 title={title}
+                portalUrl={url}
                 tone={tone}
                 onImported={() => void load()}
               />

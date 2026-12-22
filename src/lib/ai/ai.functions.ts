@@ -115,8 +115,18 @@ import { repairGrantDuplicatesForUser } from "@/lib/grants/workspace-repair.serv
 import { buildGrantPlaybook } from "@/lib/grants/grant-playbook";
 import { mergePortalQuestions, portalQuestionsFromText } from "@/lib/grants/portal-questions";
 import {
+  MAX_SNAPSHOT_CHARS,
+  pageSnapshotQuestions,
+  parsePageSnapshot,
+  snapshotLooksSignedOut,
+  snapshotSourceNote,
+  type PageSnapshot,
+} from "@/lib/grants/page-snapshot";
+import { portalBrowserSourceNote } from "@/lib/grants/portal-browser";
+import {
   grantRequirementsSlotKey,
   loadSavedRequirements,
+  saveGrantRequirementsToVault,
 } from "@/lib/grants/saved-requirements.server";
 import {
   extractSectionRequirements,
@@ -2729,107 +2739,6 @@ async function saveGrantNoticeTextToVault(
   }
 }
 
-async function saveGrantRequirementsToVault(
-  supabase: import("@supabase/supabase-js").SupabaseClient<
-    import("@/integrations/supabase/types").Database
-  >,
-  userId: string,
-  expectedGrantId: string,
-  requirements: GrantRequirementBOM,
-) {
-  // The file slot is keyed by the requested grant. Refuse a checklist that was
-  // built for another grant before it can replace or create this grant's read.
-  assertRequirementsForGrant(requirements, expectedGrantId);
-  const slotKey = await grantRequirementsSlotKey(requirements.grantId);
-  const { data: existing, error: readError } = await supabase
-    .from("vault_documents")
-    .select("id, storage_path")
-    .eq("user_id", userId)
-    .eq("slot_key", slotKey)
-    .maybeSingle();
-  if (readError)
-    throw new Error(`Could not check for a saved guidelines checklist: ${readError.message}`);
-
-  // A read built from other sources carries no summary of its own. Reuse the
-  // saved one, so a second read never wipes the funder's summary from the panel.
-  let savedSummary: GrantRequirementBOM | null = null;
-  if (!requirements.summaryText && existing?.storage_path) {
-    try {
-      const { data: previousFile } = await supabase.storage
-        .from("vault")
-        .download(existing.storage_path);
-      if (previousFile) {
-        const parsed = grantRequirementBOMSchema.safeParse(JSON.parse(await previousFile.text()));
-        if (parsed.success) savedSummary = parsed.data;
-      }
-    } catch {
-      // A missing or unreadable previous copy is not a failed save.
-    }
-  }
-  requirements = carrySavedSummary(requirements, savedSummary);
-
-  const fileName = requirementChecklistFileName(requirements);
-  const storagePath = `${userId}/${slotKey}-${crypto.randomUUID()}.txt`;
-  const bytes = new TextEncoder().encode(JSON.stringify(requirements, null, 2));
-  const { error: uploadError } = await supabase.storage
-    .from("vault")
-    .upload(storagePath, bytes, { contentType: "text/plain" });
-  if (uploadError) {
-    throw new Error(
-      `The verified guidelines checklist could not be saved to your private Vault: ${uploadError.message}`,
-    );
-  }
-
-  const indexResult = existing
-    ? await supabase
-        .from("vault_documents")
-        .update({
-          file_name: fileName,
-          storage_path: storagePath,
-          mime_type: "text/plain",
-          size_bytes: bytes.byteLength,
-          category_tag: "grant_reference",
-        })
-        .eq("id", existing.id)
-        .eq("user_id", userId)
-        .select("id")
-        .maybeSingle()
-    : await supabase
-        .from("vault_documents")
-        .insert({
-          user_id: userId,
-          file_name: fileName,
-          storage_path: storagePath,
-          slot_key: slotKey,
-          mime_type: "text/plain",
-          size_bytes: bytes.byteLength,
-          category_tag: "grant_reference",
-        })
-        .select("id")
-        .single();
-  if (indexResult.error || !indexResult.data) {
-    const cleanup = await supabase.storage.from("vault").remove([storagePath]);
-    if (cleanup.error) {
-      throw new Error(
-        `The checklist index failed and its unindexed file could not be removed (${cleanup.error.message}).`,
-      );
-    }
-    throw new Error(
-      `The verified guidelines checklist could not be indexed in your private Vault: ${indexResult.error?.message ?? "record was not returned"}`,
-    );
-  }
-  if (existing?.storage_path && existing.storage_path !== storagePath) {
-    const { error: cleanupError } = await supabase.storage
-      .from("vault")
-      .remove([existing.storage_path]);
-    if (cleanupError) {
-      throw new Error(
-        `The updated checklist is saved, but its previous Vault file could not be removed (${cleanupError.message}).`,
-      );
-    }
-  }
-}
-
 const uploadedGrantDocumentSchema = z.object({
   fileName: z.string().trim().min(1).max(255),
   mimeType: z.string().trim().max(200),
@@ -2912,10 +2821,12 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
         );
       }
     }
+    let portalSnapshot: PageSnapshot | null = null;
     if (
       data.guidelinesUrl &&
       !(grantsGovRead && grantsGovOpportunityIdFromUrl(data.guidelinesUrl))
     ) {
+      let gated = false;
       try {
         const fetched = await readGrantDocumentFromUrl(data.guidelinesUrl);
         const extraction = toExtractionSources(fetched);
@@ -2924,12 +2835,81 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
         sourceDocuments.push(...toSourceDocuments(fetched));
         truncatedCharacters += extraction.truncatedCharacters;
         fullyRead = fullyRead && !fetched.truncated && extraction.truncatedCharacters === 0;
+        gated = fetched.notes.some((note) =>
+          /needs an account|loads its form with javascript|could not read its exact questions/iu.test(
+            note,
+          ),
+        );
       } catch (error) {
         extractionNotes.push(
           `Could not read the public guidelines URL: ${error instanceof Error ? error.message : "unknown fetch error"}`,
         );
+        gated = true;
+      }
+      // The public page stopped at a sign-in or JavaScript wall. If the founder
+      // saved a login for this portal, read it once with the remote browser.
+      if (gated) {
+        try {
+          const { tryPortalBrowserForUrl } = await import("@/lib/grants/portal-run.server");
+          const auto = await tryPortalBrowserForUrl(context.userId, data.guidelinesUrl);
+          if (auto.status === "ok" && !snapshotLooksSignedOut(auto.snapshot)) {
+            portalSnapshot = auto.snapshot;
+          }
+        } catch {
+          // The public read stays the result when the saved-login read cannot run.
+        }
       }
     }
+    const mergeAutoPortalSnapshot = (base: GrantRequirementBOM): GrantRequirementBOM => {
+      if (!portalSnapshot) return base;
+      const parsed = pageSnapshotQuestions(portalSnapshot);
+      if (!parsed.prompts.length && !parsed.criteria.length) return base;
+      const merged = mergePortalQuestions(base, parsed);
+      if (merged.addedPrompts === 0 && merged.addedCriteria === 0) return base;
+      return {
+        ...merged.requirements,
+        extractionNotes: [
+          ...new Set([
+            ...(merged.requirements.extractionNotes ?? []),
+            portalBrowserSourceNote(portalSnapshot),
+          ]),
+        ],
+      };
+    };
+    const shareOwnerPortalSnapshot = async () => {
+      if (!portalSnapshot) return;
+      try {
+        const { publishSharedPortalLibraryFromSnapshot } = await import(
+          "@/lib/grants/shared-portal-library.server"
+        );
+        await publishSharedPortalLibraryFromSnapshot({
+          context,
+          grantId: data.grantId,
+          grantTitle: data.grantTitle,
+          snapshot: portalSnapshot,
+        });
+      } catch {
+        // Sharing never blocks or fails the applicant's own read.
+      }
+    };
+    const mergeSharedLibrary = async (base: GrantRequirementBOM): Promise<GrantRequirementBOM> => {
+      try {
+        const { applySharedPortalLibraryToUser } = await import(
+          "@/lib/grants/shared-portal-library.server"
+        );
+        const shared = await applySharedPortalLibraryToUser({
+          supabase: context.supabase,
+          userId: context.userId,
+          grantId: data.grantId,
+          grantTitle: data.grantTitle,
+          existing: base,
+          persist: false,
+        });
+        return shared.requirements ?? base;
+      } catch {
+        return base;
+      }
+    };
     if (data.solicitationText) {
       sources.push({ url: "user-provided solicitation text", text: data.solicitationText });
       extractionNotes.push(
@@ -2938,12 +2918,15 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
     }
 
     if (!sources.length) {
-      const requirements = portalOnlyRequirements({
+      let requirements = portalOnlyRequirements({
         grantId: data.grantId,
         grantTitle: data.grantTitle,
         ...(data.guidelinesUrl ? { guidelinesUrl: data.guidelinesUrl } : {}),
         note: extractionNotes[0] ?? "No readable public guidelines text was found.",
       });
+      requirements = mergeAutoPortalSnapshot(requirements);
+      requirements = await mergeSharedLibrary(requirements);
+      await shareOwnerPortalSnapshot();
       if (data.summaryText) requirements.summaryText = data.summaryText;
       await saveGrantRequirementsToVault(
         context.supabase,
@@ -2961,7 +2944,7 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
       // The checklist is the deliverable; a missing reading copy must not lose it.
       console.error("Could not save the notice text", error);
     });
-    const requirements = await extractGrantRequirements({
+    let requirements = await extractGrantRequirements({
       grantId: data.grantId,
       grantTitle: data.grantTitle,
       sources,
@@ -2970,6 +2953,9 @@ export const analyzeGrantRequirements = createServerFn({ method: "POST" })
       fullyRead,
       truncatedCharacters,
     });
+    requirements = mergeAutoPortalSnapshot(requirements);
+    requirements = await mergeSharedLibrary(requirements);
+    await shareOwnerPortalSnapshot();
     if (data.summaryText) requirements.summaryText = data.summaryText;
     await saveGrantRequirementsToVault(
       context.supabase,
@@ -2996,9 +2982,25 @@ async function loadSavedRequirementsForGrant(
 export const loadGrantRequirements = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ grantId: z.string().trim().min(1).max(200) }).parse(input))
-  .handler(async ({ data, context }) =>
-    loadSavedRequirementsForGrant(context as unknown as DraftContext, data.grantId),
-  );
+  .handler(async ({ data, context }) => {
+    const draftContext = context as unknown as DraftContext;
+    const existing = await loadSavedRequirementsForGrant(draftContext, data.grantId);
+    try {
+      const { applySharedPortalLibraryToUser } = await import(
+        "@/lib/grants/shared-portal-library.server"
+      );
+      const shared = await applySharedPortalLibraryToUser({
+        supabase: draftContext.supabase,
+        userId: draftContext.userId,
+        grantId: data.grantId,
+        ...(existing?.grantTitle ? { grantTitle: existing.grantTitle } : {}),
+        existing,
+      });
+      return shared.requirements ?? existing;
+    } catch {
+      return existing;
+    }
+  });
 
 /**
  * Save the questions a founder copied from a login-gated portal. The parser
@@ -3048,6 +3050,264 @@ export const importPortalQuestions = createServerFn({ method: "POST" })
       addedCriteria: merged.addedCriteria,
       totalPrompts: merged.requirements.extractedPrompts?.length ?? 0,
       requirements: merged.requirements,
+    };
+  });
+
+/**
+ * Merge one page copy into a grant's saved checklist. Every item stays marked
+ * as applicant-provided, so the dossier stays partial until the applicant
+ * confirms the wording in the portal.
+ */
+async function mergePortalSnapshotForGrant(
+  draftContext: DraftContext,
+  input: {
+    grantId: string;
+    grantTitle: string;
+    snapshot: PageSnapshot;
+    sourceNote: string;
+    privateTerms?: readonly string[];
+    share?: boolean | undefined;
+  },
+) {
+  const parsed = pageSnapshotQuestions(input.snapshot);
+  if (!parsed.prompts.length && !parsed.criteria.length) {
+    if (snapshotLooksSignedOut(input.snapshot)) {
+      throw new Error(
+        "That page still looks like a sign-in screen. Sign in first, open the application form, then use the reader.",
+      );
+    }
+    throw new Error(
+      "No written question was found on that page. Open the application form, then use the reader again.",
+    );
+  }
+  let shared: { shared: boolean; addedPrompts: number; addedCriteria: number } = {
+    shared: false,
+    addedPrompts: 0,
+    addedCriteria: 0,
+  };
+  if (input.share !== false) {
+    try {
+      const { publishSharedPortalLibraryFromSnapshot } = await import(
+        "@/lib/grants/shared-portal-library.server"
+      );
+      shared = await publishSharedPortalLibraryFromSnapshot({
+        context: draftContext,
+        grantId: input.grantId,
+        grantTitle: input.grantTitle,
+        snapshot: input.snapshot,
+        ...(input.privateTerms ? { privateTerms: input.privateTerms } : {}),
+      });
+    } catch {
+      // The applicant's own read still saves when shared storage cannot write.
+    }
+  }
+  const existing = await loadSavedRequirementsForGrant(draftContext, input.grantId).catch(
+    () => null,
+  );
+  const base =
+    existing ??
+    portalOnlyRequirements({
+      grantId: input.grantId,
+      grantTitle: input.grantTitle,
+      note: "No readable public notice was found. The questions below were added by the applicant.",
+    });
+  const merged = mergePortalQuestions(base, parsed);
+  if (merged.addedPrompts > 0 || merged.addedCriteria > 0) {
+    const requirements = {
+      ...merged.requirements,
+      extractionNotes: [
+        ...new Set([...(merged.requirements.extractionNotes ?? []), input.sourceNote]),
+      ],
+    };
+    await saveGrantRequirementsToVault(
+      draftContext.supabase,
+      draftContext.userId,
+      input.grantId,
+      requirements,
+    );
+    return {
+      addedPrompts: merged.addedPrompts,
+      addedCriteria: merged.addedCriteria,
+      totalPrompts: requirements.extractedPrompts?.length ?? 0,
+      pageUrl: input.snapshot.url,
+      requirements,
+      sharedWithUsers: shared.shared,
+    };
+  }
+  return {
+    addedPrompts: 0,
+    addedCriteria: 0,
+    totalPrompts: merged.requirements.extractedPrompts?.length ?? 0,
+    pageUrl: input.snapshot.url,
+    requirements: merged.requirements,
+    sharedWithUsers: shared.shared,
+  };
+}
+
+/**
+ * Save the questions from a page the applicant copied in their own signed-in
+ * browser with the AutoGrant reader. The copy never carries cookies or
+ * passwords, and every item stays marked as applicant-provided so the dossier
+ * stays partial until the applicant confirms the wording in the portal.
+ */
+export const importPortalPageSnapshot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        grantId: z.string().trim().min(1).max(200),
+        grantTitle: z.string().trim().min(1).max(500),
+        snapshot: z.string().min(10).max(MAX_SNAPSHOT_CHARS),
+        share: z.boolean().optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const draftContext = context as unknown as DraftContext;
+    const snapshot = parsePageSnapshot(data.snapshot);
+    if (!snapshot) {
+      throw new Error(
+        "That copy did not come from the AutoGrant browser reader. Copy the page again with the reader.",
+      );
+    }
+    return mergePortalSnapshotForGrant(draftContext, {
+      grantId: data.grantId,
+      grantTitle: data.grantTitle,
+      snapshot,
+      sourceNote: snapshotSourceNote(snapshot),
+      ...(data.share !== undefined ? { share: data.share } : {}),
+    });
+  });
+
+/** List the founder's saved portal logins and whether the browser is ready. */
+export const listPortalLogins = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({}).parse(input ?? {}))
+  .handler(async ({ context }) => {
+    const { listPortalLoginSummaries } = await import("@/lib/grants/portal-credentials.server");
+    const { portalBrowserConfigured } = await import("@/lib/grants/portal-browser.server");
+    const { verifiedOwner } = await import("@/lib/auth/owner.server");
+    const owner = await verifiedOwner(context as unknown as { claims?: { email?: unknown } | undefined; userId: string });
+    return {
+      configured: portalBrowserConfigured(),
+      isOwner: owner.ok,
+      connections: await listPortalLoginSummaries(context.userId),
+    };
+  });
+
+/** Save one portal login encrypted on the server. The password is never returned. */
+export const savePortalLogin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        id: z.string().uuid().optional(),
+        loginUrl: z.string().trim().min(1).max(2048),
+        applicationUrl: z.string().trim().max(2048).optional(),
+        scanUrl: z.string().trim().max(2048).optional(),
+        username: z.string().trim().min(1).max(254),
+        password: z.string().min(1).max(500),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { savePortalLogin: save } = await import("@/lib/grants/portal-credentials.server");
+    const connection = await save(context.userId, {
+      ...(data.id ? { id: data.id } : {}),
+      loginUrl: data.loginUrl,
+      ...(data.applicationUrl?.trim() ? { applicationUrl: data.applicationUrl.trim() } : {}),
+      ...(data.scanUrl !== undefined ? { scanUrl: data.scanUrl } : {}),
+      username: data.username,
+      password: data.password,
+    });
+    return { connection };
+  });
+
+/** Remove one saved portal login from the founder's account. */
+export const deletePortalLogin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { deletePortalLogin: remove } = await import("@/lib/grants/portal-credentials.server");
+    await remove(context.userId, data.id);
+    return { ok: true as const };
+  });
+
+/**
+ * Sign in to one saved portal in the remote browser, read the application form,
+ * and save its questions the same way as the page reader. The browser stops for
+ * a CAPTCHA, a one-time code or a redirect to another sign-in site.
+ */
+export const runPortalScrubber = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        grantId: z.string().trim().min(1).max(200),
+        grantTitle: z.string().trim().min(1).max(500),
+        connectionId: z.string().uuid(),
+        share: z.boolean().optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const draftContext = context as unknown as DraftContext;
+    const { portalBrowserConfigured, runPortalBrowser } = await import(
+      "@/lib/grants/portal-browser.server"
+    );
+    if (!portalBrowserConfigured()) {
+      return {
+        status: "not_configured" as const,
+        message:
+          "The portal browser reader is not switched on yet. Add a Cloudflare API token with Browser Run Edit permission as CLOUDFLARE_BROWSER_TOKEN in the site secrets.",
+        addedPrompts: 0,
+        addedCriteria: 0,
+        totalPrompts: 0,
+      };
+    }
+    const { claimPortalLogin } = await import("@/lib/grants/portal-credentials.server");
+    const secret = await claimPortalLogin(context.userId, data.connectionId);
+    const result = await runPortalBrowser(secret);
+    if (result.status !== "ok") {
+      return {
+        status: result.status,
+        message: result.message,
+        ...(result.pageUrl ? { pageUrl: result.pageUrl } : {}),
+        addedPrompts: 0,
+        addedCriteria: 0,
+        totalPrompts: 0,
+      };
+    }
+    const parsed = pageSnapshotQuestions(result.snapshot);
+    if (!parsed.prompts.length && !parsed.criteria.length) {
+      return {
+        status: "needs_user" as const,
+        message: snapshotLooksSignedOut(result.snapshot)
+          ? "The portal still shows a sign-in screen. Check the saved login and the application link."
+          : "AutoGrant signed in but found no written questions on that page. Open the application form in the portal and save that link.",
+        pageUrl: result.snapshot.url,
+        addedPrompts: 0,
+        addedCriteria: 0,
+        totalPrompts: 0,
+      };
+    }
+    const saved = await mergePortalSnapshotForGrant(draftContext, {
+      grantId: data.grantId,
+      grantTitle: data.grantTitle,
+      snapshot: result.snapshot,
+      sourceNote: portalBrowserSourceNote(result.snapshot),
+      privateTerms: [secret.username],
+      ...(data.share !== undefined ? { share: data.share } : {}),
+    });
+    const added = saved.addedPrompts + saved.addedCriteria;
+    const sharedNote = saved.sharedWithUsers ? " Shared with all AutoGrant users." : "";
+    return {
+      status: added > 0 ? ("ok" as const) : ("no_new" as const),
+      message:
+        added > 0
+          ? `Added ${saved.addedPrompts} question${saved.addedPrompts === 1 ? "" : "s"} and ${saved.addedCriteria} scoring item${saved.addedCriteria === 1 ? "" : "s"}. Confirm the wording in the portal before you submit.${sharedNote}`
+          : `Those items are already saved for this grant.${sharedNote}`,
+      ...saved,
     };
   });
 

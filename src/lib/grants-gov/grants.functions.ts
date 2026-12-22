@@ -7,7 +7,13 @@ import {
   loadSavedRequirements,
   pastedPortalCriteria,
   pastedPortalQuestions,
+  saveGrantRequirementsToVault,
 } from "@/lib/grants/saved-requirements.server";
+import { mergePortalQuestions } from "@/lib/grants/portal-questions";
+import { pageSnapshotQuestions, snapshotLooksSignedOut } from "@/lib/grants/page-snapshot";
+import { portalBrowserSourceNote } from "@/lib/grants/portal-browser";
+import { hasSharedPortalSourceNote } from "@/lib/grants/shared-portal-library";
+import { portalOnlyRequirements } from "@/lib/ai/rfp-parser";
 import {
   daysUntil,
   grantUrl,
@@ -1645,13 +1651,105 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
     });
     const grantsGovId =
       data.grantsGovId ?? (/^\d{3,}$/u.test(data.id) ? data.id : undefined);
-    // A founder can paste the exact questions from a login-gated portal. Those
-    // saved items belong to this account and this grant only.
-    const savedRequirements = await loadSavedRequirements(
+    // Portal questions saved for this account, plus questions the owner read
+    // from a funder portal and shared with every signed-in user.
+    let savedRequirements = await loadSavedRequirements(
       context.supabase as unknown as SupabaseClient,
       context.userId,
       data.id,
     ).catch(() => null);
+    let sharedApplied = hasSharedPortalSourceNote(savedRequirements?.extractionNotes);
+    try {
+      const { applySharedPortalLibraryToUser } = await import(
+        "@/lib/grants/shared-portal-library.server"
+      );
+      const shared = await applySharedPortalLibraryToUser({
+        supabase: context.supabase as unknown as SupabaseClient,
+        userId: context.userId,
+        grantId: data.id,
+        grantTitle: data.title,
+        existing: savedRequirements,
+      });
+      if (shared.fromShared && shared.requirements) {
+        savedRequirements = shared.requirements;
+        sharedApplied = true;
+      } else if (!savedRequirements && shared.requirements) {
+        savedRequirements = shared.requirements;
+      }
+      if (hasSharedPortalSourceNote(savedRequirements?.extractionNotes)) sharedApplied = true;
+    } catch {
+      // The public preview works when the shared library is unavailable.
+    }
+    const loaded = await loadGrantPlaybookContent({
+      grantId: data.id,
+      title: data.title,
+      ...(data.deadline ? { deadline: data.deadline } : {}),
+      noticeTarget: {
+        ...(grantsGovId ? { grantsGovId } : {}),
+        ...(data.officialUrl ? { officialUrl: data.officialUrl } : {}),
+      },
+    });
+    // When the public page stops at a sign-in wall, try the founder's own saved
+    // portal login once. The read is saved as applicant-provided, never verified.
+    const alreadyHasPortalItems =
+      pastedPortalQuestions(savedRequirements).length > 0 ||
+      pastedPortalCriteria(savedRequirements).length > 0;
+    if (
+      data.officialUrl &&
+      !alreadyHasPortalItems &&
+      (!loaded.content || loaded.content.playbook.questions.length === 0)
+    ) {
+      try {
+        const { tryPortalBrowserForUrl } = await import("@/lib/grants/portal-run.server");
+        const auto = await tryPortalBrowserForUrl(context.userId, data.officialUrl);
+        if (auto.status === "ok" && !snapshotLooksSignedOut(auto.snapshot)) {
+          const parsed = pageSnapshotQuestions(auto.snapshot);
+          if (parsed.prompts.length || parsed.criteria.length) {
+            const base =
+              savedRequirements ??
+              portalOnlyRequirements({
+                grantId: data.id,
+                grantTitle: data.title,
+                note: "No readable public notice was found. The questions below were added by the applicant.",
+              });
+            const merged = mergePortalQuestions(base, parsed);
+            if (merged.addedPrompts > 0 || merged.addedCriteria > 0) {
+              const requirements = {
+                ...merged.requirements,
+                extractionNotes: [
+                  ...new Set([
+                    ...(merged.requirements.extractionNotes ?? []),
+                    portalBrowserSourceNote(auto.snapshot),
+                  ]),
+                ],
+              };
+              await saveGrantRequirementsToVault(
+                context.supabase as unknown as SupabaseClient,
+                context.userId,
+                data.id,
+                requirements,
+              );
+              savedRequirements = requirements;
+              try {
+                const { publishSharedPortalLibraryFromSnapshot } = await import(
+                  "@/lib/grants/shared-portal-library.server"
+                );
+                await publishSharedPortalLibraryFromSnapshot({
+                  context,
+                  grantId: data.id,
+                  grantTitle: data.title,
+                  snapshot: auto.snapshot,
+                });
+              } catch {
+                // Sharing never blocks the applicant's own preview.
+              }
+            }
+          }
+        }
+      } catch {
+        // The public preview still works when the saved-login read cannot run.
+      }
+    }
     const portalPrompts = pastedPortalQuestions(savedRequirements);
     const portalCriteria = pastedPortalCriteria(savedRequirements);
     const planPrompts = portalPrompts.map((prompt) => ({
@@ -1670,15 +1768,6 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
         : {}),
       userProvided: true,
     }));
-    const loaded = await loadGrantPlaybookContent({
-      grantId: data.id,
-      title: data.title,
-      ...(data.deadline ? { deadline: data.deadline } : {}),
-      noticeTarget: {
-        ...(grantsGovId ? { grantsGovId } : {}),
-        ...(data.officialUrl ? { officialUrl: data.officialUrl } : {}),
-      },
-    });
     if (!loaded.content) {
       if (!portalPrompts.length && !portalCriteria.length) {
         return empty("unreadable", [
@@ -1704,7 +1793,9 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
         playbook: portalPlaybook,
         notes: [
           loaded.unreadable ?? "The public page could not be read.",
-          "These questions were pasted from the funder portal by your account. Confirm the exact wording, limits and weights in the portal before you submit.",
+          sharedApplied
+            ? "These questions were shared from AutoGrant's portal library. AutoGrant's owner read them in the funder portal; they were not checked against a public notice. Confirm the exact wording, limits and weights in the portal before you submit."
+            : "These questions were added from the funder portal by your account. Confirm the exact wording, limits and weights in the portal before you submit.",
         ],
       };
     }
@@ -1769,7 +1860,9 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
     if (source.truncated) notes.push("Part of the notice was not read. Check the full official notice.");
     if (portalPrompts.length || portalCriteria.length) {
       notes.push(
-        "Your pasted portal questions sit beside the public notice. Confirm each one in the portal before you submit.",
+        sharedApplied
+          ? "Questions from AutoGrant's portal library sit beside the public notice. They were read in the funder portal and were not checked against the public notice. Confirm each one in the portal before you submit."
+          : "Your pasted portal questions sit beside the public notice. Confirm each one in the portal before you submit.",
       );
     }
     if (!prompts.length && !criteria.length && !administrativeItems.length) {

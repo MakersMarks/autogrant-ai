@@ -57,7 +57,7 @@ function PrivacyPage() {
           </h1>
           <div className="mt-5 h-1 w-14 rounded-full bg-brass" aria-hidden />
           <p className="mt-5 text-xs font-medium text-brass-pale">
-            Last updated 20 December 2026.
+            Last updated 21 December 2026.
           </p>
         </div>
       </section>
@@ -135,6 +135,27 @@ function PrivacyPage() {
             <li>
               <strong>Support access.</strong> You can let a support person view your account. Then
               we store their email, the request and the last time they had access.
+            </li>
+            <li>
+              <strong>Portal logins.</strong> You choose if you save a portal login. We store the
+              sign-in link, your username and password for that funder portal. The password is
+              encrypted on our server. We use it only to read that portal for you.
+            </li>
+            <li>
+              <strong>Shared grant questions.</strong> AutoGrant&apos;s owner can read a funder portal
+              and share the grant&apos;s form questions and scoring items. Other signed-in users can
+              read that shared library. We do not share logins, account details or answers. Shared
+              items stay marked as not checked against the public notice.
+            </li>
+            <li>
+              <strong>Shared grant listings.</strong> The owner can use a saved portal login to scan
+              a grant website. AutoGrant adds grant details to a shared list. All signed-in users can
+              read that list. It adds the grant title and funder. It also adds the amount and
+              deadline. It adds who can apply and what the grant needs. The owner can set a weekly
+              or monthly scan. It runs on its own. AutoGrant signs in with the saved login each
+              time. It does not sign up for newsletters or promotional mail. It still stops at a
+              CAPTCHA or code. We store when a scan is due and its last result. We do not share logins, cookies, account details or answers. Listings stay
+              marked as read from the site, not publicly checked.
             </li>
           </ul>
 
@@ -278,7 +299,8 @@ function PrivacyPage() {
               <strong>Supabase.</strong> It runs sign-in, our database and private file storage.
             </li>
             <li>
-              <strong>Cloudflare.</strong> It runs our website and server logs.
+              <strong>Cloudflare.</strong> It runs our website, server logs and the remote browser
+              that reads a portal when you ask.
             </li>
             <li>
               <strong>U.S. Census Bureau</strong> and <strong>Census Reporter</strong>. They help
@@ -327,11 +349,12 @@ function PrivacyPage() {
           </p>
           <p className={body}>
             When you delete your account, we remove your sign-in, profile, tracker, drafts and Vault
-            files. We also remove your account ID from usage events. The events stay as counts with
-            no name or ID.
+            files. We also remove your saved portal logins and your account ID from usage events.
+            The events stay as counts with no name or ID.
           </p>
           <p className={body}>
-            Price lookup records and shared prices have no account ID, so they remain. Security
+            Price lookup records and shared prices have no account ID, so they remain. Shared grant
+            questions and listings have no account ID and stay in the shared library. Security
             records stay so our owner can review them. Local data on your device stays until you
             clear it.
           </p>
@@ -345,7 +368,9 @@ function PrivacyPage() {
           <h2 className={heading}>8. How we keep data safe</h2>
           <p className={body}>
             We use HTTPS in transit and private storage for Vault files. Access rules limit your
-            data to your account. No system is fully secure.
+            data to your account. Saved portal passwords are encrypted. Shared grant questions and
+            listings are read on the server only. Only our owner can add them. No system is fully
+            secure.
           </p>
           <p className={body}>
             Use a strong password and keep it private. Tell us at once if you think someone else can

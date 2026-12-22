@@ -2861,7 +2861,7 @@ function ProposalStudioForGrant({
                           </p>
                           {item.userProvided && (
                             <p className="text-xs text-amber-700">
-                              Pasted from the funder portal. Confirm the wording and limits in the
+                              Added from the funder portal. Confirm the wording and limits in the
                               form.
                             </p>
                           )}
@@ -2982,6 +2982,7 @@ function ProposalStudioForGrant({
                 <PortalQuestionsPaste
                   grantId={grant.id}
                   title={grant.title}
+                  portalUrl={grant.portalUrl ?? grant.officialUrl}
                   onImported={() => {
                     void loadRequirements({ data: { grantId: grant.id } })
                       .then((saved) => {

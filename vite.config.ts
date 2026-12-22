@@ -10,8 +10,12 @@ import { publicSupabaseDefines } from "./build/supabase-public-config";
 
 const siteAuditNitro = {
   cloudflare: { deployConfig: false },
-  // Registers the Cloudflare cron hook that runs the weekly SEO site audit.
-  plugins: ["./src/lib/site-audit/site-audit.plugin.ts"],
+  // Registers the Cloudflare cron hooks for the weekly SEO site audit and
+  // the scheduled owner portal site scans.
+  plugins: [
+    "./src/lib/site-audit/site-audit.plugin.ts",
+    "./src/lib/grants/portal-site-scan.plugin.ts",
+  ],
 };
 
 export default defineConfig({

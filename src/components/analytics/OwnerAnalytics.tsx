@@ -26,6 +26,7 @@ import { fitFeedbackReport } from "@/lib/grants/fit-feedback";
 import { WeeklyBriefPanel } from "./WeeklyBriefPanel";
 import { SiteAuditPanel } from "./SiteAuditPanel";
 import { FoundationReviewPanel } from "./FoundationReviewPanel";
+import { PortalSiteScanPanel } from "./PortalSiteScanPanel";
 import { ruleProposals } from "@/lib/analytics/rule-proposals";
 import {
   applicationSummary,
@@ -797,6 +798,8 @@ export function OwnerAnalytics() {
             <SiteAuditPanel />
 
             <FoundationReviewPanel />
+
+            <PortalSiteScanPanel />
 
             <LearningPanel events={result?.events ?? []} />
 
