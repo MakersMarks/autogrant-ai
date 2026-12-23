@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-23T13:34:24.854Z",
+  "syncedAt": "2026-12-23T21:27:10.017Z",
   "sources": {
     "co-denver-business-impact-opportunity": {
       "funder": "Denver Economic Development & Opportunity",
@@ -70,8 +70,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "co-denver-business-impact-opportunity:https://denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Economic-Development-Opportunity/Business-Support/Fund-and-Finance-Your-Business/Business-Impact-Opportunity-Fund-RD-4",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
         }
       ]
@@ -144,8 +144,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "md-baltimore-facade-improvement:https://baltimoredevelopment.com/business-support/property-improvement-grants/facade-improvement-grant-fig",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
         }
       ]
@@ -293,8 +293,8 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "mi-kalamazoo-micro-enterprise:https://unitedforscmi.org/battle-creek-kalamazoo/kalamazoo-micro-enterprise-grants/",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
         }
       ]
@@ -367,8 +367,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "mn-minneapolis-facade-improvement:https://www.minneapolismn.gov/business-services/business-assistance/financing-developers/great-streets/facade-improvement-matching-grant",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
         }
       ]
@@ -590,8 +590,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "pa-philadelphia-catalyst-fund:https://www.phila.gov/programs/the-catalyst-fund",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
         }
       ]
@@ -664,8 +664,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "sc-greenville-opportunity:https://www.greenvillesc.gov/2793/OpportUnity-Community-Development-Grant",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
         }
       ]
@@ -738,8 +738,8 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "sc-greenville-local-roots:https://www.greenvillecityedc.org/local-roots-grant-program",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
         }
       ]
@@ -888,8 +888,8 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "tn-johnson-city-downtown-micro-grant:https://www.downtownjctn.com/micro-grant",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
         }
       ]
@@ -962,8 +962,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "va-newport-news-facade-improvement:https://www.nnva.gov/628/Facade-Improvement-Grant-Program",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
         }
       ]
@@ -1037,8 +1037,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "wa-seattle-storefront-security:https://www.seattle.gov/economic-development/grants-and-funding/back-to-business/storefront-security-fund",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
         }
       ]
@@ -1111,8 +1111,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "wi-madison-facade-improvement:https://www.cityofmadison.com/dpced/economic-development/funding/facade-improvement-grant-program",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "open"
         }
       ]
@@ -1185,8 +1185,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "az-page-facade-improvement:https://choosepage.com/facade",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "open"
         }
       ]
@@ -1259,8 +1259,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "ar-conway-downtown-revitalization:https://conwayarkansas.org/conway-downtown-revitalization-grant-application",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
         }
       ]
@@ -1333,8 +1333,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "ca-mission-viejo-thrives:https://www.missionviejo.gov/news/mission-viejo-thrives-grant-program",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
         }
       ]
@@ -1407,8 +1407,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "fl-lake-worth-beach-commercial-facade:https://www.lakeworthbeachcra.org/resources/commercial_grant_applications.php",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "open"
         }
       ]
@@ -1481,8 +1481,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "ky-fort-thomas-grow-grant:https://fortthomasky.org/2026/12/01/2027-grow-grant-application-now-available",
-          "last_synced_at": "2026-12-23T05:47:01.886Z",
-          "updated_at": "2026-12-23T05:47:01.886Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "open"
         }
       ]
@@ -1555,8 +1555,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "ny-columbia-county-microenterprise:https://columbiaedc.com/grow-here/microenterprise",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "closed"
         }
       ]
@@ -1630,8 +1630,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "tx-brownsville-biglift:https://brownsvillecic.com/community-development/biglift",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "open"
         }
       ]
@@ -1704,15 +1704,386 @@
           ],
           "source_system": "community_foundation_crawler",
           "source_external_id": "il-woodstock-route47-business-relief:https://www.woodstockroute47project.org/business-relief-fund",
-          "last_synced_at": "2026-12-23T13:34:24.854Z",
-          "updated_at": "2026-12-23T13:34:24.854Z",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
           "status": "unknown"
+        }
+      ]
+    },
+    "ga-hiawassee-marketing-assistance": {
+      "funder": "Hiawassee Downtown Development Authority",
+      "place": "Hiawassee, GA",
+      "url": "https://www.downtownhiawassee.com/",
+      "count": 1,
+      "rows": [
+        {
+          "id": "local-ga-hiawassee-marketing-assistance-program",
+          "pool_tier": "state_territory",
+          "grant_tier": "Local",
+          "title": "Hiawassee Marketing Assistance Grant",
+          "funder_name": "Hiawassee Downtown Development Authority",
+          "funder": "Hiawassee Downtown Development Authority",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "amount_min": 0,
+          "amount_max": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "GA"
+          ],
+          "states": [
+            "GA"
+          ],
+          "application_time_minutes": null,
+          "deadline": "2027-01-12",
+          "open_date": null,
+          "close_date": "2027-01-12T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit"
+          ],
+          "demographic_set_asides": [],
+          "demographic_tags": [],
+          "requires_strict_demographic": false,
+          "required_documents": [],
+          "stage_tags": [
+            "0_plus",
+            "all_stages"
+          ],
+          "geographic_restriction": "city",
+          "geographic_scope": {
+            "level": "local_county",
+            "allowedStates": [
+              "GA"
+            ],
+            "allowedCities": [
+              "Hiawassee"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.downtownhiawassee.com/",
+          "official_application_url": "https://www.downtownhiawassee.com/",
+          "portal_url": "https://www.downtownhiawassee.com/",
+          "source_solicitation_url": "https://www.downtownhiawassee.com/",
+          "is_free_to_apply": true,
+          "directory_only": true,
+          "summary_text": "Live page checked 2026-12-23: Ten firefly sculptures will be placed on buildings throughout the downtown central business district. Each firefly will light up at night with a solar-powered lightbulb. A scavenger hunt will present stories and illustrations that go along with each sculpture. The result will be a fun, free, and family-friendly source of entertainment downtown. deadline and amount read from the funder's page on 2026-12-23 — closes 2027-01-12; no award amount printed on the page. This program serves Hiawassee, GA. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "prerequisites": [
+            "Program serves Hiawassee, GA",
+            "Page printed 2027-01-12; confirm it is still open",
+            "Award size was not printed on the page"
+          ],
+          "source_system": "local_program_crawler",
+          "source_external_id": "ga-hiawassee-marketing-assistance:https://www.downtownhiawassee.com/",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
+          "status": "open"
+        }
+      ]
+    },
+    "oh-defiance-county-homegrown": {
+      "funder": "Defiance County Economic Development",
+      "place": "Defiance County",
+      "url": "https://defiancecountyed.com/homegrown",
+      "count": 1,
+      "rows": [
+        {
+          "id": "local-oh-defiance-county-homegrown-homegrown",
+          "pool_tier": "state_territory",
+          "grant_tier": "Local",
+          "title": "Homegrown Grant Program",
+          "funder_name": "Defiance County Economic Development",
+          "funder": "Defiance County Economic Development",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "amount_min": 0,
+          "amount_max": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "OH"
+          ],
+          "states": [
+            "OH"
+          ],
+          "application_time_minutes": null,
+          "deadline": "Check Current Cycle",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit"
+          ],
+          "demographic_set_asides": [],
+          "demographic_tags": [],
+          "requires_strict_demographic": false,
+          "required_documents": [],
+          "stage_tags": [
+            "0_plus",
+            "all_stages"
+          ],
+          "geographic_restriction": "county",
+          "geographic_scope": {
+            "level": "local_county",
+            "allowedStates": [
+              "OH"
+            ],
+            "allowedCounties": [
+              "Defiance County"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://defiancecountyed.com/homegrown",
+          "official_application_url": "https://defiancecountyed.com/homegrown",
+          "portal_url": "https://defiancecountyed.com/homegrown",
+          "source_solicitation_url": "https://defiancecountyed.com/homegrown",
+          "is_free_to_apply": true,
+          "directory_only": true,
+          "summary_text": "Live page checked 2026-12-23: Our board is looking for passion, as well as business smarts. Eligibility is open to small businesses located in Defiance County, Ohio, with annual revenues not exceeding $250,000. We have set aside $10,000 each year for this initiative, and once these funds are distributed, the next round will begin the following calendar year. Award amounts will be $500, and these will be granted quarterly following a review by the Homegrown Board. ​ ​ deadline and amount read from the funder's page on 2026-12-23 — no closing date printed on the page; no award amount printed on the page. This program serves Defiance County, OH. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "prerequisites": [
+            "Program serves Defiance County, OH",
+            "No closing date printed; confirm the current cycle",
+            "Award size was not printed on the page"
+          ],
+          "source_system": "local_program_crawler",
+          "source_external_id": "oh-defiance-county-homegrown:https://defiancecountyed.com/homegrown",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
+          "status": "unknown"
+        }
+      ]
+    },
+    "tn-nashville-small-business-growth": {
+      "funder": "Nashville Mayor's Office of Economic Opportunity",
+      "place": "Nashville, TN",
+      "url": "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
+      "count": 1,
+      "rows": [
+        {
+          "id": "local-tn-nashville-small-business-growth-small-business-growth-incentives",
+          "pool_tier": "state_territory",
+          "grant_tier": "Local",
+          "title": "Small Business Growth Incentives",
+          "funder_name": "Nashville Mayor's Office of Economic Opportunity",
+          "funder": "Nashville Mayor's Office of Economic Opportunity",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 50000,
+          "amount_min": 0,
+          "amount_max": 50000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "TN"
+          ],
+          "states": [
+            "TN"
+          ],
+          "application_time_minutes": null,
+          "deadline": "Check Current Cycle",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit"
+          ],
+          "demographic_set_asides": [],
+          "demographic_tags": [],
+          "requires_strict_demographic": false,
+          "required_documents": [],
+          "stage_tags": [
+            "0_plus",
+            "all_stages"
+          ],
+          "geographic_restriction": "city",
+          "geographic_scope": {
+            "level": "local_county",
+            "allowedStates": [
+              "TN"
+            ],
+            "allowedCities": [
+              "Nashville"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
+          "official_application_url": "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
+          "portal_url": "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
+          "source_solicitation_url": "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
+          "is_free_to_apply": true,
+          "directory_only": true,
+          "summary_text": "Live page checked 2026-12-23: The Charter Revision Committee has been tasked with the legislative work responsive to the Tennessee Supreme Court's ruling on metropolitan councils. deadline and amount read from the funder's page on 2026-12-23 — no closing date printed on the page; awards up to $50,000. This program serves Nashville, TN. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "prerequisites": [
+            "Program serves Nashville, TN",
+            "No closing date printed; confirm the current cycle",
+            "Award size was read from the page; confirm the current round"
+          ],
+          "source_system": "local_program_crawler",
+          "source_external_id": "tn-nashville-small-business-growth:https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
+          "status": "unknown"
+        }
+      ]
+    },
+    "wi-milwaukee-commercial-revitalization": {
+      "funder": "City of Milwaukee Department of City Development",
+      "place": "Milwaukee, WI",
+      "url": "https://city.milwaukee.gov/dcd/business-toolbox/commercial-revitalization-fund",
+      "count": 1,
+      "rows": [
+        {
+          "id": "local-wi-milwaukee-commercial-revitalization-commercial-revitalization-fund",
+          "pool_tier": "state_territory",
+          "grant_tier": "Local",
+          "title": "Commercial Revitalization Grants",
+          "funder_name": "City of Milwaukee Department of City Development",
+          "funder": "City of Milwaukee Department of City Development",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 2500,
+          "amount_min": 0,
+          "amount_max": 2500,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "WI"
+          ],
+          "states": [
+            "WI"
+          ],
+          "application_time_minutes": null,
+          "deadline": "2027-01-14",
+          "open_date": null,
+          "close_date": "2027-01-14T00:00:00.000Z",
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit"
+          ],
+          "demographic_set_asides": [],
+          "demographic_tags": [],
+          "requires_strict_demographic": false,
+          "required_documents": [],
+          "stage_tags": [
+            "0_plus",
+            "all_stages"
+          ],
+          "geographic_restriction": "city",
+          "geographic_scope": {
+            "level": "local_county",
+            "allowedStates": [
+              "WI"
+            ],
+            "allowedCities": [
+              "Milwaukee"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://city.milwaukee.gov/dcd/business-toolbox/commercial-revitalization-fund",
+          "official_application_url": "https://city.milwaukee.gov/dcd/business-toolbox/commercial-revitalization-fund",
+          "portal_url": "https://city.milwaukee.gov/dcd/business-toolbox/commercial-revitalization-fund",
+          "source_solicitation_url": "https://city.milwaukee.gov/dcd/business-toolbox/commercial-revitalization-fund",
+          "is_free_to_apply": true,
+          "directory_only": true,
+          "summary_text": "Live page checked 2026-12-23: Affordable land and leasing costs, abundant fresh water, an educated workforce, low business costs and easy access to financing, technical assistance and efficient transportation have helped local businesses succeed and grow. deadline and amount read from the funder's page on 2026-12-23 — closes 2027-01-14; awards up to $2,500. This program serves Milwaukee, WI. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "prerequisites": [
+            "Program serves Milwaukee, WI",
+            "Page printed 2027-01-14; confirm it is still open",
+            "Award size was read from the page; confirm the current round"
+          ],
+          "source_system": "local_program_crawler",
+          "source_external_id": "wi-milwaukee-commercial-revitalization:https://city.milwaukee.gov/dcd/business-toolbox/commercial-revitalization-fund",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
+          "status": "open"
+        }
+      ]
+    },
+    "wi-neenah-sign-awning-grant": {
+      "funder": "Future Neenah",
+      "place": "Neenah, WI",
+      "url": "https://futureneenah.org/downtown-business-resources/grants-and-resources",
+      "count": 1,
+      "rows": [
+        {
+          "id": "local-wi-neenah-sign-awning-grant-grants-and-resources",
+          "pool_tier": "state_territory",
+          "grant_tier": "Local",
+          "title": "Sign and Awning Grant",
+          "funder_name": "Future Neenah",
+          "funder": "Future Neenah",
+          "funder_type": "nonprofit",
+          "award_floor": 0,
+          "award_ceiling": 10000,
+          "amount_min": 0,
+          "amount_max": 10000,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "WI"
+          ],
+          "states": [
+            "WI"
+          ],
+          "application_time_minutes": null,
+          "deadline": "Check Current Cycle",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": true,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit"
+          ],
+          "demographic_set_asides": [],
+          "demographic_tags": [],
+          "requires_strict_demographic": false,
+          "required_documents": [],
+          "stage_tags": [
+            "0_plus",
+            "all_stages"
+          ],
+          "geographic_restriction": "city",
+          "geographic_scope": {
+            "level": "local_county",
+            "allowedStates": [
+              "WI"
+            ],
+            "allowedCities": [
+              "Neenah"
+            ]
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://futureneenah.org/downtown-business-resources/grants-and-resources",
+          "official_application_url": "https://futureneenah.org/downtown-business-resources/grants-and-resources",
+          "portal_url": "https://futureneenah.org/downtown-business-resources/grants-and-resources",
+          "source_solicitation_url": "https://futureneenah.org/downtown-business-resources/grants-and-resources",
+          "is_free_to_apply": true,
+          "directory_only": true,
+          "summary_text": "Live page checked 2026-12-23: At Future Neenah, we believe a vibrant downtown doesn’t happen by accident—it happens through partnership, creativity, and community support. That’s why we, through the Neenah Central City BID (business improvement district) offer a variety of grant programs to help our downtown businesses and property owners grow, enhance, and beautify their spaces. deadline and amount read from the funder's page on 2026-12-23 — no closing date printed on the page; awards up to $10,000. This program serves Neenah, WI. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "prerequisites": [
+            "Program serves Neenah, WI",
+            "No closing date printed; confirm the current cycle",
+            "Award size was read from the page; confirm the current round"
+          ],
+          "source_system": "local_program_crawler",
+          "source_external_id": "wi-neenah-sign-awning-grant:https://futureneenah.org/downtown-business-resources/grants-and-resources",
+          "last_synced_at": "2026-12-23T21:27:10.017Z",
+          "updated_at": "2026-12-23T21:27:10.017Z",
+          "status": "open"
         }
       ]
     }
   },
-  "rows": 21,
-  "dated": 4,
-  "withAmount": 17,
-  "failed": 2
+  "skippedNotDue": 0,
+  "rows": 26,
+  "dated": 6,
+  "withAmount": 20,
+  "failed": 1
 }
