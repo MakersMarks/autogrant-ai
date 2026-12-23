@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 .output
+build/prerender-paths.json
+build/public-directory-snapshot.json
 .vinxi
 .tanstack/**
 .nitro

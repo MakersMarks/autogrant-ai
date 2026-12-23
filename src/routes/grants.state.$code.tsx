@@ -7,7 +7,7 @@ import {
   stateRouteAction,
   type HubGroup,
 } from "@/lib/grants/public-hubs";
-import { getPublicDirectory } from "@/lib/grants/public-directory.functions";
+import { publicDirectorySnapshot } from "@/lib/grants/public-directory-snapshot";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 type StateLoaderData = {
@@ -17,14 +17,17 @@ type StateLoaderData = {
   groups: HubGroup[];
   today: string;
   checkedDate: string;
+  snapshotDate: string;
   related: Array<{ href: string; label: string }>;
 };
 
 export const Route = createFileRoute("/grants/state/$code")({
   staticData: { sitemap: false },
   loader: async ({ params }): Promise<StateLoaderData> => {
-    const today = new Date().toISOString().slice(0, 10);
-    const directory = await getPublicDirectory();
+    // Read the frozen build-time snapshot, so client navigation to a state page
+    // never calls a server function on the Worker.
+    const directory = publicDirectorySnapshot;
+    const today = directory.snapshotDate;
     const action = stateRouteAction(params.code, today, directory.rows);
     if (action === "not-found") throw notFound();
     if (action === "redirect") throw redirect({ to: "/grants", statusCode: 302 });
@@ -40,6 +43,7 @@ export const Route = createFileRoute("/grants/state/$code")({
       groups,
       today,
       checkedDate: directory.checkedDate,
+      snapshotDate: directory.snapshotDate,
       related: [
         { href: "/grants", label: "All grant pages" },
         ...others.map((item) => ({
@@ -95,6 +99,7 @@ function StateRoute() {
       groups={data.groups}
       today={data.today}
       checkedDate={data.checkedDate}
+      snapshotDate={data.snapshotDate}
       related={data.related}
     />
   );

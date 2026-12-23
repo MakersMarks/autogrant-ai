@@ -1,11 +1,11 @@
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { checkedLabel } from "@/lib/grants/preview-fit";
+import { hubCheckedDate, type PublicHubKind, type StateMapDatum } from "@/lib/grants/public-hubs";
 import {
-  hubCheckedDate,
-  type PublicHubKind,
-  type StateMapDatum,
-} from "@/lib/grants/public-hubs";
+  frozenSnapshotNote,
+  publicDirectorySnapshot,
+} from "@/lib/grants/public-directory-snapshot";
 import { pageGraph, SITE_DESCRIPTION } from "@/lib/seo";
 import { StateGrantMap } from "@/components/marketing/StateGrantMap";
 
@@ -29,10 +29,7 @@ const KIND_SECTIONS: { kind: PublicHubKind; heading: string }[] = [
   { kind: "amount", heading: "By award size" },
 ];
 
-const KIND_STYLES: Record<
-  PublicHubKind,
-  { accent: string; chip: string; swatch: string }
-> = {
+const KIND_STYLES: Record<PublicHubKind, { accent: string; chip: string; swatch: string }> = {
   owner: {
     accent: "border-t-brass",
     chip: "bg-brass-soft text-brass-ink",
@@ -58,11 +55,13 @@ export function GrantsIndexPage({
   hubs,
   states,
   checkedDate = hubCheckedDate,
+  snapshotDate = publicDirectorySnapshot.snapshotDate,
   total,
 }: {
   hubs: GrantsIndexHub[];
   states: StateMapDatum[];
   checkedDate?: string;
+  snapshotDate?: string;
   total?: number;
 }) {
   const title = "Small Business Grants by Trade and State | AutoGrant AI";
@@ -98,7 +97,10 @@ export function GrantsIndexPage({
           </p>
           <p className="mt-5 inline-flex rounded-full border border-brass/40 bg-white/5 px-3 py-1.5 text-xs font-medium text-brass-pale">
             {total !== undefined ? `${total} open programs. ` : ""}
-            Directory checked {dateText(checkedDate)}. Counts move as programs open and close.
+            Directory checked {dateText(checkedDate)}.
+          </p>
+          <p className="mt-3 max-w-2xl text-xs leading-relaxed text-white/70">
+            {frozenSnapshotNote(snapshotDate)}
           </p>
         </div>
       </section>
@@ -111,10 +113,7 @@ export function GrantsIndexPage({
           return (
             <section key={section.kind} className="mb-12">
               <div className="flex items-center gap-2.5">
-                <span
-                  className={`h-2.5 w-2.5 rounded-sm ${styles.swatch}`}
-                  aria-hidden="true"
-                />
+                <span className={`h-2.5 w-2.5 rounded-sm ${styles.swatch}`} aria-hidden="true" />
                 <h2 className="font-headline text-2xl font-semibold tracking-[-0.01em] text-forest">
                   {section.heading}
                 </h2>

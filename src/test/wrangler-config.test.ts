@@ -9,7 +9,7 @@ const CONFIG_PATH = path.resolve(process.cwd(), "wrangler.jsonc");
 type WranglerConfig = {
   name?: string;
   main?: string;
-  assets?: { binding?: string; directory?: string };
+  assets?: { binding?: string; directory?: string; html_handling?: string };
   no_bundle?: boolean;
   keep_vars?: boolean;
   compatibility_flags?: string[];
@@ -37,7 +37,11 @@ describe("wrangler.jsonc", () => {
 
     expect(config.name).toBe("makersmarks-autogrant-ai");
     expect(config.main).toBe(".output/server/index.mjs");
-    expect(config.assets).toEqual({ binding: "ASSETS", directory: ".output/public" });
+    expect(config.assets).toEqual({
+      binding: "ASSETS",
+      directory: ".output/public",
+      html_handling: "drop-trailing-slash",
+    });
     expect(config.no_bundle).toBe(true);
   });
 

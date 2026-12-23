@@ -18,7 +18,10 @@
   "keep_vars": true,
   "assets": {
     "binding": "ASSETS",
-    "directory": ".output/public"
+    "directory": ".output/public",
+    // Serve /grants from grants/index.html without a redirect, so the canonical
+    // URL in links and the sitemap answers 200 from the static asset binding.
+    "html_handling": "drop-trailing-slash"
   },
   "no_bundle": true,
   "rules": [

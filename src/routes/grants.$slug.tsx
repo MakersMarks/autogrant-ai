@@ -8,7 +8,7 @@ import {
   stateHubs,
   type HubGroup,
 } from "@/lib/grants/public-hubs";
-import { getPublicDirectory } from "@/lib/grants/public-directory.functions";
+import { publicDirectorySnapshot } from "@/lib/grants/public-directory-snapshot";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 type HubLoaderData = {
@@ -19,6 +19,7 @@ type HubLoaderData = {
   groups: HubGroup[];
   today: string;
   checkedDate: string;
+  snapshotDate: string;
   related: Array<{ href: string; label: string }>;
 };
 
@@ -27,8 +28,10 @@ export const Route = createFileRoute("/grants/$slug")({
   // route cannot be expanded from the route tree alone.
   staticData: { sitemap: false },
   loader: async ({ params }): Promise<HubLoaderData> => {
-    const today = new Date().toISOString().slice(0, 10);
-    const directory = await getPublicDirectory();
+    // Read the frozen build-time snapshot, so client navigation from the hub
+    // index to a hub page never calls a server function on the Worker.
+    const directory = publicDirectorySnapshot;
+    const today = directory.snapshotDate;
     const rows = directory.rows;
     const action = hubRouteAction(params.slug, today, rows);
     if (action === "not-found") throw notFound();
@@ -53,6 +56,7 @@ export const Route = createFileRoute("/grants/$slug")({
       groups,
       today,
       checkedDate: directory.checkedDate,
+      snapshotDate: directory.snapshotDate,
       related,
     };
   },
@@ -97,6 +101,7 @@ function HubRoute() {
       groups={data.groups}
       today={data.today}
       checkedDate={data.checkedDate}
+      snapshotDate={data.snapshotDate}
       related={data.related}
     />
   );
