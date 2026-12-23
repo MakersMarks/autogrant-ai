@@ -19,10 +19,6 @@ import {
   resolveGrantFunderIdentity,
 } from "@/lib/grants/funder-identity";
 import { hubCheckedDate, type HubGroup } from "@/lib/grants/public-hubs";
-import {
-  frozenSnapshotNote,
-  publicDirectorySnapshot,
-} from "@/lib/grants/public-directory-snapshot";
 import type { PreviewProgram } from "@/lib/grants/preview-ranking";
 import { pageGraph } from "@/lib/seo";
 
@@ -133,7 +129,6 @@ export type GrantHubPageProps = {
   groups: HubGroup[];
   today: string;
   checkedDate?: string;
-  snapshotDate?: string;
   /** Internal links to the other hubs and states. */
   related: Array<{ href: string; label: string }>;
 };
@@ -146,7 +141,6 @@ export function GrantHubPage({
   groups,
   today,
   checkedDate = hubCheckedDate,
-  snapshotDate = publicDirectorySnapshot.snapshotDate,
   related,
 }: GrantHubPageProps) {
   return (
@@ -187,9 +181,6 @@ export function GrantHubPage({
           </p>
           <p className="mt-4 inline-flex rounded-full border border-brass/40 bg-white/5 px-3 py-1 text-xs font-medium text-brass-pale">
             Directory checked {dateText(checkedDate)}.
-          </p>
-          <p className="mt-3 max-w-2xl text-xs leading-relaxed text-white/70">
-            {frozenSnapshotNote(snapshotDate)}
           </p>
         </div>
       </section>
