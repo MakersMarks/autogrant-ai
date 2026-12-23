@@ -61,7 +61,9 @@ const MAX_WEB_PAGES = 8;
 const MAX_PAGE_BYTES = 200_000;
 // The keyless search blocks a host after a handful of queries, so the default
 // batch is small; a Brave key raises it because that API does not rate-limit this way.
-const WEB_BATCH = process.env.BRAVE_SEARCH_API_KEY ? 16 : 4;
+// With the daily workflow, 26 situations a day covers all 51 in two days and
+// stays well inside the free monthly search limit.
+const WEB_BATCH = process.env.BRAVE_SEARCH_API_KEY ? 26 : 4;
 
 const dryRun = process.argv.includes("--dry-run");
 // Re-derive geography on rows already written, without crawling. The nightly run

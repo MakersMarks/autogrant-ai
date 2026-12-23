@@ -1,0 +1,59 @@
+name: Weekly grant learning report
+
+# Once a week, read aggregate product signals and update the demand weights in
+# the source ledger. The report holds counts only: no emails, user IDs or
+# session IDs. The committed report and ledger give the scout its state priority
+# and show which sources and grant types perform best.
+on:
+  schedule:
+    # Monday, after the 13:15 UTC page monitor, so the daily run has settled.
+    - cron: "45 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: grant-learning-weekly
+  cancel-in-progress: false
+
+jobs:
+  learn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build weekly grant learning report
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/grant-learning-report.mjs
+
+      - name: Commit learning report and updated demand weights
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for file in .github/grant-learning-report.json .github/grant-source-ledger.json; do
+            if [ -f "$file" ]; then git add "$file"; fi
+          done
+          if git diff --staged --quiet; then
+            exit 0
+          fi
+          git commit -m "chore: update weekly grant learning report"
+          for attempt in 1 2 3; do
+            if git push; then
+              exit 0
+            fi
+            echo "Learning report push rejected; rebasing onto origin/main (attempt $attempt of 3)."
+            git pull --rebase --autostash origin main
+            sleep 5
+          done
+          echo "::error::The weekly learning report could not be pushed after 3 attempts."
+          exit 1

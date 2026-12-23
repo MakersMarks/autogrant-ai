@@ -96,6 +96,18 @@ export const LOCAL_FOUNDATION_SOURCES = [
     kind: "local",
     note: "CRA façade, interior and signage grants up to $55,000 for commercial properties in the district.",
   },
+  // --- Georgia ------------------------------------------------------------
+  {
+    id: "ga-hiawassee-marketing-assistance",
+    funder: "Hiawassee Downtown Development Authority",
+    title: "Hiawassee Marketing Assistance Grant",
+    state: "GA",
+    city: "Hiawassee",
+    url: "https://www.downtownhiawassee.com/",
+    funderType: "government",
+    kind: "local",
+    note: "Marketing assistance grant for Hiawassee businesses; confirm the current window on the city page.",
+  },
   // --- Illinois -----------------------------------------------------------
   {
     id: "il-woodstock-route47-business-relief",
@@ -153,6 +165,17 @@ export const LOCAL_FOUNDATION_SOURCES = [
     kind: "foundation",
     note: "Micro-enterprise grants for Kalamazoo microbusinesses; rounds have fixed dates.",
   },
+  {
+    id: "mi-detroit-startup-fund",
+    funder: "City of Detroit / Detroit Economic Growth Corporation",
+    title: "Detroit Startup Fund",
+    state: "MI",
+    city: "Detroit",
+    url: "https://detroitmi.gov/government/mayors-office/mayors-initiatives-and-programs/detroit-startup-fund",
+    funderType: "government",
+    kind: "local",
+    note: "City startup fund for early-stage Detroit businesses; confirm the current round.",
+  },
   // --- Minnesota ----------------------------------------------------------
   {
     id: "mn-minneapolis-facade-improvement",
@@ -188,6 +211,17 @@ export const LOCAL_FOUNDATION_SOURCES = [
     note: "Downtown Wilmington façade improvement grant, run by the downtown nonprofit.",
   },
   // --- Ohio ---------------------------------------------------------------
+  {
+    id: "oh-defiance-county-homegrown",
+    funder: "Defiance County Economic Development",
+    title: "Homegrown Grant Program",
+    state: "OH",
+    county: "Defiance County",
+    url: "https://defiancecountyed.com/homegrown",
+    funderType: "government",
+    kind: "local",
+    note: "Homegrown grant program for Defiance County businesses.",
+  },
   // --- Pennsylvania -------------------------------------------------------
   {
     id: "pa-philadelphia-catalyst-fund",
@@ -223,6 +257,17 @@ export const LOCAL_FOUNDATION_SOURCES = [
     note: "Local Roots pilot grants for established Greenville city businesses.",
   },
   // --- Tennessee ----------------------------------------------------------
+  {
+    id: "tn-nashville-small-business-growth",
+    funder: "Nashville Mayor's Office of Economic Opportunity",
+    title: "Small Business Growth Incentives",
+    state: "TN",
+    city: "Nashville",
+    url: "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
+    funderType: "government",
+    kind: "local",
+    note: "Small business growth incentives up to $50,000 for Nashville businesses.",
+  },
   {
     id: "tn-johnson-city-downtown-micro-grant",
     funder: "Connect Downtown Johnson City",
@@ -277,6 +322,28 @@ export const LOCAL_FOUNDATION_SOURCES = [
     funderType: "government",
     kind: "local",
     note: "Façade improvement grants for Madison commercial buildings.",
+  },
+  {
+    id: "wi-milwaukee-commercial-revitalization",
+    funder: "City of Milwaukee Department of City Development",
+    title: "Commercial Revitalization Grants",
+    state: "WI",
+    city: "Milwaukee",
+    url: "https://city.milwaukee.gov/dcd/business-toolbox/commercial-revitalization-fund",
+    funderType: "government",
+    kind: "local",
+    note: "Commercial revitalization grants for Milwaukee storefronts; confirm the current window on the city page.",
+  },
+  {
+    id: "wi-neenah-sign-awning-grant",
+    funder: "Future Neenah",
+    title: "Sign and Awning Grant",
+    state: "WI",
+    city: "Neenah",
+    url: "https://futureneenah.org/downtown-business-resources/grants-and-resources",
+    funderType: "nonprofit",
+    kind: "local",
+    note: "Sign and awning grants for Neenah businesses; confirm the current window and amount on the page.",
   },
 ];
 

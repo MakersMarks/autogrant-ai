@@ -1,0 +1,171 @@
+{
+  "generatedAt": "2026-12-23T10:40:52.690Z",
+  "windowDays": 90,
+  "eventCount": 3,
+  "outcomes": {
+    "statuses": {
+      "draft": 8,
+      "submission_ready": 0,
+      "submitted": 0,
+      "under_review": 0,
+      "awarded": 0,
+      "not_selected": 0
+    },
+    "applied": 0,
+    "won": 0,
+    "lost": 0,
+    "decided": 0,
+    "winRate": null,
+    "byGrant": [
+      {
+        "grantId": "nsf-sbir-phase-1",
+        "grantName": "NSF SBIR Phase I",
+        "total": 2,
+        "applied": 0,
+        "won": 0,
+        "lost": 0
+      },
+      {
+        "grantId": "business-freedom-grant",
+        "grantName": "Business Freedom Grant",
+        "total": 1,
+        "applied": 0,
+        "won": 0,
+        "lost": 0
+      },
+      {
+        "grantId": "web-black-owned-ifbosb-comhttps-ifbosb-com",
+        "grantName": "Grant applications don’t have to suck.",
+        "total": 1,
+        "applied": 0,
+        "won": 0,
+        "lost": 0
+      },
+      {
+        "grantId": "ia-invest-dsm-commercial-grant",
+        "grantName": "Invest DSM Commercial Grant",
+        "total": 1,
+        "applied": 0,
+        "won": 0,
+        "lost": 0
+      },
+      {
+        "grantId": "ia-manufacturing-4-0",
+        "grantName": "Iowa Manufacturing 4.0 Technology Investment",
+        "total": 1,
+        "applied": 0,
+        "won": 0,
+        "lost": 0
+      },
+      {
+        "grantId": "mn-job-creation-fund",
+        "grantName": "Job Creation Fund",
+        "total": 1,
+        "applied": 0,
+        "won": 0,
+        "lost": 0
+      },
+      {
+        "grantId": "nase-growth-grant",
+        "grantName": "NASE Growth Grants",
+        "total": 1,
+        "applied": 0,
+        "won": 0,
+        "lost": 0
+      }
+    ]
+  },
+  "interest": {
+    "detailsOpened": [
+      {
+        "key": "361526",
+        "count": 1
+      }
+    ],
+    "openedGrants": [
+      {
+        "grantId": "361526",
+        "grantName": "The Genesis Mission:  Transforming Science and Energy with AI",
+        "count": 1
+      }
+    ],
+    "proposalStarts": [],
+    "saves": 0,
+    "packagesExported": 2,
+    "proposalsWithoutApplication": []
+  },
+  "fitFeedback": {
+    "responses": 0,
+    "reasons": [],
+    "sectors": [],
+    "grants": []
+  },
+  "demand": {
+    "profileCount": 6,
+    "byState": {
+      "IA": 3,
+      "MN": 1,
+      "SC": 1,
+      "TN": 1
+    },
+    "topStates": [
+      {
+        "key": "IA",
+        "count": 3
+      },
+      {
+        "key": "MN",
+        "count": 1
+      },
+      {
+        "key": "SC",
+        "count": 1
+      },
+      {
+        "key": "TN",
+        "count": 1
+      }
+    ],
+    "bySector": {
+      "BC": 6
+    },
+    "topSectors": [
+      {
+        "key": "BC",
+        "count": 6
+      }
+    ],
+    "topFundingPurposes": [
+      {
+        "key": "equipment & machinery",
+        "count": 3
+      },
+      {
+        "key": "building and supplies/equipment",
+        "count": 1
+      },
+      {
+        "key": "community program",
+        "count": 1
+      },
+      {
+        "key": "r&d / prototype",
+        "count": 1
+      }
+    ]
+  },
+  "sources": {
+    "total": 0,
+    "active": 0,
+    "paused": 0,
+    "scoutSources": 0,
+    "rejectedCandidates": 0,
+    "topYield": [],
+    "failures": [],
+    "scoutStates": {}
+  },
+  "recommendations": [
+    "No awarded or not-selected outcomes are recorded yet. Win rates wait for an application to be marked awarded or not selected.",
+    "Founder demand has no active curated source in: IA (3), MN (1), SC (1), TN (1). The state scout uses demand when it picks tomorrow's batch."
+  ]
+}

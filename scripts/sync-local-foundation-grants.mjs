@@ -25,6 +25,12 @@ import { createRequire } from "node:module";
 import { fetchWithRetry, htmlToLines } from "./state-portal-crawlers.mjs";
 import { LOCAL_FOUNDATION_SOURCES, duplicateSourceProblems } from "./local-foundation-sources.mjs";
 import {
+  isSourceDue,
+  readLedger,
+  recordSourceRun,
+  writeLedger,
+} from "./grant-source-ledger.mjs";
+import {
   admissionProblem,
   amountFromPage,
   deadlineFromPage,
@@ -331,27 +337,65 @@ async function main() {
   }
 
   const now = new Date();
+  const force = Boolean(onlySource) || process.argv.includes("--force");
+  const ledger = readLedger();
   const snapshot = readSnapshot();
   const previous = snapshot.sources && typeof snapshot.sources === "object" ? snapshot.sources : {};
-  const sources = onlySource
+  const allSources = onlySource
     ? LOCAL_FOUNDATION_SOURCES.filter((source) => source.id === onlySource)
     : LOCAL_FOUNDATION_SOURCES;
-  if (sources.length === 0) {
+  if (allSources.length === 0) {
     console.error(`::error::No source matches --source=${onlySource}`);
     process.exitCode = 1;
+    return;
+  }
+  const skippedNotDue = allSources
+    .filter((source) => !force && !isSourceDue(ledger.sources[`local:${source.id}`], now))
+    .map((source) => source.id);
+  const sources = allSources.filter(
+    (source) => force || isSourceDue(ledger.sources[`local:${source.id}`], now),
+  );
+  if (sources.length === 0) {
+    console.log(JSON.stringify({ ok: true, skippedNotDue }));
+    if (process.env.GITHUB_OUTPUT) {
+      fs.appendFileSync(process.env.GITHUB_OUTPUT, "db_sync_skipped=false\n");
+    }
     return;
   }
 
   const results = [];
   let failed = 0;
   for (const source of sources) {
+    const ledgerId = `local:${source.id}`;
+    const ledgerBase = {
+      id: ledgerId,
+      kind: "local",
+      label: source.funder,
+      state: source.state,
+      url: source.url,
+      host: (() => {
+        try {
+          return new URL(source.url).hostname.replace(/^www\./u, "");
+        } catch {
+          return null;
+        }
+      })(),
+      now,
+    };
     try {
       const outcome = await crawlSource(source, { now });
+      const freshRows = outcome.rows?.length ?? 0;
       if (outcome.blocked) {
         const kept = previous[source.id]?.rows ?? [];
         console.warn(
           `::warning::${source.id} refused automated reads with HTTP ${outcome.blocked}; ${kept.length ? `keeping ${kept.length} row(s) from the previous snapshot` : "no previous row to keep"}.`,
         );
+        if (!dryRun) {
+          recordSourceRun(ledger, {
+            ...ledgerBase,
+            outcome: { status: "blocked", rowsFound: 0, message: `HTTP ${outcome.blocked}` },
+          });
+        }
         results.push({ source, rows: kept, status: kept.length ? "kept" : "blocked" });
         continue;
       }
@@ -369,22 +413,41 @@ async function main() {
           console.warn(`::warning::${source.id} produced no row this run.`);
         }
       }
+      if (!dryRun) {
+        recordSourceRun(ledger, {
+          ...ledgerBase,
+          outcome: {
+            status: "ok",
+            rowsFound: freshRows,
+            rowsAdmitted: freshRows,
+            message: outcome.warning,
+          },
+        });
+      }
       console.log(`${source.id}: ${rows.length} row(s), ${outcome.status ?? "kept"}.`);
       results.push({ source, rows, status: outcome.status ?? "kept" });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`::error::${source.id} could not be crawled: ${message}`);
+      if (!dryRun) {
+        recordSourceRun(ledger, {
+          ...ledgerBase,
+          outcome: { status: "error", rowsFound: 0, message },
+        });
+      }
       const kept = previous[source.id]?.rows ?? [];
       results.push({ source, rows: kept, status: kept.length ? "kept" : "missing" });
       failed += 1;
     }
   }
+  if (!dryRun) writeLedger(ledger);
 
   const rows = results.flatMap((result) => result.rows);
   const dated = rows.filter((row) => row.close_date).length;
   const withAmount = rows.filter((row) => Number(row.award_ceiling) > 0).length;
   const summary = {
     sources: results.length,
+    skippedNotDue: skippedNotDue.length,
     rows: rows.length,
     dated,
     withAmount,

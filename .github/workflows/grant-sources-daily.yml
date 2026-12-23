@@ -1,19 +1,26 @@
-name: Monitor TN and IA Grant Pages
+name: Daily grant source sync
 
+# These crawlers used to run every six hours. Most of their sources change daily
+# or slower, so they now run once a day. The status file committed at the end of
+# each run makes the public build refresh its frozen directory snapshot after
+# the daily database writes.
 on:
   schedule:
-    # Four crawls a day: the state lists change without warning, and a stale
-    # deadline is worse than a slightly old one.
-    - cron: "0 */6 * * *"
+    # After the 15:45 UTC Grants.gov bulk run, so the rebuild sees fresh federal rows.
+    - cron: "30 16 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: grant-sources-daily
+  cancel-in-progress: false
+
 jobs:
-  check-pages:
+  sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -23,10 +30,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Run TN and IA grant page monitor
-        run: node scripts/check-state-grants.mjs
-
-      - name: Install Playwright and Chromium for nightly Iowa crawlers
+      - name: Install Playwright and Chromium for the Iowa crawler
         run: |
           mkdir -p /tmp/grant-runner
           cd /tmp/grant-runner
@@ -43,7 +47,7 @@ jobs:
           done
           npx playwright install --with-deps chromium
 
-      - name: Run nightly Iowa grant crawlers and sync to site_grants
+      - name: Run daily Iowa grant crawler and sync to site_grants
         id: iowa-sync
         continue-on-error: true
         env:
@@ -52,7 +56,7 @@ jobs:
           NODE_PATH: /tmp/grant-runner/node_modules
         run: node scripts/sync-iowa-grants.mjs
 
-      - name: Run Tennessee, Minnesota and South Carolina portal crawlers
+      - name: Run state portal crawlers
         id: states-sync
         continue-on-error: true
         env:
@@ -94,19 +98,54 @@ jobs:
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
         run: node scripts/sync-discovered-funders.mjs
 
-      - name: Commit updated snapshot if anything changed
+      - name: Scout state grant sources with the rotating state batch
+        id: state-scout
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+        run: node scripts/scout-grant-sources.mjs
+
+      - name: Record daily grant sync status
+        if: always()
+        env:
+          IOWA_OUTCOME: ${{ steps.iowa-sync.outcome }}
+          STATES_OUTCOME: ${{ steps.states-sync.outcome }}
+          NATIONAL_OUTCOME: ${{ steps.national-sync.outcome }}
+          LOCAL_OUTCOME: ${{ steps.local-sync.outcome }}
+          DISCOVERY_OUTCOME: ${{ steps.funder-discovery.outcome }}
+          SCOUT_OUTCOME: ${{ steps.state-scout.outcome }}
+        run: |
+          mkdir -p .github
+          cat > .github/grant-sync-status.json <<JSON
+          {
+            "syncedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "outcomes": {
+              "iowa": "$IOWA_OUTCOME",
+              "states": "$STATES_OUTCOME",
+              "national": "$NATIONAL_OUTCOME",
+              "local": "$LOCAL_OUTCOME",
+              "discovery": "$DISCOVERY_OUTCOME",
+              "scout": "$SCOUT_OUTCOME"
+            }
+          }
+          JSON
+
+      - name: Commit crawler snapshots, source ledger and sync status
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for snapshot in .github/state-watch-snapshot.json .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json; do
+          for snapshot in .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json .github/grant-sync-status.json .github/grant-source-ledger.json; do
             if [ -f "$snapshot" ]; then git add "$snapshot"; fi
           done
           if git diff --staged --quiet; then
             exit 0
           fi
-          git commit -m "chore: update TN and IA grant page snapshot"
+          git commit -m "chore: daily grant source sync"
           # A person or another run can push to main while the crawlers run. Rebase
-          # onto the new head and retry instead of failing the whole monitor for it.
+          # onto the new head and retry instead of failing the whole sync for it.
           for attempt in 1 2 3; do
             if git push; then
               exit 0
@@ -115,13 +154,14 @@ jobs:
             git pull --rebase --autostash origin main
             sleep 5
           done
-          echo "::error::The grant snapshot could not be pushed after 3 attempts. The crawled rows are already in the database; only the committed snapshot is behind."
+          echo "::error::The grant snapshots could not be pushed after 3 attempts. The crawled rows are already in the database; only the committed snapshot is behind."
           exit 1
 
       - name: Verify grant database sync
         if: always()
         env:
           DISCOVERY_OUTCOME: ${{ steps.funder-discovery.outcome }}
+          SCOUT_OUTCOME: ${{ steps.state-scout.outcome }}
           IOWA_OUTCOME: ${{ steps.iowa-sync.outcome }}
           IOWA_SKIPPED: ${{ steps.iowa-sync.outputs.db_sync_skipped }}
           NATIONAL_OUTCOME: ${{ steps.national-sync.outcome }}
@@ -133,7 +173,7 @@ jobs:
         run: |
           failed=0
           if [ "$STATES_OUTCOME" != "success" ]; then
-            echo "::error::Tennessee/Minnesota/South Carolina crawl or database sync failed (outcome: $STATES_OUTCOME). A state whose parser failed keeps its previous rows; the log names the state."
+            echo "::error::State portal crawl or database sync failed (outcome: $STATES_OUTCOME). A state whose parser failed keeps its previous rows; the log names the state."
             failed=1
           elif [ "$STATES_SKIPPED" = "true" ]; then
             echo "::error::State portal rows were crawled, but the database write was skipped. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as GitHub Actions secrets."
@@ -162,6 +202,10 @@ jobs:
           fi
           if [ "$DISCOVERY_OUTCOME" != "success" ]; then
             echo "::error::Funder discovery from public award records failed (outcome: $DISCOVERY_OUTCOME). The log above says whether the USAspending lookup or the database write broke; existing discovered rows are untouched."
+            failed=1
+          fi
+          if [ "$SCOUT_OUTCOME" != "success" ]; then
+            echo "::error::State scout failed (outcome: $SCOUT_OUTCOME). The log above says whether search, the ledger, or the database write broke; existing rows are untouched."
             failed=1
           fi
           exit "$failed"

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-23T10:40:52.690Z",
+  "sources": {},
+  "rejected": {},
+  "states": {},
+  "demand": {
+    "updatedAt": "2026-12-23T10:40:52.690Z",
+    "byState": {
+      "IA": 3,
+      "MN": 1,
+      "SC": 1,
+      "TN": 1
+    },
+    "bySector": {
+      "BC": 6
+    },
+    "topFundingPurposes": [
+      "equipment & machinery",
+      "building and supplies/equipment",
+      "community program",
+      "r&d / prototype"
+    ],
+    "profileCount": 6
+  }
+}

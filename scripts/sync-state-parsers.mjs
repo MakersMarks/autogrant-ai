@@ -3,10 +3,10 @@
  *
  * Iowa has its own script because it also checks a curated program list against
  * the live pages. This runner covers the states whose parser only needs to read
- * a listing: Tennessee, Minnesota and South Carolina, plus the states whose
- * economic-development program index this reads directly (Oregon, Nebraska,
- * Missouri). Wisconsin's index is client-rendered, so it stays with the
- * hand-checked registry until it publishes HTML this can read.
+ * a listing: Tennessee, Minnesota, South Carolina and North Carolina, plus the
+ * states whose economic-development program index this reads directly (Oregon,
+ * Nebraska, Missouri). Wisconsin's index is client-rendered, so it stays with
+ * the hand-checked registry until it publishes HTML this can read.
  *
  * Two rules hold here, because a state page is not an applicant:
  *  - a deadline is stored only when the parser read one from the page;
@@ -21,6 +21,12 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { deadlineHasPassed, normalizeGrantRecord } from "./iowa-grant-normalizer.mjs";
 import { isRepayableGrant } from "../supabase/functions/_shared/repayable-policy.mjs";
+import {
+  isSourceDue,
+  readLedger,
+  recordSourceRun,
+  writeLedger,
+} from "./grant-source-ledger.mjs";
 
 const require = createRequire(import.meta.url);
 const { createClient } = require("@supabase/supabase-js");
@@ -32,6 +38,7 @@ export const PARSERS = [
   { code: "OR", module: "./state-parsers/or.mjs" },
   { code: "NE", module: "./state-parsers/ne.mjs" },
   { code: "MO", module: "./state-parsers/mo.mjs" },
+  { code: "NC", module: "./state-parsers/nc.mjs" },
 ];
 
 const SNAPSHOT_PATH = path.resolve(process.cwd(), ".github/state-grants-snapshot.json");
@@ -164,16 +171,40 @@ async function runState(entry, now) {
 
 async function main() {
   const now = new Date();
+  const force = process.argv.includes("--force");
+  const ledger = readLedger();
   const snapshot = readSnapshot();
   const previousStates =
     snapshot.states && typeof snapshot.states === "object" ? snapshot.states : {};
   const results = [];
+  const skippedNotDue = [];
   let failed = 0;
 
   for (const entry of PARSERS) {
+    const ledgerId = `state:${entry.code}`;
+    if (!force && !isSourceDue(ledger.sources[ledgerId], now)) {
+      skippedNotDue.push(entry.code);
+      console.log(`${entry.code}: not due (next check later); skipped.`);
+      continue;
+    }
     try {
       const result = await runState(entry, now);
+      const freshRows = result.rows.length;
       const previous = previousStates[result.code]?.grants ?? [];
+      recordSourceRun(ledger, {
+        id: ledgerId,
+        kind: "state",
+        label: result.state?.name ?? entry.code,
+        state: result.code,
+        url: result.state?.listUrls?.[0] ?? result.state?.url ?? "",
+        now,
+        outcome: {
+          status: "ok",
+          rowsFound: freshRows,
+          rowsAdmitted: freshRows,
+          message: result.warnings?.[0],
+        },
+      });
       if (result.rows.length === 0) {
         // A page that served a bot challenge, or a portal between cycles, is not
         // a broken crawl: the previous rows stay and the run is green. A parser
@@ -198,6 +229,14 @@ async function main() {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`::error::${entry.code} state crawl failed: ${message}`);
       const previous = previousStates[entry.code]?.grants ?? [];
+      recordSourceRun(ledger, {
+        id: ledgerId,
+        kind: "state",
+        label: entry.code,
+        state: entry.code,
+        now,
+        outcome: { status: "error", rowsFound: 0, message },
+      });
       results.push({
         code: entry.code,
         state: null,
@@ -208,6 +247,16 @@ async function main() {
       });
       failed += 1;
     }
+  }
+
+  writeLedger(ledger);
+
+  if (results.length === 0) {
+    console.log(JSON.stringify({ ok: true, skippedNotDue }));
+    if (process.env.GITHUB_OUTPUT) {
+      fs.appendFileSync(process.env.GITHUB_OUTPUT, "db_sync_skipped=false\n");
+    }
+    return;
   }
 
   const upserts = results.flatMap((result) => result.rows);
@@ -268,7 +317,10 @@ async function main() {
       {
         syncedAt: now.toISOString(),
         states: snapshotStates,
-        counts: Object.fromEntries(results.map((r) => [r.code, r.rows.length])),
+        counts: {
+          ...(snapshot.counts && typeof snapshot.counts === "object" ? snapshot.counts : {}),
+          ...Object.fromEntries(results.map((r) => [r.code, r.rows.length])),
+        },
         errors: results.filter((r) => r.error).map((r) => `${r.code}: ${r.error}`),
       },
       null,
