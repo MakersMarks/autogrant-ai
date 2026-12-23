@@ -25,6 +25,7 @@ import {
   entityMode,
   interleaveUniqueSearchResults,
   parseLocation,
+  type EntityMode,
   type LiveGrant,
 } from "./rules";
 import { corporateRegistry } from "@/lib/grants/sources/corporate-registry";
@@ -51,6 +52,7 @@ import {
   stageRequirementDisqualification,
 } from "@/lib/grants/business-semantic-profile";
 import { parseGrantsGovSearchResponse } from "./search-response";
+import { buildSimplerSearchBody, mapSimplerOpportunity, simplerSearchItems } from "./simpler-search";
 import {
   SAM_UEI_PATTERN,
   isFederalGrantTarget,
@@ -302,11 +304,24 @@ async function loadDetail(id: string) {
   };
 }
 
-async function searchSimplerGrants(query: string): Promise<LiveGrant[]> {
-  const apiKey = process.env["SIMPLER_GRANTS_API_KEY"]?.trim();
-  if (!apiKey) return [];
+let warnedMissingSimplerKey = false;
 
-  const cacheKey = `simpler:${query}`;
+async function searchSimplerGrants(query: string, mode: EntityMode): Promise<LiveGrant[]> {
+  const apiKey = process.env["SIMPLER_GRANTS_API_KEY"]?.trim();
+  if (!apiKey) {
+    // Simpler.Grants.gov needs a free self-service API key. Without it this
+    // source is silent, so make the gap visible instead of hiding it.
+    if (!warnedMissingSimplerKey) {
+      warnedMissingSimplerKey = true;
+      console.warn(
+        "SIMPLER_GRANTS_API_KEY is not set; Simpler.Grants.gov results are skipped. Get a free key at https://simpler.grants.gov/developers.",
+      );
+    }
+    return [];
+  }
+
+  const normalizedQuery = query.trim();
+  const cacheKey = `simpler:${mode}:${normalizedQuery}`;
   const cached = getCached<LiveGrant[]>(cacheKey);
   if (cached !== null) return cached;
 
@@ -317,10 +332,7 @@ async function searchSimplerGrants(query: string): Promise<LiveGrant[]> {
       "X-API-Key": apiKey,
     },
     signal: AbortSignal.timeout(12000),
-    body: JSON.stringify({
-      query,
-      pagination: { page_offset: 1, page_size: 15 },
-    }),
+    body: JSON.stringify(buildSimplerSearchBody(normalizedQuery, mode)),
   });
 
   if (res.status === 429) {
@@ -331,63 +343,10 @@ async function searchSimplerGrants(query: string): Promise<LiveGrant[]> {
   }
 
   const json: unknown = await res.json();
-  const root = isJsonRecord(json) ? json : {};
-  const rawItems = Array.isArray(root["data"])
-    ? root["data"]
-    : Array.isArray(root["opportunities"])
-      ? root["opportunities"]
-      : [];
-
   const mapped: LiveGrant[] = [];
-  for (const item of rawItems) {
-    if (!isJsonRecord(item)) continue;
-    const summary = isJsonRecord(item["summary"]) ? item["summary"] : item;
-    const rawId = String(
-      item["opportunity_id"] ?? item["id"] ?? summary["opportunity_id"] ?? "",
-    ).trim();
-    const oppNumber = String(
-      item["opportunity_number"] ?? summary["opportunity_number"] ?? rawId,
-    ).trim();
-    const title = String(item["opportunity_title"] ?? summary["opportunity_title"] ?? "").trim();
-    if (!rawId || !title) continue;
-
-    const agency = String(
-      summary["agency_name"] ?? summary["agency"] ?? item["agency"] ?? "Federal Agency",
-    ).trim();
-    const closeDate = String(
-      summary["close_date"] ?? summary["post_date"] ?? item["close_date"] ?? "",
-    ).trim();
-    const ceiling = num(summary["award_ceiling"] ?? item["award_ceiling"]);
-    const floor = num(summary["award_floor"] ?? item["award_floor"]);
-    const numAwards = num(
-      summary["expected_number_of_awards"] ?? item["expected_number_of_awards"],
-    );
-    const desc = strip(String(summary["summary_description"] ?? summary["description"] ?? ""));
-
-    mapped.push({
-      id: `simpler-${rawId}`,
-      number: oppNumber || rawId,
-      title,
-      agency,
-      openDate: String(summary["post_date"] ?? ""),
-      closeDate,
-      daysLeft: closeDate ? daysUntil(closeDate) : null,
-      awardCeiling: ceiling,
-      awardFloor: floor,
-      numberOfAwards: numAwards,
-      eligibility: [],
-      categories: [],
-      url: rawId
-        ? `https://simpler.grants.gov/opportunity/${encodeURIComponent(rawId)}`
-        : "https://simpler.grants.gov",
-      ...(query ? { matchedKeyword: query } : {}),
-      grantTier: "Federal",
-      geographicRestriction: "national",
-      costSharePercentage: null,
-      prerequisites: [],
-      description: desc,
-      eligibilityNotes: "",
-    });
+  for (const item of simplerSearchItems(json)) {
+    const grant = mapSimplerOpportunity(item, normalizedQuery);
+    if (grant) mapped.push(grant);
   }
 
   return setCached(cacheKey, mapped);
@@ -846,13 +805,31 @@ export const searchLiveGrants = createServerFn({ method: "POST" })
       }),
     );
 
-    const existingNumbers = new Set(grants.map((g) => g.number.toLowerCase()).filter(Boolean));
-    for (const keyword of queries.slice(0, 2)) {
-      const simplerItems = await searchSimplerGrants(keyword);
+    const mode = entityMode(data.entityType);
+    const existingKeys = new Set(
+      grants
+        .map((g) => `${g.number.toLowerCase()}|${g.title.toLowerCase().trim()}`)
+        .filter(Boolean),
+    );
+    const simplerResults = await Promise.all(
+      queries.slice(0, 3).map(async (keyword) => {
+        try {
+          return await searchSimplerGrants(keyword, mode);
+        } catch (error) {
+          console.warn(
+            `Simpler.Grants.gov search skipped for "${keyword}": ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+          return [] as LiveGrant[];
+        }
+      }),
+    );
+    for (const simplerItems of simplerResults) {
       for (const item of simplerItems) {
-        const oppKey = item.number.toLowerCase();
-        if (oppKey && existingNumbers.has(oppKey)) continue;
-        if (oppKey) existingNumbers.add(oppKey);
+        const key = `${item.number.toLowerCase()}|${item.title.toLowerCase().trim()}`;
+        if (existingKeys.has(key)) continue;
+        existingKeys.add(key);
         grants.push(item);
       }
     }
@@ -863,7 +840,6 @@ export const searchLiveGrants = createServerFn({ method: "POST" })
       fundingPurpose: data.fundingPurpose,
     });
     const hasSemanticSource = Boolean(data.businessStory || data.industry);
-    const mode = entityMode(data.entityType);
     if (
       hasSemanticSource &&
       (semanticProfile.productType === "software_digital" ||
