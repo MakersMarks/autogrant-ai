@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GrantsIndexPage, type GrantsIndexHub } from "@/components/marketing/GrantsIndexPage";
 import { hubListedCount, publishedHubs, stateMapData } from "@/lib/grants/public-hubs";
-import { publicDirectorySnapshot } from "@/lib/grants/public-directory-snapshot";
+import { getPublicDirectory } from "@/lib/grants/public-directory.functions";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { countConfirmedOpen } from "@/lib/grants/opportunity-status";
 
@@ -12,10 +12,8 @@ const DESCRIPTION =
 export const Route = createFileRoute("/grants/")({
   staticData: { sitemap: true },
   loader: async () => {
-    // Read the frozen build-time snapshot, not a Worker server function, so
-    // client navigation never runs on the Worker's 10 ms CPU budget.
-    const directory = publicDirectorySnapshot;
-    const today = directory.snapshotDate;
+    const today = new Date().toISOString().slice(0, 10);
+    const directory = await getPublicDirectory();
     const rows = directory.rows;
     const hubs: GrantsIndexHub[] = publishedHubs(today, rows).map((hub) => ({
       slug: hub.slug,
@@ -28,7 +26,6 @@ export const Route = createFileRoute("/grants/")({
       hubs,
       states: stateMapData(today, rows),
       checkedDate: directory.checkedDate,
-      snapshotDate: directory.snapshotDate,
       total: countConfirmedOpen(rows),
     };
   },
@@ -54,14 +51,6 @@ export const Route = createFileRoute("/grants/")({
 });
 
 function GrantsIndexRoute() {
-  const { hubs, states, checkedDate, snapshotDate, total } = Route.useLoaderData();
-  return (
-    <GrantsIndexPage
-      hubs={hubs}
-      states={states}
-      checkedDate={checkedDate}
-      snapshotDate={snapshotDate}
-      total={total}
-    />
-  );
+  const { hubs, states, checkedDate, total } = Route.useLoaderData();
+  return <GrantsIndexPage hubs={hubs} states={states} checkedDate={checkedDate} total={total} />;
 }

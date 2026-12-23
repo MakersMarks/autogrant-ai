@@ -69,10 +69,6 @@ The visitor tracker is removed from the HTML shell for now. It asked for `/APP-A
 
 The Worker is named `makersmarks-autogrant-ai`; the current deployment is <https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev>. `wrangler.jsonc` at the repository root is the deploy target (its `name` must stay `makersmarks-autogrant-ai`), and Cloudflare Workers Builds uses it with build command `npm run build` and deploy command `npx wrangler deploy`.
 
-Public pages are built as static HTML so they stay inside the Workers Free 10 ms CPU limit. `scripts/prerender-paths.ts` writes the published page list from the checked directory, TanStack Start prerenders it into `.output/public` during `npm run build`, and `scripts/static-sitemap.ts` writes `sitemap.xml` there too. Cloudflare's static asset binding serves these files without invoking the Worker. Auth and other server functions still run in the Worker.
-
-`scripts/public-directory-snapshot.ts` writes `build/public-directory-snapshot.json` from the checked directory before the build. Public grant pages and their client-side hub and state navigation read this frozen snapshot, so moving between `/grants`, a hub and a state page never calls a server function on the Worker. The snapshot is frozen at build time: new programs, changed deadlines and newer live `site_grants` rows appear on those pages after the next build, and each public page prints the build date of its snapshot. The live directory modal and signed-in feed still read current data. A prerender error stops the build (`failOnError: true`), and `scripts/verify-prerender.ts` fails the build when any path in the public page list is missing or invalid in `.output/public`.
-
 #### Point Workers Builds at the right Worker
 
 A build can be green and still never reach the site. Workers Builds overrides the `name` in `wrangler.jsonc` with the Worker it is connected to (`WRANGLER_CI_OVERRIDE_NAME`), so a project attached to `autogrant-ai` deploys there successfully while `makersmarks-autogrant-ai` keeps serving its last manual deploy. The account is `8fed817453daae3ad2928081e16d01ce`.
