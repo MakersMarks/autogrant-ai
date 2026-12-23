@@ -7,14 +7,23 @@
   // Nitro (cloudflare-module preset) writes the deployable Worker here; this is
   // build output, so nothing below .output is committed.
   "main": ".output/server/index.mjs",
-  "compatibility_date": "2026-11-29",
+  // Keep this date current after checking the runtime changes it turns on; the
+  // new date applies on the next deploy. See README.md, "Keep Worker settings
+  // in step with the dashboard".
+  "compatibility_date": "2026-12-23",
   // global_fetch_strictly_public sends the audit's fetch of our own public
   // address out to Cloudflare's front door. Without it, a Worker that fetches
   // its own hostname gets a 404 (error 1042) before the Worker runs.
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  // Runtime variables live on the Worker in the dashboard, not here; without
-  // keep_vars, `wrangler deploy` deletes every variable this file does not
-  // declare. See "Keep the dashboard and wrangler.jsonc in step" in README.md.
+  // Public plain-text variables that also sit on the Worker in the dashboard.
+  // Workers Builds warns when this file and the dashboard disagree. Secrets stay
+  // in the dashboard only; keep_vars keeps every dashboard variable that a
+  // deploy does not declare.
+  "vars": {
+    "VITE_SUPABASE_URL": "https://amcuaoihfwtffvyjrbuu.supabase.co",
+    "VITE_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_0N_7BMhZK09eA9CXpa5WPw_YnEpEZ4a",
+    "RESUMABLE_DRAFTING": "1"
+  },
   "keep_vars": true,
   "assets": {
     "binding": "ASSETS",
@@ -27,8 +36,22 @@
       "globs": ["**/*.mjs", "**/*.js"]
     }
   ],
+  // Logs on, traces off, every request sampled: matches the Worker dashboard.
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "redact_query_string": false,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": false,
+      "head_sampling_rate": 1,
+      "persist": true
+    }
   },
   // Wakes every 10 minutes. The audit starts only when the last report is
   // 7 days old, and each wake checks one page so the Worker stays inside its

@@ -12,7 +12,14 @@ type WranglerConfig = {
   assets?: { binding?: string; directory?: string };
   no_bundle?: boolean;
   keep_vars?: boolean;
+  compatibility_date?: string;
   compatibility_flags?: string[];
+  vars?: Record<string, string>;
+  observability?: {
+    enabled?: boolean;
+    logs?: { enabled?: boolean; persist?: boolean };
+    traces?: { enabled?: boolean };
+  };
 };
 
 // The file uses only full-line `//` comments, so removing those lines is enough
@@ -47,5 +54,24 @@ describe("wrangler.jsonc", () => {
 
   it("lets the site audit fetch our own public address", () => {
     expect(readConfig().compatibility_flags).toContain("global_fetch_strictly_public");
+  });
+
+  it("keeps the public dashboard variables and logging settings in step", () => {
+    const config = readConfig();
+
+    expect(config.vars).toEqual({
+      VITE_SUPABASE_URL: "https://amcuaoihfwtffvyjrbuu.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: expect.stringMatching(/^sb_publishable_/),
+      RESUMABLE_DRAFTING: "1",
+    });
+    expect(config.observability?.enabled).toBe(true);
+    expect(config.observability?.logs).toEqual({
+      enabled: true,
+      head_sampling_rate: 1,
+      persist: true,
+      invocation_logs: true,
+    });
+    expect(config.observability?.traces?.enabled).toBe(false);
+    expect(config.compatibility_date).toBe("2026-12-23");
   });
 });

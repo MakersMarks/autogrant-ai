@@ -119,11 +119,13 @@ npm run check:credentials -- --json       # machine-readable, still without secr
 
 AI drafting needs an AI key **and** `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`: the gateway pause check reads `ai_gateway_state` before every request, so a working OpenRouter key alone still stops with a missing-service-role error.
 
-#### Keep dashboard variables in step with `wrangler.jsonc`
+#### Keep Worker settings in step with the dashboard
 
-Workers Builds warns _Update wrangler.jsonc in your repo to keep settings consistent_ when the Worker in the dashboard and the file do not agree, and offers a pull request that reconciles them. The warning does not fail a build, and `keep_vars: true` does not silence it: the two have to agree, by changing the dashboard setting, by pasting the snippet the dashboard generates for it, or by merging that pull request after reading its diff.
+Workers Builds warns _Update wrangler.jsonc in your repo to keep settings consistent_ when the Worker in the dashboard and the file do not agree, and offers a pull request that reconciles them. The warning does not fail a build, and `keep_vars: true` does not silence it: the two have to agree.
 
-`keep_vars: true` exists because this project keeps its runtime values in the dashboard (step 4) instead of the repository. `wrangler deploy` otherwise deletes every variable the file does not declare before applying its own, so the next deploy would remove `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` and sign-in, the grants feed and the Vault would fail while the page still loaded. Secrets survive a deployment either way; bindings added only in the dashboard do not.
+This project keeps them in step. `wrangler.jsonc` declares the three public plain-text variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `RESUMABLE_DRAFTING`), the logging settings and the current `compatibility_date` that the dashboard holds. Secrets stay on the Worker in the dashboard only. When a dashboard setting changes, change `wrangler.jsonc` to match, or change the dashboard back to the file, so the warning stays away.
+
+`keep_vars: true` still protects any dashboard variable the file does not declare. `wrangler deploy` otherwise deletes every plain-text variable the file does not declare before applying its own, so the next deploy would remove `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` and sign-in, the grants feed and the Vault would fail while the page still loaded. Secrets survive a deployment either way; bindings added only in the dashboard do not.
 
 #### Check whether the deploy is current
 
