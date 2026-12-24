@@ -121,6 +121,8 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # The Supabase client is installed with the crawler packages in /tmp.
+          NODE_PATH: /tmp/grant-runner/node_modules
         run: node scripts/sync-california-grants.mjs
 
       # Closes expired or removed programs, reads the curated funder pages,
@@ -172,7 +174,12 @@ jobs:
               exit 0
             fi
             echo "Snapshot push rejected; rebasing onto origin/main (attempt $attempt of 3)."
-            git pull --rebase --autostash origin main
+            # Another workflow can commit the generated status or snapshot files
+            # while the crawlers run. This run's files were built last, so favor
+            # them on a conflict, then push again on the next attempt.
+            if ! git pull --rebase --autostash -X theirs origin main; then
+              git rebase --abort 2>/dev/null || true
+            fi
             sleep 5
           done
           echo "::error::The grant snapshots could not be pushed after 3 attempts. The crawled rows are already in the database; only the committed snapshot is behind."
