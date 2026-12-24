@@ -564,8 +564,9 @@ test("snapshot content change ignores build timestamps but keeps real rows and r
     today: "2026-12-24",
     checkedDate: "2026-12-24",
     rulesHash: "rules-a",
+    liveRows: 1235,
     totalOpen: 55,
-    rows: [{ id: "one", opportunity_status: "open" }],
+    rows: [{ id: "one", opportunity_status: "open", checked_on: "2026-12-24" }],
     hubPages: { microgrants: [] },
   };
   assert.equal(
@@ -574,6 +575,8 @@ test("snapshot content change ignores build timestamps but keeps real rows and r
       generatedAt: "2026-12-25T05:20:00.000Z",
       today: "2026-12-25",
       checkedDate: "2026-12-25",
+      liveRows: 1223,
+      rows: [{ id: "one", opportunity_status: "open", checked_on: "2026-12-25" }],
     }),
     false,
   );
@@ -582,7 +585,7 @@ test("snapshot content change ignores build timestamps but keeps real rows and r
   assert.equal(
     snapshotContentChanged(snapshot, {
       ...snapshot,
-      rows: [{ id: "one", opportunity_status: "closed" }],
+      rows: [{ id: "one", opportunity_status: "closed", checked_on: "2026-12-24" }],
     }),
     true,
   );

@@ -416,6 +416,8 @@ function normalizedSnapshotValue(value, key) {
   if (value && typeof value === "object") {
     const out = {};
     for (const [childKey, childValue] of Object.entries(value)) {
+      // A row's checked date is a stamp, like the top-level checkedDate.
+      if (childKey === "checked_on") continue;
       out[childKey] = normalizedSnapshotValue(childValue, childKey);
     }
     return out;
@@ -429,12 +431,15 @@ function snapshotContent(snapshot) {
   delete content.generatedAt;
   delete content.today;
   delete content.checkedDate;
+  // Input row count is not public content; rows, hubs and pages carry what is shown.
+  delete content.liveRows;
   return content;
 }
 
 /**
  * True when a rebuilt public snapshot differs in public content. Build stamps
- * (generatedAt, today, checkedDate) alone are not a change.
+ * (generatedAt, today, checkedDate), row checked_on dates and the input liveRows
+ * count alone are not a change.
  */
 export function snapshotContentChanged(previousSnapshot, nextSnapshot) {
   if (!previousSnapshot) return nextSnapshot != null;
