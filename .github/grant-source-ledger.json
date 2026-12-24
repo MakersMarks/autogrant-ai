@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-24T03:07:41.722Z",
+  "updatedAt": "2026-12-24T17:46:16.386Z",
   "sources": {
     "state:TN": {
       "id": "state:TN",
@@ -1038,6 +1038,62 @@
     },
     "FL": {
       "lastScoutAt": "2026-12-24T03:07:41.722Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "GA": {
+      "lastScoutAt": "2026-12-24T17:46:16.386Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "HI": {
+      "lastScoutAt": "2026-12-24T17:46:16.386Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "ID": {
+      "lastScoutAt": "2026-12-24T17:46:16.386Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "IL": {
+      "lastScoutAt": "2026-12-24T17:46:16.386Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "IN": {
+      "lastScoutAt": "2026-12-24T17:46:16.386Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "KS": {
+      "lastScoutAt": "2026-12-24T17:46:16.386Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "KY": {
+      "lastScoutAt": "2026-12-24T17:46:16.386Z",
       "searches": 1,
       "linksChecked": 0,
       "admitted": 0,
