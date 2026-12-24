@@ -46,6 +46,7 @@ import {
 import { deadlineHasPassed, normalizeGrantRecord } from "./iowa-grant-normalizer.mjs";
 import { dedupeFunderPages } from "./funder-page-duplicates.mjs";
 import { isRepayableGrant } from "../supabase/functions/_shared/repayable-policy.mjs";
+import { writeTrackedSnapshot } from "./tracked-state.mjs";
 
 export const SOURCE_SYSTEMS = Object.freeze({
   local: "local_program_crawler",
@@ -565,19 +566,22 @@ async function main() {
       rows: result.rows,
     };
   }
-  fs.mkdirSync(path.dirname(SNAPSHOT_PATH), { recursive: true });
-  fs.writeFileSync(
+  writeTrackedSnapshot(
     SNAPSHOT_PATH,
-    JSON.stringify(
-      {
-        syncedAt: now.toISOString(),
-        ...summary,
-        reviewItems: reviews,
-        sources: sourcesSnapshot,
-      },
-      null,
-      2,
-    ),
+    {
+      syncedAt: now.toISOString(),
+      ...summary,
+      reviewItems: reviews,
+      sources: sourcesSnapshot,
+    },
+    {
+      // These counts describe the sources due in this run; the rows are the content.
+      ignoreKeys: ["skippedNotDue", "rows", "dated", "withAmount", "review"],
+      ignoreText: [
+        /Live page checked \d{4}-\d{2}-\d{2}:/g,
+        /read from the funder's page on \d{4}-\d{2}-\d{2}/g,
+      ],
+    },
   );
 
   if (process.env.GITHUB_OUTPUT) {

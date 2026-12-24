@@ -36,9 +36,10 @@ jobs:
       - name: Tests
         run: bun run test
 
-      # Required: deterministic rules for the daily grant lifecycle job.
-      - name: Grant lifecycle rule tests
-        run: node --test scripts/grant-lifecycle.test.mjs
+      # Required: deterministic rules for the daily grant lifecycle job and the
+      # no-op guards on tracked crawler state files.
+      - name: Grant lifecycle and crawler state tests
+        run: node --test scripts/grant-lifecycle.test.mjs scripts/tracked-state.test.mjs
 
       # Advisory for now (first runs may surface existing issues). Remove continue-on-error
       # once these are green so they block merges. They still run when Tests fail so one

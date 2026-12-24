@@ -21,12 +21,8 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { deadlineHasPassed, normalizeGrantRecord } from "./iowa-grant-normalizer.mjs";
 import { isRepayableGrant } from "../supabase/functions/_shared/repayable-policy.mjs";
-import {
-  isSourceDue,
-  readLedger,
-  recordSourceRun,
-  writeLedger,
-} from "./grant-source-ledger.mjs";
+import { isSourceDue, readLedger, recordSourceRun, writeLedger } from "./grant-source-ledger.mjs";
+import { writeTrackedSnapshot } from "./tracked-state.mjs";
 
 const require = createRequire(import.meta.url);
 const { createClient } = require("@supabase/supabase-js");
@@ -310,23 +306,15 @@ async function main() {
       grants: result.rows,
     };
   }
-  fs.mkdirSync(path.dirname(SNAPSHOT_PATH), { recursive: true });
-  fs.writeFileSync(
-    SNAPSHOT_PATH,
-    JSON.stringify(
-      {
-        syncedAt: now.toISOString(),
-        states: snapshotStates,
-        counts: {
-          ...(snapshot.counts && typeof snapshot.counts === "object" ? snapshot.counts : {}),
-          ...Object.fromEntries(results.map((r) => [r.code, r.rows.length])),
-        },
-        errors: results.filter((r) => r.error).map((r) => `${r.code}: ${r.error}`),
-      },
-      null,
-      2,
-    ),
-  );
+  writeTrackedSnapshot(SNAPSHOT_PATH, {
+    syncedAt: now.toISOString(),
+    states: snapshotStates,
+    counts: {
+      ...(snapshot.counts && typeof snapshot.counts === "object" ? snapshot.counts : {}),
+      ...Object.fromEntries(results.map((r) => [r.code, r.rows.length])),
+    },
+    errors: results.filter((r) => r.error).map((r) => `${r.code}: ${r.error}`),
+  });
 
   console.log(
     JSON.stringify({

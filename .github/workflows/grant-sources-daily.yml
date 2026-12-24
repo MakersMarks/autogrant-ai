@@ -1,9 +1,10 @@
 name: Daily grant source sync
 
 # These crawlers used to run every six hours. Most of their sources change daily
-# or slower, so they now run once a day. The status file committed at the end of
-# each run makes the public build refresh its frozen directory snapshot after
-# the daily database writes.
+# or slower, so they now run once a day. Crawler snapshots and the sync status
+# file are written only when their content changes, so timestamp fields alone do
+# not make a daily commit. The source ledger still records each run's crawl
+# schedule and scout rotation state.
 on:
   schedule:
     # After the 15:45 UTC Grants.gov bulk run, so the rebuild sees fresh federal rows.
@@ -138,21 +139,7 @@ jobs:
           LOCAL_OUTCOME: ${{ steps.local-sync.outcome }}
           DISCOVERY_OUTCOME: ${{ steps.funder-discovery.outcome }}
           SCOUT_OUTCOME: ${{ steps.state-scout.outcome }}
-        run: |
-          mkdir -p .github
-          cat > .github/grant-sync-status.json <<JSON
-          {
-            "syncedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "outcomes": {
-              "iowa": "$IOWA_OUTCOME",
-              "states": "$STATES_OUTCOME",
-              "national": "$NATIONAL_OUTCOME",
-              "local": "$LOCAL_OUTCOME",
-              "discovery": "$DISCOVERY_OUTCOME",
-              "scout": "$SCOUT_OUTCOME"
-            }
-          }
-          JSON
+        run: node scripts/write-grant-sync-status.mjs
 
       - name: Commit crawler snapshots, source ledger and sync status
         if: always()

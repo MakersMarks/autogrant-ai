@@ -21,6 +21,7 @@ import {
   REPAYABLE_PROGRAM_IDS,
   isRepayableGrant,
 } from "../supabase/functions/_shared/repayable-policy.mjs";
+import { writeTrackedSnapshot } from "./tracked-state.mjs";
 
 const SNAPSHOT_PATH = path.resolve(process.cwd(), ".github/iowa-grants-snapshot.json");
 const nowIso = new Date().toISOString();
@@ -411,21 +412,13 @@ async function run() {
     }
   }
 
-  fs.mkdirSync(path.dirname(SNAPSHOT_PATH), { recursive: true });
-  fs.writeFileSync(
-    SNAPSHOT_PATH,
-    JSON.stringify(
-      {
-        syncedAt: nowIso,
-        count: upserts.length,
-        crawledCount,
-        inactiveCount: inactiveIds.length,
-        grants: upserts,
-      },
-      null,
-      2,
-    ),
-  );
+  writeTrackedSnapshot(SNAPSHOT_PATH, {
+    syncedAt: nowIso,
+    count: upserts.length,
+    crawledCount,
+    inactiveCount: inactiveIds.length,
+    grants: upserts,
+  });
 
   const supabaseUrl = process.env.SUPABASE_URL?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
