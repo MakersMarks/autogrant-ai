@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-24T21:33:02.947Z",
+  "updatedAt": "2026-12-24T23:03:17.291Z",
   "sources": {
     "state:TN": {
       "id": "state:TN",
@@ -11,8 +11,8 @@
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
       "cadenceDays": 1,
-      "totalRuns": 1,
-      "totalRows": 20,
+      "totalRuns": 2,
+      "totalRows": 40,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -20,8 +20,8 @@
       "lastOutcome": "ok",
       "lastRows": 20,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:26:22.618Z",
-      "updatedAt": "2026-12-23T21:26:22.618Z"
+      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
+      "updatedAt": "2026-12-24T22:56:15.686Z"
     },
     "state:MN": {
       "id": "state:MN",
@@ -32,8 +32,8 @@
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
       "cadenceDays": 1,
-      "totalRuns": 1,
-      "totalRows": 3,
+      "totalRuns": 2,
+      "totalRows": 6,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -41,8 +41,8 @@
       "lastOutcome": "ok",
       "lastRows": 3,
       "lastError": "https://www.pca.state.mn.us/business-with-us/grants-loans-and-contracts: page read but no open opportunities parsed",
-      "lastCheckedAt": "2026-12-23T21:26:22.618Z",
-      "updatedAt": "2026-12-23T21:26:22.618Z"
+      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
+      "updatedAt": "2026-12-24T22:56:15.686Z"
     },
     "state:SC": {
       "id": "state:SC",
@@ -53,8 +53,8 @@
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
       "cadenceDays": 1,
-      "totalRuns": 1,
-      "totalRows": 5,
+      "totalRuns": 2,
+      "totalRows": 10,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -62,8 +62,8 @@
       "lastOutcome": "ok",
       "lastRows": 5,
       "lastError": "skipped 6 (public-entity-only), 1 (no-business-eligibility), 1 (stale-closed-cycle), 2 (not-a-grant)",
-      "lastCheckedAt": "2026-12-23T21:26:22.618Z",
-      "updatedAt": "2026-12-23T21:26:22.618Z"
+      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
+      "updatedAt": "2026-12-24T22:56:15.686Z"
     },
     "state:OR": {
       "id": "state:OR",
@@ -74,8 +74,8 @@
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
       "cadenceDays": 1,
-      "totalRuns": 1,
-      "totalRows": 18,
+      "totalRuns": 2,
+      "totalRows": 36,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -83,8 +83,8 @@
       "lastOutcome": "ok",
       "lastRows": 18,
       "lastError": "58 program links on the index; reading the first 20.",
-      "lastCheckedAt": "2026-12-23T21:26:22.618Z",
-      "updatedAt": "2026-12-23T21:26:22.618Z"
+      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
+      "updatedAt": "2026-12-24T22:56:15.686Z"
     },
     "state:NE": {
       "id": "state:NE",
@@ -95,8 +95,8 @@
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
       "cadenceDays": 1,
-      "totalRuns": 1,
-      "totalRows": 16,
+      "totalRuns": 2,
+      "totalRows": 32,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -104,8 +104,8 @@
       "lastOutcome": "ok",
       "lastRows": 16,
       "lastError": "37 program links on the index; reading the first 20.",
-      "lastCheckedAt": "2026-12-23T21:26:22.618Z",
-      "updatedAt": "2026-12-23T21:26:22.618Z"
+      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
+      "updatedAt": "2026-12-24T22:56:15.686Z"
     },
     "state:MO": {
       "id": "state:MO",
@@ -116,8 +116,8 @@
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
       "cadenceDays": 1,
-      "totalRuns": 1,
-      "totalRows": 5,
+      "totalRuns": 2,
+      "totalRows": 10,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -125,8 +125,8 @@
       "lastOutcome": "ok",
       "lastRows": 5,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:26:22.618Z",
-      "updatedAt": "2026-12-23T21:26:22.618Z"
+      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
+      "updatedAt": "2026-12-24T22:56:15.686Z"
     },
     "state:NC": {
       "id": "state:NC",
@@ -137,8 +137,8 @@
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
       "cadenceDays": 1,
-      "totalRuns": 1,
-      "totalRows": 6,
+      "totalRuns": 2,
+      "totalRows": 12,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -146,8 +146,8 @@
       "lastOutcome": "ok",
       "lastRows": 6,
       "lastError": "Rural Transformation Grants: program page returned HTTP 403",
-      "lastCheckedAt": "2026-12-23T21:26:22.618Z",
-      "updatedAt": "2026-12-23T21:26:22.618Z"
+      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
+      "updatedAt": "2026-12-24T22:56:15.686Z"
     },
     "local:az-page-facade-improvement": {
       "id": "local:az-page-facade-improvement",
@@ -1150,6 +1150,62 @@
     },
     "MS": {
       "lastScoutAt": "2026-12-24T21:33:02.947Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "MT": {
+      "lastScoutAt": "2026-12-24T23:03:17.291Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "NC": {
+      "lastScoutAt": "2026-12-24T23:03:17.291Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "ND": {
+      "lastScoutAt": "2026-12-24T23:03:17.291Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "NE": {
+      "lastScoutAt": "2026-12-24T23:03:17.291Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "NH": {
+      "lastScoutAt": "2026-12-24T23:03:17.291Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "NJ": {
+      "lastScoutAt": "2026-12-24T23:03:17.291Z",
+      "searches": 1,
+      "linksChecked": 0,
+      "admitted": 0,
+      "rejected": 0,
+      "lastError": "HTTP 402"
+    },
+    "NM": {
+      "lastScoutAt": "2026-12-24T23:03:17.291Z",
       "searches": 1,
       "linksChecked": 0,
       "admitted": 0,
