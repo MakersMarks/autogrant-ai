@@ -124,6 +124,74 @@ describe("readGrantDocumentFromUrl redirects", () => {
       /Only public HTTPS grant pages/u,
     );
   });
+
+  it("falls back to the public reader when the funder page answers HTTP 403", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.startsWith("https://r.jina.ai/")) {
+          return new Response(
+            "Title: Export grant\n\nApplications are open to small businesses. Submit a budget and a one-page plan.",
+            { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } },
+          );
+        }
+        return new Response("blocked", { status: 403 });
+      }),
+    );
+
+    const result = await readGrantDocumentFromUrl("https://example.gov/export-grant");
+
+    expect(result.text).toContain("Applications are open to small businesses");
+    expect(result.notes.some((note) => /public read-only page reader/u.test(note))).toBe(true);
+  });
+
+  it("reads a linked PDF as text when the public reader returns plain text for it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "https://example.gov/grants") {
+          return new Response(
+            '<html><body><h1>Example grant</h1><a href="/guidelines.pdf">Program policy</a></body></html>',
+            { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
+          );
+        }
+        if (url.startsWith("https://r.jina.ai/https://example.gov/guidelines.pdf")) {
+          return new Response("Guidelines text: the funder awards up to $25,000.", {
+            status: 200,
+            headers: { "content-type": "text/plain; charset=utf-8" },
+          });
+        }
+        return new Response("blocked", { status: 403 });
+      }),
+    );
+
+    const result = await readGrantDocumentFromUrl("https://example.gov/grants");
+
+    expect(result.text).toContain("the funder awards up to $25,000");
+    expect(result.notes.some((note) => /Invalid PDF structure/u.test(note))).toBe(false);
+  });
+
+  it("does not return a reader bot-check page as grant content", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.startsWith("https://r.jina.ai/")) {
+          return new Response("Title: Just a moment...\n\nEnable JavaScript and cookies to continue", {
+            status: 200,
+            headers: { "content-type": "text/plain; charset=utf-8" },
+          });
+        }
+        return new Response("blocked", { status: 403 });
+      }),
+    );
+
+    await expect(readGrantDocumentFromUrl("https://example.gov/blocked")).rejects.toThrow(
+      /HTTP 403/u,
+    );
+  });
 });
 
 describe("discoverGrantDocumentLinks", () => {
@@ -264,6 +332,67 @@ describe("readGrantDocumentFromUrl linked pages", () => {
       "https://example.gov/eligibility",
       "https://example.gov/requirements",
     ]);
+  });
+
+  it("reads every relevant guideline page past the old six-page cap", async () => {
+    const pages = [
+      "eligibility",
+      "requirements",
+      "checklist",
+      "scoring-rubric",
+      "how-to-apply",
+      "application-guidelines",
+      "program-rules",
+      "budget-worksheet",
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "https://example.gov/grants") {
+          return new Response(
+            `<html><body><h1>Example grant</h1>${pages
+              .map((slug) => `<a href="/${slug}">${slug.replaceAll("-", " ")}</a>`)
+              .join("")}</body></html>`,
+            { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
+          );
+        }
+        const slug = url.split("/").pop() ?? "";
+        return new Response(`<html><body><h1>${slug}</h1><p>Rule text for ${slug}.</p></body></html>`, {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
+      }),
+    );
+
+    const result = await readGrantDocumentFromUrl("https://example.gov/grants");
+
+    expect(result.documents).toHaveLength(pages.length + 1);
+    expect(result.notes.some((note) => /first \d+ guideline documents/iu.test(note))).toBe(false);
+  });
+
+  it("renders a JavaScript app shell through the public page reader", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.startsWith("https://r.jina.ai/")) {
+          return new Response(
+            "Title: Friends and Family Fund\n\nA $2,500 grant is awarded every month to early-stage founders. Complete a funding pitch with a line-item budget and a short video, then collect community boosts to reach the live pitch round. The page lists each month's closing time.",
+            { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } },
+          );
+        }
+        return new Response(
+          '<html><body><div id="root"></div><script src="/static/js/main.abc123.js"></script></body></html>',
+          { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
+        );
+      }),
+    );
+
+    const result = await readGrantDocumentFromUrl("https://example.gov/fund");
+
+    expect(result.text).toContain("A $2,500 grant is awarded every month");
+    expect(result.notes.some((note) => /loads its text with JavaScript/u.test(note))).toBe(true);
   });
 
   it("reads an Official Rules Google Doc through its plain-text export link", async () => {

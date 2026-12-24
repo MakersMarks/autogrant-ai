@@ -4,6 +4,11 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { httpsRedirectUrl } from "./lib/https-redirect";
 import { legacyRedirectTarget } from "./lib/legacy-redirects";
+import {
+  cachePublicPage,
+  getCachedPublicPage,
+  publicPageCacheKey,
+} from "./lib/public-page-cache";
 import { withSecurityHeaders } from "./lib/security-headers";
 import { installSupabaseBuildEnvFallback } from "./lib/supabase-build-env.server";
 
@@ -76,9 +81,17 @@ async function handleRequest(request: Request, env: unknown, ctx: unknown): Prom
   // A removed page answers with a permanent redirect at the edge, before the
   // router runs, so an old link never reaches the 404 handler.
   if (redirectTarget) return Response.redirect(new URL(redirectTarget, request.url), 301);
+  // Public grant pages are the same for every visitor; a short isolate cache
+  // keeps repeat views well inside the free-plan CPU limit.
+  const cacheKey = publicPageCacheKey(request);
+  if (cacheKey) {
+    const cached = getCachedPublicPage(cacheKey);
+    if (cached) return cached;
+  }
   try {
     const handler = await getServerEntry();
     const response = await handler.fetch(request, env, ctx);
+    if (cacheKey) await cachePublicPage(cacheKey, response);
     return await normalizeCatastrophicSsrResponse(response);
   } catch (error) {
     console.error(error);

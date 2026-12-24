@@ -1,13 +1,11 @@
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { checkedLabel } from "@/lib/grants/preview-fit";
-import {
-  hubCheckedDate,
-  type PublicHubKind,
-  type StateMapDatum,
-} from "@/lib/grants/public-hubs";
+import type { PublicHubKind, StateMapDatum } from "@/lib/grants/public-hubs";
+import { snapshotCheckedDate } from "@/lib/grants/public-directory-snapshot";
 import { pageGraph, SITE_DESCRIPTION } from "@/lib/seo";
 import { StateGrantMap } from "@/components/marketing/StateGrantMap";
+import { GrantSeasonNotice } from "@/components/marketing/GrantSeasonNotice";
 
 /**
  * The door to every public grant hub. It links the owner-group and trade pages
@@ -57,7 +55,7 @@ function dateText(iso: string): string {
 export function GrantsIndexPage({
   hubs,
   states,
-  checkedDate = hubCheckedDate,
+  checkedDate = snapshotCheckedDate(),
   total,
 }: {
   hubs: GrantsIndexHub[];
@@ -104,6 +102,7 @@ export function GrantsIndexPage({
       </section>
 
       <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+        <GrantSeasonNotice className="mb-10" />
         {KIND_SECTIONS.map((section) => {
           const rows = hubs.filter((hub) => hub.kind === section.kind);
           if (!rows.length) return null;

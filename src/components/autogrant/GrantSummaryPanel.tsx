@@ -48,10 +48,39 @@ export function GrantSummaryPanel({ grant }: { grant: SummaryGrant }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const officialNotice = grant as typeof grant & {
+    sourceSolicitationUrl?: string;
+    sourceUrl?: string;
+  };
   const officialUrl =
-    [grant.portalUrl, grant.officialUrl, grant.guidelinesUrl].find((url) =>
-      /^https?:\/\//iu.test(url ?? ""),
-    ) ?? "";
+    [
+      grant.officialUrl,
+      grant.guidelinesUrl,
+      officialNotice.sourceSolicitationUrl,
+      officialNotice.sourceUrl,
+      grant.portalUrl,
+    ].find((url) => /^https?:\/\//iu.test(url ?? "")) ?? "";
+  // Preview and the Go / No-Go check read the notice page first. The apply
+  // portal is a second read only when the notice states no question or rubric.
+  const noticeUrl =
+    [
+      grant.guidelinesUrl,
+      officialNotice.sourceSolicitationUrl,
+      officialNotice.sourceUrl,
+      grant.officialUrl,
+      grant.portalUrl,
+    ].find((url) => /^https?:\/\//iu.test(url ?? "")) ?? officialUrl;
+  const applyGrant = grant as typeof grant & {
+    directApplyUrl?: string;
+    officialApplicationUrl?: string;
+  };
+  const applyUrl =
+    [
+      applyGrant.directApplyUrl,
+      applyGrant.officialApplicationUrl,
+      grant.portalUrl,
+      grant.officialUrl,
+    ].find((url) => /^https?:\/\//iu.test(url ?? "") && url !== noticeUrl) ?? "";
   const eligibility =
     grant.eligibilityReason ||
     (grant.eligibleEntityTypes?.length
@@ -148,7 +177,8 @@ export function GrantSummaryPanel({ grant }: { grant: SummaryGrant }) {
       <ApplicationRequirementsPreview
         grantId={grant.id}
         title={grant.title}
-        officialUrl={officialUrl}
+        officialUrl={noticeUrl}
+        applyUrl={applyUrl || undefined}
         grantsGovId={/^\d{3,}$/u.test(grant.id) ? grant.id : undefined}
         deadline={grant.deadline ?? undefined}
       />

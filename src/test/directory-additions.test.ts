@@ -48,6 +48,9 @@ describe("newly added microgrants", () => {
           "etsy-disaster-relief-fund",
           "live-free-business-alliance-grant",
           "girlfuture-business-entrepreneurship-grant",
+          // Its stated deadline is December 22, 2026; a past close date is
+          // checked in its own test below instead of assumed open forever.
+          "coach-k-legacy-christmas-grant",
         ].includes(value),
     );
     for (const id of open) {
@@ -67,6 +70,14 @@ describe("newly added microgrants", () => {
         expect(isActionableGrant(grant, true), id).toBe(true);
       }
     }
+  });
+
+  it("stops offering a program after its stated deadline passes", () => {
+    const grant = directoryPrograms.find((row) => row.id === "coach-k-legacy-christmas-grant")!;
+    expect(grant.closeDate).toBe("2026-12-22");
+    expect(isActionableGrant(grant, true)).toBe(false);
+    expect(isUnifiedGrantOpen(grant, new Date("2026-12-22T12:00:00Z"))).toBe(true);
+    expect(isUnifiedGrantOpen(grant, new Date("2026-12-23T12:00:00Z"))).toBe(false);
   });
 
   it("keeps a future window out until it opens", () => {

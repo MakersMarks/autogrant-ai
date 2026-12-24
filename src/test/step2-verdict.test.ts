@@ -263,3 +263,24 @@ describe("Step 2 Go / No-Go decision", () => {
     expect(decision.alignmentLabel).toContain("not odds of winning");
   });
 });
+
+describe("Step 2 notice URL", () => {
+  it("prefers the funder notice page over an apply portal", () => {
+    const listing = step2ListingFromGrant({
+      id: "notice-first",
+      title: "Notice first grant",
+      guidelinesUrl: "https://funder.org/guidelines",
+      sourceSolicitationUrl: "https://funder.org/solicitation",
+      portalUrl: "https://portal.example.org/apply",
+    });
+    expect(listing.officialUrl).toBe("https://funder.org/guidelines");
+
+    const solicitation = step2ListingFromGrant({
+      id: "solicitation-first",
+      title: "Solicitation grant",
+      sourceSolicitationUrl: "https://funder.org/solicitation",
+      portalUrl: "https://portal.example.org/apply",
+    });
+    expect(solicitation.officialUrl).toBe("https://funder.org/solicitation");
+  });
+});

@@ -6,13 +6,14 @@ import {
   dedupePreviewRows,
   type PreviewProgram,
 } from "../../lib/grants/preview-ranking";
-import { directoryUpdatedAt } from "../../lib/grants/directory";
+import { snapshotCheckedDate } from "../../lib/grants/public-directory-snapshot";
 import { isConfirmedOpenOpportunity } from "../../lib/grants/opportunity-status";
 import { getLiveFederalPreview } from "../../lib/grants-gov/public-federal";
 import { getPublicDirectory } from "../../lib/grants/public-directory.functions";
 import { getPublicStarterPack, type PublicPackItem } from "../../lib/prices/public-pack.functions";
 import { US_STATE_OPTIONS } from "../../lib/intake-choices";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { GrantSeasonNotice } from "@/components/marketing/GrantSeasonNotice";
 import { supabase } from "@/integrations/supabase/client";
 import { loadQuizAnswers } from "@/lib/quiz/storage";
 
@@ -65,6 +66,7 @@ import {
 type PreviewLoad = {
   rows: PreviewProgram[];
   federalFailed: boolean;
+  directoryFailed: boolean;
   checkedDate: string;
 };
 
@@ -175,16 +177,27 @@ async function readPool(
     loadDirectory(),
     loadDod(),
   ]);
-  const directory =
-    directoryResult.status === "fulfilled"
-      ? directoryResult.value
-      : { rows: [], checkedDate: directoryUpdatedAt.slice(0, 10) };
-  const federal = federalResult.status === "fulfilled" ? federalResult.value : [];
-  const dod = dodResult.status === "fulfilled" ? dodResult.value : [];
+  const directoryValue =
+    directoryResult.status === "fulfilled" ? directoryResult.value : null;
+  // The server function can resolve with no value after an edge error; treat
+  // that the same as a failed read instead of rendering "0 of 0 programs".
+  const directoryOk = Boolean(directoryValue && Array.isArray(directoryValue.rows));
+  const directoryRows = directoryOk && directoryValue ? directoryValue.rows : [];
+  const checkedDate =
+    directoryOk && directoryValue?.checkedDate
+      ? directoryValue.checkedDate
+      : snapshotCheckedDate();
+  const federal =
+    federalResult.status === "fulfilled" && Array.isArray(federalResult.value)
+      ? federalResult.value
+      : [];
+  const dod =
+    dodResult.status === "fulfilled" && Array.isArray(dodResult.value) ? dodResult.value : [];
   return {
-    rows: dedupePreviewRows([...federal, ...dod, ...directory.rows]),
+    rows: dedupePreviewRows([...federal, ...dod, ...directoryRows]),
     federalFailed: federalResult.status === "rejected",
-    checkedDate: directory.checkedDate,
+    directoryFailed: !directoryOk,
+    checkedDate,
   };
 }
 
@@ -233,7 +246,7 @@ export function PublicGrantsPreview({
 }) {
   const [rows, setRows] = useState<PreviewProgram[] | null>(null);
   const [load, setLoad] = useState<PreviewLoad | null>(null);
-  const [checkedDate, setCheckedDate] = useState(directoryUpdatedAt.slice(0, 10));
+  const [checkedDate, setCheckedDate] = useState(snapshotCheckedDate);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   /** True when a typed word matches no program, so the field shakes once. */
@@ -663,17 +676,23 @@ export function PublicGrantsPreview({
         >
           <p role="status" className="line-clamp-2 sm:line-clamp-none">
             <span className="sm:hidden">
-              {rows === null ? "Loading programs…" : `${shownCount} of ${total} programs match.`}
+              {rows === null
+                ? "Loading programs…"
+                : total === 0 && load?.directoryFailed
+                  ? "The checked directory could not be read just now."
+                  : `${shownCount} of ${total} programs match.`}
             </span>
             <span className="hidden sm:inline">
               {rows === null
                 ? "Loading programs…"
-                : `${shownCount} of ${total} programs match your filters. ${filtered.matches.length} are open to a ${businessLabel(
-                    business,
-                  ).toLowerCase()}${state === "all" ? " across all states" : ` in ${stateName(state)}`}.`}
+                : total === 0 && load?.directoryFailed
+                  ? "The checked directory could not be read just now. Try again in a moment."
+                  : `${shownCount} of ${total} programs match your filters. ${filtered.matches.length} are open to a ${businessLabel(
+                      business,
+                    ).toLowerCase()}${state === "all" ? " across all states" : ` in ${stateName(state)}`}.`}
             </span>
             {load?.federalFailed
-              ? " Grants.gov did not answer just now, so the federal rows are missing."
+              ? " The federal preview could not be read just now, so the federal rows are missing."
               : ""}
           </p>
           {rows !== null && filtered.matches.length > 0 && (
@@ -691,6 +710,11 @@ export function PublicGrantsPreview({
               )} programs are not in our checked list.`}
             </p>
           )}
+          {load?.directoryFailed && (
+            <p className="font-medium text-amber-800" role="alert">
+              The checked directory could not be read just now. Try again in a moment.
+            </p>
+          )}
           {error && (
             <p className="text-amber-800">{`The directory could not be read just now (${error}).`}</p>
           )}
@@ -698,6 +722,9 @@ export function PublicGrantsPreview({
 
         <div className="min-h-[40dvh] flex-1 overflow-y-auto md:min-h-0">
           <div id="preview-programs" className={mobilePanel === "prices" ? "hidden sm:block" : ""}>
+            <div className="border-b border-brass/25 px-4 py-3 sm:px-6">
+              <GrantSeasonNotice compact />
+            </div>
             {rows === null && <p className="p-6 text-sm text-slate-500">Loading open programs…</p>}
             {rows !== null && shown.length === 0 && (
               <p className="p-6 text-sm text-slate-600">
@@ -1005,7 +1032,9 @@ export function PublicGrantsPreview({
           <p className="hidden text-xs text-slate-600 sm:block">
             {rows === null
               ? "Preview only."
-              : `${shownCount} of ${total} programs match your filters.`}{" "}
+              : total === 0 && load?.directoryFailed
+                ? "The checked directory could not be read just now."
+                : `${shownCount} of ${total} programs match your filters.`}{" "}
             Matching, saving and proposal drafting need an account.
           </p>
           <button

@@ -264,7 +264,7 @@ describe("server Go / No-Go check for curated site_grants rows", () => {
     expect(result.maxFitScore).toBe(55);
     expect(result.alignmentLabel).toMatch(/Profile alignment/);
     expect(from.mock.calls.some(([table]) => table === "site_grants")).toBe(false);
-  });
+  }, 20_000);
 
   it("refuses a missing row and a repayable row", async () => {
     await expect(

@@ -87,6 +87,9 @@ describe("PublicGrantsPreview scoring criteria row", () => {
     render(<PublicGrantsPreview onClose={() => undefined} onSignIn={() => undefined} />);
     await waitFor(() => {
       expect(
+        screen.getByRole("complementary", { name: /Grant timing for / }),
+      ).toHaveTextContent(/grant cycle/);
+      expect(
         screen.getByText("Business need (30%) · Impact (40%) · Team (30%)"),
       ).toBeInTheDocument();
       expect(screen.getAllByText("Not listed — check the funder page").length).toBeGreaterThan(0);
@@ -101,5 +104,25 @@ describe("PublicGrantsPreview scoring criteria row", () => {
       expect(screen.getByText(/Repeats annually/)).toBeInTheDocument();
       expect(screen.getByText(/next expected Jun 1, 2028/)).toBeInTheDocument();
     });
+  });
+
+  it("shows a plain message instead of '0 of 0' when the directory has no data", async () => {
+    serverFns.getPublicDirectory.mockImplementationOnce(async () => undefined as never);
+    render(<PublicGrantsPreview onClose={() => undefined} onSignIn={() => undefined} />);
+    await waitFor(() => {
+      expect(screen.getAllByText(/The checked directory could not be read just now/).length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByText(/0 of 0 programs match/)).not.toBeInTheDocument();
+  });
+
+  it("shows the same message when the directory request fails", async () => {
+    serverFns.getPublicDirectory.mockImplementationOnce(async () => {
+      throw new Error("offline");
+    });
+    render(<PublicGrantsPreview onClose={() => undefined} onSignIn={() => undefined} />);
+    await waitFor(() => {
+      expect(screen.getAllByText(/The checked directory could not be read just now/).length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByText(/0 of 0 programs match/)).not.toBeInTheDocument();
   });
 });

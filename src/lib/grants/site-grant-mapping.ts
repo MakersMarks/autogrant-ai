@@ -69,6 +69,7 @@ export interface SiteGrantRow {
   official_application_url: string | null;
   portal_url: string | null;
   source_solicitation_url: string | null;
+  guidelines_url?: string | null;
   is_free_to_apply: boolean | null;
   directory_only: boolean | null;
   summary_text: string | null;
@@ -85,6 +86,7 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
       ? row.eligible_states
       : ["ALL"];
   const portalUrl = row.portal_url || row.direct_apply_url || row.official_application_url || "";
+  const noticeSourceUrl = row.source_solicitation_url || row.guidelines_url || "";
   const parsedCloseDate = row.close_date ? new Date(row.close_date) : null;
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
@@ -272,6 +274,9 @@ export function mapSiteGrantToUnified(row: SiteGrantRow): UnifiedGrant {
     officialApplicationUrl: row.official_application_url ?? portalUrl,
     ...(portalUrl ? { portalUrl } : {}),
     ...(row.source_solicitation_url ? { sourceSolicitationUrl: row.source_solicitation_url } : {}),
+    // The notice page is read first. The apply portal can sit behind a login
+    // or a script, so it stays the apply link, not the notice source.
+    ...(noticeSourceUrl ? { sourceUrl: noticeSourceUrl } : {}),
     isFreeToApply: row.is_free_to_apply ?? true,
     directoryOnly: row.directory_only ?? false,
     summaryText: row.summary_text ?? "",

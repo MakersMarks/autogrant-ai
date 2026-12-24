@@ -35,6 +35,8 @@ export type Step2GrantLike = {
   agency?: string | null | undefined;
   url?: string | null | undefined;
   sourceUrl?: string | null | undefined;
+  sourceSolicitationUrl?: string | null | undefined;
+  guidelinesUrl?: string | null | undefined;
   portalUrl?: string | null | undefined;
   directApplyUrl?: string | null | undefined;
   officialApplicationUrl?: string | null | undefined;
@@ -196,7 +198,9 @@ export function step2ListingFromGrant(grant: Step2GrantLike): Step2Listing {
     funderName: String(grant.funderName ?? grant.agency ?? grant.funder ?? "").trim(),
     officialUrl: String(
       grant.url ??
+        grant.guidelinesUrl ??
         grant.sourceUrl ??
+        grant.sourceSolicitationUrl ??
         grant.portalUrl ??
         grant.directApplyUrl ??
         grant.officialApplicationUrl ??

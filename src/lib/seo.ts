@@ -20,7 +20,7 @@ function configuredSiteUrl(): string {
 export const SITE_URL = (configuredSiteUrl() || FALLBACK_SITE_URL).replace(/\/+$/u, "");
 export const SITE_NAME = "AutoGrant AI";
 export const SITE_DESCRIPTION =
-  "Find non-dilutive grants for a small business, check eligibility and draft the application in one workspace. Grants and prizes only.";
+  "Find open small business grants you actually qualify for. Check real requirements first, then draft your application in your own voice.";
 export const SITE_IMAGE = `${SITE_URL}/images/landing-team.jpg`;
 export const SITE_IMAGE_ALT =
   "Small business owner reviewing a grant application beside a laptop in her bakery";

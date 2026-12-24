@@ -456,11 +456,11 @@
         ]
       },
       "applicationMethod": "online_portal",
-      "directApplyUrl": "https://launchtn.org/",
+      "directApplyUrl": "https://launchtn.org/sbir-sttr-matching-fund/",
       "isFreeToApply": true,
       "summaryText": "Tennessee entrepreneurship, innovation, and SBIR/STTR matching programs; confirm current cycle rules with LaunchTN.",
       "requiresPriorFederalAward": true,
-      "sourceUrl": "https://launchtn.org/",
+      "sourceUrl": "https://launchtn.org/sbir-sttr-matching-fund/",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "Tennessee technology companies that already hold a federal SBIR/STTR award.",
       "audienceNote": "You must already hold a federal SBIR/STTR award."
@@ -3231,10 +3231,10 @@
         ]
       },
       "applicationMethod": "online_portal",
-      "directApplyUrl": "https://mn.gov/irrrb/",
+      "directApplyUrl": "https://mn.gov/irrrb/grant-resources/other-grants/ber.jsp",
       "isFreeToApply": true,
       "maxEmployees": 100,
-      "sourceUrl": "https://mn.gov/irrrb/",
+      "sourceUrl": "https://mn.gov/irrrb/grant-resources/other-grants/ber.jsp",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "For-profit businesses in the Iron Range Resources & Rehabilitation service area of northeast Minnesota; 100 employees or fewer.",
       "requiresStrictDemographic": false

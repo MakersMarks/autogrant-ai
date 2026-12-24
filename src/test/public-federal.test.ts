@@ -6,7 +6,8 @@ import {
   isResearchOnlyFederalNotice,
   isUnusableFederalNotice,
   nationwideFederalRegion,
-} from "@/lib/grants-gov/public-federal";
+  parseFederalPreviewDetail,
+} from "@/lib/grants-gov/federal-preview";
 
 describe("public federal preview", () => {
   it("drops research and academic calls but keeps SBIR and STTR", () => {
@@ -46,6 +47,36 @@ describe("public federal preview", () => {
     expect(federalAgencyName({}, { agencyName: "Administration for Children and Families" })).toBe(
       "Administration for Children and Families",
     );
+  });
+
+  it("reads only the fields the public federal card uses from a notice detail", () => {
+    const detail = parseFederalPreviewDetail({
+      data: {
+        opportunityTitle: "Ignored title",
+        assistURL: "https://apply.example.gov/",
+        synopsis: {
+          agencyName: "Small Business Administration",
+          responseDate: "Apr 01, 2027 11:59 PM EDT",
+          synopsisDesc: "<p>Equipment &amp; training for small businesses.</p>",
+          awardCeiling: "$15,000",
+          numberOfAwards: 5,
+          costSharing: "false",
+          applicantEligibilityDesc: "<b>For-profit</b> small businesses.",
+          applicantTypes: [{ description: "Small businesses" }, { description: "Nonprofits" }],
+        },
+      },
+    });
+    expect(detail).toEqual({
+      agencyName: "Small Business Administration",
+      responseDate: "Apr 01, 2027 11:59 PM EDT",
+      assistUrl: "https://apply.example.gov/",
+      description: "Equipment & training for small businesses.",
+      awardCeiling: 15000,
+      numberOfAwards: 5,
+      costSharing: false,
+      eligibilityNotes: "For-profit small businesses.",
+      eligibility: ["Small businesses", "Nonprofits"],
+    });
   });
 
   it("keeps at most two rows per agency, then fills the list", () => {

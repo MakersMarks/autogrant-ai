@@ -47,11 +47,45 @@ export function GrantNoticeDialog({
   const notice = target.notice;
   const isApplication = target.kind === "application";
   const grant = target.kind === "grant" ? target.grant : null;
-  const officialUrl = grant
-    ? [grant.officialUrl, grant.portalUrl, grant.guidelinesUrl, notice.url].find((url) =>
-        /^https?:\/\//iu.test(url ?? ""),
-      )
+  const noticeGrant = grant as
+    | (NonNullable<typeof grant> & {
+        sourceSolicitationUrl?: string;
+        sourceUrl?: string;
+      })
+    | null;
+  const officialUrl = noticeGrant
+    ? [
+        noticeGrant.officialUrl,
+        noticeGrant.guidelinesUrl,
+        noticeGrant.sourceSolicitationUrl,
+        noticeGrant.sourceUrl,
+        noticeGrant.portalUrl,
+        notice.url,
+      ].find((url) => /^https?:\/\//iu.test(url ?? ""))
     : "";
+  const noticeUrl = noticeGrant
+    ? [
+        noticeGrant.guidelinesUrl,
+        noticeGrant.sourceSolicitationUrl,
+        noticeGrant.sourceUrl,
+        noticeGrant.officialUrl,
+        noticeGrant.portalUrl,
+        notice.url,
+      ].find((url) => /^https?:\/\//iu.test(url ?? "")) || officialUrl
+    : "";
+  const noticeGrantApply = grant as
+    | (NonNullable<typeof grant> & {
+        directApplyUrl?: string;
+        officialApplicationUrl?: string;
+      })
+    | null;
+  const applyUrl =
+    [
+      noticeGrantApply?.directApplyUrl,
+      noticeGrantApply?.officialApplicationUrl,
+      noticeGrantApply?.portalUrl,
+      noticeGrantApply?.officialUrl,
+    ].find((url) => /^https?:\/\//iu.test(url ?? "") && url !== noticeUrl) ?? "";
   const listing = grant ? step2ListingFromGrant(grant) : null;
   const costShare = listing ? costShareObligation(listing) : null;
   const effort = listing ? effortTier(listing) : null;
@@ -193,7 +227,8 @@ export function GrantNoticeDialog({
                 <ApplicationRequirementsPreview
                   grantId={grant.id}
                   title={grant.title}
-                  officialUrl={officialUrl}
+                  officialUrl={noticeUrl}
+                  applyUrl={applyUrl || undefined}
                   grantsGovId={/^\d{3,}$/u.test(grant.id) ? grant.id : undefined}
                   deadline={grant.deadline ?? undefined}
                 />

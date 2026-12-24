@@ -1,13 +1,13 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { GrantHubPage } from "@/components/marketing/GrantHubPage";
+import type { HubGroup } from "@/lib/grants/public-hubs";
 import {
-  stateHubFor,
-  stateHubGroups,
-  stateHubs,
-  stateRouteAction,
-  type HubGroup,
-} from "@/lib/grants/public-hubs";
-import { getPublicDirectory } from "@/lib/grants/public-directory.functions";
+  snapshotCheckedDate,
+  snapshotStateFor,
+  snapshotStateGroups,
+  snapshotStateHubList,
+  snapshotTodayNow,
+} from "@/lib/grants/public-directory-snapshot";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 type StateLoaderData = {
@@ -23,23 +23,19 @@ type StateLoaderData = {
 export const Route = createFileRoute("/grants/state/$code")({
   staticData: { sitemap: false },
   loader: async ({ params }): Promise<StateLoaderData> => {
-    const today = new Date().toISOString().slice(0, 10);
-    const directory = await getPublicDirectory();
-    const action = stateRouteAction(params.code, today, directory.rows);
-    if (action === "not-found") throw notFound();
-    if (action === "redirect") throw redirect({ to: "/grants", statusCode: 302 });
-    const state = stateHubFor(params.code);
+    const today = snapshotTodayNow();
+    const state = snapshotStateFor(params.code);
     if (!state) throw notFound();
-    const groups = stateHubGroups(state.code, today, directory.rows);
-    if (groups.length === 0) throw redirect({ to: "/grants", statusCode: 302 });
-    const others = stateHubs(today, directory.rows).filter((item) => item.code !== state.code);
+    const groups = snapshotStateGroups(state.code, today);
+    if (!groups || groups.length === 0) throw redirect({ to: "/grants", statusCode: 302 });
+    const others = snapshotStateHubList().filter((item) => item.code !== state.code);
     return {
-      slug: params.code,
+      slug: state.slug,
       code: state.code,
       name: state.name,
       groups,
       today,
-      checkedDate: directory.checkedDate,
+      checkedDate: snapshotCheckedDate(),
       related: [
         { href: "/grants", label: "All grant pages" },
         ...others.map((item) => ({

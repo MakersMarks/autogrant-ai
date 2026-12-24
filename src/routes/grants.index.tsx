@@ -1,9 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GrantsIndexPage, type GrantsIndexHub } from "@/components/marketing/GrantsIndexPage";
-import { hubListedCount, publishedHubs, stateMapData } from "@/lib/grants/public-hubs";
-import { getPublicDirectory } from "@/lib/grants/public-directory.functions";
+import { snapshotIndexData } from "@/lib/grants/public-directory-snapshot";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
-import { countConfirmedOpen } from "@/lib/grants/opportunity-status";
 
 const TITLE = "Small Business Grants by Trade and State | AutoGrant AI";
 const DESCRIPTION =
@@ -12,21 +10,19 @@ const DESCRIPTION =
 export const Route = createFileRoute("/grants/")({
   staticData: { sitemap: true },
   loader: async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    const directory = await getPublicDirectory();
-    const rows = directory.rows;
-    const hubs: GrantsIndexHub[] = publishedHubs(today, rows).map((hub) => ({
+    const data = snapshotIndexData();
+    const hubs: GrantsIndexHub[] = data.hubs.map((hub) => ({
       slug: hub.slug,
       heading: hub.heading,
       description: hub.description,
-      count: hubListedCount(hub, today, rows),
+      count: hub.count,
       kind: hub.kind,
     }));
     return {
       hubs,
-      states: stateMapData(today, rows),
-      checkedDate: directory.checkedDate,
-      total: countConfirmedOpen(rows),
+      states: data.states,
+      checkedDate: data.checkedDate,
+      total: data.totalOpen,
     };
   },
   head: () => ({

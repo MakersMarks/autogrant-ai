@@ -1,5 +1,5 @@
 import { isFreeToEnter } from "@/lib/grants/feed-policy";
-import { isUnusableFederalNotice } from "@/lib/grants-gov/public-federal";
+import { isUnusableFederalNotice } from "@/lib/grants-gov/federal-preview";
 import {
   decodePreviewText,
   dedupePreviewRows,
@@ -93,10 +93,11 @@ function toPreviewProgram(
     });
   const sourceUrl =
     grant.sourceUrl ||
-    grant.officialApplicationUrl ||
-    grant.directApplyUrl ||
     grant.sourceSolicitationUrl ||
     row.source_solicitation_url ||
+    row.guidelines_url ||
+    grant.officialApplicationUrl ||
+    grant.directApplyUrl ||
     row.portal_url ||
     null;
   const applyUrl = grant.directApplyUrl || row.portal_url || null;

@@ -1429,6 +1429,8 @@ type ResolvedAuditGrant = {
   listing: Step2Listing;
   needs: ReturnType<typeof grantNeeds> | null;
   noticeTarget: NoticeTarget;
+  /** The funder's own application page, when it differs from the notice. */
+  applyUrl?: string | undefined;
 };
 
 type GrantPlaybookContent = {
@@ -1458,12 +1460,28 @@ async function loadNoticeSource(
   return setCached(sourceKey, source, 10 * 60 * 1000);
 }
 
+/** Read the funder's application page when the notice does not carry the form. */
+async function readApplicationPage(
+  applyUrl: string | undefined,
+  officialUrl: string | undefined,
+): Promise<Awaited<ReturnType<typeof readGrantDocumentFromUrl>> | null> {
+  const candidate = String(applyUrl ?? "").trim();
+  if (!/^https:\/\//iu.test(candidate)) return null;
+  if (candidate === String(officialUrl ?? "").trim()) return null;
+  try {
+    return await readGrantDocumentFromUrl(candidate);
+  } catch {
+    return null;
+  }
+}
+
 /** One shared notice read and playbook for preview and audit of any grant. */
 async function loadGrantPlaybookContent(input: {
   grantId: string;
   title: string;
   deadline?: string | undefined;
   noticeTarget: NoticeTarget;
+  applyUrl?: string | undefined;
 }): Promise<{ content?: GrantPlaybookContent; unreadable?: string }> {
   const { grantsGovId, officialUrl } = input.noticeTarget;
   if (!grantsGovId && !officialUrl) {
@@ -1472,7 +1490,7 @@ async function loadGrantPlaybookContent(input: {
         "This listing has no public notice page to read. Open the funder's application page and confirm its rules.",
     };
   }
-  const cacheKey = `grant-playbook:${input.grantId}:${grantsGovId ?? ""}:${officialUrl ?? ""}:${input.deadline ?? ""}`;
+  const cacheKey = `grant-playbook:${input.grantId}:${grantsGovId ?? ""}:${officialUrl ?? ""}:${input.applyUrl ?? ""}:${input.deadline ?? ""}`;
   const cached = getCached<GrantPlaybookContent>(cacheKey);
   if (cached) return { content: cached };
   let source: Awaited<ReturnType<typeof readGrantDocumentFromUrl>>;
@@ -1483,17 +1501,51 @@ async function loadGrantPlaybookContent(input: {
       unreadable: error instanceof Error ? error.message : "The public notice could not be read.",
     };
   }
-  const text = source.text.trim();
+  let text = source.text.trim();
   if (!text) {
     return {
       unreadable: source.notes[0] ?? "AutoGrant found no readable text on the public notice page.",
     };
   }
-  const section = extractSectionRequirements(text, { maxPrompts: 60, maxDocuments: 20 });
-  const admin = extractAdministrativeRequirementsReport(text, {
+  let section = extractSectionRequirements(text, { maxPrompts: 60, maxDocuments: 20 });
+  let admin = extractAdministrativeRequirementsReport(text, {
     maxPerCategory: 12,
     maxTotal: 60,
   });
+  // Many funds put the written questions on a separate application form. When
+  // the notice itself states no question or rubric, read that form too and
+  // extract from both pages together.
+  if (input.applyUrl && section.prompts.length === 0 && section.criteria.length === 0) {
+    const extra = await readApplicationPage(input.applyUrl, officialUrl);
+    const extraText = extra?.text.trim() ?? "";
+    if (extra && extraText && extraText !== text) {
+      const extraDocuments = extra.documents.filter(
+        (document) => !source.documents.some((existing) => existing.url === document.url),
+      );
+      const mergedText = `${text}\n\n${extraText}`.trim();
+      const notes = [
+        ...new Set([
+          ...source.notes,
+          ...extra.notes,
+          `AutoGrant also read the application page ${input.applyUrl} for its form questions.`,
+        ]),
+      ];
+      source = {
+        ...source,
+        documents: [...source.documents, ...extraDocuments],
+        text: mergedText,
+        characters: source.characters + extra.characters,
+        truncated: source.truncated || extra.truncated,
+        notes,
+      };
+      text = mergedText;
+      section = extractSectionRequirements(text, { maxPrompts: 60, maxDocuments: 20 });
+      admin = extractAdministrativeRequirementsReport(text, {
+        maxPerCategory: 12,
+        maxTotal: 60,
+      });
+    }
+  }
   const playbook = buildGrantPlaybook({
     grantId: input.grantId,
     title: input.title,
@@ -1645,11 +1697,13 @@ function auditGrantFromUnified(
     screen: grant.poolTier === "federal" ? { federal: true, requiresUei: true } : null,
   });
   const listing = step2ListingFromGrant(listingGrant);
+  const applyUrl = String(grant.directApplyUrl ?? "").trim();
   return {
     opportunity: scoringInputFromUnifiedGrant(grant),
     listing,
     needs,
     noticeTarget: noticeTargetFor(grant.id, listing.officialUrl),
+    ...(applyUrl ? { applyUrl } : {}),
   };
 }
 
@@ -1806,7 +1860,7 @@ export async function auditGrantFitForUser(input: {
 }) {
   const { row, evidence, savedEligibility } = await loadFitProfile(input.supabase, input.userId);
   const profile = scoringProfileFromRow(row, savedEligibility);
-  const { opportunity, listing, needs, noticeTarget } = await resolveAuditGrant(
+  const { opportunity, listing, needs, noticeTarget, applyUrl } = await resolveAuditGrant(
     input.supabase,
     input.grant,
   );
@@ -1855,6 +1909,7 @@ export async function auditGrantFitForUser(input: {
       title: input.grant.title,
       deadline: listing.closeDate || undefined,
       noticeTarget,
+      ...(applyUrl ? { applyUrl } : {}),
     });
     if (loaded.content) {
       const playbook = loaded.content.playbook;
@@ -1983,6 +2038,7 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
         id: z.string().trim().min(1).max(200),
         title: z.string().trim().min(1).max(500),
         officialUrl: z.string().trim().url().max(2048).optional(),
+        applyUrl: z.string().trim().url().max(2048).optional(),
         grantsGovId: z
           .string()
           .trim()
@@ -2038,6 +2094,7 @@ export const previewGrantRequirements = createServerFn({ method: "POST" })
       grantId: data.id,
       title: data.title,
       ...(data.deadline ? { deadline: data.deadline } : {}),
+      ...(data.applyUrl ? { applyUrl: data.applyUrl } : {}),
       noticeTarget: {
         ...(grantsGovId ? { grantsGovId } : {}),
         ...(data.officialUrl ? { officialUrl: data.officialUrl } : {}),

@@ -2,13 +2,20 @@ import { ArrowRight, Database, Lock, ShieldCheck, Sparkles } from "lucide-react"
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import {
-  directoryCoverage,
-  directoryProgramCount,
-  directoryUpdatedAt,
-} from "@/lib/grants/directory";
+  publicDirectorySnapshot,
+  snapshotCheckedDate,
+} from "@/lib/grants/public-directory-snapshot";
 import { pageGraph } from "@/lib/seo";
 
 const SUPPORT_EMAIL = "magoneesupport@gmail.com";
+
+// Read from the prebuilt snapshot, never the curated builder, so this public
+// page stays cheap on the Worker and its numbers match the grant pages.
+const CHECKED_DATE = snapshotCheckedDate();
+const CHECKED_PROGRAMS = publicDirectorySnapshot.rows.length;
+const OPEN_AT_CHECK = publicDirectorySnapshot.rows.filter(
+  (row) => row.opportunity_status === "open" && row.opportunity_verified === true,
+).length;
 
 /** "December 9, 2026", built from the ISO date so the server and browser agree. */
 function writtenDate(iso: string): string {
@@ -114,9 +121,8 @@ export function TrustPage() {
             the page says so.
           </p>
           <p className="mt-5 inline-flex rounded-full border border-brass/40 bg-white/5 px-3 py-1.5 text-xs font-medium text-brass-pale">
-            {directoryProgramCount} programs checked by hand.{" "}
-            {directoryCoverage(directoryUpdatedAt.slice(0, 10)).open} were open at that check.
-            Updated {writtenDate(directoryUpdatedAt)}.
+            {CHECKED_PROGRAMS} programs in the directory. {OPEN_AT_CHECK} were open at that check.{" "}
+            Updated {writtenDate(CHECKED_DATE)}.
           </p>
         </div>
       </section>

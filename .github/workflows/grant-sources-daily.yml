@@ -30,6 +30,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
       - name: Install Playwright and Chromium for the Iowa crawler
         run: |
           mkdir -p /tmp/grant-runner
@@ -107,6 +110,15 @@ jobs:
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
         run: node scripts/scout-grant-sources.mjs
 
+      # Runs after the crawlers so the prebuilt public directory includes the
+      # day's site_grants writes. The Worker and grant pages read this file only.
+      - name: Build public directory snapshot
+        id: directory-snapshot
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: bun scripts/build-public-directory.ts
+
       - name: Record daily grant sync status
         if: always()
         env:
@@ -137,7 +149,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for snapshot in .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json .github/grant-sync-status.json .github/grant-source-ledger.json; do
+          for snapshot in .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json .github/grant-sync-status.json .github/grant-source-ledger.json src/data/public-directory-snapshot.json; do
             if [ -f "$snapshot" ]; then git add "$snapshot"; fi
           done
           if git diff --staged --quiet; then
@@ -170,6 +182,7 @@ jobs:
           STATES_SKIPPED: ${{ steps.states-sync.outputs.db_sync_skipped }}
           LOCAL_OUTCOME: ${{ steps.local-sync.outcome }}
           LOCAL_SKIPPED: ${{ steps.local-sync.outputs.db_sync_skipped }}
+          SNAPSHOT_OUTCOME: ${{ steps.directory-snapshot.outcome }}
         run: |
           failed=0
           if [ "$STATES_OUTCOME" != "success" ]; then
@@ -206,6 +219,10 @@ jobs:
           fi
           if [ "$SCOUT_OUTCOME" != "success" ]; then
             echo "::error::State scout failed (outcome: $SCOUT_OUTCOME). The log above says whether search, the ledger, or the database write broke; existing rows are untouched."
+            failed=1
+          fi
+          if [ "$SNAPSHOT_OUTCOME" != "success" ]; then
+            echo "::error::Public directory snapshot build failed (outcome: $SNAPSHOT_OUTCOME). The live grant pages keep the previous snapshot until the next successful run."
             failed=1
           fi
           exit "$failed"

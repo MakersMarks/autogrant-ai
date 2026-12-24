@@ -1653,6 +1653,26 @@ export function LiveGrantsFeed({
             const directApplyHref = isLiveGrant
               ? grant.url
               : grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl;
+            // The preview reads the notice or guideline page first. The apply
+            // portal can be a login or script page and is not the notice.
+            const poolNotice = isLiveGrant
+              ? null
+              : (grant as typeof grant & {
+                  guidelinesUrl?: string;
+                  sourceSolicitationUrl?: string;
+                  sourceUrl?: string;
+                });
+            const noticeHref = isLiveGrant
+              ? grant.url
+              : [
+                  poolNotice?.guidelinesUrl,
+                  poolNotice?.sourceSolicitationUrl,
+                  poolNotice?.sourceUrl,
+                  directApplyHref,
+                ].find((url) => /^https?:\/\//iu.test(url ?? "")) || directApplyHref;
+            const applyHref = isLiveGrant
+              ? grant.url
+              : grant.directApplyUrl || grant.portalUrl || grant.officialApplicationUrl || "";
             const cardDaysLeft = isLiveGrant ? grant.daysLeft : poolDaysLeft(grant, todayDate);
             const stateOnly = !isLiveGrant && grant.geographicScope?.level === "state_specific";
             const stateNames =
@@ -1956,7 +1976,8 @@ export function LiveGrantsFeed({
                   <ApplicationRequirementsPreview
                     grantId={grant.id}
                     title={grant.title}
-                    officialUrl={isLiveGrant ? grant.url : directApplyHref}
+                    officialUrl={noticeHref}
+                    applyUrl={applyHref && applyHref !== noticeHref ? applyHref : undefined}
                     grantsGovId={isLiveGrant && /^\d{3,}$/u.test(grant.id) ? grant.id : undefined}
                     deadline={isLiveGrant ? grant.closeDate : (grant.deadline ?? grant.closeDate)}
                     tone="dark"

@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { landingGraph } from "@/lib/seo";
-import { directoryPreviewPrograms } from "@/lib/grants/directory";
+import { snapshotDirectoryRows } from "@/lib/grants/public-directory-snapshot";
 import { isConfirmedOpenOpportunity } from "@/lib/grants/opportunity-status";
 import type { PreviewProgram } from "@/lib/grants/preview-ranking";
 import {
@@ -141,7 +141,11 @@ function checklistFor(row: PreviewProgram): PreviewCheck[] {
 }
 
 function buildPreviewMatches(): Partial<Record<HomeTrade, HeroPreviewMatch[]>> {
-  const rows = directoryPreviewPrograms().filter(isConfirmedOpenOpportunity);
+  // Read the prebuilt snapshot instead of running the curated directory rules
+  // during server render: the old builder took about 100 ms of Worker CPU.
+  const rows = snapshotDirectoryRows().filter(
+    (item) => item.origin === "curated" && isConfirmedOpenOpportunity(item),
+  );
   const matches: Partial<Record<HomeTrade, HeroPreviewMatch[]>> = {};
   for (const key of HOME_TRADES) {
     const business = businessFor(key);
@@ -240,7 +244,7 @@ export function LandingPage({
       <MarketingHeader />
 
       <section id="main-content" className="border-b border-[#0A2E23]/10 bg-[#F7F5EF]">
-        <div className="mx-auto grid max-w-6xl gap-12 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:py-20">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:py-20">
           <div className="ag-hero-rise">
             <h1 className="text-balance font-headline text-4xl font-bold leading-[1.03] tracking-[-0.025em] text-[#0A2E23] sm:text-6xl">
               Grant money for your business.

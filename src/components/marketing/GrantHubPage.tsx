@@ -18,9 +18,11 @@ import {
   hasFunderIdentity,
   resolveGrantFunderIdentity,
 } from "@/lib/grants/funder-identity";
-import { hubCheckedDate, type HubGroup } from "@/lib/grants/public-hubs";
+import type { HubGroup } from "@/lib/grants/public-hubs";
+import { snapshotCheckedDate } from "@/lib/grants/public-directory-snapshot";
 import type { PreviewProgram } from "@/lib/grants/preview-ranking";
 import { pageGraph } from "@/lib/seo";
+import { GrantSeasonNotice } from "@/components/marketing/GrantSeasonNotice";
 
 /**
  * One public grant hub: a heading, an honest lead, and the checked programs the
@@ -140,7 +142,7 @@ export function GrantHubPage({
   intro,
   groups,
   today,
-  checkedDate = hubCheckedDate,
+  checkedDate = snapshotCheckedDate(),
   related,
 }: GrantHubPageProps) {
   return (
@@ -186,6 +188,7 @@ export function GrantHubPage({
       </section>
 
       <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
+        <GrantSeasonNotice className="mb-8" />
         {groups.map((group) => (
           <section
             key={group.key}

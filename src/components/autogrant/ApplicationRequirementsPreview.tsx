@@ -31,6 +31,7 @@ export function ApplicationRequirementsPreview({
   grantId,
   title,
   officialUrl,
+  applyUrl,
   grantsGovId,
   deadline,
   tone = "light",
@@ -38,6 +39,8 @@ export function ApplicationRequirementsPreview({
   grantId: string;
   title: string;
   officialUrl?: string | undefined;
+  /** The funder's own application form, when it is a different page. */
+  applyUrl?: string | undefined;
   grantsGovId?: string | undefined;
   deadline?: string | undefined;
   tone?: "light" | "dark" | undefined;
@@ -48,6 +51,8 @@ export function ApplicationRequirementsPreview({
   const [error, setError] = useState("");
   const dark = tone === "dark";
   const url = /^https?:\/\//iu.test(officialUrl ?? "") ? officialUrl : undefined;
+  const apply =
+    /^https?:\/\//iu.test(applyUrl ?? "") && applyUrl !== url ? applyUrl : undefined;
 
   const load = async () => {
     if (loading) return;
@@ -59,6 +64,7 @@ export function ApplicationRequirementsPreview({
           id: grantId,
           title,
           ...(url ? { officialUrl: url } : {}),
+          ...(apply ? { applyUrl: apply } : {}),
           ...(grantsGovId && /^\d{3,}$/u.test(grantsGovId) ? { grantsGovId } : {}),
           ...(deadline && deadline.trim() ? { deadline: deadline.trim() } : {}),
         },

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "check:grants": "node --test scripts/grant-review.test.mjs && node scripts/check-grant-sources.mjs && node scripts/watchlist-recheck.mjs && node scripts/openings-check.mjs",
+    "directory:snapshot": "bun scripts/build-public-directory.ts",
     "openings:due": "node scripts/openings-check.mjs",
     "watchlist:due": "node scripts/watchlist-recheck.mjs",
     "scan:raw": "node scripts/scan-source-raw.mjs",

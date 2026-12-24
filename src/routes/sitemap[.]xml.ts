@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getRouterInstance } from "@tanstack/react-start";
 import { publicSiteOrigin, sitemapStaticPaths, sitemapXML, type SitemapEntry } from "@/lib/sitemap";
-import { publicHubPaths } from "@/lib/grants/public-hubs";
+import { snapshotHubPaths } from "@/lib/grants/public-directory-snapshot";
 
 export const Route = createFileRoute("/sitemap.xml")({
   staticData: { sitemap: false },
@@ -20,10 +20,10 @@ export const Route = createFileRoute("/sitemap.xml")({
         const router = await getRouterInstance();
         const staticPaths = sitemapStaticPaths(router);
         // The grant hubs use one route with a parameter, so the route tree
-        // cannot expand them. Their real paths come from the same checked data
-        // that builds the pages, and a hub with nothing to show is not listed.
+        // cannot expand them. Their real paths come from the prebuilt directory
+        // snapshot, and a hub with nothing to show is not listed.
         const known = new Set(staticPaths.map((path) => path.replace(/\/+$/u, "") || "/"));
-        const hubPaths = publicHubPaths().filter(
+        const hubPaths = snapshotHubPaths().filter(
           (path) => !known.has(path.replace(/\/+$/u, "") || "/"),
         );
         const entries: SitemapEntry[] = [...staticPaths, ...hubPaths].map((path) => ({ path }));

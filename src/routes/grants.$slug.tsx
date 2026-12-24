@@ -1,14 +1,15 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { GrantHubPage } from "@/components/marketing/GrantHubPage";
+import type { HubGroup } from "@/lib/grants/public-hubs";
 import {
-  hubBySlug,
-  hubGroups,
-  hubRouteAction,
-  publishedHubs,
-  stateHubs,
-  type HubGroup,
-} from "@/lib/grants/public-hubs";
-import { getPublicDirectory } from "@/lib/grants/public-directory.functions";
+  snapshotCheckedDate,
+  snapshotHubFor,
+  snapshotHubGroups,
+  snapshotIsKnownHub,
+  snapshotPublishedHubs,
+  snapshotStateHubList,
+  snapshotTodayNow,
+} from "@/lib/grants/public-directory-snapshot";
 import { SITE_IMAGE, SITE_IMAGE_ALT, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 type HubLoaderData = {
@@ -27,20 +28,22 @@ export const Route = createFileRoute("/grants/$slug")({
   // route cannot be expanded from the route tree alone.
   staticData: { sitemap: false },
   loader: async ({ params }): Promise<HubLoaderData> => {
-    const today = new Date().toISOString().slice(0, 10);
-    const directory = await getPublicDirectory();
-    const rows = directory.rows;
-    const action = hubRouteAction(params.slug, today, rows);
-    if (action === "not-found") throw notFound();
-    if (action === "redirect") throw redirect({ to: "/grants", statusCode: 302 });
-    const hub = hubBySlug(params.slug);
-    const groups = hub ? hubGroups(hub, today, rows) : [];
-    if (!hub) throw notFound();
-    const siblings = publishedHubs(today, rows).filter((item) => item.slug !== hub.slug);
+    const today = snapshotTodayNow();
+    const hub = snapshotHubFor(params.slug);
+    if (!hub) {
+      // A real hub with too few open programs goes back to /grants; a slug the
+      // site never had stays a 404.
+      if (snapshotIsKnownHub(params.slug)) throw redirect({ to: "/grants", statusCode: 302 });
+      throw notFound();
+    }
+    const groups = snapshotHubGroups(hub.slug, today);
+    if (!groups || groups.length === 0) throw redirect({ to: "/grants", statusCode: 302 });
     const related = [
       { href: "/grants", label: "All grant pages" },
-      ...siblings.map((item) => ({ href: `/grants/${item.slug}`, label: item.heading })),
-      ...stateHubs(today, rows).map((state) => ({
+      ...snapshotPublishedHubs(today)
+        .filter((item) => item.slug !== hub.slug)
+        .map((item) => ({ href: `/grants/${item.slug}`, label: item.heading })),
+      ...snapshotStateHubList().map((state) => ({
         href: `/grants/state/${state.slug}`,
         label: `${state.name} grants`,
       })),
@@ -52,7 +55,7 @@ export const Route = createFileRoute("/grants/$slug")({
       intro: hub.intro,
       groups,
       today,
-      checkedDate: directory.checkedDate,
+      checkedDate: snapshotCheckedDate(),
       related,
     };
   },
