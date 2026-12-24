@@ -1,0 +1,90 @@
+name: Grant lifecycle refresh
+
+# Runs early in the UTC day so rows whose close date just passed leave the
+# public pages without waiting for the afternoon crawler run. It also rebuilds
+# the public snapshot from the database, so a database change made outside the
+# crawler workflow reaches the site without a person. The daily crawler
+# workflow repeats the lifecycle step before its own snapshot build.
+on:
+  schedule:
+    - cron: "15 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: grant-lifecycle
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Apply autonomous grant lifecycle updates
+        id: lifecycle
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/sync-grant-lifecycle.mjs
+
+      - name: Rebuild public directory snapshot
+        id: directory-snapshot
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: bun scripts/build-public-directory.ts
+
+      - name: Commit lifecycle and snapshot changes
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for file in .github/grant-lifecycle-status.json src/data/grant-directory.json src/data/grant-watchlist.json src/data/public-directory-snapshot.json; do
+            if [ -f "$file" ]; then git add "$file"; fi
+          done
+          if git diff --staged --quiet; then
+            exit 0
+          fi
+          git commit -m "chore: refresh grant lifecycle and public snapshot"
+          for attempt in 1 2 3; do
+            if git push; then
+              exit 0
+            fi
+            echo "Lifecycle push rejected; rebasing onto origin/main (attempt $attempt of 3)."
+            git pull --rebase --autostash origin main
+            sleep 5
+          done
+          echo "::error::The lifecycle snapshot could not be pushed after 3 attempts."
+          exit 1
+
+      - name: Verify lifecycle refresh
+        if: always()
+        env:
+          LIFECYCLE_OUTCOME: ${{ steps.lifecycle.outcome }}
+          SNAPSHOT_OUTCOME: ${{ steps.directory-snapshot.outcome }}
+        run: |
+          failed=0
+          if [ "$LIFECYCLE_OUTCOME" != "success" ]; then
+            echo "::error::Grant lifecycle sync failed (outcome: $LIFECYCLE_OUTCOME). See the step log above."
+            failed=1
+          fi
+          if [ "$SNAPSHOT_OUTCOME" != "success" ]; then
+            echo "::error::Public directory snapshot build failed (outcome: $SNAPSHOT_OUTCOME). The live grant pages keep the previous snapshot until the next successful run."
+            failed=1
+          fi
+          exit "$failed"

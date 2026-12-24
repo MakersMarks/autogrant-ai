@@ -4,8 +4,10 @@
  *
  * Every programme in the directory carries the funder's own link. Links rot,
  * pages move, and a page can start saying "closed". This script opens each
- * link, records what it found, and writes a report. It never edits a grant:
- * a person reads the report and fixes the row.
+ * link, records what it found, and writes a report. This script never edits a
+ * grant. The daily scripts/sync-grant-lifecycle.mjs job closes a row from clear
+ * page evidence (a passed date, closed wording, or a 404 twice) and keeps the
+ * rest here for review.
  *
  * Usage:
  *   node scripts/check-grant-sources.mjs            # every row

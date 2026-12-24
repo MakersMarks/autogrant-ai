@@ -25,9 +25,13 @@ describe("programs taken from the LivePlan and U.S. Chamber lead lists", () => {
     expect(grant).toBeDefined();
     expect(grant!.isFreeToApply).toBe(true);
     expect(grant!.openDate).toBe("2027-03-09");
-    expect(isUnifiedGrantOpen(grant!, new Date("2026-12-12T12:00:00Z"))).toBe(false);
-    expect(isUnifiedGrantOpen(grant!, new Date("2027-03-10T12:00:00Z"))).toBe(true);
-    expect(isUnifiedGrantOpen(grant!, new Date("2027-04-14T12:00:00Z"))).toBe(false);
+    // The funder page now says "Grant Closed" and offers a next-cycle notice,
+    // so the stored row is closed. The date rule itself still opens on its day.
+    expect(grant!.status).toBe("closed");
+    const reopened = { ...grant!, status: "open" as const };
+    expect(isUnifiedGrantOpen(reopened, new Date("2026-12-12T12:00:00Z"))).toBe(false);
+    expect(isUnifiedGrantOpen(reopened, new Date("2027-03-10T12:00:00Z"))).toBe(true);
+    expect(isUnifiedGrantOpen(reopened, new Date("2027-04-14T12:00:00Z"))).toBe(false);
   });
 
   it("keeps fee programs from those lists out of the free feed", () => {

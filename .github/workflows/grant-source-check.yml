@@ -1,7 +1,8 @@
 name: Grant source check
 
 # Opens every funder link in the directory once a week and keeps the report as
-# an artifact. It never edits a grant: a person reads the report and fixes the row.
+# an artifact. It never edits a grant: the daily lifecycle job closes a row from
+# clear page evidence, and this report keeps the full list for review.
 on:
   schedule:
     - cron: "0 13 * * 1"

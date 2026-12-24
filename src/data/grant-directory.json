@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-24",
   "note": "One checked directory. Every row has a source link and the date it was read. Grants and prizes only.",
   "programs": [
     {
@@ -463,7 +463,8 @@
       "sourceUrl": "https://launchtn.org/sbir-sttr-matching-fund/",
       "checkedOn": "2026-12-09",
       "eligibilityLine": "Tennessee technology companies that already hold a federal SBIR/STTR award.",
-      "audienceNote": "You must already hold a federal SBIR/STTR award."
+      "audienceNote": "You must already hold a federal SBIR/STTR award.",
+      "status": "open"
     },
     {
       "id": "ia-americas-seed-fund",
@@ -501,7 +502,8 @@
       ],
       "sourceUrl": "https://opportunityiowa.gov/business/small-business-entrepreneurs/small-business-resources/americas-seed-fund-iowa-program",
       "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses in IA."
+      "eligibilityLine": "For-profit businesses in IA.",
+      "status": "open"
     },
     {
       "id": "ny-esd-grants",
@@ -1119,7 +1121,8 @@
       "summaryText": "Up to $3,000 for relocation, operating or capital start-up costs for a new or expanding business inside Downtown Davenport's SSMID, with a stated priority for minority-owned businesses.",
       "sourceUrl": "https://www.downtowndavenport.com/business/business-services-and-incentives",
       "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses in Davenport."
+      "eligibilityLine": "For-profit businesses in Davenport.",
+      "status": "open"
     },
     {
       "id": "ia-invest-dsm-commercial-grant",
@@ -1189,7 +1192,8 @@
       "summaryText": "Up to $10,000 ($1,000 per employee for up to 10 employees) for Davidson County businesses with under 100 employees globally.",
       "sourceUrl": "https://www.nashville.gov/departments/mayor/economic-opportunity/small-business-growth-incentives",
       "checkedOn": "2026-12-09",
-      "eligibilityLine": "Nashville employers that hire through the program."
+      "eligibilityLine": "Nashville employers that hire through the program.",
+      "status": "open"
     },
     {
       "id": "ia-greene-county-small-business-grant",
@@ -1226,7 +1230,8 @@
       "summaryText": "Local small-business grant support for businesses in Greene County, Iowa communities around Jefferson.",
       "sourceUrl": "https://grantedai.com/grants/small-business-community-grant-program-greene-county-greene-county-development-corporation-gc-66d6a6c8",
       "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses in Jefferson."
+      "eligibilityLine": "For-profit businesses in Jefferson.",
+      "status": "open"
     },
     {
       "id": "ia-linn-county-economic-development-fund",
@@ -2877,7 +2882,8 @@
       "countryScope": "US",
       "sourceUrl": "https://www.skysthelimit.org/friends-family-fund",
       "checkedOn": "2026-12-14",
-      "eligibilityLine": "For-profit businesses nationwide; the funder says it especially welcomes women, BIPOC, LGBTQ+, veteran and immigrant founders."
+      "eligibilityLine": "For-profit businesses nationwide; the funder says it especially welcomes women, BIPOC, LGBTQ+, veteran and immigrant founders.",
+      "status": "open"
     },
     {
       "id": "freed-fellowship-grant",
@@ -4027,7 +4033,7 @@
       "isRolling": false,
       "openDate": "2027-03-09",
       "closeDate": "2027-04-13",
-      "status": "open",
+      "status": "closed",
       "costSharingRequired": false,
       "minEmployees": 2,
       "maxEmployees": 100,
@@ -4056,7 +4062,9 @@
       "sourceSolicitationUrl": "https://foundersfirstcdc.org/kitty-fund",
       "sourceUrl": "https://foundersfirstcdc.org/kitty-fund",
       "checkedOn": "2026-12-16",
-      "eligibilityLine": "Mom-owned U.S. businesses with 2 to 100 employees."
+      "eligibilityLine": "Mom-owned U.S. businesses with 2 to 100 employees.",
+      "closedOn": "2026-12-24",
+      "closedReason": "funder page says applications are closed"
     },
     {
       "grantTier": "State",

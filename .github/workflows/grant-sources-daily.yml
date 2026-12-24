@@ -110,6 +110,16 @@ jobs:
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
         run: node scripts/scout-grant-sources.mjs
 
+      # Closes expired or removed programs, reads the curated funder pages,
+      # marks expired database rows closed and rechecks due watchlist pages.
+      - name: Apply autonomous grant lifecycle updates
+        id: lifecycle
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/sync-grant-lifecycle.mjs
+
       # Runs after the crawlers so the prebuilt public directory includes the
       # day's site_grants writes. The Worker and grant pages read this file only.
       - name: Build public directory snapshot
@@ -149,7 +159,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for snapshot in .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json .github/grant-sync-status.json .github/grant-source-ledger.json src/data/public-directory-snapshot.json; do
+          for snapshot in .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json .github/grant-sync-status.json .github/grant-source-ledger.json .github/grant-lifecycle-status.json src/data/grant-directory.json src/data/grant-watchlist.json src/data/public-directory-snapshot.json; do
             if [ -f "$snapshot" ]; then git add "$snapshot"; fi
           done
           if git diff --staged --quiet; then
@@ -182,6 +192,7 @@ jobs:
           STATES_SKIPPED: ${{ steps.states-sync.outputs.db_sync_skipped }}
           LOCAL_OUTCOME: ${{ steps.local-sync.outcome }}
           LOCAL_SKIPPED: ${{ steps.local-sync.outputs.db_sync_skipped }}
+          LIFECYCLE_OUTCOME: ${{ steps.lifecycle.outcome }}
           SNAPSHOT_OUTCOME: ${{ steps.directory-snapshot.outcome }}
         run: |
           failed=0
@@ -219,6 +230,10 @@ jobs:
           fi
           if [ "$SCOUT_OUTCOME" != "success" ]; then
             echo "::error::State scout failed (outcome: $SCOUT_OUTCOME). The log above says whether search, the ledger, or the database write broke; existing rows are untouched."
+            failed=1
+          fi
+          if [ "$LIFECYCLE_OUTCOME" != "success" ]; then
+            echo "::error::Grant lifecycle sync failed (outcome: $LIFECYCLE_OUTCOME). Expired rows may stay open until it runs again; see the step log."
             failed=1
           fi
           if [ "$SNAPSHOT_OUTCOME" != "success" ]; then

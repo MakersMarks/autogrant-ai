@@ -1,5 +1,7 @@
 // Reads the recheck dates on the grant watchlist and names what is due.
-// A person still reads each page before a row returns to the directory.
+// The daily scripts/sync-grant-lifecycle.mjs job reads each due page and admits
+// a program only when the page states an award, a future deadline, business
+// eligibility and an application route; this script is the read-only view.
 // Run: node scripts/watchlist-recheck.mjs [--all] [--scan]
 // --scan also reads each due page's raw HTML for money and window words.
 import { readFileSync } from "node:fs";
@@ -33,7 +35,7 @@ for (const entry of showAll ? rows : due) {
 
 if (due.length > 0) {
   console.log(
-    "\nFor each row: read the page. If it states an amount, who may apply and an open window, move the row to src/data/grant-directory.json with a new checkedOn date. If not, set a new recheckOn.",
+    "\nThe daily lifecycle job reads each due page and moves the row forward on its own: it admits a program to the live directory when the page states an amount, who may apply and an open window, and sets the next recheck date when it does not.",
   );
 }
 

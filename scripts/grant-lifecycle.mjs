@@ -1,0 +1,403 @@
+/**
+ * Pure rules for keeping the grant directory current without a person.
+ *
+ * The daily lifecycle job reads these rules. They are kept separate from the
+ * network and file code so the honesty rules stay easy to test:
+ *
+ * - A row closes when its stated close date has passed.
+ * - A row closes when its funder's own page says applications are closed, or
+ *   answers 404/410 on two checks in a row.
+ * - A closed row reopens only from page evidence: the page is readable again
+ *   while its stored window is still valid, the page states a new future close
+ *   date, or the page states rolling intake.
+ * - A watchlist program returns only when its own page states an award, a
+ *   future deadline, business eligibility and an application route.
+ * - No row is ever deleted and no fact is invented.
+ */
+import {
+  admissionProblem,
+  amountFromPage,
+  deadlineFromPage,
+  deriveGeographicScope,
+  eligibilityFromPage,
+  isNoiseSearchHost,
+  programPageToSiteGrant,
+  verifyProgramPage,
+} from "../supabase/functions/_shared/funder-discovery.mjs";
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/u;
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+export const CLOSED_BY_DATE_REASON = "close date passed";
+export const CLOSED_BY_PAGE_REASON = "funder page says applications are closed";
+export const WATCHLIST_RECHECK_DAYS = 30;
+export const WATCHLIST_ERROR_RECHECK_DAYS = 14;
+export const WATCHLIST_PROMOTED_SOURCE = "watchlist_recheck";
+
+const WATCHLIST_AGGREGATOR_HOSTS =
+  /(^|\.)(?:grantcompass\.co|startupowl\.com|grantzen\.org|tailorbrands\.com|swoopfunding\.com)$/u;
+const WATCHLIST_BUSINESS_ELIGIBLE =
+  /\bfor[\s-]?profit\b|\bsmall business(?:es)?\b|\bbusiness(?:es)?\b/iu;
+const WATCHLIST_NONPROFIT_ONLY =
+  /\bonly\s+(?:to\s+|for\s+)?non-?profits?\b|\bnon-?profits?\s+only\b|\bnon-?profit\s+organizations?\s+only\b/iu;
+
+/** A real calendar day written as YYYY-MM-DD. */
+export function validDay(value) {
+  if (typeof value !== "string" || !ISO_DAY.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/** Add whole days to a calendar day, staying in UTC. */
+export function addDays(day, days) {
+  if (!validDay(day)) throw new Error("Expected a calendar date");
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** "January 15, 2027" from "2027-01-15". */
+export function formatLongDate(day) {
+  if (!validDay(day)) throw new Error("Expected a calendar date");
+  const [year, month, date] = day.split("-").map(Number);
+  return `${MONTHS[month - 1]} ${date}, ${year}`;
+}
+
+/** True when the daily job closed a row from page evidence, not its date. */
+export function isPageClosure(program) {
+  return String(program?.closedReason ?? "").startsWith("funder page ");
+}
+
+/**
+ * Close open rows whose stated close date has passed. The closing day itself
+ * stays open. Recurring annual rows keep their row so the opening calendar can
+ * show the next expected opening. No row is deleted.
+ */
+export function closeExpiredPrograms(programs, today) {
+  if (!validDay(today)) throw new Error("Expected a calendar date");
+  const closed = [];
+  const next = programs.map((program) => {
+    if (program.status !== "open") return program;
+    if (program.openRecursAnnually === true) return program;
+    const closeDay = String(program.closeDate ?? "").slice(0, 10);
+    if (!validDay(closeDay) || closeDay >= today) return program;
+    closed.push({ id: program.id, closeDate: closeDay });
+    return {
+      ...program,
+      status: "closed",
+      closedOn: today,
+      closedReason: CLOSED_BY_DATE_REASON,
+    };
+  });
+  return { programs: next, closed };
+}
+
+/** Tags, scripts and entities out of a page, leaving its readable words. */
+export function pageText(html) {
+  return String(html ?? "")
+    .replace(/<script[\s\S]*?<\/script>/giu, " ")
+    .replace(/<style[\s\S]*?<\/style>/giu, " ")
+    .replace(/<[^>]+>/gu, " ")
+    .replace(/&nbsp;/giu, " ")
+    .replace(/&amp;/giu, "&")
+    .replace(/&quot;/giu, '"')
+    .replace(/&#39;|&apos;/giu, "'")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+/**
+ * A future close date the page itself labels (application deadline, due date,
+ * closes). A bare date on the page is never a deadline.
+ */
+export function futureDeadlineFromHtml(html, nowIso = new Date().toISOString()) {
+  return deadlineFromPage(pageText(html), nowIso);
+}
+
+function withoutClosure(program) {
+  const { closedOn, closedReason, ...rest } = program;
+  return rest;
+}
+
+/**
+ * Apply the page checks to the checked directory. Pure: takes the per-row
+ * check results and returns the next rows, the changes and the state that the
+ * next run needs (two 404/410 answers in a row before a row closes).
+ */
+export function applyPageChecks(programs, checksById, { today, previousPages = {} } = {}) {
+  if (!validDay(today)) throw new Error("Expected a calendar date");
+  const closed = [];
+  const reopened = [];
+  const review = [];
+  const pages = {};
+  const next = programs.map((program) => {
+    const check = checksById?.[program.id];
+    if (!check) return program;
+    const gone = check.httpStatus === 404 || check.httpStatus === 410;
+    const consecutiveGone = gone
+      ? (Number(previousPages?.[program.id]?.consecutiveGone) || 0) + 1
+      : 0;
+    const consecutiveOk =
+      check.verdict === "ok" ? (Number(previousPages?.[program.id]?.consecutiveOk) || 0) + 1 : 0;
+    pages[program.id] = {
+      verdict: check.verdict,
+      httpStatus: check.httpStatus,
+      consecutiveGone,
+      consecutiveOk,
+      ...(check.sameHost === false ? { offHost: true } : {}),
+      checkedAt: today,
+    };
+    if (program.reviewReason) return program;
+
+    if (program.status === "open") {
+      if (check.verdict === "says-closed" && check.sameHost === false) {
+        review.push({
+          id: program.id,
+          reason: "page redirected to another host; closure left for review",
+        });
+        return program;
+      }
+      if (check.verdict === "says-closed") {
+        closed.push({ id: program.id, reason: CLOSED_BY_PAGE_REASON });
+        return {
+          ...program,
+          status: "closed",
+          closedOn: today,
+          closedReason: CLOSED_BY_PAGE_REASON,
+        };
+      }
+      if (gone && consecutiveGone >= 2) {
+        const reason = `funder page returned HTTP ${check.httpStatus} on two checks`;
+        closed.push({ id: program.id, reason });
+        return { ...program, status: "closed", closedOn: today, closedReason: reason };
+      }
+      if (gone) {
+        review.push({
+          id: program.id,
+          reason: `funder page returned HTTP ${check.httpStatus} once; keeping the row open until the next check`,
+        });
+        return program;
+      }
+      if (check.verdict !== "ok") {
+        review.push({
+          id: program.id,
+          reason: `page check: ${check.verdict}${check.httpStatus ? ` (HTTP ${check.httpStatus})` : ""}`,
+        });
+      }
+      return program;
+    }
+
+    if (program.status === "closed") {
+      // Annual rows return through the opening calendar, not a page rewrite.
+      if (program.openRecursAnnually === true) return program;
+      if (check.verdict !== "ok" || check.sameHost === false) return program;
+      // One clean read is not enough: a redirect or a changed page can briefly
+      // look like the old program page. Reopen only after two in a row.
+      if (consecutiveOk < 2) {
+        if (isPageClosure(program)) {
+          review.push({
+            id: program.id,
+            reason: "funder page is readable again; confirming once more before reopening",
+          });
+        }
+        return program;
+      }
+
+      const storedClose = validDay(String(program.closeDate ?? "").slice(0, 10))
+        ? String(program.closeDate).slice(0, 10)
+        : null;
+      const storedWindowStillValid =
+        program.isRolling === true || (storedClose !== null && storedClose >= today);
+      const newCloseDate =
+        validDay(check.newCloseDate ?? "") && check.newCloseDate >= today
+          ? check.newCloseDate
+          : null;
+
+      if (isPageClosure(program) && storedWindowStillValid) {
+        reopened.push({ id: program.id, reason: "funder page is readable again" });
+        return {
+          ...withoutClosure(program),
+          status: "open",
+          checkedOn: today,
+        };
+      }
+      if (newCloseDate) {
+        reopened.push({ id: program.id, reason: `page states a new close date ${newCloseDate}` });
+        return {
+          ...withoutClosure(program),
+          status: "open",
+          closeDate: newCloseDate,
+          deadline: `Applications close ${formatLongDate(newCloseDate)}`,
+          isRolling: false,
+          checkedOn: today,
+        };
+      }
+      if (check.rolling === true) {
+        reopened.push({ id: program.id, reason: "page states rolling intake" });
+        const { closeDate, ...rest } = withoutClosure(program);
+        return {
+          ...rest,
+          status: "open",
+          isRolling: true,
+          deadline: "Rolling",
+          checkedOn: today,
+        };
+      }
+      return program;
+    }
+
+    return program;
+  });
+  return { programs: next, closed, reopened, review, pages };
+}
+
+/**
+ * Mark database rows closed when their stated close date has passed. Rolling
+ * rows and rows already closed are left alone. The table write is a small
+ * PATCH of ids; reads are paged so one large batch cannot hide expired rows.
+ */
+export async function closeExpiredSiteGrants({
+  supabaseUrl,
+  serviceRoleKey,
+  today,
+  nowIso = new Date().toISOString(),
+  fetchImpl = fetch,
+  dryRun = false,
+}) {
+  if (!validDay(today)) throw new Error("Expected a calendar date");
+  const base = String(supabaseUrl ?? "").replace(/\/+$/u, "");
+  if (!base || !serviceRoleKey)
+    throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
+  const headers = {
+    apikey: serviceRoleKey,
+    authorization: `Bearer ${serviceRoleKey}`,
+    accept: "application/json",
+  };
+  const expired = [];
+  const seen = new Set();
+  for (let offset = 0; offset < 100_000; offset += 1000) {
+    const url =
+      `${base}/rest/v1/site_grants?select=id,close_date,status,is_rolling` +
+      `&close_date=lt.${today}&status=neq.closed&or=(is_rolling.is.null,is_rolling.eq.false)` +
+      `&limit=1000&offset=${offset}&order=id.asc`;
+    const response = await fetchImpl(url, { headers });
+    if (!response.ok) throw new Error(`site_grants read failed: HTTP ${response.status}`);
+    const rows = await response.json();
+    const list = Array.isArray(rows) ? rows : [];
+    for (const row of list) {
+      const closeDay = String(row?.close_date ?? "").slice(0, 10);
+      if (!row?.id || seen.has(row.id)) continue;
+      if (String(row.status ?? "").toLowerCase() === "closed") continue;
+      if (row.is_rolling === true) continue;
+      if (!validDay(closeDay) || closeDay >= today) continue;
+      seen.add(row.id);
+      expired.push(row.id);
+    }
+    if (list.length < 1000) break;
+  }
+  if (dryRun) return { closedIds: expired, dryRun: true };
+  for (let index = 0; index < expired.length; index += 60) {
+    const chunk = expired.slice(index, index + 60);
+    const url = `${base}/rest/v1/site_grants?id=in.(${chunk.join(",")})`;
+    const response = await fetchImpl(url, {
+      method: "PATCH",
+      headers: {
+        ...headers,
+        "content-type": "application/json",
+        prefer: "return=minimal",
+      },
+      body: JSON.stringify({ status: "closed", updated_at: nowIso }),
+    });
+    if (!response.ok) throw new Error(`site_grants update failed: HTTP ${response.status}`);
+  }
+  return { closedIds: expired, dryRun: false };
+}
+
+/** Insert or update one live row written by the watchlist recheck. */
+export async function upsertSiteGrant({ supabaseUrl, serviceRoleKey, rows, fetchImpl = fetch }) {
+  const base = String(supabaseUrl ?? "").replace(/\/+$/u, "");
+  if (!base || !serviceRoleKey)
+    throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
+  const list = Array.isArray(rows) ? rows : [rows];
+  for (let index = 0; index < list.length; index += 200) {
+    const response = await fetchImpl(`${base}/rest/v1/site_grants?on_conflict=id`, {
+      method: "POST",
+      headers: {
+        apikey: serviceRoleKey,
+        authorization: `Bearer ${serviceRoleKey}`,
+        "content-type": "application/json",
+        prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify(list.slice(index, index + 200)),
+    });
+    if (!response.ok) throw new Error(`site_grants upsert failed: HTTP ${response.status}`);
+  }
+}
+
+/**
+ * Decide whether a due watchlist program may return to the live directory from
+ * its own page. It must be the funder's own site, state an award and a future
+ * deadline, say a business may apply, and offer an application route of its
+ * own. Otherwise it stays on the watchlist with a plain reason.
+ */
+export function watchlistPromotion({ entry, html, url, nowIso = new Date().toISOString() }) {
+  const rawUrl = String(url ?? entry?.sourceUrl ?? "");
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return { ok: false, reason: "no funder page link" };
+  }
+  if (parsed.protocol !== "https:") return { ok: false, reason: "link is not HTTPS" };
+  const host = parsed.hostname.toLowerCase().replace(/^www\./u, "");
+  if (isNoiseSearchHost(host) || WATCHLIST_AGGREGATOR_HOSTS.test(host)) {
+    return { ok: false, reason: "page is not the funder's own site" };
+  }
+  const verdict = verifyProgramPage(html, rawUrl, nowIso);
+  if (!verdict.ok) return { ok: false, reason: verdict.reason };
+  const text = pageText(html);
+  if (!WATCHLIST_BUSINESS_ELIGIBLE.test(text)) {
+    return { ok: false, reason: "page does not say a business may apply" };
+  }
+  if (WATCHLIST_NONPROFIT_ONLY.test(text)) {
+    return { ok: false, reason: "page says only nonprofit organizations may apply" };
+  }
+  if (!eligibilityFromPage(text).includes("for_profit")) {
+    return { ok: false, reason: "page does not say a for-profit business may apply" };
+  }
+  const scope = deriveGeographicScope({ url: rawUrl, host, title: verdict.title, text });
+  if (scope.basis.startsWith("no geography named")) {
+    return { ok: false, reason: "page does not state where the program applies" };
+  }
+  const amount = amountFromPage(text);
+  if (!(amount.max >= 500)) return { ok: false, reason: "page states no award amount" };
+  const deadline = deadlineFromPage(text, nowIso);
+  if (!deadline) return { ok: false, reason: "page states no future deadline" };
+  const row = programPageToSiteGrant({
+    page: html,
+    url: rawUrl,
+    host,
+    situation: { key: "watchlist", search: entry?.title ?? "", keywords: [entry?.title ?? ""] },
+    nowIso,
+  });
+  if (!row) return { ok: false, reason: "page did not pass the program check" };
+  if (row.directory_only === true) {
+    return { ok: false, reason: "page has no application route of its own" };
+  }
+  const problem = admissionProblem(row);
+  if (problem) return { ok: false, reason: problem };
+  return { ok: true, row: { ...row, source_system: WATCHLIST_PROMOTED_SOURCE } };
+}

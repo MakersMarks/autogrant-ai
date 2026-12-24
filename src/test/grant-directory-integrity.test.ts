@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { directoryPrograms } from "@/lib/grants/directory";
+import { directoryPreviewPrograms, directoryPrograms } from "@/lib/grants/directory";
 import { industryTagsMatchProfile } from "@/lib/grants-gov/scoring";
 
 const rowText = (program: (typeof directoryPrograms)[number]) =>
@@ -70,6 +70,19 @@ describe("checked grant directory", () => {
       .filter((program) => String(program.closeDate).slice(0, 10) < reviewDay)
       .map((program) => `${program.id} (${program.closeDate})`);
     expect(stale).toEqual([]);
+  });
+
+  it("gives every public preview row an explicit status the lifecycle job can close", () => {
+    const reviewDay = new Date().toISOString().slice(0, 10);
+    const previewOpen = new Set(
+      directoryPreviewPrograms(reviewDay)
+        .filter((row) => row.origin === "curated" && row.opportunity_status === "open")
+        .map((row) => row.id),
+    );
+    const withoutStatus = directoryPrograms
+      .filter((program) => previewOpen.has(program.id) && program.status !== "open")
+      .map((program) => `${program.id} (${program.status ?? "no status"})`);
+    expect(withoutStatus).toEqual([]);
   });
 
   it("uses a set-aside only when the program's own words state it", () => {
