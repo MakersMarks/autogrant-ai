@@ -1,15 +1,17 @@
 name: Grant source check
 
-# Opens every funder link in the directory once a week and keeps the report as
+# Opens every funder link in the directory once a day and keeps the report as
 # an artifact. It never edits a grant: the daily lifecycle job closes a row from
-# clear page evidence, and this report keeps the full list for review.
+# clear page evidence, and this report keeps the full list for review. It also
+# opens or updates one GitHub issue with the rows a person should confirm.
 on:
   schedule:
-    - cron: "0 13 * * 1"
+    - cron: "0 13 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   check:
@@ -22,6 +24,11 @@ jobs:
           node-version: 22
       - name: Check every funder link
         run: node scripts/check-grant-sources.mjs
+      - name: Open or update the grant review issue
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/grant-review-issue.mjs
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@v4

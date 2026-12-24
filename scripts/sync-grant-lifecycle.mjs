@@ -125,11 +125,19 @@ async function checkPage(row) {
       response.status,
     );
     const finalUrl = response.url || row.sourceUrl;
+    const sameHost = hostOf(finalUrl) === hostOf(row.sourceUrl);
     const check = {
       verdict: verdict.verdict,
       httpStatus: response.status,
       closedWords: verdict.closedWords ?? [],
-      sameHost: hostOf(finalUrl) === hostOf(row.sourceUrl),
+      sameHost,
+      // A clean read that redirected inside the same site gives the corrected link.
+      ...(sameHost &&
+      verdict.verdict === "ok" &&
+      finalUrl !== row.sourceUrl &&
+      /^https:\/\//u.test(finalUrl)
+        ? { redirectedTo: finalUrl }
+        : {}),
     };
     if (row.status === "closed" && verdict.verdict === "ok") {
       check.newCloseDate = futureDeadlineFromHtml(body, nowIso);
@@ -266,10 +274,14 @@ async function main() {
   });
   const closedByPage = applied.closed;
   const reopened = applied.reopened;
+  const redirects = applied.redirects;
   const reviewItems = applied.review;
 
   const directoryChanged =
-    byDate.closed.length > 0 || closedByPage.length > 0 || reopened.length > 0;
+    byDate.closed.length > 0 ||
+    closedByPage.length > 0 ||
+    reopened.length > 0 ||
+    redirects.length > 0;
   if (directoryChanged) {
     directory.updatedAt = today;
     directory.programs = applied.programs;
@@ -304,6 +316,7 @@ async function main() {
     closedByDate: byDate.closed,
     closedByPage,
     reopened,
+    redirects,
     reviewItems,
     dbClosed: dbClosedIds,
     dbSyncSkipped,
@@ -326,7 +339,10 @@ async function main() {
     },
     pages: pageChecksRan ? applied.pages : (previousStatus.pages ?? {}),
   };
-  const statusChanged = statusNeedsWrite(previousStatus, status, applied.programs);
+  // A redirect fix changes the directory, so the status file is written too and
+  // keeps the current page checks and review items in step with the directory.
+  const statusChanged =
+    statusNeedsWrite(previousStatus, status, applied.programs) || directoryChanged;
   if (!dryRun && statusChanged) writeJson(STATUS_PATH, status);
 
   console.log(JSON.stringify({ ok: true, ...summary }, null, 2));

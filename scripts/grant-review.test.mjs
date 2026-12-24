@@ -32,7 +32,7 @@ test("an alternate page cannot silently clear the original warning", async () =>
     result.attempts.map((x) => x.status),
     [403, 200],
   );
-  assert.ok(result.reasons.includes("unreachable"));
+  assert.ok(result.reasons.includes("blocked"));
 });
 test("nonresponses, moved links and contradictory notices stay in review", async () => {
   for (const code of [503, 404, 200]) {

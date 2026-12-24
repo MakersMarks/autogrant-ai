@@ -39,7 +39,7 @@ jobs:
       # Required: deterministic rules for the daily grant lifecycle job and the
       # no-op guards on tracked crawler state files.
       - name: Grant lifecycle and crawler state tests
-        run: node --test scripts/grant-lifecycle.test.mjs scripts/tracked-state.test.mjs
+        run: node --test scripts/grant-lifecycle.test.mjs scripts/tracked-state.test.mjs scripts/grant-review-issue.test.mjs scripts/sync-california-grants.test.mjs
 
       # Advisory for now (first runs may surface existing issues). Remove continue-on-error
       # once these are green so they block merges. They still run when Tests fail so one

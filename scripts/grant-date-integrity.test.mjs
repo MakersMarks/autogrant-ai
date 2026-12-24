@@ -103,7 +103,7 @@ test("source review separates access errors and closures from readable pages", (
   const row = { title: "Example Foundation Grant" };
   const html = "<h1>Example Foundation</h1>";
   assert.equal(judgeRow(row, html, 404).verdict, "moved");
-  assert.equal(judgeRow(row, html, 403).verdict, "unreachable");
+  assert.equal(judgeRow(row, html, 403).verdict, "blocked");
   assert.equal(judgeRow(row, html + " Applications are now closed").verdict, "says-closed");
   assert.equal(judgeRow(row, html).verdict, "ok");
   assert.equal(judgeRow(row, "<script>Example Foundation</script>").verdict, "check");

@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: grant-lifecycle
@@ -73,6 +74,12 @@ jobs:
           done
           echo "::error::The lifecycle snapshot could not be pushed after 3 attempts."
           exit 1
+
+      - name: Open or update the grant review issue
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/grant-review-issue.mjs
 
       - name: Verify lifecycle refresh
         if: always()

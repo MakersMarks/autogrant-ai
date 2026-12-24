@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: grant-sources-daily
@@ -111,6 +112,17 @@ jobs:
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
         run: node scripts/scout-grant-sources.mjs
 
+      # California publishes its state grant portal as one CSV. Only active
+      # grants open to a business and with a stated window are stored; rows that
+      # leave the active set are marked closed, never deleted.
+      - name: Sync California Grants Portal
+        id: california-sync
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/sync-california-grants.mjs
+
       # Closes expired or removed programs, reads the curated funder pages,
       # marks expired database rows closed and rechecks due watchlist pages.
       - name: Apply autonomous grant lifecycle updates
@@ -166,9 +178,16 @@ jobs:
           echo "::error::The grant snapshots could not be pushed after 3 attempts. The crawled rows are already in the database; only the committed snapshot is behind."
           exit 1
 
+      - name: Open or update the grant review issue
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/grant-review-issue.mjs
+
       - name: Verify grant database sync
         if: always()
         env:
+          CALIFORNIA_OUTCOME: ${{ steps.california-sync.outcome }}
           DISCOVERY_OUTCOME: ${{ steps.funder-discovery.outcome }}
           SCOUT_OUTCOME: ${{ steps.state-scout.outcome }}
           IOWA_OUTCOME: ${{ steps.iowa-sync.outcome }}
@@ -217,6 +236,10 @@ jobs:
           fi
           if [ "$SCOUT_OUTCOME" != "success" ]; then
             echo "::error::State scout failed (outcome: $SCOUT_OUTCOME). The log above says whether search, the ledger, or the database write broke; existing rows are untouched."
+            failed=1
+          fi
+          if [ "$CALIFORNIA_OUTCOME" != "success" ]; then
+            echo "::error::California Grants Portal sync failed (outcome: $CALIFORNIA_OUTCOME). Existing California rows keep their previous state; see the step log."
             failed=1
           fi
           if [ "$LIFECYCLE_OUTCOME" != "success" ]; then

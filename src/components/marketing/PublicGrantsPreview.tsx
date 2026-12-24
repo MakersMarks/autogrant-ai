@@ -10,14 +10,12 @@ import { snapshotCheckedDate } from "../../lib/grants/public-directory-snapshot"
 import { isConfirmedOpenOpportunity } from "../../lib/grants/opportunity-status";
 import { getLiveFederalPreview } from "../../lib/grants-gov/public-federal";
 import { getPublicDirectory } from "../../lib/grants/public-directory.functions";
-import { getPublicStarterPack, type PublicPackItem } from "../../lib/prices/public-pack.functions";
 import { US_STATE_OPTIONS } from "../../lib/intake-choices";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { GrantSeasonNotice } from "@/components/marketing/GrantSeasonNotice";
 import { supabase } from "@/integrations/supabase/client";
 import { loadQuizAnswers } from "@/lib/quiz/storage";
 
-import { packTotalText } from "../../lib/prices/price-table";
 import {
   applyFilters,
   businessFromInput,
@@ -177,16 +175,13 @@ async function readPool(
     loadDirectory(),
     loadDod(),
   ]);
-  const directoryValue =
-    directoryResult.status === "fulfilled" ? directoryResult.value : null;
+  const directoryValue = directoryResult.status === "fulfilled" ? directoryResult.value : null;
   // The server function can resolve with no value after an edge error; treat
   // that the same as a failed read instead of rendering "0 of 0 programs".
   const directoryOk = Boolean(directoryValue && Array.isArray(directoryValue.rows));
   const directoryRows = directoryOk && directoryValue ? directoryValue.rows : [];
   const checkedDate =
-    directoryOk && directoryValue?.checkedDate
-      ? directoryValue.checkedDate
-      : snapshotCheckedDate();
+    directoryOk && directoryValue?.checkedDate ? directoryValue.checkedDate : snapshotCheckedDate();
   const federal =
     federalResult.status === "fulfilled" && Array.isArray(federalResult.value)
       ? federalResult.value
@@ -274,15 +269,11 @@ export function PublicGrantsPreview({
   const [microOnly, setMicroOnly] = useState(false);
   const [showHard, setShowHard] = useState(false);
   const [showMoreFilters, setShowMoreFilters] = useState(false);
-  const [mobilePanel, setMobilePanel] = useState<"programs" | "prices">("programs");
-  const [pack, setPack] = useState<PublicPackItem[] | null>(null);
-  const [packMeta, setPackMeta] = useState<{ label: string; matched: boolean } | null>(null);
-  const [packNote, setPackNote] = useState("");
+  const [reloadCount, setReloadCount] = useState(0);
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, true, onClose);
   const loadFederal = useServerFn(getLiveFederalPreview);
   const loadDirectory = useServerFn(getPublicDirectory);
-  const loadPack = useServerFn(getPublicStarterPack);
   const business = businessFromInput(businessKey, businessDescription);
   const businessOptions = useMemo(() => sortedBusinessOptions(), []);
   const quizFacts = useMemo(
@@ -293,6 +284,7 @@ export function PublicGrantsPreview({
 
   useEffect(() => {
     let active = true;
+    setError("");
     readPool(
       async () => (await loadFederal()).rows,
       loadDodPreview,
@@ -306,40 +298,21 @@ export function PublicGrantsPreview({
       })
       .catch((cause: unknown) => {
         if (!active) return;
+        setLoad(null);
         setError(cause instanceof Error ? cause.message : "Could not read the directory.");
         setRows([]);
       });
     return () => {
       active = false;
     };
-  }, [loadFederal, loadDirectory]);
+  }, [loadFederal, loadDirectory, reloadCount]);
 
-  // One pack per trade, and the typed trade is read on the server, so "Other"
-  // finds a real pack instead of holding back every price.
-  useEffect(() => {
-    let active = true;
-    setPack(null);
-    setPackMeta(null);
-    setPackNote("");
-    const timer = setTimeout(() => {
-      loadPack({ data: { business: businessKey, words: businessDescription.slice(0, 80) } })
-        .then((result) => {
-          if (!active) return;
-          setPack(result.items);
-          setPackMeta({ label: result.packLabel, matched: result.matched });
-          setPackNote(result.reason);
-        })
-        .catch(() => {
-          if (!active) return;
-          setPack([]);
-          setPackNote("The price table is not reachable just now.");
-        });
-    }, 300);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [loadPack, businessKey, businessDescription]);
+  const reload = () => {
+    setRows(null);
+    setError("");
+    setLoad(null);
+    setReloadCount((count) => count + 1);
+  };
 
   const availableRows = useMemo(
     () =>
@@ -405,6 +378,7 @@ export function PublicGrantsPreview({
     US_STATE_OPTIONS.find(([value]) => value === code)?.[1] ?? code;
   const stateUnverified = state !== "all" && !checkedStates.has(state);
   const total = rows === null ? 0 : availableRows.length;
+  const directoryFailed = Boolean(error) || Boolean(load?.directoryFailed);
   const shownCount = filtered.matches.length + filtered.hard.length;
   /** A typed word with no result is an error state, not an empty page. */
   const noMatch = query.trim().length >= 2 && shownCount === 0;
@@ -417,20 +391,23 @@ export function PublicGrantsPreview({
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Live grant directory preview"
+      aria-labelledby="preview-title"
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-stretch justify-center bg-forest/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#C59B27] sm:items-start sm:overflow-y-auto sm:p-8"
+      className="fixed inset-0 z-50 flex items-stretch justify-center overscroll-contain bg-forest/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#C59B27] sm:items-start sm:overflow-y-auto sm:p-8"
     >
-      <div className="flex h-[100dvh] w-full max-w-3xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-forest/10">
+      <div className="flex h-[100dvh] w-full max-w-3xl flex-col overflow-hidden bg-white shadow-2xl sm:h-[92vh] sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-forest/10 lg:max-w-5xl">
         {/* On a phone every fixed row steals height from the program list, so
             the title row, the filters and the footer each stay as short as they
             can and the list keeps the rest. */}
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b-2 border-brass bg-forest px-4 py-2.5 text-white sm:p-6">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b-2 border-brass bg-forest px-4 py-2.5 text-white sm:px-6 sm:py-4">
           <div className="min-w-0">
-            <h2 className="font-headline text-lg font-semibold leading-tight text-white sm:text-2xl">
+            <h2
+              id="preview-title"
+              className="font-headline text-lg font-semibold leading-tight text-white sm:text-2xl"
+            >
               Live grant directory
             </h2>
-            <p className="mt-1 hidden text-sm text-white/70 sm:block">
+            <p className="mt-1 hidden text-sm text-white/80 sm:block">
               Checked programs and live federal grants. Pick your business type and state. A program
               is a match only when a business like yours may apply. An account is needed only to
               save, match or draft.
@@ -440,20 +417,20 @@ export function PublicGrantsPreview({
             type="button"
             onClick={onClose}
             aria-label="Close preview"
-            className="shrink-0 rounded-full p-1.5 text-white/75 transition hover:bg-white/10 hover:text-white sm:p-2"
+            className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-full text-white transition hover:bg-white/10"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
 
-        <div className="grid max-h-[18dvh] shrink-0 grid-cols-3 gap-2 overflow-y-auto overscroll-contain border-b border-forest/10 bg-paper px-3 py-2 sm:max-h-[16dvh] sm:grid-cols-2 sm:px-6 sm:py-3 md:max-h-none md:overflow-visible lg:grid-cols-3">
+        <div className="grid max-h-[32dvh] shrink-0 grid-cols-3 gap-2 overflow-y-auto overscroll-contain border-b border-forest/10 bg-paper px-3 py-2 sm:grid-cols-3 sm:px-6 sm:py-3 md:max-h-none md:overflow-visible lg:grid-cols-5">
           <label className="min-w-0 space-y-0.5 text-xs sm:space-y-1">
             <span className="hidden font-medium text-slate-700 sm:block">Business type</span>
             <select
               aria-label="Business type"
               value={businessKey}
               onChange={(event) => setBusinessKey(event.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus-visible:border-forest sm:text-sm"
             >
               {businessOptions.map((type) => (
                 <option key={type.key} value={type.key}>
@@ -475,7 +452,7 @@ export function PublicGrantsPreview({
                 maxLength={80}
                 onChange={(event) => setBusinessDescription(event.target.value)}
                 placeholder="e.g. mobile dog grooming or HVAC repair"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus-visible:border-forest sm:text-sm"
               />
             </label>
           )}
@@ -485,7 +462,7 @@ export function PublicGrantsPreview({
               aria-label="Filter grants by state"
               value={state}
               onChange={(event) => setState(event.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus-visible:border-forest sm:text-sm"
             >
               <option value="all">All states</option>
               {US_STATE_OPTIONS.map(([code, name]) => (
@@ -500,34 +477,37 @@ export function PublicGrantsPreview({
             onClick={() => setShowMoreFilters((value) => !value)}
             aria-expanded={showMoreFilters}
             aria-controls="preview-more-filters"
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 md:hidden"
+            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 md:hidden"
           >
             {showMoreFilters ? "Fewer filters" : "More filters"}
           </button>
           <div
             id="preview-more-filters"
-            className={`${showMoreFilters ? "contents" : "hidden"} md:contents`}
+            className={`${showMoreFilters ? "col-span-3 grid grid-cols-2 gap-2" : "hidden"} md:contents`}
           >
             <label className="space-y-1 text-xs">
               <span className="block font-medium text-slate-700">Search</span>
               <span className={`relative block ${noMatchShake ? "ag-shake" : ""}`}>
-                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <Search
+                  className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-500"
+                  aria-hidden
+                />
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="salon, bakery, equipment…"
                   aria-label="Search grants by trade or keyword"
                   aria-invalid={noMatch || undefined}
-                  className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-9 text-sm text-slate-900"
+                  className="min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-11 text-base text-slate-900 focus-visible:border-forest sm:text-sm"
                 />
                 {query && (
                   <button
                     type="button"
                     aria-label="Clear search"
                     onClick={() => setQuery("")}
-                    className="ag-dissolve absolute right-2 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                    className="ag-dissolve absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-slate-800"
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden />
+                    <X className="h-4 w-4" aria-hidden />
                   </button>
                 )}
               </span>
@@ -545,7 +525,7 @@ export function PublicGrantsPreview({
                 onChange={(event) =>
                   setMatchRequired(event.target.value as "any" | "required" | "none")
                 }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus-visible:border-forest sm:text-sm"
               >
                 <option value="any">Any match rule</option>
                 <option value="required">Match required</option>
@@ -558,7 +538,7 @@ export function PublicGrantsPreview({
                 aria-label="Owner type"
                 value={owner}
                 onChange={(event) => setOwner(event.target.value as OwnerType)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus-visible:border-forest sm:text-sm"
               >
                 <option value="any">Any owner</option>
                 <option value="woman">Woman-owned</option>
@@ -574,11 +554,11 @@ export function PublicGrantsPreview({
                 onChange={(event) =>
                   setFundingForm(event.target.value as "any" | "cash" | "reimbursement")
                 }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus-visible:border-forest sm:text-sm"
               >
-                <option value="any">Cash or reimbursement</option>
-                <option value="cash">Cash only</option>
-                <option value="reimbursement">Reimbursement only</option>
+                <option value="any">Any form</option>
+                <option value="cash">Cash</option>
+                <option value="reimbursement">Reimbursement</option>
               </select>
             </label>
             <label className="space-y-1 text-xs">
@@ -587,18 +567,18 @@ export function PublicGrantsPreview({
                 aria-label="Sort programs"
                 value={sort}
                 onChange={(event) => setSort(event.target.value as "closing" | "amount")}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus-visible:border-forest sm:text-sm"
               >
                 <option value="closing">Closing date</option>
                 <option value="amount">Largest amount</option>
               </select>
             </label>
-            <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-2">
+            <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-3">
               <button
                 type="button"
                 aria-pressed={closesThisMonth}
                 onClick={() => setClosesThisMonth((value) => !value)}
-                className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
+                className={`min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold ${
                   closesThisMonth
                     ? "border-forest bg-forest text-white"
                     : "border-forest/15 bg-white text-forest"
@@ -610,7 +590,7 @@ export function PublicGrantsPreview({
                 type="button"
                 aria-pressed={microOnly}
                 onClick={() => setMicroOnly((value) => !value)}
-                className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
+                className={`min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold ${
                   microOnly
                     ? "border-forest bg-forest text-white"
                     : "border-forest/15 bg-white text-forest"
@@ -630,7 +610,7 @@ export function PublicGrantsPreview({
                   setMicroOnly(false);
                   setQuery("");
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700"
               >
                 Reset
               </button>
@@ -641,52 +621,28 @@ export function PublicGrantsPreview({
           <button
             type="button"
             onClick={() => setShowMoreFilters(false)}
-            className="w-full shrink-0 border-b border-forest/10 bg-forest px-3 py-2 text-xs font-semibold text-white md:hidden"
+            className="min-h-11 w-full shrink-0 border-b border-forest/10 bg-forest px-3 py-2 text-sm font-semibold text-white md:hidden"
           >
             Show results
           </button>
         )}
 
-        <div className="flex shrink-0 gap-1.5 border-b border-slate-200 bg-white p-1.5 sm:hidden">
-          <button
-            type="button"
-            aria-pressed={mobilePanel === "programs"}
-            aria-controls="preview-programs"
-            onClick={() => setMobilePanel("programs")}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${mobilePanel === "programs" ? "bg-forest text-white" : "bg-slate-100 text-slate-700"}`}
-          >
-            Programs
-          </button>
-          <button
-            type="button"
-            aria-pressed={mobilePanel === "prices"}
-            aria-controls="preview-prices"
-            onClick={() => {
-              setMobilePanel("prices");
-              setShowMoreFilters(false);
-            }}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${mobilePanel === "prices" ? "bg-forest text-white" : "bg-slate-100 text-slate-700"}`}
-          >
-            Prices
-          </button>
-        </div>
-
         <div
-          className={`${showMoreFilters || mobilePanel === "prices" ? "hidden sm:block" : ""} shrink-0 space-y-1 border-b border-forest/10 bg-white px-3 py-1.5 text-xs text-slate-600 sm:px-6 sm:py-2`}
+          className={`${showMoreFilters ? "hidden sm:block" : ""} shrink-0 space-y-1 border-b border-forest/10 bg-white px-3 py-1.5 text-xs text-slate-600 sm:px-6 sm:py-2`}
         >
           <p role="status" className="line-clamp-2 sm:line-clamp-none">
             <span className="sm:hidden">
               {rows === null
                 ? "Loading programs…"
-                : total === 0 && load?.directoryFailed
+                : total === 0 && directoryFailed
                   ? "The checked directory could not be read just now."
                   : `${shownCount} of ${total} programs match.`}
             </span>
             <span className="hidden sm:inline">
               {rows === null
                 ? "Loading programs…"
-                : total === 0 && load?.directoryFailed
-                  ? "The checked directory could not be read just now. Try again in a moment."
+                : total === 0 && directoryFailed
+                  ? "The checked directory could not be read just now."
                   : `${shownCount} of ${total} programs match your filters. ${filtered.matches.length} are open to a ${businessLabel(
                       business,
                     ).toLowerCase()}${state === "all" ? " across all states" : ` in ${stateName(state)}`}.`}
@@ -710,28 +666,49 @@ export function PublicGrantsPreview({
               )} programs are not in our checked list.`}
             </p>
           )}
-          {load?.directoryFailed && (
-            <p className="font-medium text-amber-800" role="alert">
-              The checked directory could not be read just now. Try again in a moment.
-            </p>
-          )}
-          {error && (
-            <p className="text-amber-800">{`The directory could not be read just now (${error}).`}</p>
+          {directoryFailed && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-2 font-medium text-amber-800"
+            >
+              <span>
+                {error
+                  ? `The directory could not be read just now (${error}).`
+                  : "The checked directory could not be read just now."}
+              </span>
+              <button
+                type="button"
+                onClick={reload}
+                className="inline-flex min-h-11 items-center rounded-lg border border-amber-700 bg-white px-3 text-sm font-semibold text-amber-900 transition hover:bg-amber-100"
+              >
+                Try again
+              </button>
+            </div>
           )}
         </div>
 
-        <div className="min-h-[40dvh] flex-1 overflow-y-auto md:min-h-0">
-          <div id="preview-programs" className={mobilePanel === "prices" ? "hidden sm:block" : ""}>
+        <div className="min-h-[40dvh] flex-1 overflow-y-auto overscroll-contain md:min-h-0">
+          <div id="preview-programs">
             <div className="border-b border-brass/25 px-4 py-3 sm:px-6">
               <GrantSeasonNotice compact />
             </div>
-            {rows === null && <p className="p-6 text-sm text-slate-500">Loading open programs…</p>}
+            {rows === null && <p className="p-6 text-sm text-slate-600">Loading open programs…</p>}
             {rows !== null && shown.length === 0 && (
-              <p className="p-6 text-sm text-slate-600">
-                {`No checked program matches a ${businessLabel(business).toLowerCase()} in ${
-                  state === "all" ? "the current list" : stateName(state)
-                }. Try another business type or state, or clear a filter. We only list programs open to a business like yours. Winning is still competitive.`}
-              </p>
+              <div className="p-6 text-sm text-slate-600">
+                {availableRows.length === 0 ? (
+                  <p>
+                    {directoryFailed
+                      ? "The checked directory could not be read just now. Use Try again above."
+                      : "No checked programs are loaded right now. Try again later, or take the quiz to see more matches."}
+                  </p>
+                ) : (
+                  <p>
+                    {`No checked program matches a ${businessLabel(business).toLowerCase()} in ${
+                      state === "all" ? "the current list" : stateName(state)
+                    }. Try another business type or state, or clear a filter. We only list programs open to a business like yours. Winning is still competitive.`}
+                  </p>
+                )}
+              </div>
             )}
             {shown.map((grant) => {
               const scoringCriteria = scoringCriteriaSummary(grant);
@@ -757,7 +734,7 @@ export function PublicGrantsPreview({
                       <h3 className="text-sm font-semibold leading-snug text-slate-900">
                         {decodePreviewText(grant.title)}
                       </h3>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-slate-600">
                         {funderIdentityText(funderIdentity) ||
                           grant.funder_name ||
                           "Funder listed on the record"}{" "}
@@ -772,7 +749,7 @@ export function PublicGrantsPreview({
                         </p>
                       )}
                       {grant.audience_note && (
-                        <p className="mt-1 text-xs text-slate-500">{grant.audience_note}</p>
+                        <p className="mt-1 text-xs text-slate-600">{grant.audience_note}</p>
                       )}
                     </div>
                     <div className="shrink-0 text-left sm:max-w-[15rem] sm:text-right">
@@ -844,7 +821,7 @@ export function PublicGrantsPreview({
                         href={grant.source_url}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
+                        className="inline-flex min-h-11 items-center font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink sm:min-h-0"
                       >
                         Program page
                       </a>
@@ -854,12 +831,12 @@ export function PublicGrantsPreview({
                         href={grant.apply_url}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
+                        className="inline-flex min-h-11 items-center font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink sm:min-h-0"
                       >
                         Apply page
                       </a>
                     )}
-                    <span className="text-slate-400">{checkedLabel(grant.checked_on)}</span>
+                    <span className="text-slate-600">{checkedLabel(grant.checked_on)}</span>
                   </div>
                 </article>
               );
@@ -870,7 +847,7 @@ export function PublicGrantsPreview({
                 <button
                   type="button"
                   onClick={() => setShowHard((value) => !value)}
-                  className="text-left text-xs font-semibold text-amber-900 underline"
+                  className="inline-flex min-h-11 items-center text-left text-sm font-semibold text-amber-900 underline"
                 >
                   {`Open to you, but hard to win (${filtered.hard.length})`}
                   {showHard ? " — hide" : ""}
@@ -920,7 +897,7 @@ export function PublicGrantsPreview({
                             href={grant.source_url}
                             target="_blank"
                             rel="noreferrer noopener"
-                            className="text-[11px] font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
+                            className="inline-flex min-h-11 items-center text-xs font-medium text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
                           >
                             Read the funder page
                           </a>
@@ -931,105 +908,11 @@ export function PublicGrantsPreview({
               </div>
             )}
           </div>
-
-          <section
-            id="preview-prices"
-            aria-label="Real prices for this business type"
-            className={`${mobilePanel === "prices" ? "block" : "hidden"} border-t border-slate-200 px-4 py-5 sm:px-6 md:block`}
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-headline text-base font-semibold text-slate-900">
-                {`Starter pack for ${business.label}`}
-              </h3>
-              <p className="text-[11px] text-slate-500">Read from the store page. Not estimates.</p>
-            </div>
-            {packMeta && businessKey === OTHER_BUSINESS_KEY && (
-              <p className="mt-1 text-[11px] text-slate-600">
-                {!businessDescription.trim()
-                  ? "Type your business above and we will read it and pick its pack."
-                  : packMeta.matched
-                    ? `We read \u201c${businessDescription.trim()}\u201d as ${packMeta.label.toLowerCase()} and used that pack.`
-                    : `We could not place \u201c${businessDescription.trim()}\u201d in a named trade, so this is our general small-business pack.`}
-              </p>
-            )}
-            {pack === null && !packNote && (
-              <p className="mt-2 text-sm text-slate-500">Loading saved prices…</p>
-            )}
-            {packNote && <p className="mt-2 text-sm text-slate-600">{packNote}</p>}
-            {pack !== null && pack.length > 0 && (
-              <>
-                <p className="mt-1 text-[11px] text-slate-600">
-                  {`${pack.filter((item) => item.price).length} of ${pack.length} lines have a saved store price. A line with no price says so; we never guess one.`}
-                </p>
-                <ul className="mt-3 divide-y divide-slate-100 border-y border-slate-100">
-                  {pack.map((item) => (
-                    <li key={item.label} className="flex items-start justify-between gap-3 py-2.5">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-slate-900">
-                          {item.label}
-                          {item.quantity > 1 ? ` × ${item.quantity}` : ""}
-                        </p>
-                        {item.price ? (
-                          <>
-                            <a
-                              href={item.price.productUrl}
-                              target="_blank"
-                              rel="noreferrer noopener"
-                              className="text-xs text-forest underline decoration-brass decoration-2 underline-offset-2 hover:text-brass-ink"
-                            >
-                              {item.price.productName}
-                            </a>
-                            <p className="text-[11px] text-slate-500">
-                              {item.price.storeName}
-                              {item.price.variant ? ` · ${item.price.variant}` : ""} ·{" "}
-                              {item.price.old ? "old — confirm" : item.price.readLabel}
-                            </p>
-                          </>
-                        ) : (
-                          <p className="text-xs text-slate-500">No price found yet.</p>
-                        )}
-                      </div>
-                      <div className="shrink-0 text-right">
-                        {item.price ? (
-                          <>
-                            <p className="text-sm font-semibold text-slate-900">
-                              {item.price.priceText}
-                            </p>
-                            {item.quantity > 1 && (
-                              <p className="text-[11px] text-slate-500">
-                                {item.price.priceText} each
-                              </p>
-                            )}
-                          </>
-                        ) : (
-                          <p className="text-xs text-slate-500">—</p>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-3 text-sm text-slate-700">
-                  <span className="font-semibold">
-                    {`Pack total: ${packTotalText(
-                      pack.map((item) => ({
-                        quantity: item.quantity,
-                        priceCents: item.price?.priceCents ?? null,
-                      })),
-                    )}`}
-                  </span>{" "}
-                  — the sum of these saved prices. Freight and tax are separate.
-                </p>
-              </>
-            )}
-            <p className="mt-3 text-xs text-slate-600">
-              Store prices and grants are open to everyone. An account adds saving and drafting.
-            </p>
-          </section>
         </div>
         {/* The count is already in the status row above, so on a phone this bar
             keeps one short button and gives the list the rest of the screen. */}
         <div className="flex shrink-0 flex-col gap-2 border-t border-forest/10 bg-paper p-2.5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <p className="hidden text-xs text-slate-600 sm:block">
+          <p className="hidden min-w-0 flex-1 text-xs text-slate-600 sm:block">
             {rows === null
               ? "Preview only."
               : total === 0 && load?.directoryFailed
@@ -1040,7 +923,7 @@ export function PublicGrantsPreview({
           <button
             type="button"
             onClick={onSignIn}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-forest px-4 py-2 text-sm font-bold text-white transition hover:bg-forest-hover sm:px-5 sm:py-2.5"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-forest px-4 py-2 text-sm font-bold text-white transition hover:bg-forest-hover sm:shrink-0 sm:whitespace-nowrap sm:px-5 sm:py-2.5"
           >
             Save and draft with an account
             <ArrowRight className="h-4 w-4" />

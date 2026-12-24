@@ -1,14 +1,10 @@
 {
-  "syncedAt": "2026-12-24T13:42:36.159Z",
+  "syncedAt": "2026-12-24T22:23:30.781Z",
   "today": "2026-12-24",
   "closedByDate": [],
   "closedByPage": [],
   "reopened": [],
   "reviewItems": [
-    {
-      "id": "ulster-county-entrepreneur-employment-grant",
-      "reason": "page check: unreachable (HTTP 403)"
-    },
     {
       "id": "tn-launchtn-innovation",
       "reason": "page check: unreachable"
@@ -27,11 +23,11 @@
     },
     {
       "id": "ifundwomen-startup-accelerator-grant",
-      "reason": "page check: unreachable (HTTP 403)"
+      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
     {
       "id": "honeycomb-celebration-grant",
-      "reason": "page check: unreachable (HTTP 403)"
+      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
     {
       "id": "herrise-microgrant",
@@ -39,7 +35,7 @@
     },
     {
       "id": "nase-growth-grant",
-      "reason": "page check: unreachable (HTTP 403)"
+      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
     {
       "id": "skys-the-limit-friends-family-fund",
@@ -47,7 +43,11 @@
     },
     {
       "id": "freed-fellowship-grant",
-      "reason": "page check: unreachable (HTTP 403)"
+      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
+    },
+    {
+      "id": "secretsos-small-business-grant",
+      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
     {
       "id": "mn-business-energy-retrofit",
@@ -62,12 +62,12 @@
       "reason": "page check: moved (HTTP 200)"
     },
     {
-      "id": "la-county-vendor-formalization-grant",
-      "reason": "page check: moved (HTTP 200)"
+      "id": "live-free-business-alliance-grant",
+      "reason": "page check: check (HTTP 200)"
     },
     {
       "id": "mi-mistep",
-      "reason": "page check: unreachable (HTTP 403)"
+      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
     {
       "id": "mn-promise-act-grant",
@@ -75,11 +75,11 @@
     },
     {
       "id": "ny-global-ny-fund-grant",
-      "reason": "page check: unreachable (HTTP 403)"
+      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
     {
       "id": "ny-global-ny-step",
-      "reason": "page check: unreachable (HTTP 403)"
+      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     }
   ],
   "dbClosed": [],
@@ -91,10 +91,10 @@
   },
   "pages": {
     "ulster-county-entrepreneur-employment-grant": {
-      "verdict": "unreachable",
-      "httpStatus": 403,
+      "verdict": "ok",
+      "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 0,
+      "consecutiveOk": 1,
       "checkedAt": "2026-12-24"
     },
     "diamond-challenge-2027": {
@@ -102,7 +102,8 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://diamondchallenge.org/competition/"
     },
     "pentorship-reinvent-the-will-grant": {
       "verdict": "ok",
@@ -116,14 +117,16 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://www.uaa.alaska.edu/academics/college-of-health/departments/center-for-human-development/megrant/"
     },
     "michigan-founders-fund-pre-accelerator": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://michiganfoundersfund.org/pre-accelerator/"
     },
     "skip-10k-growth-grant": {
       "verdict": "ok",
@@ -201,7 +204,8 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://www.greenvillesc.gov/opportunity-community-development-grant"
     },
     "seattle-storefront-security-fund": {
       "verdict": "ok",
@@ -218,7 +222,7 @@
       "checkedAt": "2026-12-24"
     },
     "hiring-our-heroes-small-business-grant": {
-      "verdict": "unreachable",
+      "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
@@ -229,7 +233,8 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://visionaries.co/helen-grant/"
     },
     "hustlers-microgrant": {
       "verdict": "unreachable",
@@ -246,14 +251,14 @@
       "checkedAt": "2026-12-24"
     },
     "ifundwomen-startup-accelerator-grant": {
-      "verdict": "unreachable",
+      "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
       "checkedAt": "2026-12-24"
     },
     "honeycomb-celebration-grant": {
-      "verdict": "unreachable",
+      "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
@@ -295,7 +300,7 @@
       "checkedAt": "2026-12-24"
     },
     "nase-growth-grant": {
-      "verdict": "unreachable",
+      "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
@@ -309,7 +314,7 @@
       "checkedAt": "2026-12-24"
     },
     "freed-fellowship-grant": {
-      "verdict": "unreachable",
+      "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
@@ -337,10 +342,10 @@
       "checkedAt": "2026-12-24"
     },
     "secretsos-small-business-grant": {
-      "verdict": "ok",
-      "httpStatus": 200,
+      "verdict": "blocked",
+      "httpStatus": 403,
       "consecutiveGone": 0,
-      "consecutiveOk": 2,
+      "consecutiveOk": 0,
       "checkedAt": "2026-12-24"
     },
     "her-agenda-breakthrough-grant": {
@@ -400,17 +405,19 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://scra.org/get-support/get-startup-funding/"
     },
     "shophand-small-business-boost": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://www.shophand.com/small-business-boost-grant"
     },
     "coach-k-legacy-christmas-grant": {
-      "verdict": "unreachable",
+      "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
@@ -428,13 +435,14 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://action.etsy.com/program/etsy-disaster-relief-fund/"
     },
     "la-county-vendor-formalization-grant": {
-      "verdict": "moved",
+      "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 0,
+      "consecutiveOk": 1,
       "checkedAt": "2026-12-24"
     },
     "defiance-county-homegrown-grant": {
@@ -442,13 +450,14 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://www.defiancecountyed.com/homegrown"
     },
     "live-free-business-alliance-grant": {
-      "verdict": "ok",
+      "verdict": "check",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 2,
+      "consecutiveOk": 0,
       "checkedAt": "2026-12-24"
     },
     "nebraska-child-care-quality-grant": {
@@ -470,7 +479,8 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://futureneenah.org/downtown-business-resources/grants-and-resources/"
     },
     "girlfuture-business-entrepreneurship-grant": {
       "verdict": "ok",
@@ -501,7 +511,7 @@
       "checkedAt": "2026-12-24"
     },
     "mi-mistep": {
-      "verdict": "unreachable",
+      "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
@@ -534,7 +544,8 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://export.business.ca.gov/export-vouchers/"
     },
     "ca-cusp-direct-relief": {
       "verdict": "ok",
@@ -586,14 +597,14 @@
       "checkedAt": "2026-12-24"
     },
     "ny-global-ny-fund-grant": {
-      "verdict": "unreachable",
+      "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
       "checkedAt": "2026-12-24"
     },
     "ny-global-ny-step": {
-      "verdict": "unreachable",
+      "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
@@ -611,7 +622,8 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://www.njcsit.gov/catalyst-research-and-development-rd-voucher-pilot-program-round-2/"
     },
     "pa-small-business-advantage-grant": {
       "verdict": "ok",
@@ -625,7 +637,8 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://dced.pa.gov/programs/wednetpa/"
     },
     "pa-creative-entrepreneur-accelerator": {
       "verdict": "ok",
@@ -639,21 +652,24 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://www.pa.gov/services/pda/apply-for-the-farm-vitality-grant"
     },
     "ne-sbir-sttr-phase-0": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://opportunity.nebraska.gov/programs/business/sbir-sttr/"
     },
     "nsf-sbir-phase-1": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://seedfund.nsf.gov/our-program/"
     },
     "doe-sbir-phase-1": {
       "verdict": "check",
@@ -667,7 +683,8 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-24"
+      "checkedAt": "2026-12-24",
+      "redirectedTo": "https://www.nasa.gov/sbir_sttr/"
     },
     "ia-pappajohn-venture-competition": {
       "verdict": "ok",

@@ -1,7 +1,7 @@
 {
   "name": "AutoGrant AI",
   "short_name": "AutoGrant",
-  "description": "Find grants you do not repay and build ready-to-file applications.",
+  "description": "Find small business grants you do not repay and prepare your application drafts.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

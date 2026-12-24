@@ -133,6 +133,19 @@ function withoutClosure(program) {
   return rest;
 }
 
+/** True when both URLs are valid HTTPS addresses on the same host. */
+function sameHostHttpsUrl(from, to) {
+  try {
+    const left = new URL(from);
+    const right = new URL(to);
+    if (left.protocol !== "https:" || right.protocol !== "https:") return false;
+    const normal = (host) => host.toLowerCase().replace(/^www\./u, "");
+    return normal(left.hostname) === normal(right.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Apply the page checks to the checked directory. Pure: takes the per-row
  * check results and returns the next rows, the changes and the state that the
@@ -142,8 +155,10 @@ export function applyPageChecks(programs, checksById, { today, previousPages = {
   if (!validDay(today)) throw new Error("Expected a calendar date");
   const closed = [];
   const reopened = [];
+  const redirects = [];
   const review = [];
   const pages = {};
+  const redirected = new Map();
   const next = programs.map((program) => {
     const check = checksById?.[program.id];
     if (!check) return program;
@@ -166,6 +181,19 @@ export function applyPageChecks(programs, checksById, { today, previousPages = {
       checkedAt: today,
     };
     if (program.reviewReason) return program;
+
+    // A clean read that lands on another page of the same site fixes the stored
+    // link. A redirect to another host stays untouched for review.
+    if (
+      check.verdict === "ok" &&
+      check.sameHost !== false &&
+      typeof check.redirectedTo === "string" &&
+      check.redirectedTo !== program.sourceUrl &&
+      sameHostHttpsUrl(program.sourceUrl, check.redirectedTo)
+    ) {
+      redirects.push({ id: program.id, from: program.sourceUrl, to: check.redirectedTo });
+      redirected.set(program.id, check.redirectedTo);
+    }
 
     if (program.status === "open") {
       if (check.verdict === "says-closed" && check.sameHost === false) {
@@ -199,7 +227,10 @@ export function applyPageChecks(programs, checksById, { today, previousPages = {
       if (check.verdict !== "ok") {
         review.push({
           id: program.id,
-          reason: `page check: ${check.verdict}${check.httpStatus ? ` (HTTP ${check.httpStatus})` : ""}`,
+          reason:
+            check.verdict === "blocked"
+              ? `funder page blocked the automated read${check.httpStatus ? ` (HTTP ${check.httpStatus})` : ""}; confirm in a browser`
+              : `page check: ${check.verdict}${check.httpStatus ? ` (HTTP ${check.httpStatus})` : ""}`,
         });
       }
       return program;
@@ -266,7 +297,14 @@ export function applyPageChecks(programs, checksById, { today, previousPages = {
 
     return program;
   });
-  return { programs: next, closed, reopened, review, pages };
+  const updatedPrograms = next.map((program) => {
+    const target = redirected.get(program.id);
+    return target ? { ...program, sourceUrl: target } : program;
+  });
+  for (const [id, target] of redirected) {
+    if (pages[id]) pages[id].redirectedTo = target;
+  }
+  return { programs: updatedPrograms, closed, reopened, redirects, review, pages };
 }
 
 /**

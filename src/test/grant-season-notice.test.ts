@@ -31,18 +31,30 @@ describe("grant season notice", () => {
     expect(titles.size).toBe(12);
   });
 
-  it("says December is quiet and points to January and February", () => {
+  it("states only what the directory shows and avoids unverified seasonal trends", () => {
     const december = grantSeasonNotice("2026-12-23");
     expect(december.label).toBe("December");
-    expect(december.title).toMatch(/quiet/iu);
-    expect(december.body).toMatch(/January and February/u);
-    expect(december.body).toMatch(/Fewer new rounds open in December/u);
+    expect(december.title).toMatch(/December/u);
+    expect(december.body).toMatch(/funder's own page/iu);
     expect(december.tip).toMatch(/rolling/iu);
+    const all = `${december.title} ${december.body} ${december.tip}`;
+    expect(all).not.toMatch(/fewer|quiet|busiest|usually|many programs|often open/iu);
 
     const january = grantSeasonNotice("2027-01-05");
     expect(january.label).toBe("January");
     expect(january.title).not.toBe(december.title);
     expect(january.body).not.toBe(december.body);
+  });
+
+  it("gives every month its own truthful tip", () => {
+    const tips = new Set<string>();
+    for (let month = 0; month < 12; month += 1) {
+      const notice = grantSeasonNotice(new Date(2026, month, 15));
+      expect(notice.body).toContain(notice.label);
+      expect(notice.body).toMatch(/funder's own page/iu);
+      tips.add(notice.tip);
+    }
+    expect(tips.size).toBe(12);
   });
 
   it("rotates on the first day of the next month", () => {
@@ -61,9 +73,7 @@ describe("grant season notice", () => {
           const words = countWords(sentence);
           const grade = readingGrade(sentence);
           if (words > 22 || grade > 9) {
-            failures.push(
-              `${notice.label}: grade ${grade}, ${words} words — "${sentence}"`,
-            );
+            failures.push(`${notice.label}: grade ${grade}, ${words} words — "${sentence}"`);
           }
         }
       }

@@ -251,11 +251,9 @@ function RootGate() {
   const [showAuth, setShowAuth] = useState(false);
   // A visitor can open the directory without an account; only matching, saving
   // and drafting are behind sign-in.
-  const [showPreview, setShowPreview] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("try") === "1",
-  );
+  // Start closed on the server and on the first client render so hydration
+  // matches. The effect below opens it for /?try=1 after hydration.
+  const [showPreview, setShowPreview] = useState(false);
   const [authError, setAuthError] = useState("");
 
   useEffect(() => {

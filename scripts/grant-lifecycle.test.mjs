@@ -162,6 +162,90 @@ test("an unreachable page keeps the row open as a review item", () => {
   assert.match(result.review[0].reason, /unreachable/);
 });
 
+test("a blocked page stays open and asks a person to confirm in a browser", () => {
+  const result = applyPageChecks(
+    [openRow()],
+    { "example-grant": { verdict: "blocked", httpStatus: 403 } },
+    { today: TODAY, previousPages: {} },
+  );
+  assert.equal(result.programs[0].status, "open");
+  assert.equal(result.closed.length, 0);
+  assert.equal(result.review.length, 1);
+  assert.match(result.review[0].reason, /blocked the automated read \(HTTP 403\)/u);
+  assert.match(result.review[0].reason, /confirm in a browser/u);
+});
+
+test("a clean same-host redirect fixes the stored link; another host or a weak check never does", () => {
+  const base = openRow({ sourceUrl: "https://example.org/old-grant" });
+  const fixed = applyPageChecks(
+    [base],
+    {
+      "example-grant": {
+        verdict: "ok",
+        httpStatus: 200,
+        sameHost: true,
+        redirectedTo: "https://example.org/programs/new-grant",
+      },
+    },
+    { today: TODAY, previousPages: {} },
+  );
+  assert.equal(fixed.programs[0].sourceUrl, "https://example.org/programs/new-grant");
+  assert.equal(fixed.programs[0].status, "open");
+  assert.deepEqual(fixed.redirects, [
+    {
+      id: "example-grant",
+      from: "https://example.org/old-grant",
+      to: "https://example.org/programs/new-grant",
+    },
+  ]);
+  assert.equal(fixed.pages["example-grant"].redirectedTo, "https://example.org/programs/new-grant");
+
+  const offHost = applyPageChecks(
+    [base],
+    {
+      "example-grant": {
+        verdict: "ok",
+        httpStatus: 200,
+        sameHost: false,
+        redirectedTo: "https://elsewhere.org/new-grant",
+      },
+    },
+    { today: TODAY, previousPages: {} },
+  );
+  assert.equal(offHost.programs[0].sourceUrl, "https://example.org/old-grant");
+  assert.equal(offHost.redirects.length, 0);
+
+  const weak = applyPageChecks(
+    [base],
+    {
+      "example-grant": {
+        verdict: "moved",
+        httpStatus: 200,
+        sameHost: true,
+        redirectedTo: "https://example.org/programs/new-grant",
+      },
+    },
+    { today: TODAY, previousPages: {} },
+  );
+  assert.equal(weak.programs[0].sourceUrl, "https://example.org/old-grant");
+  assert.equal(weak.redirects.length, 0);
+
+  const unsafe = applyPageChecks(
+    [base],
+    {
+      "example-grant": {
+        verdict: "ok",
+        httpStatus: 200,
+        sameHost: true,
+        redirectedTo: "http://example.org/programs/new-grant",
+      },
+    },
+    { today: TODAY, previousPages: {} },
+  );
+  assert.equal(unsafe.programs[0].sourceUrl, "https://example.org/old-grant");
+  assert.equal(unsafe.redirects.length, 0);
+});
+
 test("a page-closed row reopens after two clean reads when its stored window is still valid", () => {
   const rolling = openRow({
     id: "rolling",

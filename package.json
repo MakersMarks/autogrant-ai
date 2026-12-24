@@ -4,7 +4,7 @@
   "sideEffects": false,
   "type": "module",
   "scripts": {
-    "check:grants": "node --test scripts/grant-lifecycle.test.mjs scripts/grant-review.test.mjs scripts/tracked-state.test.mjs && node scripts/check-grant-sources.mjs && node scripts/watchlist-recheck.mjs && node scripts/openings-check.mjs",
+    "check:grants": "node --test scripts/grant-lifecycle.test.mjs scripts/grant-review.test.mjs scripts/tracked-state.test.mjs scripts/grant-review-issue.test.mjs scripts/sync-california-grants.test.mjs && node scripts/check-grant-sources.mjs && node scripts/watchlist-recheck.mjs && node scripts/openings-check.mjs",
     "directory:snapshot": "bun scripts/build-public-directory.ts",
     "grants:lifecycle": "node scripts/sync-grant-lifecycle.mjs",
     "openings:due": "node scripts/openings-check.mjs",

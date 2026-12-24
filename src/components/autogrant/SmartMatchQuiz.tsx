@@ -83,7 +83,7 @@ export function SmartMatchQuiz() {
     // H1 and the page description, so a crawler reads a real page even before
     // the saved profile arrives from the browser.
     return (
-      <main className="min-h-[100svh] bg-paper px-4 py-10 text-forest">
+      <main id="main-content" className="min-h-[100svh] bg-paper px-4 py-10 text-forest">
         <JsonLd
           data={pageGraph({
             path: "/discover-profile",
@@ -190,7 +190,10 @@ export function SmartMatchQuiz() {
   };
 
   return (
-    <main className="flex h-[100svh] flex-col overflow-hidden bg-paper text-forest">
+    <main
+      id="main-content"
+      className="flex h-[100svh] flex-col overflow-hidden bg-paper text-forest"
+    >
       <header className="ag-hero-glow shrink-0 border-b-2 border-brass bg-forest text-white">
         <div className="mx-auto w-full max-w-lg px-4 pb-4 pt-4">
           <div className="flex items-start justify-between gap-3">

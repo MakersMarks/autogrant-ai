@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Weekly source check.
+ * Daily source check.
  *
  * Every programme in the directory carries the funder's own link. Links rot,
  * pages move, and a page can start saying "closed". This script opens each
@@ -70,6 +70,9 @@ export function judgeRow(row, html, status = 200) {
   // A branded error page can contain the funder's entire name.
   // Rate limits and access refusals call for review, not automatic removal.
   if (status === 404 || status === 410) return { verdict: "moved" };
+  // A refusal (login wall, bot check or rate limit) is not evidence that the
+  // page is gone. Mark it blocked so a person can confirm it in a browser.
+  if ([401, 403, 406, 429, 451].includes(status)) return { verdict: "blocked" };
   if (status < 200 || status >= 300) return { verdict: "unreachable" };
   const text = visibleText(html);
   // A JavaScript shell provides no evidence that a program moved or closed.
@@ -100,6 +103,26 @@ export function judgeRow(row, html, status = 200) {
   };
 }
 
+/**
+ * Request headers a normal browser sends when it opens a page. Many funder
+ * sites refuse a non-browser user agent, so the checker and lifecycle read use
+ * the same browser shape and still leave a refusal as a review item.
+ */
+export const BROWSER_HEADERS = {
+  "user-agent":
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "accept-language": "en-US,en;q=0.9",
+  "sec-ch-ua": '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+  "sec-ch-ua-mobile": "?0",
+  "sec-ch-ua-platform": '"Linux"',
+  "sec-fetch-dest": "document",
+  "sec-fetch-mode": "navigate",
+  "sec-fetch-site": "none",
+  "sec-fetch-user": "?1",
+  "upgrade-insecure-requests": "1",
+};
+
 export async function fetchSource(url) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25000);
@@ -107,11 +130,7 @@ export async function fetchSource(url) {
     const response = await fetch(url, {
       signal: controller.signal,
       redirect: "follow",
-      headers: {
-        "user-agent":
-          "AutoGrant-SourceCheck/1.0 (+https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev/trust)",
-        accept: "text/html,application/xhtml+xml",
-      },
+      headers: BROWSER_HEADERS,
     });
     const body = await response.text();
     return { status: response.status, finalUrl: response.url, bytes: body.length, body };

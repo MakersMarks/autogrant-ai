@@ -33,23 +33,28 @@ export function StorageNotice() {
     <div
       role="region"
       aria-label="Browser storage notice"
-      className="fixed inset-x-3 bottom-3 z-[60] mx-auto flex max-w-3xl flex-col gap-3 rounded-xl border border-brass/50 bg-white p-4 text-xs text-slate-700 shadow-xl sm:flex-row sm:items-center sm:justify-between"
+      className="border-t border-brass/40 bg-white px-4 py-3 text-xs text-slate-700"
     >
-      <p>
-        AutoGrant saves a few items in your browser. They keep you signed in and count visits. The
-        site sets no ad cookies. Read the{" "}
-        <Link to="/privacy" className="font-semibold text-forest underline decoration-brass decoration-2 underline-offset-2">
-          privacy page
-        </Link>
-        .
-      </p>
-      <button
-        type="button"
-        onClick={accept}
-        className="min-h-11 shrink-0 rounded-lg bg-forest px-5 py-2 text-xs font-semibold text-white transition hover:bg-forest-hover sm:min-h-10"
-      >
-        OK
-      </button>
+      <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <p>
+          AutoGrant saves a few items in your browser. They keep you signed in and count visits. The
+          site sets no ad cookies. Read the{" "}
+          <Link
+            to="/privacy"
+            className="font-semibold text-forest underline decoration-brass decoration-2 underline-offset-2"
+          >
+            privacy page
+          </Link>
+          .
+        </p>
+        <button
+          type="button"
+          onClick={accept}
+          className="min-h-11 shrink-0 rounded-lg bg-forest px-5 py-2 text-xs font-semibold text-white transition hover:bg-forest-hover"
+        >
+          OK
+        </button>
+      </div>
     </div>
   );
 }

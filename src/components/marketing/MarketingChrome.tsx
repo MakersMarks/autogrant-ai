@@ -131,51 +131,51 @@ export function MarketingHeader({ active }: { active?: "about" | "trust" | "try"
           </a>
         </div>
       )}
+      {/* In flow, not fixed: the notice pushes the page down and never covers
+          content or a dialog. It shows once until the visitor accepts it. */}
+      <StorageNotice />
     </header>
   );
 }
 
 export function MarketingFooter() {
   return (
-    <>
-      <footer className="border-t border-[#C59B27]/35 bg-[#0A2E23] text-white/70">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto] md:items-start">
-          <div>
-            <p className="font-headline text-xl font-semibold text-white">AutoGrant AI</p>
-            <p className="mt-2 max-w-xs text-xs leading-relaxed text-white/65">
-              Grants and prizes only. Built by Magonee in Iowa.
-            </p>
-            <p className="mt-1 text-xs text-white/50">© 2026 AutoGrant AI</p>
-          </div>
-          <nav className="flex max-w-md flex-wrap gap-x-6 gap-y-3 text-xs md:justify-end">
-            <Link to="/about" className={footerLink}>
-              About
-            </Link>
-            <Link to="/discover-profile" className={footerLink}>
-              Grant match quiz
-            </Link>
-            <a href="/grants" className={footerLink}>
-              Grants by owner, trade &amp; state
-            </a>
-            <a href="/?try=1" className={footerLink}>
-              Browse grants
-            </a>
-            <Link to="/trust" className={footerLink}>
-              Trust
-            </Link>
-            <Link to="/privacy" className={footerLink}>
-              Privacy &amp; AI use
-            </Link>
-            <Link to="/terms" className={footerLink}>
-              Terms of use
-            </Link>
-            <a href="/?signin=1" className={footerLink}>
-              Log in
-            </a>
-          </nav>
+    <footer className="border-t border-[#C59B27]/35 bg-[#0A2E23] text-white/70">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto] md:items-start">
+        <div>
+          <p className="font-headline text-xl font-semibold text-white">AutoGrant AI</p>
+          <p className="mt-2 max-w-xs text-xs leading-relaxed text-white/65">
+            Grants and prizes only. Built by Magonee in Iowa.
+          </p>
+          <p className="mt-1 text-xs text-white/50">© 2026 AutoGrant AI</p>
         </div>
-      </footer>
-      <StorageNotice />
-    </>
+        <nav className="flex max-w-md flex-wrap gap-x-6 gap-y-3 text-xs md:justify-end">
+          <Link to="/about" className={footerLink}>
+            About
+          </Link>
+          <Link to="/discover-profile" className={footerLink}>
+            Grant match quiz
+          </Link>
+          <a href="/grants" className={footerLink}>
+            Grants by owner, trade &amp; state
+          </a>
+          <a href="/?try=1" className={footerLink}>
+            Browse grants
+          </a>
+          <Link to="/trust" className={footerLink}>
+            Trust
+          </Link>
+          <Link to="/privacy" className={footerLink}>
+            Privacy &amp; AI use
+          </Link>
+          <Link to="/terms" className={footerLink}>
+            Terms of use
+          </Link>
+          <a href="/?signin=1" className={footerLink}>
+            Log in
+          </a>
+        </nav>
+      </div>
+    </footer>
   );
 }
