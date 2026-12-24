@@ -13,10 +13,14 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { snapshotContentChanged } from "./grant-lifecycle.mjs";
 import { computePublicDirectoryRulesHash } from "./public-directory-rules-hash.mjs";
 import { fetchSiteGrantRows } from "../src/lib/grants/public-directory-source.ts";
 import { directoryPreviewPrograms, directoryUpdatedAt } from "../src/lib/grants/directory.ts";
-import { livePublicDirectoryRows, mergePublicDirectory } from "../src/lib/grants/live-public-directory.ts";
+import {
+  livePublicDirectoryRows,
+  mergePublicDirectory,
+} from "../src/lib/grants/live-public-directory.ts";
 import {
   PUBLIC_HUBS,
   hubGroups,
@@ -52,7 +56,10 @@ function loadLocalEnv(): void {
     if (!trimmed || trimmed.startsWith("#")) continue;
     const eq = trimmed.indexOf("=");
     if (eq <= 0) continue;
-    const key = trimmed.slice(0, eq).replace(/^export\s+/u, "").trim();
+    const key = trimmed
+      .slice(0, eq)
+      .replace(/^export\s+/u, "")
+      .trim();
     let value = trimmed.slice(eq + 1).trim();
     if (
       (value.startsWith('"') && value.endsWith('"')) ||
@@ -61,6 +68,14 @@ function loadLocalEnv(): void {
       value = value.slice(1, -1);
     }
     if (key && process.env[key] === undefined) process.env[key] = value;
+  }
+}
+
+function readPreviousSnapshot(path: string): unknown {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return null;
   }
 }
 
@@ -197,6 +212,14 @@ async function main(): Promise<void> {
         if (!rowIds.has(id)) throw new Error(`State ${code} references missing row ${id}.`);
       }
     }
+  }
+
+  const previousSnapshot = readPreviousSnapshot(outPath);
+  if (!snapshotContentChanged(previousSnapshot, snapshot)) {
+    console.log(
+      `No public content change; keeping the previous snapshot at ${outPath} (${snapshot.totalOpen} open, ${rows.length} rows).`,
+    );
+    return;
   }
 
   const json = `${JSON.stringify(snapshot)}\n`;

@@ -14,6 +14,7 @@
  *   future deadline, business eligibility and an application route.
  * - No row is ever deleted and no fact is invented.
  */
+import { isDeepStrictEqual } from "node:util";
 import {
   admissionProblem,
   amountFromPage,
@@ -147,11 +148,15 @@ export function applyPageChecks(programs, checksById, { today, previousPages = {
     const check = checksById?.[program.id];
     if (!check) return program;
     const gone = check.httpStatus === 404 || check.httpStatus === 410;
+    // Both counters stop at two: that is the most the next run needs, and a
+    // higher number would change the status file every day for no reason.
     const consecutiveGone = gone
-      ? (Number(previousPages?.[program.id]?.consecutiveGone) || 0) + 1
+      ? Math.min(2, (Number(previousPages?.[program.id]?.consecutiveGone) || 0) + 1)
       : 0;
     const consecutiveOk =
-      check.verdict === "ok" ? (Number(previousPages?.[program.id]?.consecutiveOk) || 0) + 1 : 0;
+      check.verdict === "ok"
+        ? Math.min(2, (Number(previousPages?.[program.id]?.consecutiveOk) || 0) + 1)
+        : 0;
     pages[program.id] = {
       verdict: check.verdict,
       httpStatus: check.httpStatus,
@@ -400,4 +405,102 @@ export function watchlistPromotion({ entry, html, url, nowIso = new Date().toISO
   const problem = admissionProblem(row);
   if (problem) return { ok: false, reason: problem };
   return { ok: true, row: { ...row, source_system: WATCHLIST_PROMOTED_SOURCE } };
+}
+
+function normalizedSnapshotValue(value, key) {
+  if (Array.isArray(value)) {
+    const items = value.map((item) => normalizedSnapshotValue(item));
+    // A federal eligibility list is a set, so its order is not a content change.
+    return key === "eligible_entity_types" ? items.map(String).sort() : items;
+  }
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [childKey, childValue] of Object.entries(value)) {
+      out[childKey] = normalizedSnapshotValue(childValue, childKey);
+    }
+    return out;
+  }
+  return value;
+}
+
+function snapshotContent(snapshot) {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return snapshot ?? null;
+  const content = normalizedSnapshotValue(snapshot);
+  delete content.generatedAt;
+  delete content.today;
+  delete content.checkedDate;
+  return content;
+}
+
+/**
+ * True when a rebuilt public snapshot differs in public content. Build stamps
+ * (generatedAt, today, checkedDate) alone are not a change.
+ */
+export function snapshotContentChanged(previousSnapshot, nextSnapshot) {
+  if (!previousSnapshot) return nextSnapshot != null;
+  return !isDeepStrictEqual(snapshotContent(previousSnapshot), snapshotContent(nextSnapshot));
+}
+
+function sortedIds(list) {
+  return (Array.isArray(list) ? list : [])
+    .map((item) => (typeof item === "string" ? item : (item?.id ?? item?.rowId ?? "")))
+    .filter(Boolean)
+    .sort();
+}
+
+/**
+ * The part of the lifecycle status that future runs and the public site care
+ * about: grants that changed, watchlist results, and the two-check counters
+ * that can close an open row or reopen a closed row. Timestamps, page-check
+ * dates, review items and extra clean reads on open rows are left out.
+ */
+function statusDecisionState(status, programs = []) {
+  const programStatus = new Map((programs ?? []).map((program) => [program?.id, program?.status]));
+  const pages = {};
+  for (const id of Object.keys(status?.pages ?? {}).sort()) {
+    const page = status.pages[id] ?? {};
+    const rowStatus = programStatus.get(id);
+    if (rowStatus === "closed") {
+      pages[id] = { consecutiveOk: Number(page.consecutiveOk) || 0 };
+    } else if (rowStatus === "open") {
+      pages[id] = { consecutiveGone: Number(page.consecutiveGone) || 0 };
+    } else if (rowStatus === undefined) {
+      pages[id] = {
+        consecutiveGone: Number(page.consecutiveGone) || 0,
+        consecutiveOk: Number(page.consecutiveOk) || 0,
+      };
+    }
+  }
+  const watchlist = status?.watchlist ?? {};
+  return {
+    closedByDate: sortedIds(status?.closedByDate),
+    closedByPage: sortedIds(status?.closedByPage),
+    reopened: sortedIds(status?.reopened),
+    dbClosed: sortedIds(status?.dbClosed),
+    dbSyncSkipped: Boolean(status?.dbSyncSkipped),
+    watchlist: {
+      admitted: sortedIds(watchlist.admitted),
+      results: (Array.isArray(watchlist.results) ? watchlist.results : []).map(
+        (result) =>
+          `${result?.id ?? ""}:${result?.outcome ?? ""}:${result?.rowId ?? ""}:${result?.reason ?? ""}`,
+      ),
+    },
+    pages,
+  };
+}
+
+/** True when the next lifecycle status has a change that the next run needs. */
+export function statusNeedsWrite(previousStatus, nextStatus, programs = []) {
+  if (
+    !previousStatus ||
+    typeof previousStatus !== "object" ||
+    Array.isArray(previousStatus) ||
+    Object.keys(previousStatus).length === 0
+  ) {
+    return true;
+  }
+  return !isDeepStrictEqual(
+    statusDecisionState(previousStatus, programs),
+    statusDecisionState(nextStatus, programs),
+  );
 }

@@ -10,6 +10,8 @@ import {
   closeExpiredSiteGrants,
   formatLongDate,
   futureDeadlineFromHtml,
+  snapshotContentChanged,
+  statusNeedsWrite,
   upsertSiteGrant,
   watchlistPromotion,
 } from "./grant-lifecycle.mjs";
@@ -283,6 +285,31 @@ test("kalamazoo-style closed rows and held rows never reopen from a weak check",
   assert.equal(result.reopened.length, 0);
 });
 
+test("page check counters stop at two so the status file stops changing", () => {
+  const open = openRow({ id: "open" });
+  const expired = openRow({
+    id: "expired",
+    status: "closed",
+    closeDate: "2026-12-01",
+    closedOn: "2026-12-02",
+    closedReason: CLOSED_BY_DATE_REASON,
+  });
+  const result = applyPageChecks(
+    [open, expired],
+    {
+      open: { verdict: "ok", httpStatus: 200 },
+      expired: { verdict: "ok", httpStatus: 200 },
+    },
+    {
+      today: TODAY,
+      previousPages: { open: { consecutiveOk: 9 }, expired: { consecutiveOk: 9 } },
+    },
+  );
+  assert.equal(result.pages.open.consecutiveOk, 2);
+  assert.equal(result.pages.expired.consecutiveOk, 2);
+  assert.equal(result.programs[1].status, "closed");
+});
+
 test("reads only a labelled future deadline from a page", () => {
   const html =
     "<html><body><p>Grant awards of up to $10,000 for small businesses.</p>" +
@@ -435,4 +462,147 @@ test("watchlist promotion needs the funder's own page with an award, deadline an
   assert.match(calls[0].url, /on_conflict=id/u);
   assert.equal(calls[0].init.method, "POST");
   assert.match(calls[0].init.headers.prefer, /resolution=merge-duplicates/u);
+});
+
+test("status file needs a write only for grants, watchlist results or two-check counters", () => {
+  const programs = [
+    { id: "open", status: "open" },
+    { id: "gone", status: "open" },
+    { id: "closed", status: "closed" },
+  ];
+  const base = {
+    syncedAt: "2026-12-24T06:00:00.000Z",
+    today: "2026-12-24",
+    closedByDate: [],
+    closedByPage: [],
+    reopened: [],
+    reviewItems: [],
+    dbClosed: [],
+    dbSyncSkipped: false,
+    watchlist: { checked: 0, admitted: [], results: [] },
+    pages: {
+      open: {
+        verdict: "ok",
+        httpStatus: 200,
+        consecutiveGone: 0,
+        consecutiveOk: 1,
+        checkedAt: "2026-12-24",
+      },
+      gone: {
+        verdict: "ok",
+        httpStatus: 200,
+        consecutiveGone: 0,
+        consecutiveOk: 1,
+        checkedAt: "2026-12-24",
+      },
+      closed: {
+        verdict: "ok",
+        httpStatus: 200,
+        consecutiveGone: 0,
+        consecutiveOk: 0,
+        checkedAt: "2026-12-24",
+      },
+    },
+  };
+  const stampOnly = {
+    ...base,
+    syncedAt: "2026-12-25T05:15:00.000Z",
+    today: "2026-12-25",
+    reviewItems: [{ id: "open", reason: "page check: unreachable" }],
+    pages: {
+      open: {
+        verdict: "unreachable",
+        httpStatus: 0,
+        consecutiveGone: 0,
+        consecutiveOk: 7,
+        checkedAt: "2026-12-25",
+      },
+      gone: {
+        verdict: "ok",
+        httpStatus: 200,
+        consecutiveGone: 0,
+        consecutiveOk: 8,
+        checkedAt: "2026-12-25",
+      },
+      closed: {
+        verdict: "ok",
+        httpStatus: 200,
+        consecutiveGone: 0,
+        consecutiveOk: 0,
+        checkedAt: "2026-12-25",
+      },
+    },
+  };
+  assert.equal(statusNeedsWrite(base, stampOnly, programs), false);
+  assert.equal(statusNeedsWrite({}, stampOnly, programs), true);
+  assert.equal(statusNeedsWrite(base, { ...base, closedByPage: ["gone"] }, programs), true);
+  assert.equal(statusNeedsWrite(base, { ...base, dbClosed: ["db-row"] }, programs), true);
+  assert.equal(
+    statusNeedsWrite(
+      base,
+      { ...base, watchlist: { ...base.watchlist, admitted: [{ id: "w", rowId: "r" }] } },
+      programs,
+    ),
+    true,
+  );
+  const firstGone = {
+    ...base,
+    pages: { ...base.pages, gone: { ...base.pages.gone, consecutiveGone: 1 } },
+  };
+  assert.equal(statusNeedsWrite(base, firstGone, programs), true);
+  const firstCleanClosed = {
+    ...base,
+    pages: { ...base.pages, closed: { ...base.pages.closed, consecutiveOk: 1 } },
+  };
+  assert.equal(statusNeedsWrite(base, firstCleanClosed, programs), true);
+});
+
+test("snapshot content change ignores build timestamps but keeps real rows and rules", () => {
+  const snapshot = {
+    version: 1,
+    generatedAt: "2026-12-24T06:00:00.000Z",
+    today: "2026-12-24",
+    checkedDate: "2026-12-24",
+    rulesHash: "rules-a",
+    totalOpen: 55,
+    rows: [{ id: "one", opportunity_status: "open" }],
+    hubPages: { microgrants: [] },
+  };
+  assert.equal(
+    snapshotContentChanged(snapshot, {
+      ...snapshot,
+      generatedAt: "2026-12-25T05:20:00.000Z",
+      today: "2026-12-25",
+      checkedDate: "2026-12-25",
+    }),
+    false,
+  );
+  assert.equal(snapshotContentChanged(null, snapshot), true);
+  assert.equal(snapshotContentChanged(snapshot, { ...snapshot, totalOpen: 54 }), true);
+  assert.equal(
+    snapshotContentChanged(snapshot, {
+      ...snapshot,
+      rows: [{ id: "one", opportunity_status: "closed" }],
+    }),
+    true,
+  );
+  assert.equal(snapshotContentChanged(snapshot, { ...snapshot, rulesHash: "rules-b" }), true);
+  const federal = {
+    ...snapshot,
+    federal: { rows: [{ id: "federal-1", eligible_entity_types: ["States", "Cities"] }] },
+  };
+  assert.equal(
+    snapshotContentChanged(federal, {
+      ...federal,
+      federal: { rows: [{ id: "federal-1", eligible_entity_types: ["Cities", "States"] }] },
+    }),
+    false,
+  );
+  assert.equal(
+    snapshotContentChanged(federal, {
+      ...federal,
+      federal: { rows: [{ id: "federal-1", eligible_entity_types: ["Cities", "Tribes"] }] },
+    }),
+    true,
+  );
 });

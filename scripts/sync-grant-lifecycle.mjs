@@ -34,6 +34,7 @@ import {
   closeExpiredPrograms,
   closeExpiredSiteGrants,
   futureDeadlineFromHtml,
+  statusNeedsWrite,
   upsertSiteGrant,
   validDay,
   watchlistPromotion,
@@ -325,7 +326,8 @@ async function main() {
     },
     pages: pageChecksRan ? applied.pages : (previousStatus.pages ?? {}),
   };
-  if (!dryRun) writeJson(STATUS_PATH, status);
+  const statusChanged = statusNeedsWrite(previousStatus, status, applied.programs);
+  if (!dryRun && statusChanged) writeJson(STATUS_PATH, status);
 
   console.log(JSON.stringify({ ok: true, ...summary }, null, 2));
 }
