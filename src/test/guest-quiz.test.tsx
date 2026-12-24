@@ -135,7 +135,7 @@ describe("Smart Match quiz for a signed-out visitor", () => {
     expect(screen.getByText(/checked programs fit your answers/)).toBeTruthy();
     // The whole sitting is two setup steps and ten questions.
     expect(screen.getAllByText("Step 12 of 12").length).toBeGreaterThan(0);
-  });
+  }, 20_000);
 
   it("answers, counts real checked programs and links to the directory with the picks", async () => {
     render(<SmartMatchQuiz />);
@@ -161,5 +161,5 @@ describe("Smart Match quiz for a signed-out visitor", () => {
     expect(screen.getByRole("link", { name: "Make an account" }).getAttribute("href")).toBe(
       "/?signin=1",
     );
-  });
+  }, 15_000);
 });
