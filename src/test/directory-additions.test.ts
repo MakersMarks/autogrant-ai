@@ -1,7 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { directoryPrograms } from "@/lib/grants/directory";
 import { isActionableGrant, isFreeToEnter, isNonDilutiveGrant } from "@/lib/grants/feed-policy";
 import { isUnifiedGrantOpen } from "@/lib/grants";
+
+// A fixed clock keeps these checks independent of the day the suite runs.
+const TODAY = new Date("2026-12-24T12:00:00Z");
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(TODAY);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const added = [
   "shophand-small-business-boost",
@@ -48,8 +60,7 @@ describe("newly added microgrants", () => {
           "etsy-disaster-relief-fund",
           "live-free-business-alliance-grant",
           "girlfuture-business-entrepreneurship-grant",
-          // Its stated deadline is December 22, 2026; a past close date is
-          // checked in its own test below instead of assumed open forever.
+          // Its stated deadline is December 22, 2026, so the row is closed.
           "coach-k-legacy-christmas-grant",
         ].includes(value),
     );
@@ -72,12 +83,16 @@ describe("newly added microgrants", () => {
     }
   });
 
-  it("stops offering a program after its stated deadline passes", () => {
+  it("stores an expired program as closed and still enforces its stated deadline", () => {
     const grant = directoryPrograms.find((row) => row.id === "coach-k-legacy-christmas-grant")!;
     expect(grant.closeDate).toBe("2026-12-22");
+    expect(grant.status).toBe("closed");
     expect(isActionableGrant(grant, true)).toBe(false);
-    expect(isUnifiedGrantOpen(grant, new Date("2026-12-22T12:00:00Z"))).toBe(true);
-    expect(isUnifiedGrantOpen(grant, new Date("2026-12-23T12:00:00Z"))).toBe(false);
+    // The code's date rule agrees with the data: a copy still marked open is
+    // actionable on its deadline day and closed on the next day.
+    const stillOpen = { ...grant, status: "open" as const };
+    expect(isUnifiedGrantOpen(stillOpen, new Date("2026-12-22T12:00:00Z"))).toBe(true);
+    expect(isUnifiedGrantOpen(stillOpen, new Date("2026-12-23T12:00:00Z"))).toBe(false);
   });
 
   it("keeps a future window out until it opens", () => {

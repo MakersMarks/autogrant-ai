@@ -234,7 +234,7 @@
       "awardFloor": 10000,
       "awardCeiling": 10000,
       "deadline": "Apply by December 17, 2026 at 11:59 p.m. ET; the page header lists December 18, 2026 at 4 a.m.",
-      "status": "open",
+      "status": "closed",
       "isRolling": false,
       "costSharingRequired": false,
       "eligibleEntityTypes": [
@@ -274,7 +274,7 @@
       "awardFloor": 0,
       "awardCeiling": 1500,
       "deadline": "Applications opened November 16, 2026 and close December 16, 2026",
-      "status": "open",
+      "status": "closed",
       "isRolling": false,
       "costSharingRequired": false,
       "eligibleEntityTypes": [
@@ -1684,7 +1684,8 @@
       "awardCeiling": 5000,
       "deadline": "Applications are open until December 11, 2026 at 12:00 PM",
       "isRolling": false,
-      "status": "open",
+      "closeDate": "2026-12-11",
+      "status": "closed",
       "minMonthsInBusiness": 12,
       "maxEmployees": 10,
       "costSharingRequired": false,
@@ -1799,7 +1800,7 @@
     {
       "id": "hiring-our-heroes-small-business-grant",
       "directoryOnly": false,
-      "status": "open",
+      "status": "closed",
       "grantTier": "Foundation",
       "poolTier": "corporate_diversity",
       "title": "Hiring Our Heroes Small Business Grant",
@@ -3315,7 +3316,7 @@
       "poolTier": "state_territory",
       "grantTier": "State",
       "directoryOnly": false,
-      "status": "open",
+      "status": "closed",
       "isRolling": false,
       "deadline": "Closes December 18, 2026",
       "costSharingRequired": false,
@@ -3548,7 +3549,7 @@
       "deadline": "Submit by December 22, 2026 at 11:59pm EST",
       "isRolling": false,
       "closeDate": "2026-12-22",
-      "status": "open",
+      "status": "closed",
       "costSharingRequired": false,
       "eligibleEntityTypes": [
         "for_profit",
@@ -4479,7 +4480,7 @@
       "directoryOnly": false,
       "poolTier": "state_territory",
       "funderType": "government",
-      "status": "open",
+      "status": "closed",
       "costSharingRequired": false,
       "eligibleEntityTypes": [
         "for_profit"
@@ -5232,7 +5233,7 @@
       "awardFloor": 0,
       "awardCeiling": 300000,
       "deadline": "Fall 2026 pitches are due December 16, 2026",
-      "status": "open",
+      "status": "closed",
       "isRolling": false,
       "closeDate": "2026-12-16",
       "costSharingRequired": false,

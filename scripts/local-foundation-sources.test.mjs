@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { LOCAL_FOUNDATION_SOURCES, duplicateSourceProblems } from "./local-foundation-sources.mjs";
-import { programTitle, toLocalSiteGrant } from "./sync-local-foundation-grants.mjs";
+import { crawlOneSource, programTitle, toLocalSiteGrant } from "./sync-local-foundation-grants.mjs";
 import { admissionProblem } from "../supabase/functions/_shared/funder-discovery.mjs";
 
 const source = {
@@ -143,4 +143,67 @@ test("the title comes from the page heading, not the site name", () => {
     programTitle(page("<h1>Facade Improvement Grant Program</h1>")),
     "Facade Improvement Grant Program",
   );
+});
+
+test("keeps a real program page whose heading says Application Form", () => {
+  const wilmington = {
+    ...source,
+    id: "nc-wilmington-facade-improvement",
+    funder: "Wilmington Downtown, iNC",
+    state: "NC",
+    city: "Wilmington",
+    url: "https://wilmingtondowntown.com/business/apply-for-fig-program",
+    funderType: "nonprofit",
+    kind: "foundation",
+  };
+  const result = toLocalSiteGrant({
+    source: wilmington,
+    now: NOW,
+    html: `<html><head><title>Apply for the Facade Improvement Grant (FIG) Program – Wilmington Downtown, iNC</title></head><body><h1>WDI Facade Improvement Grant (FIG) Program Application Form</h1><p>Awards of up to $2,500 for for-profit businesses in Wilmington.</p></body></html>`,
+  });
+  assert.ok(result.row, `expected a row, got ${result.skip}`);
+  assert.equal(result.row.title, "WDI Facade Improvement Grant (FIG) Program Application Form");
+});
+
+test("one blocked, skipped or broken source keeps its rows as a review item", async () => {
+  const previous = [{ id: "kept-row" }];
+  const blocked = await crawlOneSource({
+    source,
+    previousRows: previous,
+    crawl: async () => ({ rows: [], skipped: 0, blocked: 403 }),
+  });
+  assert.deepEqual(blocked.rows, previous);
+  assert.equal(blocked.status, "kept");
+  assert.match(blocked.review.reason, /HTTP 403/u);
+  assert.equal(blocked.review.keptRows, 1);
+
+  const skipped = await crawlOneSource({
+    source,
+    previousRows: previous,
+    crawl: async () => ({ rows: [], skipped: 1, warning: `${source.id}: admission: privacy page` }),
+  });
+  assert.deepEqual(skipped.rows, previous);
+  assert.equal(skipped.review.keptRows, 1);
+
+  const thrown = await crawlOneSource({
+    source,
+    previousRows: previous,
+    crawl: async () => {
+      throw new Error("socket hang up");
+    },
+  });
+  assert.deepEqual(thrown.rows, previous);
+  assert.match(thrown.review.reason, /socket hang up/u);
+
+  const good = await crawlOneSource({
+    source,
+    crawl: async () => ({
+      rows: [{ id: "fresh-row" }],
+      skipped: 0,
+      warning: null,
+      status: "dated",
+    }),
+  });
+  assert.deepEqual(good.rows, [{ id: "fresh-row" }]);
+  assert.equal(good.review, null);
 });

@@ -38,7 +38,12 @@ describe("curated grant catalog", () => {
     ]) {
       expect(ids, removed).not.toContain(removed);
     }
-    expect(allGrants.filter((grant) => grant.status === "closed")).toEqual([]);
+    // A program whose cycle ended stays in the file as closed, never as an
+    // actionable listing, and it keeps the close date that ended it.
+    for (const grant of allGrants.filter((entry) => entry.status === "closed")) {
+      expect(isActionableGrant(grant, true), grant.id).toBe(false);
+      expect(grant.closeDate, grant.id).toMatch(/^\d{4}-\d{2}-\d{2}/u);
+    }
   });
 
   it("keeps the verified pre-launch women and minority programs actionable", () => {

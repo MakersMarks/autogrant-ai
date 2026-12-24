@@ -36,7 +36,12 @@ export async function fetchWithRetry(
     try {
       const response = await fetchImpl(url, {
         redirect: "follow",
-        headers: { "user-agent": BROWSER_USER_AGENT, ...headers },
+        headers: {
+          accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "accept-language": "en-US,en;q=0.9",
+          "user-agent": BROWSER_USER_AGENT,
+          ...headers,
+        },
         signal: AbortSignal.timeout(timeout),
       });
       const retryable = response.status === 429 || response.status >= 500;

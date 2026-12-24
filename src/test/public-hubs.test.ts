@@ -54,8 +54,8 @@ describe("public grant hubs", () => {
   });
 
   it("never puts a program set aside for another owner group on an owner page", () => {
-    // Hiring Our Heroes was accepting applications through December 15.
-    // Exercise that known veteran-only case even when the current cycle is over.
+    // Hiring Our Heroes closed on December 15, 2026. Other rows still must not
+    // leak onto the women-owned page, including on a day that row was open.
     const women = PUBLIC_HUBS.find((hub) => hub.slug === "women-owned")!;
     for (const day of ["2026-12-15", TODAY]) {
       const womenIds = new Set(hubLeadRows(women, day).map((row) => row.id));
@@ -64,13 +64,32 @@ describe("public grant hubs", () => {
           (row.set_asides ?? []).includes("veteran_owned") &&
           !(row.set_asides ?? []).some((tag) => /women|woman/i.test(tag)),
       );
-      if (day === "2026-12-15") {
-        expect(veteranOnly.map((row) => row.id)).toContain(
-          "hiring-our-heroes-small-business-grant",
-        );
-      }
       for (const row of veteranOnly) expect(womenIds.has(row.id)).toBe(false);
     }
+    // A newly checked veteran-only grant must land on the veteran page, never
+    // on the women-owned page, even when its own text names no group.
+    const openRow = directoryPreviewPrograms(TODAY).find(
+      (row) => isConfirmedOpenOpportunity(row) && (row.set_asides ?? []).length === 0,
+    );
+    if (!openRow) throw new Error("Expected an open preview row with no set-aside.");
+    const veteranOnlyRow: PreviewProgram = {
+      ...openRow,
+      id: "test-veteran-only-grant",
+      title: "Main Street small business grant",
+      summary_text: "A grant for small business owners.",
+      eligibility_line: "Small businesses in the United States.",
+      keywords: [],
+      set_asides: ["veteran_owned"],
+      demographic_match: "any",
+    };
+    const veteran = PUBLIC_HUBS.find((hub) => hub.slug === "veteran-owned")!;
+    const rows = [...directoryPreviewPrograms(TODAY), veteranOnlyRow];
+    expect(hubLeadRows(veteran, TODAY, rows).map((row) => row.id)).toContain(
+      "test-veteran-only-grant",
+    );
+    expect(hubLeadRows(women, TODAY, rows).map((row) => row.id)).not.toContain(
+      "test-veteran-only-grant",
+    );
   });
 
   it("keeps only programs whose own text names the trade", () => {

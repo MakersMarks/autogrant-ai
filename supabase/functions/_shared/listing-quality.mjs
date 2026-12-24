@@ -40,9 +40,14 @@ const NAV_TITLE = /(?:→|➡|⇒|➔|➜|›|»)/u;
 const PAGE_TITLE =
   /^\s*(?:home|about(?:\s+us)?|contact(?:\s+us)?|help(?:\s+center)?|faq|support|search|sitemap|privacy|terms|login|log\s*in|sign\s*in|sign\s*up|register|funding\s+opportunities|certifications?|website\s+feedback|how\s+to\s+apply|get\s+pre[- ]?approved(?:\s+now)?|(?:small\s+business\s+)?application\s+form|start\s+(?:your\s+)?application|apply\s+now)\s*(?:[|–—-].*)?$/iu;
 
-/** Titles that describe an article or roundup about grants, not a program. */
+/**
+ * Titles that describe an article or roundup about grants, not a program.
+ * A bare "Application Form" title is caught by PAGE_TITLE; "Application Form"
+ * is not rejected inside a longer title because a real program page can call
+ * itself "... Grant ... Application Form".
+ */
 const LISTICLE_TITLE =
-  /^\s*(?:the\s+)?(?!19\d{2}\b|20\d{2}\b)\d{1,3}\s+(?:[A-Za-z0-9&'’-]+\s+){0,5}(?:options|grants|programs|ways|places|funders|resources|tips)\b|\btop\s+(?:\d{1,3}\s+)?(?:[A-Za-z0-9&'’-]+\s+){0,3}(?:grants?|programs?|funders?)\b|\bthe\s+best\s+grants\b|\bgrants?\s+for\b[^.]{0,60}\b(?:options|programs|guide)\b|what'?s still running|\bguide\s+to\b|\bhow\s+to\s+(?:find|get|apply|claim)\b|\bfunding\s+guide\b|\b20\d\d\b[^.]{0,20}\bguide\b|\bhow\s+do\s+i\s+get\b|\bfree\s+money\b|\bfree\s+grant\s+tips\b|\ball\s+grants\b|^\s*home\s*[|–—-]|\bgrants?\s+(?:in|for)\b[^.]{0,30}\b(?:state|city|county|programs?|new\s+york|ohio|texas|florida|california)\b|\bfree\s+grant\s+funding\b|\bgovernment\s+grant\s+opportunities\b|\bapply\s+for\s+these\b[^.]{0,80}\bgrants?\b|\bneed\s+funding\s+for\s+your\b|\bapplication\s+(?:form|guide)\b|\bfunding\s+opportunities\b/iu;
+  /^\s*(?:the\s+)?(?!19\d{2}\b|20\d{2}\b)\d{1,3}\s+(?:[A-Za-z0-9&'’-]+\s+){0,5}(?:options|grants|programs|ways|places|funders|resources|tips)\b|\btop\s+(?:\d{1,3}\s+)?(?:[A-Za-z0-9&'’-]+\s+){0,3}(?:grants?|programs?|funders?)\b|\bthe\s+best\s+grants\b|\bgrants?\s+for\b[^.]{0,60}\b(?:options|programs|guide)\b|what'?s still running|\bguide\s+to\b|\bhow\s+to\s+(?:find|get|apply|claim)\b|\bfunding\s+guide\b|\b20\d\d\b[^.]{0,20}\bguide\b|\bhow\s+do\s+i\s+get\b|\bfree\s+money\b|\bfree\s+grant\s+tips\b|\ball\s+grants\b|^\s*home\s*[|–—-]|\bgrants?\s+(?:in|for)\b[^.]{0,30}\b(?:state|city|county|programs?|new\s+york|ohio|texas|florida|california)\b|\bfree\s+grant\s+funding\b|\bgovernment\s+grant\s+opportunities\b|\bapply\s+for\s+these\b[^.]{0,80}\bgrants?\b|\bneed\s+funding\s+for\s+your\b|\bapplication\s+guide\b|\bfunding\s+opportunities\b/iu;
 
 /** Certification guides are informational, not grant money. */
 const CERTIFICATION_GUIDE =

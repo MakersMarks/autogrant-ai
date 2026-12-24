@@ -14,8 +14,11 @@
  * applicant should see its own city's money, and a founder in another state
  * should not.
  *
- * Each source is isolated: a page that stops answering keeps its previous rows
- * from the snapshot, and cannot empty another funder's rows.
+ * Each source is isolated: a page that blocks, skips admission or stops
+ * answering keeps its previous rows from the snapshot, is listed as a warning
+ * and review item, and cannot empty another funder's rows or fail the whole
+ * nightly sync. Only a database write failure or a crawl that restored no rows
+ * at all fails the run.
  *
  * Flags: --dry-run prints the rows; --source=<id> crawls one source.
  */
@@ -24,12 +27,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fetchWithRetry, htmlToLines } from "./state-portal-crawlers.mjs";
 import { LOCAL_FOUNDATION_SOURCES, duplicateSourceProblems } from "./local-foundation-sources.mjs";
-import {
-  isSourceDue,
-  readLedger,
-  recordSourceRun,
-  writeLedger,
-} from "./grant-source-ledger.mjs";
+import { isSourceDue, readLedger, recordSourceRun, writeLedger } from "./grant-source-ledger.mjs";
 import {
   admissionProblem,
   amountFromPage,
@@ -326,6 +324,93 @@ function readSnapshot() {
   }
 }
 
+/**
+ * Crawl one local or foundation source and keep its previous rows when the
+ * page blocks us, skips admission or stops answering. A single bad source is a
+ * warning and a review item; it never fails the whole nightly sync.
+ */
+export async function crawlOneSource({
+  source,
+  previousRows = [],
+  crawl = crawlSource,
+  now = new Date(),
+  dryRun = false,
+  ledger = null,
+  ledgerBase = null,
+} = {}) {
+  const kept = Array.isArray(previousRows) ? previousRows : [];
+  try {
+    const outcome = await crawl(source, { now });
+    const freshRows = outcome.rows?.length ?? 0;
+    if (outcome.blocked) {
+      const reason = `refused automated reads with HTTP ${outcome.blocked}`;
+      console.warn(
+        `::warning::${source.id} ${reason}; ${kept.length ? `keeping ${kept.length} row(s) from the previous snapshot` : "no previous row to keep"}.`,
+      );
+      if (!dryRun && ledger && ledgerBase) {
+        recordSourceRun(ledger, {
+          ...ledgerBase,
+          outcome: { status: "blocked", rowsFound: 0, message: `HTTP ${outcome.blocked}` },
+        });
+      }
+      return {
+        source,
+        rows: kept,
+        status: kept.length ? "kept" : "blocked",
+        review: { id: source.id, reason, keptRows: kept.length },
+      };
+    }
+    let rows = Array.isArray(outcome.rows) ? outcome.rows : [];
+    let status = outcome.status ?? "kept";
+    let review = null;
+    if (rows.length === 0) {
+      const reason = outcome.warning ?? "produced no usable row this run";
+      if (kept.length > 0) {
+        console.warn(
+          `::warning::${source.id} ${reason}; keeping ${kept.length} rows from the previous snapshot for review.`,
+        );
+        rows = kept;
+        status = "kept";
+      } else {
+        console.warn(`::warning::${source.id} ${reason}; no previous row to keep.`);
+      }
+      review = { id: source.id, reason, keptRows: kept.length };
+    } else if (outcome.warning) {
+      console.warn(`${source.id}: ${outcome.warning}`);
+    }
+    if (!dryRun && ledger && ledgerBase) {
+      recordSourceRun(ledger, {
+        ...ledgerBase,
+        outcome: {
+          status: "ok",
+          rowsFound: freshRows,
+          rowsAdmitted: freshRows,
+          message: review?.reason ?? outcome.warning,
+        },
+      });
+    }
+    console.log(`${source.id}: ${rows.length} row(s), ${status}.`);
+    return { source, rows, status, review };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `::warning::${source.id} could not be crawled: ${message}; ${kept.length ? `keeping ${kept.length} rows from the previous snapshot for review` : "no previous row to keep"}.`,
+    );
+    if (!dryRun && ledger && ledgerBase) {
+      recordSourceRun(ledger, {
+        ...ledgerBase,
+        outcome: { status: "error", rowsFound: 0, message },
+      });
+    }
+    return {
+      source,
+      rows: kept,
+      status: kept.length ? "kept" : "missing",
+      review: { id: source.id, reason: message, keptRows: kept.length },
+    };
+  }
+}
+
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
   const onlySource = (process.argv.find((arg) => arg.startsWith("--source=")) ?? "").split("=")[1];
@@ -364,7 +449,7 @@ async function main() {
   }
 
   const results = [];
-  let failed = 0;
+  const reviews = [];
   for (const source of sources) {
     const ledgerId = `local:${source.id}`;
     const ledgerBase = {
@@ -382,63 +467,16 @@ async function main() {
       })(),
       now,
     };
-    try {
-      const outcome = await crawlSource(source, { now });
-      const freshRows = outcome.rows?.length ?? 0;
-      if (outcome.blocked) {
-        const kept = previous[source.id]?.rows ?? [];
-        console.warn(
-          `::warning::${source.id} refused automated reads with HTTP ${outcome.blocked}; ${kept.length ? `keeping ${kept.length} row(s) from the previous snapshot` : "no previous row to keep"}.`,
-        );
-        if (!dryRun) {
-          recordSourceRun(ledger, {
-            ...ledgerBase,
-            outcome: { status: "blocked", rowsFound: 0, message: `HTTP ${outcome.blocked}` },
-          });
-        }
-        results.push({ source, rows: kept, status: kept.length ? "kept" : "blocked" });
-        continue;
-      }
-      if (outcome.warning) console.warn(outcome.warning);
-      let rows = outcome.rows;
-      if (rows.length === 0) {
-        const kept = previous[source.id]?.rows ?? [];
-        if (kept.length > 0) {
-          console.error(
-            `::error::${source.id} produced no row this run; keeping ${kept.length} rows from the previous snapshot.`,
-          );
-          rows = kept;
-          failed += 1;
-        } else {
-          console.warn(`::warning::${source.id} produced no row this run.`);
-        }
-      }
-      if (!dryRun) {
-        recordSourceRun(ledger, {
-          ...ledgerBase,
-          outcome: {
-            status: "ok",
-            rowsFound: freshRows,
-            rowsAdmitted: freshRows,
-            message: outcome.warning,
-          },
-        });
-      }
-      console.log(`${source.id}: ${rows.length} row(s), ${outcome.status ?? "kept"}.`);
-      results.push({ source, rows, status: outcome.status ?? "kept" });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error(`::error::${source.id} could not be crawled: ${message}`);
-      if (!dryRun) {
-        recordSourceRun(ledger, {
-          ...ledgerBase,
-          outcome: { status: "error", rowsFound: 0, message },
-        });
-      }
-      const kept = previous[source.id]?.rows ?? [];
-      results.push({ source, rows: kept, status: kept.length ? "kept" : "missing" });
-      failed += 1;
-    }
+    const result = await crawlOneSource({
+      source,
+      previousRows: previous[source.id]?.rows ?? [],
+      now,
+      dryRun,
+      ledger,
+      ledgerBase,
+    });
+    if (result.review) reviews.push(result.review);
+    results.push(result);
   }
   if (!dryRun) writeLedger(ledger);
 
@@ -451,13 +489,25 @@ async function main() {
     rows: rows.length,
     dated,
     withAmount,
-    failed,
+    review: reviews.length,
   };
 
   if (dryRun) {
     console.log(
-      JSON.stringify({ ok: true, dryRun: true, ...summary, rows: rows.slice(0, 5) }, null, 2),
+      JSON.stringify(
+        { ok: true, dryRun: true, ...summary, review: reviews, rows: rows.slice(0, 5) },
+        null,
+        2,
+      ),
     );
+    return;
+  }
+
+  if (rows.length === 0) {
+    console.error(
+      "::error::No local or foundation rows were crawled or restored this run; nothing was written. Check the warnings above and the source pages.",
+    );
+    process.exitCode = 1;
     return;
   }
 
@@ -522,6 +572,7 @@ async function main() {
       {
         syncedAt: now.toISOString(),
         ...summary,
+        reviewItems: reviews,
         sources: sourcesSnapshot,
       },
       null,
@@ -532,8 +583,7 @@ async function main() {
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, "db_sync_skipped=false\n");
   }
-  console.log(JSON.stringify({ ok: failed === 0, ...summary, dedupe }));
-  if (failed > 0) process.exitCode = 1;
+  console.log(JSON.stringify({ ok: true, ...summary, review: reviews, dedupe }));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

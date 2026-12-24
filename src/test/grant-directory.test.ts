@@ -24,10 +24,14 @@ describe("the checked grant directory", () => {
     }
   });
 
-  it("holds no closed, repaid, equity or lead-generation listing", () => {
-    expect(
-      directoryPrograms.filter((p) => p.status === "closed" || p.status === "archived"),
-    ).toEqual([]);
+  it("keeps closed, repaid, equity and lead-generation listings out of the live preview", () => {
+    expect(directoryPrograms.filter((p) => p.status === "archived")).toEqual([]);
+    // Expired rows stay in the file as closed history; the preview hides them.
+    const previewIds = new Set(directoryPreviewPrograms(TODAY).map((row) => row.id));
+    for (const program of directoryPrograms.filter((p) => p.status === "closed")) {
+      expect(previewIds.has(program.id), program.id).toBe(false);
+      expect(program.closeDate, program.id).toMatch(/^\d{4}-\d{2}-\d{2}/u);
+    }
     expect(directoryPrograms.filter((p) => p.requiresRepayment === true)).toEqual([]);
     expect(directoryPrograms.filter((p) => p.isDilutive === true)).toEqual([]);
     for (const program of directoryPrograms.filter((p) => !p.directoryOnly)) {

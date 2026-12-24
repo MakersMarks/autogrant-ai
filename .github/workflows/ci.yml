@@ -37,25 +37,30 @@ jobs:
         run: bun run test
 
       # Advisory for now (first runs may surface existing issues). Remove continue-on-error
-      # once these are green so they block merges.
+      # once these are green so they block merges. They still run when Tests fail so one
+      # failing check never hides the other results.
       - name: Typecheck
         id: typecheck
+        if: ${{ !cancelled() }}
         continue-on-error: true
         run: bunx tsc --noEmit
 
       - name: Lint
         id: lint
+        if: ${{ !cancelled() }}
         continue-on-error: true
         run: bun run lint
 
       - name: Build
         id: build
+        if: ${{ !cancelled() }}
         continue-on-error: true
         run: bun run build
 
       # continue-on-error hides failures in the run's overall status, so spell the real
       # outcomes out in this step's name.
       - name: "Advisory outcomes: typecheck=${{ steps.typecheck.outcome }} lint=${{ steps.lint.outcome }} build=${{ steps.build.outcome }}"
+        if: ${{ !cancelled() }}
         run: |
           echo "typecheck=${{ steps.typecheck.outcome }}"
           echo "lint=${{ steps.lint.outcome }}"

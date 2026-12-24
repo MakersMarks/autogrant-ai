@@ -236,7 +236,8 @@ describe("mission: Greenville bakery founder seeking $50k", () => {
       ]),
     );
     // The paid women's prizes are no longer matches; free pre-launch programs remain.
-    const prizes = ["galaxy-grant-women-minority", "skip-10k-growth-grant"];
+    // Skip 10K closed on December 17, 2026, so it is no longer returned.
+    const prizes = ["galaxy-grant-women-minority", "shophand-small-business-boost-grant"];
     expect(ids.filter((id) => prizes.includes(id)).length).toBeGreaterThanOrEqual(2);
     for (const id of PRE_LAUNCH_PROGRAMS) {
       if (!byId.has(id)) continue;

@@ -879,6 +879,9 @@ describe("startup-only and signed-in hard limit wiring", () => {
 
   it("keeps Galaxy, Kalamazoo and Greenville open to established businesses", () => {
     const rows = directoryPreviewPrograms("2026-12-22");
+    // Kalamazoo closed on December 11, 2026, so its preview row is hidden. Its
+    // own words still set a one-year floor, not a startup-only limit.
+    expect(rows.map((row) => row.id)).not.toContain("kalamazoo-micro-enterprise-grants");
     const base = {
       business: businessFor("any"),
       state: "all",
@@ -893,10 +896,23 @@ describe("startup-only and signed-in hard limit wiring", () => {
     const galaxy = rows.find((row) => row.id === "galaxy-grant-women-minority");
     expect(galaxy?.stage_tags).toEqual(expect.arrayContaining(["all_stages"]));
     expect(classify(galaxy!, { ...base, owner: "woman" })).toBe("match");
-    const kalamazoo = rows.find((row) => row.id === "kalamazoo-micro-enterprise-grants");
-    expect(kalamazoo?.stage_tags).not.toContain("startup");
-    expect(kalamazoo?.stage_tags).toEqual(expect.arrayContaining(["established"]));
-    expect(classify(kalamazoo!, { ...base, state: "MI" })).not.toBe("no");
+    const kalamazoo = directoryPrograms.find(
+      (program) => program.id === "kalamazoo-micro-enterprise-grants",
+    );
+    expect(kalamazoo?.status).toBe("closed");
+    const kalamazooLimits = extractHardEligibilityLimits(
+      [
+        kalamazoo!.title,
+        kalamazoo!.summaryText ?? "",
+        kalamazoo!.eligibilityLine ?? "",
+        ...(kalamazoo!.prerequisites ?? []),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+    expect(kalamazooLimits.stageTags).not.toContain("startup");
+    expect(kalamazooLimits.stageTags).toEqual(expect.arrayContaining(["established"]));
+    expect(kalamazooLimits.minMonthsInBusiness).toBe(12);
     const greenville = rows.find((row) => row.id === "sc-greenville-opportunity-microenterprise");
     expect(greenville?.stage_tags).toEqual(expect.arrayContaining(["all_stages"]));
     expect(classify(greenville!, { ...base, state: "SC", location: "Greenville, SC" })).toBe(

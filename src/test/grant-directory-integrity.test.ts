@@ -61,6 +61,17 @@ describe("checked grant directory", () => {
     }
   });
 
+  it("never marks a program open after its stated close date", () => {
+    // Checked against the real UTC day: an expired row must be rewritten as
+    // closed in the file, never left marked open.
+    const reviewDay = new Date().toISOString().slice(0, 10);
+    const stale = directoryPrograms
+      .filter((program) => program.status === "open" && Boolean(program.closeDate))
+      .filter((program) => String(program.closeDate).slice(0, 10) < reviewDay)
+      .map((program) => `${program.id} (${program.closeDate})`);
+    expect(stale).toEqual([]);
+  });
+
   it("uses a set-aside only when the program's own words state it", () => {
     for (const program of directoryPrograms) {
       const text = rowText(program);

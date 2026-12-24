@@ -414,6 +414,15 @@ describe("live program page discovery", () => {
     expect(isJunkProgramPage("https://example.org/blog/a-post", "Real Grant")).toBe(false);
     expect(isArticleUrl("https://example.org/blog/a-post")).toBe(true);
     expect(isJunkProgramPage("https://example.org/apply", "Real Grant")).toBe(false);
+    // A real program page can name an application form in its own heading;
+    // only a page whose title is just an application guide is junk.
+    expect(
+      isJunkProgramPage(
+        "https://wilmingtondowntown.com/business/apply-for-fig-program",
+        "WDI Facade Improvement Grant (FIG) Program Application Form",
+      ),
+    ).toBe(false);
+    expect(isJunkProgramPage("https://example.org/apply", "Grant Application Guide")).toBe(true);
   });
 
   it("does not hide a real grant with Home in the title or a news-page source", () => {

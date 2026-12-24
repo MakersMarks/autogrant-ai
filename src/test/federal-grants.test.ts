@@ -24,12 +24,14 @@ describe("federal research grants", () => {
   });
 
   it("dates the two windows that close first", () => {
-    expect(isUnifiedGrantOpen(byId("doe-sbir-phase-1")!, new Date("2026-12-16T12:00:00Z"))).toBe(
-      true,
-    );
-    expect(isUnifiedGrantOpen(byId("doe-sbir-phase-1")!, new Date("2026-12-17T12:00:00Z"))).toBe(
-      false,
-    );
+    // DOE SBIR Phase 1 ended on December 17, 2026, so its stored row is now
+    // closed. Check the date rule on a copy that is still marked open.
+    const doe = byId("doe-sbir-phase-1")!;
+    expect(doe.status).toBe("closed");
+    const openDoe = { ...doe, status: "open" as const };
+    expect(isUnifiedGrantOpen(openDoe, new Date("2026-12-16T12:00:00Z"))).toBe(true);
+    expect(isUnifiedGrantOpen(openDoe, new Date("2026-12-17T12:00:00Z"))).toBe(false);
+    expect(isUnifiedGrantOpen(doe, new Date("2026-12-16T12:00:00Z"))).toBe(false);
     expect(isUnifiedGrantOpen(byId("nasa-sbir-phase-1")!, new Date("2027-01-20T12:00:00Z"))).toBe(
       true,
     );

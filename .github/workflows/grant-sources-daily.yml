@@ -207,7 +207,7 @@ jobs:
             failed=1
           fi
           if [ "$LOCAL_OUTCOME" != "success" ]; then
-            echo "::error::Local/community-foundation crawl or database sync failed (outcome: $LOCAL_OUTCOME). A source that stopped answering keeps its previous rows; the log names the source."
+            echo "::error::Local/community-foundation crawl or database sync failed (outcome: $LOCAL_OUTCOME). One bad source is a warning and review item that keeps its previous rows; this failure means the crawl restored no rows or the database write failed. See the step log."
             failed=1
           elif [ "$LOCAL_SKIPPED" = "true" ]; then
             echo "::error::Local/foundation rows were crawled, but the database write was skipped. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as GitHub Actions secrets."
