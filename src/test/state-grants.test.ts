@@ -95,6 +95,7 @@ describe("weekly source check", () => {
 it("does not pass a branded error page or assume an access refusal means closed", () => {
   const row = { title: "JobsOhio Small Business Grant", awardCeiling: 50000 };
   expect(judgeRow(row, row.title, 404).verdict).toBe("moved");
-  expect(judgeRow(row, row.title, 403).verdict).toBe("unreachable");
+  expect(judgeRow(row, row.title, 403).verdict).toBe("blocked");
+  expect(judgeRow(row, row.title, 429).verdict).toBe("blocked");
   expect(judgeRow(row, row.title, 503).verdict).toBe("unreachable");
 });
