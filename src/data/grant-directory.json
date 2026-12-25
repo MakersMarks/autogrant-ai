@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24",
+  "updatedAt": "2026-12-25",
   "note": "One checked directory. Every row has a source link and the date it was read. Grants and prizes only.",
   "programs": [
     {
@@ -259,7 +259,8 @@
       "sourceUrl": "https://helloskip.com/funding-details/10k-grants-fall-2026",
       "checkedOn": "2026-12-14",
       "eligibilityLine": "U.S. entrepreneurs and small business owners, age 18 and older.",
-      "audienceNote": "Open to all founders. One grant this round."
+      "audienceNote": "Open to all founders. One grant this round.",
+      "closedOn": "2026-12-25"
     },
     {
       "id": "dream-forward-fund",
@@ -304,7 +305,8 @@
       "checkedOn": "2026-12-16",
       "eligibilityLine": "Black women 25 and older in the U.S.; the business must be 36 months old.",
       "audienceNote": "Black women founders only.",
-      "demographicMatch": "all"
+      "demographicMatch": "all",
+      "closedOn": "2026-12-25"
     },
     {
       "id": "ia-choose-iowa-value-added",
@@ -1721,7 +1723,8 @@
       ],
       "sourceUrl": "https://unitedforscmi.org/battle-creek-kalamazoo/kalamazoo-micro-enterprise-grants/",
       "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses in Kalamazoo; 10 employees or fewer."
+      "eligibilityLine": "For-profit businesses in Kalamazoo; 10 employees or fewer.",
+      "closedOn": "2026-12-25"
     },
     {
       "id": "johnson-city-downtown-micro-grant",
@@ -1847,7 +1850,8 @@
       "sourceUrl": "https://www.hiringourheroes.org/small-business-grant/",
       "checkedOn": "2026-12-14",
       "eligibilityLine": "Veteran- or military-spouse-owned businesses with 3 to 20 workers.",
-      "sourceSolicitationUrl": "https://www.hiringourheroes.org/small-business-grant"
+      "sourceSolicitationUrl": "https://www.hiringourheroes.org/small-business-grant",
+      "closedOn": "2026-12-25"
     },
     {
       "id": "hey-helen-grant",
@@ -3352,7 +3356,8 @@
       "sourceUrl": "https://tnartscommission.org/news/important-dates-for-fy28-annual-grant-application-cycle/",
       "checkedOn": "2026-12-16",
       "eligibilityLine": "Nonprofits and other organizations in TN.",
-      "sourceSolicitationUrl": "https://tnartscommission.org/news/important-dates-for-fy28-annual-grant-application-cycle/"
+      "sourceSolicitationUrl": "https://tnartscommission.org/news/important-dates-for-fy28-annual-grant-application-cycle/",
+      "closedOn": "2026-12-25"
     },
     {
       "poolTier": "state_territory",
@@ -3579,7 +3584,8 @@
       "countryScope": "US",
       "sourceUrl": "https://christmasgrant.com/",
       "checkedOn": "2026-12-12",
-      "eligibilityLine": "U.S. founders and business owners nationwide."
+      "eligibilityLine": "U.S. founders and business owners nationwide.",
+      "closedOn": "2026-12-25"
     },
     {
       "id": "skip-1000-instant-grants",
@@ -4529,7 +4535,8 @@
       ],
       "sourceUrl": "https://www.oregon.gov/biz/programs/META/Pages/default.aspx",
       "eligibilityLine": "Oregon small businesses that paid import tariffs.",
-      "audienceNote": "Tariff costs only; winners are drawn at random."
+      "audienceNote": "Tariff costs only; winners are drawn at random.",
+      "closedOn": "2026-12-25"
     },
     {
       "grantTier": "State",
@@ -4904,7 +4911,7 @@
       "directoryOnly": false,
       "poolTier": "state_territory",
       "funderType": "government",
-      "status": "open",
+      "status": "closed",
       "costSharingRequired": false,
       "eligibleEntityTypes": [
         "for_profit"
@@ -4945,7 +4952,9 @@
         "biotech"
       ],
       "sourceUrl": "https://www.njcsit.gov/catalyst-research-and-development-rd-voucher-pilot-program-round-2/",
-      "eligibilityLine": "New Jersey tech companies with 50 or fewer workers."
+      "eligibilityLine": "New Jersey tech companies with 50 or fewer workers.",
+      "closedOn": "2026-12-25",
+      "closedReason": "funder page says applications are closed"
     },
     {
       "grantTier": "State",
@@ -5272,7 +5281,8 @@
       "sourceUrl": "https://www.energy.gov/technologycommercialization/doe-small-business-innovation-research-sbir-and-small-business",
       "checkedOn": "2026-12-12",
       "eligibilityLine": "U.S. tech companies working on an energy topic.",
-      "audienceNote": "Must match a DOE topic."
+      "audienceNote": "Must match a DOE topic.",
+      "closedOn": "2026-12-25"
     },
     {
       "id": "nasa-sbir-phase-1",
