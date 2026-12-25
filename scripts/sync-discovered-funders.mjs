@@ -48,6 +48,11 @@ import {
 } from "../supabase/functions/_shared/funder-discovery.mjs";
 import { repairDiscoveryScope } from "./discovery-scope-repair.mjs";
 import {
+  deleteRemovedSiteGrantsWithClient,
+  filterRemovedGrants,
+  loadRemovedGrantIds,
+} from "./removed-grants.mjs";
+import {
   dedupeFunderPages,
   discoveryRowsNotOwned,
   ownedFunderPages,
@@ -385,6 +390,12 @@ for (const situation of situations) {
   if (!dryRun) console.error(`discovered ${situation.key}: ${JSON.stringify(entry)}`);
 }
 
+// Removed grants never come back from a crawl.
+const removedIds = loadRemovedGrantIds();
+const keptRows = filterRemovedGrants(rows, removedIds);
+rows.length = 0;
+rows.push(...keptRows);
+
 // A run where every source failed, or found nothing at all, is a broken crawl or a
 // changed upstream shape: it must not pass as a quiet empty night.
 if (rows.length === 0) {
@@ -468,6 +479,8 @@ if (rows.length > 0) {
     .upsert(rows, { onConflict: "id" });
   if (upsertError) throw new Error(`Supabase upsert failed: ${upsertError.message}`);
 }
+
+await deleteRemovedSiteGrantsWithClient(supabase, removedIds);
 
 // A funder that drops out of the record must drop out of the directory. Cleanup is
 // scoped to the situations this run actually covered, so a rotating web batch can

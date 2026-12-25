@@ -7,6 +7,9 @@ import {
   REPAYABLE_PROGRAM_IDS,
   isRepayableGrant,
 } from "../supabase/functions/_shared/repayable-policy.mjs";
+import { filterRemovedGrants, loadRemovedGrantIds } from "./removed-grants.mjs";
+
+const removedIds = loadRemovedGrantIds();
 
 const nowIso = new Date().toISOString();
 function recordDatabaseSyncSkipped(skipped) {
@@ -54,7 +57,8 @@ const REMOVED_PROGRAM_IDS = [
   "grants-gov-small-business",
 ];
 
-const grants = PROGRAMS.map(([id, title, funder, portalUrl, demographicTags]) => ({
+const grants = filterRemovedGrants(
+  PROGRAMS.map(([id, title, funder, portalUrl, demographicTags]) => ({
   id,
   title,
   funder,
@@ -82,7 +86,9 @@ const grants = PROGRAMS.map(([id, title, funder, portalUrl, demographicTags]) =>
   source_system: "minority_national_curated_registry",
   updated_at: nowIso,
   last_synced_at: nowIso,
-})).filter((grant) => !isRepayableGrant({ id: grant.id, title: grant.title }));
+})),
+  removedIds,
+).filter((grant) => !isRepayableGrant({ id: grant.id, title: grant.title }));
 
 const supabaseUrl = process.env.SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -110,10 +116,17 @@ if (error) throw new Error(`Supabase upsert failed: ${error.message}`);
 const { error: cleanupError } = await supabase
   .from("site_grants")
   .delete()
-  .in("id", [...REPAYABLE_PROGRAM_IDS, ...REMOVED_PROGRAM_IDS]);
+  .in("id", [...REPAYABLE_PROGRAM_IDS, ...REMOVED_PROGRAM_IDS, ...removedIds]);
 if (cleanupError) {
   throw new Error(`Supabase cleanup failed: ${cleanupError.message}`);
 }
 
 recordDatabaseSyncSkipped(false);
-console.log(JSON.stringify({ ok: true, upsertedCount: grants.length, removedRepayable: true }));
+console.log(
+  JSON.stringify({
+    ok: true,
+    upsertedCount: grants.length,
+    removedRepayable: true,
+    removedGrantIds: removedIds.size,
+  }),
+);

@@ -17,6 +17,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { grantResearchList } from "./grant-lifecycle.mjs";
 
 export const REVIEW_LABEL = "grant-review";
 const MAX_LISTED = 100;
@@ -52,8 +53,11 @@ function lineFor(item) {
 export function buildReviewIssue({
   lifecycle = {},
   report = {},
+  programs = [],
+  today,
   nowIso = new Date().toISOString(),
 } = {}) {
+  const day = today ?? nowIso.slice(0, 10);
   const results = Array.isArray(report.results) ? report.results : [];
   const resultById = new Map(results.filter((row) => row?.id).map((row) => [row.id, row]));
   const items = new Map();
@@ -96,26 +100,38 @@ export function buildReviewIssue({
       reason: `watchlist review due ${clean(row.recheckOn, 20) || "today"}`,
     }));
 
+  const research = grantResearchList(Array.isArray(programs) ? programs : [], day)
+    .filter((item) => item?.id && !items.has(item.id))
+    .map((item) => ({
+      id: item.id,
+      title: clean(item.title) || item.id,
+      url: safeUrl(item.sourceUrl),
+      reason: clean(item.reason),
+    }));
+
   const sorted = [...items.values()].sort(
     (left, right) => left.title.localeCompare(right.title, "en") || left.id.localeCompare(right.id),
   );
   const sortedWatchlist = watchlist.sort(
     (left, right) => left.title.localeCompare(right.title, "en") || left.id.localeCompare(right.id),
   );
-  const total = sorted.length + sortedWatchlist.length;
+  const sortedResearch = research.sort(
+    (left, right) => left.title.localeCompare(right.title, "en") || left.id.localeCompare(right.id),
+  );
+  const total = sorted.length + sortedWatchlist.length + sortedResearch.length;
   const hasItems = total > 0;
   const lines = [
     "## Grant link and page review",
     "",
     `Updated ${nowIso}. This list comes from the scheduled page checks. A person confirms each item in a browser.`,
     "",
-    "This issue never edits, closes or deletes a grant row. The lifecycle job closes a row only from a passed date, closed wording on the funder page, or a 404 on two checks.",
+    "This issue never edits, closes or deletes a grant row. The lifecycle job closes a row from a passed date, closed wording on the funder page, or a 404 on two checks. It removes a row automatically only when it has been closed for over three years.",
     "",
   ];
 
   if (!hasItems) {
     lines.push(
-      "Nothing needs review right now. The scheduled check found no blocked pages, missing pages or due watchlist rows.",
+      "Nothing needs review right now. The scheduled check found no blocked pages, missing pages, due watchlist rows or closed grants that need research.",
     );
     lines.push("");
   } else {
@@ -136,6 +152,15 @@ export function buildReviewIssue({
       for (const item of sortedWatchlist.slice(0, MAX_LISTED)) lines.push(lineFor(item));
       if (sortedWatchlist.length > MAX_LISTED) {
         lines.push(`- And ${sortedWatchlist.length - MAX_LISTED} more in the check report.`);
+      }
+      lines.push("");
+    }
+    if (sortedResearch.length > 0) {
+      lines.push(`### Closed grants to research (${sortedResearch.length})`);
+      lines.push("");
+      for (const item of sortedResearch.slice(0, MAX_LISTED)) lines.push(lineFor(item));
+      if (sortedResearch.length > MAX_LISTED) {
+        lines.push(`- And ${sortedResearch.length - MAX_LISTED} more in the directory file.`);
       }
       lines.push("");
     }
@@ -244,7 +269,14 @@ async function main() {
   const root = path.resolve(import.meta.dirname, "..");
   const lifecycle = readJson(path.join(root, ".github/grant-lifecycle-status.json"), {});
   const report = readJson(path.join(root, "reports/grant-source-check.json"), {});
-  const issue = buildReviewIssue({ lifecycle, report, nowIso: new Date().toISOString() });
+  const directory = readJson(path.join(root, "src/data/grant-directory.json"), {});
+  const issue = buildReviewIssue({
+    lifecycle,
+    report,
+    programs: Array.isArray(directory.programs) ? directory.programs : [],
+    today: new Date().toISOString().slice(0, 10),
+    nowIso: new Date().toISOString(),
+  });
 
   if (process.argv.includes("--dry-run")) {
     console.log(issue.title);

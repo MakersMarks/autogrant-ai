@@ -8,13 +8,24 @@ import {
   applyPageChecks,
   closeExpiredPrograms,
   closeExpiredSiteGrants,
+  ensureClosedDates,
   formatLongDate,
   futureDeadlineFromHtml,
+  grantResearchList,
+  removeLongClosedPrograms,
   snapshotContentChanged,
   statusNeedsWrite,
   upsertSiteGrant,
   watchlistPromotion,
+  yearsBefore,
 } from "./grant-lifecycle.mjs";
+import { judgeRow } from "./check-grant-sources.mjs";
+import { CLOSED_FOR_GOOD_REASON, permanentClosureSignals } from "./grant-closure-signals.mjs";
+import {
+  deleteRemovedSiteGrants,
+  deleteRemovedSiteGrantsWithClient,
+  filterRemovedGrants,
+} from "./removed-grants.mjs";
 
 const TODAY = "2027-01-01";
 
@@ -592,11 +603,11 @@ test("status file needs a write only for grants, watchlist results or two-check 
     ...base,
     syncedAt: "2026-12-25T05:15:00.000Z",
     today: "2026-12-25",
-    reviewItems: [{ id: "open", reason: "page check: unreachable" }],
+    reviewItems: [],
     pages: {
       open: {
-        verdict: "unreachable",
-        httpStatus: 0,
+        verdict: "ok",
+        httpStatus: 200,
         consecutiveGone: 0,
         consecutiveOk: 7,
         checkedAt: "2026-12-25",
@@ -619,6 +630,28 @@ test("status file needs a write only for grants, watchlist results or two-check 
   };
   assert.equal(statusNeedsWrite(base, stampOnly, programs), false);
   assert.equal(statusNeedsWrite({}, stampOnly, programs), true);
+  assert.equal(
+    statusNeedsWrite(
+      base,
+      {
+        ...stampOnly,
+        reviewItems: [{ id: "open", reason: "page check: unreachable" }],
+      },
+      programs,
+    ),
+    true,
+  );
+  assert.equal(
+    statusNeedsWrite(
+      base,
+      {
+        ...stampOnly,
+        pages: { ...stampOnly.pages, open: { ...stampOnly.pages.open, verdict: "unreachable" } },
+      },
+      programs,
+    ),
+    true,
+  );
   assert.equal(statusNeedsWrite(base, { ...base, closedByPage: ["gone"] }, programs), true);
   assert.equal(statusNeedsWrite(base, { ...base, dbClosed: ["db-row"] }, programs), true);
   assert.equal(
@@ -639,6 +672,159 @@ test("status file needs a write only for grants, watchlist results or two-check 
     pages: { ...base.pages, closed: { ...base.pages.closed, consecutiveOk: 1 } },
   };
   assert.equal(statusNeedsWrite(base, firstCleanClosed, programs), true);
+});
+
+test("a page that says the program is closed for good never reopens by itself", () => {
+  const html =
+    "<html><body><h1>Example Small Business Grant</h1>" +
+    "<p>This program has been discontinued.</p></body></html>";
+  const judged = judgeRow({ title: "Example Small Business Grant" }, html, 200);
+  assert.equal(judged.verdict, "says-closed");
+  assert.equal(judged.closedForGood, true);
+  assert.ok(judged.permanentClosedWords.includes("discontinued"));
+  assert.deepEqual(permanentClosureSignals("Applications are closed for this season."), []);
+
+  const closed = applyPageChecks(
+    [openRow()],
+    {
+      "example-grant": {
+        verdict: "says-closed",
+        httpStatus: 200,
+        closedWords: judged.closedWords,
+        permanentClosedWords: judged.permanentClosedWords,
+        closedForGood: judged.closedForGood,
+      },
+    },
+    { today: TODAY, previousPages: {} },
+  );
+  assert.equal(closed.programs[0].status, "closed");
+  assert.equal(closed.programs[0].closureType, "permanent");
+  assert.match(closed.programs[0].closedReason, new RegExp(CLOSED_FOR_GOOD_REASON, "u"));
+  assert.match(closed.programs[0].closedReason, /discontinued/u);
+  assert.match(closed.review[0].reason, /removed automatically/u);
+
+  const later = applyPageChecks(
+    closed.programs,
+    {
+      "example-grant": {
+        verdict: "ok",
+        httpStatus: 200,
+        sameHost: true,
+        newCloseDate: "2027-06-01",
+      },
+    },
+    { today: "2027-02-01", previousPages: closed.pages },
+  );
+  assert.equal(later.programs[0].status, "closed");
+  assert.equal(later.reopened.length, 0);
+});
+
+test("closed rows get a clock, leave after three years, and enter research after one", () => {
+  const rows = [
+    openRow({ id: "old", status: "closed", closedOn: "2023-01-01", closedReason: "close date passed" }),
+    openRow({ id: "mid", status: "closed", closedOn: "2025-01-01", closedReason: "close date passed" }),
+    openRow({ id: "fresh", status: "closed", closedOn: "2026-06-01", closedReason: "funder page says applications are closed" }),
+    openRow({ id: "permanent", status: "closed", closedOn: "2026-12-01", closedReason: "funder page says the program is closed for good (discontinued)", closureType: "permanent" }),
+    openRow({ id: "annual", status: "closed", closedOn: "2020-01-01", openRecursAnnually: true }),
+    openRow({ id: "missing", status: "closed" }),
+  ];
+  const dated = ensureClosedDates(rows, TODAY);
+  assert.equal(dated.changed, true);
+  assert.equal(dated.programs.find((row) => row.id === "missing").closedOn, TODAY);
+  assert.equal(dated.programs.find((row) => row.id === "old").closedOn, "2023-01-01");
+
+  const removed = removeLongClosedPrograms(dated.programs, TODAY);
+  assert.deepEqual(
+    removed.removed.map((row) => row.id),
+    ["old"],
+  );
+  assert.equal(removed.programs.some((row) => row.id === "annual"), true);
+  assert.equal(removed.programs.some((row) => row.id === "mid"), true);
+
+  const research = grantResearchList(removed.programs, TODAY);
+  assert.deepEqual(
+    research.map((item) => [item.id, item.kind]),
+    [
+      ["mid", "closed-over-a-year"],
+      ["permanent", "closed-for-good"],
+    ],
+  );
+  assert.equal(yearsBefore("2028-02-29", 4), "2024-02-29");
+  assert.equal(yearsBefore("2028-02-29", 3), "2025-02-28");
+});
+
+test("removed grants are filtered before writes and deleted from the database", async () => {
+  const removed = new Set(["removed-one", "removed-two"]);
+  assert.deepEqual(
+    filterRemovedGrants([{ id: "keep" }, { id: "removed-one" }, { id: "removed-two" }], removed).map(
+      (row) => row.id,
+    ),
+    ["keep"],
+  );
+
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, method: init.method ?? "GET" });
+    return new Response(JSON.stringify([{ id: "removed-one" }]), { status: 200 });
+  };
+  const deleted = await deleteRemovedSiteGrants({
+    supabaseUrl: "https://example.supabase.co",
+    serviceRoleKey: "service-role",
+    removedIds: removed,
+    fetchImpl,
+  });
+  assert.deepEqual(deleted.deletedIds, ["removed-one"]);
+  assert.equal(calls[0].method, "DELETE");
+  assert.match(calls[0].url, /site_grants\?id=in\.\("removed-one","removed-two"\)/u);
+
+  const dryCalls = [];
+  const dryRun = await deleteRemovedSiteGrants({
+    supabaseUrl: "https://example.supabase.co",
+    serviceRoleKey: "service-role",
+    removedIds: new Set(["removed-two"]),
+    dryRun: true,
+    fetchImpl: async (url, init = {}) => {
+      dryCalls.push({ url, method: init.method ?? "GET" });
+      return new Response(JSON.stringify([{ id: "removed-two" }]), { status: 200 });
+    },
+  });
+  assert.deepEqual(dryRun.deletedIds, ["removed-two"]);
+  assert.equal(dryCalls[0].method, "GET");
+  assert.match(dryCalls[0].url, /select=id/u);
+
+  const clientIds = [];
+  const fakeClient = {
+    from(table) {
+      assert.equal(table, "site_grants");
+      return {
+        delete() {
+          return {
+            in(column, ids) {
+              assert.equal(column, "id");
+              clientIds.push(...ids);
+              return Promise.resolve({ error: null });
+            },
+          };
+        },
+      };
+    },
+  };
+  assert.equal(await deleteRemovedSiteGrantsWithClient(fakeClient, removed), 2);
+  assert.deepEqual(clientIds, ["removed-one", "removed-two"]);
+
+  const upsertCalls = [];
+  await upsertSiteGrant({
+    supabaseUrl: "https://example.supabase.co",
+    serviceRoleKey: "service-role",
+    rows: [{ id: "removed-one", title: "Old" }, { id: "keep", title: "Keep" }],
+    removedIds: removed,
+    fetchImpl: async (url, init = {}) => {
+      upsertCalls.push({ url, body: init.body ? JSON.parse(String(init.body)) : [] });
+      return new Response(null, { status: 201 });
+    },
+  });
+  assert.equal(upsertCalls.length, 1);
+  assert.deepEqual(upsertCalls[0].body.map((row) => row.id), ["keep"]);
 });
 
 test("snapshot content change ignores build timestamps but keeps real rows and rules", () => {

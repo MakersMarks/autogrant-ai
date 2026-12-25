@@ -58,6 +58,28 @@ export function writeLedger(ledger, filePath = LEDGER_PATH) {
 }
 
 /**
+ * Keep cached runtime state (schedule counters, rejected cooldowns and scout
+ * rotation) but use the committed demand block when it is newer than the
+ * cached copy. The weekly learning job can commit new demand weights while the
+ * daily runtime state stays in the Actions cache.
+ */
+export function mergeLedgerRuntime(committed, runtime) {
+  if (!runtime || typeof runtime !== "object") return committed ?? defaultLedger();
+  const merged = { ...runtime };
+  if (committed && typeof committed === "object") {
+    const committedDemandAt = Date.parse(String(committed.demand?.updatedAt ?? ""));
+    const runtimeDemandAt = Date.parse(String(runtime.demand?.updatedAt ?? ""));
+    if (
+      Number.isFinite(committedDemandAt) &&
+      (!Number.isFinite(runtimeDemandAt) || committedDemandAt > runtimeDemandAt)
+    ) {
+      merged.demand = committed.demand;
+    }
+  }
+  return merged;
+}
+
+/**
  * A source is due when it has never run, its pause has ended, or its own
  * cadence has elapsed. `force` is for a manual run of one source.
  */

@@ -22,6 +22,7 @@ import {
   isRepayableGrant,
 } from "../supabase/functions/_shared/repayable-policy.mjs";
 import { writeTrackedSnapshot } from "./tracked-state.mjs";
+import { loadRemovedGrantIds } from "./removed-grants.mjs";
 
 const SNAPSHOT_PATH = path.resolve(process.cwd(), ".github/iowa-grants-snapshot.json");
 const nowIso = new Date().toISOString();
@@ -382,6 +383,14 @@ async function run() {
     if (browser) await browser.close();
   }
 
+  const removedIds = loadRemovedGrantIds();
+  for (let index = upserts.length - 1; index >= 0; index -= 1) {
+    if (removedIds.has(upserts[index]?.id)) upserts.splice(index, 1);
+  }
+  for (let index = inactiveIds.length - 1; index >= 0; index -= 1) {
+    if (removedIds.has(inactiveIds[index])) inactiveIds.splice(index, 1);
+  }
+
   const crawledCount = upserts.filter((grant) => String(grant.id).startsWith("iowagrants-")).length;
 
   // A failed crawl must not erase a good one. Keep the previous crawled rows so
@@ -455,7 +464,7 @@ async function run() {
   const { error: cleanupError } = await supabase
     .from("site_grants")
     .delete()
-    .in("id", Array.from(REPAYABLE_PROGRAM_IDS));
+    .in("id", [...REPAYABLE_PROGRAM_IDS, ...removedIds]);
   if (cleanupError) {
     throw new Error(`Supabase repayable cleanup failed: ${cleanupError.message}`);
   }

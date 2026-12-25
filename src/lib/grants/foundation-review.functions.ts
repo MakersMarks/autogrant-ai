@@ -11,6 +11,7 @@ import {
   type FoundationDecision,
 } from "@/lib/grants/foundation-candidates";
 import raw from "@/data/foundation-candidates.json";
+import { removedGrantIds } from "@/lib/grants/merge-sources";
 
 /**
  * The owner's review of IRS 990 candidates.
@@ -79,7 +80,9 @@ export const loadFoundationCandidates = createServerFn({ method: "POST" })
   .handler(async ({ context }): Promise<FoundationReview> => {
     const owner = await verifiedOwner(context as unknown as LooseContext);
     if (!owner.ok) return { ok: false, reason: owner.reason, rows: [], decided: 0 };
-    const candidates = readCandidates(raw);
+    const candidates = readCandidates(raw).filter(
+      (candidate) => !removedGrantIds.has(candidate.id),
+    );
     try {
       const { decisions } = await loadOwner(owner.userId);
       const rows = pendingCandidates(candidates, decisions);
@@ -112,6 +115,12 @@ export const decideFoundationCandidate = createServerFn({ method: "POST" })
     if (!owner.ok) return { ok: false, reason: owner.reason };
     const candidate = readCandidates(raw).find((row) => row.id === data.id);
     if (!candidate) return { ok: false, reason: "That candidate is no longer in the review list." };
+    if (removedGrantIds.has(candidate.id)) {
+      return {
+        ok: false,
+        reason: "That grant was removed from the directory on purpose and cannot be added back.",
+      };
+    }
 
     const { db, metadata, decisions } = await loadOwner(owner.userId);
     if (data.decision === "approve") {

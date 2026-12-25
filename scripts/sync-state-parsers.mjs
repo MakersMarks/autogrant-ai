@@ -23,6 +23,11 @@ import { deadlineHasPassed, normalizeGrantRecord } from "./iowa-grant-normalizer
 import { isRepayableGrant } from "../supabase/functions/_shared/repayable-policy.mjs";
 import { isSourceDue, readLedger, recordSourceRun, writeLedger } from "./grant-source-ledger.mjs";
 import { writeTrackedSnapshot } from "./tracked-state.mjs";
+import {
+  deleteRemovedSiteGrantsWithClient,
+  filterRemovedGrants,
+  loadRemovedGrantIds,
+} from "./removed-grants.mjs";
 
 const require = createRequire(import.meta.url);
 const { createClient } = require("@supabase/supabase-js");
@@ -255,6 +260,10 @@ async function main() {
     return;
   }
 
+  const removedIds = loadRemovedGrantIds();
+  for (const result of results) {
+    result.rows = filterRemovedGrants(result.rows, removedIds);
+  }
   const upserts = results.flatMap((result) => result.rows);
   const fresh = results.reduce(
     (total, result) => total + (result.error ? 0 : result.rows.length) - 0,
@@ -294,6 +303,14 @@ async function main() {
       console.error(`::error::${result.code} database write failed: ${error.message}`);
       failed += 1;
     }
+  }
+  try {
+    await deleteRemovedSiteGrantsWithClient(supabase, removedIds);
+  } catch (error) {
+    console.error(
+      `::error::Removed grant cleanup failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    failed += 1;
   }
 
   const snapshotStates = { ...previousStates };

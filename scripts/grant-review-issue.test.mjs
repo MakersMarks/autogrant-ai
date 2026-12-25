@@ -137,3 +137,45 @@ test("creates an issue when one is needed and leaves an identical one unchanged"
   });
   assert.equal(second.action, "unchanged");
 });
+
+test("lists closed grants to research before the three-year removal", () => {
+  const issue = buildReviewIssue({
+    nowIso: NOW,
+    today: "2026-12-24",
+    lifecycle: {},
+    report: {},
+    programs: [
+      {
+        id: "old-grant",
+        title: "Old Grant",
+        funderName: "Old Funder",
+        sourceUrl: "https://example.org/old",
+        status: "closed",
+        closedOn: "2024-06-01",
+        closedReason: "close date passed",
+      },
+      {
+        id: "gone-grant",
+        title: "Gone Grant",
+        funderName: "Gone Funder",
+        sourceUrl: "https://example.org/gone",
+        status: "closed",
+        closedOn: "2026-12-01",
+        closedReason: "funder page says the program is closed for good (discontinued)",
+        closureType: "permanent",
+      },
+      {
+        id: "open-grant",
+        title: "Open Grant",
+        sourceUrl: "https://example.org/open",
+        status: "open",
+      },
+    ],
+  });
+  assert.equal(issue.total, 2);
+  assert.match(issue.body, /Closed grants to research \(2\)/u);
+  assert.match(issue.body, /Old Grant/u);
+  assert.match(issue.body, /Gone Grant/u);
+  assert.match(issue.body, /closed for good/u);
+  assert.doesNotMatch(issue.body, /Open Grant/u);
+});

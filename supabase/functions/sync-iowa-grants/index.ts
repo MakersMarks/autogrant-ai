@@ -2,6 +2,14 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { inferEntityTypes, inferOpportunityColumns, stripHtml } from "./rules.ts";
 import { REPAYABLE_PROGRAM_IDS, isRepayableGrant } from "../_shared/repayable-policy.mjs";
+import removedGrants from "../../../src/data/removed-grants.json" with { type: "json" };
+
+const removedGrantIdList = (removedGrants as { ids?: unknown }).ids;
+const REMOVED_GRANT_IDS = new Set<string>(
+  (Array.isArray(removedGrantIdList) ? removedGrantIdList : [])
+    .filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+    .map((id) => id.trim()),
+);
 
 interface SiteGrantUpsert {
   id: string;
@@ -398,6 +406,7 @@ serve(async (_req) => {
     const byId = new Map<string, SiteGrantUpsert>();
     for (const grant of [...structuredCatalog, ...liveIowaGrants]) {
       if (isRepayableGrant({ id: grant.id, title: grant.title })) continue;
+      if (REMOVED_GRANT_IDS.has(String(grant.id))) continue;
       byId.set(grant.id, grant);
     }
 
@@ -417,7 +426,7 @@ serve(async (_req) => {
     const { error: cleanupError } = await supabase
       .from("site_grants")
       .delete()
-      .in("id", Array.from(REPAYABLE_PROGRAM_IDS));
+      .in("id", [...REPAYABLE_PROGRAM_IDS, ...REMOVED_GRANT_IDS]);
 
     return new Response(
       JSON.stringify({

@@ -17,6 +17,7 @@ import { snapshotContentChanged } from "./grant-lifecycle.mjs";
 import { computePublicDirectoryRulesHash } from "./public-directory-rules-hash.mjs";
 import { fetchSiteGrantRows } from "../src/lib/grants/public-directory-source.ts";
 import { directoryPreviewPrograms, directoryUpdatedAt } from "../src/lib/grants/directory.ts";
+import { removedGrantIds } from "../src/lib/grants/merge-sources.ts";
 import {
   livePublicDirectoryRows,
   mergePublicDirectory,
@@ -124,7 +125,9 @@ async function main(): Promise<void> {
   const siteRows = await fetchSiteGrantRows({ supabaseUrl, serviceRoleKey });
   const live = livePublicDirectoryRows(siteRows, today, now);
   const curatedRows = directoryPreviewPrograms(today);
-  const rows = mergePublicDirectory(live.rows, curatedRows);
+  const rows = mergePublicDirectory(live.rows, curatedRows).filter(
+    (row) => !removedGrantIds.has(row.id),
+  );
   const fallbackChecked = directoryUpdatedAt.slice(0, 10);
   const checkedDate =
     live.newestSync && live.newestSync > fallbackChecked ? live.newestSync : fallbackChecked;

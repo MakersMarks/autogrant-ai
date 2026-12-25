@@ -10,6 +10,7 @@ import {
 } from "@/lib/grants/preview-ranking";
 import { regionFromScope } from "@/lib/grants/preview-fit";
 import { mapSiteGrantsForFeed, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
+import { removedGrantIds } from "@/lib/grants/merge-sources";
 import { isUnifiedGrantOpen, type UnifiedGrant } from "@/lib/grants";
 import {
   deadlineLocalDate,
@@ -223,5 +224,7 @@ export function mergePublicDirectory(
   curatedRows: readonly PreviewProgram[],
 ): PreviewProgram[] {
   // Live rows come first so a checked directory duplicate yields to them.
-  return dedupePreviewRows([...liveRows, ...curatedRows]);
+  return dedupePreviewRows([...liveRows, ...curatedRows]).filter(
+    (row) => !removedGrantIds.has(row.id),
+  );
 }

@@ -20,6 +20,11 @@
  * Flags: --dry-run prints the count and sample rows without writing.
  */
 import { isRepayableGrant } from "../supabase/functions/_shared/repayable-policy.mjs";
+import {
+  deleteRemovedSiteGrants,
+  filterRemovedGrants,
+  loadRemovedGrantIds,
+} from "./removed-grants.mjs";
 
 const SOLICITATIONS_URL = "https://www.dodsbirsttr.mil/topics/api/public/topics/solicitations";
 const RELEASES_URL = "https://www.dodsbirsttr.mil/topics/api/public/baa/filter/release";
@@ -269,7 +274,9 @@ export async function readOpenTopics(now = new Date()) {
 
 async function main() {
   const now = new Date();
-  const { rows, failures, cycles } = await readOpenTopics(now);
+  const { rows: fetchedRows, failures, cycles } = await readOpenTopics(now);
+  const removedIds = loadRemovedGrantIds();
+  const rows = filterRemovedGrants(fetchedRows, removedIds);
   const summary = {
     cycles: cycles.length,
     openTopics: rows.filter((row) => row.status === "open").length,
@@ -335,6 +342,7 @@ async function main() {
     });
     if (!response.ok) throw new Error(`DoD SBIR cleanup failed: HTTP ${response.status}`);
   }
+  await deleteRemovedSiteGrants({ supabaseUrl, serviceRoleKey, removedIds });
   console.log(JSON.stringify({ ok: true, ...summary, removedStale: stale.length }));
 }
 

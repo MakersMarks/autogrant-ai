@@ -54,6 +54,7 @@ import {
   type SectionPrompt,
 } from "@/lib/grants/section-requirements";
 import { mapSiteGrantToUnified, type SiteGrantRow } from "@/lib/grants/site-grant-mapping";
+import { removedGrantIds } from "@/lib/grants/merge-sources";
 import {
   DEFAULT_STAGE_TAGS,
   extractHardEligibilityLimits,
@@ -2466,7 +2467,9 @@ export function buildPortalScanSiteGrantRows(input: {
   pages: readonly PortalSiteScanPage[];
   now?: Date;
   privateTerms?: readonly string[];
+  removedIds?: ReadonlySet<string>;
 }): PortalSiteScanBuildResult {
+  const removedIds = input.removedIds ?? removedGrantIds;
   const now = input.now ?? new Date();
   const checkedOn = now.toISOString().slice(0, 10);
   const nowIso = now.toISOString();
@@ -2878,6 +2881,10 @@ export function buildPortalScanSiteGrantRows(input: {
       continue;
     }
 
+    if (removedIds.has(id)) {
+      skip("This grant was removed from the directory on purpose and cannot be added back.");
+      continue;
+    }
     seenIds.add(id);
     seenListings.add(listingKey);
     rows.push(row);

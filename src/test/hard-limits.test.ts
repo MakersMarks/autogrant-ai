@@ -218,6 +218,23 @@ Applications are due March 15, 2027.`,
     fields: [],
   };
 
+  it("refuses a scanned row whose id was removed from the directory on purpose", () => {
+    const now = new Date("2026-12-21T12:00:00.000Z");
+    const first = buildPortalScanSiteGrantRows({ pages: [page], now });
+    const id = String(first.rows[0]?.["id"] ?? "");
+    expect(id).not.toBe("");
+    const result = buildPortalScanSiteGrantRows({
+      pages: [page],
+      now,
+      removedIds: new Set([id]),
+    });
+    expect(result.rows).toEqual([]);
+    expect(result.admitted).toEqual([]);
+    expect(
+      result.skipped.some((item) => /removed from the directory on purpose/u.test(item.reason)),
+    ).toBe(true);
+  });
+
   it("stores structured limits on the scan row and maps them to UnifiedGrant and PreviewProgram", () => {
     const result = buildPortalScanSiteGrantRows({
       pages: [page],

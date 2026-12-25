@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   save: vi.fn(),
+  review: vi.fn(),
+  markDone: vi.fn(),
 }));
 
 vi.mock("@/lib/ai/ai.functions", () => ({
@@ -13,6 +15,8 @@ vi.mock("@/lib/ai/ai.functions", () => ({
 vi.mock("@/lib/grants/portal-site-scan.functions", () => ({
   runPortalSiteScan: vi.fn(),
   setPortalScanSchedule: vi.fn(),
+  loadGrantPageReview: mocks.review,
+  markBlockedGrantPageDone: mocks.markDone,
 }));
 
 import { PortalSiteScanPanel } from "@/components/analytics/PortalSiteScanPanel";
@@ -21,7 +25,17 @@ describe("owner analytics portal site scan panel", () => {
   beforeEach(() => {
     mocks.list.mockReset();
     mocks.save.mockReset();
+    mocks.review.mockReset();
+    mocks.markDone.mockReset();
     mocks.list.mockResolvedValue({ configured: false, isOwner: true, connections: [] });
+    mocks.review.mockResolvedValue({
+      ok: true,
+      reason: "",
+      blocked: [],
+      doneIds: [],
+      research: [],
+    });
+    mocks.markDone.mockResolvedValue({ ok: true, reason: "", doneIds: [] });
     mocks.save.mockResolvedValue({
       connection: {
         id: "11111111-1111-4111-8111-111111111111",
@@ -77,5 +91,54 @@ describe("owner analytics portal site scan panel", () => {
     expect(await screen.findByText("Login saved. You can scan this site now.")).toBeTruthy();
     expect(mocks.list).toHaveBeenCalledTimes(2);
     expect((screen.getByLabelText(/^Password$/u) as HTMLInputElement).value).toBe("");
+  });
+
+  it("shows three blocked pages at a time and pulls in the next when one is marked done", async () => {
+    const blocked = ["a", "b", "c", "d"].map((letter, index) => ({
+      id: `blocked-${letter}`,
+      title: `Blocked Grant ${letter.toUpperCase()}`,
+      funderName: "Example Funder",
+      url: `https://funder${index}.example/grants/${letter}`,
+      status: "open" as const,
+      reason: "funder page blocked the automated read (HTTP 403); confirm in a browser",
+      httpStatus: 403,
+      checkedAt: "2026-12-24",
+    }));
+    mocks.review.mockResolvedValue({
+      ok: true,
+      reason: "",
+      blocked,
+      doneIds: [],
+      research: [
+        {
+          id: "gone-grant",
+          title: "Gone Grant",
+          funderName: "Gone Funder",
+          url: "https://example.org/gone",
+          kind: "closed-for-good",
+          reason: "funder page says the program is closed for good (discontinued).",
+          closedOn: "2026-12-01",
+        },
+      ],
+    });
+    mocks.markDone.mockResolvedValue({ ok: true, reason: "", doneIds: ["blocked-a"] });
+
+    render(<PortalSiteScanPanel />);
+    expect(await screen.findByText("Blocked Grant A")).toBeTruthy();
+    expect(screen.queryByText("Blocked Grant D")).toBeNull();
+    expect(screen.getByText("Gone Grant")).toBeTruthy();
+    expect(screen.getByText(/Gone Funder · Closed for good/u)).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Use this page" })[0]!);
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText(/Grant list link \(optional\)/u) as HTMLInputElement).value,
+      ).toBe("https://funder0.example/grants/a"),
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Mark done" })[0]!);
+    await waitFor(() => expect(mocks.markDone).toHaveBeenCalledWith({ data: { id: "blocked-a" } }));
+    expect(await screen.findByText("Blocked Grant D")).toBeTruthy();
+    expect(screen.queryByText("Blocked Grant A")).toBeNull();
   });
 });

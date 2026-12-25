@@ -63,6 +63,17 @@ describe("site grant mapping", () => {
     expect(mapped.map((grant) => grant.id)).toEqual(["home-repair", "real-grant"]);
   });
 
+  it("hides grants removed from the directory on purpose before they reach the feed", () => {
+    const mapped = mapSiteGrantsForFeed(
+      [
+        row({ id: "removed-grant", title: "Small Business Equipment Grant" }),
+        row({ id: "kept-grant", title: "Small Business Equipment Grant" }),
+      ],
+      new Set(["removed-grant"]),
+    );
+    expect(mapped.map((grant) => grant.id)).toEqual(["kept-grant"]);
+  });
+
   it("hides historical spend rows and collapses duplicate discovery cards", () => {
     const mapped = mapSiteGrantsForFeed([
       row({

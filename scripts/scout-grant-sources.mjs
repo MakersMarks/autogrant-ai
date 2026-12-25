@@ -33,6 +33,7 @@ import {
   writeLedger,
 } from "./grant-source-ledger.mjs";
 import { SCOUT_STATES } from "./scout-states.mjs";
+import { filterRemovedGrants } from "./removed-grants.mjs";
 import {
   buildStateQuery,
   selectScoutStates,
@@ -190,11 +191,12 @@ async function loadExistingPortalUrls(config) {
 }
 
 async function upsertGrants(config, rows) {
-  for (let index = 0; index < rows.length; index += 200) {
+  const kept = filterRemovedGrants(rows);
+  for (let index = 0; index < kept.length; index += 200) {
     const response = await fetch(`${config.url}/rest/v1/site_grants?on_conflict=id`, {
       method: "POST",
       headers: { ...config.headers, prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify(rows.slice(index, index + 200)),
+      body: JSON.stringify(kept.slice(index, index + 200)),
     });
     if (!response.ok) {
       const detail = await response.text().catch(() => "");

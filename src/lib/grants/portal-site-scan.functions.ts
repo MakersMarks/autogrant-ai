@@ -14,6 +14,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { verifiedOwner } from "@/lib/auth/owner.server";
 import type { PortalLoginSummary } from "@/lib/grants/portal-browser";
 import type { PortalSiteScanReport } from "@/lib/grants/portal-site-scan";
+import type { BlockedGrantPage, GrantResearchItem } from "@/lib/grants/grant-page-review";
 
 type LooseContext = { claims?: { email?: unknown } | undefined; userId: string };
 
@@ -98,6 +99,67 @@ export const setPortalScanSchedule = createServerFn({ method: "POST" })
             error instanceof Error
               ? error.message
               : "AutoGrant could not save that scan schedule. Try again.",
+        };
+      }
+    },
+  );
+
+export type GrantPageReviewResult = {
+  ok: boolean;
+  reason: string;
+  blocked: BlockedGrantPage[];
+  doneIds: string[];
+  research: GrantResearchItem[];
+};
+
+/** Owner-only list of blocked grant pages, saved done marks and research rows. */
+export const loadGrantPageReview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({}).parse(input ?? {}))
+  .handler(async ({ context }): Promise<GrantPageReviewResult> => {
+    const owner = await verifiedOwner(context as unknown as LooseContext);
+    if (!owner.ok) {
+      return { ok: false, reason: owner.reason, blocked: [], doneIds: [], research: [] };
+    }
+    try {
+      const { loadGrantPageReview: read } = await import("@/lib/grants/grant-page-review.server");
+      const state = await read(owner.userId);
+      return { ok: true, reason: "", ...state };
+    } catch (error) {
+      return {
+        ok: false,
+        reason:
+          error instanceof Error
+            ? error.message
+            : "AutoGrant could not read the blocked-page list.",
+        blocked: [],
+        doneIds: [],
+        research: [],
+      };
+    }
+  });
+
+/** Mark one blocked page done so the next page moves into the three-item queue. */
+export const markBlockedGrantPageDone = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().trim().min(1).max(160) }).parse(input ?? {}))
+  .handler(
+    async ({ data, context }): Promise<{ ok: boolean; reason: string; doneIds: string[] }> => {
+      const owner = await verifiedOwner(context as unknown as LooseContext);
+      if (!owner.ok) return { ok: false, reason: owner.reason, doneIds: [] };
+      try {
+        const { markBlockedGrantPageDone: mark } =
+          await import("@/lib/grants/grant-page-review.server");
+        const doneIds = await mark(owner.userId, data.id);
+        return { ok: true, reason: "", doneIds };
+      } catch (error) {
+        return {
+          ok: false,
+          reason:
+            error instanceof Error
+              ? error.message
+              : "AutoGrant could not save that done mark. Try again.",
+          doneIds: [],
         };
       }
     },

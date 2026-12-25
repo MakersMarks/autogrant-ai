@@ -3,8 +3,9 @@ name: Daily grant source sync
 # These crawlers used to run every six hours. Most of their sources change daily
 # or slower, so they now run once a day. Crawler snapshots and the sync status
 # file are written only when their content changes, so timestamp fields alone do
-# not make a daily commit. The source ledger still records each run's crawl
-# schedule and scout rotation state.
+# not make a daily commit. The source ledger's run counters and scout rotation
+# live in the workflow cache; it is not committed, so a quiet day leaves every
+# tracked grant file untouched.
 on:
   schedule:
     # After the 15:45 UTC Grants.gov bulk run, so the rebuild sees fresh federal rows.
@@ -26,6 +27,20 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Keep committed ledger demand for merge
+        run: git show HEAD:.github/grant-source-ledger.json > /tmp/grant-ledger-committed.json || true
+
+      - name: Restore crawler schedule and scout rotation state
+        uses: actions/cache/restore@v4
+        with:
+          path: .github/grant-source-ledger.json
+          key: grant-ledger-${{ github.run_id }}
+          restore-keys: |
+            grant-ledger-
+
+      - name: Merge newer committed demand weights into the ledger
+        run: node scripts/merge-grant-ledger-state.mjs /tmp/grant-ledger-committed.json .github/grant-source-ledger.json
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -155,12 +170,19 @@ jobs:
           SCOUT_OUTCOME: ${{ steps.state-scout.outcome }}
         run: node scripts/write-grant-sync-status.mjs
 
-      - name: Commit crawler snapshots, source ledger and sync status
+      - name: Save crawler schedule and scout rotation state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .github/grant-source-ledger.json
+          key: grant-ledger-${{ github.run_id }}
+
+      - name: Commit crawler snapshots and real grant changes
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for snapshot in .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json .github/grant-sync-status.json .github/grant-source-ledger.json .github/grant-lifecycle-status.json src/data/grant-directory.json src/data/grant-watchlist.json src/data/public-directory-snapshot.json; do
+          for snapshot in .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json .github/grant-sync-status.json .github/grant-lifecycle-status.json src/data/grant-directory.json src/data/grant-watchlist.json src/data/public-directory-snapshot.json; do
             if [ -f "$snapshot" ]; then git add "$snapshot"; fi
           done
           if git diff --staged --quiet; then

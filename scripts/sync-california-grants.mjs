@@ -21,6 +21,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { normalizeGrantRecord } from "./iowa-grant-normalizer.mjs";
 import { isRepayableGrant } from "../supabase/functions/_shared/repayable-policy.mjs";
+import {
+  deleteRemovedSiteGrantsWithClient,
+  filterRemovedGrants,
+  loadRemovedGrantIds,
+} from "./removed-grants.mjs";
 
 export const SOURCE_SYSTEM = "california_grants_portal";
 export const CALIFORNIA_CSV_URL =
@@ -334,6 +339,9 @@ export async function syncCaliforniaGrants({
     );
   }
 
+  const removedIds = loadRemovedGrantIds();
+  collected.rows = filterRemovedGrants(collected.rows, removedIds);
+
   const nowIso = now.toISOString();
   const summary = {
     ok: true,
@@ -345,6 +353,7 @@ export async function syncCaliforniaGrants({
     rolling: collected.rolling,
     withAmount: collected.withAmount,
     upserted: 0,
+    removedFromDatabase: 0,
     staleClosed: 0,
     dryRun,
   };
@@ -367,6 +376,8 @@ export async function syncCaliforniaGrants({
     if (error) throw new Error(`California upsert failed: ${error.message}`);
     summary.upserted += batch.length;
   }
+
+  summary.removedFromDatabase = await deleteRemovedSiteGrantsWithClient(supabase, removedIds);
 
   const existing = [];
   for (let from = 0; ; from += 1000) {

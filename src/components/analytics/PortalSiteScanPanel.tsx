@@ -1,9 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { listPortalLogins, savePortalLogin } from "@/lib/ai/ai.functions";
 import type { PortalLoginSummary, PortalScanCadence } from "@/lib/grants/portal-browser";
 import type { PortalSiteScanReport } from "@/lib/grants/portal-site-scan";
-import { runPortalSiteScan, setPortalScanSchedule } from "@/lib/grants/portal-site-scan.functions";
+import {
+  visibleBlockedQueue,
+  type BlockedGrantPage,
+  type GrantResearchItem,
+} from "@/lib/grants/grant-page-review";
+import {
+  loadGrantPageReview,
+  markBlockedGrantPageDone,
+  runPortalSiteScan,
+  setPortalScanSchedule,
+  type GrantPageReviewResult,
+} from "@/lib/grants/portal-site-scan.functions";
 
 /**
  * The owner's site scan tool.
@@ -26,6 +37,20 @@ type LoginList = {
 const loadLogins = listPortalLogins as unknown as (input: {
   data: Record<string, never>;
 }) => Promise<LoginList>;
+
+const loadReview = loadGrantPageReview as unknown as (input: {
+  data: Record<string, never>;
+}) => Promise<GrantPageReviewResult>;
+
+const markDone = markBlockedGrantPageDone as unknown as (input: {
+  data: { id: string };
+}) => Promise<{ ok: boolean; reason: string; doneIds: string[] }>;
+
+const researchLabels: Record<GrantResearchItem["kind"], string> = {
+  "closed-for-good": "Closed for good",
+  "closed-over-a-year": "Closed over a year",
+  "due-removal": "Due for removal",
+};
 
 function formatScanDate(value: string): string {
   const date = new Date(value);
@@ -53,6 +78,13 @@ export function PortalSiteScanPanel() {
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
+  const [blockedPages, setBlockedPages] = useState<BlockedGrantPage[]>([]);
+  const [doneBlockedIds, setDoneBlockedIds] = useState<string[]>([]);
+  const [researchItems, setResearchItems] = useState<GrantResearchItem[]>([]);
+  const [reviewLoading, setReviewLoading] = useState(true);
+  const [reviewError, setReviewError] = useState("");
+  const [doneBusyId, setDoneBusyId] = useState("");
+  const loginUrlRef = useRef<HTMLInputElement>(null);
 
   const readLogins = useCallback(async () => {
     setLoading(true);
@@ -78,6 +110,59 @@ export function PortalSiteScanPanel() {
   useEffect(() => {
     void readLogins();
   }, [readLogins]);
+
+  const readReview = useCallback(async () => {
+    setReviewLoading(true);
+    setReviewError("");
+    try {
+      const next = await loadReview({ data: {} });
+      setBlockedPages(next.blocked);
+      setDoneBlockedIds(next.doneIds);
+      setResearchItems(next.research);
+      if (!next.ok && next.reason) setReviewError(next.reason);
+    } catch (cause) {
+      setReviewError(
+        cause instanceof Error ? cause.message : "The blocked-page list could not be loaded.",
+      );
+    } finally {
+      setReviewLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void readReview();
+  }, [readReview]);
+
+  const fillLoginWithBlockedPage = (page: BlockedGrantPage) => {
+    setNewScanUrl(page.url);
+    setSaveError("");
+    setSaveMessage(
+      `Grant list link filled with "${page.title}". Add the site sign-in link and your login above.`,
+    );
+    loginUrlRef.current?.focus();
+  };
+
+  const markPageDone = async (id: string) => {
+    if (doneBusyId) return;
+    setReviewError("");
+    setDoneBusyId(id);
+    try {
+      const saved = await markDone({ data: { id } });
+      if (!saved.ok) {
+        setReviewError(saved.reason || "AutoGrant could not save that done mark. Try again.");
+        return;
+      }
+      setDoneBlockedIds(saved.doneIds);
+    } catch (cause) {
+      setReviewError(
+        cause instanceof Error
+          ? cause.message
+          : "AutoGrant could not save that done mark. Try again.",
+      );
+    } finally {
+      setDoneBusyId("");
+    }
+  };
 
   const saveLogin = async () => {
     if (saveBusy) return;
@@ -186,6 +271,9 @@ export function PortalSiteScanPanel() {
   };
 
   const activeReport = reportLoginId ? report : null;
+  const doneBlocked = new Set(doneBlockedIds);
+  const remainingBlocked = blockedPages.filter((page) => !doneBlocked.has(page.id));
+  const visibleBlocked = visibleBlockedQueue(blockedPages, doneBlockedIds);
 
   return (
     <section className={card} aria-label="Portal site scan" data-testid="portal-site-scan">
@@ -244,6 +332,7 @@ export function PortalSiteScanPanel() {
                   Sign-in page link
                 </span>
                 <input
+                  ref={loginUrlRef}
                   type="url"
                   inputMode="url"
                   autoComplete="off"
@@ -317,6 +406,144 @@ export function PortalSiteScanPanel() {
               </p>
             ) : null}
           </form>
+
+          <div
+            className="mt-4 rounded-xl border border-amber-200 bg-amber-50/60 p-3"
+            data-testid="blocked-grant-pages"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h3 className="text-xs font-bold text-slate-900">Blocked grant pages — next 3</h3>
+              {!reviewLoading ? (
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-800">
+                  {remainingBlocked.length} left
+                </p>
+              ) : null}
+            </div>
+            <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
+              The daily check could not read these funder pages. Save a login for the site in the
+              form above, then scan it with your saved login. Mark a page done to bring the next one
+              into this list.
+            </p>
+            {reviewLoading ? (
+              <p className="mt-3 text-xs text-slate-500">Reading blocked pages…</p>
+            ) : null}
+            {reviewError ? (
+              <p role="alert" className="mt-2 text-xs font-semibold text-rose-700">
+                {reviewError}
+              </p>
+            ) : null}
+            {!reviewLoading && blockedPages.length === 0 ? (
+              <p className="mt-2 text-xs text-slate-600">No grant pages are blocked right now.</p>
+            ) : null}
+            {!reviewLoading && blockedPages.length > 0 && remainingBlocked.length === 0 ? (
+              <p className="mt-2 text-xs text-slate-600">
+                All blocked pages are marked done. The daily check will add new ones here.
+              </p>
+            ) : null}
+            {!reviewLoading && visibleBlocked.length > 0 ? (
+              <ul className="mt-2 space-y-2">
+                {visibleBlocked.map((page) => (
+                  <li
+                    key={page.id}
+                    className="rounded-xl border border-amber-200/80 bg-white p-3"
+                    data-testid={`blocked-page-${page.id}`}
+                  >
+                    <p className="text-xs font-bold text-slate-900">
+                      {page.url ? (
+                        <a
+                          href={page.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline decoration-amber-400 underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                        >
+                          {page.title}
+                        </a>
+                      ) : (
+                        page.title
+                      )}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      {page.funderName ? `${page.funderName} · ` : ""}
+                      {page.status === "closed" ? "Closed grant" : "Open grant"}
+                      {page.checkedAt ? ` · checked ${page.checkedAt}` : ""}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-700">{page.reason}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => fillLoginWithBlockedPage(page)}
+                        disabled={!page.url}
+                        className="min-h-11 rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                      >
+                        Use this page
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void markPageDone(page.id)}
+                        disabled={doneBusyId === page.id}
+                        className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                      >
+                        {doneBusyId === page.id ? "Saving…" : "Mark done"}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {!reviewLoading && remainingBlocked.length > 0 ? (
+              <p className="mt-2 text-[11px] text-slate-500">
+                Showing {visibleBlocked.length} of {remainingBlocked.length} left.
+              </p>
+            ) : null}
+          </div>
+
+          <div
+            className="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3"
+            data-testid="grant-research-list"
+          >
+            <h3 className="text-xs font-bold text-slate-900">Grants to research</h3>
+            <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
+              Closed for good, or closed for over a year. Rows closed for more than three years are
+              removed automatically. Open a page to check whether it closed for good or plans a new
+              round.
+            </p>
+            {!reviewLoading && researchItems.length === 0 ? (
+              <p className="mt-2 text-xs text-slate-600">
+                No closed grants need research right now.
+              </p>
+            ) : null}
+            {researchItems.length > 0 ? (
+              <ul className="mt-2 space-y-2">
+                {researchItems.map((item) => (
+                  <li
+                    key={item.id}
+                    className="rounded-xl border border-slate-200 bg-white p-3"
+                    data-testid={`research-grant-${item.id}`}
+                  >
+                    <p className="text-xs font-bold text-slate-900">
+                      {item.url ? (
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline decoration-slate-300 underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                        >
+                          {item.title}
+                        </a>
+                      ) : (
+                        item.title
+                      )}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      {item.funderName ? `${item.funderName} · ` : ""}
+                      {researchLabels[item.kind]}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-700">{item.reason}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
         </>
       ) : null}
 

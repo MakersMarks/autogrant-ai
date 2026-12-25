@@ -1,4 +1,5 @@
 import raw from "@/data/grant-directory.json";
+import { removedGrantIds } from "@/lib/grants/merge-sources";
 import type { UnifiedGrant } from "@/lib/grants";
 import { curatedPreviewRows, type PreviewProgram } from "@/lib/grants/preview-ranking";
 import { regionFromScope } from "@/lib/grants/preview-fit";
@@ -46,6 +47,12 @@ export type DirectoryProgram = UnifiedGrant & {
   /** True when the funder's own page says it opens on this day each year. */
   openRecursAnnually?: boolean;
   forecastOpening?: boolean;
+  /** ISO date the row was closed by the lifecycle job. */
+  closedOn?: string;
+  /** Plain reason the row is closed. */
+  closedReason?: string;
+  /** "permanent" when the funder's page says the program is closed for good. */
+  closureType?: "permanent";
 };
 
 type DirectoryFile = {
@@ -54,11 +61,12 @@ type DirectoryFile = {
 };
 
 const file = raw as DirectoryFile;
+const activePrograms = file.programs.filter((program) => !removedGrantIds.has(program.id));
 
 export const directoryUpdatedAt: string = file.updatedAt;
 // Preserve the original window for calendar and subsequent review. An owner
 // can clear a hold after verifying the current intake with the funder.
-export const directoryPrograms: DirectoryProgram[] = file.programs.map((program) =>
+export const directoryPrograms: DirectoryProgram[] = activePrograms.map((program) =>
   program.reviewReason
     ? {
         ...program,
@@ -70,7 +78,7 @@ export const directoryPrograms: DirectoryProgram[] = file.programs.map((program)
     : program,
 );
 /** How many checked programs the file holds, so the preview can say "21 of 113". */
-export const directoryProgramCount: number = file.programs.length;
+export const directoryProgramCount: number = activePrograms.length;
 
 const byId = new Map(directoryPrograms.map((program) => [program.id, program]));
 

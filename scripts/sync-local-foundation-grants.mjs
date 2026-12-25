@@ -35,6 +35,11 @@ import {
   eligibilityFromPage,
 } from "../supabase/functions/_shared/funder-discovery.mjs";
 import {
+  deleteRemovedSiteGrantsWithClient,
+  filterRemovedGrants,
+  loadRemovedGrantIds,
+} from "./removed-grants.mjs";
+import {
   businessEligible,
   findDeadline,
   firstParagraph,
@@ -481,7 +486,11 @@ async function main() {
   }
   if (!dryRun) writeLedger(ledger);
 
-  const rows = results.flatMap((result) => result.rows);
+  const removedIds = loadRemovedGrantIds();
+  const rows = filterRemovedGrants(
+    results.flatMap((result) => result.rows),
+    removedIds,
+  );
   const dated = rows.filter((row) => row.close_date).length;
   const withAmount = rows.filter((row) => Number(row.award_ceiling) > 0).length;
   const summary = {
@@ -542,6 +551,12 @@ async function main() {
       return;
     }
   }
+  try {
+    await deleteRemovedSiteGrantsWithClient(supabase, removedIds);
+  } catch (error) {
+    console.error(`::error::${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  }
 
   // The discovery web pass can reach these same funder pages through search. The
   // page is the identity, so the row this crawl just read survives and the
@@ -555,15 +570,16 @@ async function main() {
 
   const sourcesSnapshot = { ...previous };
   for (const result of results) {
-    if (result.rows.length === 0) continue;
+    const sourceRows = filterRemovedGrants(result.rows, removedIds);
+    if (sourceRows.length === 0) continue;
     sourcesSnapshot[result.source.id] = {
       funder: result.source.funder,
       place: result.source.city
         ? `${result.source.city}, ${result.source.state}`
         : (result.source.county ?? result.source.state),
       url: result.source.url,
-      count: result.rows.length,
-      rows: result.rows,
+      count: sourceRows.length,
+      rows: sourceRows,
     };
   }
   writeTrackedSnapshot(

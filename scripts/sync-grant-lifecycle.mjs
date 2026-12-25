@@ -26,6 +26,7 @@ import path from "node:path";
 import { fetchWithRetry, htmlToLines, sleep } from "./state-portal-crawlers.mjs";
 import { judgeRow } from "./check-grant-sources.mjs";
 import { isRolling } from "./state-parsers/sc.mjs";
+import { deleteRemovedSiteGrants, loadRemovedGrantIds } from "./removed-grants.mjs";
 import {
   WATCHLIST_ERROR_RECHECK_DAYS,
   WATCHLIST_RECHECK_DAYS,
@@ -33,7 +34,10 @@ import {
   applyPageChecks,
   closeExpiredPrograms,
   closeExpiredSiteGrants,
+  ensureClosedDates,
   futureDeadlineFromHtml,
+  grantResearchList,
+  removeLongClosedPrograms,
   statusNeedsWrite,
   upsertSiteGrant,
   validDay,
@@ -42,6 +46,7 @@ import {
 
 const DIRECTORY_PATH = path.resolve(process.cwd(), "src/data/grant-directory.json");
 const WATCHLIST_PATH = path.resolve(process.cwd(), "src/data/grant-watchlist.json");
+const REMOVED_PATH = path.resolve(process.cwd(), "src/data/removed-grants.json");
 const STATUS_PATH = path.resolve(process.cwd(), ".github/grant-lifecycle-status.json");
 const PAGE_CONCURRENCY = 4;
 
@@ -277,15 +282,36 @@ async function main() {
   const redirects = applied.redirects;
   const reviewItems = applied.review;
 
+  // Closed rows that predate the lifecycle get a removal-clock start date.
+  // Rows closed for more than three years leave the directory and are listed
+  // in removed-grants.json so the database copy cannot come back.
+  const dated = ensureClosedDates(applied.programs, today);
+  const removal = removeLongClosedPrograms(dated.programs, today);
+  const finalPrograms = removal.programs;
+  const closedForGood = grantResearchList(finalPrograms, today)
+    .filter((item) => item.kind === "closed-for-good")
+    .map((item) => item.id);
+
   const directoryChanged =
     byDate.closed.length > 0 ||
     closedByPage.length > 0 ||
     reopened.length > 0 ||
-    redirects.length > 0;
+    redirects.length > 0 ||
+    dated.changed ||
+    removal.removed.length > 0;
   if (directoryChanged) {
     directory.updatedAt = today;
-    directory.programs = applied.programs;
+    directory.programs = finalPrograms;
     if (!dryRun) writeJson(DIRECTORY_PATH, directory);
+  }
+
+  if (!dryRun && removal.removed.length > 0) {
+    const removedFile = readJson(REMOVED_PATH, { ids: [] });
+    const ids = new Set(Array.isArray(removedFile.ids) ? removedFile.ids : []);
+    for (const row of removal.removed) ids.add(row.id);
+    removedFile.ids = [...ids];
+    removedFile.updatedAt = today;
+    writeJson(REMOVED_PATH, removedFile);
   }
 
   // 3. Mark expired database rows closed.
@@ -304,6 +330,26 @@ async function main() {
     dbClosedIds = result.closedIds;
   }
 
+  // 3b. Delete rows on the removed list from the live database. This includes
+  // rows removed in this run, not only ids that were already on the file.
+  const removedIds = new Set([
+    ...loadRemovedGrantIds(REMOVED_PATH),
+    ...removal.removed.map((row) => row.id),
+  ]);
+  let dbRemovedIds = [];
+  let dbRemoveSkipped = false;
+  if (!canWriteDatabase) {
+    dbRemoveSkipped = true;
+  } else {
+    const result = await deleteRemovedSiteGrants({
+      supabaseUrl,
+      serviceRoleKey,
+      removedIds,
+      dryRun,
+    });
+    dbRemovedIds = result.deletedIds;
+  }
+
   // 4. Recheck due watchlist programs and admit one only from its own page.
   const watchlist = skipWatchlist
     ? { checked: 0, admitted: [], results: [], changed: false }
@@ -317,9 +363,12 @@ async function main() {
     closedByPage,
     reopened,
     redirects,
+    removed: removal.removed,
     reviewItems,
     dbClosed: dbClosedIds,
+    dbRemoved: dbRemovedIds,
     dbSyncSkipped,
+    dbRemoveSkipped,
     watchlist,
   };
 
@@ -329,9 +378,13 @@ async function main() {
     closedByDate: byDate.closed.map((row) => row.id),
     closedByPage: closedByPage.map((row) => row.id),
     reopened: reopened.map((row) => row.id),
+    removed: removal.removed.map((row) => row.id),
+    closedForGood,
     reviewItems,
     dbClosed: dbClosedIds,
+    dbRemoved: dbRemovedIds,
     dbSyncSkipped,
+    dbRemoveSkipped,
     watchlist: {
       checked: watchlist.checked,
       admitted: watchlist.admitted,
@@ -342,7 +395,7 @@ async function main() {
   // A redirect fix changes the directory, so the status file is written too and
   // keeps the current page checks and review items in step with the directory.
   const statusChanged =
-    statusNeedsWrite(previousStatus, status, applied.programs) || directoryChanged;
+    statusNeedsWrite(previousStatus, status, finalPrograms) || directoryChanged;
   if (!dryRun && statusChanged) writeJson(STATUS_PATH, status);
 
   console.log(JSON.stringify({ ok: true, ...summary }, null, 2));

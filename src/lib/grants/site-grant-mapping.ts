@@ -1,5 +1,6 @@
 import type { UnifiedGrant } from "@/lib/grants";
 import { isNonDilutiveGrant } from "@/lib/grants/feed-policy";
+import { removedGrantIds } from "@/lib/grants/merge-sources";
 import {
   extractHardEligibilityLimits,
   hardLimitGrantFields,
@@ -330,12 +331,16 @@ function normalizedListingKey(row: SiteGrantRow): string {
  * article and navigation pages are removed too, and two discovery rows that
  * name the same funder page or the same program collapse to one card.
  */
-export function mapSiteGrantsForFeed(rows: SiteGrantRow[]): UnifiedGrant[] {
+export function mapSiteGrantsForFeed(
+  rows: SiteGrantRow[],
+  removedIds: ReadonlySet<string> = removedGrantIds,
+): UnifiedGrant[] {
   const seenPages = new Set<string>();
   const seenListings = new Set<string>();
   const kept: UnifiedGrant[] = [];
 
   for (const row of rows) {
+    if (row.id && removedIds.has(String(row.id))) continue;
     if (
       isHistoricalSpendListing({
         title: row.title,

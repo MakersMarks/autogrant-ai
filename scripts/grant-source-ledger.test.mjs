@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   defaultLedger,
   isSourceDue,
+  mergeLedgerRuntime,
   nextSchedule,
   noteRejectedCandidate,
   recordSourceRun,
@@ -90,6 +91,32 @@ test("a success resets failures and totals add up", () => {
   assert.equal(entry.cadenceDays, 1);
   assert.equal(entry.totalRuns, 3);
   assert.equal(entry.totalRows, 4);
+});
+
+test("cached runtime state keeps newer committed demand weights", () => {
+  const committed = defaultLedger(NOW);
+  committed.demand = {
+    updatedAt: "2026-12-22T13:45:00.000Z",
+    byState: { OH: 5 },
+    bySector: { software: 2 },
+    topFundingPurposes: ["growth"],
+  };
+  const runtime = defaultLedger(NOW);
+  runtime.demand = {
+    updatedAt: "2026-12-15T13:45:00.000Z",
+    byState: { OH: 1 },
+    bySector: {},
+    topFundingPurposes: [],
+  };
+  runtime.updatedAt = "2026-12-23T16:40:00.000Z";
+  runtime.states = { OH: { lastScoutAt: NOW.toISOString(), searches: 1 } };
+  runtime.sources["state:OH"] = { id: "state:OH", totalRuns: 4, lastCheckedAt: NOW.toISOString() };
+  const merged = mergeLedgerRuntime(committed, runtime);
+  assert.deepEqual(merged.demand, committed.demand);
+  assert.equal(merged.updatedAt, runtime.updatedAt);
+  assert.equal(merged.sources["state:OH"].totalRuns, 4);
+  assert.equal(merged.states.OH.searches, 1);
+  assert.equal(mergeLedgerRuntime(committed, null), committed);
 });
 
 test("rejected candidates cool down and old ones are pruned", () => {

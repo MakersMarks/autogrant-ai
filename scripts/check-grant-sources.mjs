@@ -15,6 +15,7 @@
  *   node scripts/check-grant-sources.mjs --state OH # one state
  */
 import { inspect } from "./grant-review.mjs";
+import { permanentClosureSignals } from "./grant-closure-signals.mjs";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
@@ -83,7 +84,13 @@ export function judgeRow(row, html, status = 200) {
   if (!wanted.length) return { verdict: "check", reason: "No distinctive title words" };
   const found = wanted.filter((word) => text.includes(word));
   const titleRatio = found.length / wanted.length;
-  const closed = CLOSED_WORDS.filter((phrase) => text.includes(phrase));
+  const permanentClosedWords = permanentClosureSignals(text);
+  const closed = [
+    ...new Set([
+      ...CLOSED_WORDS.filter((phrase) => text.includes(phrase)),
+      ...permanentClosedWords,
+    ]),
+  ];
   const amount = row.awardCeiling
     ? String(row.awardCeiling).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
     : "";
@@ -91,6 +98,8 @@ export function judgeRow(row, html, status = 200) {
   return {
     titleRatio: Number(titleRatio.toFixed(2)),
     closedWords: closed,
+    permanentClosedWords,
+    closedForGood: permanentClosedWords.length > 0,
     amountShown,
     verdict:
       titleRatio >= 0.6 && closed.length === 0

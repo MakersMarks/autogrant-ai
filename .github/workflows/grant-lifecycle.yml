@@ -5,7 +5,7 @@ name: Grant lifecycle refresh
 # the public snapshot from the database, so a database change made outside the
 # crawler workflow reaches the site without a person. The daily crawler
 # workflow repeats the lifecycle step before its own snapshot build. A run with
-# no grant change, page counter change or public snapshot content change leaves
+# no grant change, review-list change, page counter change or public snapshot content change leaves
 # every tracked file untouched, so no daily commit is made for timestamps only.
 on:
   schedule:

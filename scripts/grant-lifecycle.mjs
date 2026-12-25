@@ -7,14 +7,22 @@
  * - A row closes when its stated close date has passed.
  * - A row closes when its funder's own page says applications are closed, or
  *   answers 404/410 on two checks in a row.
- * - A closed row reopens only from page evidence: the page is readable again
- *   while its stored window is still valid, the page states a new future close
- *   date, or the page states rolling intake.
+ * - A row whose page says the program is closed for good stays closed and
+ *   leaves the directory after three years, recorded in removed-grants.json.
+ * - Any other closed row reopens only from page evidence: the page is readable
+ *   again while its stored window is still valid, the page states a new future
+ *   close date, or the page states rolling intake.
  * - A watchlist program returns only when its own page states an award, a
  *   future deadline, business eligibility and an application route.
- * - No row is ever deleted and no fact is invented.
+ * - No fact is invented; silence on a page is never proof of permanent closure.
  */
 import { isDeepStrictEqual } from "node:util";
+import {
+  CLOSED_FOR_GOOD_REASON,
+  CLOSED_REMOVE_YEARS,
+  CLOSED_RESEARCH_YEARS,
+} from "./grant-closure-signals.mjs";
+import { filterRemovedGrants, loadRemovedGrantIds } from "./removed-grants.mjs";
 import {
   admissionProblem,
   amountFromPage,
@@ -68,6 +76,15 @@ export function addDays(day, days) {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+/** The same calendar day, a number of whole years earlier. */
+export function yearsBefore(day, years) {
+  if (!validDay(day)) throw new Error("Expected a calendar date");
+  const [year, month, date] = day.split("-").map(Number);
+  const targetYear = year - years;
+  const lastDay = new Date(Date.UTC(targetYear, month, 0)).getUTCDate();
+  return `${String(targetYear).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(Math.min(date, lastDay)).padStart(2, "0")}`;
 }
 
 /** "January 15, 2027" from "2027-01-15". */
@@ -204,12 +221,26 @@ export function applyPageChecks(programs, checksById, { today, previousPages = {
         return program;
       }
       if (check.verdict === "says-closed") {
-        closed.push({ id: program.id, reason: CLOSED_BY_PAGE_REASON });
+        const permanentWords = Array.isArray(check.permanentClosedWords)
+          ? check.permanentClosedWords.filter((word) => typeof word === "string" && word)
+          : [];
+        const permanent = check.closedForGood === true || permanentWords.length > 0;
+        const reason = permanent
+          ? `${CLOSED_FOR_GOOD_REASON}${permanentWords.length ? ` (${permanentWords[0]})` : ""}`
+          : CLOSED_BY_PAGE_REASON;
+        closed.push({ id: program.id, reason });
+        if (permanent) {
+          review.push({
+            id: program.id,
+            reason: `${reason}; removed automatically if still closed after ${CLOSED_REMOVE_YEARS} years`,
+          });
+        }
         return {
           ...program,
           status: "closed",
           closedOn: today,
-          closedReason: CLOSED_BY_PAGE_REASON,
+          closedReason: reason,
+          ...(permanent ? { closureType: "permanent" } : {}),
         };
       }
       if (gone && consecutiveGone >= 2) {
@@ -239,6 +270,9 @@ export function applyPageChecks(programs, checksById, { today, previousPages = {
     if (program.status === "closed") {
       // Annual rows return through the opening calendar, not a page rewrite.
       if (program.openRecursAnnually === true) return program;
+      // A page that says the program is closed for good stays closed. The
+      // owner reviews it and the lifecycle removes it after three years.
+      if (program.closureType === "permanent") return program;
       if (check.verdict !== "ok" || check.sameHost === false) return program;
       // One clean read is not enough: a redirect or a changed page can briefly
       // look like the old program page. Reopen only after two in a row.
@@ -308,6 +342,100 @@ export function applyPageChecks(programs, checksById, { today, previousPages = {
 }
 
 /**
+ * Give closed rows that predate the lifecycle a start date for the removal
+ * clock. A missing date is stamped with today, never backdated from a guess.
+ */
+export function ensureClosedDates(programs, today) {
+  if (!validDay(today)) throw new Error("Expected a calendar date");
+  let changed = false;
+  const next = programs.map((program) => {
+    if (program?.status !== "closed") return program;
+    if (validDay(String(program.closedOn ?? "").slice(0, 10))) return program;
+    changed = true;
+    return { ...program, closedOn: today };
+  });
+  return { programs: next, changed };
+}
+
+/**
+ * Remove rows that have been closed for more than three years. Annual rows
+ * stay so the opening calendar can show their expected next opening.
+ */
+export function removeLongClosedPrograms(
+  programs,
+  today,
+  { years = CLOSED_REMOVE_YEARS } = {},
+) {
+  if (!validDay(today)) throw new Error("Expected a calendar date");
+  const cutoff = yearsBefore(today, years);
+  const removed = [];
+  const kept = [];
+  for (const program of programs) {
+    if (program?.status !== "closed" || program.openRecursAnnually === true) {
+      kept.push(program);
+      continue;
+    }
+    const closedDay = String(program.closedOn ?? "").slice(0, 10);
+    if (validDay(closedDay) && closedDay <= cutoff) {
+      removed.push({
+        id: program.id,
+        title: program.title ?? program.id,
+        closedOn: closedDay,
+        closedReason: program.closedReason ?? "",
+      });
+      continue;
+    }
+    kept.push(program);
+  }
+  return { programs: kept, removed };
+}
+
+/**
+ * Closed rows a person should research before removal: every row closed for
+ * good, and every other closed row that has been closed for more than a year.
+ */
+export function grantResearchList(programs, today) {
+  if (!validDay(today)) throw new Error("Expected a calendar date");
+  const oneYearAgo = yearsBefore(today, CLOSED_RESEARCH_YEARS);
+  const items = [];
+  for (const program of programs) {
+    if (program?.status !== "closed" || program.openRecursAnnually === true) continue;
+    const closedDay = String(program.closedOn ?? "").slice(0, 10);
+    const closedOn = validDay(closedDay) ? closedDay : null;
+    const permanent =
+      program.closureType === "permanent" ||
+      String(program.closedReason ?? "").startsWith(CLOSED_FOR_GOOD_REASON);
+    if (permanent) {
+      items.push({
+        id: program.id,
+        title: program.title ?? program.id,
+        sourceUrl: program.sourceUrl ?? "",
+        kind: "closed-for-good",
+        closedOn,
+        reason: program.closedReason || CLOSED_FOR_GOOD_REASON,
+      });
+      continue;
+    }
+    if (closedOn && closedOn <= oneYearAgo) {
+      items.push({
+        id: program.id,
+        title: program.title ?? program.id,
+        sourceUrl: program.sourceUrl ?? "",
+        kind: "closed-over-a-year",
+        closedOn,
+        reason: `Closed ${closedOn}. Review it for removal or a new cycle.`,
+      });
+    }
+  }
+  return items.sort(
+    (left, right) =>
+      String(left.closedOn ?? "").localeCompare(String(right.closedOn ?? "")) ||
+      left.title.localeCompare(right.title, "en") ||
+      left.id.localeCompare(right.id),
+  );
+}
+
+/**
  * Mark database rows closed when their stated close date has passed. Rolling
  * rows and rows already closed are left alone. The table write is a small
  * PATCH of ids; reads are paged so one large batch cannot hide expired rows.
@@ -369,12 +497,18 @@ export async function closeExpiredSiteGrants({
   return { closedIds: expired, dryRun: false };
 }
 
-/** Insert or update one live row written by the watchlist recheck. */
-export async function upsertSiteGrant({ supabaseUrl, serviceRoleKey, rows, fetchImpl = fetch }) {
+/** Insert or update live rows written by the watchlist recheck. */
+export async function upsertSiteGrant({
+  supabaseUrl,
+  serviceRoleKey,
+  rows,
+  removedIds = loadRemovedGrantIds(),
+  fetchImpl = fetch,
+}) {
   const base = String(supabaseUrl ?? "").replace(/\/+$/u, "");
   if (!base || !serviceRoleKey)
     throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
-  const list = Array.isArray(rows) ? rows : [rows];
+  const list = filterRemovedGrants(Array.isArray(rows) ? rows : [rows], removedIds);
   for (let index = 0; index < list.length; index += 200) {
     const response = await fetchImpl(`${base}/rest/v1/site_grants?on_conflict=id`, {
       method: "POST",
@@ -503,22 +637,30 @@ function statusDecisionState(status, programs = []) {
   for (const id of Object.keys(status?.pages ?? {}).sort()) {
     const page = status.pages[id] ?? {};
     const rowStatus = programStatus.get(id);
+    const verdict = String(page.verdict ?? "");
     if (rowStatus === "closed") {
-      pages[id] = { consecutiveOk: Number(page.consecutiveOk) || 0 };
+      pages[id] = { verdict, consecutiveOk: Number(page.consecutiveOk) || 0 };
     } else if (rowStatus === "open") {
-      pages[id] = { consecutiveGone: Number(page.consecutiveGone) || 0 };
+      pages[id] = { verdict, consecutiveGone: Number(page.consecutiveGone) || 0 };
     } else if (rowStatus === undefined) {
       pages[id] = {
+        verdict,
         consecutiveGone: Number(page.consecutiveGone) || 0,
         consecutiveOk: Number(page.consecutiveOk) || 0,
       };
     }
   }
   const watchlist = status?.watchlist ?? {};
+  const reviews = (Array.isArray(status?.reviewItems) ? status.reviewItems : [])
+    .map((item) => `${item?.id ?? ""}:${item?.reason ?? ""}`)
+    .sort();
   return {
     closedByDate: sortedIds(status?.closedByDate),
     closedByPage: sortedIds(status?.closedByPage),
     reopened: sortedIds(status?.reopened),
+    removed: sortedIds(status?.removed),
+    closedForGood: sortedIds(status?.closedForGood),
+    reviews,
     dbClosed: sortedIds(status?.dbClosed),
     dbSyncSkipped: Boolean(status?.dbSyncSkipped),
     watchlist: {

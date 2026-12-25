@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { federalGeographicScope } from "../supabase/functions/_shared/federal-jurisdiction.mjs";
+import { filterRemovedGrants } from "./removed-grants.mjs";
 
 const BASE = "https://prod-grants-gov-chatbot.s3.amazonaws.com/extracts";
 const RECORD_OPEN = /<(OpportunitySynopsisDetail_1_0|OpportunityForecastDetail_1_0)>/u;
@@ -401,7 +402,7 @@ export async function run({ env = process.env, now = new Date() } = {}) {
       if (phase === "excluded" || phase === "closed") byId.delete(record.id);
       else byId.set(record.id, toSiteGrant(record, now.toISOString()));
     });
-    const rows = [...byId.values()];
+    const rows = filterRemovedGrants([...byId.values()]);
     console.log(
       `[grants-gov-bulk] parsed ${parsed} opportunities, kept ${rows.length} for small business and nonprofit applicants`,
     );
