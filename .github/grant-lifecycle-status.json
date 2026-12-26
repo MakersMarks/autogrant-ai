@@ -1,32 +1,18 @@
 {
-  "syncedAt": "2026-12-25T21:35:05.390Z",
-  "today": "2026-12-25",
+  "syncedAt": "2026-12-26T11:40:01.342Z",
+  "today": "2026-12-26",
   "closedByDate": [],
-  "closedByPage": [
-    "nj-catalyst-rd-voucher"
-  ],
+  "closedByPage": [],
   "reopened": [],
   "removed": [],
   "closedForGood": [],
   "reviewItems": [
-    {
-      "id": "diamond-challenge-2027",
-      "reason": "page check: moved (HTTP 200)"
-    },
-    {
-      "id": "ia-choose-iowa-value-added",
-      "reason": "page check: unreachable"
-    },
     {
       "id": "tn-launchtn-innovation",
       "reason": "page check: unreachable"
     },
     {
       "id": "ia-greene-county-small-business-grant",
-      "reason": "page check: unreachable"
-    },
-    {
-      "id": "hey-helen-grant",
       "reason": "page check: unreachable"
     },
     {
@@ -40,10 +26,6 @@
     {
       "id": "honeycomb-celebration-grant",
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
-    },
-    {
-      "id": "galaxy-grant-women-minority",
-      "reason": "page check: moved (HTTP 200)"
     },
     {
       "id": "herrise-microgrant",
@@ -62,24 +44,12 @@
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
     {
-      "id": "yippitydoo-big-idea-grant",
-      "reason": "page check: moved (HTTP 200)"
-    },
-    {
       "id": "live-free-business-alliance-grant",
       "reason": "page check: check (HTTP 200)"
     },
     {
-      "id": "future-neenah-sign-awning-grant",
-      "reason": "page check: moved (HTTP 200)"
-    },
-    {
       "id": "mi-mistep",
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
-    },
-    {
-      "id": "mn-promise-act-grant",
-      "reason": "page check: moved (HTTP 200)"
     },
     {
       "id": "ny-global-ny-fund-grant",
@@ -105,581 +75,581 @@
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "diamond-challenge-2027": {
-      "verdict": "moved",
+      "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "consecutiveOk": 1,
+      "checkedAt": "2026-12-26"
     },
     "pentorship-reinvent-the-will-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ak-microenterprise-grant-disabilities": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "michigan-founders-fund-pre-accelerator": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "skip-10k-growth-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "dream-forward-fund": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ia-choose-iowa-value-added": {
-      "verdict": "unreachable",
-      "httpStatus": 0,
+      "verdict": "ok",
+      "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "consecutiveOk": 1,
+      "checkedAt": "2026-12-26"
     },
     "tn-launchtn-innovation": {
       "verdict": "unreachable",
       "httpStatus": 0,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ia-americas-seed-fund": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "in-employer-training-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "mn-step": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ia-ddp-entrepreneur-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "nashville-workforce-advancement-incentive": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ia-greene-county-small-business-grant": {
       "verdict": "unreachable",
       "httpStatus": 0,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "sc-greenville-opportunity-microenterprise": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "seattle-storefront-security-fund": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "kalamazoo-micro-enterprise-grants": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "hiring-our-heroes-small-business-grant": {
       "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "hey-helen-grant": {
-      "verdict": "unreachable",
-      "httpStatus": 0,
+      "verdict": "ok",
+      "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "consecutiveOk": 1,
+      "checkedAt": "2026-12-26"
     },
     "hustlers-microgrant": {
       "verdict": "unreachable",
       "httpStatus": 0,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "seated-together-small-business-microgrant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ifundwomen-startup-accelerator-grant": {
       "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "honeycomb-celebration-grant": {
       "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "shophand-small-business-boost-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "women-founders-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "galaxy-grant-women-minority": {
-      "verdict": "moved",
+      "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "consecutiveOk": 1,
+      "checkedAt": "2026-12-26"
     },
     "herrise-microgrant": {
       "verdict": "unreachable",
       "httpStatus": 0,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "awesome-foundation-microgrant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "nase-growth-grant": {
       "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "skys-the-limit-friends-family-fund": {
       "verdict": "check",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "freed-fellowship-grant": {
       "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "the-hustle-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "yippitydoo-big-idea-grant": {
-      "verdict": "moved",
+      "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "consecutiveOk": 1,
+      "checkedAt": "2026-12-26"
     },
     "business-freedom-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "secretsos-small-business-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "her-agenda-breakthrough-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "outta-excuses-small-business-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "mn-business-energy-retrofit": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "mn-job-creation-fund": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "mn-mjsp-partnership": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "tn-arts-partnership-support": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "tn-arts-rural-arts-facilities": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "sc-scra-startup-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "shophand-small-business-boost": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "coach-k-legacy-christmas-grant": {
       "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "skip-1000-instant-grants": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "etsy-disaster-relief-fund": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "la-county-vendor-formalization-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "defiance-county-homegrown-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "live-free-business-alliance-grant": {
       "verdict": "check",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "nebraska-child-care-quality-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "hiawassee-marketing-assistance-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "future-neenah-sign-awning-grant": {
-      "verdict": "moved",
+      "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "consecutiveOk": 1,
+      "checkedAt": "2026-12-26"
     },
     "girlfuture-business-entrepreneurship-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "kitty-fund-mompreneur-business-grant": {
       "verdict": "says-closed",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "oh-jobsohio-small-business-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "mi-miwish-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "mi-mistep": {
       "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "mi-small-manufacturers-retooling": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "mn-promise-act-grant": {
-      "verdict": "moved",
+      "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "consecutiveOk": 1,
+      "checkedAt": "2026-12-26"
     },
     "wi-sbir-sttr-assistance-micro-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ca-step-export-voucher": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ca-cusp-direct-relief": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "or-meta-tariff-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "or-sbir-sttr-application-support": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "wa-step-export-voucher": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ok-step-fund": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ok-stem-intern-partnership": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "la-sbet-training-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ny-global-ny-fund-grant": {
       "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ny-global-ny-step": {
       "verdict": "blocked",
       "httpStatus": 403,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ny-grown-certified-rd-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "nj-catalyst-rd-voucher": {
       "verdict": "says-closed",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "pa-small-business-advantage-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "pa-wednetpa": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "pa-creative-entrepreneur-accelerator": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "pa-farm-vitality-planning-grant": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ne-sbir-sttr-phase-0": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "nsf-sbir-phase-1": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "doe-sbir-phase-1": {
       "verdict": "check",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 0,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "nasa-sbir-phase-1": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     },
     "ia-pappajohn-venture-competition": {
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "consecutiveOk": 2,
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-26"
     }
   }
 }
