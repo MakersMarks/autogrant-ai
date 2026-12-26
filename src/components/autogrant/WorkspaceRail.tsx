@@ -47,9 +47,6 @@ export function WorkspaceRail({
       aria-label="Workspace pages"
       className="operator-rail flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-brass/25 bg-forest p-1.5 text-paper shadow-[0_18px_40px_-30px_rgba(10,46,35,0.8)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:sticky md:top-4 md:min-h-[calc(100vh-2rem)] md:flex-col md:overflow-visible md:p-2.5"
     >
-      <p className="hidden px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-brass-pale/70 md:block">
-        Workspace · follow in order
-      </p>
       {WORKSPACE_VIEWS.map(({ key: view, label }) => {
         const Icon = VIEW_ICONS[view];
         return (

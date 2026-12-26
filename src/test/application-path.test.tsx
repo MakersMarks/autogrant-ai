@@ -21,8 +21,6 @@ describe("ApplicationPath", () => {
     expect(
       screen.getByRole("heading", { name: "Next: Choose a grant that fits" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/checks the funder history for you/)).toBeInTheDocument();
-    expect(screen.getByText(/you submit in the funder's portal/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onOpen).toHaveBeenCalledWith("grant");

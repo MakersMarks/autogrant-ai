@@ -251,18 +251,7 @@ export function DeadlineCalendar({
   return (
     <section className="space-y-4 rounded-lg border border-teal-800 bg-[#0b3d3a] p-4 text-teal-50">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-base font-bold">Deadline calendar</h3>
-          <p className="mt-1 max-w-2xl text-xs text-teal-200/70">
-            This calendar shows three things. It shows close dates you add to tracker applications.
-            It shows close dates from grants you save in Matched Grants. It shows the first day to
-            apply for a checked program in your state in the next two months. A program that opens
-            in January is on the January grid now. This list is not the same as Find grants. A
-            program appears here on its opening day. It appears in Find grants only when the funder
-            takes applications. The .ics file adds reminders 7, 3 and 1 day before each close date.
-            It works with most calendar apps.
-          </p>
-        </div>
+        <h3 className="text-base font-bold">Deadline calendar</h3>
         <button
           type="button"
           disabled={items.length === 0}
@@ -395,11 +384,6 @@ export function DeadlineCalendar({
               );
             })}
           </div>
-          <p className="mt-2 text-[10px] text-teal-200/60">
-            Dots mark days with an opening or a close date. Dates come from what you typed, the
-            checked directory, or a saved grant. Check each date on the funder&apos;s official
-            notice.
-          </p>
         </div>
 
         <div className="space-y-2 rounded-lg border border-teal-800 bg-[#062e2f] p-3">
@@ -446,9 +430,6 @@ export function DeadlineCalendar({
           <h4 className="text-xs font-semibold uppercase tracking-wide text-teal-200/70">
             Saved opportunities ({saved.length})
           </h4>
-          <p className="text-[11px] text-teal-200/60">
-            Use Add to calendar on a Matched Grants card. This list stays in this browser.
-          </p>
         </div>
         {storageBlocked ? (
           <p role="status" className="text-[11px] text-amber-300">

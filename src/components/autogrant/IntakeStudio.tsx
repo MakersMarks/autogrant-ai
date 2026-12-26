@@ -72,31 +72,26 @@ export function IntakeStudio({
   const fields: {
     key: keyof Omit<Intake, "demographics" | "location">;
     label: string;
-    help: string;
+    placeholder?: string;
     required?: boolean;
   }[] = [
-    {
-      key: "project_name",
-      label: "Project / venture name",
-      help: "The name the business or project goes by.",
-      required: true,
-    },
+    { key: "project_name", label: "Project / venture name", required: true },
     {
       key: "industry",
       label: "Industry",
-      help: "A few words, e.g. food truck, SaaS, clean energy.",
+      placeholder: "e.g. food truck, SaaS, clean energy",
       required: true,
     },
     {
       key: "funding_goal",
       label: "Funding goal",
-      help: "A rough total in dollars is fine.",
+      placeholder: "A rough total in dollars",
       required: true,
     },
     {
       key: "funding_purpose",
       label: "Funding purpose",
-      help: "What the money would pay for, in one line.",
+      placeholder: "What the money would pay for",
       required: true,
     },
   ];
@@ -108,12 +103,7 @@ export function IntakeStudio({
     );
   return (
     <section className="max-w-3xl space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-5">
-      <div>
-        <h2 className="text-base font-bold">Active intake</h2>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          Your answers shape your grant matches and drafts. Fields marked * are required.
-        </p>
-      </div>
+      <h2 className="text-base font-bold">Active intake</h2>
       <h3 className="text-sm font-semibold">Business basics</h3>
       <div className="space-y-2 text-xs text-muted-foreground">
         <label className="block space-y-1">
@@ -128,11 +118,6 @@ export function IntakeStudio({
             placeholder={SEMANTIC_STORY_PLACEHOLDER}
           />
         </label>
-        <span className="block text-[11px] leading-relaxed">
-          Describe your business in 3 to 5 sentences. Say what you make or provide. Say who you
-          serve. Say where your work happens. Say what you need grant money for. Share your founder
-          or community focus. Save to apply changes.
-        </span>
         <BusinessSemanticReflection
           story={intake.voice_sample ?? ""}
           industry={intake.industry}
@@ -144,27 +129,20 @@ export function IntakeStudio({
         />
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {fields.map(({ key, label, help, required }) => (
+        {fields.map(({ key, label, placeholder, required }) => (
           <label key={key} className="space-y-1 text-xs text-muted-foreground">
             {label} {required ? <span className="text-destructive">*</span> : null}
             <input
               className={inputClass}
               aria-label={label}
               value={intake[key]}
+              placeholder={placeholder}
               onChange={(e) => setIntake({ ...intake, [key]: e.target.value })}
             />
-            <span className="block text-[11px] leading-relaxed">{help}</span>
           </label>
         ))}
         <div className="space-y-3 rounded-md border border-border p-3 sm:col-span-2">
-          <div className="space-y-1">
-            <h3 className="text-sm font-semibold">Where the business is</h3>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              City and state decide which local programs you match. If your browser allows it, we
-              fill them in for you. Your coordinates go once to the U.S. Census Bureau geocoder and
-              are not stored. You can also type them yourself.
-            </p>
-          </div>
+          <h3 className="text-sm font-semibold">Where the business is</h3>
           <button
             type="button"
             onClick={fillLocationFromDevice}
@@ -220,9 +198,6 @@ export function IntakeStudio({
               <option key={stage}>{stage}</option>
             ))}
           </select>
-          <span className="block text-[11px] leading-relaxed">
-            How far along your business is. Programs use this to judge who can apply.
-          </span>
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">
           Sector
@@ -239,32 +214,23 @@ export function IntakeStudio({
               </option>
             ))}
           </select>
-          <span className="block text-[11px] leading-relaxed">
-            The program family. This decides which federal and state programs AutoGrant searches.
-          </span>
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">
           Demographic set-asides
           <input
             className={inputClass}
             aria-label="Demographic set-asides"
+            placeholder="e.g. Woman-Owned, Veteran-Owned"
             value={intake.demographics.join(", ")}
             onChange={(e) =>
               setIntake({ ...intake, demographics: e.target.value.split(",").map((s) => s.trim()) })
             }
           />
-          <span className="block text-[11px] leading-relaxed">
-            Tags separated by commas. For example: Woman-Owned, Veteran-Owned.
-          </span>
         </label>
       </div>
       {factsSupported && (
         <div className="space-y-2 border-t border-border pt-4">
           <h3 className="text-sm font-semibold">Business facts for eligibility</h3>
-          <p className="text-xs text-muted-foreground">
-            These set limits on staff, time in business and low-income programs. Leave a field blank
-            if you do not know.
-          </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-xs text-muted-foreground">
               Employees
@@ -293,9 +259,6 @@ export function IntakeStudio({
                   setFactsDraft({ ...factsDraft, monthsInBusiness: parseFact(e.target.value) })
                 }
               />
-              <span className="block text-[11px] leading-relaxed text-muted-foreground">
-                This updates on its own each month. Change it to reset your start date.
-              </span>
             </label>
             <label className="space-y-1 text-xs text-muted-foreground">
               Annual revenue (USD)

@@ -127,9 +127,7 @@ export function PhoneRemindersPanel({ items }: { items: readonly DeadlineItem[] 
         <div>
           <h3 className="text-sm font-bold">Phone deadline reminders</h3>
           <p className="mt-1 text-xs leading-relaxed text-teal-200/70">
-            Get a local notification at 9:00 AM, 7, 3 and 1 day before each saved closing date.
-            These reminders use this phone only. AutoGrant does not send email or push alerts.
-            Always confirm dates on the funder&apos;s official notice.
+            A local reminder at 9:00 AM, 7, 3 and 1 day before each saved closing date.
           </p>
         </div>
         <span className="rounded-full border border-teal-700 px-2.5 py-1 text-[11px] font-semibold text-teal-200">

@@ -56,7 +56,10 @@ export function ApplicationPath({
         </button>
       </div>
 
-      <ol className="mt-4 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Application steps">
+      <ol
+        className="mt-4 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        aria-label="Application steps"
+      >
         {steps.map((step, index) => (
           <li key={step.key} className="shrink-0">
             <button
@@ -90,10 +93,6 @@ export function ApplicationPath({
           </li>
         ))}
       </ol>
-      <p className="mt-2 hidden text-[11px] text-paper/65 sm:block">
-        AutoGrant checks the funder history for you. Last of all, write the executive summary.
-        AutoGrant builds the package; you submit in the funder&apos;s portal.
-      </p>
     </section>
   );
 }

@@ -1260,11 +1260,6 @@ export function LiveGrantsFeed({
         >
           Improve matches with the smart match quiz
         </a>
-        <p className="text-[11px] text-teal-200/70">
-          Federal grants come from Grants.gov. Research grants come from SBIR.gov. State, local,
-          corporate and foundation programs are checked by hand. Confirm the facts on the
-          funder&apos;s page.
-        </p>
       </div>
 
       {(hidden.length > 0 || appliedById.size > 0) && (
@@ -1272,10 +1267,6 @@ export function LiveGrantsFeed({
           <summary className="cursor-pointer text-xs font-semibold text-teal-100">
             Hidden from matches ({suppressedIds.size})
           </summary>
-          <p className="mt-2 text-[11px] text-teal-200/70">
-            Hiding never changes your tracker. You can restore a hidden grant here. Applications
-            from your tracker come back on their own. The list below explains when.
-          </p>
           {manualHidden.length > 0 && (
             <ul className="mt-2 space-y-2">
               {(showAllHidden ? manualHidden : manualHidden.slice(0, 10)).map((entry) => (
@@ -1340,11 +1331,6 @@ export function LiveGrantsFeed({
                   +{appliedById.size - 10} more in your tracker
                 </p>
               )}
-              <p className="mt-1 text-[10px] text-teal-200/60">
-                Sent, in-review and awarded grants stay hidden for 12 months. A not-selected result
-                comes back so you can reapply. You can change a sent grant&apos;s status in the
-                tracker to bring it back sooner.
-              </p>
             </div>
           )}
         </details>
@@ -1550,14 +1536,9 @@ export function LiveGrantsFeed({
             />
           )}
           {allEligibleGrants.length > 0 && (
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-sm font-bold text-teal-100">
-                Active open grants ({allEligibleGrants.length})
-              </h3>
-              <p className="text-[11px] text-teal-200/70">
-                Open now. Check the fit before you write.
-              </p>
-            </div>
+            <h3 className="text-sm font-bold text-teal-100">
+              Active open grants ({allEligibleGrants.length})
+            </h3>
           )}
           {allEligibleGrants.map((grant) => {
             const isLiveGrant = "agency" in grant;

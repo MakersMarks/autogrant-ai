@@ -139,12 +139,7 @@ import { EmptyState } from "@/components/autogrant/EmptyState";
 import { Compass, LogOut, Sparkles, Upload } from "lucide-react";
 import { composeLocation, parseLocation, type LiveGrant } from "@/lib/grants-gov/rules";
 import { getIndustryDocumentRequirements } from "@/lib/compliance/industry-documents";
-import {
-  AWARD_EVIDENCE_LABEL,
-  RECORDED_AWARDED_LABEL,
-  RECORDED_AWARDED_NOTE,
-  recordedAwardedTotal,
-} from "@/lib/funding";
+import { RECORDED_AWARDED_LABEL, recordedAwardedTotal } from "@/lib/funding";
 import { AwardDepositForm, type AwardDepositInput } from "@/components/autogrant/AwardDepositForm";
 import { evaluateAutopilotGate } from "@/lib/grants-gov/scoring";
 import { CopilotDrawer } from "@/components/autogrant/CopilotDrawer";
@@ -159,7 +154,6 @@ import { supportAccessReadiness } from "@/lib/support-access.functions";
 import {
   normalizeSupportEmail,
   parseSupportStatusRequest,
-  SUPPORT_ACCESS_SCOPE,
   SUPPORT_EMAIL_METADATA_KEY,
   SUPPORT_LAST_ACCESS_METADATA_KEY,
   SUPPORT_STATUS_REQUEST_METADATA_KEY,
@@ -587,7 +581,6 @@ function IndexComponent() {
 
   const [bankAccount, setBankAccount] = useState<LinkedBusinessBankAccount>(DEFAULT_BANK_ACCOUNT);
   const [bankDeposits, setBankDeposits] = useState<BankDepositRecord[]>([]);
-  const [syncingBank, setSyncingBank] = useState(false);
 
   const saveGoal = async () => {
     if (!editingGoal) return;
@@ -780,7 +773,6 @@ function IndexComponent() {
   const [settingsName, setSettingsName] = useState("");
   const [settingsEmail, setSettingsEmail] = useState("");
   const [settingsPhone, setSettingsPhone] = useState("");
-  const [settingsProjectName, setSettingsProjectName] = useState("");
   const [settingsStreet, setSettingsStreet] = useState("");
   const [settingsCity, setSettingsCity] = useState("");
   // Parsed from the saved address, not displayed: the county must survive edits
@@ -788,7 +780,6 @@ function IndexComponent() {
   const [settingsCounty, setSettingsCounty] = useState("");
   const [settingsStateCode, setSettingsStateCode] = useState("");
   const [settingsPostalCode, setSettingsPostalCode] = useState("");
-  const [settingsFundingGoal, setSettingsFundingGoal] = useState("");
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [supportEmail, setSupportEmail] = useState("");
@@ -884,7 +875,6 @@ function IndexComponent() {
     vaultDocs.map((doc) => ({ slot_key: doc.slotKey ?? "" })),
     coreVaultSlots,
   );
-  const coreVaultReadyCount = vaultReuse.readyRequired;
   const intakeComplete = profileMissingFields.length === 0;
   const autopilotGate = evaluateAutopilotGate({
     projectName: intake?.project_name ?? "",
@@ -1137,7 +1127,6 @@ function IndexComponent() {
         setAutopilot(!!loadedProfile.autopilot);
         setVoiceProfile(loadedProfile.voice_profile ?? "");
         setSettingsEmail(loadedProfile.email ?? "");
-        setSettingsProjectName(loadedProfile.project_name ?? "");
         {
           const parsed = parseLocation(loadedProfile.location ?? "");
           setSettingsStreet(parsed.street);
@@ -1146,7 +1135,6 @@ function IndexComponent() {
           setSettingsStateCode(parsed.stateCode);
           setSettingsPostalCode(parsed.postalCode);
         }
-        setSettingsFundingGoal(String(loadedProfile.funding_goal ?? ""));
         setEligibilityFacts(eligibilityFactsFromProfile(profile));
         setEligibilityFactsSupported(profileSupportsEligibilityFacts(profile));
         const profileRow = profile as { ein?: unknown; uei?: unknown };
@@ -1156,13 +1144,11 @@ function IndexComponent() {
         setShowQuestionnaire(true);
         setProfileEin("");
         setProfileUei("");
-        setSettingsProjectName("");
         setSettingsStreet("");
         setSettingsCity("");
         setSettingsCounty("");
         setSettingsStateCode("");
         setSettingsPostalCode("");
-        setSettingsFundingGoal("");
         setIntake({
           project_name: "",
           industry: "",
@@ -1251,19 +1237,6 @@ function IndexComponent() {
     },
     [syncVaultProfileFacts],
   );
-
-  const syncBankDeposits = useCallback(async () => {
-    setSyncingBank(true);
-    try {
-      // Refreshing only re-reads what is already saved: it must not restamp
-      // lastSyncedAt (the panel renders it as "saved <time>") and must not
-      // persist the pre-reload values back over what reloadWorkspace just read.
-      await reloadWorkspace();
-      setStatusMessage("Workspace refreshed from your saved data. No bank connection is active.");
-    } finally {
-      setSyncingBank(false);
-    }
-  }, [reloadWorkspace]);
 
   const activeUserId = userSession?.user?.id;
   useEffect(() => {
@@ -1468,7 +1441,6 @@ function IndexComponent() {
       return;
     }
     setSettingsSaving(true);
-    const goal = settingsFundingGoal.replace(/[^0-9.]/g, "");
     const location = composeLocation({
       street: settingsStreet,
       city: settingsCity,
@@ -1479,9 +1451,7 @@ function IndexComponent() {
     const { error: profileError } = await supabase
       .from("profiles")
       .update({
-        project_name: settingsProjectName.trim(),
         location,
-        funding_goal: goal,
         updated_at: new Date().toISOString(),
       })
       .eq("id", userSession.user.id);
@@ -1490,17 +1460,7 @@ function IndexComponent() {
       setStatusMessage(`Business settings could not be saved: ${profileError.message}`);
       return;
     }
-    setIntake((current) =>
-      current
-        ? {
-            ...current,
-            project_name: settingsProjectName.trim(),
-            location,
-            funding_goal: goal,
-          }
-        : current,
-    );
-    setFundingGoal(Number(goal) || 0);
+    setIntake((current) => (current ? { ...current, location } : current));
     const { error: emailError } = await supabase
       .from("profiles")
       .update({ email: settingsEmail.trim() || null, updated_at: new Date().toISOString() })
@@ -2059,21 +2019,9 @@ function IndexComponent() {
             AG
           </span>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <h1 className="whitespace-nowrap font-headline text-lg font-bold tracking-tight text-paper sm:text-xl">
-                AutoGrant AI
-              </h1>
-              <span className="hidden rounded-full bg-brass-soft px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-brass-ink ring-1 ring-brass/50 sm:inline">
-                Applicant Workspace
-              </span>
-            </div>
-            <p className="truncate text-[11px] text-paper/70 sm:mt-0.5 sm:text-xs">
-              {businessStage === "pre_launch"
-                ? "Pre-Launch · early idea, prototype, seed, local innovation, and setup"
-                : businessStage === "early_business"
-                  ? "Early Business · operating for 1 year or less"
-                  : "Established Business · operating for more than 1 year"}
-            </p>
+            <h1 className="whitespace-nowrap font-headline text-lg font-bold tracking-tight text-paper sm:text-xl">
+              AutoGrant AI
+            </h1>
           </div>
         </div>
 
@@ -2150,11 +2098,6 @@ function IndexComponent() {
         />
 
         <div className="min-w-0 space-y-3 sm:space-y-4">
-          <ApplicationPath
-            steps={applicationPath}
-            onOpen={openPathStep}
-            {...(activeGrantTitle ? { activeGrantTitle } : {})}
-          />
           {statusMessage && (
             <p
               role={/error|could not|failed/i.test(statusMessage) ? "alert" : "status"}
@@ -2165,18 +2108,16 @@ function IndexComponent() {
           )}
 
           <section className={cockpitView === "Dashboard" ? "space-y-4" : "hidden"}>
-            <div className="flex flex-wrap items-end justify-between gap-2 pb-1">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brass-ink">
-                  Dashboard
-                </p>
-                <h2 className="mt-1 font-headline text-2xl font-bold tracking-tight text-forest">
-                  {viewLabel("Dashboard")}
-                </h2>
-              </div>
-              <p className="text-xs text-slate-600">Your funding at a glance.</p>
-            </div>
-            {intakeComplete ? null : (
+            <h2 className="font-headline text-2xl font-bold tracking-tight text-forest">
+              {viewLabel("Dashboard")}
+            </h2>
+            {intakeComplete ? (
+              <ApplicationPath
+                steps={applicationPath}
+                onOpen={openPathStep}
+                {...(activeGrantTitle ? { activeGrantTitle } : {})}
+              />
+            ) : (
               <StartHere
                 signedIn={!!userSession}
                 onStart={() => {
@@ -2271,131 +2212,17 @@ function IndexComponent() {
                     />
                   </div>
                 </div>
-                <p className="col-span-full text-[11px] leading-relaxed text-slate-500">
-                  {RECORDED_AWARDED_NOTE}
-                </p>
               </div>
 
-              <div className="grid gap-4 xl:grid-cols-2">
-                <DeadlineStrip
-                  overview={deadlineOverview}
-                  onOpenTracker={() => setCockpitView("Tracker")}
-                />
-
-                <section className="space-y-3 rounded-2xl border border-forest/10 bg-white p-5 shadow-[0_12px_30px_-24px_rgba(10,46,35,0.45)]">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-headline text-base font-bold text-forest">
-                        Business bank details (entered by hand)
-                      </h3>
-                      <p className="text-xs leading-relaxed text-slate-500">
-                        {bankAccount.connected
-                          ? `${bankAccount.institutionName} (${bankAccount.accountType} ••••${bankAccount.mask}). You entered these details for reference${bankAccount.lastSyncedAt ? `, saved ${new Date(bankAccount.lastSyncedAt).toLocaleString()}` : ""}. No bank connection is active.`
-                          : "No bank details saved. Enter them in Settings or record a grant deposit below. AutoGrant does not connect to your bank."}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={syncingBank}
-                      onClick={() => void syncBankDeposits()}
-                      className="rounded-lg bg-forest px-3 py-1.5 text-xs font-bold text-paper transition hover:bg-forest-hover disabled:opacity-50"
-                    >
-                      {syncingBank ? "Refreshing…" : "Refresh workspace"}
-                    </button>
-                  </div>
-                  {bankDeposits.length > 0 && (
-                    <ul className="space-y-1 border-t border-forest/10 pt-2 text-xs text-slate-600">
-                      {bankDeposits.map((deposit) => (
-                        <li key={deposit.id} className="flex justify-between gap-2">
-                          <span>
-                            {deposit.sourceLabel} ({new Date(deposit.postedAt).toLocaleDateString()}
-                            )
-                            <span className="block text-[10px] text-teal-200/60">
-                              {AWARD_EVIDENCE_LABEL[deposit.evidenceResult ?? "no-text"]}
-                              {deposit.receipt ? ` · receipt ${deposit.receipt}` : ""}
-                            </span>
-                          </span>
-                          <span className="font-semibold tabular-nums text-sage">
-                            +${deposit.amount.toLocaleString()}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              </div>
-
-              {!intakeComplete && (
-                <section
-                  role="alert"
-                  className="border border-amber-700 bg-amber-950/40 rounded-xl p-4 text-xs text-amber-200"
-                >
-                  Fill in these profile fields before drafting: {profileMissingFields.join(", ")}.
-                  <button
-                    type="button"
-                    onClick={() => setCockpitView("Profile")}
-                    className="ml-2 underline"
-                  >
-                    Open profile
-                  </button>
-                </section>
-              )}
-              <section className="space-y-4 rounded-2xl border border-forest/10 bg-white p-5 shadow-[0_12px_30px_-24px_rgba(10,46,35,0.45)]">
-                <div>
-                  <h3 className="font-headline text-base font-bold text-forest">Grant readiness</h3>
-                  <p className="text-xs text-slate-600">
-                    The profile and files saved in your workspace right now.
-                  </p>
-                </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <ReadinessItem
-                    label={intakeComplete ? "Profile complete" : "Profile incomplete"}
-                    ready={intakeComplete}
-                  />
-                  <ReadinessItem
-                    label={`Core Vault files ${coreVaultReadyCount} of ${vaultReuse.requiredTotal} ready`}
-                    ready={coreVaultReadyCount === vaultReuse.requiredTotal}
-                  />
-                  <ReadinessItem
-                    label="Vendor quotes"
-                    ready={vaultDocs.some((doc) => doc.categoryTag === "vendor_quote")}
-                  />
-                  <ReadinessItem label="Active proposal" ready={!!selectedGrant} />
-                </div>
-                {intake &&
-                  getIndustryDocumentRequirements(intake.industry, intake.entity_type).length >
-                    0 && (
-                    <div className="space-y-2 border-t border-forest/10 pt-3 text-xs">
-                      <p className="text-slate-600">Documents for your industry</p>
-                      {getIndustryDocumentRequirements(intake.industry, intake.entity_type).map(
-                        (requirement) => (
-                          <ReadinessItem
-                            key={requirement.key}
-                            label={requirement.name}
-                            ready={vaultDocs.some((doc) => doc.slotKey === requirement.key)}
-                          />
-                        ),
-                      )}
-                    </div>
-                  )}
-                <button
-                  type="button"
-                  onClick={() => setCockpitView("Grants")}
-                  className="rounded-lg bg-forest px-4 py-2 text-xs font-bold text-paper transition hover:bg-forest-hover"
-                >
-                  Find grants
-                </button>
-              </section>
+              <DeadlineStrip
+                overview={deadlineOverview}
+                onOpenTracker={() => setCockpitView("Tracker")}
+              />
             </div>
           </section>
 
           <section className={cockpitView === "Profile" ? "space-y-4" : "hidden"}>
-            <div>
-              <h2 className="text-lg font-bold">{viewLabel("Profile")}</h2>
-              <p className="text-xs text-teal-200/70">
-                Update your business details. They guide grant matching and AI drafts.
-              </p>
-            </div>
+            <h2 className="text-lg font-bold">{viewLabel("Profile")}</h2>
             {!intakeComplete && (
               <section
                 role="alert"
@@ -2437,27 +2264,7 @@ function IndexComponent() {
           </section>
 
           <section className={cockpitView === "Grants" ? "space-y-4 min-w-0" : "hidden"}>
-            <div>
-              <h2 className="text-lg font-bold">{viewLabel("Grants")}</h2>
-              <p className="text-xs text-teal-200/70">
-                Live federal listings. Also checked state, local, corporate, and foundation grants.
-              </p>
-            </div>
-            <div className="bg-[#0b3d3a] border border-teal-800 rounded-xl p-4 space-y-3">
-              <div>
-                <h2 className="text-base font-bold">Selected grant</h2>
-                <p className="text-xs text-teal-200/70">
-                  {selectedGrant
-                    ? selectedGrant.title
-                    : "Choose a grant below to start a proposal."}
-                </p>
-              </div>
-              <p className="text-[11px] text-slate-500">
-                AI drafting sends your saved profile and any Vault files you attach to our AI
-                provider. Never upload government ID numbers, bank numbers, or passwords. Also keep
-                out private lab test (assay) data you cannot share.
-              </p>
-            </div>
+            <h2 className="text-lg font-bold">{viewLabel("Grants")}</h2>
             <LiveGrantsFeed
               key={intake?.sector_code ?? "none"}
               profile={
@@ -2508,17 +2315,7 @@ function IndexComponent() {
           </section>
 
           <section className={cockpitView === "Budget" ? "space-y-4" : "hidden"}>
-            <div>
-              <h2 className="text-lg font-bold">{viewLabel("Budget")}</h2>
-              <p className="text-xs text-teal-200/70">
-                Build and check a budget for equipment or daily costs. Then attach it to your
-                proposal.
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                This planner is not an application. The sheet adds up your costs, grant request and
-                match. It never guesses a missing amount.
-              </p>
-            </div>
+            <h2 className="text-lg font-bold">{viewLabel("Budget")}</h2>
             <div className="rounded-xl border border-teal-800 bg-[#0b3d3a] p-4">
               <BudgetBuilder
                 hideIntro
@@ -2536,13 +2333,7 @@ function IndexComponent() {
           <section className={cockpitView === "Vault" ? "space-y-4" : "hidden"}>
             <section className="bg-[#0b3d3a] border border-teal-800 rounded-xl p-4 space-y-3">
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="text-base font-bold">{viewLabel("Vault")}</h2>
-                  <p className="mt-1 text-xs text-teal-200/70">
-                    Upload and label your supporting files. AutoGrant reads each file and checks if
-                    it fits your business or grant. It saves the file only after you confirm.
-                  </p>
-                </div>
+                <h2 className="text-base font-bold">{viewLabel("Vault")}</h2>
                 <span className="shrink-0 whitespace-nowrap text-[10px] font-mono text-blue-300">
                   {vaultDocs.length} saved
                 </span>
@@ -2552,10 +2343,42 @@ function IndexComponent() {
                   {vaultReuse.readyRequired} of {vaultReuse.requiredTotal} required core documents
                   ready
                 </p>
-                <p className="mt-1 text-[11px] text-teal-200/70">
-                  {vaultReuse.missing.length > 0
-                    ? `Still missing: ${vaultReuse.missing.join(", ")}. Matching and Vault-readiness scores use these files. Drafting also needs a project name, a photo ID, and at least one file.`
-                    : "All required core files are in place. Drafts reuse these files, so you do not upload them again for each grant."}
+                {vaultReuse.missing.length > 0 && (
+                  <p className="mt-1 text-[11px] text-teal-200/70">
+                    Still missing: {vaultReuse.missing.join(", ")}.
+                  </p>
+                )}
+                {intake &&
+                  getIndustryDocumentRequirements(intake.industry, intake.entity_type).length >
+                    0 && (
+                    <div className="mt-2 space-y-1 border-t border-teal-800 pt-2">
+                      <p className="text-[11px] font-semibold text-teal-100">
+                        Documents for your industry
+                      </p>
+                      {getIndustryDocumentRequirements(intake.industry, intake.entity_type).map(
+                        (requirement) => (
+                          <div
+                            key={requirement.key}
+                            className="flex items-center justify-between gap-2 text-[11px]"
+                          >
+                            <span className="text-teal-100/80">{requirement.name}</span>
+                            <span
+                              className={
+                                vaultDocs.some((doc) => doc.slotKey === requirement.key)
+                                  ? "text-sage"
+                                  : "text-clay"
+                              }
+                            >
+                              {vaultDocs.some((doc) => doc.slotKey === requirement.key) ? "✓" : "!"}
+                            </span>
+                          </div>
+                        ),
+                      )}
+                    </div>
+                  )}
+                <p className="mt-2 border-t border-teal-800 pt-2 text-[11px] text-teal-200/70">
+                  AI drafting sends your saved profile and any Vault files you attach to our AI
+                  provider. Never upload government ID numbers, bank numbers, or passwords.
                 </p>
               </div>
               <div className="grid gap-2 rounded-lg border border-teal-800 bg-[#062e2f] p-3 sm:grid-cols-2">
@@ -2645,9 +2468,6 @@ function IndexComponent() {
                     );
                   })}
                 </select>
-                <span className="mt-1 block text-[10px] text-slate-500">
-                  Pick a type so this file can help grant matching and Vault readiness.
-                </span>
               </label>
               <label className="block text-xs text-teal-200/70">
                 File category
@@ -2663,11 +2483,6 @@ function IndexComponent() {
                     </option>
                   ))}
                 </select>
-                {uploadDerivedCategory && (
-                  <span className="mt-1 block text-[10px] text-slate-500">
-                    The type sets the group.
-                  </span>
-                )}
               </label>
               <label className="block text-xs text-teal-200/70">
                 Upload file
@@ -2749,12 +2564,7 @@ function IndexComponent() {
           </section>
 
           <section className={cockpitView === "Studio" ? "space-y-4" : "hidden"}>
-            <div>
-              <h2 className="text-lg font-bold">{viewLabel("Studio")}</h2>
-              <p className="text-xs text-slate-500">
-                Write, check, export, and share your proposal files.
-              </p>
-            </div>
+            <h2 className="text-lg font-bold">{viewLabel("Studio")}</h2>
             {selectedGrant && !studioOpen && (
               <div className="rounded-lg border border-teal-200 bg-teal-50/40 p-6 text-center">
                 <p className="text-sm font-semibold text-slate-900">
@@ -2819,13 +2629,7 @@ function IndexComponent() {
           </section>
 
           <section className={cockpitView === "Tracker" ? "space-y-4 min-w-0" : "hidden"}>
-            <div>
-              <h2 className="text-lg font-bold">{viewLabel("Tracker")}</h2>
-              <p className="text-xs text-teal-200/70">
-                Track drafts and record what you submit. AutoGrant does not submit to funder
-                portals.
-              </p>
-            </div>
+            <h2 className="text-lg font-bold">{viewLabel("Tracker")}</h2>
             <ApplicationTracker
               openingPrograms={openingPrograms}
               proposals={proposals}
@@ -2910,12 +2714,7 @@ function IndexComponent() {
           </section>
 
           <section className={cockpitView === "Settings" ? "space-y-4" : "hidden"}>
-            <div>
-              <h2 className="text-lg font-bold">{viewLabel("Settings")}</h2>
-              <p className="text-xs text-teal-200/70">
-                Change your business details and location. Set reminders, access and sign-in here.
-              </p>
-            </div>
+            <h2 className="text-lg font-bold">{viewLabel("Settings")}</h2>
             <NextStepMode
               autopilot={autopilot}
               signedIn={!!userSession}
@@ -2949,24 +2748,10 @@ function IndexComponent() {
                   className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                 />
               </label>
-              <label className="block space-y-1 text-xs">
-                <span>Project / venture name</span>
-                <input
-                  value={settingsProjectName}
-                  onChange={(event) => setSettingsProjectName(event.target.value)}
-                  maxLength={160}
-                  className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
-                />
-              </label>
               <fieldset className="space-y-3 rounded-lg border border-teal-800 bg-[#062e2f]/60 p-3">
                 <legend className="px-1 text-xs font-semibold text-teal-100">
                   Your business location
                 </legend>
-                <p className="text-xs text-teal-200/70">
-                  Your city and state set your state, county, and city grant options. They also fill
-                  local need in your drafts and your cover page. Street, county, and ZIP are
-                  optional. County and ZIP improve local grant matching.
-                </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block space-y-1 text-xs">
                     <span>
@@ -3038,28 +2823,8 @@ function IndexComponent() {
                       className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                     />
                   </label>
-                  <p className="self-end text-[11px] text-teal-200/70">
-                    Saved as one profile location:{" "}
-                    {composeLocation({
-                      street: settingsStreet,
-                      city: settingsCity,
-                      county: settingsCounty,
-                      stateCode: settingsStateCode,
-                      postalCode: settingsPostalCode,
-                    }) || "not set yet"}
-                  </p>
                 </div>
               </fieldset>
-              <label className="block space-y-1 text-xs">
-                <span>Funding goal</span>
-                <input
-                  type="number"
-                  min="0"
-                  value={settingsFundingGoal.replace(/[^\d]/g, "")}
-                  onChange={(event) => setSettingsFundingGoal(event.target.value)}
-                  className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
-                />
-              </label>
               <label className="block space-y-1 text-xs">
                 <span>Notification email</span>
                 <input
@@ -3175,7 +2940,6 @@ function IndexComponent() {
                 Tech support access
               </summary>
               <section className="space-y-4 p-4 pt-0">
-                <p className="text-xs text-teal-200/70">{SUPPORT_ACCESS_SCOPE}</p>
                 <form
                   className="space-y-3"
                   onSubmit={(event) => {
@@ -3195,11 +2959,6 @@ function IndexComponent() {
                       className="w-full rounded border border-teal-800 bg-[#062e2f] px-3 py-2 text-sm"
                     />
                   </label>
-                  <p className="text-[11px] text-teal-200/70">
-                    They must use this exact email on their own AutoGrant account. If they do not
-                    have an account yet, ask them to make one first. Access does not give them your
-                    password or let them see your Vault files.
-                  </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="submit"
@@ -3311,11 +3070,6 @@ function IndexComponent() {
                 {ownerOnly && (
                   <div className="border-t border-teal-800 pt-4">
                     <h4 className="text-sm font-bold">Helping a client?</h4>
-                    <p className="mt-1 text-xs text-teal-200/70">
-                      Open parts of a client&apos;s account with their permission. Vault files stay
-                      private. You need the client&apos;s sign-in email and an active access grant
-                      from them.
-                    </p>
                     <button
                       type="button"
                       disabled={!userSession}
@@ -3338,10 +3092,6 @@ function IndexComponent() {
                   void savePassword();
                 }}
               >
-                <p className="text-xs text-teal-200/70">
-                  Set a new password for {userSession?.user.email ?? "your account"}. You stay
-                  signed in on this device.
-                </p>
                 <label className="block space-y-1 text-xs">
                   <span>New password</span>
                   <input
@@ -3557,15 +3307,6 @@ function IndexComponent() {
           void reloadWorkspace();
         }}
       />
-    </div>
-  );
-}
-
-function ReadinessItem({ label, ready }: { label: string; ready: boolean }) {
-  return (
-    <div className="flex items-center justify-between gap-2 text-xs">
-      <span className="text-slate-700">{label}</span>
-      <span className={ready ? "text-sage" : "text-clay"}>{ready ? "✓" : "!"}</span>
     </div>
   );
 }

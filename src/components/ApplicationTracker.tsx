@@ -435,14 +435,7 @@ export const ApplicationTracker = ({
 
   return (
     <div className="p-4 bg-[#0b3d3a] text-white rounded-lg border border-teal-800 font-sans shadow-lg">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs text-teal-200/70">
-            We save deadlines and task lists to your account. Saved opportunities stay in this
-            browser. Confirm dates in the funder&apos;s official notice. We record status changes
-            and confirmation numbers here.
-          </p>
-        </div>
+      <div className="flex justify-end">
         <button
           type="button"
           onClick={exportPipelineCsv}
@@ -674,10 +667,6 @@ export const ApplicationTracker = ({
               <h4 className="text-xs font-semibold">After you hear back</h4>
               <span className="text-[10px] text-teal-200/60">Your account</span>
             </div>
-            <p className="text-[11px] text-teal-200/70">
-              Record the result, one note on what you learned, and the date to apply again. It stays
-              with this application for the next cycle.
-            </p>
             <label className="flex flex-wrap items-center gap-2 text-xs">
               Result
               <select
@@ -1127,10 +1116,6 @@ export const ApplicationTracker = ({
           {(selectedProposal.status === "submitted" ||
             selectedProposal.status === "under_review") && (
             <section className="space-y-2 border-t border-teal-800 pt-3">
-              <p className="text-xs text-teal-100/80">
-                Update this record when you get a decision or a review notice. AutoGrant does not
-                confirm what the funder decides.
-              </p>
               <div className="flex flex-wrap gap-2">
                 {selectedProposal.status === "submitted" && (
                   <button
@@ -1162,10 +1147,6 @@ export const ApplicationTracker = ({
             <section className="space-y-3 border-t border-teal-800 pt-3">
               <div>
                 <h4 className="text-sm font-semibold text-teal-200">After you win the grant</h4>
-                <p className="mt-1 text-xs text-teal-100/80">
-                  Read the award terms. Set your report dates. Track results. Tell the funder about
-                  any approved project change.
-                </p>
               </div>
               <button
                 type="button"

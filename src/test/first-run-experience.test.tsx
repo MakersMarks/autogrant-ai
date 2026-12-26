@@ -5,18 +5,16 @@ import { ContinueStrip } from "@/components/autogrant/ContinueStrip";
 import { StartHere } from "@/components/autogrant/StartHere";
 
 describe("StartHere", () => {
-  it("gives a first-time applicant one next step and the shape of the work", () => {
+  it("gives a first-time applicant one next step and no long reading list", () => {
     const onStart = vi.fn();
     const onBrowse = vi.fn();
     render(<StartHere signedIn={false} onStart={onStart} onBrowse={onBrowse} />);
 
     expect(screen.getByText("Start here")).toBeInTheDocument();
-    expect(screen.getByText(/Tell us about your business/)).toBeInTheDocument();
-    expect(screen.getByText(/See what you qualify for/)).toBeInTheDocument();
-    expect(screen.getByText(/Build the budget/)).toBeInTheDocument();
-    expect(screen.getByText(/Draft, then summarize/)).toBeInTheDocument();
-    expect(screen.getByText(/executive summary last/)).toBeInTheDocument();
-    expect(screen.getByText(/never submits an application/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "One profile, then you can start" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/executive summary last/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Sign in and add your profile" }));
     expect(onStart).toHaveBeenCalledTimes(1);
