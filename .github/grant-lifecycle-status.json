@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-26T11:40:01.342Z",
+  "syncedAt": "2026-12-26T20:23:05.295Z",
   "today": "2026-12-26",
   "closedByDate": [],
   "closedByPage": [],
@@ -52,6 +52,10 @@
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
     {
+      "id": "mn-promise-act-grant",
+      "reason": "page check: moved (HTTP 200)"
+    },
+    {
       "id": "ny-global-ny-fund-grant",
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
@@ -81,7 +85,7 @@
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 1,
+      "consecutiveOk": 2,
       "checkedAt": "2026-12-26"
     },
     "pentorship-reinvent-the-will-grant": {
@@ -123,7 +127,7 @@
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 1,
+      "consecutiveOk": 2,
       "checkedAt": "2026-12-26"
     },
     "tn-launchtn-innovation": {
@@ -207,7 +211,7 @@
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 1,
+      "consecutiveOk": 2,
       "checkedAt": "2026-12-26"
     },
     "hustlers-microgrant": {
@@ -256,7 +260,7 @@
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 1,
+      "consecutiveOk": 2,
       "checkedAt": "2026-12-26"
     },
     "herrise-microgrant": {
@@ -305,7 +309,7 @@
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 1,
+      "consecutiveOk": 2,
       "checkedAt": "2026-12-26"
     },
     "business-freedom-grant": {
@@ -445,7 +449,7 @@
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 1,
+      "consecutiveOk": 2,
       "checkedAt": "2026-12-26"
     },
     "girlfuture-business-entrepreneurship-grant": {
@@ -491,10 +495,10 @@
       "checkedAt": "2026-12-26"
     },
     "mn-promise-act-grant": {
-      "verdict": "ok",
+      "verdict": "moved",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 1,
+      "consecutiveOk": 0,
       "checkedAt": "2026-12-26"
     },
     "wi-sbir-sttr-assistance-micro-grant": {
