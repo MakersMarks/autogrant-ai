@@ -112,21 +112,37 @@ export function eventTypeFor(name: string): AnalyticsEventType {
   return "funnel_step";
 }
 
+type AnalyticsClient = typeof import("./analytics.functions");
+let client: Promise<AnalyticsClient> | null = null;
+
+/** Loaded on first use or on the first pointer press, never by a page that does not track. */
+function analyticsClient(): Promise<AnalyticsClient> {
+  client ??= import("./analytics.functions");
+  return client;
+}
+
 const queue: AnalyticsEventInput[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 
+/**
+ * Send every queued event now. A click that opens a new page can unload this
+ * page before a timer runs, so clicks are sent as soon as the click handlers end.
+ */
 function flush(): void {
-  if (!queue.length) return;
-  const batch = queue.splice(0, 25);
-  // Loaded on the first flush, so a page that never tracks never loads the
-  // server-function client and the studio does not depend on it to render.
-  void import("./analytics.functions")
-    .then(({ recordAnalytics }) =>
-      recordAnalytics({ data: { events: batch, sessionId: batch[0]?.sessionId } }),
-    )
-    .catch(() => {
-      // Tracking must never surface an error to the applicant.
-    });
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+  while (queue.length) {
+    const batch = queue.splice(0, 25);
+    void analyticsClient()
+      .then(({ recordAnalytics }) =>
+        recordAnalytics({ data: { events: batch, sessionId: batch[0]?.sessionId } }),
+      )
+      .catch(() => {
+        // Tracking must never surface an error to the applicant.
+      });
+  }
 }
 
 function schedule(): void {
@@ -142,6 +158,7 @@ export function trackEvent(
   options: { type?: AnalyticsEventType; properties?: Record<string, unknown> } = {},
 ): void {
   if (!browser() || testRun()) return;
+  if (window.location.pathname.startsWith("/admin")) return;
   const sessionId = analyticsSessionId();
   if (!sessionId) return;
   const visitorId = analyticsVisitorId();
@@ -170,13 +187,253 @@ export function trackEvent(
 /** One pageview per path change; the admin dashboard itself is not counted. */
 export function trackPageview(path: string): void {
   if (!browser() || path.startsWith("/admin")) return;
+  closePageTime();
   trackEvent("page_view", { type: "pageview", properties: { path } });
 }
 
-if (browser()) {
-  const leave = () => flush();
-  window.addEventListener("pagehide", leave);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") flush();
+/**
+ * What a click was on, from the element the visitor hit. Only a real control
+ * counts: a link, button, summary or ARIA control. No input value, no typed
+ * text and no page URL with query words are sent.
+ */
+export type ClickInfo = {
+  label: string;
+  tag: string;
+  kind: string;
+  target: string;
+  area: string;
+};
+
+const CLICK_SELECTOR = [
+  "a",
+  "button",
+  "summary",
+  'input[type="checkbox"]',
+  'input[type="radio"]',
+  'input[type="file"]',
+  "select",
+  '[role="button"]',
+  '[role="tab"]',
+  '[role="radio"]',
+  '[role="checkbox"]',
+  '[role="link"]',
+  '[role="switch"]',
+  '[role="combobox"]',
+  '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
+  '[role="option"]',
+].join(", ");
+
+function cleanLabel(value: string | null | undefined): string {
+  return (value ?? "").replace(/\s+/gu, " ").trim().slice(0, 80);
+}
+
+/**
+ * The readable name of a clicked control. It never reads a value or typed
+ * text: only labels, names and image alt text.
+ */
+function labelFor(el: HTMLElement): string {
+  const explicit = cleanLabel(
+    el.getAttribute("data-track") || el.getAttribute("aria-label") || el.getAttribute("title"),
+  );
+  if (explicit) return explicit;
+  if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) {
+    const labels = el.labels ? Array.from(el.labels) : [];
+    const fromLabel = cleanLabel(labels.map((label) => label.textContent).join(" "));
+    return fromLabel || cleanLabel(el.getAttribute("name"));
+  }
+  const text = cleanLabel(el.textContent);
+  if (text) return text;
+  return cleanLabel(el.querySelector("img[alt]")?.getAttribute("alt"));
+}
+
+export function clickInfoFor(target: Element, origin: string): ClickInfo | null {
+  const hit = target.closest(CLICK_SELECTOR);
+  if (!hit) return null;
+  const el = hit as HTMLElement;
+  const label = labelFor(el);
+  if (!label) return null;
+  const tag = el.tagName.toLowerCase();
+  const role = el.getAttribute("role");
+  const kind =
+    tag === "a"
+      ? "link"
+      : tag === "button"
+        ? "button"
+        : (role ?? (el instanceof HTMLInputElement ? el.type || "input" : tag));
+  let destination = "";
+  if (tag === "a") {
+    try {
+      const url = new URL((el as HTMLAnchorElement).href, origin);
+      destination = url.origin === new URL(origin).origin ? url.pathname : url.hostname;
+    } catch {
+      // A malformed link gets no target.
+    }
+  }
+  const section = el.closest("section[aria-label], [data-track-area]");
+  let area = section?.getAttribute("data-track-area") ?? section?.getAttribute("aria-label") ?? "";
+  if (!area) {
+    const heading = el.closest("section")?.querySelector("h1, h2");
+    area = cleanLabel(heading?.textContent);
+  }
+  return { label, tag, kind, target: destination, area: cleanLabel(area) };
+}
+
+const CLICK_DEDUPE_MS = 400;
+let lastClick = "";
+let lastClickAt = 0;
+
+function recordClick(target: EventTarget | null): void {
+  if (!browser() || !(target instanceof Element) || testRun()) return;
+  if (window.location.pathname.startsWith("/admin")) return;
+  const info = clickInfoFor(target, window.location.origin);
+  if (!info) return;
+  const key = `${info.label}|${info.kind}|${info.target}|${window.location.pathname}`;
+  const now = Date.now();
+  if (key === lastClick && now - lastClickAt < CLICK_DEDUPE_MS) return;
+  lastClick = key;
+  lastClickAt = now;
+  trackEvent("ui_click", {
+    properties: {
+      label: info.label,
+      tag: info.tag,
+      kind: info.kind,
+      page: window.location.pathname,
+      ...(info.target ? { target: info.target } : {}),
+      ...(info.area ? { area: info.area } : {}),
+    },
   });
+}
+
+/**
+ * Time on page, in whole visible seconds. A heartbeat every 30 seconds sends
+ * the time already spent, and a route change, hidden tab or closed page sends
+ * the last part right away. Hidden time is not counted, and no mouse movement
+ * or location is read.
+ */
+const HEARTBEAT_MS = 30_000;
+const MAX_SECONDS_PER_EVENT = 300;
+let visibleMs = 0;
+let tickAt = 0;
+let timePath = "";
+let wasVisible = true;
+let timeStarted = false;
+
+function skipTime(): boolean {
+  return !browser() || !timeStarted || testRun() || window.location.pathname.startsWith("/admin");
+}
+
+function pageOf(fullPath: string): string {
+  const bare = fullPath.split("?")[0] ?? "";
+  return bare || "/";
+}
+
+function startTick(): void {
+  if (!browser()) return;
+  tickAt = performance.now();
+  timePath = window.location.pathname + window.location.search;
+  wasVisible = document.visibilityState === "visible";
+  timeStarted = true;
+}
+
+/**
+ * Add the time since the last tick when the page was visible. The visibility
+ * state has already changed when the event fires, so the previous state is
+ * kept: the seconds just before a tab is hidden still count.
+ */
+function addVisibleTime(): void {
+  if (!browser() || !timeStarted) return;
+  const now = performance.now();
+  const currentPath = window.location.pathname + window.location.search;
+  const nowVisible = document.visibilityState === "visible";
+  const delta = Math.max(0, now - tickAt);
+  tickAt = now;
+  if (wasVisible) visibleMs += Math.min(delta, 60_000);
+  wasVisible = nowVisible;
+  if (skipTime()) {
+    visibleMs = 0;
+    timePath = currentPath;
+    return;
+  }
+  if (currentPath !== timePath) {
+    // The address changed without a pageview (for example only the query).
+    // Send the time to the old page before starting the new one.
+    flushTime();
+    visibleMs = 0;
+    timePath = currentPath;
+  }
+}
+
+function flushTime(): void {
+  if (skipTime()) {
+    visibleMs = 0;
+    return;
+  }
+  const whole = Math.floor(visibleMs / 1000);
+  if (whole < 1) return;
+  visibleMs -= whole * 1000;
+  const seconds = Math.min(whole, MAX_SECONDS_PER_EVENT);
+  if (whole > seconds) visibleMs += (whole - seconds) * 1000;
+  trackEvent("time_on_page", { properties: { seconds, page: pageOf(timePath) } });
+}
+
+/** Close the time on the current page when the app opens the next page. */
+function closePageTime(): void {
+  if (!browser() || !timeStarted) return;
+  const now = performance.now();
+  const delta = Math.max(0, now - tickAt);
+  tickAt = now;
+  if (wasVisible) visibleMs += Math.min(delta, 60_000);
+  wasVisible = document.visibilityState === "visible";
+  flushTime();
+  visibleMs = 0;
+  timePath = window.location.pathname + window.location.search;
+}
+
+if (browser()) {
+  // The listeners below are skipped under the test runner so a test never
+  // starts a timer or records synthetic clicks.
+  type TrackerWindow = Window & { __autograntTrackerStarted?: boolean };
+  const trackerWindow = window as TrackerWindow;
+  if (import.meta.env.MODE !== "test" && !trackerWindow.__autograntTrackerStarted) {
+    trackerWindow.__autograntTrackerStarted = true;
+    document.addEventListener(
+      "click",
+      (event) => {
+        recordClick(event.target);
+        // All click handlers for this event run before the microtask. Send then,
+        // so handler events join the click in one batch, it still leaves before
+        // the page unloads, and a handler that stops bubbling cannot block it.
+        queueMicrotask(flush);
+      },
+      true,
+    );
+    window.addEventListener(
+      "pointerdown",
+      () => {
+        // Tests and the owner board never send usage, so do not load the client.
+        if (testRun() || window.location.pathname.startsWith("/admin")) return;
+        void analyticsClient().catch(() => {});
+      },
+      { capture: true, once: true },
+    );
+    startTick();
+    window.setInterval(() => {
+      addVisibleTime();
+      flushTime();
+    }, HEARTBEAT_MS);
+    document.addEventListener("visibilitychange", () => {
+      addVisibleTime();
+      if (document.visibilityState === "hidden") {
+        flushTime();
+        flush();
+      }
+    });
+    window.addEventListener("pagehide", () => {
+      addVisibleTime();
+      flushTime();
+      flush();
+    });
+  }
 }

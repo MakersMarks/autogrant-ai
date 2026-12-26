@@ -133,6 +133,10 @@ describe("Smart Match quiz for a signed-out visitor", () => {
 
     expect(await screen.findByRole("heading", { name: "Your matches" })).toBeTruthy();
     expect(screen.getByText(/checked programs fit your answers/)).toBeTruthy();
+    // Reaching the matches after ten answers counts as a finish.
+    expect(trackEvent).toHaveBeenCalledWith("quiz_finished", {
+      properties: { guest: true, automatic: true },
+    });
     // The whole sitting is two setup steps and ten questions.
     expect(screen.getAllByText("Step 12 of 12").length).toBeGreaterThan(0);
   }, 20_000);
@@ -158,8 +162,9 @@ describe("Smart Match quiz for a signed-out visitor", () => {
     await waitFor(() =>
       expect(screen.getByText(/\d+ checked programs fit your answers/)).toBeTruthy(),
     );
-    expect(screen.getByRole("link", { name: "Make an account" }).getAttribute("href")).toBe(
-      "/?signin=1",
+    expect(screen.getByRole("link", { name: "Save my matches" }).getAttribute("href")).toBe(
+      "/?signin=1&mode=signup&next=%2Fdiscover-profile",
     );
+    expect(screen.getByText(/Free to use\. No card needed\./)).toBeTruthy();
   }, 15_000);
 });

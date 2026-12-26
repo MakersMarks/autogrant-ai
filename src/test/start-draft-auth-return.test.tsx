@@ -60,12 +60,12 @@ describe("AuthScreen Start Draft return", () => {
     signUp.mockResolvedValue({ data: { session: null }, error: null });
     render(<AuthScreen nextPath={returnPath} />);
     fireEvent.click(screen.getByRole("button", { name: /Need an account\? Sign up/ }));
-    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Jordan Lee" } });
+    expect(screen.queryByLabelText("Your name")).toBeNull();
+    expect(screen.queryByLabelText("Confirm password")).toBeNull();
     fireEvent.change(screen.getByLabelText("Email address"), {
       target: { value: "jordan@example.com" },
     });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret1" } });
-    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "secret1" } });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => expect(signUp).toHaveBeenCalled());
     expect(signUp).toHaveBeenCalledWith(
@@ -74,6 +74,14 @@ describe("AuthScreen Start Draft return", () => {
       }),
     );
     expect(await screen.findByText(/Check your email to confirm/)).toBeInTheDocument();
+  });
+
+  it("opens in sign-up mode first when a new visitor comes to save matches", async () => {
+    render(<AuthScreen nextPath="/discover-profile" initialMode="signup" />);
+    await settle();
+    expect(screen.getByRole("heading", { name: "Create your account" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create account" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Confirm password")).toBeNull();
   });
 
   it("rejects a cross-origin nextPath before starting OAuth", async () => {

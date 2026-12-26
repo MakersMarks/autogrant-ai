@@ -6,16 +6,22 @@ import { supabase } from "@/integrations/supabase/client";
 import { acknowledgeOwnerAlerts, loadAnalytics } from "@/lib/analytics/analytics.functions";
 import type { OwnerAlert, OwnerInbox } from "@/lib/analytics/owner-alert";
 import {
+  changeImpactReport,
   channelConversion,
+  clickUsageReport,
   funnelReport,
   grantLeaderboard,
+  journeyReport,
   ourSiteHosts,
+  timeOnPageReport,
   trafficReport,
   type AnalyticsEvent,
   type AnalyticsRange,
+  type ChangeImpact,
   type SiteVisitSummary,
   type VisitorReport,
 } from "@/lib/analytics/events";
+import { ANALYTICS_CHANGES } from "@/lib/analytics/change-log";
 import { draftQualityReport } from "@/lib/analytics/draft-quality";
 import { stallReport } from "@/lib/analytics/stall-report";
 import { DraftQualityPanel } from "./DraftQualityPanel";
@@ -85,6 +91,33 @@ const num = "tabular-nums";
 
 function pctText(value: number | null): string {
   return value === null ? "Not tracked" : `${value}%`;
+}
+
+function durationText(seconds: number | null): string {
+  if (seconds === null) return "Not tracked";
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return `${minutes}m ${String(rest).padStart(2, "0")}s`;
+}
+
+function changeValue(value: number | null, unit: ChangeImpact["metrics"][number]["unit"]): string {
+  if (value === null) return "—";
+  if (unit === "percent") return `${value}%`;
+  if (unit === "seconds") return durationText(value);
+  return String(value);
+}
+
+function changeMoment(iso: string): string {
+  const day = new Date(iso).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+  return `${day} UTC`;
 }
 
 function Kpi({
@@ -326,6 +359,10 @@ export function OwnerAnalytics() {
   const questions = result?.ok ? quizQuestionCounts(result.events) : [];
   const completion = result?.ok && traffic ? quizCompletion(result.events, traffic.visits) : null;
   const channels = result?.ok ? channelConversion(result.events) : [];
+  const clickUsage = result?.ok ? clickUsageReport(result.events) : [];
+  const pageTime = result?.ok ? timeOnPageReport(result.events) : null;
+  const journey = result?.ok ? journeyReport(result.events) : [];
+  const changeImpacts = result?.ok ? changeImpactReport(result.events, ANALYTICS_CHANGES) : [];
   const kpis = result?.ok && traffic && founders ? boardKpis(traffic, founders, applied) : null;
   const briefing =
     result?.ok && traffic
@@ -650,6 +687,261 @@ export function OwnerAnalytics() {
                   who visits both sites can count twice. A cleared browser or a private window also
                   gets a new id.
                 </p>
+              </section>
+            ) : null}
+
+            {/* The new main journey: visit, quiz, matches, account, draft. */}
+            <section className={card} aria-label="Main journey">
+              <h2 className="text-sm font-bold text-slate-900">
+                Main journey: from visit to first draft
+              </h2>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                One count per browser session. Tap through the new account steps. “Opened the
+                account form” and “Created an account” start recording with this release, so a zero
+                for an earlier date means not tracked yet.
+              </p>
+              <ol className="mt-3 space-y-2" data-testid="main-journey">
+                {journey.map((stage, index) => {
+                  const share =
+                    traffic.visits > 0 ? Math.round((stage.sessions / traffic.visits) * 100) : 0;
+                  return (
+                    <li key={stage.key} data-testid={`journey-${stage.key}`} className="min-w-0">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
+                        <span className="font-semibold text-slate-800">
+                          {index + 1}. {stage.label}
+                        </span>
+                        <span className={`text-slate-500 ${num}`}>
+                          {stage.sessions} session{stage.sessions === 1 ? "" : "s"} · {share}% of
+                          visits
+                        </span>
+                      </div>
+                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-teal-600"
+                          style={{ width: `${Math.max(2, share)}%` }}
+                        />
+                      </div>
+                      <p className="mt-0.5 text-[10px] text-slate-500">
+                        {stage.keptFromPrevious === null
+                          ? "Starting point"
+                          : `${stage.keptFromPrevious}% continued from the step before${stage.dropped ? ` · ${stage.dropped} stopped here` : ""}`}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+
+            {/* What people used and how long they stayed. */}
+            <div className="grid gap-4 lg:grid-cols-2">
+              <section className={card} aria-label="What people click">
+                <h2 className="text-sm font-bold text-slate-900">What people click</h2>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Every button and link click, grouped by label, page and section. No typed text or
+                  form value is stored.
+                </p>
+                {clickUsage.length ? (
+                  <div className="mt-3 overflow-x-auto" data-testid="click-usage">
+                    <table className="w-full min-w-[26rem] text-left text-xs">
+                      <thead>
+                        <tr className="text-[10px] uppercase tracking-wide text-slate-500">
+                          <th className="py-1 font-semibold">Control</th>
+                          <th className="py-1 font-semibold">Page</th>
+                          <th className="py-1 text-right font-semibold">Clicks</th>
+                          <th className="py-1 text-right font-semibold">Sessions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {clickUsage.slice(0, 12).map((row) => (
+                          <tr key={row.key}>
+                            <td className="max-w-[13rem] py-1.5 pr-2">
+                              <span
+                                className="block truncate font-medium text-slate-800"
+                                title={row.label}
+                              >
+                                {row.label}
+                              </span>
+                              {row.area ? (
+                                <span
+                                  className="block truncate text-[10px] text-slate-400"
+                                  title={row.area}
+                                >
+                                  {row.area}
+                                </span>
+                              ) : null}
+                            </td>
+                            <td
+                              className="max-w-[9rem] truncate py-1.5 pr-2 text-slate-500"
+                              title={row.page}
+                            >
+                              {row.page}
+                            </td>
+                            <td className={`py-1.5 text-right text-slate-600 ${num}`}>
+                              {row.clicks}
+                            </td>
+                            <td className={`py-1.5 text-right text-slate-500 ${num}`}>
+                              {row.sessions}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {clickUsage.length > 12 ? (
+                      <p className="mt-1 text-[10px] text-slate-500">
+                        {clickUsage.length - 12} more controls clicked, not shown.
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="mt-3 text-xs text-slate-500" data-testid="click-usage-empty">
+                    No clicks recorded yet. Click tracking starts with this release.
+                  </p>
+                )}
+              </section>
+
+              <section className={card} aria-label="Time on page">
+                <h2 className="text-sm font-bold text-slate-900">Time on page</h2>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Visible time only. A hidden tab or minimized window does not count.
+                </p>
+                {pageTime?.recorded ? (
+                  <div className="mt-3" data-testid="time-usage">
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <p className={rowLabel}>Average / visit</p>
+                        <p className={`mt-0.5 text-lg font-bold text-slate-900 ${num}`}>
+                          {durationText(pageTime.averageSeconds)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className={rowLabel}>Visits 10s+</p>
+                        <p className={`mt-0.5 text-lg font-bold text-slate-900 ${num}`}>
+                          {pageTime.engagedSessions}
+                        </p>
+                      </div>
+                      <div>
+                        <p className={rowLabel}>Total time</p>
+                        <p className={`mt-0.5 text-lg font-bold text-slate-900 ${num}`}>
+                          {durationText(pageTime.totalSeconds)}
+                        </p>
+                      </div>
+                    </div>
+                    <table className="mt-3 w-full text-left text-xs">
+                      <thead>
+                        <tr className="text-[10px] uppercase tracking-wide text-slate-500">
+                          <th className="py-1 font-semibold">Page</th>
+                          <th className="py-1 text-right font-semibold">Avg time</th>
+                          <th className="py-1 text-right font-semibold">Visits</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {pageTime.pages.slice(0, 8).map((row) => (
+                          <tr key={row.page}>
+                            <td
+                              className="max-w-[14rem] truncate py-1.5 pr-2 text-slate-800"
+                              title={row.page}
+                            >
+                              {row.page}
+                            </td>
+                            <td className={`py-1.5 text-right text-slate-600 ${num}`}>
+                              {durationText(row.averageSeconds)}
+                            </td>
+                            <td className={`py-1.5 text-right text-slate-500 ${num}`}>
+                              {row.sessions}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-xs text-slate-500" data-testid="time-usage-empty">
+                    No time recorded yet. Time tracking starts with this release.
+                  </p>
+                )}
+              </section>
+            </div>
+
+            {changeImpacts.length ? (
+              <section className={card} aria-label="Change impact">
+                <h2 className="text-sm font-bold text-slate-900">Did the last change help?</h2>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Each logged change compares stored events before and after its real start time,
+                  inside the last {days} days. Rates are shown so both sides can be compared fairly.
+                  Five visits on each side are needed before a change is judged.
+                </p>
+                <div className="mt-3 space-y-4" data-testid="change-impact">
+                  {changeImpacts.map((impact) => {
+                    const liveAt = impact.at;
+                    return (
+                      <div
+                        key={impact.change.id}
+                        className="rounded-xl border border-slate-200 p-3"
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                          <p className="text-xs font-bold text-slate-900">{impact.change.title}</p>
+                          <p className="text-[10px] uppercase tracking-wide text-slate-500">
+                            {liveAt ? `Live from ${changeMoment(liveAt)}` : "Not live yet"}
+                          </p>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-slate-500">{impact.change.summary}</p>
+                        {!liveAt ? (
+                          <p
+                            className="mt-2 text-[11px] font-semibold text-amber-800"
+                            data-testid="change-not-live"
+                          >
+                            No new click or time event is stored yet. The first one sets the real
+                            start time.
+                          </p>
+                        ) : impact.status === "collecting" ? (
+                          <p className="mt-2 text-[11px] font-semibold text-amber-800">
+                            Collecting data since {changeMoment(liveAt)}: {impact.afterVisits} visit
+                            {impact.afterVisits === 1 ? "" : "s"} after the change so far. Check
+                            again after 5 visits.
+                          </p>
+                        ) : impact.status === "no_before" ? (
+                          <p className="mt-2 text-[11px] font-semibold text-amber-800">
+                            Too few visits before this change in the selected window. Choose 30 or
+                            90 days to compare with the time before it.
+                          </p>
+                        ) : (
+                          <p className="mt-2 text-[11px] text-slate-500">
+                            Before: {impact.beforeVisits} visits · After: {impact.afterVisits}{" "}
+                            visits
+                          </p>
+                        )}
+                        {liveAt ? (
+                          <div className="mt-2 overflow-x-auto">
+                            <table className="w-full min-w-[24rem] text-left text-xs">
+                              <thead>
+                                <tr className="text-[10px] uppercase tracking-wide text-slate-500">
+                                  <th className="py-1 font-semibold">Measure</th>
+                                  <th className="py-1 text-right font-semibold">Before</th>
+                                  <th className="py-1 text-right font-semibold">After</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100">
+                                {impact.metrics.map((metric) => (
+                                  <tr key={metric.key}>
+                                    <td className="py-1.5 pr-2 text-slate-700">{metric.label}</td>
+                                    <td className={`py-1.5 text-right text-slate-500 ${num}`}>
+                                      {changeValue(metric.before, metric.unit)}
+                                    </td>
+                                    <td
+                                      className={`py-1.5 text-right font-semibold text-slate-800 ${num}`}
+                                    >
+                                      {changeValue(metric.after, metric.unit)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
               </section>
             ) : null}
 

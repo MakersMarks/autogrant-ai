@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { startGoogleSignIn } from "@/lib/auth/google-signin";
 import { startAppleSignIn } from "@/lib/auth/apple-signin";
@@ -8,6 +8,7 @@ import {
   type ProviderAvailability,
 } from "@/lib/auth/provider-availability";
 import { trackLovableEvent } from "@/lib/lovable-error-reporting";
+import { trackEvent } from "@/lib/analytics/tracker";
 import { isNativeApp } from "@/lib/native/platform";
 import { returnAfterPasswordSignIn, safeSameOriginNextPath } from "@/lib/start-draft-handoff";
 
@@ -42,19 +43,22 @@ const GOOGLE_G = (
 export function AuthScreen({
   initialRecovery = false,
   initialError = "",
+  initialMode = "login",
   onRecovered,
   nextPath = "/",
 }: {
   initialRecovery?: boolean;
   initialError?: string;
+  /** New visitors who came to save matches open the sign-up form first. */
+  initialMode?: "login" | "signup";
   onRecovered?: (() => void) | undefined;
   /** Canonical same-origin return path, validated here before any redirect. */
   nextPath?: string;
 } = {}) {
   const returnPath =
     typeof window === "undefined" ? "/" : safeSameOriginNextPath(nextPath, window.location.origin);
-  const [mode, setMode] = useState<"login" | "signup">("login");
-  const [name, setName] = useState("");
+  const [mode, setMode] = useState<"login" | "signup">(initialMode);
+  const signupViewed = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -95,9 +99,18 @@ export function AuthScreen({
   const showApple = !nativeApp && availability !== null && availability.apple !== "disabled";
   const showSocial = showGoogle || showApple;
 
+  useEffect(() => {
+    if (mode !== "signup" || signupViewed.current) return;
+    signupViewed.current = true;
+    trackEvent("signup_viewed", { properties: { opened: initialMode === "signup" } });
+  }, [initialMode, mode]);
+
   const social = async (provider: "google" | "apple") => {
     setError("");
     setInfo("");
+    trackEvent(mode === "signup" ? "signup_oauth_clicked" : "login_oauth_clicked", {
+      properties: { provider },
+    });
 
     // Both providers go through the Supabase project itself. Only the button in
     // flight is disabled, so the email form stays usable.
@@ -129,10 +142,10 @@ export function AuthScreen({
     const cleanEmail = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(cleanEmail))
       return setError("Enter a valid email address, such as you@business.com.");
-    if (mode === "signup" && name.trim().length < 2)
-      return setError("Enter your first and last name.");
-    if (mode === "signup" && password !== confirm) return setError("Passwords do not match.");
+    if (mode === "signup" && password.length < 6)
+      return setError("Password must be at least 6 characters.");
     setBusy(true);
+    if (mode === "signup") trackEvent("signup_started", { properties: { method: "email" } });
     try {
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
@@ -140,11 +153,14 @@ export function AuthScreen({
           password,
           options: {
             emailRedirectTo: new URL(returnPath, window.location.origin).href,
-            // The owner's signup list reads this name; nothing else uses it.
-            data: { full_name: name.trim() },
           },
         });
         if (error) {
+          trackEvent("signup_failed", {
+            properties: {
+              reason: /already registered/i.test(error.message) ? "already_registered" : "other",
+            },
+          });
           setError(
             /already registered/i.test(error.message)
               ? "That email already has an account. Use Log In instead."
@@ -152,6 +168,9 @@ export function AuthScreen({
           );
         } else {
           trackLovableEvent("sign_up_completed");
+          trackEvent("signup_succeeded", {
+            properties: { method: "email", session: Boolean(data.session) },
+          });
           if (!data.session) setInfo("Check your email to confirm your account, then log in.");
           else returnAfterPasswordSignIn(returnPath);
         }
@@ -245,10 +264,16 @@ export function AuthScreen({
           </div>
           <div>
             <h1 className="font-display text-2xl font-bold">
-              {initialRecovery ? "Set a new password" : "Sign in to your workspace"}
+              {initialRecovery
+                ? "Set a new password"
+                : mode === "signup"
+                  ? "Create your account"
+                  : "Sign in to your workspace"}
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-teal-50/75">
-              Your profile, Vault and drafts stay yours.
+              {mode === "signup"
+                ? "Save your matches and start your first draft. Free to use."
+                : "Your profile, Vault and drafts stay yours."}
             </p>
           </div>
         </div>
@@ -335,21 +360,6 @@ export function AuthScreen({
                 </>
               )}
               <form onSubmit={submit} className="space-y-4">
-                {mode === "signup" && (
-                  <label className="block">
-                    <span className={label}>Your name</span>
-                    <input
-                      type="text"
-                      required
-                      minLength={2}
-                      autoComplete="name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Jordan Lee"
-                      className={input}
-                    />
-                  </label>
-                )}
                 <label className="block">
                   <span className={label}>Email address</span>
                   <input
@@ -374,19 +384,6 @@ export function AuthScreen({
                     className={input}
                   />
                 </label>
-                {mode === "signup" && (
-                  <label className="block">
-                    <span className={label}>Confirm password</span>
-                    <input
-                      type="password"
-                      required
-                      autoComplete="new-password"
-                      value={confirm}
-                      onChange={(e) => setConfirm(e.target.value)}
-                      className={input}
-                    />
-                  </label>
-                )}
                 <button disabled={busy} type="submit" className={primary}>
                   {busy ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}
                 </button>

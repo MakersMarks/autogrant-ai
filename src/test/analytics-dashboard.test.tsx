@@ -657,6 +657,63 @@ describe("OwnerAnalytics", () => {
     ).toBeTruthy();
   });
 
+  it("shows the main journey, clicks, time on page, and change impact", async () => {
+    const now = new Date().toISOString();
+    load.mockResolvedValue({
+      ok: true,
+      configured: true,
+      reason: "",
+      events: [
+        event("a", "page_view", { createdAt: now }),
+        event("a", "quiz_started", { createdAt: now }),
+        event("a", "quiz_finished", { createdAt: now }),
+        event("a", "auth_modal_opened", { createdAt: now }),
+        event("a", "ui_click", {
+          createdAt: now,
+          path: "/discover-profile",
+          properties: {
+            label: "Save my matches",
+            page: "/discover-profile",
+            area: "Your matches",
+            kind: "link",
+          },
+        }),
+        event("a", "time_on_page", {
+          createdAt: now,
+          properties: { seconds: 25, page: "/discover-profile" },
+        }),
+        event("b", "page_view", { createdAt: now }),
+      ],
+    });
+    render(<OwnerAnalytics />);
+
+    await waitFor(() => expect(screen.getByTestId("main-journey")).toBeTruthy());
+    expect(screen.getByTestId("journey-quiz_started")).toHaveTextContent("1 session");
+    expect(screen.getByTestId("journey-matches_seen")).toHaveTextContent("100% continued");
+    expect(screen.getByTestId("journey-account_form_opened")).toHaveTextContent("1 session");
+    expect(screen.getByTestId("click-usage")).toHaveTextContent("Save my matches");
+    expect(screen.getByTestId("time-usage")).toHaveTextContent("25s");
+    expect(screen.getByTestId("change-impact")).toHaveTextContent(
+      "Quiz, sign-up, and tracking update",
+    );
+  });
+
+  it("shows the empty click and time notes before any usage is recorded", async () => {
+    load.mockResolvedValue({
+      ok: true,
+      configured: true,
+      reason: "",
+      events: [event("a", "page_view")],
+    });
+    render(<OwnerAnalytics />);
+
+    await waitFor(() => expect(screen.getByTestId("click-usage-empty")).toBeInTheDocument());
+    expect(screen.getByTestId("time-usage-empty")).toBeInTheDocument();
+    expect(screen.getByTestId("change-not-live")).toHaveTextContent(
+      "The first one sets the real start time",
+    );
+  });
+
   it("asks a signed-out visitor to sign in first", async () => {
     getSession.mockResolvedValue({ data: { session: null } });
     render(<OwnerAnalytics />);

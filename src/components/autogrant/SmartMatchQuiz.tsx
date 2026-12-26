@@ -141,6 +141,7 @@ export function SmartMatchQuiz() {
     );
   }
 
+  const signupHref = `/?signin=1&mode=signup&next=${encodeURIComponent("/discover-profile")}`;
   const matchesHref = `/?try=1&business=${encodeURIComponent(
     guestSetup.businessKey,
   )}&state=${encodeURIComponent(guestSetup.state)}${
@@ -221,9 +222,11 @@ export function SmartMatchQuiz() {
           <div className="mt-3">
             <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.14em] text-brass-pale/85">
               <span className="truncate">{stepLabel}</span>
-              <span className="shrink-0 pl-2">
-                Step {stepNumber} of {stepsTotal}
-              </span>
+              {!setupIncomplete && (
+                <span className="shrink-0 pl-2">
+                  Step {stepNumber} of {stepsTotal}
+                </span>
+              )}
             </div>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/15">
               <div
@@ -264,7 +267,7 @@ export function SmartMatchQuiz() {
             </p>
             {linkedTradeKey && guestSetup.businessKey === linkedTradeKey && (
               <p className="mt-2 rounded-lg border border-brass/40 bg-brass-soft px-3 py-2 text-xs font-semibold text-forest">
-                Industry matched: {linkedTradeLabel} · {stepsDone + 1} of {stepsTotal} steps done
+                Industry matched: {linkedTradeLabel}
               </p>
             )}
             {setupStep === 1 ? (
@@ -275,10 +278,7 @@ export function SmartMatchQuiz() {
                 >
                   Where is your business located?
                 </h1>
-                <p className="mt-1.5 text-sm leading-6 text-slate-600">
-                  Pick your state to start. A town or county is optional. Add it to keep programs
-                  for other places off your list.
-                </p>
+                <p className="mt-1.5 text-sm leading-6 text-slate-600">Pick your state to start.</p>
                 <label className="mt-4 block text-xs font-semibold text-slate-700">
                   Your state
                   <select
@@ -295,30 +295,35 @@ export function SmartMatchQuiz() {
                     ))}
                   </select>
                 </label>
-                <label className="mt-3 block text-xs font-semibold text-slate-700">
-                  Your town or city (optional)
-                  <input
-                    type="text"
-                    aria-label="Your town or city"
-                    value={guestSetup.city ?? ""}
-                    maxLength={60}
-                    onChange={(event) => chooseGuestSetup({ city: event.target.value })}
-                    placeholder="e.g. Cedar Rapids"
-                    className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
-                  />
-                </label>
-                <label className="mt-3 block text-xs font-semibold text-slate-700">
-                  Your county (optional)
-                  <input
-                    type="text"
-                    aria-label="Your county"
-                    value={guestSetup.county ?? ""}
-                    maxLength={60}
-                    onChange={(event) => chooseGuestSetup({ county: event.target.value })}
-                    placeholder="e.g. Linn County"
-                    className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
-                  />
-                </label>
+                <details className="mt-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2">
+                  <summary className="cursor-pointer text-xs font-semibold text-slate-700">
+                    Add town or county for local grants (optional)
+                  </summary>
+                  <label className="mt-3 block text-xs font-semibold text-slate-700">
+                    Your town or city (optional)
+                    <input
+                      type="text"
+                      aria-label="Your town or city"
+                      value={guestSetup.city ?? ""}
+                      maxLength={60}
+                      onChange={(event) => chooseGuestSetup({ city: event.target.value })}
+                      placeholder="e.g. Cedar Rapids"
+                      className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
+                    />
+                  </label>
+                  <label className="mt-3 block text-xs font-semibold text-slate-700">
+                    Your county (optional)
+                    <input
+                      type="text"
+                      aria-label="Your county"
+                      value={guestSetup.county ?? ""}
+                      maxLength={60}
+                      onChange={(event) => chooseGuestSetup({ county: event.target.value })}
+                      placeholder="e.g. Linn County"
+                      className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
+                    />
+                  </label>
+                </details>
               </>
             ) : (
               <>
@@ -473,6 +478,41 @@ export function SmartMatchQuiz() {
                 No checked program fits those answers yet. Try another state or business type.
               </p>
             )}
+            {guest ? (
+              <>
+                <a
+                  href={signupHref}
+                  data-track="Save my matches"
+                  onClick={() =>
+                    trackEvent("signup_cta_clicked", {
+                      properties: {
+                        placement: "quiz_results",
+                        results: guestGroups.fitsNow.length,
+                      },
+                    })
+                  }
+                  className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-forest px-5 py-3 font-bold text-white shadow-sm transition hover:bg-forest-hover"
+                >
+                  Save my matches
+                </a>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                  Free to use. No card needed. Your quiz answers carry over.
+                </p>
+                <a
+                  href={matchesHref}
+                  className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-forest/15 bg-white px-4 py-2.5 text-sm font-semibold text-forest transition hover:border-brass"
+                >
+                  See federal and state programs
+                </a>
+              </>
+            ) : (
+              <a
+                href="/"
+                className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-forest px-5 py-3 font-bold text-white shadow-sm transition hover:bg-forest-hover"
+              >
+                View my matches
+              </a>
+            )}
             {guest && guestGroups.fitsNow.length > 0 && (
               <section aria-label="Fits now" className="mt-4 text-left">
                 <h2 className="text-sm font-bold text-forest">Fits now</h2>
@@ -496,32 +536,6 @@ export function SmartMatchQuiz() {
                   ))}
                 </ul>
               </section>
-            )}
-            {guest ? (
-              <>
-                <a
-                  href={matchesHref}
-                  className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-forest px-5 py-3 font-bold text-white shadow-sm transition hover:bg-forest-hover"
-                >
-                  See federal and state programs
-                </a>
-                <p className="mt-3 text-xs text-slate-500">
-                  <a
-                    href="/?signin=1"
-                    className="font-semibold text-forest underline decoration-brass decoration-2 underline-offset-4 hover:text-brass-ink"
-                  >
-                    Make an account
-                  </a>{" "}
-                  to save these answers and draft an application.
-                </p>
-              </>
-            ) : (
-              <a
-                href="/"
-                className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-forest px-5 py-3 font-bold text-white shadow-sm transition hover:bg-forest-hover"
-              >
-                View my matches
-              </a>
             )}
           </section>
         )}

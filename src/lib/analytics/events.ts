@@ -624,3 +624,369 @@ export function growthSuggestions(
   if (!out.length) out.push("No clear bottleneck in this window. Keep collecting events.");
   return out;
 }
+
+const pct = (part: number, whole: number): number | null =>
+  whole > 0 ? Math.round((part / whole) * 1000) / 10 : null;
+
+/** The page path without query words, for grouping clicks and time. */
+export function pagePath(path: string | null | undefined): string {
+  const bare = (path ?? "").split("?")[0]?.split("#")[0]?.trim() ?? "";
+  if (!bare) return "/";
+  return bare.length > 1 && bare.endsWith("/") ? bare.slice(0, -1) : bare;
+}
+
+export type ClickUsageRow = {
+  /** Stable group key: label, page and area. */
+  key: string;
+  label: string;
+  kind: string;
+  page: string;
+  area: string;
+  clicks: number;
+  sessions: number;
+};
+
+/**
+ * The controls people click most, from the stored click events. One row per
+ * label on one page and area. Nothing is guessed: only recorded clicks count.
+ */
+export function clickUsageReport(events: readonly AnalyticsEvent[]): ClickUsageRow[] {
+  const rows = new Map<
+    string,
+    {
+      label: string;
+      kind: string;
+      page: string;
+      area: string;
+      clicks: number;
+      sessions: Set<string>;
+    }
+  >();
+  for (const event of events) {
+    if (event.eventName !== "ui_click") continue;
+    const label = String(event.properties?.["label"] ?? "").trim();
+    if (!label) continue;
+    const page = pagePath(String(event.properties?.["page"] ?? event.path));
+    const area = String(event.properties?.["area"] ?? "").trim();
+    const kind = String(event.properties?.["kind"] ?? "").trim() || "control";
+    const key = `${label}|${page}|${area}`;
+    const row = rows.get(key) ?? {
+      label,
+      kind,
+      page,
+      area,
+      clicks: 0,
+      sessions: new Set<string>(),
+    };
+    row.clicks += 1;
+    row.sessions.add(event.sessionId);
+    rows.set(key, row);
+  }
+  return [...rows.entries()]
+    .map(([key, row]) => ({
+      key,
+      label: row.label,
+      kind: row.kind,
+      page: row.page,
+      area: row.area,
+      clicks: row.clicks,
+      sessions: row.sessions.size,
+    }))
+    .sort(
+      (a, b) =>
+        b.clicks - a.clicks || a.label.localeCompare(b.label) || a.page.localeCompare(b.page),
+    );
+}
+
+export type PageTimeRow = {
+  page: string;
+  totalSeconds: number;
+  sessions: number;
+  averageSeconds: number;
+};
+
+export type TimeOnPageReport = {
+  /** True when at least one time_on_page event was stored. */
+  recorded: boolean;
+  totalSeconds: number;
+  sessions: number;
+  /** Average visible seconds per visit that sent time, or null when none did. */
+  averageSeconds: number | null;
+  /** Visits that spent at least 10 seconds on the site. */
+  engagedSessions: number;
+  pages: PageTimeRow[];
+};
+
+const ENGAGED_SECONDS = 10;
+
+/**
+ * Time people spent with a page open and visible. A heartbeat sends the time
+ * in short pieces, so pieces from the same session and page are added back
+ * together before the average is taken.
+ */
+export function timeOnPageReport(events: readonly AnalyticsEvent[]): TimeOnPageReport {
+  const bySessionPage = new Map<string, { page: string; seconds: number }>();
+  let recorded = false;
+  for (const event of events) {
+    if (event.eventName !== "time_on_page") continue;
+    const raw = Number(event.properties?.["seconds"] ?? 0);
+    if (!Number.isFinite(raw) || raw <= 0) continue;
+    recorded = true;
+    const page = pagePath(String(event.properties?.["page"] ?? event.path));
+    const key = `${event.sessionId}|${page}`;
+    const row = bySessionPage.get(key) ?? { page, seconds: 0 };
+    row.seconds += raw;
+    bySessionPage.set(key, row);
+  }
+  const sessionTotals = new Map<string, number>();
+  const pageTotals = new Map<string, { seconds: number; sessions: number }>();
+  for (const [key, row] of bySessionPage) {
+    const sessionId = key.slice(0, key.indexOf("|"));
+    sessionTotals.set(sessionId, (sessionTotals.get(sessionId) ?? 0) + row.seconds);
+    const pageRow = pageTotals.get(row.page) ?? { seconds: 0, sessions: 0 };
+    pageRow.seconds += row.seconds;
+    pageRow.sessions += 1;
+    pageTotals.set(row.page, pageRow);
+  }
+  let totalSeconds = 0;
+  let engagedSessions = 0;
+  for (const seconds of sessionTotals.values()) {
+    totalSeconds += seconds;
+    if (seconds >= ENGAGED_SECONDS) engagedSessions += 1;
+  }
+  const sessions = sessionTotals.size;
+  return {
+    recorded,
+    totalSeconds,
+    sessions,
+    averageSeconds: sessions > 0 ? Math.round(totalSeconds / sessions) : null,
+    engagedSessions,
+    pages: [...pageTotals.entries()]
+      .map(([page, row]) => ({
+        page,
+        totalSeconds: row.seconds,
+        sessions: row.sessions,
+        averageSeconds: row.sessions > 0 ? Math.round(row.seconds / row.sessions) : 0,
+      }))
+      .sort((a, b) => b.totalSeconds - a.totalSeconds || a.page.localeCompare(b.page)),
+  };
+}
+
+export type JourneyStepKey =
+  | "visited"
+  | "quiz_started"
+  | "matches_seen"
+  | "account_form_opened"
+  | "account_created"
+  | "draft_started";
+
+export type JourneyStep = {
+  key: JourneyStepKey;
+  label: string;
+  sessions: number;
+  /** Share of the step before that reached this step; null on the first. */
+  keptFromPrevious: number | null;
+  dropped: number | null;
+};
+
+/**
+ * The path from a first visit to a first draft. These stages use the new
+ * account events, so a zero for an old period can mean "not recorded yet",
+ * never "nobody did it".
+ */
+export function journeyReport(events: readonly AnalyticsEvent[]): JourneyStep[] {
+  const sessionsWith = (reached: (event: AnalyticsEvent) => boolean) => {
+    const sessions = new Set<string>();
+    for (const event of events) if (reached(event)) sessions.add(event.sessionId);
+    return sessions.size;
+  };
+  const names = (event: AnalyticsEvent, list: readonly string[]) => list.includes(event.eventName);
+  const counts = [
+    sessionsWith(() => true),
+    sessionsWith((event) => names(event, ["quiz_started", "smart_match_quiz_started"])),
+    sessionsWith((event) =>
+      names(event, ["quiz_finished", "smart_match_quiz_completed", "quiz_results_viewed"]),
+    ),
+    sessionsWith((event) =>
+      names(event, ["auth_modal_opened", "signup_cta_clicked", "signup_viewed"]),
+    ),
+    sessionsWith((event) => names(event, ["signup_succeeded", "sign_up_completed"])),
+    sessionsWith((event) => names(event, ["grant_proposal_started", "draft_started"])),
+  ];
+  const labels: Array<{ key: JourneyStepKey; label: string }> = [
+    { key: "visited", label: "Visited the site" },
+    { key: "quiz_started", label: "Started the quiz" },
+    { key: "matches_seen", label: "Saw their matches" },
+    { key: "account_form_opened", label: "Opened the account form" },
+    { key: "account_created", label: "Created an account" },
+    { key: "draft_started", label: "Started a draft" },
+  ];
+  return labels.map((stage, index) => {
+    const sessions = counts[index] ?? 0;
+    const previous = index === 0 ? null : (counts[index - 1] ?? 0);
+    return {
+      ...stage,
+      sessions,
+      keptFromPrevious: index === 0 || previous === null ? null : pct(sessions, previous),
+      dropped: index === 0 || previous === null ? null : Math.max(0, previous - sessions),
+    };
+  });
+}
+
+/** A change the owner shipped, with the moment its new behaviour began. */
+export type AnalyticsChange = {
+  id: string;
+  /**
+   * The exact ISO go-live time when it is known. Leave it null and name the
+   * events only the new code sends in goLiveEvents; the report then reads the
+   * real go-live time from the first stored one of those events.
+   */
+  at: string | null;
+  /** Event names only the new code sends. The first stored one marks go-live. */
+  goLiveEvents?: readonly string[];
+  title: string;
+  summary: string;
+};
+
+export type ChangeMetric = {
+  key: string;
+  label: string;
+  before: number | null;
+  after: number | null;
+  unit: "count" | "percent" | "seconds" | "number";
+};
+
+export type ChangeImpact = {
+  change: AnalyticsChange;
+  /** The real cutoff time used for before and after, or null when not live yet. */
+  at: string | null;
+  status: "ready" | "collecting" | "no_before" | "not_live";
+  beforeVisits: number;
+  afterVisits: number;
+  metrics: ChangeMetric[];
+};
+
+function usageSummary(events: readonly AnalyticsEvent[]) {
+  const sessions = new Set(events.map((event) => event.sessionId));
+  const reached = (reachedBy: (event: AnalyticsEvent) => boolean) =>
+    new Set(events.filter(reachedBy).map((event) => event.sessionId)).size;
+  const names = (event: AnalyticsEvent, list: readonly string[]) => list.includes(event.eventName);
+  const visits = sessions.size;
+  const quizStarts = reached((event) => names(event, ["quiz_started", "smart_match_quiz_started"]));
+  const matches = reached((event) =>
+    names(event, ["quiz_finished", "smart_match_quiz_completed", "quiz_results_viewed"]),
+  );
+  const accounts = reached((event) => names(event, ["signup_succeeded", "sign_up_completed"]));
+  const drafts = reached((event) => names(event, ["grant_proposal_started", "draft_started"]));
+  const time = timeOnPageReport(events);
+  const clicks = events.filter((event) => event.eventName === "ui_click").length;
+  return { visits, quizStarts, matches, accounts, drafts, time, clicks };
+}
+
+/**
+ * The real go-live time of a change. A stated time is used as given. When
+ * none is stated, the first stored event that only the new code can send gives
+ * the time; a guess is never used. Events after `nowIso` do not count.
+ */
+function goLiveTime(
+  change: AnalyticsChange,
+  events: readonly AnalyticsEvent[],
+  nowIso: string,
+): string | null {
+  if (change.at) return change.at;
+  const names = change.goLiveEvents ?? [];
+  if (!names.length) return null;
+  let first: string | null = null;
+  for (const event of events) {
+    if (!names.includes(event.eventName)) continue;
+    if (event.createdAt > nowIso) continue;
+    if (first === null || event.createdAt < first) first = event.createdAt;
+  }
+  return first;
+}
+
+/**
+ * Before and after each shipped change, using only events inside the current
+ * report window. Rates are shown, not raw counts, so unequal halves can be
+ * compared. A half with fewer than five visits says it has too little data.
+ */
+export function changeImpactReport(
+  events: readonly AnalyticsEvent[],
+  changes: readonly AnalyticsChange[],
+  now: Date = new Date(),
+): ChangeImpact[] {
+  const nowIso = now.toISOString();
+  return [...changes]
+    .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""))
+    .map((change) => {
+      const at = goLiveTime(change, events, nowIso);
+      const before = at ? events.filter((event) => event.createdAt < at) : [];
+      const after = at
+        ? events.filter((event) => event.createdAt >= at && event.createdAt <= nowIso)
+        : [];
+      const b = usageSummary(before);
+      const a = usageSummary(after);
+      const rate = (part: number, whole: number) => (whole > 0 ? pct(part, whole) : null);
+      const perVisit = (part: number, whole: number) =>
+        whole > 0 ? Math.round((part / whole) * 10) / 10 : null;
+      const metrics: ChangeMetric[] = [
+        { key: "visits", label: "Visits", before: b.visits, after: a.visits, unit: "count" },
+        {
+          key: "quiz_start",
+          label: "Started the quiz (% of visits)",
+          before: rate(b.quizStarts, b.visits),
+          after: rate(a.quizStarts, a.visits),
+          unit: "percent",
+        },
+        {
+          key: "matches_seen",
+          label: "Saw matches (% of quiz starters)",
+          before: rate(b.matches, b.quizStarts),
+          after: rate(a.matches, a.quizStarts),
+          unit: "percent",
+        },
+        {
+          key: "accounts",
+          label: "Created an account",
+          before: b.accounts,
+          after: a.accounts,
+          unit: "count",
+        },
+        {
+          key: "drafts",
+          label: "Started a draft",
+          before: b.drafts,
+          after: a.drafts,
+          unit: "count",
+        },
+        {
+          key: "time",
+          label: "Average seconds per visit",
+          before: b.time.averageSeconds,
+          after: a.time.averageSeconds,
+          unit: "seconds",
+        },
+        {
+          key: "clicks",
+          label: "Clicks per visit",
+          before: perVisit(b.clicks, b.visits),
+          after: perVisit(a.clicks, a.visits),
+          unit: "number",
+        },
+      ];
+      return {
+        change,
+        at,
+        status: !at
+          ? "not_live"
+          : a.visits < 5
+            ? "collecting"
+            : b.visits < 5
+              ? "no_before"
+              : "ready",
+        beforeVisits: b.visits,
+        afterVisits: a.visits,
+        metrics,
+      };
+    });
+}

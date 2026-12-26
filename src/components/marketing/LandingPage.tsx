@@ -265,7 +265,7 @@ export function LandingPage({
                 quiet second path, and neither opens the sign-in dialog. */}
               <div className="mt-7 flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:gap-6">
                 <a
-                  href="/discover-profile"
+                  href={previewQuizHref}
                   aria-label="Take the 2-min quiz"
                   onClick={() =>
                     trackEvent("get_started_click", { properties: { placement: "hero" } })
@@ -651,7 +651,7 @@ export function LandingPage({
       >
         <div className="mx-auto flex max-w-6xl items-center gap-3">
           <a
-            href="/discover-profile"
+            href={previewQuizHref}
             onClick={() =>
               trackEvent("get_started_click", { properties: { placement: "mobile_sticky" } })
             }

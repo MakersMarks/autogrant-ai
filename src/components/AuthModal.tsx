@@ -1,22 +1,28 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { trackEvent } from "@/lib/analytics/tracker";
 import { AuthScreen } from "./autogrant/AuthScreen";
 
 export function AuthModal({
   onClose,
   recovery = false,
   initialError = "",
+  initialMode = "login",
   nextPath = "/",
 }: {
   onClose: () => void;
   recovery?: boolean;
   initialError?: string;
+  initialMode?: "login" | "signup";
   /** Same-origin path to return to after sign-in, such as a Start Draft link. */
   nextPath?: string;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   useDialogFocus(containerRef, true, onClose);
+  useEffect(() => {
+    trackEvent("auth_modal_opened", { properties: { mode: initialMode } });
+  }, [initialMode]);
 
   return (
     // Sits above the onboarding wizard (z-60): a recovery link for a brand-new
@@ -38,6 +44,7 @@ export function AuthModal({
       <AuthScreen
         initialRecovery={recovery}
         initialError={initialError}
+        initialMode={initialMode}
         onRecovered={onClose}
         nextPath={nextPath}
       />

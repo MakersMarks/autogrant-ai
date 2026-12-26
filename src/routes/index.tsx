@@ -7,6 +7,7 @@ import {
   currentReturnPath,
   grantIdFromStartDraftSearch,
   loadPendingGrant,
+  safeSameOriginNextPath,
   savePendingGrant,
   startDraftStage,
 } from "@/lib/start-draft-handoff";
@@ -243,6 +244,8 @@ export const Route = createFileRoute("/")({
 function RootGate() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [showAuth, setShowAuth] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [authNextPath, setAuthNextPath] = useState<string | null>(null);
   // A visitor can open the directory without an account; only matching, saving
   // and drafting are behind sign-in.
   // Start closed on the server and on the first client render so hydration
@@ -290,15 +293,27 @@ function RootGate() {
     }
 
     const entryParams = new URLSearchParams(window.location.search);
+    const requestedNext = safeSameOriginNextPath(
+      entryParams.get("next") ?? undefined,
+      window.location.origin,
+    );
     if (entryParams.get("signin") === "1") {
+      setAuthMode(entryParams.get("mode") === "signup" ? "signup" : "login");
+      setAuthNextPath(requestedNext !== "/" ? requestedNext : null);
       setShowAuth(true);
     }
     // A quiz card's "Start Draft" needs an account. Save the grant before the
-    // visitor leaves for a provider, and ask for sign-in now. The workspace
-    // opens that grant's studio once the session and profile are ready.
+    // visitor leaves for a provider, and ask for sign-in now. A new visitor
+    // sees the sign-up form first; a returning visitor can switch to log in.
     const entryGrantId = grantIdFromStartDraftSearch(window.location.search);
     if (entryGrantId) savePendingGrant(entryGrantId);
-    if (entryGrantId || loadPendingGrant()) {
+    if (entryGrantId) {
+      setAuthMode("signup");
+      setAuthNextPath(null);
+      setShowAuth(true);
+    } else if (loadPendingGrant()) {
+      setAuthMode("login");
+      setAuthNextPath(null);
       setShowAuth(true);
     }
     supabase.auth.getSession().then(({ data: { session: current } }) => {
@@ -348,6 +363,8 @@ function RootGate() {
             onSignIn={() => {
               setShowPreview(false);
               setAuthError("");
+              setAuthMode("signup");
+              setAuthNextPath(null);
               setShowAuth(true);
             }}
           />
@@ -374,7 +391,8 @@ function RootGate() {
       {showAuth && (
         <AuthModal
           initialError={authError}
-          nextPath={currentReturnPath()}
+          initialMode={authMode}
+          nextPath={authNextPath ?? currentReturnPath()}
           onClose={() => {
             setShowAuth(false);
             setAuthError("");

@@ -5,22 +5,27 @@ import {
   LOVABLE_SITE_LABEL,
   OUR_SITE_LABEL,
   PREVIEW_SITE_LABEL,
+  changeImpactReport,
   channelFor,
   cleanProperties,
+  clickUsageReport,
   funnelReport,
   grantLeaderboard,
   growthSuggestions,
   isAnalyticsOwner,
   isOurSiteHost,
+  journeyReport,
   ourSiteHost,
   ourSiteHosts,
   sanitizeEvent,
   siteName,
   siteVisitSummary,
+  timeOnPageReport,
   trafficReport,
   visitorReport,
   type AnalyticsEvent,
 } from "@/lib/analytics/events";
+import { clickInfoFor } from "@/lib/analytics/tracker";
 
 const event = (over: Partial<AnalyticsEvent> = {}): AnalyticsEvent => ({
   id: "e1",
@@ -304,5 +309,209 @@ describe("funnel and demand", () => {
     const advice = growthSuggestions(trafficReport(many, 30), funnelReport(many), []);
     expect(advice[0]).toContain("100% of visits ended on the first page.");
     expect(advice[0]).toContain("20 visits came from a phone");
+  });
+});
+
+describe("usage reports", () => {
+  it("groups tested clicks by label, page and section", () => {
+    const rows = clickUsageReport([
+      event({
+        id: "c1",
+        sessionId: "session-0001",
+        eventName: "ui_click",
+        path: "/?utm=x",
+        properties: {
+          label: "Save my matches",
+          page: "/discover-profile",
+          area: "Your matches",
+          kind: "link",
+        },
+      }),
+      event({
+        id: "c2",
+        sessionId: "session-0002",
+        eventName: "ui_click",
+        path: "/discover-profile",
+        properties: {
+          label: "Save my matches",
+          page: "/discover-profile",
+          area: "Your matches",
+          kind: "link",
+        },
+      }),
+      event({
+        id: "c3",
+        sessionId: "session-0002",
+        eventName: "ui_click",
+        path: "/",
+        properties: { label: "Take the 2-min quiz", page: "/", area: "Hero", kind: "link" },
+      }),
+    ]);
+    expect(rows[0]).toMatchObject({
+      label: "Save my matches",
+      page: "/discover-profile",
+      area: "Your matches",
+      clicks: 2,
+      sessions: 2,
+    });
+    expect(rows[1]).toMatchObject({ label: "Take the 2-min quiz", clicks: 1 });
+  });
+
+  it("adds time heartbeats per session and page", () => {
+    const report = timeOnPageReport([
+      event({
+        id: "t1",
+        sessionId: "session-0001",
+        eventName: "time_on_page",
+        properties: { seconds: 15, page: "/discover-profile" },
+      }),
+      event({
+        id: "t2",
+        sessionId: "session-0001",
+        eventName: "time_on_page",
+        properties: { seconds: 10, page: "/discover-profile" },
+      }),
+      event({
+        id: "t3",
+        sessionId: "session-0002",
+        eventName: "time_on_page",
+        properties: { seconds: 4, page: "/" },
+      }),
+    ]);
+    expect(report.recorded).toBe(true);
+    expect(report.totalSeconds).toBe(29);
+    expect(report.sessions).toBe(2);
+    expect(report.averageSeconds).toBe(15);
+    expect(report.engagedSessions).toBe(1);
+    expect(report.pages[0]).toMatchObject({
+      page: "/discover-profile",
+      totalSeconds: 25,
+      sessions: 1,
+    });
+  });
+
+  it("shows not recorded when no time events exist", () => {
+    expect(timeOnPageReport([event()]).recorded).toBe(false);
+    expect(timeOnPageReport([event()]).averageSeconds).toBeNull();
+  });
+
+  it("counts the main journey from visit to draft", () => {
+    const journey = journeyReport([
+      event({ id: "1", sessionId: "s-10000001", eventName: "page_view" }),
+      event({ id: "2", sessionId: "s-10000001", eventName: "quiz_started" }),
+      event({ id: "3", sessionId: "s-10000001", eventName: "quiz_finished" }),
+      event({ id: "4", sessionId: "s-10000001", eventName: "auth_modal_opened" }),
+      event({ id: "5", sessionId: "s-10000001", eventName: "signup_succeeded" }),
+      event({ id: "6", sessionId: "s-10000001", eventName: "grant_proposal_started" }),
+      event({ id: "7", sessionId: "s-20000002", eventName: "quiz_started" }),
+    ]);
+    expect(journey.map((step) => step.sessions)).toEqual([2, 2, 1, 1, 1, 1]);
+    expect(journey[1]?.keptFromPrevious).toBe(100);
+    expect(journey[2]?.keptFromPrevious).toBe(50);
+  });
+
+  it("compares before and after a change, and says when data is still low", () => {
+    const change = { id: "c", at: "2026-12-10T00:00:00.000Z", title: "Change", summary: "" };
+    const many = (prefix: string, count: number, at: string) =>
+      Array.from({ length: count }, (_, index) =>
+        event({
+          id: `${prefix}${index}`,
+          sessionId: `${prefix}-session-${index}-0001`,
+          createdAt: at,
+          eventName: index === 0 ? "quiz_started" : "page_view",
+        }),
+      );
+    const impacts = changeImpactReport(
+      [...many("b", 10, "2026-12-09T10:00:00.000Z"), ...many("a", 10, "2026-12-11T10:00:00.000Z")],
+      [change],
+      new Date("2026-12-12T00:00:00.000Z"),
+    );
+    expect(impacts[0]?.status).toBe("ready");
+    expect(impacts[0]?.metrics.find((metric) => metric.key === "quiz_start")?.before).toBe(10);
+    expect(impacts[0]?.metrics.find((metric) => metric.key === "quiz_start")?.after).toBe(10);
+    const collecting = changeImpactReport(
+      [event({ id: "one", sessionId: "s-10000001", createdAt: "2026-12-11T10:00:00.000Z" })],
+      [change],
+      new Date("2026-12-12T00:00:00.000Z"),
+    );
+    expect(collecting[0]?.status).toBe("collecting");
+  });
+
+  it("finds the real go-live time from the first new event, never a guess", () => {
+    const change = {
+      id: "c",
+      at: null,
+      goLiveEvents: ["ui_click", "time_on_page"],
+      title: "Change",
+      summary: "",
+    };
+    const visits = (prefix: string, count: number, at: string) =>
+      Array.from({ length: count }, (_, index) =>
+        event({
+          id: `${prefix}${index}`,
+          sessionId: `${prefix}-session-${index}-0001`,
+          createdAt: at,
+        }),
+      );
+    const before = visits("b", 6, "2026-12-09T10:00:00.000Z");
+    // A visit in the gap is before the first live proof, so it stays in before.
+    const gap = event({
+      id: "gap",
+      sessionId: "gap-session-0001",
+      createdAt: "2026-12-11T09:00:00.000Z",
+    });
+    const after = visits("a", 6, "2026-12-11T10:00:00.000Z").map((row, index) =>
+      index === 0
+        ? { ...row, eventName: "ui_click", properties: { label: "Save my matches" } }
+        : row,
+    );
+    const impacts = changeImpactReport(
+      [...before, gap, ...after],
+      [change],
+      new Date("2026-12-12T00:00:00.000Z"),
+    );
+    expect(impacts[0]?.at).toBe("2026-12-11T10:00:00.000Z");
+    expect(impacts[0]?.beforeVisits).toBe(7);
+    expect(impacts[0]?.afterVisits).toBe(6);
+    expect(impacts[0]?.status).toBe("ready");
+    const notLive = changeImpactReport(before, [change], new Date("2026-12-12T00:00:00.000Z"));
+    expect(notLive[0]?.at).toBeNull();
+    expect(notLive[0]?.status).toBe("not_live");
+  });
+
+  it("reads a click label from the control and skips a blank one", () => {
+    document.body.innerHTML =
+      '<section aria-label="Quiz results"><a href="/?signin=1&amp;mode=signup"><span>Save my matches</span></a><button aria-label="Leave quiz"></button><div id="empty"></div></section>';
+    const link = document.querySelector("a")!;
+    expect(clickInfoFor(link.querySelector("span")!, "http://localhost:3000")).toMatchObject({
+      label: "Save my matches",
+      tag: "a",
+      kind: "link",
+      target: "/",
+      area: "Quiz results",
+    });
+    expect(clickInfoFor(document.querySelector("button")!, "http://localhost:3000")).toMatchObject({
+      label: "Leave quiz",
+      kind: "button",
+    });
+    expect(clickInfoFor(document.querySelector("#empty")!, "http://localhost:3000")).toBeNull();
+  });
+
+  it("reads image alt text and checkbox labels without values", () => {
+    document.body.innerHTML =
+      '<a href="/"><img alt="AutoGrant home"></a><label for="agree">I agree to the terms</label><input id="agree" type="checkbox" value="secret-value" checked><button><img alt="Close menu"></button>';
+    const link = document.querySelector("a")!;
+    expect(clickInfoFor(link.querySelector("img")!, "http://localhost:3000")).toMatchObject({
+      label: "AutoGrant home",
+      kind: "link",
+    });
+    expect(clickInfoFor(document.querySelector("input")!, "http://localhost:3000")).toMatchObject({
+      label: "I agree to the terms",
+      kind: "checkbox",
+    });
+    expect(clickInfoFor(document.querySelector("button")!, "http://localhost:3000")).toMatchObject({
+      label: "Close menu",
+      kind: "button",
+    });
   });
 });

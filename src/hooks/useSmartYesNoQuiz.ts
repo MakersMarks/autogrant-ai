@@ -943,6 +943,9 @@ export function useSmartYesNoQuiz() {
       const savedSitting = readSitting(user.id);
       if (savedSitting && Object.keys(savedSitting.answers).length > 0) {
         setAnswers((current) => (Object.keys(current).length > 0 ? current : savedSitting.answers));
+        // A guest who answered the whole ten-question sitting and then made an
+        // account comes back to the matches they just earned, not to more questions.
+        if (Object.keys(savedSitting.answers).length >= MAX_GUEST_QUESTIONS) setFinished(true);
       }
       const effectiveTags = [
         ...new Set([...profileTags, ...docSatisfiedTags, ...(savedSitting?.tags ?? [])]),
@@ -1280,10 +1283,27 @@ export function useSmartYesNoQuiz() {
     }
   }, [history, persistTags]);
 
+  // Once a sitting ends, its finish is stored once. A guest who answers the
+  // tenth question reaches the matches without pressing Finish, so an effect
+  // below records that ending too.
+  const finishTracked = useRef(false);
+  const trackFinish = useCallback((automatic: boolean) => {
+    if (finishTracked.current) return;
+    finishTracked.current = true;
+    trackEvent("quiz_finished", {
+      properties: { guest: guestRef.current, ...(automatic ? { automatic: true } : {}) },
+    });
+  }, []);
   const finish = useCallback(() => {
     setFinished(true);
-    trackEvent("quiz_finished", { properties: { guest: guestRef.current } });
-  }, []);
+    trackFinish(false);
+  }, [trackFinish]);
+  useEffect(() => {
+    if (loading || finished || !sittingReady) return;
+    if (currentQuestion) return;
+    if (Object.keys(answers).length === 0) return;
+    trackFinish(true);
+  }, [answers, currentQuestion, finished, loading, sittingReady, trackFinish]);
 
   const guestGroups = useMemo<GuestMatchGroups>(() => {
     if (!guest || !guestReady) {
