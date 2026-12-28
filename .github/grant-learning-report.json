@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-23T10:40:52.690Z",
+  "generatedAt": "2026-12-28T23:30:29.387Z",
   "windowDays": 90,
   "eventCount": 3,
   "outcomes": {
     "statuses": {
-      "draft": 8,
+      "draft": 7,
       "submission_ready": 0,
       "submitted": 0,
       "under_review": 0,
@@ -28,14 +28,6 @@
       {
         "grantId": "business-freedom-grant",
         "grantName": "Business Freedom Grant",
-        "total": 1,
-        "applied": 0,
-        "won": 0,
-        "lost": 0
-      },
-      {
-        "grantId": "web-black-owned-ifbosb-comhttps-ifbosb-com",
-        "grantName": "Grant applications don’t have to suck.",
         "total": 1,
         "applied": 0,
         "won": 0,
@@ -66,8 +58,8 @@
         "lost": 0
       },
       {
-        "grantId": "nase-growth-grant",
-        "grantName": "NASE Growth Grants",
+        "grantId": "web-scout-mn-mnpromiseact-orghttps-www-mnpromiseact-org",
+        "grantName": "MN PROMISE Act Grant",
         "total": 1,
         "applied": 0,
         "won": 0,
@@ -155,17 +147,351 @@
     ]
   },
   "sources": {
-    "total": 0,
-    "active": 0,
+    "total": 35,
+    "active": 35,
     "paused": 0,
-    "scoutSources": 0,
-    "rejectedCandidates": 0,
-    "topYield": [],
-    "failures": [],
-    "scoutStates": {}
+    "scoutSources": 1,
+    "rejectedCandidates": 27,
+    "topYield": [
+      {
+        "id": "state:TN",
+        "label": "Tennessee",
+        "state": "TN",
+        "kind": "state",
+        "cadenceDays": 1,
+        "totalRows": 40,
+        "lastRows": 20
+      },
+      {
+        "id": "state:OR",
+        "label": "Oregon",
+        "state": "OR",
+        "kind": "state",
+        "cadenceDays": 1,
+        "totalRows": 36,
+        "lastRows": 18
+      },
+      {
+        "id": "state:NE",
+        "label": "Nebraska",
+        "state": "NE",
+        "kind": "state",
+        "cadenceDays": 1,
+        "totalRows": 32,
+        "lastRows": 16
+      },
+      {
+        "id": "state:NC",
+        "label": "North Carolina",
+        "state": "NC",
+        "kind": "state",
+        "cadenceDays": 1,
+        "totalRows": 12,
+        "lastRows": 6
+      },
+      {
+        "id": "state:SC",
+        "label": "South Carolina",
+        "state": "SC",
+        "kind": "state",
+        "cadenceDays": 1,
+        "totalRows": 10,
+        "lastRows": 5
+      },
+      {
+        "id": "state:MO",
+        "label": "Missouri",
+        "state": "MO",
+        "kind": "state",
+        "cadenceDays": 1,
+        "totalRows": 10,
+        "lastRows": 5
+      },
+      {
+        "id": "state:MN",
+        "label": "Minnesota",
+        "state": "MN",
+        "kind": "state",
+        "cadenceDays": 1,
+        "totalRows": 6,
+        "lastRows": 3
+      },
+      {
+        "id": "local:az-page-facade-improvement",
+        "label": "City of Page Economic Development",
+        "state": "AZ",
+        "kind": "local",
+        "cadenceDays": 2,
+        "totalRows": 1,
+        "lastRows": 1
+      }
+    ],
+    "failures": [
+      {
+        "id": "local:mi-detroit-legacy-business",
+        "label": "City of Detroit",
+        "failures": 1,
+        "pausedUntil": null,
+        "lastError": "HTTP 403"
+      },
+      {
+        "id": "local:mi-detroit-startup-fund",
+        "label": "City of Detroit / Detroit Economic Growth Corporation",
+        "failures": 1,
+        "pausedUntil": null,
+        "lastError": "HTTP 403"
+      }
+    ],
+    "scoutStates": {
+      "IA": {
+        "lastScoutAt": "2026-12-23T21:36:21.842Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 5,
+        "lastError": null
+      },
+      "MN": {
+        "lastScoutAt": "2026-12-23T21:36:21.842Z",
+        "searches": 1,
+        "admitted": 1,
+        "rejected": 3,
+        "lastError": null
+      },
+      "SC": {
+        "lastScoutAt": "2026-12-23T21:36:21.842Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 4,
+        "lastError": null
+      },
+      "TN": {
+        "lastScoutAt": "2026-12-23T21:36:21.842Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 4,
+        "lastError": null
+      },
+      "AK": {
+        "lastScoutAt": "2026-12-23T21:36:21.842Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 4,
+        "lastError": null
+      },
+      "AL": {
+        "lastScoutAt": "2026-12-23T21:36:21.842Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 4,
+        "lastError": null
+      },
+      "AR": {
+        "lastScoutAt": "2026-12-23T21:36:21.842Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 4,
+        "lastError": null
+      },
+      "AZ": {
+        "lastScoutAt": "2026-12-24T03:07:41.722Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "CA": {
+        "lastScoutAt": "2026-12-24T03:07:41.722Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "CO": {
+        "lastScoutAt": "2026-12-24T03:07:41.722Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "CT": {
+        "lastScoutAt": "2026-12-24T03:07:41.722Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "DC": {
+        "lastScoutAt": "2026-12-24T03:07:41.722Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "DE": {
+        "lastScoutAt": "2026-12-24T03:07:41.722Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "FL": {
+        "lastScoutAt": "2026-12-24T03:07:41.722Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "GA": {
+        "lastScoutAt": "2026-12-24T17:46:16.386Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "HI": {
+        "lastScoutAt": "2026-12-24T17:46:16.386Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "ID": {
+        "lastScoutAt": "2026-12-24T17:46:16.386Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "IL": {
+        "lastScoutAt": "2026-12-24T17:46:16.386Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "IN": {
+        "lastScoutAt": "2026-12-24T17:46:16.386Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "KS": {
+        "lastScoutAt": "2026-12-24T17:46:16.386Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "KY": {
+        "lastScoutAt": "2026-12-24T17:46:16.386Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "LA": {
+        "lastScoutAt": "2026-12-24T21:33:02.947Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "MA": {
+        "lastScoutAt": "2026-12-24T21:33:02.947Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "MD": {
+        "lastScoutAt": "2026-12-24T21:33:02.947Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "ME": {
+        "lastScoutAt": "2026-12-24T21:33:02.947Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "MI": {
+        "lastScoutAt": "2026-12-24T21:33:02.947Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "MO": {
+        "lastScoutAt": "2026-12-24T21:33:02.947Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "MS": {
+        "lastScoutAt": "2026-12-24T21:33:02.947Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "MT": {
+        "lastScoutAt": "2026-12-24T23:03:17.291Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "NC": {
+        "lastScoutAt": "2026-12-24T23:03:17.291Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "ND": {
+        "lastScoutAt": "2026-12-24T23:03:17.291Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "NE": {
+        "lastScoutAt": "2026-12-24T23:03:17.291Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "NH": {
+        "lastScoutAt": "2026-12-24T23:03:17.291Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "NJ": {
+        "lastScoutAt": "2026-12-24T23:03:17.291Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      },
+      "NM": {
+        "lastScoutAt": "2026-12-24T23:03:17.291Z",
+        "searches": 1,
+        "admitted": 0,
+        "rejected": 0,
+        "lastError": "HTTP 402"
+      }
+    }
   },
   "recommendations": [
     "No awarded or not-selected outcomes are recorded yet. Win rates wait for an application to be marked awarded or not selected.",
-    "Founder demand has no active curated source in: IA (3), MN (1), SC (1), TN (1). The state scout uses demand when it picks tomorrow's batch."
+    "Founder demand has no active curated source in: IA (3). The state scout uses demand when it picks tomorrow's batch."
   ]
 }
