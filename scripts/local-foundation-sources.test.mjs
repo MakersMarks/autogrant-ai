@@ -42,7 +42,8 @@ test("a city program is stored as that city's program, not a national one", () =
     now: NOW,
     html: page(`
       <h1>Facade Improvement Grant Program</h1>
-      <p>Applications are due by December 18, 2026. Awards of up to $50,000 for eligible for-profit businesses.</p>`),
+      <p>Applications are due by December 18, 2026. Awards of up to $50,000 for eligible for-profit businesses.</p>
+      <p>Required documents: a business plan and a copy of the lease.</p>`),
   });
   assert.ok(result.row, `expected a row, got ${result.skip}`);
   const row = result.row;
@@ -53,6 +54,7 @@ test("a city program is stored as that city's program, not a national one", () =
   assert.equal(row.close_date.slice(0, 10), "2026-12-18");
   assert.equal(row.deadline, "2026-12-18");
   assert.equal(row.award_ceiling, 50_000);
+  assert.deepEqual(row.required_documents, ["Business plan", "Copy of the lease"]);
   // The row says where the date and amount came from, so a reader can check it.
   assert.match(row.summary_text, /read from the funder's page on 2026-12-06/u);
   // The gate rejected every earlier version of this row that lost its evidence.

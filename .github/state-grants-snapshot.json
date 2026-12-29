@@ -1,1222 +1,17 @@
 {
-  "syncedAt": "2026-12-23T21:26:22.618Z",
+  "syncedAt": "2026-12-27T22:25:03.738Z",
   "states": {
     "TN": {
       "state": "Tennessee",
       "portal": "Tennessee Arts Commission",
-      "count": 20,
-      "grants": [
-        {
-          "id": "tn-arts-arts-build-communities-grant",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Arts Build Communities",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": "2026-07-01T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/arts-build-communities-grant/",
-          "official_application_url": "https://tnartscommission.org/grants/arts-build-communities-grant/",
-          "portal_url": "https://tnartscommission.org/grants/arts-build-communities-grant/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/arts-build-communities-grant/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "The Arts Build Communities (ABC) grant program is designed to provide support for arts projects that broaden access to arts experiences, address community quality of life issues through the arts, [&hellip;] Who may apply: Eligibility Requirements",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-arts-build-communities-grant",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "closed"
-        },
-        {
-          "id": "tn-arts-arts-education-community-impact",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Arts Education Community Impact",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/arts-education-community-impact/",
-          "official_application_url": "https://tnartscommission.org/grants/arts-education-community-impact/",
-          "portal_url": "https://tnartscommission.org/grants/arts-education-community-impact/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/arts-education-community-impact/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "CLOSED. AE-CI applications are not being accepted for new projects in FY28. These FY27 AE-CI grant guidelines are for reference only. The Arts Education Community Impact Grant supports cross-sector partnerships [&hellip;] Who may apply: Eligibility",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-arts-education-community-impact",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "closed"
-        },
-        {
-          "id": "tn-arts-arts-education-mini-grant-2027",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Arts Education Mini-Grant",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 3000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Rolling",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": true,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/arts-education-mini-grant-2027/",
-          "official_application_url": "https://tnartscommission.org/grants/arts-education-mini-grant-2027/",
-          "portal_url": "https://tnartscommission.org/grants/arts-education-mini-grant-2027/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/arts-education-mini-grant-2027/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "The FY27 AE-MG application is now closed as of 9/8/2026. The guidelines here are for reference only. The Arts Education Mini-Grant supports small-scale arts learning projects including one-day workshops, single events with meaningful [&hellip;] Who may apply: Eligibility",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-arts-education-mini-grant-2027",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 3000,
-          "stage_tags": [
-            "rolling",
-            "microgrant"
-          ],
-          "status": "open"
-        },
-        {
-          "id": "tn-arts-arts-education-project-support",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Arts Education Project Support",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "2027-01-08",
-          "open_date": null,
-          "close_date": "2027-01-08T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/arts-education-project-support/",
-          "official_application_url": "https://tnartscommission.org/grants/arts-education-project-support/",
-          "portal_url": "https://tnartscommission.org/grants/arts-education-project-support/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/arts-education-project-support/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Arts Education Project Support is a single grant category that consolidates the former Arts Education Community Learning, Arts Education Teacher Training, and Arts Pathways for Youth Success grant programs. This [&hellip;] Who may apply: Eligibility",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-arts-education-project-support",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "open"
-        },
-        {
-          "id": "tn-arts-arts-for-all",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Arts for All",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 18000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "2027-01-08",
-          "open_date": null,
-          "close_date": "2027-01-08T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/arts-for-all/",
-          "official_application_url": "https://tnartscommission.org/grants/arts-for-all/",
-          "portal_url": "https://tnartscommission.org/grants/arts-for-all/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/arts-for-all/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Engaging in the arts can serve as a powerful tool to improve many aspects of a person’s life including health and well-being, social connectedness, positive aging, increased learning and self-improvement, [&hellip;] Who may apply: Eligibility Requirements",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-arts-for-all",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 18000,
-          "stage_tags": [
-            "microgrant"
-          ],
-          "status": "open"
-        },
-        {
-          "id": "tn-arts-arts-project-support",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Arts Project Support",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 18000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "2027-01-08",
-          "open_date": null,
-          "close_date": "2027-01-08T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/arts-project-support/",
-          "official_application_url": "https://tnartscommission.org/grants/arts-project-support/",
-          "portal_url": "https://tnartscommission.org/grants/arts-project-support/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/arts-project-support/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Funding will depend upon an organization’s rating in the review process and upon the total amount of funds available to the Commission for grant allocation. This grant program is competitive, [&hellip;] Who may apply: Eligibility",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-arts-project-support",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 18000,
-          "stage_tags": [
-            "microgrant"
-          ],
-          "status": "open"
-        },
-        {
-          "id": "tn-arts-creative-aging-tennessee-iv",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Creative Aging Tennessee IV",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 4000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": "2026-07-01T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/creative-aging-tennessee-iv/",
-          "official_application_url": "https://tnartscommission.org/grants/creative-aging-tennessee-iv/",
-          "portal_url": "https://tnartscommission.org/grants/creative-aging-tennessee-iv/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/creative-aging-tennessee-iv/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Description Building on the successes of Creative Aging Tennessee I, II, and III initiatives, the Tennessee Arts Commission (TAC) continues to expand arts learning opportunities for older adults through its [&hellip;] Who may apply: Eligibility Requirements",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-creative-aging-tennessee-iv",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 4000,
-          "stage_tags": [
-            "microgrant"
-          ],
-          "status": "closed"
-        },
-        {
-          "id": "tn-arts-creative-placemaking",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Creative Placemaking",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 30000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "2027-01-08",
-          "open_date": null,
-          "close_date": "2027-01-08T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/creative-placemaking/",
-          "official_application_url": "https://tnartscommission.org/grants/creative-placemaking/",
-          "portal_url": "https://tnartscommission.org/grants/creative-placemaking/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/creative-placemaking/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "In Creative Placemaking, partners from public, private, nonprofit and community sectors strategically shape the physical and social character of their neighborhood, town, city, or region around arts and cultural activities [&hellip;] Who may apply: Eligibility Requirements",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-creative-placemaking",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 30000,
-          "stage_tags": [],
-          "status": "open"
-        },
-        {
-          "id": "tn-arts-individual",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Individual Artist Fellowship",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "2027-01-15",
-          "open_date": null,
-          "close_date": "2027-01-15T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "individual"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/individual/",
-          "official_application_url": "https://tnartscommission.org/grants/individual/",
-          "portal_url": "https://tnartscommission.org/grants/individual/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/individual/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Fellowships provide those individuals who by education, experience, or natural talent engage in a particular art form or discipline, and live and work in Tennessee. To qualify, an artist must [&hellip;] Who may apply: Eligibility",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-individual",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "open"
-        },
-        {
-          "id": "tn-arts-major-cultural-institutions",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Major Cultural Institutions",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 200000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Rolling",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": true,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/major-cultural-institutions/",
-          "official_application_url": "https://tnartscommission.org/grants/major-cultural-institutions/",
-          "portal_url": "https://tnartscommission.org/grants/major-cultural-institutions/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/major-cultural-institutions/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Organizations chartered in Tennessee that represent the highest level of quality programming and administration are eligible. Funding will depend upon an organization’s rating in the review process and upon the [&hellip;] Who may apply: Eligibility Requirements",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-major-cultural-institutions",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 200000,
-          "stage_tags": [
-            "rolling"
-          ],
-          "status": "open"
-        },
-        {
-          "id": "tn-arts-partnership-support",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Partnership Support",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 100000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": "2026-12-18T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/partnership-support/",
-          "official_application_url": "https://tnartscommission.org/grants/partnership-support/",
-          "portal_url": "https://tnartscommission.org/grants/partnership-support/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/partnership-support/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Organizations chartered and headquartered in Tennessee that meet additional eligibility may apply. Funding will depend upon an organization’s rating in the review process and upon the total amount of funds [&hellip;] Who may apply: Eligibility Requirements",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-partnership-support",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 100000,
-          "stage_tags": [],
-          "status": "closed"
-        },
-        {
-          "id": "tn-arts-rural-arts-facilities-fund",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Rural Arts Facilities Fund",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 200000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "2027-01-08",
-          "open_date": null,
-          "close_date": "2027-01-08T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/rural-arts-facilities-fund/",
-          "official_application_url": "https://tnartscommission.org/grants/rural-arts-facilities-fund/",
-          "portal_url": "https://tnartscommission.org/grants/rural-arts-facilities-fund/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/rural-arts-facilities-fund/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Rural Arts Facilities Fund (RAFF) grants are designed to help rural communities carry out initiatives that build, renovate, or expand arts and cultural facilities. Project applications must demonstrate a history [&hellip;] Who may apply: Eligibility Requirements",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-rural-arts-facilities-fund",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 200000,
-          "stage_tags": [],
-          "status": "open"
-        },
-        {
-          "id": "tn-arts-rural-arts-project-support",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Rural Arts Project Support",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 25000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "2027-01-08",
-          "open_date": null,
-          "close_date": "2027-01-08T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/rural-arts-project-support/",
-          "official_application_url": "https://tnartscommission.org/grants/rural-arts-project-support/",
-          "portal_url": "https://tnartscommission.org/grants/rural-arts-project-support/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/rural-arts-project-support/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Funding will depend upon an organization’s rating in the review process and upon the total amount of funds available to the Commission for grant allocation. This grant program is competitive, [&hellip;] Who may apply: Eligibility",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-rural-arts-project-support",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 25000,
-          "stage_tags": [
-            "microgrant"
-          ],
-          "status": "open"
-        },
-        {
-          "id": "tn-arts-srps",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Small Rural Partnership Support",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 50000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": "2026-12-18T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/srps/",
-          "official_application_url": "https://tnartscommission.org/grants/srps/",
-          "portal_url": "https://tnartscommission.org/grants/srps/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/srps/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Funding will depend upon an organization’s rating in the review process and upon the total amount of funds available to the Commission for grant allocation. This grant program is competitive, [&hellip;] Who may apply: Eligibility Requirements",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-srps",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 50000,
-          "stage_tags": [],
-          "status": "closed"
-        },
-        {
-          "id": "tn-arts-sups",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Small Urban Partnership Support",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 45000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": "2026-12-18T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/sups/",
-          "official_application_url": "https://tnartscommission.org/grants/sups/",
-          "portal_url": "https://tnartscommission.org/grants/sups/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/sups/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Funding will depend upon an organization’s rating in the review process and upon the total amount of funds available to the Commission for grant allocation. This grant program is competitive, [&hellip;] Who may apply: Eligibility Requirements",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-sups",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 45000,
-          "stage_tags": [],
-          "status": "closed"
-        },
-        {
-          "id": "tn-arts-special-opportunities",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Special Opportunities – Arts Forward",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 5000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/special-opportunities/",
-          "official_application_url": "https://tnartscommission.org/grants/special-opportunities/",
-          "portal_url": "https://tnartscommission.org/grants/special-opportunities/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/special-opportunities/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "As of 9/4/2026, the Special Opportunities grant application is closed. Non-matching Special Opportunities: Arts Forward grants (up to $5,000) are available to Tennessee arts organizations and local governments. Designed for [&hellip;] Who may apply: Eligibility",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-special-opportunities",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 5000,
-          "stage_tags": [
-            "microgrant"
-          ],
-          "status": "closed"
-        },
-        {
-          "id": "tn-arts-student-ticket-subsidy-sts",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Student Ticket Subsidy",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 3000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Tennessee Arts Commission page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "individual"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/student-ticket-subsidy-sts/",
-          "official_application_url": "https://tnartscommission.org/grants/student-ticket-subsidy-sts/",
-          "portal_url": "https://tnartscommission.org/grants/student-ticket-subsidy-sts/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/student-ticket-subsidy-sts/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "The following counties are still open for STS application as of 10/27/26: Clay, Crockett, Dyer, Giles, Grundy, Hardin, Johnson, Lauderdale, Lewis, Meigs, Moore, Perry, Pickett, Sequatchie, Stewart, Tipton, Trousdale, Van [&hellip;] Who may apply: Eligible Applicants",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-student-ticket-subsidy-sts",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 3000,
-          "stage_tags": [
-            "microgrant"
-          ],
-          "status": "unknown"
-        },
-        {
-          "id": "tn-arts-targeted-arts-development-initiative-tadi",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Targeted Arts Development Initiative",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Tennessee Arts Commission page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3",
-            "individual"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/targeted-arts-development-initiative-tadi/",
-          "official_application_url": "https://tnartscommission.org/grants/targeted-arts-development-initiative-tadi/",
-          "portal_url": "https://tnartscommission.org/grants/targeted-arts-development-initiative-tadi/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/targeted-arts-development-initiative-tadi/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "The Targeted Arts Development Initiative (TADI) is a strategy developed to reach counties identified by the Tennessee Arts Commission as under-represented in Commission investments. TADI is designed to build capacity [&hellip;] Who may apply: Eligibility Requirements",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-targeted-arts-development-initiative-tadi",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "tn-arts-tennessee-arts-rural-health-initiative",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Tennessee Arts & Rural Health Initiative",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 15000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "2027-06-15",
-          "open_date": null,
-          "close_date": "2027-06-15T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "nonprofit_501c3",
-            "individual"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/tennessee-arts-rural-health-initiative/",
-          "official_application_url": "https://tnartscommission.org/grants/tennessee-arts-rural-health-initiative/",
-          "portal_url": "https://tnartscommission.org/grants/tennessee-arts-rural-health-initiative/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/tennessee-arts-rural-health-initiative/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Project Announcement The Tennessee Arts Commission (TAC) was awarded $50,000 by the National Endowment for the Arts (NEA) in conjunction with State of Tennessee funding in the amount of $125,000 [&hellip;] Who may apply: Eligibility",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-tennessee-arts-rural-health-initiative",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 15000,
-          "stage_tags": [
-            "microgrant"
-          ],
-          "status": "open"
-        },
-        {
-          "id": "tn-arts-traditional-arts-apprenticeship-program",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Traditional Arts Apprenticeship Program",
-          "funder_name": "Tennessee Arts Commission",
-          "funder": "Tennessee Arts Commission",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "TN"
-          ],
-          "states": [
-            "TN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Rolling",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": true,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "individual"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "TN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://tnartscommission.org/grants/traditional-arts-apprenticeship-program/",
-          "official_application_url": "https://tnartscommission.org/grants/traditional-arts-apprenticeship-program/",
-          "portal_url": "https://tnartscommission.org/grants/traditional-arts-apprenticeship-program/",
-          "source_solicitation_url": "https://tnartscommission.org/grants/traditional-arts-apprenticeship-program/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Funding is awarded to eligible master artists and apprentices committed to preserving, typically through one-on-one, in-person instruction, a folklife tradition or traditional art form deeply rooted in their community and [&hellip;]",
-          "prerequisites": [
-            "Tennessee eligibility rules apply",
-            "Confirm the current cycle on Tennessee Arts Commission"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "TN:arts-traditional-arts-apprenticeship-program",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [
-            "rolling"
-          ],
-          "status": "open"
-        }
-      ]
+      "count": 0,
+      "grants": []
     },
     "MN": {
       "state": "Minnesota",
       "portal": "Minnesota Pollution Control Agency and Minnesota Department of Health grant pages",
-      "count": 3,
+      "count": 1,
       "grants": [
-        {
-          "id": "mn-mdh-small-rural-hospital-improvement-program",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Small Rural Hospital Improvement Program",
-          "funder_name": "Minnesota Department of Health",
-          "funder": "Minnesota Department of Health",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "MN"
-          ],
-          "states": [
-            "MN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "2027-01-11",
-          "open_date": null,
-          "close_date": "2027-01-11T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "small_business",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "MN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.health.mn.gov/facilities/ruralhealth/funding/grants/index.html#NaN",
-          "official_application_url": "https://www.health.mn.gov/facilities/ruralhealth/funding/grants/index.html#NaN",
-          "portal_url": "https://www.health.mn.gov/facilities/ruralhealth/funding/grants/index.html#NaN",
-          "source_solicitation_url": "https://www.health.mn.gov/facilities/ruralhealth/funding/grants/index.html#NaN",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Eligible small rural hospitals are non-federal, short-term general acute care facilities located in a rural area of the United States and the territories, including faith-based hospitals. They may be for-profit, not-for-profit or tribal organizations.",
-          "prerequisites": [
-            "Minnesota eligibility rules apply",
-            "Confirm the current cycle on Minnesota Pollution Control Agency and Minnesota Department of Health grant pages"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "MN:mdh-small-rural-hospital-improvement-program",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "open"
-        },
         {
           "id": "mn-mdh-the-long-covid-and-related-conditions-network-and-capacity-b",
           "pool_tier": "state_territory",
@@ -1243,8 +38,7 @@
           "cost_sharing_percentage": null,
           "eligible_entity_types": [
             "for_profit",
-            "small_business",
-            "nonprofit_501c3"
+            "small_business"
           ],
           "demographic_set_asides": [],
           "geographic_restriction": "state",
@@ -1252,7 +46,11 @@
             "level": "state_specific",
             "allowedStates": [
               "MN"
-            ]
+            ],
+            "admission": {
+              "eligibilityQuote": "Eligible Applicants:Eligible applicants for this competitive process may include but are not limited to: * Nonprofit and For-profit Organizations * Community-based Organizations * Local and Tribal Public Health * Social Service Organizations",
+              "checkedAt": "2026-12-27T22:25:03.738Z"
+            }
           },
           "application_method": "online_portal",
           "direct_apply_url": "https://www.health.mn.gov/diseases/longcovid/funding/2027grants/index.html",
@@ -1268,66 +66,8 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "MN:mdh-the-long-covid-and-related-conditions-network-and-capacity-building-grant",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "open"
-        },
-        {
-          "id": "mn-mdh-community-solutions-for-healthy-child-development",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Community Solutions for Healthy Child Development",
-          "funder_name": "Minnesota Department of Health",
-          "funder": "Minnesota Department of Health",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "MN"
-          ],
-          "states": [
-            "MN"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "2027-01-21",
-          "open_date": null,
-          "close_date": "2027-01-21T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "small_business",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "MN"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.health.mn.gov/communities/equity/funding/csf/rfp2026/index.html",
-          "official_application_url": "https://www.health.mn.gov/communities/equity/funding/csf/rfp2026/index.html",
-          "portal_url": "https://www.health.mn.gov/communities/equity/funding/csf/rfp2026/index.html",
-          "source_solicitation_url": "https://www.health.mn.gov/communities/equity/funding/csf/rfp2026/index.html",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Community-based Organizations or Entities",
-          "prerequisites": [
-            "Minnesota eligibility rules apply",
-            "Confirm the current cycle on Minnesota Pollution Control Agency and Minnesota Department of Health grant pages"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "MN:mdh-community-solutions-for-healthy-child-development",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
+          "last_synced_at": "2026-12-27T22:25:03.738Z",
+          "updated_at": "2026-12-27T22:25:03.738Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [],
@@ -1338,7 +78,7 @@
     "SC": {
       "state": "South Carolina",
       "portal": "SC Department of Commerce, SC Department of Agriculture and SC ACRE",
-      "count": 5,
+      "count": 3,
       "grants": [
         {
           "id": "sc-sc-fraunhofer-usa-alliance-grant-program",
@@ -1366,8 +106,7 @@
           "cost_sharing_percentage": null,
           "eligible_entity_types": [
             "for_profit",
-            "small_business",
-            "nonprofit_501c3"
+            "small_business"
           ],
           "demographic_set_asides": [],
           "geographic_restriction": "state",
@@ -1375,7 +114,11 @@
             "level": "state_specific",
             "allowedStates": [
               "SC"
-            ]
+            ],
+            "admission": {
+              "eligibilityQuote": "Search site Submit search Submit search Try asking about: What incentives are available for a business relocating to SC?",
+              "checkedAt": "2026-12-27T22:25:03.738Z"
+            }
           },
           "application_method": "online_portal",
           "direct_apply_url": "https://www.sccommerce.com/incentives-grants/grants/sc-fraunhofer-usa-alliance-grant-program",
@@ -1391,72 +134,14 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "SC:sc-fraunhofer-usa-alliance-grant-program",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
+          "last_synced_at": "2026-12-27T22:25:03.738Z",
+          "updated_at": "2026-12-27T22:25:03.738Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [
             "rolling"
           ],
           "status": "open"
-        },
-        {
-          "id": "sc-sc-increased-processing-capacity-and-efficiency-grant-program",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Increased Processing Capacity and Efficiency Grant Program",
-          "funder_name": "SC Department of Agriculture",
-          "funder": "SC Department of Agriculture",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "SC"
-          ],
-          "states": [
-            "SC"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "small_business",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "SC"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://agriculture.sc.gov/increased-processing-capacity-and-efficiency-grant-program",
-          "official_application_url": "https://agriculture.sc.gov/increased-processing-capacity-and-efficiency-grant-program",
-          "portal_url": "https://agriculture.sc.gov/increased-processing-capacity-and-efficiency-grant-program",
-          "source_solicitation_url": "https://agriculture.sc.gov/increased-processing-capacity-and-efficiency-grant-program",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Increased Processing Capacity and Efficiency Grant Program | South Carolina Department of Agriculture",
-          "prerequisites": [
-            "South Carolina eligibility rules apply",
-            "Confirm the current cycle on SC Department of Commerce, SC Department of Agriculture and SC ACRE"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "SC:sc-increased-processing-capacity-and-efficiency-grant-program",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "closed"
         },
         {
           "id": "sc-sc-helene",
@@ -1484,8 +169,7 @@
           "cost_sharing_percentage": null,
           "eligible_entity_types": [
             "for_profit",
-            "small_business",
-            "nonprofit_501c3"
+            "small_business"
           ],
           "demographic_set_asides": [],
           "geographic_restriction": "state",
@@ -1493,7 +177,11 @@
             "level": "state_specific",
             "allowedStates": [
               "SC"
-            ]
+            ],
+            "admission": {
+              "eligibilityQuote": "Who Can Apply Farmers and Forest Land Owners – An eligible producer is a producer located in an eligible locality that suffered an eligible loss as a direct result of Hurricane Helene and had an ownership share and a production risk in the crop, livestock, or timber (including timber rights).",
+              "checkedAt": "2026-12-27T22:25:03.738Z"
+            }
           },
           "application_method": "online_portal",
           "direct_apply_url": "https://agriculture.sc.gov/helene",
@@ -1509,8 +197,8 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "SC:sc-helene",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
+          "last_synced_at": "2026-12-27T22:25:03.738Z",
+          "updated_at": "2026-12-27T22:25:03.738Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [],
@@ -1542,8 +230,7 @@
           "cost_sharing_percentage": null,
           "eligible_entity_types": [
             "for_profit",
-            "small_business",
-            "nonprofit_501c3"
+            "small_business"
           ],
           "demographic_set_asides": [],
           "geographic_restriction": "state",
@@ -1551,7 +238,13 @@
             "level": "state_specific",
             "allowedStates": [
               "SC"
-            ]
+            ],
+            "admission": {
+              "eligibilityQuote": "Applicants must be South Carolina residents, possess a business plan, and have an existing product, business, non-profit, or cooperative.",
+              "checkedAt": "2026-12-27T22:25:03.738Z",
+              "leadReason": "no closing window was printed on the funder page; listed as a lead, not an open round",
+              "leadCheckedAt": "2026-12-27T22:25:03.738Z"
+            }
           },
           "application_method": "online_portal",
           "direct_apply_url": "https://acre-sc.com/programs/",
@@ -1559,79 +252,21 @@
           "portal_url": "https://acre-sc.com/programs/",
           "source_solicitation_url": "https://acre-sc.com/programs/",
           "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Our advanced entrepreneurship program, held each year in the late spring, is ACRE’s flagship program that seeks to invest in agricultural entrepreneurship in South Carolina. This competitive program is suited towards agribusinesses of all types that seek funding and mentorship in order to grow or expand their market.",
+          "directory_only": true,
+          "summary_text": "Our advanced entrepreneurship program, held each year in the late spring, is ACRE’s flagship program that seeks to invest in agricultural entrepreneurship in South Carolina. This competitive program is suited towards agribusinesses of all types that seek funding and mentorship in order to grow or expand their market. Listed as a lead only on 2026-12-27: no closing window was printed on the funder page; listed as a lead, not an open round.",
           "prerequisites": [
             "South Carolina eligibility rules apply",
             "Confirm the current cycle on SC Department of Commerce, SC Department of Agriculture and SC ACRE"
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "SC:sc-acre-advanced-entrepreneurship",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
+          "last_synced_at": "2026-12-27T22:25:03.738Z",
+          "updated_at": "2026-12-27T22:25:03.738Z",
           "amount_min": 0,
           "amount_max": 25000,
           "stage_tags": [
             "microgrant"
           ],
-          "status": "unknown"
-        },
-        {
-          "id": "sc-sc-acre-agribusiness-planning",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "SC ACRE Agribusiness Planning Curriculum",
-          "funder_name": "SC ACRE (South Carolina Department of Agriculture)",
-          "funder": "SC ACRE (South Carolina Department of Agriculture)",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "SC"
-          ],
-          "states": [
-            "SC"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the SC Department of Commerce, SC Department of Agriculture and SC ACRE page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "small_business",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "SC"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://acre-sc.com/programs/",
-          "official_application_url": "https://acre-sc.com/programs/",
-          "portal_url": "https://acre-sc.com/programs/",
-          "source_solicitation_url": "https://acre-sc.com/programs/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "ACRE’s fall agribusiness planning curriculum is open to a variety of people: new farmers who are having business issues, existing farmers who need help on the business side of their operation, farmers looking to expand or grow their business, and prospective agricultural entrepreneurs who don’t know where to start. The curriculum takes place in Columbia and is taught by the Clemson Agribusiness Extension Program Team.",
-          "prerequisites": [
-            "South Carolina eligibility rules apply",
-            "Confirm the current cycle on SC Department of Commerce, SC Department of Agriculture and SC ACRE"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "SC:sc-acre-agribusiness-planning",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
           "status": "unknown"
         }
       ]
@@ -1639,7 +274,7 @@
     "OR": {
       "state": "Oregon",
       "portal": "Business Oregon",
-      "count": 18,
+      "count": 3,
       "grants": [
         {
           "id": "or-or-prog-programs-amfccf",
@@ -1659,9 +294,9 @@
             "OR"
           ],
           "application_time_minutes": 120,
-          "deadline": "Check the Business Oregon page",
+          "deadline": "Closed / Inactive",
           "open_date": null,
-          "close_date": null,
+          "close_date": "2024-12-27T00:00:00.000Z",
           "is_rolling": false,
           "cost_sharing_required": false,
           "cost_sharing_percentage": null,
@@ -1674,7 +309,11 @@
             "level": "state_specific",
             "allowedStates": [
               "OR"
-            ]
+            ],
+            "admission": {
+              "eligibilityQuote": "These funds are intended to help companies retain, participate in, or compete for federal contracts.",
+              "checkedAt": "2026-12-27T22:25:03.738Z"
+            }
           },
           "application_method": "online_portal",
           "direct_apply_url": "https://www.oregon.gov/biz/programs/AMFCCF/Pages/default.aspx",
@@ -1690,420 +329,12 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "OR:or-prog-programs-amfccf",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "or-or-prog-programs-aquifer-recharge",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Aquifer Recharge Program",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/programs/aquifer-recharge/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/programs/aquifer-recharge/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/programs/aquifer-recharge/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/programs/aquifer-recharge/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-programs-aquifer-recharge",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
+          "last_synced_at": "2026-12-27T22:25:03.738Z",
+          "updated_at": "2026-12-27T22:25:03.738Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [],
           "status": "closed"
-        },
-        {
-          "id": "or-or-prog-for-organizations-access-reimbursement",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Arts Access Reimbursement (AAR) Grants",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 1000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Rolling",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": true,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3",
-            "individual"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/access-reimbursement/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/access-reimbursement/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/access-reimbursement/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/access-reimbursement/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Deadline wording on the program page: Deadline&#58; Applications are accepted on a rolling basis. Applications must be submitted no later than 190 days after the access service was provided to receive consideration for funding. Online Grant Portal The Arts ADA Accessibility&#160;Program supports&#58; • Offset of expenditures for specific access related expenses;&#160; • Public access to all indivi",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-for-organizations-access-reimbursement",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 1000,
-          "stage_tags": [
-            "rolling",
-            "microgrant"
-          ],
-          "status": "open"
-        },
-        {
-          "id": "or-or-prog-for-organizations-arts-build-communities",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Arts Build Communities (ABC) Grants",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": "2026-08-12T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3",
-            "individual"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/arts-build-communities/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/arts-build-communities/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/arts-build-communities/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/arts-build-communities/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Deadline wording on the program page: Deadline&#58; August 12, 2026 FY27 Grant Guidelines Grants Login FY27 ABC&#160;Budget Form The Arts Commission is currently focused on our strategic plan for 2027 - 2029. Please check back in April 2027 for FY28 grant program information. &#160; In the meantime, stay connected&#58; Sign up for our newsletter for monthly updates . Follow the Oregon Arts Commiss",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-for-organizations-arts-build-communities",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "closed"
-        },
-        {
-          "id": "or-or-prog-forindividualartists-career-opportunity",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Arts Career Opportunity Grants",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 9000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Business Oregon page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "individual"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/forindividualartists/career-opportunity/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/forindividualartists/career-opportunity/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/forindividualartists/career-opportunity/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/forindividualartists/career-opportunity/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-forindividualartists-career-opportunity",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 9000,
-          "stage_tags": [
-            "microgrant"
-          ],
-          "status": "unknown"
-        },
-        {
-          "id": "or-or-prog-for-organizations-operating-support",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Arts Operating Support Grants",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": "2024-03-27T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3",
-            "individual"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/operating-support/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/operating-support/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/operating-support/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/operating-support/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Deadline wording on the program page: Deadline&#58; &#160;5&#58;00 pm, Wednesday, March 27, 2024 Guidelines Grants Login The Operating Support Program contributes to the core operations of Oregon’s arts organizations with annual operating budgets greater than $150,000.&#160; The most competitive applicants are arts organizations that offer ongoing, sustained, high-quality outreach programs and art",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-for-organizations-operating-support",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "closed"
-        },
-        {
-          "id": "or-or-prog-for-organizations-small-operating-support",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Arts Small Operating Support Grants",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 150000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Business Oregon page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3",
-            "individual"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/small-operating-support/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/small-operating-support/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/small-operating-support/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/small-operating-support/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Deadline wording on the program page: Deadline&#58; 5&#58;00 pm, Wednesday, March 27, 2024 Guidelines Grants Login Eligible applicants are arts organizations that offer ongoing, sustained, artistic programming and outreach programs in their community.&#160;Organizations with operating budgets above $150,000 may be eligible for the Operating Support Grant Program . Deadline&#58;&#160; 5&#58;00 pm,",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-for-organizations-small-operating-support",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 150000,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "or-or-prog-for-organizations-arts-learning",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Arts Learning Grants",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Business Oregon page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3",
-            "individual"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/arts-learning/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/arts-learning/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/arts-learning/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/aboutus/artscommission/grants/for-organizations/arts-learning/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Deadline wording on the program page: Deadline The&#160;grant application window is currently closed. Online Grants Portal Grants Login S ubmit your FY26 grant final report through the online grants portal . FY26 grant activity period&#58; September 2025 – August 2026 The Arts Commission is currently focused on our strategic plan for 2027 - 2029. Please check back in April 2027 for FY28 grant prog",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-for-organizations-arts-learning",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
         },
         {
           "id": "or-or-prog-programs-bdp",
@@ -2139,7 +370,13 @@
             "level": "state_specific",
             "allowedStates": [
               "OR"
-            ]
+            ],
+            "admission": {
+              "eligibilityQuote": "Eligible Applicants&#58; The following entities are eligible to apply for funding through the ARPA CPF (BDP) Program&#58; Municipalities (as defined in ORS 285B.410(9)).&#160; Private and for-profit entities Electric utilities",
+              "checkedAt": "2026-12-27T22:25:03.738Z",
+              "leadReason": "no closing window was printed on the funder page; listed as a lead, not an open round",
+              "leadCheckedAt": "2026-12-27T22:25:03.738Z"
+            }
           },
           "application_method": "online_portal",
           "direct_apply_url": "https://www.oregon.gov/biz/programs/BDP/Pages/default.aspx",
@@ -2147,185 +384,16 @@
           "portal_url": "https://www.oregon.gov/biz/programs/BDP/Pages/default.aspx",
           "source_solicitation_url": "https://www.oregon.gov/biz/programs/BDP/Pages/default.aspx",
           "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
+          "directory_only": true,
+          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page. Listed as a lead only on 2026-12-27: no closing window was printed on the funder page; listed as a lead, not an open round.",
           "prerequisites": [
             "Oregon eligibility rules apply",
             "Confirm the current cycle on Business Oregon"
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "OR:or-prog-programs-bdp",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "or-or-prog-programs-bead",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Broadband Equity, Access, and Deployment (BEAD) Program",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Business Oregon page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/programs/BEAD/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/programs/BEAD/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/programs/BEAD/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/programs/BEAD/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-programs-bead",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "or-or-prog-programs-btap",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Broadband Technical Assistance Program (BTAP)",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/programs/BTAP/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/programs/BTAP/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/programs/BTAP/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/programs/BTAP/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-programs-btap",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "closed"
-        },
-        {
-          "id": "or-or-prog-programs-brownfields-properties-revitalization-fund",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Brownfields Properties Revitalization Fund (BPRF)",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Business Oregon page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/programs/Brownfields_Properties_Revitalization_Fund/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/programs/Brownfields_Properties_Revitalization_Fund/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/programs/Brownfields_Properties_Revitalization_Fund/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/programs/Brownfields_Properties_Revitalization_Fund/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-programs-brownfields-properties-revitalization-fund",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
+          "last_synced_at": "2026-12-27T22:25:03.738Z",
+          "updated_at": "2026-12-27T22:25:03.738Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [],
@@ -2364,7 +432,13 @@
             "level": "state_specific",
             "allowedStates": [
               "OR"
-            ]
+            ],
+            "admission": {
+              "eligibilityQuote": "Funding is available to existing companies expanding operations in Oregon or new companies coming into the state.",
+              "checkedAt": "2026-12-27T22:25:03.738Z",
+              "leadReason": "no closing window was printed on the funder page; listed as a lead, not an open round",
+              "leadCheckedAt": "2026-12-27T22:25:03.738Z"
+            }
           },
           "application_method": "online_portal",
           "direct_apply_url": "https://www.oregon.gov/biz/programs/BEP/Pages/default.aspx",
@@ -2372,298 +446,16 @@
           "portal_url": "https://www.oregon.gov/biz/programs/BEP/Pages/default.aspx",
           "source_solicitation_url": "https://www.oregon.gov/biz/programs/BEP/Pages/default.aspx",
           "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
+          "directory_only": true,
+          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page. Listed as a lead only on 2026-12-27: no closing window was printed on the funder page; listed as a lead, not an open round.",
           "prerequisites": [
             "Oregon eligibility rules apply",
             "Confirm the current cycle on Business Oregon"
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "OR:or-prog-programs-bep",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "or-or-prog-programs-business-incentives",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Business Incentives",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Business Oregon page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/programs/business_incentives/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/programs/business_incentives/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/programs/business_incentives/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/programs/business_incentives/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-programs-business-incentives",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "or-or-prog-programs-bor",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Business Oregon Relender Program (BOR)",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Business Oregon page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/programs/BOR/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/programs/BOR/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/programs/BOR/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/programs/BOR/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-programs-bor",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "or-or-prog-programs-cap",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Capital Access Programs (CAP)",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 35000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Business Oregon page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/programs/CAP/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/programs/CAP/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/programs/CAP/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/programs/CAP/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-programs-cap",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 35000,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "or-or-prog-programs-shovel",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Certified Shovel Ready Program",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Business Oregon page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/programs/Shovel/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/programs/Shovel/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/programs/Shovel/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/programs/Shovel/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-programs-shovel",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "or-or-prog-programs-child-care-infrastructure",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Child Care Infrastructure Program (CCIF)",
-          "funder_name": "Business Oregon",
-          "funder": "Business Oregon",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "OR"
-          ],
-          "states": [
-            "OR"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Business Oregon page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "OR"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.oregon.gov/biz/programs/child_care_infrastructure/Pages/default.aspx",
-          "official_application_url": "https://www.oregon.gov/biz/programs/child_care_infrastructure/Pages/default.aspx",
-          "portal_url": "https://www.oregon.gov/biz/programs/child_care_infrastructure/Pages/default.aspx",
-          "source_solicitation_url": "https://www.oregon.gov/biz/programs/child_care_infrastructure/Pages/default.aspx",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Oregon eligibility rules apply",
-            "Confirm the current cycle on Business Oregon"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "OR:or-prog-programs-child-care-infrastructure",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
+          "last_synced_at": "2026-12-27T22:25:03.738Z",
+          "updated_at": "2026-12-27T22:25:03.738Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [],
@@ -2674,7 +466,7 @@
     "NE": {
       "state": "Nebraska",
       "portal": "Nebraska Department of Economic Development",
-      "count": 16,
+      "count": 4,
       "grants": [
         {
           "id": "ne-ne-prog-business-nebraska-academic-research-and-development-gran",
@@ -2709,7 +501,11 @@
             "level": "state_specific",
             "allowedStates": [
               "NE"
-            ]
+            ],
+            "admission": {
+              "eligibilityQuote": "Eligibility Requirements Phase I R&D awards are capped at $100,000. Phase II R&D awards are capped at $400,000. Businesses are eligible to apply for Phase II awards if they have successfully completed a Phase I award as determined by DED. DED will not grant more than two awards in any four-year peri",
+              "checkedAt": "2026-12-27T22:25:03.738Z"
+            }
           },
           "application_method": "online_portal",
           "direct_apply_url": "https://opportunity.nebraska.gov/programs/business/nebraska-academic-research-and-development-grant/",
@@ -2725,127 +521,14 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "NE:ne-prog-business-nebraska-academic-research-and-development-grant",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
+          "last_synced_at": "2026-12-27T22:25:03.738Z",
+          "updated_at": "2026-12-27T22:25:03.738Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [
             "rolling"
           ],
           "status": "open"
-        },
-        {
-          "id": "ne-ne-prog-business-bre",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Business Retention & Expansion Program (BRE)",
-          "funder_name": "Nebraska Department of Economic Development",
-          "funder": "Nebraska Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NE"
-          ],
-          "states": [
-            "NE"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NE"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://opportunity.nebraska.gov/programs/business/bre/",
-          "official_application_url": "https://opportunity.nebraska.gov/programs/business/bre/",
-          "portal_url": "https://opportunity.nebraska.gov/programs/business/bre/",
-          "source_solicitation_url": "https://opportunity.nebraska.gov/programs/business/bre/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Nebraska eligibility rules apply",
-            "Confirm the current cycle on Nebraska Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NE:ne-prog-business-bre",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "ne-ne-prog-business-microenterprise-assistance-program",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Microenterprise Assistance Program",
-          "funder_name": "Nebraska Department of Economic Development",
-          "funder": "Nebraska Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 1477000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NE"
-          ],
-          "states": [
-            "NE"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NE"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://opportunity.nebraska.gov/programs/business/microenterprise-assistance-program/",
-          "official_application_url": "https://opportunity.nebraska.gov/programs/business/microenterprise-assistance-program/",
-          "portal_url": "https://opportunity.nebraska.gov/programs/business/microenterprise-assistance-program/",
-          "source_solicitation_url": "https://opportunity.nebraska.gov/programs/business/microenterprise-assistance-program/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Nebraska eligibility rules apply",
-            "Confirm the current cycle on Nebraska Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NE:ne-prog-business-microenterprise-assistance-program",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 1477000,
-          "stage_tags": [],
-          "status": "unknown"
         },
         {
           "id": "ne-ne-prog-business-nif-prototype-grants",
@@ -2865,10 +548,10 @@
             "NE"
           ],
           "application_time_minutes": 120,
-          "deadline": "Rolling",
+          "deadline": "2027-06-30",
           "open_date": null,
-          "close_date": null,
-          "is_rolling": true,
+          "close_date": "2027-06-30T00:00:00.000Z",
+          "is_rolling": false,
           "cost_sharing_required": false,
           "cost_sharing_percentage": null,
           "eligible_entity_types": [
@@ -2880,7 +563,11 @@
             "level": "state_specific",
             "allowedStates": [
               "NE"
-            ]
+            ],
+            "admission": {
+              "eligibilityQuote": "Applicants must be businesses operating in Nebraska that can provide a minimum of 50% of the grant request as matching funds.",
+              "checkedAt": "2026-12-27T22:25:03.738Z"
+            }
           },
           "application_method": "online_portal",
           "direct_apply_url": "https://opportunity.nebraska.gov/programs/business/nif-prototype-grants/",
@@ -2896,71 +583,12 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "NE:ne-prog-business-nif-prototype-grants",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
+          "last_synced_at": "2026-12-27T22:25:03.738Z",
+          "updated_at": "2026-12-27T22:25:03.738Z",
           "amount_min": 0,
           "amount_max": 150000,
-          "stage_tags": [
-            "rolling"
-          ],
-          "status": "open"
-        },
-        {
-          "id": "ne-ne-prog-business-sbdf",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Site and Building Development Fund (SBDF)",
-          "funder_name": "Nebraska Department of Economic Development",
-          "funder": "Nebraska Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NE"
-          ],
-          "states": [
-            "NE"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NE"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://opportunity.nebraska.gov/programs/business/sbdf/",
-          "official_application_url": "https://opportunity.nebraska.gov/programs/business/sbdf/",
-          "portal_url": "https://opportunity.nebraska.gov/programs/business/sbdf/",
-          "source_solicitation_url": "https://opportunity.nebraska.gov/programs/business/sbdf/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Nebraska eligibility rules apply",
-            "Confirm the current cycle on Nebraska Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NE:ne-prog-business-sbdf",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
           "stage_tags": [],
-          "status": "unknown"
+          "status": "open"
         },
         {
           "id": "ne-ne-prog-business-sbir-sttr",
@@ -2980,10 +608,10 @@
             "NE"
           ],
           "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
+          "deadline": "Rolling",
           "open_date": null,
           "close_date": null,
-          "is_rolling": false,
+          "is_rolling": true,
           "cost_sharing_required": false,
           "cost_sharing_percentage": null,
           "eligible_entity_types": [
@@ -2995,7 +623,11 @@
             "level": "state_specific",
             "allowedStates": [
               "NE"
-            ]
+            ],
+            "admission": {
+              "eligibilityQuote": "In Phase 0, funds are available to assist Nebraska small businesses during the federal application process.",
+              "checkedAt": "2026-12-27T22:25:03.738Z"
+            }
           },
           "application_method": "online_portal",
           "direct_apply_url": "https://opportunity.nebraska.gov/programs/business/sbir-sttr/",
@@ -3011,69 +643,14 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "NE:ne-prog-business-sbir-sttr",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
+          "last_synced_at": "2026-12-27T22:25:03.738Z",
+          "updated_at": "2026-12-27T22:25:03.738Z",
           "amount_min": 0,
           "amount_max": 6000000,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "ne-ne-prog-business-nebraska-seed-investment-program",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Nebraska Seed Investment Program",
-          "funder_name": "Nebraska Department of Economic Development",
-          "funder": "Nebraska Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 500000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NE"
+          "stage_tags": [
+            "rolling"
           ],
-          "states": [
-            "NE"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NE"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://opportunity.nebraska.gov/programs/business/nebraska-seed-investment-program/",
-          "official_application_url": "https://opportunity.nebraska.gov/programs/business/nebraska-seed-investment-program/",
-          "portal_url": "https://opportunity.nebraska.gov/programs/business/nebraska-seed-investment-program/",
-          "source_solicitation_url": "https://opportunity.nebraska.gov/programs/business/nebraska-seed-investment-program/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Nebraska eligibility rules apply",
-            "Confirm the current cycle on Nebraska Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NE:ne-prog-business-nebraska-seed-investment-program",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 500000,
-          "stage_tags": [],
-          "status": "unknown"
+          "status": "open"
         },
         {
           "id": "ne-ne-prog-business-step",
@@ -3093,10 +670,10 @@
             "NE"
           ],
           "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
+          "deadline": "Rolling",
           "open_date": null,
           "close_date": null,
-          "is_rolling": false,
+          "is_rolling": true,
           "cost_sharing_required": false,
           "cost_sharing_percentage": null,
           "eligible_entity_types": [
@@ -3108,7 +685,11 @@
             "level": "state_specific",
             "allowedStates": [
               "NE"
-            ]
+            ],
+            "admission": {
+              "eligibilityQuote": "The State Trade Expansion Program (STEP) is an International Financial Assistance Program to support export efforts of eligible small businesses in Nebraska.",
+              "checkedAt": "2026-12-27T22:25:03.738Z"
+            }
           },
           "application_method": "online_portal",
           "direct_apply_url": "https://opportunity.nebraska.gov/programs/business/step/",
@@ -3124,1100 +705,8 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "NE:ne-prog-business-step",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "ne-ne-prog-recovery-mental-health-capacity-program",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Building Mental Health Care and Education Capacity Program",
-          "funder_name": "Nebraska Department of Economic Development",
-          "funder": "Nebraska Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NE"
-          ],
-          "states": [
-            "NE"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NE"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://opportunity.nebraska.gov/programs/recovery/mental-health-capacity-program/",
-          "official_application_url": "https://opportunity.nebraska.gov/programs/recovery/mental-health-capacity-program/",
-          "portal_url": "https://opportunity.nebraska.gov/programs/recovery/mental-health-capacity-program/",
-          "source_solicitation_url": "https://opportunity.nebraska.gov/programs/recovery/mental-health-capacity-program/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Nebraska eligibility rules apply",
-            "Confirm the current cycle on Nebraska Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NE:ne-prog-recovery-mental-health-capacity-program",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "ne-ne-prog-recovery-chief-standing-bear-program",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Chief Standing Bear Film Program",
-          "funder_name": "Nebraska Department of Economic Development",
-          "funder": "Nebraska Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NE"
-          ],
-          "states": [
-            "NE"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NE"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://opportunity.nebraska.gov/programs/recovery/chief-standing-bear-program/",
-          "official_application_url": "https://opportunity.nebraska.gov/programs/recovery/chief-standing-bear-program/",
-          "portal_url": "https://opportunity.nebraska.gov/programs/recovery/chief-standing-bear-program/",
-          "source_solicitation_url": "https://opportunity.nebraska.gov/programs/recovery/chief-standing-bear-program/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Nebraska eligibility rules apply",
-            "Confirm the current cycle on Nebraska Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NE:ne-prog-recovery-chief-standing-bear-program",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "ne-ne-prog-recovery-eda-tourism",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Economic Development Administration (EDA) & Tourism Grant Program",
-          "funder_name": "Nebraska Department of Economic Development",
-          "funder": "Nebraska Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NE"
-          ],
-          "states": [
-            "NE"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": "2023-01-13T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NE"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://opportunity.nebraska.gov/programs/recovery/eda-tourism/",
-          "official_application_url": "https://opportunity.nebraska.gov/programs/recovery/eda-tourism/",
-          "portal_url": "https://opportunity.nebraska.gov/programs/recovery/eda-tourism/",
-          "source_solicitation_url": "https://opportunity.nebraska.gov/programs/recovery/eda-tourism/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Nebraska eligibility rules apply",
-            "Confirm the current cycle on Nebraska Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NE:ne-prog-recovery-eda-tourism",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "closed"
-        },
-        {
-          "id": "ne-ne-prog-recovery-fqhc",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Federally Qualified Health Centers (FQHC) Grant Program",
-          "funder_name": "Nebraska Department of Economic Development",
-          "funder": "Nebraska Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 20000000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NE"
-          ],
-          "states": [
-            "NE"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NE"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://opportunity.nebraska.gov/programs/recovery/fqhc/",
-          "official_application_url": "https://opportunity.nebraska.gov/programs/recovery/fqhc/",
-          "portal_url": "https://opportunity.nebraska.gov/programs/recovery/fqhc/",
-          "source_solicitation_url": "https://opportunity.nebraska.gov/programs/recovery/fqhc/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Nebraska eligibility rules apply",
-            "Confirm the current cycle on Nebraska Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NE:ne-prog-recovery-fqhc",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 20000000,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "ne-ne-prog-recovery-financial-literacy-grant",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Financial Literacy Program",
-          "funder_name": "Nebraska Department of Economic Development",
-          "funder": "Nebraska Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 1000000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NE"
-          ],
-          "states": [
-            "NE"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NE"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://opportunity.nebraska.gov/programs/recovery/financial-literacy-grant/",
-          "official_application_url": "https://opportunity.nebraska.gov/programs/recovery/financial-literacy-grant/",
-          "portal_url": "https://opportunity.nebraska.gov/programs/recovery/financial-literacy-grant/",
-          "source_solicitation_url": "https://opportunity.nebraska.gov/programs/recovery/financial-literacy-grant/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Nebraska eligibility rules apply",
-            "Confirm the current cycle on Nebraska Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NE:ne-prog-recovery-financial-literacy-grant",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 1000000,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "ne-ne-prog-recovery-hall-of-fame-museum-grant-program",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Hall of Fame Museum Grant Program",
-          "funder_name": "Nebraska Department of Economic Development",
-          "funder": "Nebraska Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 20000000,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NE"
-          ],
-          "states": [
-            "NE"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NE"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://opportunity.nebraska.gov/programs/recovery/hall-of-fame-museum-grant-program/",
-          "official_application_url": "https://opportunity.nebraska.gov/programs/recovery/hall-of-fame-museum-grant-program/",
-          "portal_url": "https://opportunity.nebraska.gov/programs/recovery/hall-of-fame-museum-grant-program/",
-          "source_solicitation_url": "https://opportunity.nebraska.gov/programs/recovery/hall-of-fame-museum-grant-program/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Nebraska eligibility rules apply",
-            "Confirm the current cycle on Nebraska Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NE:ne-prog-recovery-hall-of-fame-museum-grant-program",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 20000000,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "ne-ne-prog-recovery-international-competition-sponsorship",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "International Competition Sponsorship Program",
-          "funder_name": "Nebraska Department of Economic Development",
-          "funder": "Nebraska Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NE"
-          ],
-          "states": [
-            "NE"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NE"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://opportunity.nebraska.gov/programs/recovery/international-competition-sponsorship/",
-          "official_application_url": "https://opportunity.nebraska.gov/programs/recovery/international-competition-sponsorship/",
-          "portal_url": "https://opportunity.nebraska.gov/programs/recovery/international-competition-sponsorship/",
-          "source_solicitation_url": "https://opportunity.nebraska.gov/programs/recovery/international-competition-sponsorship/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Nebraska eligibility rules apply",
-            "Confirm the current cycle on Nebraska Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NE:ne-prog-recovery-international-competition-sponsorship",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "ne-ne-prog-recovery-multi-purpose-community-facilities",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Multi-Purpose Community Facilities Program",
-          "funder_name": "Nebraska Department of Economic Development",
-          "funder": "Nebraska Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NE"
-          ],
-          "states": [
-            "NE"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Nebraska Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NE"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://opportunity.nebraska.gov/programs/recovery/multi-purpose-community-facilities/",
-          "official_application_url": "https://opportunity.nebraska.gov/programs/recovery/multi-purpose-community-facilities/",
-          "portal_url": "https://opportunity.nebraska.gov/programs/recovery/multi-purpose-community-facilities/",
-          "source_solicitation_url": "https://opportunity.nebraska.gov/programs/recovery/multi-purpose-community-facilities/",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Nebraska opportunity listed on Nebraska Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Nebraska eligibility rules apply",
-            "Confirm the current cycle on Nebraska Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NE:ne-prog-recovery-multi-purpose-community-facilities",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        }
-      ]
-    },
-    "MO": {
-      "state": "Missouri",
-      "portal": "Missouri Department of Economic Development",
-      "count": 5,
-      "grants": [
-        {
-          "id": "mo-mo-prog-community-arpa-broadband-infrastructure-grant-program-bi",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "ARPA Broadband Infrastructure Grant Program (BIP)",
-          "funder_name": "Missouri Department of Economic Development",
-          "funder": "Missouri Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "MO"
-          ],
-          "states": [
-            "MO"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Missouri Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "MO"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://ded.mo.gov/programs/community/arpa-broadband-infrastructure-grant-program-bip",
-          "official_application_url": "https://ded.mo.gov/programs/community/arpa-broadband-infrastructure-grant-program-bip",
-          "portal_url": "https://ded.mo.gov/programs/community/arpa-broadband-infrastructure-grant-program-bip",
-          "source_solicitation_url": "https://ded.mo.gov/programs/community/arpa-broadband-infrastructure-grant-program-bip",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Missouri opportunity listed on Missouri Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Missouri eligibility rules apply",
-            "Confirm the current cycle on Missouri Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "MO:mo-prog-community-arpa-broadband-infrastructure-grant-program-bip",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "mo-mo-prog-community-broadband-equity-access-and-deployment-bead-pr",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Broadband Equity, Access, and Deployment (BEAD) Program",
-          "funder_name": "Missouri Department of Economic Development",
-          "funder": "Missouri Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "MO"
-          ],
-          "states": [
-            "MO"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Closed / Inactive",
-          "open_date": null,
-          "close_date": "2025-03-14T00:00:00.000Z",
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "MO"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://ded.mo.gov/programs/community/broadband-equity-access-and-deployment-bead-program",
-          "official_application_url": "https://ded.mo.gov/programs/community/broadband-equity-access-and-deployment-bead-program",
-          "portal_url": "https://ded.mo.gov/programs/community/broadband-equity-access-and-deployment-bead-program",
-          "source_solicitation_url": "https://ded.mo.gov/programs/community/broadband-equity-access-and-deployment-bead-program",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Missouri opportunity listed on Missouri Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Missouri eligibility rules apply",
-            "Confirm the current cycle on Missouri Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "MO:mo-prog-community-broadband-equity-access-and-deployment-bead-program",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "closed"
-        },
-        {
-          "id": "mo-mo-prog-business-brownfield-remediation-program",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Brownfield Remediation Program",
-          "funder_name": "Missouri Department of Economic Development",
-          "funder": "Missouri Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "MO"
-          ],
-          "states": [
-            "MO"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Missouri Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "MO"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://ded.mo.gov/programs/business/brownfield-remediation-program",
-          "official_application_url": "https://ded.mo.gov/programs/business/brownfield-remediation-program",
-          "portal_url": "https://ded.mo.gov/programs/business/brownfield-remediation-program",
-          "source_solicitation_url": "https://ded.mo.gov/programs/business/brownfield-remediation-program",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Missouri opportunity listed on Missouri Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Missouri eligibility rules apply",
-            "Confirm the current cycle on Missouri Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "MO:mo-prog-business-brownfield-remediation-program",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "mo-mo-prog-business-business-use-incentives-large-scale-development",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Business Use Incentives for Large-Scale Development (BUILD)",
-          "funder_name": "Missouri Department of Economic Development",
-          "funder": "Missouri Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "MO"
-          ],
-          "states": [
-            "MO"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Missouri Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "MO"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://ded.mo.gov/programs/business/business-use-incentives-large-scale-development-build",
-          "official_application_url": "https://ded.mo.gov/programs/business/business-use-incentives-large-scale-development-build",
-          "portal_url": "https://ded.mo.gov/programs/business/business-use-incentives-large-scale-development-build",
-          "source_solicitation_url": "https://ded.mo.gov/programs/business/business-use-incentives-large-scale-development-build",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Missouri opportunity listed on Missouri Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Missouri eligibility rules apply",
-            "Confirm the current cycle on Missouri Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "MO:mo-prog-business-business-use-incentives-large-scale-development-build",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "mo-mo-prog-community-cell-towers-grant-program",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Cell Towers Grant Program",
-          "funder_name": "Missouri Department of Economic Development",
-          "funder": "Missouri Department of Economic Development",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "MO"
-          ],
-          "states": [
-            "MO"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the Missouri Department of Economic Development page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "MO"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://ded.mo.gov/programs/community/cell-towers-grant-program",
-          "official_application_url": "https://ded.mo.gov/programs/community/cell-towers-grant-program",
-          "portal_url": "https://ded.mo.gov/programs/community/cell-towers-grant-program",
-          "source_solicitation_url": "https://ded.mo.gov/programs/community/cell-towers-grant-program",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "Missouri opportunity listed on Missouri Department of Economic Development. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "Missouri eligibility rules apply",
-            "Confirm the current cycle on Missouri Department of Economic Development"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "MO:mo-prog-community-cell-towers-grant-program",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        }
-      ]
-    },
-    "NC": {
-      "state": "North Carolina",
-      "portal": "North Carolina Department of Commerce",
-      "count": 6,
-      "grants": [
-        {
-          "id": "nc-nc-prog-grants-incentives-rural-transformation-grants",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Rural Transformation Grants",
-          "funder_name": "North Carolina Department of Commerce",
-          "funder": "North Carolina Department of Commerce",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NC"
-          ],
-          "states": [
-            "NC"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the North Carolina Department of Commerce page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "small_business",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NC"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/rural-transformation-grants",
-          "official_application_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/rural-transformation-grants",
-          "portal_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/rural-transformation-grants",
-          "source_solicitation_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/rural-transformation-grants",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "North Carolina opportunity listed on North Carolina Department of Commerce. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "North Carolina eligibility rules apply",
-            "Confirm the current cycle on North Carolina Department of Commerce"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NC:nc-prog-grants-incentives-rural-transformation-grants",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "nc-nc-prog-grants-incentives-downtown-development-funds",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Downtown Economic Development Grants",
-          "funder_name": "North Carolina Department of Commerce",
-          "funder": "North Carolina Department of Commerce",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NC"
-          ],
-          "states": [
-            "NC"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the North Carolina Department of Commerce page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "small_business",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NC"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/downtown-development-funds",
-          "official_application_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/downtown-development-funds",
-          "portal_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/downtown-development-funds",
-          "source_solicitation_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/downtown-development-funds",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "North Carolina opportunity listed on North Carolina Department of Commerce. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "North Carolina eligibility rules apply",
-            "Confirm the current cycle on North Carolina Department of Commerce"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NC:nc-prog-grants-incentives-downtown-development-funds",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "nc-nc-prog-grants-incentives-workforce-grants",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Workforce Grants",
-          "funder_name": "North Carolina Department of Commerce",
-          "funder": "North Carolina Department of Commerce",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NC"
-          ],
-          "states": [
-            "NC"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the North Carolina Department of Commerce page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "small_business",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NC"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/workforce-grants",
-          "official_application_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/workforce-grants",
-          "portal_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/workforce-grants",
-          "source_solicitation_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/workforce-grants",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "North Carolina opportunity listed on North Carolina Department of Commerce. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "North Carolina eligibility rules apply",
-            "Confirm the current cycle on North Carolina Department of Commerce"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NC:nc-prog-grants-incentives-workforce-grants",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "nc-nc-prog-grants-incentives-esports-industry-grants",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Esports Industry Grants",
-          "funder_name": "North Carolina Department of Commerce",
-          "funder": "North Carolina Department of Commerce",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NC"
-          ],
-          "states": [
-            "NC"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the North Carolina Department of Commerce page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit",
-            "small_business",
-            "nonprofit_501c3"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NC"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/esports-industry-grants",
-          "official_application_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/esports-industry-grants",
-          "portal_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/esports-industry-grants",
-          "source_solicitation_url": "https://www.nccommerce.com/index%2Ephp/grants-incentives/esports-industry-grants",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "North Carolina opportunity listed on North Carolina Department of Commerce. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "North Carolina eligibility rules apply",
-            "Confirm the current cycle on North Carolina Department of Commerce"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NC:nc-prog-grants-incentives-esports-industry-grants",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "nc-nc-prog-competitive-incentives-job-development-investment-grant-",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "Job Development Investment Grant",
-          "funder_name": "North Carolina Department of Commerce",
-          "funder": "North Carolina Department of Commerce",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NC"
-          ],
-          "states": [
-            "NC"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Check the North Carolina Department of Commerce page",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": false,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NC"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.nccommerce.com/grants-incentives/competitive-incentives/job-development-investment-grant-jdig",
-          "official_application_url": "https://www.nccommerce.com/grants-incentives/competitive-incentives/job-development-investment-grant-jdig",
-          "portal_url": "https://www.nccommerce.com/grants-incentives/competitive-incentives/job-development-investment-grant-jdig",
-          "source_solicitation_url": "https://www.nccommerce.com/grants-incentives/competitive-incentives/job-development-investment-grant-jdig",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "North Carolina opportunity listed on North Carolina Department of Commerce. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "North Carolina eligibility rules apply",
-            "Confirm the current cycle on North Carolina Department of Commerce"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NC:nc-prog-competitive-incentives-job-development-investment-grant-jdig",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
-          "amount_min": 0,
-          "amount_max": 0,
-          "stage_tags": [],
-          "status": "unknown"
-        },
-        {
-          "id": "nc-nc-prog-competitive-incentives-one-north-carolina-fund",
-          "pool_tier": "state_territory",
-          "grant_tier": "State",
-          "title": "One North Carolina Fund",
-          "funder_name": "North Carolina Department of Commerce",
-          "funder": "North Carolina Department of Commerce",
-          "funder_type": "government",
-          "award_floor": 0,
-          "award_ceiling": 0,
-          "min_months_in_business": null,
-          "eligible_states": [
-            "NC"
-          ],
-          "states": [
-            "NC"
-          ],
-          "application_time_minutes": 120,
-          "deadline": "Rolling",
-          "open_date": null,
-          "close_date": null,
-          "is_rolling": true,
-          "cost_sharing_required": false,
-          "cost_sharing_percentage": null,
-          "eligible_entity_types": [
-            "for_profit"
-          ],
-          "demographic_set_asides": [],
-          "geographic_restriction": "state",
-          "geographic_scope": {
-            "level": "state_specific",
-            "allowedStates": [
-              "NC"
-            ]
-          },
-          "application_method": "online_portal",
-          "direct_apply_url": "https://www.nccommerce.com/grants-incentives/competitive-incentives/one-north-carolina-fund",
-          "official_application_url": "https://www.nccommerce.com/grants-incentives/competitive-incentives/one-north-carolina-fund",
-          "portal_url": "https://www.nccommerce.com/grants-incentives/competitive-incentives/one-north-carolina-fund",
-          "source_solicitation_url": "https://www.nccommerce.com/grants-incentives/competitive-incentives/one-north-carolina-fund",
-          "is_free_to_apply": true,
-          "directory_only": false,
-          "summary_text": "North Carolina opportunity listed on North Carolina Department of Commerce. Confirm eligibility and the current cycle on the official page.",
-          "prerequisites": [
-            "North Carolina eligibility rules apply",
-            "Confirm the current cycle on North Carolina Department of Commerce"
-          ],
-          "source_system": "state_portal_crawler",
-          "source_external_id": "NC:nc-prog-competitive-incentives-one-north-carolina-fund",
-          "last_synced_at": "2026-12-23T21:26:22.618Z",
-          "updated_at": "2026-12-23T21:26:22.618Z",
+          "last_synced_at": "2026-12-27T22:25:03.738Z",
+          "updated_at": "2026-12-27T22:25:03.738Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [
@@ -4226,16 +715,28 @@
           "status": "open"
         }
       ]
+    },
+    "MO": {
+      "state": "Missouri",
+      "portal": "Missouri Department of Economic Development",
+      "count": 0,
+      "grants": []
+    },
+    "NC": {
+      "state": "North Carolina",
+      "portal": "North Carolina Department of Commerce",
+      "count": 0,
+      "grants": []
     }
   },
   "counts": {
-    "TN": 20,
-    "MN": 3,
-    "SC": 5,
-    "OR": 18,
-    "NE": 16,
-    "MO": 5,
-    "NC": 6
+    "TN": 0,
+    "MN": 1,
+    "SC": 3,
+    "OR": 3,
+    "NE": 4,
+    "MO": 0,
+    "NC": 0
   },
   "errors": []
 }

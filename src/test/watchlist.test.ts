@@ -184,6 +184,7 @@ describe("storage", () => {
       title: "Grant",
       funder: "Funder",
       savedAt: NOW.toISOString(),
+      requiredDocuments: ["Business plan", "Copy of the lease"],
     };
     expect(saveSavedGrants([grant], { scope: "user-1", store })).toBe(true);
     expect(store.data[savedGrantsStorageKey("user-1")]).toContain("g-1");
@@ -202,6 +203,21 @@ describe("storage", () => {
     };
     expect(loadSavedGrants({ store })).toEqual([]);
     expect(saveSavedGrants([], { store })).toBe(false);
+  });
+});
+
+describe("saved grant documents", () => {
+  it("keeps the grant page's documents and removes repeats", () => {
+    const saved = savedGrantFrom(
+      {
+        id: "g-docs",
+        title: "Facade Grant",
+        funder: "City",
+        requiredDocuments: ["Business plan", "Copy of the lease", "Business plan"],
+      },
+      NOW,
+    );
+    expect(saved?.requiredDocuments).toEqual(["Business plan", "Copy of the lease"]);
   });
 });
 

@@ -978,6 +978,7 @@ export function LiveGrantsFeed({
       url: grant.portalUrl || grant.directApplyUrl || grant.officialApplicationUrl,
       source: `${grant.grantTier ?? "Program"} — ${grant.funderName}`,
       summaryText: grant.summaryText,
+      requiredDocuments: grant.requiredDocuments,
       requiresRepayment: grant.requiresRepayment,
       isDilutive: grant.isDilutive,
     };

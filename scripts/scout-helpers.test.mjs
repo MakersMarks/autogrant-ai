@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { SCOUT_STATES } from "./scout-states.mjs";
+import { programTextToSiteGrant } from "../supabase/functions/_shared/funder-discovery.mjs";
 import {
+  buildStateQueries,
   buildStateQuery,
+  prepareScoutRow,
+  scoutRowId,
   scoutRowMatchesState,
   selectScoutStates,
   slugForId,
@@ -86,4 +90,171 @@ test("scout does not widen explicit national scope or accept another state", () 
 test("state query and id slugs are deterministic", () => {
   assert.match(buildStateQuery({ name: "Ohio" }), /Ohio small business grant program for profit/u);
   assert.equal(slugForId("https://Example.gov/a b?x=1"), "example-gov-a-b-x-1");
+  const queries = buildStateQueries({ name: "Ohio" });
+  assert.equal(queries.length, 4);
+  assert.match(queries[1], /Ohio city small business facade improvement grant apply/u);
+  assert.match(queries[2], /Ohio small business grant application open deadline/u);
+  assert.match(queries[3], /Ohio economic development small business grant apply online/u);
+  assert.equal(
+    scoutRowId("scout-oh", "example.org", "https://example.org/grant"),
+    "web-scout-oh-example-orghttps-example-org-grant",
+  );
+});
+
+function scoutCandidate(overrides = {}) {
+  return {
+    id: "web-scout-oh-example-orghttps-example-org-grant",
+    title: "Example Facade Grant",
+    funder_name: "City of Example",
+    funder: "City of Example",
+    funder_type: "government",
+    award_floor: 0,
+    award_ceiling: 5000,
+    deadline: "2027-03-01",
+    close_date: "2027-03-01",
+    is_rolling: false,
+    eligible_entity_types: ["for_profit"],
+    eligible_states: ["OH"],
+    states: ["OH"],
+    pool_tier: "state_territory",
+    grant_tier: "State",
+    geographic_restriction: "state",
+    geographic_scope: { level: "state_specific", allowedStates: ["OH"] },
+    status: "open",
+    directory_only: false,
+    direct_apply_url: "https://example.org/grant",
+    portal_url: "https://example.org/grant",
+    is_free_to_apply: true,
+    summary_text: "Live page checked 2026-12-27. Geography: page names OH.",
+    prerequisites: ["Confirm the current cycle"],
+    source_system: "state_scout",
+    ...overrides,
+  };
+}
+
+test("a scout page is admitted only with a quoted business sentence", () => {
+  const now = new Date("2026-12-27T12:00:00Z");
+  const quote = "Eligible applicants: Ohio for-profit small businesses and companies.";
+  const admitted = prepareScoutRow({
+    candidate: scoutCandidate(),
+    pageText: `City of Example facade grant\n${quote}\nApply by March 1, 2027.\nRequired documents:\n- Business plan\n- Copy of your lease`,
+    stateCode: "OH",
+    now,
+  });
+  assert.equal(admitted.ok, true);
+  assert.equal(admitted.row.geographic_scope.admission.eligibilityQuote, quote);
+  assert.deepEqual(admitted.row.required_documents, ["Business plan", "Copy of your lease"]);
+
+  const held = prepareScoutRow({
+    candidate: scoutCandidate(),
+    pageText: "City of Example facade grant\nApply by March 1, 2027.",
+    stateCode: "OH",
+    now,
+  });
+  assert.equal(held.ok, false);
+  assert.equal(held.verdict, "hold");
+  assert.match(held.reasons.join(" "), /not quoted/u);
+  assert.deepEqual(held.row.required_documents, []);
+});
+
+test("a scout page with no stated place or window is held, and a nonprofit-only page is rejected", () => {
+  const now = new Date("2026-12-27T12:00:00Z");
+  const quote = "Eligible applicants: for-profit small businesses in the city.";
+  const noPlace = prepareScoutRow({
+    candidate: scoutCandidate({
+      eligible_states: [],
+      states: [],
+      geographic_scope: { level: "national", allowedStates: [] },
+      summary_text: "Live page checked 2026-12-27. Geography: no geography named; open to all states.",
+    }),
+    pageText: quote,
+    stateCode: "OH",
+    now,
+  });
+  assert.equal(noPlace.ok, false);
+  assert.match(noPlace.reasons.join(" "), /geography does not name OH/u);
+
+  // A proven business program with no printed window is kept as a lead, not an
+  // open row: directory_only is true and the lead reason is recorded.
+  const noWindow = prepareScoutRow({
+    candidate: scoutCandidate({ close_date: null, deadline: "Check Current Cycle", is_rolling: false }),
+    pageText: `${quote}\n${quote.replace("city", "city of Ohio")}`,
+    stateCode: "OH",
+    now,
+  });
+  assert.equal(noWindow.ok, true);
+  assert.equal(noWindow.row.directory_only, true);
+  assert.equal(noWindow.row.status, "unknown");
+  assert.match(noWindow.row.geographic_scope.admission.leadReason, /no closing window/u);
+
+  const nonprofitOnly = prepareScoutRow({
+    candidate: scoutCandidate(),
+    pageText: "Eligible applicants: 501(c)(3) nonprofits only. Ohio.",
+    stateCode: "OH",
+    now,
+  });
+  assert.equal(nonprofitOnly.ok, false);
+  assert.equal(nonprofitOnly.verdict, "hold");
+});
+
+test("a first-come page is rolling and applicants-must-be wording proves a business may apply", () => {
+  const now = new Date("2026-12-27T12:00:00Z");
+  const text =
+    "Applicants must be a Tennessee entity (i.e. agriculture, food, or forestry business, farmer). Applications are processed on a first-come, first-served basis, subject to funding availability. Nashville, TN.";
+  const prepared = prepareScoutRow({
+    candidate: scoutCandidate({
+      close_date: null,
+      deadline: "Check Current Cycle",
+      eligible_states: ["TN"],
+      states: ["TN"],
+      geographic_scope: { level: "state_specific", allowedStates: ["TN"] },
+    }),
+    pageText: text,
+    stateCode: "TN",
+    now,
+  });
+  assert.equal(prepared.ok, true);
+  assert.equal(prepared.row.is_rolling, true);
+  assert.equal(prepared.row.deadline, "Rolling");
+
+  const nonprofit = prepareScoutRow({
+    candidate: scoutCandidate({
+      close_date: null,
+      deadline: "Check Current Cycle",
+      eligible_states: ["TN"],
+      states: ["TN"],
+      geographic_scope: { level: "state_specific", allowedStates: ["TN"] },
+    }),
+    pageText: "Applicants must be a 501(c)(3) nonprofit organization. Nashville, TN.",
+    stateCode: "TN",
+    now,
+  });
+  assert.equal(nonprofit.ok, false);
+  assert.equal(nonprofit.verdict, "hold");
+});
+
+test("a reader-text page becomes a row with its title, quote and place", () => {
+  const nowIso = "2026-12-27T12:00:00.000Z";
+  const text =
+    "The City of North St. Paul offers the Facade Improvement Grant Program for commercial buildings. " +
+    "Grant applications are accepted year-round on a rolling basis. " +
+    "Eligible applicants: for-profit businesses and commercial property owners in North St. Paul, Minnesota. " +
+    "The program supports exterior building improvements such as brick and window repair, storefronts, awnings, visible roof repairs, and other eligible exterior upgrades. " +
+    "Up to $5,000 per project. Apply online at https://northstpaul.org/facade-application.";
+  const row = programTextToSiteGrant({
+    text,
+    title: "Facade Improvement Program | City of North St. Paul",
+    url: "https://northstpaul.org/1382/Facade-Improvement-Program",
+    host: "northstpaul.org",
+    situation: {
+      key: "scout-mn",
+      search: "Minnesota city small business facade improvement grant apply",
+    },
+    nowIso,
+  });
+  assert.ok(row);
+  assert.equal(row.title, "Facade Improvement Program");
+  assert.equal(row.geographic_scope.allowedStates[0], "MN");
+  assert.match(row.funder_name, /North St\. Paul/u);
+  assert.equal(row.directory_only, false);
 });

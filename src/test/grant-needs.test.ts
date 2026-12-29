@@ -1,9 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { documentNeeds, einLabel, einNeed, grantNeeds, infoNeeds } from "@/lib/grants/grant-needs";
+import {
+  documentNeeds,
+  einLabel,
+  einNeed,
+  grantDocumentLabel,
+  grantNeeds,
+  infoNeeds,
+} from "@/lib/grants/grant-needs";
 import { directoryPreviewPrograms } from "@/lib/grants/directory";
 import { grantFromPool } from "@/lib/grants/draft-grant";
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import type { UnifiedGrant } from "@/lib/grants";
+
+describe("document labels", () => {
+  it("turns a saved slot key into a plain name and keeps the page's own words", () => {
+    expect(grantDocumentLabel("business_plan")).toBe("Business plan");
+    expect(grantDocumentLabel("w9")).toBe("W-9 form");
+    expect(grantDocumentLabel("Copy of the lease")).toBe("Copy of the lease");
+    expect(grantDocumentLabel("")).toBe("");
+  });
+
+  it("maps page-worded labels onto the Vault slots a founder already has", () => {
+    const slots = (names: string[]) =>
+      documentNeeds({ requiredDocuments: names }).map((item) => item.key);
+    expect(slots(["Copy of the lease"])).toEqual(["lease_agreement"]);
+    expect(slots(["Estimates from vendors"])).toEqual(["vendor_quote"]);
+    expect(slots(["Construction bid"])).toEqual(["vendor_quote"]);
+    expect(slots(["Letter of Good Standing"])).toEqual(["good_standing"]);
+    expect(slots(["Copy of your W-9"])).toEqual(["w9"]);
+  });
+});
 
 describe("EIN rule for one grant", () => {
   it("reads a requirement from the listing's own words", () => {

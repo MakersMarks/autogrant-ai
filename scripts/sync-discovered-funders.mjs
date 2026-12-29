@@ -24,8 +24,9 @@
  * the run. The dedupe still runs as a backstop for rows written earlier.
  *
  * Flags: --dry-run prints what would be written; --situation=<key> limits the run;
- * --source=awards|foundations|web limits the sources; --repair-scope re-derives
- * geography on stored rows; --dedupe-pages removes duplicate crawler rows.
+ * --source=awards|foundations|web limits the sources; --all-web checks every web
+ * situation in one run; --repair-scope re-derives geography on stored rows;
+ * --dedupe-pages removes duplicate crawler rows.
  */
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -36,16 +37,17 @@ import {
   buildDiscoveredRows,
   foundationLeadToSiteGrant,
   foundationNameCandidate,
-  isArticleUrl,
   isGrantmakingFoundation,
-  isNoiseSearchHost,
   parseFoundationLead,
-  parseSearchLinks,
   programPageToSiteGrant,
+  programTextToSiteGrant,
   propublicaSearchUrl,
   usaspendingRequest,
-  webSearchUrl,
 } from "../supabase/functions/_shared/funder-discovery.mjs";
+import { searchWeb } from "./search-client.mjs";
+import { htmlToLines } from "./state-portal-crawlers.mjs";
+import { eligibilityQuoteFromText, gateGrantRow } from "./grant-admission-gate.mjs";
+import { isRolling } from "./state-parsers/sc.mjs";
 import { repairDiscoveryScope } from "./discovery-scope-repair.mjs";
 import {
   deleteRemovedSiteGrantsWithClient,
@@ -64,11 +66,12 @@ const PROPUBLICA_API = "https://projects.propublica.org/nonprofits/api/v2";
 const MAX_FOUNDATION_LOOKUPS = 4;
 const MAX_WEB_PAGES = 8;
 const MAX_PAGE_BYTES = 200_000;
-// The keyless search blocks a host after a handful of queries, so the default
-// batch is small; a Brave key raises it because that API does not rate-limit this way.
-// With the daily workflow, 26 situations a day covers all 51 in two days and
-// stays well inside the free monthly search limit.
-const WEB_BATCH = process.env.BRAVE_SEARCH_API_KEY ? 26 : 4;
+// A search key (Exa or Brave) does not rate-limit this way, so the batch rises.
+// Brave's free tier is large, so it covers all 51 situations in two days; Exa
+// reads page text with each search, so its batch is smaller and rotates through
+// every situation in a week. The keyless engine blocks a host after a handful
+// of queries, so without a key the batch stays small.
+const WEB_BATCH = process.env.EXA_API_KEY ? 8 : process.env.BRAVE_SEARCH_API_KEY ? 26 : 4;
 
 const dryRun = process.argv.includes("--dry-run");
 // Re-derive geography on rows already written, without crawling. The nightly run
@@ -77,6 +80,8 @@ const dryRun = process.argv.includes("--dry-run");
 const repairOnly = process.argv.includes("--repair-scope");
 // Drop discovery rows that duplicate a page another crawler already stored.
 const dedupeOnly = process.argv.includes("--dedupe-pages");
+// The weekly job covers every situation, not only tonight's rotating batch.
+const allWeb = process.argv.includes("--all-web");
 const onlySituation = (process.argv.find((arg) => arg.startsWith("--situation=")) ?? "").split(
   "=",
 )[1];
@@ -167,31 +172,6 @@ async function getHtml(url) {
   return text.slice(0, MAX_PAGE_BYTES);
 }
 
-/**
- * The keyless search engine answers 202 when it is rate-limiting. Backing off and
- * trying again is the difference between "nothing found" and "blocked", and only
- * the first is allowed to look like an answer.
- */
-async function getSearchHtml(url) {
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const response = await fetch(url, {
-      headers: {
-        accept: "text/html",
-        "user-agent":
-          "Mozilla/5.0 (compatible; AutoGrantDiscovery/1.0; +https://makersmarks-autogrant-ai.jeremiahdaniels95.workers.dev)",
-      },
-      signal: AbortSignal.timeout(15000),
-    });
-    if (response.status === 202 || response.status === 429) {
-      await sleep(15000 * attempt);
-      continue;
-    }
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return (await response.text()).slice(0, MAX_PAGE_BYTES);
-  }
-  throw new Error("search is rate-limiting this host");
-}
-
 // --- 1. Federal award history ------------------------------------------------
 
 async function discoverAwards(situation) {
@@ -232,61 +212,112 @@ async function discoverFoundations(situation) {
 // --- 3. Live program pages ---------------------------------------------------
 
 /**
- * Brave's free tier answers JSON with a key and never makes you fight a challenge
- * page. Without a key the keyless search is used, which is rate-limited, so the
- * batch of situations is small. Set BRAVE_SEARCH_API_KEY to widen the web pass.
+ * Brave, Exa or the keyless engine is picked by the shared search client, so
+ * an out-of-credit key falls through to the next provider instead of returning
+ * zero rows. Every page still has to pass the strict admission gate below.
  */
 async function searchLinks(situation) {
-  const braveKey = process.env.BRAVE_SEARCH_API_KEY;
-  if (braveKey) {
-    const query = encodeURIComponent(`${situation.search} grant apply`);
-    const payload = await withRetry("brave search", async () => {
-      const response = await fetch(
-        `https://api.search.brave.com/res/v1/web/search?q=${query}&count=10`,
-        {
-          headers: { accept: "application/json", "X-Subscription-Token": braveKey },
-          signal: AbortSignal.timeout(15000),
-        },
-      );
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return response.json();
-    });
-    const results = Array.isArray(payload?.web?.results) ? payload.web.results : [];
-    return results
-      .map((result) => (typeof result?.url === "string" ? result.url : ""))
-      .filter((href) => /^https:\/\//u.test(href))
-      .map((href) => ({
-        url: href.replace(/[?#].*$/u, "").replace(/\/+$/u, ""),
-        host: new URL(href).hostname.toLowerCase().replace(/^www\./u, ""),
-      }))
-      .filter((link) => !isNoiseSearchHost(link.host) && !isArticleUrl(link.url))
-      .slice(0, 10);
-  }
-  const html = await getSearchHtml(webSearchUrl(situation));
-  return parseSearchLinks(html, 10);
+  const { links } = await searchWeb({
+    query: `${situation.search} grant apply`,
+    limit: 10,
+    contents: true,
+  });
+  return links;
 }
 
 async function discoverWeb(situation) {
   const links = await searchLinks(situation);
   const rows = [];
-  for (const link of links) {
-    if (rows.length >= MAX_WEB_PAGES) break;
+  const held = [];
+  for (const link of links.slice(0, MAX_WEB_PAGES)) {
     try {
-      const page = await getHtml(link.url);
-      const row = programPageToSiteGrant({
-        page,
-        url: link.url,
-        host: link.host,
-        situation,
-        nowIso,
-      });
+      let row = null;
+      let pageLines = [];
+      const readerText = typeof link.text === "string" ? link.text : "";
+      // The search reader's page text is tried first: it works on pages that
+      // block a plain fetch and avoids a slow fetch for every result.
+      if (readerText) {
+        const text = `${link.title ? `${link.title}\n` : ""}${readerText}`;
+        row = programTextToSiteGrant({
+          text,
+          title: link.title ?? "",
+          url: link.url,
+          host: link.host,
+          situation,
+          nowIso,
+        });
+        if (row) pageLines = text.split(/\n+/u);
+      }
+      // Reader text can miss a link, a heading or a form that the HTML page
+      // carries. Read the HTML page too when the reader text did not produce
+      // a row, even when reader text was present.
+      if (!row) {
+        try {
+          const page = await getHtml(link.url);
+          row = programPageToSiteGrant({
+            page,
+            url: link.url,
+            host: link.host,
+            situation,
+            nowIso,
+          });
+          if (row) pageLines = htmlToLines(page);
+        } catch {
+          row = null;
+        }
+      }
+      if (!row && readerText) {
+        held.push({
+          id: `web-${situation.key}-${link.host}`,
+          title: link.title ?? link.url,
+          funder: link.host,
+          url: link.url,
+          state: null,
+          source: SOURCE_SYSTEMS.web,
+          reasons: ["page text did not pass the program check"],
+        });
+      }
+      if (row) {
+        const quote = eligibilityQuoteFromText(pageLines.join("\n")) ?? "";
+        const scope =
+          row.geographic_scope && typeof row.geographic_scope === "object"
+            ? row.geographic_scope
+            : {};
+        row.geographic_scope = {
+          ...scope,
+          admission: { eligibilityQuote: quote, checkedAt: nowIso },
+        };
+        if (!row.close_date && !row.is_rolling && isRolling(pageLines)) {
+          row.is_rolling = true;
+          row.deadline = "Rolling";
+        }
+        // Only an explicit national statement gets the national place code; a
+        // page with no stated geography is held, never widened to all states.
+        if (scope.level === "national" && /national scope stated/iu.test(String(scope.basis ?? ""))) {
+          row.eligible_states = ["ALL"];
+          row.states = ["ALL"];
+        }
+        const gate = gateGrantRow(row, { now: new Date(nowIso) });
+        if (!gate.admitted) {
+          held.push({
+            id: row.id,
+            title: row.title,
+            funder: row.funder_name,
+            url: row.portal_url,
+            state: null,
+            source: SOURCE_SYSTEMS.web,
+            reasons: gate.reasons,
+          });
+          row = null;
+        }
+      }
       if (row) rows.push(row);
     } catch {
       // A dead or unreadable result is simply not a listing.
     }
     await sleep(300);
   }
-  return rows;
+  return { rows, held };
 }
 
 /**
@@ -309,6 +340,7 @@ const PRIORITY_WEB_SITUATIONS = [
 /** Which situations tonight's web pass covers, so the search engine is not hammered. */
 function webBatch(now = new Date()) {
   if (onlySituation) return new Set([onlySituation]);
+  if (allWeb) return new Set(SITUATIONS.map((situation) => situation.key));
   const priority = PRIORITY_WEB_SITUATIONS.filter((key) =>
     SITUATIONS.some((situation) => situation.key === key),
   );
@@ -359,19 +391,24 @@ if (sources.length === 0) {
 
 const webKeys = webBatch();
 const rows = [];
+const heldRows = [];
 const perSituation = [];
 const failures = [];
 const visited = Object.fromEntries(sources.map((source) => [source.name, []]));
 
 for (const situation of situations) {
-  const entry = { situation: situation.key, awards: 0, foundations: 0, web: 0 };
+  const entry = { situation: situation.key, awards: 0, foundations: 0, web: 0, held: 0 };
   for (const source of sources) {
     if (source.name === "web" && !webKeys.has(situation.key)) continue;
-    visited[source.name].push(situation.key);
     try {
       const discovered = await source.run(situation);
+      const list = Array.isArray(discovered) ? discovered : (discovered?.rows ?? []);
+      if (!Array.isArray(discovered) && Array.isArray(discovered?.held)) {
+        heldRows.push(...discovered.held);
+        entry.held = discovered.held.length;
+      }
       const admitted = [];
-      for (const row of discovered) {
+      for (const row of list) {
         const problem = admissionProblem(row);
         if (problem) {
           failures.push({ id: row?.id, source: source.name, problem });
@@ -381,10 +418,12 @@ for (const situation of situations) {
       }
       rows.push(...admitted);
       entry[source.name] = admitted.length;
+      // Only a source that completed may drop stale rows for this situation.
+      visited[source.name].push(situation.key);
     } catch (error) {
       failures.push({ situation: situation.key, source: source.name, problem: error.message });
     }
-    if (source.name === "web") await sleep(4000);
+    if (source.name === "web") await sleep(1200);
   }
   perSituation.push(entry);
   if (!dryRun) console.error(`discovered ${situation.key}: ${JSON.stringify(entry)}`);
@@ -446,6 +485,7 @@ if (dryRun) {
         ok: true,
         dryRun: true,
         count: rows.length,
+        heldCount: heldRows.length,
         skippedOwned,
         ownedPagesChecked,
         perSituation,
@@ -467,6 +507,7 @@ if (!supabase) {
       upsertedCount: 0,
       dbSyncSkipped: "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set",
       count: rows.length,
+      heldCount: heldRows.length,
       perSituation,
     }),
   );
@@ -542,6 +583,7 @@ console.log(
   JSON.stringify({
     ok: true,
     upsertedCount: rows.length,
+    heldCount: heldRows.length,
     skippedOwned,
     removedStale,
     scopeRepair,

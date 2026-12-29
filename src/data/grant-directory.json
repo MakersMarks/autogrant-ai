@@ -2763,12 +2763,12 @@
       "isRolling": true,
       "status": "open",
       "prerequisites": [
+        "Applications are not accepted for businesses or for-profit entities; open to individuals, groups and organizations.",
         "Choose an Awesome Foundation chapter near you; chapter rules and deadlines vary.",
         "No Iowa chapter was listed on the official chapter page when checked on December 16, 2026. Check the chapter list before you apply."
       ],
       "costSharingRequired": false,
       "eligibleEntityTypes": [
-        "for_profit",
         "nonprofit_501c3",
         "individual"
       ],
@@ -2779,10 +2779,10 @@
       "applicationMethod": "online_portal",
       "directApplyUrl": "https://www.awesomefoundation.org/en/submissions/new",
       "isFreeToApply": true,
-      "summaryText": "Monthly $1,000 no-strings-attached micro-grants awarded across local chapters to creative, tech, and community projects.",
-      "sourceUrl": "https://www.awesomefoundation.org/en",
-      "checkedOn": "2026-12-16",
-      "eligibilityLine": "Open through local chapters; check for one near you."
+      "summaryText": "Monthly $1,000 no-strings-attached micro-grants awarded across local chapters to creative, tech, and community projects. The official application page says applications are not accepted for businesses or for-profit entities.",
+      "sourceUrl": "https://www.awesomefoundation.org/en/submissions/new",
+      "checkedOn": "2026-12-27",
+      "eligibilityLine": "Not for for-profit businesses; open to individuals and organizations."
     },
     {
       "id": "nase-growth-grant",
@@ -4953,6 +4953,7 @@
       ],
       "sourceUrl": "https://www.njcsit.gov/catalyst-research-and-development-rd-voucher-pilot-program-round-2/",
       "eligibilityLine": "New Jersey tech companies with 50 or fewer workers.",
+      "closeDate": "2026-12-25",
       "closedOn": "2026-12-25",
       "closedReason": "funder page says applications are closed"
     },

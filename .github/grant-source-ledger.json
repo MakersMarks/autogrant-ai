@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-28T23:30:29.387Z",
+  "updatedAt": "2026-12-29T14:47:38.015Z",
   "sources": {
     "state:TN": {
       "id": "state:TN",
@@ -10,18 +10,18 @@
       "url": "https://tnartscommission.org/grants/",
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
-      "cadenceDays": 1,
-      "totalRuns": 2,
-      "totalRows": 40,
+      "cadenceDays": 2,
+      "totalRuns": 4,
+      "totalRows": 47,
       "consecutiveFailures": 0,
-      "emptyRuns": 0,
+      "emptyRuns": 1,
       "status": "active",
       "pausedUntil": null,
       "lastOutcome": "ok",
-      "lastRows": 20,
+      "lastRows": 0,
       "lastError": null,
-      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
-      "updatedAt": "2026-12-24T22:56:15.686Z"
+      "lastCheckedAt": "2026-12-27T22:25:03.738Z",
+      "updatedAt": "2026-12-27T22:25:03.738Z"
     },
     "state:MN": {
       "id": "state:MN",
@@ -31,18 +31,18 @@
       "url": "https://www.pca.state.mn.us/business-with-us/grants-loans-and-contracts",
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
-      "cadenceDays": 1,
-      "totalRuns": 2,
-      "totalRows": 6,
+      "cadenceDays": 2,
+      "totalRuns": 4,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
       "pausedUntil": null,
       "lastOutcome": "ok",
-      "lastRows": 3,
-      "lastError": "https://www.pca.state.mn.us/business-with-us/grants-loans-and-contracts: page read but no open opportunities parsed",
-      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
-      "updatedAt": "2026-12-24T22:56:15.686Z"
+      "lastRows": 1,
+      "lastError": "1 held: who may apply is not quoted from the funder page",
+      "lastCheckedAt": "2026-12-27T22:25:03.738Z",
+      "updatedAt": "2026-12-27T22:25:03.738Z"
     },
     "state:SC": {
       "id": "state:SC",
@@ -53,17 +53,17 @@
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
       "cadenceDays": 1,
-      "totalRuns": 2,
-      "totalRows": 10,
+      "totalRuns": 4,
+      "totalRows": 15,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
       "pausedUntil": null,
       "lastOutcome": "ok",
-      "lastRows": 5,
+      "lastRows": 3,
       "lastError": "skipped 6 (public-entity-only), 1 (no-business-eligibility), 1 (stale-closed-cycle), 2 (not-a-grant)",
-      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
-      "updatedAt": "2026-12-24T22:56:15.686Z"
+      "lastCheckedAt": "2026-12-27T22:25:03.738Z",
+      "updatedAt": "2026-12-27T22:25:03.738Z"
     },
     "state:OR": {
       "id": "state:OR",
@@ -74,17 +74,17 @@
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
       "cadenceDays": 1,
-      "totalRuns": 2,
-      "totalRows": 36,
+      "totalRuns": 4,
+      "totalRows": 43,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
       "pausedUntil": null,
       "lastOutcome": "ok",
-      "lastRows": 18,
-      "lastError": "58 program links on the index; reading the first 20.",
-      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
-      "updatedAt": "2026-12-24T22:56:15.686Z"
+      "lastRows": 3,
+      "lastError": "2 held: who may apply is not quoted from the funder page",
+      "lastCheckedAt": "2026-12-27T22:25:03.738Z",
+      "updatedAt": "2026-12-27T22:25:03.738Z"
     },
     "state:NE": {
       "id": "state:NE",
@@ -95,17 +95,17 @@
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
       "cadenceDays": 1,
-      "totalRuns": 2,
-      "totalRows": 32,
+      "totalRuns": 4,
+      "totalRows": 39,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
       "pausedUntil": null,
       "lastOutcome": "ok",
-      "lastRows": 16,
-      "lastError": "37 program links on the index; reading the first 20.",
-      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
-      "updatedAt": "2026-12-24T22:56:15.686Z"
+      "lastRows": 4,
+      "lastError": "4 held: who may apply is not quoted from the funder page",
+      "lastCheckedAt": "2026-12-27T22:25:03.738Z",
+      "updatedAt": "2026-12-27T22:25:03.738Z"
     },
     "state:MO": {
       "id": "state:MO",
@@ -115,18 +115,18 @@
       "url": "https://ded.mo.gov/programs",
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
-      "cadenceDays": 1,
-      "totalRuns": 2,
-      "totalRows": 10,
+      "cadenceDays": 4,
+      "totalRuns": 4,
+      "totalRows": 11,
       "consecutiveFailures": 0,
-      "emptyRuns": 0,
+      "emptyRuns": 1,
       "status": "active",
       "pausedUntil": null,
       "lastOutcome": "ok",
-      "lastRows": 5,
-      "lastError": null,
-      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
-      "updatedAt": "2026-12-24T22:56:15.686Z"
+      "lastRows": 0,
+      "lastError": "3 held: who may apply is not quoted from the funder page",
+      "lastCheckedAt": "2026-12-27T22:25:03.738Z",
+      "updatedAt": "2026-12-27T22:25:03.738Z"
     },
     "state:NC": {
       "id": "state:NC",
@@ -136,18 +136,18 @@
       "url": "https://www.nccommerce.com/grants-incentives",
       "host": null,
       "createdAt": "2026-12-23T21:26:22.618Z",
-      "cadenceDays": 1,
-      "totalRuns": 2,
-      "totalRows": 12,
+      "cadenceDays": 4,
+      "totalRuns": 4,
+      "totalRows": 13,
       "consecutiveFailures": 0,
-      "emptyRuns": 0,
+      "emptyRuns": 1,
       "status": "active",
       "pausedUntil": null,
       "lastOutcome": "ok",
-      "lastRows": 6,
-      "lastError": "Rural Transformation Grants: program page returned HTTP 403",
-      "lastCheckedAt": "2026-12-24T22:56:15.686Z",
-      "updatedAt": "2026-12-24T22:56:15.686Z"
+      "lastRows": 0,
+      "lastError": "1 held: who may apply is not quoted from the funder page",
+      "lastCheckedAt": "2026-12-27T22:25:03.738Z",
+      "updatedAt": "2026-12-27T22:25:03.738Z"
     },
     "local:az-page-facade-improvement": {
       "id": "local:az-page-facade-improvement",
@@ -158,8 +158,8 @@
       "host": "choosepage.com",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -167,8 +167,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:ar-conway-downtown-revitalization": {
       "id": "local:ar-conway-downtown-revitalization",
@@ -179,8 +179,8 @@
       "host": "conwayarkansas.org",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 7,
+      "totalRows": 6,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -188,8 +188,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:ca-mission-viejo-thrives": {
       "id": "local:ca-mission-viejo-thrives",
@@ -200,8 +200,8 @@
       "host": "missionviejo.gov",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 7,
+      "totalRows": 6,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -209,8 +209,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:co-denver-business-impact-opportunity": {
       "id": "local:co-denver-business-impact-opportunity",
@@ -221,8 +221,8 @@
       "host": "denvergov.org",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -230,8 +230,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:fl-lake-worth-beach-commercial-facade": {
       "id": "local:fl-lake-worth-beach-commercial-facade",
@@ -242,8 +242,8 @@
       "host": "lakeworthbeachcra.org",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 7,
+      "totalRows": 6,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -251,8 +251,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:ga-hiawassee-marketing-assistance": {
       "id": "local:ga-hiawassee-marketing-assistance",
@@ -263,8 +263,8 @@
       "host": "downtownhiawassee.com",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -272,8 +272,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:il-woodstock-route47-business-relief": {
       "id": "local:il-woodstock-route47-business-relief",
@@ -284,8 +284,8 @@
       "host": "woodstockroute47project.org",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -293,8 +293,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:ky-fort-thomas-grow-grant": {
       "id": "local:ky-fort-thomas-grow-grant",
@@ -305,8 +305,8 @@
       "host": "fortthomasky.org",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 7,
+      "totalRows": 6,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -314,8 +314,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:md-baltimore-facade-improvement": {
       "id": "local:md-baltimore-facade-improvement",
@@ -326,8 +326,8 @@
       "host": "baltimoredevelopment.com",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 7,
+      "totalRows": 6,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -335,8 +335,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:mi-detroit-legacy-business": {
       "id": "local:mi-detroit-legacy-business",
@@ -347,17 +347,17 @@
       "host": "detroitmi.gov",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 0,
-      "consecutiveFailures": 1,
+      "totalRuns": 8,
+      "totalRows": 7,
+      "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
       "pausedUntil": null,
-      "lastOutcome": "blocked",
-      "lastRows": 0,
-      "lastError": "HTTP 403",
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:mi-kalamazoo-micro-enterprise": {
       "id": "local:mi-kalamazoo-micro-enterprise",
@@ -368,8 +368,8 @@
       "host": "unitedforscmi.org",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -377,8 +377,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:mi-detroit-startup-fund": {
       "id": "local:mi-detroit-startup-fund",
@@ -389,17 +389,17 @@
       "host": "detroitmi.gov",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 0,
-      "consecutiveFailures": 1,
+      "totalRuns": 7,
+      "totalRows": 5,
+      "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
       "pausedUntil": null,
-      "lastOutcome": "blocked",
-      "lastRows": 0,
-      "lastError": "HTTP 403",
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:mn-minneapolis-facade-improvement": {
       "id": "local:mn-minneapolis-facade-improvement",
@@ -410,8 +410,8 @@
       "host": "minneapolismn.gov",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -419,8 +419,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:ny-columbia-county-microenterprise": {
       "id": "local:ny-columbia-county-microenterprise",
@@ -431,8 +431,8 @@
       "host": "columbiaedc.com",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -440,8 +440,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:nc-wilmington-facade-improvement": {
       "id": "local:nc-wilmington-facade-improvement",
@@ -452,17 +452,17 @@
       "host": "wilmingtondowntown.com",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 0,
+      "totalRuns": 7,
+      "totalRows": 5,
       "consecutiveFailures": 0,
-      "emptyRuns": 1,
+      "emptyRuns": 0,
       "status": "active",
       "pausedUntil": null,
       "lastOutcome": "ok",
-      "lastRows": 0,
-      "lastError": "nc-wilmington-facade-improvement: admission: privacy, sign-in, help, certification or article page, not a grant program",
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:oh-defiance-county-homegrown": {
       "id": "local:oh-defiance-county-homegrown",
@@ -473,8 +473,8 @@
       "host": "defiancecountyed.com",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -482,8 +482,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:pa-philadelphia-catalyst-fund": {
       "id": "local:pa-philadelphia-catalyst-fund",
@@ -494,8 +494,8 @@
       "host": "phila.gov",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -503,8 +503,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:sc-greenville-opportunity": {
       "id": "local:sc-greenville-opportunity",
@@ -515,8 +515,8 @@
       "host": "greenvillesc.gov",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 7,
+      "totalRows": 6,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -524,8 +524,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:sc-greenville-local-roots": {
       "id": "local:sc-greenville-local-roots",
@@ -536,8 +536,8 @@
       "host": "greenvillecityedc.org",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 7,
+      "totalRows": 6,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -545,8 +545,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:tn-nashville-small-business-growth": {
       "id": "local:tn-nashville-small-business-growth",
@@ -557,8 +557,8 @@
       "host": "nashville.gov",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -566,8 +566,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:tn-johnson-city-downtown-micro-grant": {
       "id": "local:tn-johnson-city-downtown-micro-grant",
@@ -578,8 +578,8 @@
       "host": "downtownjctn.com",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 7,
+      "totalRows": 6,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -587,8 +587,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:tx-brownsville-biglift": {
       "id": "local:tx-brownsville-biglift",
@@ -599,8 +599,8 @@
       "host": "brownsvillecic.com",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -608,8 +608,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:va-newport-news-facade-improvement": {
       "id": "local:va-newport-news-facade-improvement",
@@ -620,8 +620,8 @@
       "host": "nnva.gov",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 7,
+      "totalRows": 6,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -629,8 +629,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:wa-seattle-storefront-security": {
       "id": "local:wa-seattle-storefront-security",
@@ -641,8 +641,8 @@
       "host": "seattle.gov",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -650,8 +650,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:wi-madison-facade-improvement": {
       "id": "local:wi-madison-facade-improvement",
@@ -662,8 +662,8 @@
       "host": "cityofmadison.com",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 7,
+      "totalRows": 6,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -671,8 +671,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:wi-milwaukee-commercial-revitalization": {
       "id": "local:wi-milwaukee-commercial-revitalization",
@@ -683,8 +683,8 @@
       "host": "city.milwaukee.gov",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 8,
+      "totalRows": 8,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -692,8 +692,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "local:wi-neenah-sign-awning-grant": {
       "id": "local:wi-neenah-sign-awning-grant",
@@ -704,8 +704,8 @@
       "host": "futureneenah.org",
       "createdAt": "2026-12-23T21:27:10.017Z",
       "cadenceDays": 2,
-      "totalRuns": 1,
-      "totalRows": 1,
+      "totalRuns": 7,
+      "totalRows": 6,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "status": "active",
@@ -713,8 +713,8 @@
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:27:10.017Z",
-      "updatedAt": "2026-12-23T21:27:10.017Z"
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
     },
     "scout:MN:mnpromiseact-orghttps-www-mnpromiseact-org": {
       "id": "scout:MN:mnpromiseact-orghttps-www-mnpromiseact-org",
@@ -724,20 +724,708 @@
       "url": "https://www.mnpromiseact.org",
       "host": "mnpromiseact.org",
       "createdAt": "2026-12-23T21:36:21.842Z",
+      "cadenceDays": 4,
+      "totalRuns": 2,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 1,
+      "situationKey": "scout-mn",
+      "search": "Minnesota small business grant program for profit",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 0,
+      "lastError": "who may apply is not quoted from the funder page",
+      "lastCheckedAt": "2026-12-27T17:36:23.115Z",
+      "updatedAt": "2026-12-27T17:36:23.115Z"
+    },
+    "scout:MN:hastingsmn-govhttps-www-hastingsmn-gov-business-development-facade-imp": {
+      "id": "scout:MN:hastingsmn-govhttps-www-hastingsmn-gov-business-development-facade-imp",
+      "kind": "scout",
+      "label": "Façade Improvement Grant Program",
+      "state": "MN",
+      "url": "https://www.hastingsmn.gov/business-development/facade-improvement-grant-program",
+      "host": "hastingsmn.gov",
+      "createdAt": "2026-12-27T17:36:23.115Z",
       "cadenceDays": 2,
       "totalRuns": 1,
       "totalRows": 1,
       "consecutiveFailures": 0,
       "emptyRuns": 0,
       "situationKey": "scout-mn",
-      "search": "Minnesota small business grant program for profit",
+      "search": "Minnesota city small business facade improvement grant apply",
       "status": "active",
       "pausedUntil": null,
       "lastOutcome": "ok",
       "lastRows": 1,
       "lastError": null,
-      "lastCheckedAt": "2026-12-23T21:36:21.842Z",
-      "updatedAt": "2026-12-23T21:36:21.842Z"
+      "lastCheckedAt": "2026-12-27T17:36:23.115Z",
+      "updatedAt": "2026-12-27T17:36:23.115Z"
+    },
+    "scout:MN:northstpaul-orghttps-northstpaul-org-1382-facade-improvement-program": {
+      "id": "scout:MN:northstpaul-orghttps-northstpaul-org-1382-facade-improvement-program",
+      "kind": "scout",
+      "label": "Facade Improvement Program",
+      "state": "MN",
+      "url": "https://northstpaul.org/1382/Facade-Improvement-Program",
+      "host": "northstpaul.org",
+      "createdAt": "2026-12-27T17:36:23.115Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-mn",
+      "search": "Minnesota city small business facade improvement grant apply",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T17:36:23.115Z",
+      "updatedAt": "2026-12-27T17:36:23.115Z"
+    },
+    "scout:TX:pasadenaedc-comhttps-www-pasadenaedc-com-doing-business-business-enhan": {
+      "id": "scout:TX:pasadenaedc-comhttps-www-pasadenaedc-com-doing-business-business-enhan",
+      "kind": "scout",
+      "label": "Facade Forward Grant Program",
+      "state": "TX",
+      "url": "https://www.pasadenaedc.com/doing-business/business-enhancement-program",
+      "host": "pasadenaedc.com",
+      "createdAt": "2026-12-27T17:54:49.579Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-tx",
+      "search": "Texas city small business facade improvement grant apply",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T17:54:49.579Z",
+      "updatedAt": "2026-12-27T17:54:49.579Z"
+    },
+    "scout:NV:agri-nv-govhttps-agri-nv-gov-step": {
+      "id": "scout:NV:agri-nv-govhttps-agri-nv-gov-step",
+      "kind": "scout",
+      "label": "STATE TRADE EXPANSION PROGRAM",
+      "state": "NV",
+      "url": "https://agri.nv.gov/STEP",
+      "host": "agri.nv.gov",
+      "createdAt": "2026-12-27T17:56:32.638Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-nv",
+      "search": "Nevada small business grant apply site:.gov",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T17:56:32.638Z",
+      "updatedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "scout:OR:milwaukieoregon-govhttps-www-milwaukieoregon-gov-departments-economic": {
+      "id": "scout:OR:milwaukieoregon-govhttps-www-milwaukieoregon-gov-departments-economic",
+      "kind": "scout",
+      "label": "Business Improvement Grants",
+      "state": "OR",
+      "url": "https://www.milwaukieoregon.gov/departments/economic_development/business_improvement_grants/index.php",
+      "host": "milwaukieoregon.gov",
+      "createdAt": "2026-12-27T17:56:32.638Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-or",
+      "search": "Oregon city small business facade improvement grant apply",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T17:56:32.638Z",
+      "updatedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "local:il-mundelein-star-business-grant": {
+      "id": "local:il-mundelein-star-business-grant",
+      "kind": "local",
+      "label": "Village of Mundelein Economic Development Commission",
+      "state": "IL",
+      "url": "https://www.mundelein.org/165/STAR-Business-Grant-Pilot-Program",
+      "host": "mundelein.org",
+      "createdAt": "2026-12-27T19:48:31.343Z",
+      "cadenceDays": 2,
+      "totalRuns": 6,
+      "totalRows": 6,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-29T14:47:38.015Z",
+      "updatedAt": "2026-12-29T14:47:38.015Z"
+    },
+    "scout:SD:cityofbrookings-sd-govhttps-www-cityofbrookings-sd-gov-documentcenter": {
+      "id": "scout:SD:cityofbrookings-sd-govhttps-www-cityofbrookings-sd-gov-documentcenter",
+      "kind": "scout",
+      "label": "Downtown Brookings Façade Grant",
+      "state": "SD",
+      "url": "https://www.cityofbrookings-sd.gov/DocumentCenter/View/19200/Downtown-Brookings-Facade-Grant",
+      "host": "cityofbrookings-sd.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-sd",
+      "search": "South Dakota city small business facade improvement grant apply",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:SD:sdbio-orghttps-www-sdbio-org-south-dakota-fast-launch": {
+      "id": "scout:SD:sdbio-orghttps-www-sdbio-org-south-dakota-fast-launch",
+      "kind": "scout",
+      "label": "South Dakota FAST Launch",
+      "state": "SD",
+      "url": "https://www.sdbio.org/south-dakota-fast-launch",
+      "host": "sdbio.org",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-sd",
+      "search": "South Dakota economic development small business grant apply online",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:UT:business-utah-govhttps-business-utah-gov-grants-funding-eag": {
+      "id": "scout:UT:business-utah-govhttps-business-utah-gov-grants-funding-eag",
+      "kind": "scout",
+      "label": "Economic Assistance Grant - Governor's Office of Economic Development",
+      "state": "UT",
+      "url": "https://business.utah.gov/grants-funding/eag",
+      "host": "business.utah.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-ut",
+      "search": "Utah small business grant program for profit",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:UT:midvale-utah-govhttps-midvale-utah-gov-government-departments-redevelo": {
+      "id": "scout:UT:midvale-utah-govhttps-midvale-utah-gov-government-departments-redevelo",
+      "kind": "scout",
+      "label": "Main Street Facade Improvement Program",
+      "state": "UT",
+      "url": "https://midvale.utah.gov/government/departments/redevelopment_agency/midvale_main_street/main_street_fa%C3%A7ade_iprovement_program.php",
+      "host": "midvale.utah.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-ut",
+      "search": "Utah city small business facade improvement grant apply",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:UT:daggettcounty-govhttps-www-daggettcounty-gov-598-daggett-county-2026-l": {
+      "id": "scout:UT:daggettcounty-govhttps-www-daggettcounty-gov-598-daggett-county-2026-l",
+      "kind": "scout",
+      "label": "Daggett County 2026 LOCAL Business Grant | Daggett County, UT",
+      "state": "UT",
+      "url": "https://www.daggettcounty.gov/598/Daggett-County-2026-LOCAL-Business-Grant",
+      "host": "daggettcounty.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-ut",
+      "search": "Utah small business grant application open deadline",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:VA:princegeorgecountyva-govhttps-www-princegeorgecountyva-gov-business-ed": {
+      "id": "scout:VA:princegeorgecountyva-govhttps-www-princegeorgecountyva-gov-business-ed",
+      "kind": "scout",
+      "label": "Prince George County, VA",
+      "state": "VA",
+      "url": "https://www.princegeorgecountyva.gov/business/eda_micro-business_grant_program.php",
+      "host": "princegeorgecountyva.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-va",
+      "search": "Virginia small business grant program for profit",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:VA:sbsd-virginia-govhttps-sbsd-virginia-gov-grant-programs": {
+      "id": "scout:VA:sbsd-virginia-govhttps-sbsd-virginia-gov-grant-programs",
+      "kind": "scout",
+      "label": "Small Business Grant Programs",
+      "state": "VA",
+      "url": "https://sbsd.virginia.gov/grant-programs",
+      "host": "sbsd.virginia.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-va",
+      "search": "Virginia small business grant program for profit",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:VA:petersburgva-govhttps-www-petersburgva-gov-formcenter-economic-develop": {
+      "id": "scout:VA:petersburgva-govhttps-www-petersburgva-gov-formcenter-economic-develop",
+      "kind": "scout",
+      "label": "Form Center • Economic Development Authority Facade Improvem",
+      "state": "VA",
+      "url": "https://www.petersburgva.gov/FormCenter/Economic-Development-17/Economic-Development-Authority-Facade-Im-76",
+      "host": "petersburgva.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-va",
+      "search": "Virginia city small business facade improvement grant apply",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:VT:accd-vermont-govhttps-accd-vermont-gov-press-releases-elevate-vermont": {
+      "id": "scout:VT:accd-vermont-govhttps-accd-vermont-gov-press-releases-elevate-vermont",
+      "kind": "scout",
+      "label": "Elevate Vermont Matching Grants Available to Tech Businesses | Agency of Commerce and Community Development",
+      "state": "VT",
+      "url": "https://accd.vermont.gov/press-releases/elevate-vermont-matching-grants-available-tech-businesses",
+      "host": "accd.vermont.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-vt",
+      "search": "Vermont small business grant program for profit",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:VT:workinglands-vermont-govhttps-workinglands-vermont-gov-grant-contract": {
+      "id": "scout:VT:workinglands-vermont-govhttps-workinglands-vermont-gov-grant-contract",
+      "kind": "scout",
+      "label": "Business Enhancement Grant",
+      "state": "VT",
+      "url": "https://workinglands.vermont.gov/grant-contract-opportunities/business-enhancement-grant",
+      "host": "workinglands.vermont.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-vt",
+      "search": "Vermont small business grant program for profit",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:VT:grantfinder-iohttps-grantfinder-io-grants-62183": {
+      "id": "scout:VT:grantfinder-iohttps-grantfinder-io-grants-62183",
+      "kind": "scout",
+      "label": "Elevate Vermont SBIR/STTR Matching Grant",
+      "state": "VT",
+      "url": "https://grantfinder.io/grants/62183",
+      "host": "grantfinder.io",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-vt",
+      "search": "Vermont small business grant program for profit",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:VT:agriculture-vermont-govhttps-agriculture-vermont-gov-still-time-apply": {
+      "id": "scout:VT:agriculture-vermont-govhttps-agriculture-vermont-gov-still-time-apply",
+      "kind": "scout",
+      "label": "Still time to apply for Working Lands Enterprise Initiative Business Enhancement Grant",
+      "state": "VT",
+      "url": "https://agriculture.vermont.gov/still-time-apply-working-lands-enterprise-initiative-business-enhancement-grant",
+      "host": "agriculture.vermont.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-vt",
+      "search": "Vermont small business grant application open deadline",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:WA:auburnwa-govhttps-www-auburnwa-gov-city-hall-community-development-zon": {
+      "id": "scout:WA:auburnwa-govhttps-www-auburnwa-gov-city-hall-community-development-zon",
+      "kind": "scout",
+      "label": "Façade Improvement Grant Program",
+      "state": "WA",
+      "url": "https://www.auburnwa.gov/city_hall/community_development/zoning_land_use/downtown_urban_center/facade_improvement_grant_program",
+      "host": "auburnwa.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-wa",
+      "search": "Washington city small business facade improvement grant apply",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:WA:seattle-govhttps-www-seattle-gov-economic-development-grants-and-fundi": {
+      "id": "scout:WA:seattle-govhttps-www-seattle-gov-economic-development-grants-and-fundi",
+      "kind": "scout",
+      "label": "Grants and Funding",
+      "state": "WA",
+      "url": "https://www.seattle.gov/economic-development/grants-and-funding",
+      "host": "seattle.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-wa",
+      "search": "Washington economic development small business grant apply online",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:WI:wedc-orghttps-wedc-org-programs-small-business-development-grant": {
+      "id": "scout:WI:wedc-orghttps-wedc-org-programs-small-business-development-grant",
+      "kind": "scout",
+      "label": "Small Business Development Grant",
+      "state": "WI",
+      "url": "https://wedc.org/programs/small-business-development-grant",
+      "host": "wedc.org",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-wi",
+      "search": "Wisconsin small business grant program for profit",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:WI:greenbaywi-govhttps-www-greenbaywi-gov-444-commercial-facade-improveme": {
+      "id": "scout:WI:greenbaywi-govhttps-www-greenbaywi-gov-444-commercial-facade-improveme",
+      "kind": "scout",
+      "label": "Commercial Façade Building Materials Grant",
+      "state": "WI",
+      "url": "https://www.greenbaywi.gov/444/Commercial-Facade-Improvement-Grant",
+      "host": "greenbaywi.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-wi",
+      "search": "Wisconsin city small business facade improvement grant apply",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:WI:grantinterface-comhttps-www-grantinterface-com-process-apply": {
+      "id": "scout:WI:grantinterface-comhttps-www-grantinterface-com-process-apply",
+      "kind": "scout",
+      "label": "Apply",
+      "state": "WI",
+      "url": "https://www.grantinterface.com/Process/Apply",
+      "host": "grantinterface.com",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-wi",
+      "search": "Wisconsin small business grant application open deadline",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:WV:grants-wv-govhttps-grants-wv-gov-grants-pages-grantdetails-aspx": {
+      "id": "scout:WV:grants-wv-govhttps-grants-wv-gov-grants-pages-grantdetails-aspx",
+      "kind": "scout",
+      "label": "Grant Details",
+      "state": "WV",
+      "url": "https://grants.wv.gov/grants/Pages/grantdetails.aspx",
+      "host": "grants.wv.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-wv",
+      "search": "West Virginia small business grant program for profit",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:WV:morgantownwv-govhttps-www-morgantownwv-gov-documentcenter-view-4808-ar": {
+      "id": "scout:WV:morgantownwv-govhttps-www-morgantownwv-gov-documentcenter-view-4808-ar",
+      "kind": "scout",
+      "label": "Façade Rehabilitation and Interior Improvement Grant Program Guidelines",
+      "state": "WV",
+      "url": "https://www.morgantownwv.gov/DocumentCenter/View/4808/ARPA-Facade-and-Interior-Improvement-Grant-Program-Guidelines-and-Application",
+      "host": "morgantownwv.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-wv",
+      "search": "West Virginia city small business facade improvement grant apply",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:WV:townofbathwv-govhttps-townofbathwv-gov-town-of-bath-fabulous-facade-pr": {
+      "id": "scout:WV:townofbathwv-govhttps-townofbathwv-gov-town-of-bath-fabulous-facade-pr",
+      "kind": "scout",
+      "label": "Town of Bath Fabulous Facade Program",
+      "state": "WV",
+      "url": "https://townofbathwv.gov/town-of-bath-fabulous-facade-program",
+      "host": "townofbathwv.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-wv",
+      "search": "West Virginia city small business facade improvement grant apply",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:WY:dws-wyo-govhttps-dws-wyo-gov-dws-division-business-training-support-un": {
+      "id": "scout:WY:dws-wyo-govhttps-dws-wyo-gov-dws-division-business-training-support-un",
+      "kind": "scout",
+      "label": "Business Training Grants",
+      "state": "WY",
+      "url": "https://dws.wyo.gov/dws-division/business-training-support-unit/workforce-development-training-fund/business-training-grants",
+      "host": "dws.wyo.gov",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-wy",
+      "search": "Wyoming small business grant program for profit",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:WY:wyomingbusiness-orghttps-wyomingbusiness-org-business-expand-state-tra": {
+      "id": "scout:WY:wyomingbusiness-orghttps-wyomingbusiness-org-business-expand-state-tra",
+      "kind": "scout",
+      "label": "State Trade Expansion Program",
+      "state": "WY",
+      "url": "https://wyomingbusiness.org/business/expand/state-trade-expansion-program",
+      "host": "wyomingbusiness.org",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-wy",
+      "search": "Wyoming small business grant application open deadline",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:WY:wyomingbusiness-orghttps-wyomingbusiness-org-business-financing-grants": {
+      "id": "scout:WY:wyomingbusiness-orghttps-wyomingbusiness-org-business-financing-grants",
+      "kind": "scout",
+      "label": "SBIR",
+      "state": "WY",
+      "url": "https://wyomingbusiness.org/business/financing/grants/sbir",
+      "host": "wyomingbusiness.org",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-wy",
+      "search": "Wyoming small business grant application open deadline",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "scout:WY:wyomingbusiness-orghttps-wyomingbusiness-org-program-applications": {
+      "id": "scout:WY:wyomingbusiness-orghttps-wyomingbusiness-org-program-applications",
+      "kind": "scout",
+      "label": "Program Applications",
+      "state": "WY",
+      "url": "https://wyomingbusiness.org/program-applications",
+      "host": "wyomingbusiness.org",
+      "createdAt": "2026-12-27T22:50:59.967Z",
+      "cadenceDays": 2,
+      "totalRuns": 1,
+      "totalRows": 1,
+      "consecutiveFailures": 0,
+      "emptyRuns": 0,
+      "situationKey": "scout-wy",
+      "search": "Wyoming economic development small business grant apply online",
+      "status": "active",
+      "pausedUntil": null,
+      "lastOutcome": "ok",
+      "lastRows": 1,
+      "lastError": null,
+      "lastCheckedAt": "2026-12-27T22:50:59.967Z",
+      "updatedAt": "2026-12-27T22:50:59.967Z"
     }
   },
   "rejected": {
@@ -929,6 +1617,1469 @@
       "state": "AR",
       "reason": "not a grant program page",
       "rejectedAt": "2026-12-23T21:36:21.842Z"
+    },
+    "https://www.mnpromiseact.org/eligibility": {
+      "url": "https://www.mnpromiseact.org/eligibility",
+      "host": "mnpromiseact.org",
+      "state": "MN",
+      "reason": "no quote sentence on the page; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:36:23.115Z"
+    },
+    "https://northlandsbdc.org/accelerate-entrepreneurs": {
+      "url": "https://northlandsbdc.org/accelerate-entrepreneurs",
+      "host": "northlandsbdc.org",
+      "state": "MN",
+      "reason": "deadline has passed (2024-09-30); reader text: deadline has passed (2024-09-30)",
+      "rejectedAt": "2026-12-27T17:36:23.115Z"
+    },
+    "https://www.efund.org/what-we-do/marketgrant": {
+      "url": "https://www.efund.org/what-we-do/marketgrant",
+      "host": "efund.org",
+      "state": "MN",
+      "reason": "deadline has passed (2026-02-16); reader text: deadline has passed (2026-02-16)",
+      "rejectedAt": "2026-12-27T17:36:23.115Z"
+    },
+    "https://stategrantsguide.com/minnesota/small-business-grants": {
+      "url": "https://stategrantsguide.com/minnesota/small-business-grants",
+      "host": "stategrantsguide.com",
+      "state": "MN",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:36:23.115Z"
+    },
+    "https://www.minneapolismn.gov/business-services/business-assistance/financing-developers/great-streets/facade-improvement-matching-grant/application-process": {
+      "url": "https://www.minneapolismn.gov/business-services/business-assistance/financing-developers/great-streets/facade-improvement-matching-grant/application-process",
+      "host": "minneapolismn.gov",
+      "state": "MN",
+      "reason": "who may apply is not quoted from the funder page; no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:36:23.115Z"
+    },
+    "https://fairfax-mn.gov/bfg-program": {
+      "url": "https://fairfax-mn.gov/bfg-program",
+      "host": "fairfax-mn.gov",
+      "state": "MN",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:36:23.115Z"
+    },
+    "https://www.chisagocountymn.gov/m/newsflash/Archive/Item/1733": {
+      "url": "https://www.chisagocountymn.gov/m/newsflash/Archive/Item/1733",
+      "host": "chisagocountymn.gov",
+      "state": "MN",
+      "reason": "deadline has passed (2026-03-20)",
+      "rejectedAt": "2026-12-27T17:36:23.115Z"
+    },
+    "https://www.northfieldmn.gov/1627/Micro-Grant": {
+      "url": "https://www.northfieldmn.gov/1627/Micro-Grant",
+      "host": "northfieldmn.gov",
+      "state": "MN",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:36:23.115Z"
+    },
+    "https://grantdb.org/states/tennessee": {
+      "url": "https://grantdb.org/states/tennessee",
+      "host": "grantdb.org",
+      "state": "TN",
+      "reason": "geography does not name TN",
+      "rejectedAt": "2026-12-27T17:37:01.245Z"
+    },
+    "https://stategrantsguide.com/tennessee/small-business-grants": {
+      "url": "https://stategrantsguide.com/tennessee/small-business-grants",
+      "host": "stategrantsguide.com",
+      "state": "TN",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:37:01.245Z"
+    },
+    "https://www.tvfcu.com/wp-content/uploads/2026/08/Idea-Leap-Rules-2026-2027-Final.pdf": {
+      "url": "https://www.tvfcu.com/wp-content/uploads/2026/08/Idea-Leap-Rules-2026-2027-Final.pdf",
+      "host": "tvfcu.com",
+      "state": "TN",
+      "reason": "no application route",
+      "rejectedAt": "2026-12-27T17:37:01.245Z"
+    },
+    "https://www.eastridgetn.gov/economic_development.html": {
+      "url": "https://www.eastridgetn.gov/economic_development.html",
+      "host": "eastridgetn.gov",
+      "state": "TN",
+      "reason": "deadline has passed (2011-10-26); reader text: deadline has passed (2011-10-26)",
+      "rejectedAt": "2026-12-27T17:37:01.245Z"
+    },
+    "https://www.kingsporttn.gov/ecd/incentives": {
+      "url": "https://www.kingsporttn.gov/ecd/incentives",
+      "host": "kingsporttn.gov",
+      "state": "TN",
+      "reason": "no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:37:01.245Z"
+    },
+    "https://www.tn.gov/ecd/rural-development/tennessee-main-street/downtown-improvement-grant-program.html": {
+      "url": "https://www.tn.gov/ecd/rural-development/tennessee-main-street/downtown-improvement-grant-program.html",
+      "host": "tn.gov",
+      "state": "TN",
+      "reason": "deadline has passed (2025-07-22)",
+      "rejectedAt": "2026-12-27T17:37:01.245Z"
+    },
+    "https://soddy-daisy.org/news_detail_T12_R92.php": {
+      "url": "https://soddy-daisy.org/news_detail_T12_R92.php",
+      "host": "soddy-daisy.org",
+      "state": "TN",
+      "reason": "directory of other funders' programs, not a program page; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:37:01.245Z"
+    },
+    "https://www.tn.gov/tema/ready-communities/grants/governor-s-response-and-recovery-fund": {
+      "url": "https://www.tn.gov/tema/ready-communities/grants/governor-s-response-and-recovery-fund",
+      "host": "tn.gov",
+      "state": "TN",
+      "reason": "deadline has passed (2026-11-20)",
+      "rejectedAt": "2026-12-27T17:37:01.245Z"
+    },
+    "https://chattanooga.gov/business/funds-finder/small-business-incentive": {
+      "url": "https://chattanooga.gov/business/funds-finder/small-business-incentive",
+      "host": "chattanooga.gov",
+      "state": "TN",
+      "reason": "no application route",
+      "rejectedAt": "2026-12-27T17:37:01.245Z"
+    },
+    "https://www.tn.gov/rural/search-for-grants---resources.html": {
+      "url": "https://www.tn.gov/rural/search-for-grants---resources.html",
+      "host": "tn.gov",
+      "state": "TN",
+      "reason": "no application route",
+      "rejectedAt": "2026-12-27T17:37:01.245Z"
+    },
+    "https://www.greenvillesc.gov/opportunity-community-development-grant": {
+      "url": "https://www.greenvillesc.gov/opportunity-community-development-grant",
+      "host": "greenvillesc.gov",
+      "state": "SC",
+      "reason": "program hub, not one program; reader text: program hub, not one program",
+      "rejectedAt": "2026-12-27T17:37:07.147Z"
+    },
+    "https://grantfinder.io/grants/62148": {
+      "url": "https://grantfinder.io/grants/62148",
+      "host": "grantfinder.io",
+      "state": "SC",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:37:07.147Z"
+    },
+    "https://scepscor.org/sc-epscor-phase-0": {
+      "url": "https://scepscor.org/sc-epscor-phase-0",
+      "host": "scepscor.org",
+      "state": "SC",
+      "reason": "deadline has passed (2026-01-15); reader text: deadline has passed (2026-01-15)",
+      "rejectedAt": "2026-12-27T17:37:07.147Z"
+    },
+    "https://www.abbevillecitysc.com/331/Small-Business-Grants": {
+      "url": "https://www.abbevillecitysc.com/331/Small-Business-Grants",
+      "host": "abbevillecitysc.com",
+      "state": "SC",
+      "reason": "no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:37:07.147Z"
+    },
+    "https://www.sumtersc.gov/downtown-sumter/facade-grant-program": {
+      "url": "https://www.sumtersc.gov/downtown-sumter/facade-grant-program",
+      "host": "sumtersc.gov",
+      "state": "SC",
+      "reason": "reads as a loan, equity or royalty program; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:37:07.147Z"
+    },
+    "https://www.cityofaikensc.gov/offices/neighborhood-services/facade-improvement-program": {
+      "url": "https://www.cityofaikensc.gov/offices/neighborhood-services/facade-improvement-program",
+      "host": "cityofaikensc.gov",
+      "state": "SC",
+      "reason": "no application route",
+      "rejectedAt": "2026-12-27T17:37:07.147Z"
+    },
+    "https://westcolumbiasc.gov/grant-programs": {
+      "url": "https://westcolumbiasc.gov/grant-programs",
+      "host": "westcolumbiasc.gov",
+      "state": "SC",
+      "reason": "deadline has passed (2024-10-08); reader text: deadline has passed (2024-10-08)",
+      "rejectedAt": "2026-12-27T17:37:07.147Z"
+    },
+    "https://www.yorksc.gov/community-engagement/page/city-york-downtown-improvement-grant-program": {
+      "url": "https://www.yorksc.gov/community-engagement/page/city-york-downtown-improvement-grant-program",
+      "host": "yorksc.gov",
+      "state": "SC",
+      "reason": "no application route",
+      "rejectedAt": "2026-12-27T17:37:07.147Z"
+    },
+    "https://scbos.sc.gov/business-support/business-resources/research-and-funding": {
+      "url": "https://scbos.sc.gov/business-support/business-resources/research-and-funding",
+      "host": "scbos.sc.gov",
+      "state": "SC",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:37:07.147Z"
+    },
+    "https://agriculture.sc.gov/farm-and-business-support/grants": {
+      "url": "https://agriculture.sc.gov/farm-and-business-support/grants",
+      "host": "agriculture.sc.gov",
+      "state": "SC",
+      "reason": "no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:37:07.147Z"
+    },
+    "https://www.elizabethton.org/news_detail_T2_R319.php": {
+      "url": "https://www.elizabethton.org/news_detail_T2_R319.php",
+      "host": "elizabethton.org",
+      "state": "TN",
+      "reason": "no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:54:35.198Z"
+    },
+    "https://www.eastridgetn.gov/uploads/economic_development_8_1685355786.pdf": {
+      "url": "https://www.eastridgetn.gov/uploads/economic_development_8_1685355786.pdf",
+      "host": "eastridgetn.gov",
+      "state": "TN",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:35.198Z"
+    },
+    "https://www.kingsporttn.gov/wp-content/uploads/2026/04/Facade-Grant-Application-March-2026.pdf": {
+      "url": "https://www.kingsporttn.gov/wp-content/uploads/2026/04/Facade-Grant-Application-March-2026.pdf",
+      "host": "kingsporttn.gov",
+      "state": "TN",
+      "reason": "who may apply is not quoted from the funder page; no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:54:35.198Z"
+    },
+    "https://www.tn.gov/tema/assistance/assistance-for-small-businesses.html": {
+      "url": "https://www.tn.gov/tema/assistance/assistance-for-small-businesses.html",
+      "host": "tn.gov",
+      "state": "TN",
+      "reason": "no funding language",
+      "rejectedAt": "2026-12-27T17:54:35.198Z"
+    },
+    "https://www.tn.gov/ecd/small-business/tninvestco/tninvestco-faq.html": {
+      "url": "https://www.tn.gov/ecd/small-business/tninvestco/tninvestco-faq.html",
+      "host": "tn.gov",
+      "state": "TN",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:35.198Z"
+    },
+    "https://www.tn.gov/agriculture/businesses/aef.html": {
+      "url": "https://www.tn.gov/agriculture/businesses/aef.html",
+      "host": "tn.gov",
+      "state": "TN",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:54:35.198Z"
+    },
+    "https://www.bristoltn.gov/1482/IDB-Grants": {
+      "url": "https://www.bristoltn.gov/1482/IDB-Grants",
+      "host": "bristoltn.gov",
+      "state": "TN",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:35.198Z"
+    },
+    "https://www.jonesboroughtn.org/downtown-jonesborough-facade-architectural-improvement-grant-program": {
+      "url": "https://www.jonesboroughtn.org/downtown-jonesborough-facade-architectural-improvement-grant-program",
+      "host": "jonesboroughtn.org",
+      "state": "TN",
+      "reason": "deadline has passed (2023-09-01); reader text: no application route",
+      "rejectedAt": "2026-12-27T17:54:35.198Z"
+    },
+    "https://grantexec.com/grants/cf8f7e9b-8249-4728-87cb-89e6f80c36ce": {
+      "url": "https://grantexec.com/grants/cf8f7e9b-8249-4728-87cb-89e6f80c36ce",
+      "host": "grantexec.com",
+      "state": "TN",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:35.198Z"
+    },
+    "https://twu.edu/center-women-entrepreneurs/startup/grant-guidelines": {
+      "url": "https://twu.edu/center-women-entrepreneurs/startup/grant-guidelines",
+      "host": "twu.edu",
+      "state": "TX",
+      "reason": "deadline has passed (2021-08-11); reader text: deadline has passed (2021-08-11)",
+      "rejectedAt": "2026-12-27T17:54:49.579Z"
+    },
+    "https://pharredc.com/small-business-grant": {
+      "url": "https://pharredc.com/small-business-grant",
+      "host": "pharredc.com",
+      "state": "TX",
+      "reason": "page says applications are closed; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:49.579Z"
+    },
+    "https://www.acceleratefortworth.org/grants": {
+      "url": "https://www.acceleratefortworth.org/grants",
+      "host": "acceleratefortworth.org",
+      "state": "TX",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:49.579Z"
+    },
+    "https://midlothian.tx.us/1010/Facade-Improvement-Program-Grant": {
+      "url": "https://midlothian.tx.us/1010/Facade-Improvement-Program-Grant",
+      "host": "midlothian.tx.us",
+      "state": "TX",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:49.579Z"
+    },
+    "https://rosenbergtx.gov/442/Business-Improvement-Grants": {
+      "url": "https://rosenbergtx.gov/442/Business-Improvement-Grants",
+      "host": "rosenbergtx.gov",
+      "state": "TX",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:49.579Z"
+    },
+    "https://www.twc.texas.gov/programs/skills-small-business": {
+      "url": "https://www.twc.texas.gov/programs/skills-small-business",
+      "host": "twc.texas.gov",
+      "state": "TX",
+      "reason": "page too small to judge; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:49.579Z"
+    },
+    "https://gov.texas.gov/business/page/financing-and-capital": {
+      "url": "https://gov.texas.gov/business/page/financing-and-capital",
+      "host": "gov.texas.gov",
+      "state": "TX",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:49.579Z"
+    },
+    "https://gov.texas.gov/apps/business/portal": {
+      "url": "https://gov.texas.gov/apps/business/portal",
+      "host": "gov.texas.gov",
+      "state": "TX",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:49.579Z"
+    },
+    "https://www.cibolotx.gov/news_detail_T28_R78.php": {
+      "url": "https://www.cibolotx.gov/news_detail_T28_R78.php",
+      "host": "cibolotx.gov",
+      "state": "TX",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:49.579Z"
+    },
+    "https://harlingenedc.civicserve.com/applicant/180424/new-application/details/0": {
+      "url": "https://harlingenedc.civicserve.com/applicant/180424/new-application/details/0",
+      "host": "harlingenedc.civicserve.com",
+      "state": "TX",
+      "reason": "geography does not name TX",
+      "rejectedAt": "2026-12-27T17:54:49.579Z"
+    },
+    "https://www.harlingenedc.com/incentives/revitalize-harlingen": {
+      "url": "https://www.harlingenedc.com/incentives/revitalize-harlingen",
+      "host": "harlingenedc.com",
+      "state": "TX",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:54:49.579Z"
+    },
+    "https://grantdb.org/states/south-carolina": {
+      "url": "https://grantdb.org/states/south-carolina",
+      "host": "grantdb.org",
+      "state": "SC",
+      "reason": "no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:55:21.498Z"
+    },
+    "https://www.sccommerce.com/incentives-grants/grants": {
+      "url": "https://www.sccommerce.com/incentives-grants/grants",
+      "host": "sccommerce.com",
+      "state": "SC",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:55:21.498Z"
+    },
+    "https://gusto.com/resources/states/south-carolina/business-grants-and-loans": {
+      "url": "https://gusto.com/resources/states/south-carolina/business-grants-and-loans",
+      "host": "gusto.com",
+      "state": "SC",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:55:21.498Z"
+    },
+    "https://www.northaugustasc.gov/home/showpublisheddocument/17808/637133894001800000": {
+      "url": "https://www.northaugustasc.gov/home/showpublisheddocument/17808/637133894001800000",
+      "host": "northaugustasc.gov",
+      "state": "SC",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:55:21.498Z"
+    },
+    "https://experiencecamdensc.com/city-of-camden-accepting-applications-for-facade-grant-program": {
+      "url": "https://experiencecamdensc.com/city-of-camden-accepting-applications-for-facade-grant-program",
+      "host": "experiencecamdensc.com",
+      "state": "SC",
+      "reason": "deadline has passed (2026-10-30); reader text: deadline has passed (2026-10-30)",
+      "rejectedAt": "2026-12-27T17:55:21.498Z"
+    },
+    "https://fountaininn.org/FormCenter/Main-Street-Grant-Applications-43/Main-Street-Facade-Grant-2026-120": {
+      "url": "https://fountaininn.org/FormCenter/Main-Street-Grant-Applications-43/Main-Street-Facade-Grant-2026-120",
+      "host": "fountaininn.org",
+      "state": "SC",
+      "reason": "who may apply is not quoted from the funder page; no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:55:21.498Z"
+    },
+    "https://www.rd.usda.gov/programs-services/business-programs/rural-business-development-grants-21": {
+      "url": "https://www.rd.usda.gov/programs-services/business-programs/rural-business-development-grants-21",
+      "host": "rd.usda.gov",
+      "state": "SC",
+      "reason": "deadline has passed (2026-06-15)",
+      "rejectedAt": "2026-12-27T17:55:21.498Z"
+    },
+    "https://www.rd.usda.gov/programs-services/business-programs/value-added-producer-grants-30": {
+      "url": "https://www.rd.usda.gov/programs-services/business-programs/value-added-producer-grants-30",
+      "host": "rd.usda.gov",
+      "state": "SC",
+      "reason": "deadline has passed (2026-02-17)",
+      "rejectedAt": "2026-12-27T17:55:21.498Z"
+    },
+    "https://www.rd.usda.gov/programs-services/business-programs/rural-microentrepreneur-assistance-program-25": {
+      "url": "https://www.rd.usda.gov/programs-services/business-programs/rural-microentrepreneur-assistance-program-25",
+      "host": "rd.usda.gov",
+      "state": "SC",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:55:21.498Z"
+    },
+    "https://www.mainstreetfountaininn.com/resources/mainstreetgrant": {
+      "url": "https://www.mainstreetfountaininn.com/resources/mainstreetgrant",
+      "host": "mainstreetfountaininn.com",
+      "state": "SC",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:55:21.498Z"
+    },
+    "https://www.rockhillusa.com/business-support/development-incentives": {
+      "url": "https://www.rockhillusa.com/business-support/development-incentives",
+      "host": "rockhillusa.com",
+      "state": "SC",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:55:21.498Z"
+    },
+    "https://experiencecamdensc.com/city-of-camden-facade-grants-help-spur-more-than-157000-in-property-improvements": {
+      "url": "https://experiencecamdensc.com/city-of-camden-facade-grants-help-spur-more-than-157000-in-property-improvements",
+      "host": "experiencecamdensc.com",
+      "state": "SC",
+      "reason": "no application route on the funder's own domain; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:55:21.498Z"
+    },
+    "https://goed.nv.gov/small-business-support": {
+      "url": "https://goed.nv.gov/small-business-support",
+      "host": "goed.nv.gov",
+      "state": "NV",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.business.nv.gov/business-resource-hub/access-to-capital/grants-and-incentives": {
+      "url": "https://www.business.nv.gov/business-resource-hub/access-to-capital/grants-and-incentives",
+      "host": "business.nv.gov",
+      "state": "NV",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://startupowl.com/fund/grants/nevada": {
+      "url": "https://startupowl.com/fund/grants/nevada",
+      "host": "startupowl.com",
+      "state": "NV",
+      "reason": "deadline has passed (2026-09-12)",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.nevadacityca.gov/213/Forms-Applications": {
+      "url": "https://www.nevadacityca.gov/213/Forms-Applications",
+      "host": "nevadacityca.gov",
+      "state": "NV",
+      "reason": "no funding language",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.nevadacityca.gov/173/Sidewalk-Cost-Share-Program": {
+      "url": "https://www.nevadacityca.gov/173/Sidewalk-Cost-Share-Program",
+      "host": "nevadacityca.gov",
+      "state": "NV",
+      "reason": "no funding language",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.reno.gov/business-development/economic-development-redevelopment/restore-reno-facade-tenant-improvement-program.php": {
+      "url": "https://www.reno.gov/business-development/economic-development-redevelopment/restore-reno-facade-tenant-improvement-program.php",
+      "host": "reno.gov",
+      "state": "NV",
+      "reason": "page says applications are closed; reader text: page says applications are closed",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://agri.nv.gov/Administration/Grant_Opportunities": {
+      "url": "https://agri.nv.gov/Administration/Grant_Opportunities",
+      "host": "agri.nv.gov",
+      "state": "NV",
+      "reason": "deadline has passed (2026-12-11); reader text: deadline has passed (2026-12-11)",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.business.nv.gov/programs/new-markets-jobs-act-program": {
+      "url": "https://www.business.nv.gov/programs/new-markets-jobs-act-program",
+      "host": "business.nv.gov",
+      "state": "NV",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://renoreup.com/programs-incentives/restore": {
+      "url": "https://renoreup.com/programs-incentives/restore",
+      "host": "renoreup.com",
+      "state": "NV",
+      "reason": "page says applications are closed",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.reno.gov/Documents/Government/City%20Council/Memos%20to%20the%20Mayor%20and%20Council/Memos%20to%20the%20Redevelopment%20Agency%20Board/2025/Redevelopment%20Agency%202025%20ReStore%20Program.pdf": {
+      "url": "https://www.reno.gov/Documents/Government/City%20Council/Memos%20to%20the%20Mayor%20and%20Council/Memos%20to%20the%20Redevelopment%20Agency%20Board/2025/Redevelopment%20Agency%202025%20ReStore%20Program.pdf",
+      "host": "reno.gov",
+      "state": "NV",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.reno.gov/Documents/Business%20and%20Development/Economic%20Development%20Redevelopment/ReStore%20Reno%20Facade%20and%20Tenant%20Improvement%20Program/ReStore%202025%20%20Program%20Summary%20v2.pdf": {
+      "url": "https://www.reno.gov/Documents/Business%20and%20Development/Economic%20Development%20Redevelopment/ReStore%20Reno%20Facade%20and%20Tenant%20Improvement%20Program/ReStore%202025%20%20Program%20Summary%20v2.pdf",
+      "host": "reno.gov",
+      "state": "NV",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://nyc-business.nyc.gov/nycbusiness/business-services/recruitment-and-training/customized-training-grant-program": {
+      "url": "https://nyc-business.nyc.gov/nycbusiness/business-services/recruitment-and-training/customized-training-grant-program",
+      "host": "nyc-business.nyc.gov",
+      "state": "NY",
+      "reason": "deadline has passed (2026-07-03); reader text: deadline has passed (2026-07-03)",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://esd.ny.gov/doing-business-ny/small-business-hub": {
+      "url": "https://esd.ny.gov/doing-business-ny/small-business-hub",
+      "host": "esd.ny.gov",
+      "state": "NY",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.nywcc.org/grants": {
+      "url": "https://www.nywcc.org/grants",
+      "host": "nywcc.org",
+      "state": "NY",
+      "reason": "no application route; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.nyc.gov/site/sbs/neighborhoods/storefront-improvement.page": {
+      "url": "https://www.nyc.gov/site/sbs/neighborhoods/storefront-improvement.page",
+      "host": "nyc.gov",
+      "state": "NY",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.nyc.gov/site/sbs/neighborhoods/grants.page": {
+      "url": "https://www.nyc.gov/site/sbs/neighborhoods/grants.page",
+      "host": "nyc.gov",
+      "state": "NY",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.jghbid.org/storefront-improvement-grant": {
+      "url": "https://www.jghbid.org/storefront-improvement-grant",
+      "host": "jghbid.org",
+      "state": "NY",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.marbletown.gov/home-page/page/entrepreneur-employment-grant-program": {
+      "url": "https://www.marbletown.gov/home-page/page/entrepreneur-employment-grant-program",
+      "host": "marbletown.gov",
+      "state": "NY",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.ulstercountyny.gov/Departments/Economic-Development/Entrepreneur-Employment-Grant-Program": {
+      "url": "https://www.ulstercountyny.gov/Departments/Economic-Development/Entrepreneur-Employment-Grant-Program",
+      "host": "ulstercountyny.gov",
+      "state": "NY",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.oswegocountyny.gov/news_detail_T17_R4646.php": {
+      "url": "https://www.oswegocountyny.gov/news_detail_T17_R4646.php",
+      "host": "oswegocountyny.gov",
+      "state": "NY",
+      "reason": "no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://portwashingtonbid.org/grants": {
+      "url": "https://portwashingtonbid.org/grants",
+      "host": "portwashingtonbid.org",
+      "state": "NY",
+      "reason": "deadline has passed (2026-11-30); reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://mybnews.com/grants-open-now": {
+      "url": "https://mybnews.com/grants-open-now",
+      "host": "mybnews.com",
+      "state": "NY",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://williamsburg.smapply.io/prog/SBIG": {
+      "url": "https://williamsburg.smapply.io/prog/SBIG",
+      "host": "williamsburg.smapply.io",
+      "state": "NY",
+      "reason": "geography does not name NY",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.jobsohio.com/incentives-programs/support-for-small-businesses": {
+      "url": "https://www.jobsohio.com/incentives-programs/support-for-small-businesses",
+      "host": "jobsohio.com",
+      "state": "OH",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.ohiose.com/data-and-resources/grants-&-incentives/jobsohio-small-business-grant": {
+      "url": "https://www.ohiose.com/data-and-resources/grants-&-incentives/jobsohio-small-business-grant",
+      "host": "ohiose.com",
+      "state": "OH",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://jobsohio.my.salesforce-sites.com/websubmission/SmallBusinessGrantSubmission": {
+      "url": "https://jobsohio.my.salesforce-sites.com/websubmission/SmallBusinessGrantSubmission",
+      "host": "jobsohio.my.salesforce-sites.com",
+      "state": "OH",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.wyomingohio.gov/402/2026-Faade-Grant-Program": {
+      "url": "https://www.wyomingohio.gov/402/2026-Faade-Grant-Program",
+      "host": "wyomingohio.gov",
+      "state": "OH",
+      "reason": "deadline has passed (2026-04-01)",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.troyohio.gov/departments/development/business_development/revitalize_troy_program.php": {
+      "url": "https://www.troyohio.gov/departments/development/business_development/revitalize_troy_program.php",
+      "host": "troyohio.gov",
+      "state": "OH",
+      "reason": "no usable title; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.fairfield-city.org/1337/Commercial-Revitalization-Grant": {
+      "url": "https://www.fairfield-city.org/1337/Commercial-Revitalization-Grant",
+      "host": "fairfield-city.org",
+      "state": "OH",
+      "reason": "no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://ohioairquality.ohio.gov/incentives-and-financing/small-business-assistance": {
+      "url": "https://ohioairquality.ohio.gov/incentives-and-financing/small-business-assistance",
+      "host": "ohioairquality.ohio.gov",
+      "state": "OH",
+      "reason": "no funding language; reader text: no funding language",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://grants.ohio.gov/funding-opportunities": {
+      "url": "https://grants.ohio.gov/funding-opportunities",
+      "host": "grants.ohio.gov",
+      "state": "OH",
+      "reason": "privacy policy, sign-in, help, certification or article page, not a program; reader text: privacy policy, sign-in, help, certification or article page, not a program",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://eastpalestine-oh.gov/forms/business-vibrancy-grant-program": {
+      "url": "https://eastpalestine-oh.gov/forms/business-vibrancy-grant-program",
+      "host": "eastpalestine-oh.gov",
+      "state": "OH",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.bgohio.gov/715/Downtown-Facade-Enhancement-Program": {
+      "url": "https://www.bgohio.gov/715/Downtown-Facade-Enhancement-Program",
+      "host": "bgohio.gov",
+      "state": "OH",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.cityofdelawareoh.gov/Government/Departments/Planning-Community-Development/Fair-Housing-and-Grants": {
+      "url": "https://www.cityofdelawareoh.gov/Government/Departments/Planning-Community-Development/Fair-Housing-and-Grants",
+      "host": "cityofdelawareoh.gov",
+      "state": "OH",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.lebanonohio.gov/business/businessincentives.php": {
+      "url": "https://www.lebanonohio.gov/business/businessincentives.php",
+      "host": "lebanonohio.gov",
+      "state": "OH",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.okcommerce.gov/doing-business/business-services/trade-export-services/step-fund": {
+      "url": "https://www.okcommerce.gov/doing-business/business-services/trade-export-services/step-fund",
+      "host": "okcommerce.gov",
+      "state": "OK",
+      "reason": "no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://oklahoma.gov/business/plan/financing-and-grants.html": {
+      "url": "https://oklahoma.gov/business/plan/financing-and-grants.html",
+      "host": "oklahoma.gov",
+      "state": "OK",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://oklahoma.gov/ocast/funding-opportunities.html": {
+      "url": "https://oklahoma.gov/ocast/funding-opportunities.html",
+      "host": "oklahoma.gov",
+      "state": "OK",
+      "reason": "privacy policy, sign-in, help, certification or article page, not a program; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.okc.gov/Infrastructure-Development/Development-Planning/Financial-Assistance": {
+      "url": "https://www.okc.gov/Infrastructure-Development/Development-Planning/Financial-Assistance",
+      "host": "okc.gov",
+      "state": "OK",
+      "reason": "no funding language",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://westvillageokc.com/first-16-feet": {
+      "url": "https://westvillageokc.com/first-16-feet",
+      "host": "westvillageokc.com",
+      "state": "OK",
+      "reason": "deadline has passed (2026-02-27); reader text: deadline has passed (2026-02-27)",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.theallianceokc.org/post/program-to-help-small-businesses-nonprofits-1": {
+      "url": "https://www.theallianceokc.org/post/program-to-help-small-businesses-nonprofits-1",
+      "host": "theallianceokc.org",
+      "state": "OK",
+      "reason": "no funding language; reader text: no funding language",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.cityofcoweta-ok.gov/347/Small-Business-Beautification-Building-I": {
+      "url": "https://www.cityofcoweta-ok.gov/347/Small-Business-Beautification-Building-I",
+      "host": "cityofcoweta-ok.gov",
+      "state": "OK",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.okcommerce.gov/oklahoma-department-of-commerce-receives-2026-sba-state-trade-expansion-program-funding": {
+      "url": "https://www.okcommerce.gov/oklahoma-department-of-commerce-receives-2026-sba-state-trade-expansion-program-funding",
+      "host": "okcommerce.gov",
+      "state": "OK",
+      "reason": "no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.okcommerce.gov/doing-business/business-services/oklahoma-business-relief-program": {
+      "url": "https://www.okcommerce.gov/doing-business/business-services/oklahoma-business-relief-program",
+      "host": "okcommerce.gov",
+      "state": "OK",
+      "reason": "geography does not name OK",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.bixbyok.gov/709/Downtown-Bixby-Facade-Grant": {
+      "url": "https://www.bixbyok.gov/709/Downtown-Bixby-Facade-Grant",
+      "host": "bixbyok.gov",
+      "state": "OK",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.elrenook.gov/334/Downtown-Route-66-Reinvestment-Program": {
+      "url": "https://www.elrenook.gov/334/Downtown-Route-66-Reinvestment-Program",
+      "host": "elrenook.gov",
+      "state": "OK",
+      "reason": "no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://grantedai.com/grants/small-business-renovation-grant-enid-regional-development-alliance-erda-61f073d1": {
+      "url": "https://grantedai.com/grants/small-business-renovation-grant-enid-regional-development-alliance-erda-61f073d1",
+      "host": "grantedai.com",
+      "state": "OK",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.oregon.gov/biz/programs/meta/pages/default.aspx": {
+      "url": "https://www.oregon.gov/biz/programs/meta/pages/default.aspx",
+      "host": "oregon.gov",
+      "state": "OR",
+      "reason": "deadline has passed (2026-11-23); reader text: deadline has passed (2026-11-23)",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.oregon.gov/biz/programs/pages/sbsf.aspx": {
+      "url": "https://www.oregon.gov/biz/programs/pages/sbsf.aspx",
+      "host": "oregon.gov",
+      "state": "OR",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.oregon.gov/biz/programs/homeareas/fundbusiness/pages/default.aspx": {
+      "url": "https://www.oregon.gov/biz/programs/homeareas/fundbusiness/pages/default.aspx",
+      "host": "oregon.gov",
+      "state": "OR",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.greshamoregon.gov/rockwood-storefront-improvement-grant": {
+      "url": "https://www.greshamoregon.gov/rockwood-storefront-improvement-grant",
+      "host": "greshamoregon.gov",
+      "state": "OR",
+      "reason": "no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.forestgrove-or.gov/322/Storefront-Improvement-Grant-Program": {
+      "url": "https://www.forestgrove-or.gov/322/Storefront-Improvement-Grant-Program",
+      "host": "forestgrove-or.gov",
+      "state": "OR",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.oregon.gov/biz/programs/sbma/pages/default.aspx": {
+      "url": "https://www.oregon.gov/biz/programs/sbma/pages/default.aspx",
+      "host": "oregon.gov",
+      "state": "OR",
+      "reason": "deadline has passed (2023-01-27); reader text: deadline has passed (2023-01-27)",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.portland.gov/bps/com-tech/digital-equity/digital-transformation-grant": {
+      "url": "https://www.portland.gov/bps/com-tech/digital-equity/digital-transformation-grant",
+      "host": "portland.gov",
+      "state": "OR",
+      "reason": "deadline has passed (2024-04-19); reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://bendoregon.gov/departments/community-development/economic-development-department/small-business-assistance-grant-program": {
+      "url": "https://bendoregon.gov/departments/community-development/economic-development-department/small-business-assistance-grant-program",
+      "host": "bendoregon.gov",
+      "state": "OR",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.canbyoregon.gov/econ-dev/page/facade-improvement-program": {
+      "url": "https://www.canbyoregon.gov/econ-dev/page/facade-improvement-program",
+      "host": "canbyoregon.gov",
+      "state": "OR",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.brookings.or.us/362/Facade-Improvement-Grant-Program": {
+      "url": "https://www.brookings.or.us/362/Facade-Improvement-Grant-Program",
+      "host": "brookings.or.us",
+      "state": "OR",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.phoenixoregon.gov/community-economic-development/economic-development-2/incentives-tools": {
+      "url": "https://www.phoenixoregon.gov/community-economic-development/economic-development-2/incentives-tools",
+      "host": "phoenixoregon.gov",
+      "state": "OR",
+      "reason": "who may apply is not quoted from the funder page",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.pa.gov/agencies/dep/programs-and-services/grants-loans-rebates/small-business-ombudsmans-office/small-business-advantage-grant": {
+      "url": "https://www.pa.gov/agencies/dep/programs-and-services/grants-loans-rebates/small-business-ombudsmans-office/small-business-advantage-grant",
+      "host": "pa.gov",
+      "state": "PA",
+      "reason": "deadline has passed (2026-09-11); reader text: deadline has passed (2026-09-11)",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.pa.gov/services/coa/apply-for-a-creative-entrepreneur-accelerator-grant": {
+      "url": "https://www.pa.gov/services/coa/apply-for-a-creative-entrepreneur-accelerator-grant",
+      "host": "pa.gov",
+      "state": "PA",
+      "reason": "who may apply is not quoted from the funder page; no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://ignitecdfi.com/service_details/ignite-business-capital-microgrant": {
+      "url": "https://ignitecdfi.com/service_details/ignite-business-capital-microgrant",
+      "host": "ignitecdfi.com",
+      "state": "PA",
+      "reason": "program hub, not one program; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://scrantonpa.gov/scranton-opens-new-program-for-business-facade-improvements": {
+      "url": "https://scrantonpa.gov/scranton-opens-new-program-for-business-facade-improvements",
+      "host": "scrantonpa.gov",
+      "state": "PA",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.johnstownpa.gov/departments/economic_development/facade_improvement_program.php": {
+      "url": "https://www.johnstownpa.gov/departments/economic_development/facade_improvement_program.php",
+      "host": "johnstownpa.gov",
+      "state": "PA",
+      "reason": "no funding language; reader text: no funding language",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.phila.gov/programs/storefront-improvement-program": {
+      "url": "https://www.phila.gov/programs/storefront-improvement-program",
+      "host": "phila.gov",
+      "state": "PA",
+      "reason": "geography does not name PA",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.pa.gov/grants": {
+      "url": "https://www.pa.gov/grants",
+      "host": "pa.gov",
+      "state": "PA",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://dced.pa.gov/program": {
+      "url": "https://dced.pa.gov/program",
+      "host": "dced.pa.gov",
+      "state": "PA",
+      "reason": "deadline has passed (2020-03-27); reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://dced.pa.gov/how-to-apply": {
+      "url": "https://dced.pa.gov/how-to-apply",
+      "host": "dced.pa.gov",
+      "state": "PA",
+      "reason": "privacy policy, sign-in, help, certification or article page, not a program; reader text: privacy policy, sign-in, help, certification or article page, not a program",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://unioncitypa.us/borough/union-city-pride-facade-improvement-interior-structural-improvement-grant-program": {
+      "url": "https://unioncitypa.us/borough/union-city-pride-facade-improvement-interior-structural-improvement-grant-program",
+      "host": "unioncitypa.us",
+      "state": "PA",
+      "reason": "deadline has passed (2022-09-16); reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.norristown.gov/DocumentCenter/View/6438/2024-Historical-Facade-Program-Information-PDF": {
+      "url": "https://www.norristown.gov/DocumentCenter/View/6438/2024-Historical-Facade-Program-Information-PDF",
+      "host": "norristown.gov",
+      "state": "PA",
+      "reason": "no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://unioncitypa.us/pdf/GuidelinesAndApplication-UCBoroughFacadeImprovementAndInteriorStructuralGrantProgram.pdf": {
+      "url": "https://unioncitypa.us/pdf/GuidelinesAndApplication-UCBoroughFacadeImprovementAndInteriorStructuralGrantProgram.pdf",
+      "host": "unioncitypa.us",
+      "state": "PA",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://commerceri.com/business-assistance/programs-services": {
+      "url": "https://commerceri.com/business-assistance/programs-services",
+      "host": "commerceri.com",
+      "state": "RI",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.rimba.org/rhode-island-commerce-announces-launch-of-grant-program-to-help-reduce-small-business-energy-costs": {
+      "url": "https://www.rimba.org/rhode-island-commerce-announces-launch-of-grant-program-to-help-reduce-small-business-energy-costs",
+      "host": "rimba.org",
+      "state": "RI",
+      "reason": "no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://stategrantsguide.com/rhode-island/small-business-grants": {
+      "url": "https://stategrantsguide.com/rhode-island/small-business-grants",
+      "host": "stategrantsguide.com",
+      "state": "RI",
+      "reason": "deadline has passed (2026-09-23)",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.northkingstownri.gov/930/Post-Road-Facade-Improvement-Program": {
+      "url": "https://www.northkingstownri.gov/930/Post-Road-Facade-Improvement-Program",
+      "host": "northkingstownri.gov",
+      "state": "RI",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://www.warwickri.gov/258/Apponaug-Village-Faade-Program": {
+      "url": "https://www.warwickri.gov/258/Apponaug-Village-Faade-Program",
+      "host": "warwickri.gov",
+      "state": "RI",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://pawtucketri.gov/city-of-pawtucket-announces-launch-of-arpa-funded-building-improvement-program-grant": {
+      "url": "https://pawtucketri.gov/city-of-pawtucket-announces-launch-of-arpa-funded-building-improvement-program-grant",
+      "host": "pawtucketri.gov",
+      "state": "RI",
+      "reason": "deadline has passed (2024-08-09); reader text: deadline has passed (2024-08-09)",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://pawtucketri.gov/small-business-grant-relief": {
+      "url": "https://pawtucketri.gov/small-business-grant-relief",
+      "host": "pawtucketri.gov",
+      "state": "RI",
+      "reason": "no application route on the funder's own domain; reader text: page too small to judge",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://controller.admin.ri.gov/grants-management/state-rhode-island-grant-funding-opportunities": {
+      "url": "https://controller.admin.ri.gov/grants-management/state-rhode-island-grant-funding-opportunities",
+      "host": "controller.admin.ri.gov",
+      "state": "RI",
+      "reason": "privacy policy, sign-in, help, certification or article page, not a program",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://stac.ri.gov/find-funding/innovate-ri-fund": {
+      "url": "https://stac.ri.gov/find-funding/innovate-ri-fund",
+      "host": "stac.ri.gov",
+      "state": "RI",
+      "reason": "no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://northkingstownri.gov/930/Post-Road-Facade-Improvement-Program": {
+      "url": "https://northkingstownri.gov/930/Post-Road-Facade-Improvement-Program",
+      "host": "northkingstownri.gov",
+      "state": "RI",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://commerceri.com/main-street-ri-streetscape-improvement-fund": {
+      "url": "https://commerceri.com/main-street-ri-streetscape-improvement-fund",
+      "host": "commerceri.com",
+      "state": "RI",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://growsmartri.org/facade-improvement": {
+      "url": "https://growsmartri.org/facade-improvement",
+      "host": "growsmartri.org",
+      "state": "RI",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T17:56:32.638Z"
+    },
+    "https://sdgoed.com/program/proof-of-concept": {
+      "url": "https://sdgoed.com/program/proof-of-concept",
+      "host": "sdgoed.com",
+      "state": "SD",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://southdakotatrade.com/step-grant-program": {
+      "url": "https://southdakotatrade.com/step-grant-program",
+      "host": "southdakotatrade.com",
+      "state": "SD",
+      "reason": "program hub, not one program; reader text: program hub, not one program",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://sdgoed.com/financing-incentives": {
+      "url": "https://sdgoed.com/financing-incentives",
+      "host": "sdgoed.com",
+      "state": "SD",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.cityofbrookings-sd.gov/879/Downtown-Brookings-Grants-Incentives": {
+      "url": "https://www.cityofbrookings-sd.gov/879/Downtown-Brookings-Grants-Incentives",
+      "host": "cityofbrookings-sd.gov",
+      "state": "SD",
+      "reason": "who may apply is not quoted from the funder page; no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://cityofbrookings-sd.gov/DocumentCenter/View/19211/FAQs-for-Downtown-Brookings-Grants-and-Incentives": {
+      "url": "https://cityofbrookings-sd.gov/DocumentCenter/View/19211/FAQs-for-Downtown-Brookings-Grants-and-Incentives",
+      "host": "cityofbrookings-sd.gov",
+      "state": "SD",
+      "reason": "deadline has passed (2026-03-01)",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.rd.usda.gov/programs-services/business-programs/rural-microentrepreneur-assistance-program-9": {
+      "url": "https://www.rd.usda.gov/programs-services/business-programs/rural-microentrepreneur-assistance-program-9",
+      "host": "rd.usda.gov",
+      "state": "SD",
+      "reason": "reads as a loan, equity or royalty program",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://freshgrants.com/grants/sd-governors-giant-vision-2027": {
+      "url": "https://freshgrants.com/grants/sd-governors-giant-vision-2027",
+      "host": "freshgrants.com",
+      "state": "SD",
+      "reason": "who may apply is not quoted from the funder page",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://fundinglandscape.com/answers/south-dakota-grants-funding-guide-2026": {
+      "url": "https://fundinglandscape.com/answers/south-dakota-grants-funding-guide-2026",
+      "host": "fundinglandscape.com",
+      "state": "SD",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://sdgoed.com/program/redi-fund": {
+      "url": "https://sdgoed.com/program/redi-fund",
+      "host": "sdgoed.com",
+      "state": "SD",
+      "reason": "no application route; reader text: no funding language",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://sdgoed.com/program/south-dakota-works": {
+      "url": "https://sdgoed.com/program/south-dakota-works",
+      "host": "sdgoed.com",
+      "state": "SD",
+      "reason": "no application route; reader text: no funding language",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://business.utah.gov/grants-funding": {
+      "url": "https://business.utah.gov/grants-funding",
+      "host": "business.utah.gov",
+      "state": "UT",
+      "reason": "deadline has passed (2026-09-01); reader text: deadline has passed (2026-09-01)",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://business.utah.gov/event/economic-assistance-grant-fy27": {
+      "url": "https://business.utah.gov/event/economic-assistance-grant-fy27",
+      "host": "business.utah.gov",
+      "state": "UT",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.provo.gov/252/Commercial-Facade-Improvement-Program": {
+      "url": "https://www.provo.gov/252/Commercial-Facade-Improvement-Program",
+      "host": "provo.gov",
+      "state": "UT",
+      "reason": "no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.provo.gov/DocumentCenter/View/793/Commercial-Facade-Improvement-Program-Application-PDF": {
+      "url": "https://www.provo.gov/DocumentCenter/View/793/Commercial-Facade-Improvement-Program-Application-PDF",
+      "host": "provo.gov",
+      "state": "UT",
+      "reason": "no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://duchesne.utah.gov/duchesne-county-rural-county-grant-now-accepting-applications": {
+      "url": "https://duchesne.utah.gov/duchesne-county-rural-county-grant-now-accepting-applications",
+      "host": "duchesne.utah.gov",
+      "state": "UT",
+      "reason": "no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://loanistry.com/grants/states/utah.html": {
+      "url": "https://loanistry.com/grants/states/utah.html",
+      "host": "loanistry.com",
+      "state": "UT",
+      "reason": "who may apply does not include a for-profit business",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.sanjuancountyut.gov/310/SJC-Rural-County-Grant": {
+      "url": "https://www.sanjuancountyut.gov/310/SJC-Rural-County-Grant",
+      "host": "sanjuancountyut.gov",
+      "state": "UT",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://business.uintah.gov/microgrant": {
+      "url": "https://business.uintah.gov/microgrant",
+      "host": "business.uintah.gov",
+      "state": "UT",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.cedarcityut.gov/DocumentCenter/View/19027/2026-2027-Iron-County-SBG-Information-and-Application-Instructions-2": {
+      "url": "https://www.cedarcityut.gov/DocumentCenter/View/19027/2026-2027-Iron-County-SBG-Information-and-Application-Instructions-2",
+      "host": "cedarcityut.gov",
+      "state": "UT",
+      "reason": "directory of other funders' programs, not a program page",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.botetourtva.gov/FormCenter/Economic-Development-23/2026-Small-Business-Grant-Program-158": {
+      "url": "https://www.botetourtva.gov/FormCenter/Economic-Development-23/2026-Small-Business-Grant-Program-158",
+      "host": "botetourtva.gov",
+      "state": "VA",
+      "reason": "deadline has passed (2026-10-02); reader text: deadline has passed (2026-10-02)",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.hampton.gov/2378/Facade-Improvement-Grant": {
+      "url": "https://www.hampton.gov/2378/Facade-Improvement-Grant",
+      "host": "hampton.gov",
+      "state": "VA",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.vintonva.gov/215/Facade-Grant": {
+      "url": "https://www.vintonva.gov/215/Facade-Grant",
+      "host": "vintonva.gov",
+      "state": "VA",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.salemva.gov/867/Salem-Small-Business-Equipment-Investmen": {
+      "url": "https://www.salemva.gov/867/Salem-Small-Business-Equipment-Investmen",
+      "host": "salemva.gov",
+      "state": "VA",
+      "reason": "deadline has passed (2026-12-15)",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://grantcompass.co/virginia-small-business-grants": {
+      "url": "https://grantcompass.co/virginia-small-business-grants",
+      "host": "grantcompass.co",
+      "state": "VA",
+      "reason": "reads as a loan, equity or royalty program; reader text: no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://grantsmatched.com/us/virginia": {
+      "url": "https://grantsmatched.com/us/virginia",
+      "host": "grantsmatched.com",
+      "state": "VA",
+      "reason": "geography does not name VA",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.campbellcountyva.gov/1014/Start-Small-Campbell-Grant": {
+      "url": "https://www.campbellcountyva.gov/1014/Start-Small-Campbell-Grant",
+      "host": "campbellcountyva.gov",
+      "state": "VA",
+      "reason": "deadline has passed (2026-10-23)",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.accessportsmouthva.com/business-resources/eda-business-investment-grants": {
+      "url": "https://www.accessportsmouthva.com/business-resources/eda-business-investment-grants",
+      "host": "accessportsmouthva.com",
+      "state": "VA",
+      "reason": "program hub, not one program; reader text: program hub, not one program",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://norfolkdevelopment.com/capital-access-program": {
+      "url": "https://norfolkdevelopment.com/capital-access-program",
+      "host": "norfolkdevelopment.com",
+      "state": "VA",
+      "reason": "geography does not name VA",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://accd.vermont.gov/historic-preservation/funding/downtown-village-center-tax-credits": {
+      "url": "https://accd.vermont.gov/historic-preservation/funding/downtown-village-center-tax-credits",
+      "host": "accd.vermont.gov",
+      "state": "VT",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.brattleboro.com/downtown/facade-program": {
+      "url": "https://www.brattleboro.com/downtown/facade-program",
+      "host": "brattleboro.com",
+      "state": "VT",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.doververmont.com/media/11796": {
+      "url": "https://www.doververmont.com/media/11796",
+      "host": "doververmont.com",
+      "state": "VT",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://workinglands.vermont.gov/grant-contract-opportunities/overview": {
+      "url": "https://workinglands.vermont.gov/grant-contract-opportunities/overview",
+      "host": "workinglands.vermont.gov",
+      "state": "VT",
+      "reason": "page says applications are closed; reader text: page says applications are closed",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.business.wa.gov/site/alias__business/928/loans-and-grants.aspx": {
+      "url": "https://www.business.wa.gov/site/alias__business/928/loans-and-grants.aspx",
+      "host": "business.wa.gov",
+      "state": "WA",
+      "reason": "no application route on the funder's own domain; reader text: privacy policy, sign-in, help, certification or article page, not a program",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.commerce.wa.gov/access-to-capital": {
+      "url": "https://www.commerce.wa.gov/access-to-capital",
+      "host": "commerce.wa.gov",
+      "state": "WA",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://stategrantsguide.com/washington/small-business-grants": {
+      "url": "https://stategrantsguide.com/washington/small-business-grants",
+      "host": "stategrantsguide.com",
+      "state": "WA",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://dhcd.dc.gov/service/residential-and-community-services-programs": {
+      "url": "https://dhcd.dc.gov/service/residential-and-community-services-programs",
+      "host": "dhcd.dc.gov",
+      "state": "WA",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://cityofpa.us/487/Facade-and-Sign-Grant-Opportunities": {
+      "url": "https://cityofpa.us/487/Facade-and-Sign-Grant-Opportunities",
+      "host": "cityofpa.us",
+      "state": "WA",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://grantexec.com/grants/c32522c7-a88a-45cf-a7ed-ff19a34cfbfd": {
+      "url": "https://grantexec.com/grants/c32522c7-a88a-45cf-a7ed-ff19a34cfbfd",
+      "host": "grantexec.com",
+      "state": "WA",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://mcafax.com/notebook/small-business-grants-washington": {
+      "url": "https://mcafax.com/notebook/small-business-grants-washington",
+      "host": "mcafax.com",
+      "state": "WA",
+      "reason": "privacy policy, sign-in, help, certification or article page, not a program; reader text: privacy policy, sign-in, help, certification or article page, not a program",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://grantcalendar.com/state/washington": {
+      "url": "https://grantcalendar.com/state/washington",
+      "host": "grantcalendar.com",
+      "state": "WA",
+      "reason": "deadline has passed (2026-12-01); reader text: deadline has passed (2026-12-01)",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://latinochamber.us/king-county-community-reinvestment-small-business-grants": {
+      "url": "https://latinochamber.us/king-county-community-reinvestment-small-business-grants",
+      "host": "latinochamber.us",
+      "state": "WA",
+      "reason": "deadline has passed (2026-04-06); reader text: deadline has passed (2026-04-06)",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://fundhub.wa.gov/funding-opportunities": {
+      "url": "https://fundhub.wa.gov/funding-opportunities",
+      "host": "fundhub.wa.gov",
+      "state": "WA",
+      "reason": "page too small to judge",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.vernoncountywi.gov/departments/community_development/elevate_vernon_grant.php": {
+      "url": "https://www.vernoncountywi.gov/departments/community_development/elevate_vernon_grant.php",
+      "host": "vernoncountywi.gov",
+      "state": "WI",
+      "reason": "deadline has passed (2026-07-10); reader text: deadline has passed (2026-07-10)",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://grantexec.com/grants/0307838e-fb5b-47bd-a9ba-35e7e4b7a930": {
+      "url": "https://grantexec.com/grants/0307838e-fb5b-47bd-a9ba-35e7e4b7a930",
+      "host": "grantexec.com",
+      "state": "WI",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.westbendwi.gov/business/facade_grant_program.php": {
+      "url": "https://www.westbendwi.gov/business/facade_grant_program.php",
+      "host": "westbendwi.gov",
+      "state": "WI",
+      "reason": "deadline has passed (2026-12-20); reader text: deadline has passed (2026-12-20)",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.deperewi.gov/departments-services/economic-development/business-assistance-resources/fa-ade-grants": {
+      "url": "https://www.deperewi.gov/departments-services/economic-development/business-assistance-resources/fa-ade-grants",
+      "host": "deperewi.gov",
+      "state": "WI",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://datcp.wi.gov/Pages/News_Media/DATCPAcceptingApplicationsfor2027BuyLocal,BuyWisconsinGrantsUntilNovember4.aspx": {
+      "url": "https://datcp.wi.gov/Pages/News_Media/DATCPAcceptingApplicationsfor2027BuyLocal,BuyWisconsinGrantsUntilNovember4.aspx",
+      "host": "datcp.wi.gov",
+      "state": "WI",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://stategrantsguide.com/wisconsin/small-business-grants": {
+      "url": "https://stategrantsguide.com/wisconsin/small-business-grants",
+      "host": "stategrantsguide.com",
+      "state": "WI",
+      "reason": "deadline has passed (2026-10-02)",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://wedc.org/build-your-small-business": {
+      "url": "https://wedc.org/build-your-small-business",
+      "host": "wedc.org",
+      "state": "WI",
+      "reason": "no application route; reader text: no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://wedc.org/wedc-announces-1-5-million-in-grants-to-support-small-businesses-across-wisconsin": {
+      "url": "https://wedc.org/wedc-announces-1-5-million-in-grants-to-support-small-businesses-across-wisconsin",
+      "host": "wedc.org",
+      "state": "WI",
+      "reason": "program hub, not one program; reader text: program hub, not one program",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.lafayettecountywi.org/econdev/page/launch-lafayette-county": {
+      "url": "https://www.lafayettecountywi.org/econdev/page/launch-lafayette-county",
+      "host": "lafayettecountywi.org",
+      "state": "WI",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://grants.wv.gov/Pages/default.aspx": {
+      "url": "https://grants.wv.gov/Pages/default.aspx",
+      "host": "grants.wv.gov",
+      "state": "WV",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://sos.wv.gov/business/general-information/funding-grant-resources": {
+      "url": "https://sos.wv.gov/business/general-information/funding-grant-resources",
+      "host": "sos.wv.gov",
+      "state": "WV",
+      "reason": "directory of other funders' programs, not a program page; reader text: no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://parkersburgwv.gov/departments/planning___development/facade_program.php": {
+      "url": "https://parkersburgwv.gov/departments/planning___development/facade_program.php",
+      "host": "parkersburgwv.gov",
+      "state": "WV",
+      "reason": "no funding language; reader text: no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.rd.usda.gov/programs-services/business-programs/rural-microentrepreneur-assistance-program/wv": {
+      "url": "https://www.rd.usda.gov/programs-services/business-programs/rural-microentrepreneur-assistance-program/wv",
+      "host": "rd.usda.gov",
+      "state": "WV",
+      "reason": "reads as a loan, equity or royalty program",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://wvbusinesslink.com/funding": {
+      "url": "https://wvbusinesslink.com/funding",
+      "host": "wvbusinesslink.com",
+      "state": "WV",
+      "reason": "no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://grantcalendar.com/state/west-virginia": {
+      "url": "https://grantcalendar.com/state/west-virginia",
+      "host": "grantcalendar.com",
+      "state": "WV",
+      "reason": "geography does not name WV",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://grants.wv.gov/grants/Pages/agency.aspx": {
+      "url": "https://grants.wv.gov/grants/Pages/agency.aspx",
+      "host": "grants.wv.gov",
+      "state": "WV",
+      "reason": "privacy policy, sign-in, help, certification or article page, not a program; reader text: privacy policy, sign-in, help, certification or article page, not a program",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.mybluefield.org/applytap": {
+      "url": "https://www.mybluefield.org/applytap",
+      "host": "mybluefield.org",
+      "state": "WV",
+      "reason": "no funding language; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://wyomingcounty.com/business-resources": {
+      "url": "https://wyomingcounty.com/business-resources",
+      "host": "wyomingcounty.com",
+      "state": "WV",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://wyomingbusiness.org/business/expand/expand-your-market/market-expansion-grant": {
+      "url": "https://wyomingbusiness.org/business/expand/expand-your-market/market-expansion-grant",
+      "host": "wyomingbusiness.org",
+      "state": "WY",
+      "reason": "no application route on the funder's own domain; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://wyomingbusiness.org/business/financing/grants": {
+      "url": "https://wyomingbusiness.org/business/financing/grants",
+      "host": "wyomingbusiness.org",
+      "state": "WY",
+      "reason": "no application route on the funder's own domain; reader text: no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://www.gillettemainstreet.us/facade-grant": {
+      "url": "https://www.gillettemainstreet.us/facade-grant",
+      "host": "gillettemainstreet.us",
+      "state": "WY",
+      "reason": "no application route",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://downtowncheyenne.com/programs-and-grants/facade-improvement-grant": {
+      "url": "https://downtowncheyenne.com/programs-and-grants/facade-improvement-grant",
+      "host": "downtowncheyenne.com",
+      "state": "WY",
+      "reason": "who may apply is not quoted from the funder page; no open or rolling window is stated",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://laramiemainstreet.org/facade-grants": {
+      "url": "https://laramiemainstreet.org/facade-grants",
+      "host": "laramiemainstreet.org",
+      "state": "WY",
+      "reason": "no usable title; reader text: no application route on the funder's own domain or a submission portal",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://grantcompass.co/wyoming-small-business-grants": {
+      "url": "https://grantcompass.co/wyoming-small-business-grants",
+      "host": "grantcompass.co",
+      "state": "WY",
+      "reason": "program hub, not one program; reader text: reads as a loan, equity or royalty program",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
+    },
+    "https://trainingfund.wyo.gov": {
+      "url": "https://trainingfund.wyo.gov",
+      "host": "trainingfund.wyo.gov",
+      "state": "WY",
+      "reason": "no usable title",
+      "rejectedAt": "2026-12-27T22:50:59.967Z"
     }
   },
   "states": {
@@ -941,27 +3092,27 @@
       "lastError": null
     },
     "MN": {
-      "lastScoutAt": "2026-12-23T21:36:21.842Z",
-      "searches": 1,
-      "linksChecked": 4,
-      "admitted": 1,
-      "rejected": 3,
+      "lastScoutAt": "2026-12-27T17:36:23.115Z",
+      "searches": 4,
+      "linksChecked": 14,
+      "admitted": 3,
+      "rejected": 12,
       "lastError": null
     },
     "SC": {
-      "lastScoutAt": "2026-12-23T21:36:21.842Z",
-      "searches": 1,
-      "linksChecked": 4,
+      "lastScoutAt": "2026-12-27T17:55:21.498Z",
+      "searches": 8,
+      "linksChecked": 26,
       "admitted": 0,
-      "rejected": 4,
+      "rejected": 36,
       "lastError": null
     },
     "TN": {
-      "lastScoutAt": "2026-12-23T21:36:21.842Z",
-      "searches": 1,
-      "linksChecked": 4,
+      "lastScoutAt": "2026-12-27T17:54:35.198Z",
+      "searches": 8,
+      "linksChecked": 23,
       "admitted": 0,
-      "rejected": 4,
+      "rejected": 38,
       "lastError": null
     },
     "AK": {
@@ -1211,6 +3362,134 @@
       "admitted": 0,
       "rejected": 0,
       "lastError": "HTTP 402"
+    },
+    "TX": {
+      "lastScoutAt": "2026-12-27T17:54:49.579Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 1,
+      "rejected": 11,
+      "lastError": null
+    },
+    "NV": {
+      "lastScoutAt": "2026-12-27T17:56:32.638Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 1,
+      "rejected": 11,
+      "lastError": null
+    },
+    "NY": {
+      "lastScoutAt": "2026-12-27T17:56:32.638Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 0,
+      "rejected": 12,
+      "lastError": null
+    },
+    "OH": {
+      "lastScoutAt": "2026-12-27T17:56:32.638Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 0,
+      "rejected": 12,
+      "lastError": null
+    },
+    "OK": {
+      "lastScoutAt": "2026-12-27T17:56:32.638Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 0,
+      "rejected": 12,
+      "lastError": null
+    },
+    "OR": {
+      "lastScoutAt": "2026-12-27T17:56:32.638Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 1,
+      "rejected": 11,
+      "lastError": null
+    },
+    "PA": {
+      "lastScoutAt": "2026-12-27T17:56:32.638Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 0,
+      "rejected": 12,
+      "lastError": null
+    },
+    "RI": {
+      "lastScoutAt": "2026-12-27T17:56:32.638Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 0,
+      "rejected": 12,
+      "lastError": null
+    },
+    "SD": {
+      "lastScoutAt": "2026-12-27T22:50:59.967Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 2,
+      "rejected": 10,
+      "lastError": null
+    },
+    "UT": {
+      "lastScoutAt": "2026-12-27T22:50:59.967Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 3,
+      "rejected": 9,
+      "lastError": null
+    },
+    "VA": {
+      "lastScoutAt": "2026-12-27T22:50:59.967Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 3,
+      "rejected": 11,
+      "lastError": null
+    },
+    "VT": {
+      "lastScoutAt": "2026-12-27T22:50:59.967Z",
+      "searches": 4,
+      "linksChecked": 8,
+      "admitted": 4,
+      "rejected": 4,
+      "lastError": null
+    },
+    "WA": {
+      "lastScoutAt": "2026-12-27T22:50:59.967Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 2,
+      "rejected": 10,
+      "lastError": null
+    },
+    "WI": {
+      "lastScoutAt": "2026-12-27T22:50:59.967Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 3,
+      "rejected": 9,
+      "lastError": null
+    },
+    "WV": {
+      "lastScoutAt": "2026-12-27T22:50:59.967Z",
+      "searches": 4,
+      "linksChecked": 12,
+      "admitted": 3,
+      "rejected": 9,
+      "lastError": null
+    },
+    "WY": {
+      "lastScoutAt": "2026-12-27T22:50:59.967Z",
+      "searches": 4,
+      "linksChecked": 11,
+      "admitted": 4,
+      "rejected": 7,
+      "lastError": null
     }
   },
   "demand": {

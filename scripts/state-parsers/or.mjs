@@ -11,7 +11,8 @@ export const STATE = {
   portalName: "Business Oregon",
   listUrls: ["https://www.oregon.gov/biz/programs/Pages/default.aspx"],
   /** The index repeats its own section links as program cards. */
-  excludeTitle: /^Programs\b/i,
+  excludeTitle:
+    /^Programs\b|^Business Incentives\b|^Certified Shovel Ready\b|^Broadband Equity|^Arts Small Operating/i,
 };
 
 export const crawl = (options) => crawlState({ ...STATE, listUrl: STATE.listUrls[0] }, options);

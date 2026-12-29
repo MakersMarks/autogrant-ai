@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { readApplicationPlan, seedApplicationDeadline } from "@/lib/application-plan";
-import { grantFromPool, grantFromSavedProposal } from "@/lib/grants/draft-grant";
+import { grantFromPool, grantFromSaved, grantFromSavedProposal } from "@/lib/grants/draft-grant";
 import type { UnifiedGrant } from "@/lib/grants";
+import type { SavedGrant } from "@/lib/grants/watchlist";
 
 const pooledGrant: UnifiedGrant = {
   id: "verizon-small-business-digital-ready",
@@ -135,5 +136,31 @@ describe("grantFromSavedProposal", () => {
       amount: "$50,000",
       tier: "[Saved]",
     });
+  });
+
+  it("keeps the grant page's documents on a reopened draft and on a saved grant", () => {
+    const saved: SavedGrant = {
+      id: "saved-1",
+      title: "Saved Facade Grant",
+      funder: "City of Example",
+      savedAt: "2026-12-29T00:00:00.000Z",
+      requiredDocuments: ["Business plan", "Copy of the lease"],
+    };
+    const reopened = grantFromSavedProposal(
+      {
+        grantId: "saved-1",
+        grantTitle: "Old title",
+        funder: "Old funder",
+        amount: "$5,000",
+      },
+      [],
+      "BC",
+      [saved],
+    );
+    expect(reopened.requiredDocuments).toEqual(["Business plan", "Copy of the lease"]);
+    expect(grantFromSaved(saved, "BC").requiredDocuments).toEqual([
+      "Business plan",
+      "Copy of the lease",
+    ]);
   });
 });

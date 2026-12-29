@@ -374,6 +374,49 @@ describe("per-grant application playbook", () => {
     expect(step?.label).toMatch(/^Request /u);
   });
 
+  it("adds the documents the grant's own page asks for and merges repeats", () => {
+    const plan = buildGrantPlaybook({
+      grantId: "page-docs",
+      title: "Page Documents",
+      today: "2026-12-20",
+      deadline: "2027-03-15",
+      adminItems: [
+        {
+          id: "a",
+          category: "attachment",
+          label: "Required document: W-9",
+          requirement: "Submit the W-9.",
+          evidenceQuote: "Submit the W-9.",
+        },
+      ],
+      requiredDocuments: [
+        "business_plan",
+        "Copy of your W-9",
+        "Certificate of insurance",
+        "Copy of the lease",
+        "EIN letter",
+      ],
+      section: { prompts: [], criteria: [], documents: [] },
+    });
+    expect(plan.uploads.map((upload) => upload.name)).toEqual([
+      "W-9",
+      "Business plan",
+      "Certificate of insurance",
+      "Copy of the lease",
+      "EIN letter",
+    ]);
+    expect(plan.uploads.every((upload) => upload.mandatory)).toBe(true);
+    expect(plan.uploads.find((upload) => upload.name === "Certificate of insurance")?.leadTime).toBe(
+      "long_lead",
+    );
+    expect(plan.uploads.find((upload) => upload.name === "Copy of the lease")?.leadTime).toBe(
+      "long_lead",
+    );
+    expect(plan.uploads.find((upload) => upload.name === "Business plan")?.leadTime).toBe(
+      "immediate",
+    );
+  });
+
   it("keeps reviewer instructions written beside a criterion", () => {
     const plan = buildGrantPlaybook({
       grantId: "instructions",

@@ -21,6 +21,11 @@ import {
   REPAYABLE_PROGRAM_IDS,
   isRepayableGrant,
 } from "../supabase/functions/_shared/repayable-policy.mjs";
+import {
+  eligibilityQuoteFromText,
+  gateGrantRow,
+  writeHeldState,
+} from "./grant-admission-gate.mjs";
 import { writeTrackedSnapshot } from "./tracked-state.mjs";
 import { loadRemovedGrantIds } from "./removed-grants.mjs";
 
@@ -241,6 +246,9 @@ async function run() {
 
   const upserts = [];
   const inactiveIds = [];
+  const held = [];
+  const rejectedIds = [];
+  let detailFailures = 0;
   let crawlFailure = null;
 
   try {
@@ -272,16 +280,28 @@ async function run() {
           slug,
         } = parsedRow;
 
-        // The list page has no amounts; the detail page states a range in prose.
-        // A missing or unreadable amount leaves zeros rather than a guess.
+        // The list page has no amounts or eligibility; the detail page states
+        // both in prose. A missing or unreadable amount leaves zeros rather
+        // than a guess, and a quote is kept only when the page writes one.
         let award = null;
+        let eligibilityQuote = "";
+        let detailRead = false;
         try {
           const detail = await fetchWithRetry(applyUrl, { attempts: 2, timeout: 20000 });
           if (detail.ok) {
-            award = parseAwardAmountRange(htmlToLines(await detail.text()).join("\n"));
+            const detailText = htmlToLines(await detail.text()).join("\n");
+            award = parseAwardAmountRange(detailText);
+            eligibilityQuote = eligibilityQuoteFromText(detailText) ?? "";
+            detailRead = true;
           }
         } catch {
-          award = null;
+          detailRead = false;
+        }
+        if (!detailRead) {
+          // A page we could not read proves nothing either way, so leave any
+          // existing row alone instead of holding or deleting it on a glitch.
+          detailFailures += 1;
+          continue;
         }
 
         const record = normalizeGrantRecord(
@@ -303,10 +323,14 @@ async function run() {
             is_rolling: isRolling,
             cost_sharing_required: false,
             cost_sharing_percentage: null,
-            eligible_entity_types: ["for_profit", "small_business", "nonprofit_501c3"],
+            eligible_entity_types: eligibilityQuote ? ["for_profit", "small_business"] : [],
             demographic_set_asides: [],
             geographic_restriction: "state",
-            geographic_scope: { level: "state_specific", allowedStates: ["IA"] },
+            geographic_scope: {
+              level: "state_specific",
+              allowedStates: ["IA"],
+              admission: { eligibilityQuote, checkedAt: nowIso },
+            },
             application_method: "online_portal",
             direct_apply_url: applyUrl,
             official_application_url: applyUrl,
@@ -324,8 +348,33 @@ async function run() {
           { isClosed },
         );
 
-        if (isRepayableGrant({ id: record.id, title: record.title })) continue;
-        if (isClosed) inactiveIds.push(record.id);
+        if (
+          isRepayableGrant({ id: record.id, title: record.title, summaryText: record.summary_text })
+        ) {
+          continue;
+        }
+        if (isClosed) {
+          inactiveIds.push(record.id);
+          upserts.push(record);
+          continue;
+        }
+        const gate = gateGrantRow(record, { now: new Date(nowIso) });
+        if (!gate.admitted) {
+          if (gate.verdict === "hold") {
+            held.push({
+              id: record.id,
+              title: record.title,
+              funder: record.funder_name,
+              url: record.portal_url,
+              state: "IA",
+              source: "playwright_script",
+              reasons: gate.reasons,
+            });
+          } else {
+            rejectedIds.push(record.id);
+          }
+          continue;
+        }
         upserts.push(record);
       }
     } catch (err) {
@@ -390,6 +439,18 @@ async function run() {
   for (let index = inactiveIds.length - 1; index >= 0; index -= 1) {
     if (removedIds.has(inactiveIds[index])) inactiveIds.splice(index, 1);
   }
+  for (let index = held.length - 1; index >= 0; index -= 1) {
+    if (removedIds.has(held[index]?.id)) held.splice(index, 1);
+  }
+  if (crawlFailure) {
+    held.length = 0;
+    rejectedIds.length = 0;
+  }
+
+  writeHeldState(held, {
+    now: new Date(nowIso),
+    admittedIds: [...new Set([...upserts.map((grant) => grant.id), ...rejectedIds])],
+  });
 
   const crawledCount = upserts.filter((grant) => String(grant.id).startsWith("iowagrants-")).length;
 
@@ -441,6 +502,9 @@ async function run() {
         crawledCount,
         upsertedCount: upserts.length,
         inactiveMarkedCount: inactiveIds.length,
+        heldCount: held.length,
+        rejectedCount: rejectedIds.length,
+        detailFailures,
         dbSyncSkipped: "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set",
       }),
     );
@@ -469,6 +533,17 @@ async function run() {
     throw new Error(`Supabase repayable cleanup failed: ${cleanupError.message}`);
   }
 
+  // Rows that do not pass the strict gate (held or rejected) leave the live
+  // table. Only true holds stay in the hold file.
+  const heldIds = [...new Set([...held.map((entry) => entry.id), ...rejectedIds])];
+  for (let index = 0; index < heldIds.length; index += 100) {
+    const { error: heldError } = await supabase
+      .from("site_grants")
+      .delete()
+      .in("id", heldIds.slice(index, index + 100));
+    if (heldError) throw new Error(`Supabase held-row cleanup failed: ${heldError.message}`);
+  }
+
   if (inactiveIds.length > 0) {
     const { error: inactiveError } = await supabase
       .from("site_grants")
@@ -487,6 +562,9 @@ async function run() {
       crawledCount,
       upsertedCount: upserts.length,
       inactiveMarkedCount: inactiveIds.length,
+      heldCount: held.length,
+      rejectedCount: rejectedIds.length,
+      detailFailures,
       crawlFailure,
       removedRepayable: true,
     }),

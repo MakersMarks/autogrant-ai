@@ -104,6 +104,9 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           NODE_PATH: /tmp/grant-runner/node_modules
+          # Optional reader fallback for city pages that block a direct fetch.
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
         run: node scripts/sync-local-foundation-grants.mjs
 
       - name: Discover funders from public award records
@@ -113,9 +116,10 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           NODE_PATH: /tmp/grant-runner/node_modules
-          # Optional. The keyless search is rate-limited, so without this key the
-          # web pass only refreshes a small rotating batch of situations.
+          # Optional. The shared search client tries Exa, then Brave, then the
+          # keyless engine, so one key running out does not stop discovery.
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
         run: node scripts/sync-discovered-funders.mjs
 
       - name: Scout state grant sources with the rotating state batch
@@ -125,6 +129,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
         run: node scripts/scout-grant-sources.mjs
 
       # California publishes its state grant portal as one CSV. Only active
@@ -140,6 +145,19 @@ jobs:
           NODE_PATH: /tmp/grant-runner/node_modules
         run: node scripts/sync-california-grants.mjs
 
+      # Re-reads every held row from the funder's live page and settles it:
+      # admit (actionable or directory lead), reject (with the reason), or hold
+      # again when the page still cannot be read.
+      - name: Resolve held grant rows from the funder page
+        id: held-review
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
+          NODE_PATH: /tmp/grant-runner/node_modules
+        run: node scripts/review-held-grants.mjs
+
       # Closes expired or removed programs, reads the curated funder pages,
       # marks expired database rows closed and rechecks due watchlist pages.
       - name: Apply autonomous grant lifecycle updates
@@ -150,10 +168,21 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/sync-grant-lifecycle.mjs
 
+      # Weekly-demand target list: open for-profit supply per state against the
+      # target, so the next coverage work is chosen from real gaps.
+      - name: Build grant target list
+        id: target-list
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/build-grant-targets.mjs
+
       # Runs after the crawlers so the prebuilt public directory includes the
       # day's site_grants writes. The Worker and grant pages read this file only.
       - name: Build public directory snapshot
         id: directory-snapshot
+        if: always()
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -168,6 +197,7 @@ jobs:
           LOCAL_OUTCOME: ${{ steps.local-sync.outcome }}
           DISCOVERY_OUTCOME: ${{ steps.funder-discovery.outcome }}
           SCOUT_OUTCOME: ${{ steps.state-scout.outcome }}
+          REVIEW_OUTCOME: ${{ steps.held-review.outcome }}
         run: node scripts/write-grant-sync-status.mjs
 
       - name: Save crawler schedule and scout rotation state
@@ -182,7 +212,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for snapshot in .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json .github/grant-sync-status.json .github/grant-lifecycle-status.json src/data/grant-directory.json src/data/grant-watchlist.json src/data/public-directory-snapshot.json; do
+          for snapshot in .github/iowa-grants-snapshot.json .github/state-grants-snapshot.json .github/local-foundation-snapshot.json .github/grant-sync-status.json .github/grant-lifecycle-status.json .github/grant-admission-hold.json .github/grant-targets.json src/data/grant-directory.json src/data/grant-watchlist.json src/data/public-directory-snapshot.json; do
             if [ -f "$snapshot" ]; then git add "$snapshot"; fi
           done
           if git diff --staged --quiet; then
@@ -228,6 +258,7 @@ jobs:
           LOCAL_OUTCOME: ${{ steps.local-sync.outcome }}
           LOCAL_SKIPPED: ${{ steps.local-sync.outputs.db_sync_skipped }}
           LIFECYCLE_OUTCOME: ${{ steps.lifecycle.outcome }}
+          TARGET_LIST_OUTCOME: ${{ steps.target-list.outcome }}
           SNAPSHOT_OUTCOME: ${{ steps.directory-snapshot.outcome }}
         run: |
           failed=0
@@ -273,6 +304,10 @@ jobs:
           fi
           if [ "$LIFECYCLE_OUTCOME" != "success" ]; then
             echo "::error::Grant lifecycle sync failed (outcome: $LIFECYCLE_OUTCOME). Expired rows may stay open until it runs again; see the step log."
+            failed=1
+          fi
+          if [ "$TARGET_LIST_OUTCOME" != "success" ]; then
+            echo "::error::Grant target list build failed (outcome: $TARGET_LIST_OUTCOME). The state and national coverage gaps are stale; see the step log."
             failed=1
           fi
           if [ "$SNAPSHOT_OUTCOME" != "success" ]; then

@@ -16,6 +16,7 @@
  * deterministic and makes no model calls.
  */
 import { fetchWithRetry } from "../state-portal-crawlers.mjs";
+import { eligibilityQuoteFromText } from "../grant-admission-gate.mjs";
 
 const RELAY = "https://r.jina.ai/";
 
@@ -160,6 +161,7 @@ export function parsePcaMarkdown(markdown) {
     }
 
     const deadlineText = block.match(/\*\*application deadline:?\s*([^*]+)\*\*/i)?.[1] ?? "";
+    const eligibilityQuote = eligibilityQuoteFromText(block) ?? "";
     listings.push({
       externalId: `pca-${slugify(entry[2].split("/").pop() || title)}`,
       title,
@@ -168,6 +170,8 @@ export function parsePcaMarkdown(markdown) {
       isRolling: /\brolling|ongoing|continuous\b/i.test(deadlineText),
       applyUrl: entry[2],
       summary,
+      eligibleEntityTypes: eligibilityQuote ? ["for_profit", "small_business"] : [],
+      eligibilityQuote,
     });
   }
   return { listings, skipped };
@@ -194,6 +198,12 @@ export function parseMdhMarkdown(markdown) {
     // Skip the entry's own heading line so the summary is the description, not the title.
     const block = section.slice(start + entry[0].length, end);
 
+    // MDH's Community Solutions RFP funds community child-development
+    // proposals, not businesses; the page names no business applicant.
+    if (/^Community Solutions\b/i.test(title)) {
+      skipped += 1;
+      continue;
+    }
     if (LOAN_PATTERN.test(title)) {
       skipped += 1;
       continue;
@@ -210,6 +220,7 @@ export function parseMdhMarkdown(markdown) {
         /\*\*[^*\n]+:\*\*\s*((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+[A-Z][a-z]+\s+\d{1,2},?\s+\d{4})/,
       )?.[1] ?? "";
     const deadlineText = isoDateFromText(inlineDeadline) ? inlineDeadline : subDeadline;
+    const eligibilityQuote = eligibilityQuoteFromText(block) ?? "";
 
     listings.push({
       // The MDH URLs end in index.html for most programs, so the title is the stable id.
@@ -220,6 +231,8 @@ export function parseMdhMarkdown(markdown) {
       isRolling: /\brolling|ongoing|continuous\b/i.test(deadlineText),
       applyUrl: entry[2],
       summary: summarize(block),
+      eligibleEntityTypes: ["for_profit", "small_business"],
+      eligibilityQuote,
     });
   }
   return { listings, skipped };

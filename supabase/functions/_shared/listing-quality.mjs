@@ -27,7 +27,8 @@ const JUNK_PATH =
   /(?:^|\/)(?:privacy(?:[-_ ]?(?:policy|notice|statement))?|terms(?:[-_ ]?(?:of[-_ ]?(?:use|service|conditions)|and[-_ ]?conditions))?|cookies?(?:[-_ ]?(?:policy|notice))?|sign[-_ ]?(?:in|up)|log[-_ ]?(?:in|on|out)|login|signup|create[-_ ]?account|register|forgot[-_ ]?password|reset[-_ ]?password|help(?:[-_ ]?center)?|faq)(?:\.(?:html?|php|aspx?|jsp))?(?:\/|$)/iu;
 
 /** Path segments that usually hold articles rather than a program page. */
-const ARTICLE_PATH = /(?:^|\/)(?:blog|news|articles?|stories|insights|learn|guides?)(?:\/|$)/iu;
+const ARTICLE_PATH =
+  /(?:^|\/)(?:blog|news|news[-_]?detail[_a-z0-9-]*(?:\.(?:php|html?|aspx?))?|articles?|stories|insights|learn|guides?)(?:\/|$)/iu;
 
 /** Words that mark a title as a legal, account or help page. */
 const JUNK_TITLE =

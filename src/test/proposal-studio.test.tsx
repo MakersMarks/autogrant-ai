@@ -1513,7 +1513,7 @@ describe("Proposal studio document selection", () => {
     clicked.mockRestore();
   });
 
-  it("asks only for uploads supported by the notice", async () => {
+  it("asks for the grant's saved documents beside the notice's uploads", async () => {
     serverFns.analyzeGrantRequirements.mockResolvedValue({
       ...noticeBom,
       userRequiredEvidence: [
@@ -1546,7 +1546,7 @@ describe("Proposal studio document selection", () => {
     await screen.findByText("Required documents");
 
     expect(screen.getByText("Files you upload")).toBeInTheDocument();
-    expect(screen.queryByText("Business plan")).toBeNull();
+    expect(screen.getAllByText("Business plan").length).toBeGreaterThan(0);
     expect(screen.queryByText("Business tax return")).toBeNull();
     expect(screen.getAllByText(/Certificate of insurance/).length).toBeGreaterThan(0);
   });

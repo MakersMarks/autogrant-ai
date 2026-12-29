@@ -532,16 +532,17 @@ const DOC_TEXT_RULES: ReadonlyArray<{ key: string; pattern: RegExp }> = [
   { key: "financial_projections", pattern: /\b(?:financial projections?|pro forma)\b/iu },
   {
     key: "vendor_quote",
-    pattern: /\b(?:vendor|supplier|contractor|equipment)\s+(?:quotes?|estimates?|bids?)\b/iu,
+    pattern:
+      /\b(?:vendor|supplier|contractor|equipment)\s+(?:quotes?|estimates?|bids?)\b|\b(?:quotes?|estimates?|bids?|cost estimates?)\s+from\s+(?:vendors?|suppliers?|contractors?)\b|\b(?:cost estimates?|construction bids?|contractor bids?)\b/iu,
   },
-  { key: "lease_agreement", pattern: /\b(?:lease agreement|signed lease|rental agreement)\b/iu },
+  { key: "lease_agreement", pattern: /\b(?:lease(?: agreement)?|rental agreement|tenant agreement)\b/iu },
   {
     key: "business_license",
     pattern: /\b(?:business license|city license|state registration|registered business)\b/iu,
   },
   {
     key: "good_standing",
-    pattern: /\bcertificate of good standing\b|\barticles of incorporation\b/iu,
+    pattern: /\b(?:certificate|letter) of good standing\b|\barticles of incorporation\b/iu,
   },
   {
     key: "determination_letter",
@@ -601,6 +602,75 @@ function docKeyForText(name: string): string {
     if (rule.pattern.test(name)) return rule.key;
   }
   return clean.replace(/[^a-z0-9]+/gu, "_").replace(/^_+|_+$/gu, "") || "document";
+}
+
+/**
+ * Plain name for one saved document slot key, or the funder's own label.
+ * Page-written labels keep their words; slot keys such as "w9" and
+ * "business_plan" become a readable name.
+ */
+export function grantDocumentLabel(value: string): string {
+  const clean = String(value ?? "").trim();
+  if (!clean) return "";
+  const slotKey = /^[a-z0-9]+(?:_[a-z0-9]+)*$/u.test(clean);
+  if (!slotKey) return clean;
+  return DOC_KEY_NAMES[docKeyForText(clean)] ?? plainDocName(clean);
+}
+
+/** Stable match key for a document name, used to match Vault files to a need. */
+export function grantDocumentKey(name: string): string {
+  return docKeyForText(String(name ?? "").trim());
+}
+
+const DOCUMENT_WORD_STOP = new Set([
+  "the",
+  "a",
+  "an",
+  "your",
+  "of",
+  "required",
+  "form",
+  "signed",
+  "current",
+  "completed",
+  "complete",
+  "detailed",
+  "itemized",
+  "written",
+  "supporting",
+]);
+
+/**
+ * Words that name one document, whichever extra words a label adds:
+ * "Copy of your W-9" and "W-9 form" both become ["w9"].
+ */
+export function grantDocumentWords(name: string): string[] {
+  return [
+    ...new Set(
+      String(name ?? "")
+        .replace(/\([^)]*\)/gu, " ")
+        .toLowerCase()
+        .replace(/\bw\s*-?\s*9\b/gu, "w9")
+        .replace(/\b(?:copy|copies)\s+of\b/gu, " ")
+        .replace(/\breturns\b/gu, "return")
+        .split(/[^a-z0-9]+/u)
+        .filter(Boolean)
+        .filter((word) => !DOCUMENT_WORD_STOP.has(word))
+        .map((word) => (word.length > 3 ? word.replace(/s$/u, "") : word)),
+    ),
+  ].sort();
+}
+
+/** True when two labels name the same file. */
+export function sameGrantDocument(left: string, right: string): boolean {
+  const a = grantDocumentWords(left);
+  const b = grantDocumentWords(right);
+  return a.length > 0 && a.length === b.length && a.every((word, index) => word === b[index]);
+}
+
+/** One key for de-duplicating uploads that use different words for one file. */
+export function grantDocumentUploadKey(name: string): string {
+  return grantDocumentWords(name).join(" ");
 }
 
 function vaultTagsFor(key: string, ...extra: Array<string | null | undefined>): readonly string[] {

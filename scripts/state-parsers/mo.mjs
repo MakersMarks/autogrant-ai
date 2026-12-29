@@ -9,7 +9,9 @@ export const STATE = {
   name: "Missouri",
   portalName: "Missouri Department of Economic Development",
   listUrls: ["https://ded.mo.gov/programs"],
-  excludeTitle: /^(?:Programs|Program Lookup)\b/i,
+  /** Brownfield tax credits, closed cell-tower rounds and BEAD are not open business grants. */
+  excludeTitle:
+    /^(?:Programs|Program Lookup)\b|\b(?:Brownfield Remediation|Cell Towers|Broadband Equity, Access, and Deployment)\b/i,
 };
 
 export const crawl = (options) => crawlState({ ...STATE, listUrl: STATE.listUrls[0] }, options);

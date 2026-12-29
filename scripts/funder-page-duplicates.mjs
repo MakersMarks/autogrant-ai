@@ -33,6 +33,7 @@ export const KEEPER_PRIORITY = Object.freeze({
   // First-party crawls with a hand-verified source list: newest, most specific.
   local_program_crawler: 0,
   community_foundation_crawler: 0,
+  national_program_registry: 0,
   // State portals and the curated catalogue: live rows, also not rebuilt hourly.
   state_portal_crawler: 1,
   playwright_script: 1,

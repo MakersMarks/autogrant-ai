@@ -21,6 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { normalizeGrantRecord } from "./iowa-grant-normalizer.mjs";
 import { isRepayableGrant } from "../supabase/functions/_shared/repayable-policy.mjs";
+import { gateGrantRow, writeHeldState } from "./grant-admission-gate.mjs";
 import {
   deleteRemovedSiteGrantsWithClient,
   filterRemovedGrants,
@@ -177,7 +178,7 @@ function truncate(value, max) {
  * One portal CSV row as a `site_grants` row. Returns null when the row is not
  * an active grant for a for-profit business with a readable application window.
  */
-export function toCaliforniaGrant(row, { now = new Date() } = {}) {
+function buildCaliforniaGrant(row, { now = new Date() } = {}) {
   if (!row || typeof row !== "object") return null;
   if (cleanText(row.Status).toLowerCase() !== "active") return null;
 
@@ -221,7 +222,7 @@ export function toCaliforniaGrant(row, { now = new Date() } = {}) {
   const nowIso = now.toISOString();
   const directoryOnly = !(rolling || closeDate);
 
-  return normalizeGrantRecord(
+  const grantRow = normalizeGrantRecord(
     {
       id,
       pool_tier: "state_territory",
@@ -245,7 +246,14 @@ export function toCaliforniaGrant(row, { now = new Date() } = {}) {
       eligible_entity_types: ["for_profit"],
       demographic_set_asides: [],
       geographic_restriction: "state",
-      geographic_scope: { level: "state_specific", allowedStates: ["CA"] },
+      geographic_scope: {
+        level: "state_specific",
+        allowedStates: ["CA"],
+        admission: {
+          eligibilityQuote: `Applicant types: ${applicants.join(", ")}`,
+          checkedAt: nowIso,
+        },
+      },
       application_method: "online_portal",
       direct_apply_url: applyUrl,
       official_application_url: applyUrl,
@@ -263,6 +271,19 @@ export function toCaliforniaGrant(row, { now = new Date() } = {}) {
     },
     { isClosed: false, now },
   );
+  return grantRow;
+}
+
+/**
+ * One portal CSV row as a `site_grants` row. Returns null when the row is not
+ * an active grant for a for-profit business with a readable application window
+ * or when the strict admission gate does not admit it (the quote comes from
+ * the portal's own ApplicantType field).
+ */
+export function toCaliforniaGrant(row, { now = new Date() } = {}) {
+  const grantRow = buildCaliforniaGrant(row, { now });
+  if (!grantRow) return null;
+  return gateGrantRow(grantRow, { now }).admitted ? grantRow : null;
 }
 
 /** Parse the CSV text into active rows and honest counts. Pure. */
@@ -278,20 +299,42 @@ export function collectCaliforniaGrants(csvText, { now = new Date() } = {}) {
     );
   });
   const rows = [];
+  const held = [];
+  const rejectedIds = [];
   let rolling = 0;
   let withAmount = 0;
   for (const portalRow of eligibleActive) {
-    const row = toCaliforniaGrant(portalRow, { now });
-    if (!row) continue;
-    rows.push(row);
-    if (row.is_rolling) rolling += 1;
-    if (Number(row.award_ceiling) > 0) withAmount += 1;
+    const grantRow = buildCaliforniaGrant(portalRow, { now });
+    if (!grantRow) continue;
+    const gate = gateGrantRow(grantRow, { now });
+    if (!gate.admitted) {
+      if (gate.verdict === "hold") {
+        held.push({
+          id: grantRow.id,
+          title: grantRow.title,
+          funder: grantRow.funder_name,
+          url: grantRow.portal_url,
+          state: "CA",
+          source: SOURCE_SYSTEM,
+          reasons: gate.reasons,
+        });
+      } else {
+        rejectedIds.push(grantRow.id);
+      }
+      continue;
+    }
+    rows.push(grantRow);
+    if (grantRow.is_rolling) rolling += 1;
+    if (Number(grantRow.award_ceiling) > 0) withAmount += 1;
   }
   return {
     totalRows: portalRows.length,
     activeRows: activeRows.length,
     eligibleActive: eligibleActive.length,
     rows,
+    held,
+    rejectedIds,
+    rejected: rejectedIds.length,
     rolling,
     withAmount,
   };
@@ -341,6 +384,8 @@ export async function syncCaliforniaGrants({
 
   const removedIds = loadRemovedGrantIds();
   collected.rows = filterRemovedGrants(collected.rows, removedIds);
+  collected.held = collected.held.filter((entry) => !removedIds.has(entry.id));
+  collected.rejectedIds = collected.rejectedIds.filter((id) => !removedIds.has(id));
 
   const nowIso = now.toISOString();
   const summary = {
@@ -350,6 +395,8 @@ export async function syncCaliforniaGrants({
     activeRows: collected.activeRows,
     eligibleActive: collected.eligibleActive,
     synced: collected.rows.length,
+    held: collected.held.length,
+    rejected: collected.rejectedIds.length,
     rolling: collected.rolling,
     withAmount: collected.withAmount,
     upserted: 0,
@@ -403,6 +450,18 @@ export async function syncCaliforniaGrants({
     if (error) throw new Error(`California stale close failed: ${error.message}`);
     summary.staleClosed += batch.length;
   }
+  // Held and rejected rows stay out of the live set. Only true holds are kept
+  // in the hold file; rejected ids are dropped from it and from the table.
+  const blocked = [...new Set([...collected.held.map((entry) => entry.id), ...collected.rejectedIds])];
+  for (let index = 0; index < blocked.length; index += 100) {
+    const batch = blocked.slice(index, index + 100);
+    const { error } = await supabase.from("site_grants").delete().in("id", batch);
+    if (error) throw new Error(`California blocked-row cleanup failed: ${error.message}`);
+  }
+  writeHeldState(collected.held, {
+    now,
+    admittedIds: [...new Set([...collected.rows.map((row) => row.id), ...collected.rejectedIds])],
+  });
   return summary;
 }
 

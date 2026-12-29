@@ -26,6 +26,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fetchWithRetry, htmlToLines } from "./state-portal-crawlers.mjs";
+import { extractRequiredDocuments } from "../supabase/functions/_shared/required-documents.mjs";
+import { fetchContentText } from "./search-client.mjs";
 import { LOCAL_FOUNDATION_SOURCES, duplicateSourceProblems } from "./local-foundation-sources.mjs";
 import { isSourceDue, readLedger, recordSourceRun, writeLedger } from "./grant-source-ledger.mjs";
 import {
@@ -51,6 +53,11 @@ import {
 import { deadlineHasPassed, normalizeGrantRecord } from "./iowa-grant-normalizer.mjs";
 import { dedupeFunderPages } from "./funder-page-duplicates.mjs";
 import { isRepayableGrant } from "../supabase/functions/_shared/repayable-policy.mjs";
+import {
+  eligibilityQuoteFromText,
+  gateGrantRow,
+  writeHeldState,
+} from "./grant-admission-gate.mjs";
 import { writeTrackedSnapshot } from "./tracked-state.mjs";
 
 export const SOURCE_SYSTEMS = Object.freeze({
@@ -182,6 +189,7 @@ export function toLocalSiteGrant({ source, html, now = new Date() }) {
   const lines = htmlToLines(html);
   const text = lines.join(" ");
   if (!businessEligible(lines)) return { skip: "page does not describe a business program" };
+  const eligibilityQuote = eligibilityQuoteFromText(lines.join("\n")) ?? "";
 
   // A few funder pages put the city's name in the <h1> instead of the program's,
   // so the registry names those programs explicitly.
@@ -195,6 +203,7 @@ export function toLocalSiteGrant({ source, html, now = new Date() }) {
   // row: it keeps no deadline, because a past date is not an opportunity.
   const isClosed = printed ? deadlineHasPassed(printed, now) : statusOf(lines, null) === "closed";
   const closeDate = isClosed ? null : printed;
+  const rolling = isClosed ? false : isRolling(lines);
 
   const award = parseAward(lines);
   const fallbackAward = award ? null : amountFromPage(text);
@@ -203,6 +212,17 @@ export function toLocalSiteGrant({ source, html, now = new Date() }) {
     (fallbackAward && fallbackAward.max > 0
       ? { floor: fallbackAward.min, ceiling: fallbackAward.max }
       : null);
+  // A local row is actionable only when the page states an award amount and a
+  // closing window (or rolling intake). Anything less stays a directory lead
+  // with the missing fact written on the row, never a guessed date or amount.
+  const missing = [];
+  if (!amount || !(amount.ceiling > 0)) missing.push("the page prints no single award amount");
+  if (!closeDate && !rolling) missing.push("the page prints no closing window");
+  if (source.multiProgram === true) {
+    missing.push("the page lists several separate grant programs");
+  }
+  const directoryOnly = missing.length > 0;
+  const leadReason = directoryOnly ? missing.join("; ") : null;
 
   const day = now.toISOString().slice(0, 10);
   const place = source.city
@@ -224,8 +244,11 @@ export function toLocalSiteGrant({ source, html, now = new Date() }) {
     description || title,
     `deadline and amount read from the funder's page on ${day} — ${facts}.`,
     `This program serves ${place}.`,
+    leadReason ? `Listed as a lead only: ${leadReason}.` : "",
     "Confirm the current cycle and eligibility on the funder's page before applying.",
-  ].join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const id = `${source.kind === "foundation" ? "foundation" : "local"}-${source.id}-${slugFromUrl(source.url)}`;
   const restriction = source.city ? "city" : source.county ? "county" : "state";
@@ -245,17 +268,17 @@ export function toLocalSiteGrant({ source, html, now = new Date() }) {
     eligible_states: [source.state],
     states: [source.state],
     application_time_minutes: null,
-    deadline: closeDate ?? "Check Current Cycle",
+    deadline: closeDate ?? (rolling ? "Rolling" : "Check Current Cycle"),
     open_date: null,
     close_date: closeDate,
-    is_rolling: isClosed ? false : isRolling(lines),
+    is_rolling: rolling,
     cost_sharing_required: false,
     cost_sharing_percentage: null,
     eligible_entity_types: eligibilityFromPage(text),
     demographic_set_asides: [],
     demographic_tags: [],
     requires_strict_demographic: false,
-    required_documents: [],
+    required_documents: extractRequiredDocuments(lines.join("\n")),
     stage_tags: ["0_plus", "all_stages"],
     geographic_restriction: restriction,
     geographic_scope: {
@@ -263,6 +286,11 @@ export function toLocalSiteGrant({ source, html, now = new Date() }) {
       allowedStates: [source.state],
       ...(source.city ? { allowedCities: [source.city] } : {}),
       ...(source.county ? { allowedCounties: [source.county] } : {}),
+      admission: {
+        eligibilityQuote,
+        checkedAt: now.toISOString(),
+        ...(leadReason ? { leadReason } : {}),
+      },
     },
     application_method: "online_portal",
     direct_apply_url: source.url,
@@ -270,18 +298,22 @@ export function toLocalSiteGrant({ source, html, now = new Date() }) {
     portal_url: source.url,
     source_solicitation_url: source.url,
     is_free_to_apply: true,
-    // The crawl links to the funder's page; drafting from a local PDF form is a
-    // different promise, so these stay directory rows with a live date.
-    directory_only: true,
+    // Actionable only when the page states the amount and the window; otherwise
+    // a lead with the missing fact recorded above.
+    directory_only: directoryOnly,
+    status: directoryOnly ? "unknown" : "open",
     summary_text: summary,
     prerequisites: [
       `Program serves ${place}`,
       closeDate
         ? `Page printed ${closeDate}; confirm it is still open`
-        : "No closing date printed; confirm the current cycle",
+        : rolling
+          ? "Page offers rolling applications; confirm the current cycle"
+          : "No closing date printed; confirm the current cycle",
       amount
         ? "Award size was read from the page; confirm the current round"
         : "Award size was not printed on the page",
+      ...(leadReason ? [`Lead only: ${leadReason}`] : []),
     ],
     source_system: SOURCE_SYSTEMS[source.kind === "foundation" ? "foundation" : "local"],
     source_external_id: `${source.id}:${source.url}`,
@@ -293,6 +325,28 @@ export function toLocalSiteGrant({ source, html, now = new Date() }) {
   if (problem) return { skip: `admission: ${problem}` };
   if (isRepayableGrant({ id: row.id, title: row.title, summaryText: row.summary_text })) {
     return { skip: "reads as a repayable or dilutive program" };
+  }
+  if (!isClosed) {
+    // A local page enters the live table only with a quoted business sentence
+    // and a stated place. The quote is kept as evidence on the row.
+    const gate = gateGrantRow(row, { now });
+    if (!gate.admitted) {
+      if (gate.verdict === "reject") {
+        return { skip: `admission: ${gate.reasons.join("; ")}`, rejected: true, rejectedId: row.id };
+      }
+      return {
+        skip: `admission: ${gate.reasons.join("; ")}`,
+        held: {
+          id: row.id,
+          title: row.title,
+          funder: row.funder_name,
+          url: row.portal_url,
+          state: source.state,
+          source: SOURCE_SYSTEMS[source.kind === "foundation" ? "foundation" : "local"],
+          reasons: gate.reasons,
+        },
+      };
+    }
   }
   return {
     row: normalizeGrantRecord(row, { isClosed, now }),
@@ -311,14 +365,55 @@ export function toLocalSiteGrant({ source, html, now = new Date() }) {
  */
 const BLOCKED_STATUSES = new Set([403, 429, 503]);
 
-async function crawlSource(source, { fetchImpl = fetch, now = new Date() } = {}) {
-  const response = await fetchWithRetry(source.url, { attempts: 2, timeout: 25_000, fetchImpl });
-  if (BLOCKED_STATUSES.has(response.status))
-    return { rows: [], skipped: 0, blocked: response.status };
-  if (!response.ok) throw new Error(`${source.url} returned HTTP ${response.status}`);
-  const result = toLocalSiteGrant({ source, html: await response.text(), now });
-  if (result.skip) return { rows: [], skipped: 1, warning: `${source.id}: ${result.skip}` };
+function parseCrawledHtml(source, html, now) {
+  const result = toLocalSiteGrant({ source, html, now });
+  if (result.skip)
+    return {
+      rows: [],
+      skipped: 1,
+      warning: `${source.id}: ${result.skip}`,
+      ...(result.held ? { held: [result.held] } : {}),
+      ...(result.rejected ? { rejected: true, rejectedId: result.rejectedId ?? null } : {}),
+    };
   return { rows: [result.row], skipped: 0, warning: null, status: result.status };
+}
+
+/**
+ * A city firewall can refuse or drop a direct read from the runner. The search
+ * reader holds the same public page text, so use it as a fallback before giving
+ * up on the source. The text is wrapped as HTML so the same parser runs on it.
+ */
+async function readerHtml(url) {
+  const text = await fetchContentText({ url });
+  if (!text) return "";
+  return `<html><head><title></title></head><body>${text}</body></html>`;
+}
+
+async function crawlSource(source, { fetchImpl = fetch, now = new Date() } = {}) {
+  let response = null;
+  let fetchError = null;
+  try {
+    response = await fetchWithRetry(source.url, { attempts: 2, timeout: 25_000, fetchImpl });
+  } catch (error) {
+    fetchError = error;
+  }
+  if (!response || BLOCKED_STATUSES.has(response.status)) {
+    const viaReader = await readerHtml(source.url);
+    if (viaReader) return parseCrawledHtml(source, viaReader, now);
+    if (response) return { rows: [], skipped: 0, blocked: response.status };
+    throw fetchError ?? new Error(`${source.url} could not be read`);
+  }
+  if (!response.ok) throw new Error(`${source.url} returned HTTP ${response.status}`);
+  const direct = parseCrawledHtml(source, await response.text(), now);
+  if (direct.rows.length > 0) return direct;
+  // Some city sites answer 200 with a cookie or navigation shell. Try the
+  // reader's copy of the same public page before accepting a hold or skip.
+  const viaReader = await readerHtml(source.url);
+  if (viaReader) {
+    const fromReader = parseCrawledHtml(source, viaReader, now);
+    if (fromReader.rows.length > 0) return fromReader;
+  }
+  return direct;
 }
 
 function readSnapshot() {
@@ -364,6 +459,7 @@ export async function crawlOneSource({
         rows: kept,
         status: kept.length ? "kept" : "blocked",
         review: { id: source.id, reason, keptRows: kept.length },
+        held: [],
       };
     }
     let rows = Array.isArray(outcome.rows) ? outcome.rows : [];
@@ -371,6 +467,27 @@ export async function crawlOneSource({
     let review = null;
     if (rows.length === 0) {
       const reason = outcome.warning ?? "produced no usable row this run";
+      if (Array.isArray(outcome.held) && outcome.held.length > 0) {
+        // The page was read cleanly and did not pass the strict gate: the row
+        // leaves the live table instead of being kept from the old snapshot.
+        console.warn(`::warning::${source.id} ${reason}; held and removed from the live table.`);
+        review = { id: source.id, reason, keptRows: 0 };
+        return { source, rows: [], held: outcome.held, status: "held", review };
+      }
+      if (outcome.rejected) {
+        // The funder's own page rules out a for-profit business (or a past
+        // cycle): the row leaves the table and is not kept as a hold.
+        console.warn(`::warning::${source.id} ${reason}; rejected and removed from the live table.`);
+        review = { id: source.id, reason, keptRows: 0 };
+        return {
+          source,
+          rows: [],
+          held: [],
+          rejectedId: outcome.rejectedId ?? null,
+          status: "rejected",
+          review,
+        };
+      }
       if (kept.length > 0) {
         console.warn(
           `::warning::${source.id} ${reason}; keeping ${kept.length} rows from the previous snapshot for review.`,
@@ -396,7 +513,7 @@ export async function crawlOneSource({
       });
     }
     console.log(`${source.id}: ${rows.length} row(s), ${status}.`);
-    return { source, rows, status, review };
+    return { source, rows, status, review, held: [] };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.warn(
@@ -413,6 +530,7 @@ export async function crawlOneSource({
       rows: kept,
       status: kept.length ? "kept" : "missing",
       review: { id: source.id, reason: message, keptRows: kept.length },
+      held: [],
     };
   }
 }
@@ -491,12 +609,24 @@ async function main() {
     results.flatMap((result) => result.rows),
     removedIds,
   );
+  const heldEntries = results
+    .flatMap((result) => result.held ?? [])
+    .filter((entry) => !removedIds.has(entry.id));
+  const rejectedIds = results
+    .map((result) => result.rejectedId)
+    .filter((id) => Boolean(id) && !removedIds.has(id));
   const dated = rows.filter((row) => row.close_date).length;
   const withAmount = rows.filter((row) => Number(row.award_ceiling) > 0).length;
+  const actionable = rows.filter((row) => row.directory_only === false).length;
+  const leads = rows.filter((row) => row.directory_only === true).length;
   const summary = {
     sources: results.length,
     skippedNotDue: skippedNotDue.length,
     rows: rows.length,
+    actionable,
+    leads,
+    held: heldEntries.length,
+    rejected: rejectedIds.length,
     dated,
     withAmount,
     review: reviews.length,
@@ -558,6 +688,25 @@ async function main() {
     process.exitCode = 1;
   }
 
+  // Rows that do not pass the strict gate leave the live table; the hold file
+  // keeps the title, link and reason so nothing is lost. Rejected rows are
+  // removed too and are not kept as holds.
+  const heldIds = [...new Set([...heldEntries.map((entry) => entry.id), ...rejectedIds])];
+  for (let index = 0; index < heldIds.length; index += 100) {
+    const { error } = await supabase
+      .from("site_grants")
+      .delete()
+      .in("id", heldIds.slice(index, index + 100));
+    if (error) {
+      console.error(`::error::Held local-row cleanup failed: ${error.message}`);
+      process.exitCode = 1;
+    }
+  }
+  writeHeldState(heldEntries, {
+    now,
+    admittedIds: [...new Set([...rows.map((row) => row.id), ...rejectedIds])],
+  });
+
   // The discovery web pass can reach these same funder pages through search. The
   // page is the identity, so the row this crawl just read survives and the
   // discovery copy of it is removed.
@@ -571,7 +720,12 @@ async function main() {
   const sourcesSnapshot = { ...previous };
   for (const result of results) {
     const sourceRows = filterRemovedGrants(result.rows, removedIds);
-    if (sourceRows.length === 0) continue;
+    if (sourceRows.length === 0) {
+      if (result.status === "held" || result.status === "rejected") {
+        delete sourcesSnapshot[result.source.id];
+      }
+      continue;
+    }
     sourcesSnapshot[result.source.id] = {
       funder: result.source.funder,
       place: result.source.city

@@ -14,7 +14,9 @@
  * deadline.
  */
 import { fetchWithRetry, htmlToLines, sleep } from "../state-portal-crawlers.mjs";
-import { isRepayableGrant } from "../../supabase/functions/_shared/repayable-policy.mjs";
+import { isNonDilutiveText, isRepayableGrant } from "../../supabase/functions/_shared/repayable-policy.mjs";
+import { eligibilityExcludesBusiness, eligibilitySectionText } from "../grant-admission-gate.mjs";
+import { firstParagraph } from "./sc.mjs";
 import { parseProgramPage } from "./tn.mjs";
 
 const GRANT_WORD = /\b(grants?|fund|funding|awards?|incentives?|assistance|rebates?|programs?)\b/i;
@@ -30,6 +32,9 @@ const GOVERNMENT_ONLY =
   /\b(local governments?|municipalities|counties|county boards?|cities|townships?|public entities|units? of government|public water systems|state agencies|school districts?)\b/i;
 const BUSINESS_WORD =
   /\b(business(?:es)?|for[-\s]?profit|companies|company|employers?|farms?|farmers?|producers?|manufacturers?|entrepreneurs?)\b/i;
+/** Loan and equity pages that slip past the title guard. */
+const LOAN_PAGE_SIGNAL =
+  /\b(?:loan[- ]loss reserve|loan application|loan guarantee|loan program|lending program|loans? to (?:small )?business(?:es)?|micro-?lending|low-interest loans?|equity investment)\b/i;
 
 function cleanTitle(value) {
   return htmlToLines(value)
@@ -114,6 +119,7 @@ export async function crawlState(
 ) {
   const warnings = [];
   const listings = [];
+  const droppedIds = [];
   let skipped = 0;
 
   const index = await fetchWithRetry(state.listUrl, {
@@ -131,6 +137,7 @@ export async function crawlState(
   }
 
   for (const link of links.slice(0, maxPrograms)) {
+    const externalId = `${state.code.toLowerCase()}-prog-${slugFromUrl(link.url)}`;
     if (state.excludeTitle instanceof RegExp && state.excludeTitle.test(link.title)) {
       // A section heading on the index, not a program.
       skipped += 1;
@@ -138,6 +145,7 @@ export async function crawlState(
     }
     if (isRepayableGrant({ id: link.url, title: link.title, summaryText: "" })) {
       skipped += 1;
+      droppedIds.push(externalId);
       continue;
     }
     let page = {};
@@ -149,10 +157,32 @@ export async function crawlState(
       });
       if (response.ok) {
         const html = await response.text();
+        const lines = htmlToLines(html);
+        const pageText = lines.join("\n");
         // A county block grant or a water-system loan sits in the same index.
-        const text = htmlToLines(html).join(" ");
+        const text = lines.join(" ");
         if (GOVERNMENT_ONLY.test(text) && !BUSINESS_WORD.test(text)) {
           skipped += 1;
+          droppedIds.push(externalId);
+          continue;
+        }
+        // The eligibility block names only nonprofits, governments, schools or
+        // artists: no for-profit business can use this money.
+        if (eligibilityExcludesBusiness(pageText)) {
+          skipped += 1;
+          droppedIds.push(externalId);
+          continue;
+        }
+        // A loan, equity or bond program is not non-dilutive grant money. The
+        // policy handles negated mentions ("funds may not repay debt"), so the
+        // full page text is checked, not only its first line.
+        if (
+          LOAN_PAGE_SIGNAL.test(pageText) ||
+          !isNonDilutiveText(pageText.slice(0, 16000)) ||
+          !isNonDilutiveText(`${firstParagraph(lines)} ${eligibilitySectionText(pageText)}`)
+        ) {
+          skipped += 1;
+          droppedIds.push(externalId);
           continue;
         }
         page = parseProgramPage(html, link.url);
@@ -166,11 +196,12 @@ export async function crawlState(
     const summary = String(page.summary ?? "").trim();
     if (isRepayableGrant({ id: link.url, title: link.title, summaryText: summary })) {
       skipped += 1;
+      droppedIds.push(externalId);
       continue;
     }
 
     listings.push({
-      externalId: `${state.code.toLowerCase()}-prog-${slugFromUrl(link.url)}`,
+      externalId,
       title: link.title,
       agency: state.portalName,
       closeDate: page.isClosed ? null : (page.closeDate ?? null),
@@ -181,9 +212,10 @@ export async function crawlState(
       awardCeiling: page.awardCeiling,
       ...(summary ? { summary } : {}),
       eligibleEntityTypes: Array.isArray(page.eligibleEntityTypes) ? page.eligibleEntityTypes : [],
+      eligibilityQuote: page.eligibilityQuote ?? "",
     });
     if (pauseMs > 0) await sleep(pauseMs);
   }
 
-  return { listings, skipped, warnings };
+  return { listings, skipped, warnings, droppedIds, seen: Math.min(links.length, maxPrograms) };
 }

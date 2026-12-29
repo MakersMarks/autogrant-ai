@@ -83,7 +83,14 @@ test("maps an active business grant with a stated window", () => {
   assert.deepEqual(row.eligible_states, ["CA"]);
   assert.deepEqual(row.eligible_entity_types, ["for_profit"]);
   assert.equal(row.is_free_to_apply, true);
-  assert.deepEqual(row.geographic_scope, { level: "state_specific", allowedStates: ["CA"] });
+  assert.deepEqual(row.geographic_scope, {
+    level: "state_specific",
+    allowedStates: ["CA"],
+    admission: {
+      eligibilityQuote: "Applicant types: business, nonprofit, public agency",
+      checkedAt: NOW.toISOString(),
+    },
+  });
   assert.match(row.prerequisites.join(" "), /applicant types: business/u);
 });
 
@@ -147,7 +154,28 @@ test("collects counts from a mixed CSV", () => {
   assert.equal(result.activeRows, 2);
   assert.equal(result.eligibleActive, 1);
   assert.equal(result.rows.length, 1);
+  assert.equal(result.held.length, 0);
   assert.equal(result.withAmount, 1);
+});
+
+test("rejects a school-district row instead of holding it", () => {
+  const header = Object.keys(portalRow()).join(",");
+  const bad = portalRow({
+    PortalID: "9",
+    Title: "School District Business Grant",
+    ApplicantType: "Business",
+  });
+  const csv = [
+    header,
+    Object.values(bad)
+      .map((value) => `"${String(value).replace(/"/gu, '""')}"`)
+      .join(","),
+  ].join("\n");
+  const result = collectCaliforniaGrants(csv, { now: NOW });
+  assert.equal(result.rows.length, 0);
+  assert.equal(result.held.length, 0);
+  assert.equal(result.rejected, 1);
+  assert.deepEqual(result.rejectedIds, ["ca-portal-9"]);
 });
 
 test("stops before closing rows when the download is too small", async () => {

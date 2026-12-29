@@ -12,7 +12,9 @@ import {
   formatLongDate,
   futureDeadlineFromHtml,
   grantResearchList,
+  livePageDecision,
   removeLongClosedPrograms,
+  selectLiveWatchRows,
   snapshotContentChanged,
   statusNeedsWrite,
   upsertSiteGrant,
@@ -878,4 +880,53 @@ test("snapshot content change ignores build timestamps but keeps real rows and r
     }),
     true,
   );
+});
+
+test("live row watch picks open page-owned rows oldest-checked first", () => {
+  const rows = [
+    { id: "a", status: "open", source_system: "state_scout", portal_url: "https://a.gov/grant", updated_at: "2026-12-01" },
+    { id: "b", status: "open", source_system: "local_program_crawler", portal_url: "https://b.gov/grant", updated_at: "2026-12-02" },
+    { id: "c", status: "closed", source_system: "state_scout", portal_url: "https://c.gov/grant", updated_at: "2026-12-03" },
+    { id: "d", status: "open", source_system: "grants.gov-bulk", portal_url: "https://d.gov/grant", updated_at: "2026-12-04" },
+    { id: "e", status: "open", source_system: "state_scout", portal_url: "not-a-url", updated_at: "2026-12-05" },
+  ];
+  const previousPages = {
+    a: { checkedAt: "2026-12-20", verdict: "live", consecutiveGone: 0 },
+    b: { checkedAt: "2026-12-18", verdict: "live", consecutiveGone: 0 },
+  };
+  const selected = selectLiveWatchRows(rows, { previousPages, today: "2026-12-27", limit: 2 });
+  assert.deepEqual(
+    selected.map((row) => row.id),
+    ["b", "a"],
+  );
+  const fresh = selectLiveWatchRows(rows, { previousPages: {}, today: "2026-12-27", limit: 5 });
+  assert.deepEqual(
+    fresh.map((row) => row.id),
+    ["a", "b"],
+  );
+});
+
+test("live row watch closes only on clear closure or two 404/410 checks", () => {
+  const closed = livePageDecision(undefined, { verdict: "says-closed", httpStatus: 200, sameHost: true }, { today: "2026-12-27" });
+  assert.equal(closed.close, true);
+  assert.equal(closed.page.verdict, "says-closed");
+
+  const offHost = livePageDecision(undefined, { verdict: "says-closed", httpStatus: 200, sameHost: false }, { today: "2026-12-27" });
+  assert.equal(offHost.close, false);
+
+  const firstGone = livePageDecision(undefined, { verdict: "gone", httpStatus: 404 }, { today: "2026-12-27" });
+  assert.equal(firstGone.close, false);
+  assert.equal(firstGone.page.consecutiveGone, 1);
+
+  const secondGone = livePageDecision(firstGone.page, { verdict: "gone", httpStatus: 404 }, { today: "2026-12-28" });
+  assert.equal(secondGone.close, true);
+  assert.equal(secondGone.page.consecutiveGone, 2);
+
+  const afterReturn = livePageDecision(secondGone.page, { verdict: "live", httpStatus: 200 }, { today: "2026-12-29" });
+  assert.equal(afterReturn.close, false);
+  assert.equal(afterReturn.page.consecutiveGone, 0);
+
+  const blocked = livePageDecision(undefined, { verdict: "blocked", httpStatus: 403 }, { today: "2026-12-27" });
+  assert.equal(blocked.close, false);
+  assert.equal(blocked.reason, null);
 });

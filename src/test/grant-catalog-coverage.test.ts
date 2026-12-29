@@ -161,9 +161,11 @@ describe("A bartender who is a single mother", () => {
       return isActionableGrant(grant, score.eligible);
     });
 
-    expect(matches.map((grant) => grant.id)).toEqual(
-      expect.arrayContaining(["awesome-foundation-microgrant", "galaxy-grant-women-minority"]),
-    );
+    const matchedIds = matches.map((grant) => grant.id);
+    expect(matchedIds).toContain("galaxy-grant-women-minority");
+    // The Awesome Foundation application page does not accept businesses or
+    // for-profit entities, so it must not be offered as a business match.
+    expect(matchedIds).not.toContain("awesome-foundation-microgrant");
     expect(matches.length).toBeGreaterThanOrEqual(3);
   });
 

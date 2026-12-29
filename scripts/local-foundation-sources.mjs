@@ -35,6 +35,7 @@
  *   url: string;
  *   funderType: FunderType;
  *   kind: "local" | "foundation";
+ *   multiProgram?: boolean;
  *   note: string;
  * }>}
  */
@@ -109,6 +110,17 @@ export const LOCAL_FOUNDATION_SOURCES = [
     note: "Marketing assistance grant for Hiawassee businesses; confirm the current window on the city page.",
   },
   // --- Illinois -----------------------------------------------------------
+  {
+    id: "il-mundelein-star-business-grant",
+    funder: "Village of Mundelein Economic Development Commission",
+    title: "ST.A.R. Business Grant Pilot Program",
+    state: "IL",
+    city: "Mundelein",
+    url: "https://www.mundelein.org/165/STAR-Business-Grant-Pilot-Program",
+    funderType: "government",
+    kind: "local",
+    note: "Matching grants up to $5,000 for for-profit Mundelein businesses; window runs May 1, 2026 to April 30, 2027.",
+  },
   {
     id: "il-woodstock-route47-business-relief",
     funder: "City of Woodstock & McHenry County Community Foundation",
@@ -337,13 +349,14 @@ export const LOCAL_FOUNDATION_SOURCES = [
   {
     id: "wi-neenah-sign-awning-grant",
     funder: "Future Neenah",
-    title: "Sign and Awning Grant",
+    title: "Future Neenah Downtown Business Grants",
     state: "WI",
     city: "Neenah",
     url: "https://futureneenah.org/downtown-business-resources/grants-and-resources",
     funderType: "nonprofit",
     kind: "local",
-    note: "Sign and awning grants for Neenah businesses; confirm the current window and amount on the page.",
+    multiProgram: true,
+    note: "One page for five Future Neenah downtown grants (sign and awning, sandwich board, façade, retention and recruitment, placemaking); kept as a lead because the page is not one program.",
   },
 ];
 

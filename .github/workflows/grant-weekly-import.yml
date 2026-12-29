@@ -1,0 +1,146 @@
+name: Weekly grant import and notice
+
+# Once a week, recheck the verified national program pages, run the full web
+# discovery pass across every situation, rebuild the public snapshot, and post
+# a notice that lists the rows added since the last notice. The daily workflow
+# keeps state, local, California, Grants.gov and lifecycle rows fresh.
+on:
+  schedule:
+    # Monday, after the 16:30 UTC daily sync has settled.
+    - cron: "15 18 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: grant-weekly-import
+  cancel-in-progress: false
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install Supabase client for discovery
+        run: |
+          mkdir -p /tmp/weekly-runner
+          cd /tmp/weekly-runner
+          npm init -y
+          npm install --no-package-lock --legacy-peer-deps --no-audit --no-fund @supabase/supabase-js@2.119.2
+
+      - name: Recheck and import verified national programs
+        id: national-programs
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
+        run: node scripts/sync-national-programs.mjs
+
+      - name: Run full web discovery for every situation
+        id: web-discovery
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
+          NODE_PATH: /tmp/weekly-runner/node_modules
+        run: node scripts/sync-discovered-funders.mjs --all-web
+
+      - name: Resolve held grant rows from the funder page
+        id: held-review
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
+          NODE_PATH: /tmp/weekly-runner/node_modules
+        run: node scripts/review-held-grants.mjs
+
+      - name: Build public directory snapshot
+        id: directory-snapshot
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: bun scripts/build-public-directory.ts
+
+      - name: Write and deliver the weekly grant notice
+        id: weekly-notice
+        if: always()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_FROM_EMAIL: ${{ secrets.ALERT_FROM_EMAIL }}
+          ANALYTICS_OWNER_EMAIL: ${{ secrets.ANALYTICS_OWNER_EMAIL }}
+        run: node scripts/weekly-grant-notice.mjs
+
+      - name: Commit notice state and snapshot
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for file in .github/grant-weekly-notice-state.json .github/grant-weekly-notice.md .github/grant-admission-hold.json src/data/public-directory-snapshot.json; do
+            if [ -f "$file" ]; then git add "$file"; fi
+          done
+          if git diff --staged --quiet; then
+            exit 0
+          fi
+          git commit -m "chore: weekly grant import notice"
+          for attempt in 1 2 3; do
+            if git push; then
+              exit 0
+            fi
+            echo "Weekly notice push rejected; rebasing onto origin/main (attempt $attempt of 3)."
+            if ! git pull --rebase --autostash -X theirs origin main; then
+              git rebase --abort 2>/dev/null || true
+            fi
+            sleep 5
+          done
+          echo "::error::The weekly notice files could not be pushed after 3 attempts."
+          exit 1
+
+      - name: Verify weekly import outcomes
+        if: always()
+        env:
+          NATIONAL_OUTCOME: ${{ steps.national-programs.outcome }}
+          DISCOVERY_OUTCOME: ${{ steps.web-discovery.outcome }}
+          REVIEW_OUTCOME: ${{ steps.held-review.outcome }}
+          SNAPSHOT_OUTCOME: ${{ steps.directory-snapshot.outcome }}
+          NOTICE_OUTCOME: ${{ steps.weekly-notice.outcome }}
+        run: |
+          failed=0
+          if [ "$NATIONAL_OUTCOME" != "success" ]; then
+            echo "::error::Verified national program recheck failed (outcome: $NATIONAL_OUTCOME). The notice lists the source that needs attention."
+            failed=1
+          fi
+          if [ "$DISCOVERY_OUTCOME" != "success" ]; then
+            echo "::error::Full web discovery failed (outcome: $DISCOVERY_OUTCOME). See the step log for the situations and sources that failed."
+            failed=1
+          fi
+          if [ "$SNAPSHOT_OUTCOME" != "success" ]; then
+            echo "::error::Public directory snapshot build failed (outcome: $SNAPSHOT_OUTCOME). The previous snapshot stays live until the next successful run."
+            failed=1
+          fi
+          if [ "$NOTICE_OUTCOME" != "success" ]; then
+            echo "::error::Weekly grant notice failed (outcome: $NOTICE_OUTCOME). The database imports may still have succeeded; see the notice step log."
+            failed=1
+          fi
+          exit "$failed"

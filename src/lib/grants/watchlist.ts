@@ -21,6 +21,8 @@ export type SavedGrant = {
   source?: string;
   /** Kept so a saved neutral title can still be classified later. */
   summaryText?: string;
+  /** Documents the funder's own page asks for, kept so the Draft and ZIP see them. */
+  requiredDocuments?: string[];
   requiresRepayment?: boolean;
   isDilutive?: boolean;
 };
@@ -35,6 +37,7 @@ export type SavedGrantInput = {
   url?: string | null | undefined;
   source?: string | null | undefined;
   summaryText?: string | null | undefined;
+  requiredDocuments?: readonly string[] | null | undefined;
   requiresRepayment?: boolean | null | undefined;
   isDilutive?: boolean | null | undefined;
 };
@@ -48,6 +51,20 @@ const MAX_FUNDER_LENGTH = 160;
 const MAX_AMOUNT_LENGTH = 60;
 const MAX_SOURCE_LENGTH = 80;
 const MAX_ID_LENGTH = 200;
+const MAX_DOCUMENT_LENGTH = 80;
+const MAX_DOCUMENTS = 12;
+
+function cleanDocuments(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const docs = [
+    ...new Set(
+      value
+        .map((item) => clean(item, MAX_DOCUMENT_LENGTH))
+        .filter((item) => item.length > 0),
+    ),
+  ].slice(0, MAX_DOCUMENTS);
+  return docs.length ? docs : undefined;
+}
 
 type SavedStorage = Pick<Storage, "getItem" | "setItem">;
 
@@ -117,6 +134,8 @@ function parseSavedGrant(value: unknown): SavedGrant | null {
   if (url) grant.url = url;
   const summaryText = clean(record["summaryText"], 500);
   if (summaryText) grant.summaryText = summaryText;
+  const requiredDocuments = cleanDocuments(record["requiredDocuments"]);
+  if (requiredDocuments) grant.requiredDocuments = requiredDocuments;
   if (record["requiresRepayment"] === true) grant.requiresRepayment = true;
   if (record["isDilutive"] === true) grant.isDilutive = true;
   return grant;
@@ -198,6 +217,8 @@ export function savedGrantFrom(input: SavedGrantInput, now: Date = new Date()): 
   if (url) grant.url = url;
   const summaryText = clean(input.summaryText, 500);
   if (summaryText) grant.summaryText = summaryText;
+  const requiredDocuments = cleanDocuments(input.requiredDocuments);
+  if (requiredDocuments) grant.requiredDocuments = requiredDocuments;
   if (input.requiresRepayment === true) grant.requiresRepayment = true;
   if (input.isDilutive === true) grant.isDilutive = true;
   return grant;

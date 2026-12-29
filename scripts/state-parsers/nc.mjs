@@ -15,7 +15,7 @@ export const STATE = {
   portalName: "North Carolina Department of Commerce",
   listUrls: ["https://www.nccommerce.com/grants-incentives"],
   excludeTitle:
-    /^(?:Grants & Incentives|Competitive Incentives|Grants Management Documents)$|\b(?:Community Housing Grants|Film Industry Grants|Infrastructure\s*-\s*State\/Rural Grants|Rail Industrial Access Program)\b/i,
+    /^(?:Grants & Incentives|Competitive Incentives|Grants Management Documents)$|\b(?:Community Housing Grants|Film Industry Grants|Infrastructure\s*-\s*State\/Rural Grants|Rail Industrial Access Program|Job Development Investment Grant)\b/i,
 };
 
 export async function crawl(options) {

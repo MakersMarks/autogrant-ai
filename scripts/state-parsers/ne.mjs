@@ -12,7 +12,7 @@ export const STATE = {
   listUrls: ["https://opportunity.nebraska.gov/programs/"],
   /** Block grants and civic financing sit in the same index and exclude businesses. */
   excludeTitle:
-    /^(?:Incentives|Programs)\b|\b(?:CDBG|Civic and Community Center|Community Development (?:Assistance|Block Grant))\b/i,
+    /^(?:Incentives|Programs)\b|\b(?:CDBG|Civic and Community Center|Community Development (?:Assistance|Block Grant)|Business Retention|Site and Building Development Fund|Multi-Purpose Community Facilities|Nebraska Seed Investment|Federally Qualified Health Centers)\b|\bEDA\b/i,
 };
 
 export const crawl = (options) => crawlState({ ...STATE, listUrl: STATE.listUrls[0] }, options);

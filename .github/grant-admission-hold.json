@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-27T23:03:27.464Z",
+  "held": [
+    {
+      "id": "web-scout-sd-cityofbrookings-sd-govhttps-www-cityofbrookings-sd-gov-879-downtown-br",
+      "title": "Downtown Brookings Grants & Incentives | Brookings, SD",
+      "funder": "City of Brookings",
+      "url": "https://www.cityofbrookings-sd.gov/879/Downtown-Brookings-Grants-Incentives",
+      "state": "SD",
+      "source": "state_scout",
+      "reasons": [
+        "who may apply is not quoted from the funder page",
+        "no open or rolling window is stated"
+      ],
+      "heldAt": "2026-12-27T22:50:59.967Z"
+    }
+  ]
+}

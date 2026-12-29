@@ -13,6 +13,7 @@ import {
   parseAwardLeads,
   amountFromPage,
   deadlineFromPage,
+  pastDeadlineFromPage,
   demographicFromPage,
   deriveGeographicScope,
   eligibilityFromPage,
@@ -283,6 +284,56 @@ describe("live program page discovery", () => {
       max: 25_000,
     });
     expect(amountFromPage("The program has a budget of $2,000,000.")).toEqual({ min: 0, max: 0 });
+  });
+
+  it("reads ordinals, weekday phrases, application windows and current grant wording", () => {
+    expect(deadlineFromPage("Deadline is January 31st, 2027 & winner(s) are announced later.", NOW)).toBe(
+      "2027-01-31",
+    );
+    expect(deadlineFromPage("Apply by Friday, January 15, 2027. Apply by Jan 15.", NOW)).toBe(
+      "2027-01-15",
+    );
+    expect(
+      deadlineFromPage(
+        "The Spring 2027 cycle opens October 1, 2026 and closes January 15, 2027 at 11:59 pm Eastern Time.",
+        NOW,
+      ),
+    ).toBe("2027-01-15");
+    expect(
+      deadlineFromPage(
+        "The application window for this program is from May 1, 2026, until April 30, 2027.",
+        NOW,
+      ),
+    ).toBe("2027-04-30");
+    // An opening date in a future window is not a passed deadline.
+    expect(
+      pastDeadlineFromPage(
+        "The application window for this program is from May 1, 2026, until April 30, 2027.",
+        NOW,
+      ),
+    ).toBeNull();
+
+    expect(amountFromPage("Current Grant: $3,500. Don't miss out.")).toEqual({ min: 0, max: 3_500 });
+    expect(amountFromPage("Apply for a chance to win our $3,500 Galaxy Grant today.")).toEqual({
+      min: 0,
+      max: 3_500,
+    });
+    expect(amountFromPage("Spark Grant ($5,000 to $25,000): proposal required.")).toEqual({
+      min: 5_000,
+      max: 25_000,
+    });
+    expect(amountFromPage("Spark Grant\n$5K – $25K")).toEqual({ min: 5_000, max: 25_000 });
+    expect(amountFromPage("We award $1,000 grants every month.")).toEqual({ min: 0, max: 1_000 });
+  });
+
+  it("rejects a page that lists several grant tracks as one program", () => {
+    const tracks = funderPage({
+      title: "Grant programs",
+      body: "Three grants for three stages of business. Spark Grant ($5,000 to $25,000). Each grant also has its own requirements. We award grants to for-profit businesses.",
+    });
+    const verdict = verifyProgramPage(tracks, "https://saffrongrants.com/rules");
+    expect(verdict.ok).toBe(false);
+    expect(verdict.reason).toMatch(/hub/u);
   });
 
   it("writes a page-read deadline and amount as an applicable program", () => {

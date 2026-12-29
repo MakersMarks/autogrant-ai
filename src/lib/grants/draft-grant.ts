@@ -24,6 +24,7 @@ export function grantFromSaved(saved: SavedGrant, sectorCode: string): Grant {
     deadline: saved.deadline || "Check current cycle",
     ...(saved.deadline ? { closeDate: saved.deadline } : {}),
     ...(summaryText ? { summaryText } : {}),
+    ...(saved.requiredDocuments?.length ? { requiredDocuments: saved.requiredDocuments } : {}),
     ...(saved.url ? { officialUrl: saved.url } : {}),
   };
 }
@@ -43,9 +44,11 @@ export function grantFromSavedProposal(
   proposal: Pick<ProposalDraft, "grantId" | "grantTitle" | "funder" | "amount">,
   programs: readonly UnifiedGrant[],
   sectorCode: string,
+  saved: readonly SavedGrant[] = [],
 ): Grant {
   const program = programs.find((row) => row.id === proposal.grantId);
   if (program) return grantFromPool(program, sectorCode);
+  const savedGrant = saved.find((row) => row.id === proposal.grantId);
   return {
     id: proposal.grantId,
     title: proposal.grantTitle,
@@ -57,6 +60,9 @@ export function grantFromSavedProposal(
     eligibilityReason:
       "Saved application. Confirm current eligibility and the open funding cycle on the official funder site.",
     deadline: "Check current cycle",
+    ...(savedGrant?.requiredDocuments?.length
+      ? { requiredDocuments: savedGrant.requiredDocuments }
+      : {}),
   };
 }
 

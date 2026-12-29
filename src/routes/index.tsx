@@ -642,22 +642,23 @@ function IndexComponent() {
     intake?.location ?? "",
     deadlineState ?? "",
   );
+  const openingItems = useMemo(
+    () => programOpenings(openingPrograms, { state: deadlineState }),
+    [deadlineState, openingPrograms],
+  );
+  const deadlineOverview = useDeadlineOverview(proposals, userSession?.user?.id, openingItems);
   // Reopen a saved draft in the studio, with its tracker row and text loaded.
   const openSavedProposal = (proposal: ProposalDraft, view: ProposalStudioView = "documents") => {
     const grant = grantFromSavedProposal(
       proposal,
       openingPrograms,
       intake?.sector_code || selectedSector || "BC",
+      deadlineOverview.saved,
     );
     setSelectedGrant(grant);
     setStudioInitialView(view);
     setStudioOpen(true);
   };
-  const openingItems = useMemo(
-    () => programOpenings(openingPrograms, { state: deadlineState }),
-    [deadlineState, openingPrograms],
-  );
-  const deadlineOverview = useDeadlineOverview(proposals, userSession?.user?.id, openingItems);
   const notices = useMemo(
     () =>
       needToKnow({

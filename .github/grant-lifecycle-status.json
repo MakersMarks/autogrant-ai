@@ -1,6 +1,6 @@
 {
-  "syncedAt": "2026-12-29T13:30:15.226Z",
-  "today": "2026-12-29",
+  "syncedAt": "2026-12-27T17:51:00.637Z",
+  "today": "2026-12-27",
   "closedByDate": [],
   "closedByPage": [],
   "reopened": [],
@@ -8,91 +8,11 @@
   "closedForGood": [],
   "reviewItems": [
     {
-      "id": "diamond-challenge-2027",
-      "reason": "page check: moved (HTTP 200)"
+      "id": "web-scout-mn-northstpaul-orghttps-northstpaul-org-1382-facade-improvement-program",
+      "reason": "funder page could not be read: fetch failed"
     },
     {
-      "id": "tn-launchtn-innovation",
-      "reason": "page check: check (HTTP 202)"
-    },
-    {
-      "id": "ia-greene-county-small-business-grant",
-      "reason": "page check: unreachable"
-    },
-    {
-      "id": "hustlers-microgrant",
-      "reason": "page check: check (HTTP 202)"
-    },
-    {
-      "id": "ifundwomen-startup-accelerator-grant",
-      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
-    },
-    {
-      "id": "honeycomb-celebration-grant",
-      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
-    },
-    {
-      "id": "galaxy-grant-women-minority",
-      "reason": "page check: moved (HTTP 200)"
-    },
-    {
-      "id": "herrise-microgrant",
-      "reason": "page check: check (HTTP 202)"
-    },
-    {
-      "id": "nase-growth-grant",
-      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
-    },
-    {
-      "id": "skys-the-limit-friends-family-fund",
-      "reason": "page check: check (HTTP 200)"
-    },
-    {
-      "id": "freed-fellowship-grant",
-      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
-    },
-    {
-      "id": "yippitydoo-big-idea-grant",
-      "reason": "page check: moved (HTTP 200)"
-    },
-    {
-      "id": "secretsos-small-business-grant",
-      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
-    },
-    {
-      "id": "mn-job-creation-fund",
-      "reason": "page check: moved (HTTP 200)"
-    },
-    {
-      "id": "mn-mjsp-partnership",
-      "reason": "page check: moved (HTTP 200)"
-    },
-    {
-      "id": "etsy-disaster-relief-fund",
-      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
-    },
-    {
-      "id": "live-free-business-alliance-grant",
-      "reason": "page check: check (HTTP 200)"
-    },
-    {
-      "id": "future-neenah-sign-awning-grant",
-      "reason": "page check: moved (HTTP 200)"
-    },
-    {
-      "id": "mi-mistep",
-      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
-    },
-    {
-      "id": "mn-promise-act-grant",
-      "reason": "page check: moved (HTTP 200)"
-    },
-    {
-      "id": "ny-global-ny-fund-grant",
-      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
-    },
-    {
-      "id": "ny-global-ny-step",
+      "id": "ca-portal-59151",
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     }
   ],
@@ -100,6 +20,230 @@
   "dbRemoved": [],
   "dbSyncSkipped": false,
   "dbRemoveSkipped": false,
+  "liveWatchSkipped": false,
+  "liveWatch": {
+    "checked": 34,
+    "closed": [
+      "ca-portal-1131",
+      "ca-portal-191196"
+    ],
+    "review": [
+      {
+        "id": "web-scout-mn-northstpaul-orghttps-northstpaul-org-1382-facade-improvement-program",
+        "reason": "funder page could not be read: fetch failed"
+      },
+      {
+        "id": "ca-portal-59151",
+        "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
+      }
+    ]
+  },
+  "livePages": {
+    "iowagrants-695886": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "mn-pca-csfs-industrial-innovation-in-food-systems-implementation": {
+      "verdict": "moved",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "mn-pca-csfs-industrial-innovation-in-food-systems-tap": {
+      "verdict": "moved",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "mn-pca-csfs-natural-refrigerants-in-retail-food-refrigeration-and-c": {
+      "verdict": "moved",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "mn-pca-csfs-statewide-food-to-livestock-grants": {
+      "verdict": "moved",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "mn-pca-get-the-lead-out-lead-free-fishing-tackle-rebate-program": {
+      "verdict": "moved",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "mn-pca-treatment-technology-test-on-pfas-landfill-liquid-waste": {
+      "verdict": "moved",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "web-scout-mn-hastingsmn-govhttps-www-hastingsmn-gov-business-development-facade-imp": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "web-scout-mn-northstpaul-orghttps-northstpaul-org-1382-facade-improvement-program": {
+      "verdict": "unreachable",
+      "httpStatus": 0,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ia-choose-iowa-value-added": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "mn-mdh-the-long-covid-and-related-conditions-network-and-capacity-b": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "nc-nc-prog-competitive-incentives-one-north-carolina-fund": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ne-ne-prog-business-nebraska-academic-research-and-development-gran": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ne-ne-prog-business-nif-prototype-grants": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-1086": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-1131": {
+      "verdict": "says-closed",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-141033": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-1647": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-175263": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-191196": {
+      "verdict": "says-closed",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-193827": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-194676": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-195138": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-195684": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-195702": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-1971": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-29966": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-59151": {
+      "verdict": "blocked",
+      "httpStatus": 403,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-80909": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "ca-portal-9746": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "local-az-page-facade-improvement-facade": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "local-ga-hiawassee-marketing-assistance-program": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "local-tx-brownsville-biglift-biglift": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    },
+    "local-wi-milwaukee-commercial-revitalization-commercial-revitalization-fund": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-27"
+    }
+  },
   "watchlist": {
     "checked": 0,
     "admitted": [],

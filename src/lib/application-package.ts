@@ -8,6 +8,7 @@ import {
 } from "@/lib/budget";
 import type { GrantRequirementBOM } from "@/lib/ai/rfp-parser";
 import { parseLocation } from "@/lib/grants-gov/rules";
+import { grantDocumentLabel, sameGrantDocument } from "@/lib/grants/grant-needs";
 import {
   portalFileNaming,
   portalFileSegment,
@@ -1314,10 +1315,24 @@ function containsReviewMarker(documents: PackageDocument[]) {
   );
 }
 
+/** Documents the funder's page asks for, in the page's own words, without repeats. */
+function pageDocumentLabels(documents: readonly string[] | null | undefined): string[] {
+  const labels = [
+    ...new Set(
+      (documents ?? []).map((item) => grantDocumentLabel(String(item ?? ""))).filter(Boolean),
+    ),
+  ];
+  return labels.filter(
+    (label, index) => labels.findIndex((other) => sameGrantDocument(other, label)) === index,
+  );
+}
+
 function applicantActionList(input: {
   documents: PackageDocument[];
   applicant?: PackageApplicant;
   requirements?: GrantRequirementBOM;
+  /** Documents the funder's page names, saved on the grant when admitted. */
+  requiredDocuments?: readonly string[];
   budget?: { input: BudgetInput; calculation: BudgetCalculation };
   reviewNotes?: readonly string[];
   hasMarkers: boolean;
@@ -1346,7 +1361,7 @@ function applicantActionList(input: {
   // The notice's mandatory attachments belong on the action list even when the
   // AI never classified them as requested evidence: the full-text scan finds
   // them, and the README points the applicant here first.
-  const requiredDocuments = [
+  const noticeDocuments = [
     ...(input.requirements?.userRequiredEvidence ?? []).map((item) => ({
       name: item.name,
       required: item.isMandatory,
@@ -1359,9 +1374,18 @@ function applicantActionList(input: {
         required: true,
         formats: undefined as string[] | undefined,
       })),
+  ];
+  // Keep the funder page's own wording for a page document, and carry the
+  // notice's format detail when the same file appears in both places.
+  const requiredDocuments = [
+    ...pageDocumentLabels(input.requiredDocuments).map((name) => {
+      const notice = noticeDocuments.find((item) => sameGrantDocument(item.name, name));
+      return { name, required: true, formats: notice?.formats };
+    }),
+    ...noticeDocuments,
   ].filter(
     (item, index, all) =>
-      all.findIndex((other) => other.name.toLowerCase() === item.name.toLowerCase()) === index,
+      all.findIndex((other) => sameGrantDocument(other.name, item.name)) === index,
   );
   const facts = [
     ...new Set([
@@ -1688,6 +1712,8 @@ export function buildApplicationPackage(input: {
   guidelinesUrl?: string;
   budget?: { input: BudgetInput; calculation: BudgetCalculation };
   requirements?: GrantRequirementBOM;
+  /** Documents the funder's own page asks for, saved on the grant when admitted. */
+  requiredDocuments?: readonly string[];
   attachments?: PackageAttachment[];
   /** All saved intake/settings fields the applicant wants reflected in the package. */
   applicant?: PackageApplicant;
@@ -1717,6 +1743,7 @@ export function buildApplicationPackage(input: {
     : undefined;
   const request = requestLabel(input.budget, input.amount);
   const hasReviewMarkers = containsReviewMarker(input.documents);
+  const funderDocuments = pageDocumentLabels(input.requiredDocuments);
   const headerRight = input.grantTitle;
   const footer = `${applicantName} — Application ${formatDate(input.preparedOn)}`;
 
@@ -1882,6 +1909,13 @@ export function buildApplicationPackage(input: {
           : []),
       ]),
       "",
+      ...(funderDocuments.length
+        ? [
+            "Required documents named on the funder page:",
+            ...funderDocuments.map((name) => `- ${name}`),
+            "",
+          ]
+        : []),
       "Applicant-provided evidence:",
       ...(input.requirements.userRequiredEvidence.length
         ? input.requirements.userRequiredEvidence.flatMap((item) => [
@@ -1984,6 +2018,7 @@ export function buildApplicationPackage(input: {
       documents: input.documents,
       ...(input.applicant ? { applicant: input.applicant } : {}),
       ...(input.requirements ? { requirements: input.requirements } : {}),
+      ...(funderDocuments.length ? { requiredDocuments: funderDocuments } : {}),
       ...(input.budget ? { budget: input.budget } : {}),
       ...(input.reviewNotes?.length ? { reviewNotes: input.reviewNotes } : {}),
       hasMarkers: hasReviewMarkers,
@@ -2011,6 +2046,9 @@ export function buildApplicationPackage(input: {
       "- Confirm the generated PDFs match the funder's required font, margins, spacing and page limit.",
       "- Answer the rubric criteria in the funder's order, with one measurable outcome per objective and evidence behind every claim.",
       "- Sign the cover sheet, submit through the official portal, and save the submission confirmation.",
+      ...(funderDocuments.length
+        ? ["", "Documents the funder page asks for:", ...funderDocuments.map((name) => `- ${name}`)]
+        : []),
     ].join("\n"),
   );
 

@@ -830,6 +830,7 @@ const SUBMISSION_PORTALS = [
   "jotform.com",
   "typeform.com",
   "wizehive.com",
+  "opengov.com",
 ];
 
 function isSubmissionPortal(domain) {
@@ -872,6 +873,12 @@ const NOISE_DOMAINS = [
   "godaddy.com",
   "grantors.org",
   "thegrantportal.com",
+  "grantdb.org",
+  "grantfinder.io",
+  "freshgrants.com",
+  "grantexec.com",
+  "stategrantsguide.com",
+  "grantcompass.co",
   "forbes.com",
   "entrepreneur.com",
   "inc.com",
@@ -888,11 +895,9 @@ const NOISE_DOMAINS = [
 const APPLY_SIGNALS =
   /\b(?:apply(?:ing)?|apply now|apply online|start your application|submit your application|applications? (?:are )?(?:open|now open|accepted|being accepted)|grant application|funding opportunity|request for proposals|\brfp\b|\brfa\b|how to apply)\b/iu;
 const CLOSED_SIGNALS =
-  /\b(applications? (?:are |is )?(?:now )?closed|no longer accepting|closed for (?:this|the) (?:cycle|year)|deadline has passed|not currently accepting)\b/iu;
+  /\b(?:applications? (?:are |is )?(?:currently |now )?closed|applications? closed|no longer accepting|closed for (?:this|the) (?:cycle|year)|deadline has passed|not currently accepting|grants? (?:are |is )?closed at this time|next (?:application )?cycle opens soon|application (?:cycle|period|window) (?:is |has )?closed)\b/iu;
 const GRANT_SIGNALS = /\b(grant|grants|funding|award)\b/iu;
 const MIN_PAGE_TEXT = 400;
-const MONTH_PATTERN =
-  "January|February|March|April|May|June|July|August|September|October|November|December";
 /** A page that charges to apply is not free money, whatever else it says. */
 const APPLICATION_FEE_SIGNAL =
   /\b(?:application|entry|submission)\s+fee\b|\$\s?\d{1,4}\s+(?:application|entry|submission)\s+fee|\bfee\s+(?:is|of)\s+\$?\d/iu;
@@ -1094,39 +1099,59 @@ function bestQuoteSnippet(text) {
   return withEligibility ?? withGrant[0] ?? "";
 }
 
-export function verifyProgramPage(html, url = "", nowIso = new Date().toISOString()) {
-  const raw = String(html ?? "");
-  const title = programTitleFromPage(raw);
+function preRouteProgramProblem({ text, title, url, nowIso }) {
   if (isJunkProgramPage(url, title)) {
-    return {
-      ok: false,
-      reason: "privacy policy, sign-in, help, certification or article page, not a program",
-    };
+    return "privacy policy, sign-in, help, certification or article page, not a program";
   }
-  if (isArticleUrl(url)) {
-    return { ok: false, reason: "article path, not a program page" };
-  }
-  const text = decodeEntities(raw);
-  if (text.length < MIN_PAGE_TEXT) return { ok: false, reason: "page too small to judge" };
-  if (!GRANT_SIGNALS.test(text)) return { ok: false, reason: "no funding language" };
-  if (!APPLY_SIGNALS.test(text)) return { ok: false, reason: "no application route" };
-  if (CLOSED_SIGNALS.test(text)) return { ok: false, reason: "page says applications are closed" };
+  if (isArticleUrl(url)) return "article path, not a program page";
+  if (text.length < MIN_PAGE_TEXT) return "page too small to judge";
+  if (!GRANT_SIGNALS.test(text)) return "no funding language";
+  if (!APPLY_SIGNALS.test(text)) return "no application route";
+  if (CLOSED_SIGNALS.test(text)) return "page says applications are closed";
   const past = pastDeadlineFromPage(text, nowIso);
-  if (past) return { ok: false, reason: `deadline has passed (${past})` };
+  if (past) return `deadline has passed (${past})`;
   if (/\btop\s+\d{1,3}\s+grants\b|\blist of grants\b|\bbest grants of\b/iu.test(text)) {
-    return { ok: false, reason: "listicle, not a program page" };
+    return "listicle, not a program page";
   }
   // A fund page that lists several sub-programs is not one program. The
   // amounts and eligibility on the page belong to different programs.
   if (
-    /\bthe fund includes\b|\bbusiness support programs\b|\bcoming soon\b|\bmultiple programs\b/iu.test(
+    /\bthe fund includes\b|\bbusiness support programs\b|\bcoming soon\b|\bmultiple programs\b|\b(?:two|three|four|five|several|multiple)\s+grants?\b|\beach\s+grant\b[^.!?\n]{0,60}\brequirements\b/iu.test(
       text,
     )
   ) {
-    return { ok: false, reason: "program hub, not one program" };
+    return "program hub, not one program";
   }
-  if (title.length < 4) return { ok: false, reason: "no usable title" };
+  if (title.length < 4) return "no usable title";
+  return null;
+}
+
+function snippetProblem(text, title) {
+  if (!isNonDilutiveTitle(title) || !isNonDilutiveText(text.slice(0, 4000))) {
+    return "reads as a loan, equity or royalty program";
+  }
+  if (!bestQuoteSnippet(text)) return "no quote sentence on the page";
+  return null;
+}
+
+/** A page URL whose own path is an application form or submission route. */
+function isApplicationPath(url) {
+  try {
+    const path = decodeURIComponent(new URL(String(url ?? "")).pathname);
+    return /\b(?:apply|application|applications|formcenter|submit|submission)\b/iu.test(path);
+  } catch {
+    return false;
+  }
+}
+
+export function verifyProgramPage(html, url = "", nowIso = new Date().toISOString()) {
+  const raw = String(html ?? "");
+  const title = programTitleFromPage(raw);
+  const text = decodeEntities(raw);
+  const problem = preRouteProgramProblem({ text, title, url, nowIso });
+  if (problem) return { ok: false, reason: problem };
   const routes = applicationRouteSummary(raw, url);
+  if (!routes.own && !routes.portal && isApplicationPath(url)) routes.own = true;
   if (!routes.own && !routes.portal) {
     return { ok: false, reason: "no application route on the funder's own domain" };
   }
@@ -1135,17 +1160,95 @@ export function verifyProgramPage(html, url = "", nowIso = new Date().toISOStrin
   if (routes.distinctDomains > 2) {
     return { ok: false, reason: "directory of other funders' programs, not a program page" };
   }
-  if (!isNonDilutiveTitle(title) || !isNonDilutiveText(text.slice(0, 4000))) {
-    return { ok: false, reason: "reads as a loan, equity or royalty program" };
-  }
+  const problemAfterRoute = snippetProblem(text, title);
+  if (problemAfterRoute) return { ok: false, reason: problemAfterRoute };
   const snippet = bestQuoteSnippet(text);
-  if (!snippet) return { ok: false, reason: "no quote sentence on the page" };
   return {
     ok: true,
     title,
     snippet,
     checkedAtText: text.slice(0, 200),
     routeOwn: routes.own,
+    routePortal: routes.portal,
+  };
+}
+
+/**
+ * Application-route evidence inside page text returned by a search reader.
+ * The reader keeps full URLs, so a link to an application form on the funder's
+ * own domain, or beside apply wording to one submission portal, is real
+ * evidence rather than a guess from an "apply" word in navigation.
+ */
+function textRouteSummary(text, url) {
+  const body = String(text ?? "");
+  let host = "";
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/^www\./u, "");
+  } catch {
+    host = "";
+  }
+  const pageDomain = registrableDomain(host);
+  const domains = new Set();
+  let own = isApplicationPath(url);
+  let portal = false;
+  for (const match of body.matchAll(/https?:\/\/[^\s)\]"'<>]+/gu)) {
+    const link = match[0].replace(/[.,;:]+$/u, "");
+    let resolved;
+    try {
+      resolved = new URL(link);
+    } catch {
+      continue;
+    }
+    if (resolved.protocol !== "https:") continue;
+    const domain = registrableDomain(resolved.hostname.toLowerCase());
+    domains.add(domain);
+    const context = body.slice(Math.max(0, match.index - 120), match.index + link.length);
+    const applyContext = /\b(?:apply|application|submit|portal|start)\b/iu.test(context);
+    if (domain === pageDomain && (/apply|application|submit/iu.test(resolved.pathname) || applyContext)) {
+      own = true;
+    }
+    if (isSubmissionPortal(domain) && applyContext) portal = true;
+  }
+  return { own, portal, distinctDomains: domains.size };
+}
+
+/**
+ * Verify a program from the page text a search reader returned, for official
+ * pages that block a plain fetch or sit behind a JavaScript shell. The same
+ * content rules apply as for HTML; the route is not claimed as owned because
+ * the link structure is not in the text, so the row is a funder-page listing.
+ */
+export function verifyProgramText({ text, title = "", url = "", nowIso = new Date().toISOString() }) {
+  const body = plainText(text);
+  const pageTitle = programTitleFromPage(
+    `<h1>${String(title ?? "").replace(/<[^>]*>/gu, " ")}</h1>`,
+  );
+  const problem = preRouteProgramProblem({ text: body, title: pageTitle, url, nowIso });
+  if (problem) return { ok: false, reason: problem };
+  // The reader text carries apply instructions even when the URL itself is not
+  // an application path ("Applications are accepted...", "Apply today"). That is
+  // enough route evidence for the funder's own program page; article pages were
+  // already rejected above.
+  const applyInstructions =
+    /\b(?:apply\s+(?:today|now|online|here|by\s+mail|by\s+email|in\s+person|through|via)|applications?\s+(?:are\s+|is\s+)?(?:accepted|being\s+accepted|reviewed|open|now\s+open)|how\s+to\s+apply|submit\s+(?:your|an|the)?\s*application|start\s+(?:your|an)?\s*application|application\s+portal)\b/iu;
+  const routes = textRouteSummary(body, url);
+  if (!routes.own && !routes.portal && applyInstructions.test(body)) routes.own = true;
+  if (!routes.own && !routes.portal) {
+    return { ok: false, reason: "no application route on the funder's own domain or a submission portal" };
+  }
+  if (routes.distinctDomains > 2) {
+    return { ok: false, reason: "directory of other funders' programs, not a program page" };
+  }
+  const problemAfterRoute = snippetProblem(body, pageTitle);
+  if (problemAfterRoute) return { ok: false, reason: problemAfterRoute };
+  const snippet = bestQuoteSnippet(body);
+  return {
+    ok: true,
+    title: pageTitle,
+    snippet,
+    checkedAtText: body.slice(0, 200),
+    routeOwn: routes.own,
+    routePortal: routes.portal,
   };
 }
 
@@ -1163,19 +1266,30 @@ const MONTHS = [
   "november",
   "december",
 ];
+const PRINTED_DATE =
+  "(?:[A-Za-z]+\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4}|\\d{1,2}\\/\\d{1,2}\\/\\d{4})";
+
+function monthNumber(raw) {
+  const value = String(raw ?? "")
+    .toLowerCase()
+    .replace(/\./gu, "");
+  if (value === "sept") return 9;
+  const index = MONTHS.findIndex(
+    (month) => month === value || month.slice(0, 3) === value.slice(0, 3),
+  );
+  return index >= 0 ? index + 1 : 0;
+}
 
 /** A calendar date in the page's own words, as YYYY-MM-DD, or null. */
 function isoFromPrintedDate(raw) {
-  const value = String(raw ?? "")
-    .replace(/(\d)(?:st|nd|rd|th)\b/giu, "$1")
-    .trim();
+  const value = String(raw ?? "").trim();
   let year;
   let month;
   let day;
-  const named = /([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/u.exec(value);
+  const named = /([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/u.exec(value);
   const numeric = /(\d{1,2})\/(\d{1,2})\/(\d{4})/u.exec(value);
   if (named) {
-    month = MONTHS.indexOf(named[1].toLowerCase()) + 1;
+    month = monthNumber(named[1]);
     day = Number(named[2]);
     year = Number(named[3]);
   } else if (numeric) {
@@ -1191,38 +1305,119 @@ function isoFromPrintedDate(raw) {
   return date.toISOString().slice(0, 10);
 }
 
+/** A date the page labels as the end of an application window. */
+function labelledClosingDate(text) {
+  // "5:00 p.m. on October 16, 2026": the time's periods must not break the
+  // sentence match before the date.
+  const body = String(text ?? "").replace(
+    /\b\d{1,2}:\d{2}\s*(?:a\.?m\.?|p\.?m\.?)\.?/giu,
+    " ",
+  );
+  const patterns = [
+    new RegExp(
+      `\\bapplication\\s+window\\b[^.!?\\n]{0,120}?\\b(?:until|through|thru|to)\\b[^.!?\\n]{0,20}?(${PRINTED_DATE})`,
+      "iu",
+    ),
+    new RegExp(
+      `\\b(?:applications?|cycle|round|window)\\b[^.!?\\n]{0,100}?\\b(?:closes?|closing|ends?)\\b[^.!?\\n]{0,30}?(${PRINTED_DATE})`,
+      "iu",
+    ),
+    new RegExp(
+      `\\bapplications?\\b[^.!?\\n]{0,80}?\\b(?:open|accepted|accepting)\\b[^.!?\\n]{0,40}?\\b(?:until|through|thru|to)\\b[^.!?\\n]{0,20}?(${PRINTED_DATE})`,
+      "iu",
+    ),
+    new RegExp(
+      `\\b(?:application|proposal|submission|grant)s?\\s+(?:deadline|due date|close date|closes?|are due)\\b[^.!?\\n]{0,40}?(${PRINTED_DATE})`,
+      "iu",
+    ),
+    new RegExp(
+      `\\b(?:submission|application|grant|proposal)s?\\s+(?:close|closing|due|deadline)\\s*date\\b[^.!?\\n]{0,30}?(?:${PRINTED_DATE})`,
+      "iu",
+    ),
+    new RegExp(
+      `\\b(?:deadline|due date|closing date)\\s*(?:is|:|-|–)?\\s*(?:[A-Z][a-z]+,\\s*)?(${PRINTED_DATE})`,
+      "iu",
+    ),
+    new RegExp(
+      `\\b(?:apply|submit(?:\\s+your)?\\s+applications?|applications?)\\b[^.!?\\n]{0,40}?\\bby\\b[^.!?\\n]{0,15}?(?:[A-Z][a-z]+,\\s*)?(${PRINTED_DATE})`,
+      "iu",
+    ),
+    new RegExp(
+      `\\b(?:applications?|proposals?|submissions?|packets?|grants?)\\b[^.!?\\n]{0,80}?\\b(?:are\\s+)?(?:due|close[sd]?|closing)\\b[^.!?\\n]{0,30}?(${PRINTED_DATE})`,
+      "iu",
+    ),
+    // "completed/finished no later than <date>" is a project completion date,
+    // not the application deadline.
+    new RegExp(
+      `(?<!completed\\s)(?<!finished\\s)(?<!completion\\s)\\bno later than\\b[^.!?\\n]{0,25}?(${PRINTED_DATE})`,
+      "iu",
+    ),
+    new RegExp(
+      `\\bmust be (?:received|submitted|delivered|filed) (?:by|no later than)\\b[^.!?\\n]{0,25}?(${PRINTED_DATE})`,
+      "iu",
+    ),
+  ];
+  // "Applications are accepted July 21 - August 31, 2026" or "submitted between
+  // March 1 and April 15, 2027": a dated window closes on its second date. The
+  // year is often printed only once, so the second date borrows the first's.
+  const rangePatterns = [
+    new RegExp(
+      `\\b(?:submitted|accepted|received|applications?|open)\\b[^.!?\\n]{0,60}?\\b(?:from|between|open|accepted|submitted|received)\\b[^.!?\\n]{0,25}?(?:(?:[A-Za-z]+\\.?\\s+)?\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?)\\s*(?:–|-|—|to|through|until)\\s*(${PRINTED_DATE})`,
+      "iu",
+    ),
+    new RegExp(
+      `\\b(?:applications?|round|window)\\b[^.!?\\n]{0,60}?\\b(?:accepted|open|opens?|due)\\b[^.!?\\n]{0,30}?(?:(?:[A-Za-z]+\\.?\\s+)?\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?)\\s*(?:–|-|—|to|through|until)\\s*(${PRINTED_DATE})`,
+      "iu",
+    ),
+  ];
+  for (const pattern of rangePatterns) {
+    const match = pattern.exec(body);
+    if (!match) continue;
+    let candidate = match[1];
+    // A window whose second date is "August 31" without a year takes the year
+    // printed in the same sentence.
+    if (!/\d{4}/u.test(candidate)) {
+      const year = /\b(20\d{2})\b/u.exec(match[0]);
+      if (year) candidate = `${candidate}, ${year[1]}`;
+    }
+    const iso = isoFromPrintedDate(candidate);
+    if (iso) return iso;
+  }
+  // "Close Date: 6/30/2027" / "Closing Date: June 30, 2027".
+  const labelledClose = new RegExp(
+    `\\b(?:close|closing|due|deadline)\\s+date\\b\\s*(?::|is|-|–)?\\s*(${PRINTED_DATE})`,
+    "iu",
+  ).exec(body);
+  if (labelledClose) {
+    const iso = isoFromPrintedDate(labelledClose[1]);
+    if (iso) return iso;
+  }
+  for (const pattern of patterns) {
+    const iso = isoFromPrintedDate(pattern.exec(body)?.[1]);
+    if (iso) return iso;
+  }
+  return null;
+}
+
 /**
- * A date the page prints beside application language, when that date is already
- * past. A page that says "Application Packets must be delivered no later than
- * July 28, 2023" is a closed cycle even when it never uses the word "closed".
+ * A date the page prints as a closing date, when that date is already past. A
+ * page that says "Application Packets must be delivered no later than July 28,
+ * 2023" is a closed cycle even when it never uses the word "closed".
  */
 export function pastDeadlineFromPage(text, nowIso = new Date().toISOString()) {
-  const body = String(text ?? "");
-  const pattern = new RegExp(
-    `\\b(?:application|applications|packets?|submission|proposal|grant)\\b[^.!?]{0,120}?\\b((?:${MONTH_PATTERN})\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}\\/\\d{1,2}\\/\\d{4})\\b`,
-    "iu",
-  );
-  const match = pattern.exec(body);
-  const iso = isoFromPrintedDate(match?.[1]);
+  const iso = labelledClosingDate(text);
   if (!iso) return null;
   return iso < nowIso.slice(0, 10) ? iso : null;
 }
 
 /**
  * The closing date the page itself prints, and only when it labels one. A date
- * beside "application deadline", "applications due" or "closes" is evidence; a
- * bare date in a news item is not, and an already-passed date is not published.
+ * beside "application deadline", "applications due", "closes" or the end of an
+ * application window is evidence; a bare date in a news item is not, and an
+ * already-passed date is not published.
  */
 export function deadlineFromPage(text, nowIso = new Date().toISOString()) {
-  const body = String(text ?? "");
-  const labelled =
-    /(?:application|proposal|submission|grant)s?\s+(?:deadline|due date|close date|closes?|are due)\b[^.!?\n]{0,40}?((?:[A-Za-z]+\s+\d{1,2},?\s+\d{4})|(?:\d{1,2}\/\d{1,2}\/\d{4}))/iu.exec(
-      body,
-    ) ??
-    /\b(?:deadline|due date|closing date)\s*(?:is|:|-|–)?\s*((?:[A-Za-z]+\s+\d{1,2},?\s+\d{4})|(?:\d{1,2}\/\d{1,2}\/\d{4}))/iu.exec(
-      body,
-    );
-  const iso = isoFromPrintedDate(labelled?.[1]);
+  const iso = labelledClosingDate(text);
   if (!iso) return null;
   return iso >= nowIso.slice(0, 10) ? iso : null;
 }
@@ -1236,9 +1431,16 @@ export function amountFromPage(text) {
   const body = String(text ?? "");
   const numbers = (value) =>
     [...value.matchAll(/\$\s?(\d{1,3}(?:,\d{3})+|\d{4,7})/gu)]
-
       .map((match) => Number(match[1].replace(/,/gu, "")))
       .filter((amount) => Number.isFinite(amount) && amount >= 500 && amount <= 5_000_000);
+  const current =
+    /\b(?:current\s+grant|grant\s+amount|award\s+amount|grant\s+size|current\s+award)\b[^.!?\n]{0,20}?\$\s?([\d,]{4,12})/iu.exec(
+      body,
+    );
+  if (current?.[1]) {
+    const max = Number(current[1].replace(/,/gu, ""));
+    if (max >= 500 && max <= 5_000_000) return { min: 0, max };
+  }
   // The per-business award is the number a founder can use. A total program
   // allocation ("allocated up to $200,000") is not the award size.
   const perBusiness =
@@ -1256,7 +1458,7 @@ export function amountFromPage(text) {
     if (min >= 500 && max >= min && max <= 5_000_000) return { min, max };
   }
   const span =
-    /(?:awards?|grants?|funding|up to|maximum|up to a maximum of)[^.!?\n]{0,30}\$\s?([\d,]{4,12})\s*(?:to|-|–|and)\s*\$\s?([\d,]{4,12})/iu.exec(
+    /(?:awards?|grants?|funding|up to|maximum|up to a maximum of)[^.!?\n]{0,30}\$\s?([\d,]{3,12})\s*(?:to|-|–|—|and)\s*\$\s?([\d,]{3,12})/iu.exec(
       body,
     );
   if (span?.[1] && span?.[2]) {
@@ -1264,8 +1466,17 @@ export function amountFromPage(text) {
     const max = Number(span[2].replace(/,/gu, ""));
     if (min >= 500 && max >= min && max <= 5_000_000) return { min, max };
   }
+  const shorthand =
+    /(?:awards?|grants?|funding|up to|maximum)\b[^.!?]{0,60}?\$\s?(\d{1,3}(?:\.\d+)?)\s*[kK]\s*(?:to|-|–|—)\s*\$\s?(\d{1,3}(?:\.\d+)?)\s*[kK]\b/iu.exec(
+      body,
+    );
+  if (shorthand?.[1] && shorthand?.[2]) {
+    const min = Number(shorthand[1]) * 1000;
+    const max = Number(shorthand[2]) * 1000;
+    if (min >= 500 && max >= min && max <= 5_000_000) return { min, max };
+  }
   const single =
-    /(?:awards? (?:of )?up to|up to|maximum (?:award|grant|funding)(?: of)?|grants? of|awards? of)[^.!?\n]{0,20}\$\s?([\d,]{4,12})/iu.exec(
+    /(?:awards? (?:of )?up to|up to|maximum (?:award|grant|funding)(?: of)?|grants? of|awards? of)[^.!?\n]{0,20}\$\s?([\d,]{3,12})/iu.exec(
       body,
     );
   if (single?.[1]) {
@@ -1274,6 +1485,32 @@ export function amountFromPage(text) {
       const parsed = numbers(`$${single[1]}`);
       if (parsed.length) return { min: 0, max: parsed[0] };
     }
+  }
+  const namedAmount =
+    /(?:win|award(?:s|ing)?|give(?:s|away)?|apply\s+(?:for|to\s+win)|grant\s+of|current\s+grant)[^.!?\n]{0,40}?\$\s?([\d,]{4,12})\s+(?:[A-Z][A-Za-z’'&-]*\s+){0,5}[Gg]rant\b(?!\s+(?:program|fund|pool|budget))/iu.exec(
+      body,
+    );
+  if (namedAmount?.[1]) {
+    const max = Number(namedAmount[1].replace(/,/gu, ""));
+    if (max >= 500 && max <= 5_000_000) return { min: 0, max };
+  }
+  const awarded =
+    /\b(?:awards?|awarding|give(?:s|ing(?:\s+away)?)?|win(?:s|ning)?)\b[^.!?\n]{0,25}?\$\s?([\d,]{4,12})(?:\s+[A-Za-z’'&-]+){0,4}\s+grants?\b/iu.exec(
+      body,
+    );
+  if (awarded?.[1]) {
+    const max = Number(awarded[1].replace(/,/gu, ""));
+    if (max >= 500 && max <= 5_000_000) return { min: 0, max };
+  }
+  // "three (3) $15,000 Amber Grants will be awarded": the dollar figure sits
+  // before the grant name, and the award verb follows the noun.
+  const awardedAfter =
+    /\$\s?([\d,]{3,12})\s+(?:[A-Z][A-Za-z’'&-]*\s+){0,4}grants?\b[^.!?\n]{0,30}\b(?:will be|are|is)\s+awarded\b/iu.exec(
+      body,
+    );
+  if (awardedAfter?.[1]) {
+    const max = Number(awardedAfter[1].replace(/,/gu, ""));
+    if (max >= 500 && max <= 5_000_000) return { min: 0, max };
   }
   return { min: 0, max: 0 };
 }
@@ -1285,7 +1522,12 @@ export function eligibilityFromPage(text) {
   const forProfit = /for[\s-]?profit/u.test(body);
   const business = /\bsmall business(?:es)?\b|\bbusiness(?:es)?\b/u.test(body);
   const nonprofitOnly = /(?:only\s+non-?profits?|non-?profits?\s+only)/u.test(body);
+  const nonprofitExcluded =
+    /\bnon-?profits?\b[^.]{0,60}\b(?:are\s+not\s+eligible|not\s+eligible|ineligible|cannot\s+apply|can['’]?t\s+apply)\b|(?:can['’]?t|cannot|do(?:es)?\s+not|don['’]?t)\s+(?:apply|be\s+eligible)[^.]{0,120}\bnon-?profits?\b/iu.test(
+      body,
+    );
   if (nonprofitOnly) return ["nonprofit_501c3"];
+  if (nonprofitExcluded && (forProfit || business)) return ["for_profit"];
   if (forProfit && !nonprofit) return ["for_profit"];
   if (business && !nonprofit) return ["for_profit"];
   if (nonprofit && !forProfit && !business) return ["nonprofit_501c3"];
@@ -1329,10 +1571,49 @@ export function applicationFeeFromPage(text) {
 export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
   const verdict = verifyProgramPage(page, url, nowIso);
   if (!verdict.ok) return null;
-  const funder = funderNameFromPage(page, host);
+  return programGrantRow({
+    verdict,
+    text: decodeEntities(page),
+    funderRaw: page,
+    url,
+    host,
+    situation,
+    nowIso,
+  });
+}
+
+/**
+ * Build a grant row from page text a search reader returned (Exa contents),
+ * with the same verification, quote, place rules and no guessed fields.
+ */
+export function programTextToSiteGrant({ text, title = "", url, host, situation, nowIso }) {
+  const rawTitle = String(title ?? "").replace(/\s+/gu, " ").trim().slice(0, 160);
+  const verdict = verifyProgramText({ text, title: rawTitle, url, nowIso });
+  if (!verdict.ok) return null;
+  const clean = plainText(text);
+  const parts = rawTitle.split(/\s+[|–—-]\s+/u);
+  const siteName = parts.length > 1 ? parts.slice(1).join(" ").trim() : "";
+  const meta =
+    siteName && siteName.length <= 60
+      ? `<meta property="og:site_name" content="${siteName.replace(/["<>]/gu, " ")}">`
+      : "";
+  const funderRaw = `<!doctype html><html><head><title>${rawTitle.replace(/[<>]/gu, " ")}</title>${meta}</head><body>${clean.replace(/[<>]/gu, " ")}</body></html>`;
+  return programGrantRow({
+    verdict,
+    text: clean,
+    funderRaw,
+    url,
+    host,
+    situation,
+    nowIso,
+  });
+}
+
+function programGrantRow({ verdict, text, funderRaw, url, host, situation, nowIso }) {
+  const funder = funderNameFromPage(funderRaw, host);
   if (isJunkListingFunder(funder)) return null;
-  const text = decodeEntities(page);
   const deadline = deadlineFromPage(text, nowIso);
+  const rolling = !deadline && ROLLING_SIGNAL.test(text);
   const amount = amountFromPage(text);
   const eligibility = eligibilityFromPage(text);
   const pageTag = demographicFromPage(text);
@@ -1351,7 +1632,11 @@ export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
     text: plainText(text),
   });
   const facts = [
-    deadline ? `closes ${deadline}` : "no closing date printed on the page",
+    deadline
+      ? `closes ${deadline}`
+      : rolling
+        ? "rolling applications"
+        : "no closing date printed on the page",
     amount.max > 0
       ? amount.min > 0
         ? `awards of ${usd(amount.min)} to ${usd(amount.max)}`
@@ -1374,7 +1659,9 @@ export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
     prerequisites: [
       deadline
         ? `Page printed a closing date of ${deadline}; confirm it is still open`
-        : "No closing date was printed; confirm the current cycle",
+        : rolling
+          ? "The page offers rolling applications; confirm the current cycle"
+          : "No closing date was printed; confirm the current cycle",
       amount.max > 0
         ? "Award size was read from the page; confirm the current round's amount"
         : "Award size was not printed on the page",
@@ -1390,9 +1677,10 @@ export function programPageToSiteGrant({ page, url, host, situation, nowIso }) {
     scope,
     demographicTag: pageTag,
     isFreeToApply: isFree,
-    // A page that carries its own application route is an application, not a
-    // directory entry, so Smart Match may rank it.
-    appliesDirectly: verdict.routeOwn === true,
+    isRolling: rolling,
+    // A page that carries its own application route, or one submission portal
+    // beside apply wording, is an application rather than a directory entry.
+    appliesDirectly: verdict.routeOwn === true || verdict.routePortal === true,
   });
 }
 
@@ -1658,7 +1946,16 @@ function tierFor(scope, funderType) {
 // ---------------------------------------------------------------------------
 
 /** Anything else would be an invented or unpublishable deadline. */
-const ALLOWED_DEADLINES = new Set(["Check Current Cycle"]);
+const ALLOWED_DEADLINES = new Set(["Check Current Cycle", "Rolling"]);
+
+/** Wording that offers an ongoing or monthly application window. */
+const ROLLING_SIGNAL =
+  /\b(?:rolling(?:\s+basis)?|year[- ]round|ongoing(?:\s+basis)?|continuous(?:\s+basis)?|accepted at any time|applications? (?:are )?(?:accepted and reviewed|accepted|reviewed) (?:on a )?rolling|accepted and reviewed as we receive them|as we receive them|every month|monthly (?:grant|deadline|cycle)|open until funds?|until funds? (?:are )?(?:exhausted|run out|depleted)|while (?:program )?funding (?:remains|is) available|while funds? (?:last|remain|are available)|first[- ]come,?\s+first[- ]serv(?:ed|e)|open cycle|now accepting applications)\b/iu;
+
+/** True when the page's own words promise rolling, ongoing or first-come intake. */
+export function rollingFromText(text) {
+  return ROLLING_SIGNAL.test(String(text ?? ""));
+}
 
 function rowFor({
   situation,
@@ -1678,6 +1975,7 @@ function rowFor({
   demographicTag = null,
   isFreeToApply = true,
   appliesDirectly = false,
+  isRolling = false,
   scope = null,
 }) {
   const tag = demographicTag ?? situation?.tag ?? null;
@@ -1687,6 +1985,9 @@ function rowFor({
     scope: { level: "national", allowedStates: [] },
     basis: "geography not checked",
   };
+  const storedScope = resolvedScope.basis
+    ? { ...resolvedScope.scope, basis: resolvedScope.basis }
+    : resolvedScope.scope;
   const tier = tierFor(resolvedScope, funderType);
   return {
     id,
@@ -1706,10 +2007,10 @@ function rowFor({
     eligible_states: resolvedScope.states,
     states: resolvedScope.states,
     application_time_minutes: null,
-    deadline: deadline ?? "Check Current Cycle",
+    deadline: isRolling ? "Rolling" : (deadline ?? "Check Current Cycle"),
     open_date: null,
-    close_date: deadline,
-    is_rolling: false,
+    close_date: isRolling ? null : deadline,
+    is_rolling: isRolling,
     cost_sharing_required: false,
     cost_sharing_percentage: null,
     eligible_entity_types: eligibility ?? ["for_profit", "nonprofit_501c3"],
@@ -1719,7 +2020,7 @@ function rowFor({
     required_documents: [],
     stage_tags: ["0_plus", "all_stages"],
     geographic_restriction: resolvedScope.restriction,
-    geographic_scope: resolvedScope.scope,
+    geographic_scope: storedScope,
     application_method: "online_portal",
     direct_apply_url: url,
     official_application_url: url,

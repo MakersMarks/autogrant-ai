@@ -32,7 +32,12 @@ import {
 import { grantDeadlinePassed, type Grant, type UnifiedGrant } from "@/lib/grants";
 import { draftVerdict } from "@/lib/grants/draft-fit";
 import { hasEinEvidence } from "@/lib/grants/eligibility-screen";
-import { einExplanation, einLabel, grantNeeds } from "@/lib/grants/grant-needs";
+import {
+  einExplanation,
+  einLabel,
+  grantDocumentKey,
+  grantNeeds,
+} from "@/lib/grants/grant-needs";
 import { evaluateProposalRedTeam } from "@/lib/ai/red-team";
 import { trackEvent } from "@/lib/analytics/tracker";
 import { draftSignal } from "@/lib/analytics/export-signal";
@@ -539,6 +544,7 @@ function ProposalStudioForGrant({
         deadline: grant.closeDate ?? grant.deadline ?? undefined,
         noticeText: noticeText || solicitationText || "",
         bom: parsedBOM,
+        requiredDocuments: grant.requiredDocuments,
       }),
     [
       grant.id,
@@ -548,6 +554,7 @@ function ProposalStudioForGrant({
       noticeText,
       solicitationText,
       parsedBOM,
+      grant.requiredDocuments,
     ],
   );
   /** The Grant Playbook's high-weight rubric criteria drive Stark's interview. */
@@ -811,6 +818,7 @@ function ProposalStudioForGrant({
         deadline: grant.closeDate ?? grant.deadline ?? undefined,
         noticeText: noticeText || solicitationText || "",
         bom: result,
+        requiredDocuments: grant.requiredDocuments,
       }).documents;
       // A background read never moves the applicant away from the tab they
       // opened. A manual read goes to the document list so they see the result.
@@ -1128,8 +1136,10 @@ function ProposalStudioForGrant({
     () =>
       playbook.uploads.map((upload, index) => {
         const normalized = upload.name.toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim();
+        const uploadKey = grantDocumentKey(upload.name);
         const match = needs.documents.find((document) => {
           if (document.kind !== "upload") return false;
+          if (grantDocumentKey(document.name) === uploadKey) return true;
           const name = document.name.toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim();
           return name.includes(normalized) || normalized.includes(name);
         });
@@ -1577,6 +1587,7 @@ function ProposalStudioForGrant({
           : {}),
         ...(guidelinesUrl.trim() ? { guidelinesUrl: guidelinesUrl.trim() } : {}),
         ...(parsedBOM ? { requirements: parsedBOM } : {}),
+        ...(grant.requiredDocuments?.length ? { requiredDocuments: grant.requiredDocuments } : {}),
         ...(budget ? { budget } : {}),
         ...(applicant ? { applicant } : {}),
         ...(parsedBOM?.formatting.fontFamilyRequired || parsedBOM?.formatting.fontSizePoints

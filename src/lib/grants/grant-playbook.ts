@@ -8,6 +8,7 @@ import {
 } from "@/lib/ai/proposal-policy";
 import { buildNoticeTasks, type NoticeTask } from "@/lib/drafting/submission-tasks";
 import type { AdminRequirement } from "./admin-requirements";
+import { grantDocumentLabel, grantDocumentUploadKey } from "./grant-needs";
 import {
   compactLimits,
   evaluateHardLimits,
@@ -246,6 +247,8 @@ export type GrantPlaybookInput = {
   bom?: GrantRequirementBOM | null | undefined;
   section?: Pick<SectionRequirementReport, "prompts" | "criteria" | "documents"> | null | undefined;
   adminItems?: readonly GrantPlaybookAdminItem[] | null | undefined;
+  /** Documents the funder's own page names, saved on the grant when admitted. */
+  requiredDocuments?: readonly string[] | null | undefined;
 };
 
 export type GrantPlaybookFacts = {
@@ -270,7 +273,8 @@ export type GrantPlaybookEvaluation = {
   missingUploads: string[];
 };
 
-const NON_FILE_ATTACHMENT = /\b(?:EIN|SAM\.gov|UEI|DUNS|Unique Entity ID)\b/iu;
+const NON_FILE_ATTACHMENT =
+  /^(?:EIN|SAM\.gov(?:\s+registration)?|UEI|DUNS|Unique Entity ID)(?:\s+(?:number|registration))?$/iu;
 
 function uploadName(label: string): string {
   return label
@@ -588,7 +592,8 @@ const LONG_LEAD_UPLOAD: readonly RegExp[] = [
   /\b(?:memorandum of understanding|memoranda of understanding|MOUs?)\b/iu,
   /\b(?:vendor|supplier|contractor|equipment|fabricator)\s+(?:quotes?|estimates?|bids?|proposals?)\b/iu,
   /\b(?:quotes?|estimates?|bids?)\s+from\s+(?:a\s+|an\s+|the\s+|your\s+)?(?:vendor|supplier|contractor|landlord|lender|bank|manufacturer)\b/iu,
-  /\b(?:lease agreements?|subcontracts?|subcontract(?:or)? agreements?)\b/iu,
+  /\b(?:lease(?: agreements?)?|subcontracts?|subcontract(?:or)? agreements?)\b/iu,
+  /\b(?:written approval|cost estimates?|construction bids?|contractor bids?)\b/iu,
   /\b(?:certificates? of insurance|proof of insurance|insurance certificate)\b/iu,
   /\b(?:landlord|property owner|partner|municipality|city|county)\s+(?:letter|consent|approval|commitment)\b/iu,
   /\bsigned (?:agreement|contract|letter|commitment|quote)\b/iu,
@@ -998,11 +1003,8 @@ export function buildGrantPlaybook(input: GrantPlaybookInput): GrantPlaybook {
   const addUpload = (nameValue: string, mandatory: boolean, evidenceQuote?: string) => {
     const name = uploadName(nameValue);
     if (!name || NON_FILE_ATTACHMENT.test(name)) return;
-    const key = name
-      .toLowerCase()
-      .replace(/\breturns\b/gu, "return")
-      .replace(/\bs\.?$/gu, "");
-    if (seenUploads.has(key)) return;
+    const key = grantDocumentUploadKey(name);
+    if (!key || seenUploads.has(key)) return;
     seenUploads.add(key);
     const lead = uploadLeadTime(name);
     uploads.push({
@@ -1020,6 +1022,10 @@ export function buildGrantPlaybook(input: GrantPlaybookInput): GrantPlaybook {
   for (const item of adminItems) {
     if (item.category !== "attachment") continue;
     addUpload(item.label, true, item.evidenceQuote);
+  }
+  for (const item of input.requiredDocuments ?? []) {
+    const name = grantDocumentLabel(String(item ?? ""));
+    if (name) addUpload(name, true);
   }
 
   const wordLimits: Record<string, number> = {};

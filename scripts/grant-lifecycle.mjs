@@ -530,6 +530,93 @@ export async function upsertSiteGrant({
  * deadline, say a business may apply, and offer an application route of its
  * own. Otherwise it stays on the watchlist with a plain reason.
  */
+/**
+ * Database rows the daily lifecycle watches on the funder's own page.
+ *
+ * Federal notices, curated leads and owner scans are excluded: federal rows
+ * follow the Grants.gov extract, and the other sources have their own sync.
+ */
+export const LIVE_ROW_SOURCES = Object.freeze([
+  "state_scout",
+  "local_program_crawler",
+  "community_foundation_crawler",
+  "state_portal_crawler",
+  "playwright_script",
+  "web_discovery",
+  "california_grants_portal",
+  "watchlist_recheck",
+]);
+export const MAX_LIVE_ROW_CHECKS = 120;
+
+/**
+ * Choose the open live rows to read today: never-checked first, then the rows
+ * whose last page check is oldest. Capped so one run stays inside its budget.
+ */
+export function selectLiveWatchRows(
+  rows,
+  { previousPages = {}, today, limit = MAX_LIVE_ROW_CHECKS } = {},
+) {
+  const eligible = (Array.isArray(rows) ? rows : []).filter(
+    (row) =>
+      row?.id &&
+      String(row.status ?? "").toLowerCase() === "open" &&
+      LIVE_ROW_SOURCES.includes(String(row.source_system ?? "")) &&
+      /^https:\/\//u.test(String(row.portal_url ?? "")),
+  );
+  const checkedAt = (row) => String(previousPages?.[row.id]?.checkedAt ?? "");
+  return eligible
+    .sort((left, right) => {
+      const leftChecked = checkedAt(left);
+      const rightChecked = checkedAt(right);
+      if (leftChecked !== rightChecked) return leftChecked.localeCompare(rightChecked);
+      const leftUpdated = String(left.updated_at ?? "");
+      const rightUpdated = String(right.updated_at ?? "");
+      if (leftUpdated !== rightUpdated) return leftUpdated.localeCompare(rightUpdated);
+      return String(left.id).localeCompare(String(right.id));
+    })
+    .slice(0, Math.max(0, Math.floor(Number(limit) || 0)));
+}
+
+/**
+ * Turn one live-row page check into the next check state and a closure decision.
+ *
+ * Only the funder's own page closes a row: clear closed wording, or HTTP
+ * 404/410 on two checks in a row. A refusal, a timeout or a title that no
+ * longer matches is left open for review, never treated as closure.
+ */
+export function livePageDecision(previous, check, { today } = {}) {
+  const previousGone = Number(previous?.consecutiveGone) || 0;
+  const gone = check?.httpStatus === 404 || check?.httpStatus === 410;
+  const consecutiveGone = gone ? Math.min(2, previousGone + 1) : 0;
+  const page = {
+    verdict: String(check?.verdict ?? "unreachable"),
+    httpStatus: Number(check?.httpStatus) || 0,
+    consecutiveGone,
+    checkedAt: today ?? null,
+  };
+  if (check?.verdict === "says-closed" && check.sameHost !== false) {
+    return { page, close: true, reason: "funder page says applications are closed" };
+  }
+  if (check?.verdict === "says-closed") {
+    return { page, close: false, reason: "page redirected to another host; closure left for review" };
+  }
+  if (gone && consecutiveGone >= 2) {
+    return {
+      page,
+      close: true,
+      reason: `funder page returned HTTP ${check.httpStatus} on two checks`,
+    };
+  }
+  if (gone) {
+    return {
+      page,
+      close: false,
+      reason: `funder page returned HTTP ${check.httpStatus} once; keeping the row open until the next check`,
+    };
+  }
+  return { page, close: false, reason: null };
+}
+
 export function watchlistPromotion({ entry, html, url, nowIso = new Date().toISOString() }) {
   const rawUrl = String(url ?? entry?.sourceUrl ?? "");
   let parsed;
@@ -651,6 +738,16 @@ function statusDecisionState(status, programs = []) {
     }
   }
   const watchlist = status?.watchlist ?? {};
+  const livePages = {};
+  for (const id of Object.keys(status?.livePages ?? {}).sort()) {
+    const page = status.livePages[id] ?? {};
+    if (page.verdict === "says-closed" || Number(page.consecutiveGone) > 0) {
+      livePages[id] = {
+        verdict: String(page.verdict ?? ""),
+        consecutiveGone: Number(page.consecutiveGone) || 0,
+      };
+    }
+  }
   const reviews = (Array.isArray(status?.reviewItems) ? status.reviewItems : [])
     .map((item) => `${item?.id ?? ""}:${item?.reason ?? ""}`)
     .sort();
@@ -663,6 +760,8 @@ function statusDecisionState(status, programs = []) {
     reviews,
     dbClosed: sortedIds(status?.dbClosed),
     dbSyncSkipped: Boolean(status?.dbSyncSkipped),
+    liveClosed: sortedIds(status?.liveWatch?.closed),
+    livePages,
     watchlist: {
       admitted: sortedIds(watchlist.admitted),
       results: (Array.isArray(watchlist.results) ? watchlist.results : []).map(

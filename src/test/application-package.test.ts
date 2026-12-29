@@ -571,4 +571,64 @@ describe("application package export", () => {
       "Confirm the applicant's legal business name before filing.",
     );
   });
+
+  it("lists the documents named on the funder page in the package lists", () => {
+    const files = unzipSync(
+      buildApplicationPackage({
+        grantTitle: "Community Grant",
+        funder: "Example Funder",
+        amount: "$5,000",
+        documents: [],
+        requiredDocuments: ["business_plan", "Copy of your W-9", "Vendor quote", "Grant proposal"],
+        requirements: grantRequirementBOMSchema.parse({
+          grantId: "grant-1",
+          grantTitle: "Community Grant",
+          formatting: { submissionMedium: "pdf_upload" },
+          aiDraftableDocuments: [],
+          userRequiredEvidence: [
+            {
+              evidenceId: "w9",
+              name: "W-9 form",
+              category: "license_permit",
+              isMandatory: true,
+              reason: "The notice requires a W-9.",
+              evidenceQuote: "Submit a W-9.",
+              sourceUrl: "https://example.gov/nofo",
+              autoMatchVaultTag: "w9",
+              fileFormats: ["PDF"],
+            },
+            {
+              evidenceId: "quote",
+              name: "Vendor quote",
+              category: "vendor_quote",
+              isMandatory: true,
+              reason: "The notice requires a cost quote.",
+              evidenceQuote: "Upload a vendor quote.",
+              sourceUrl: "https://example.gov/nofo",
+              autoMatchVaultTag: "vendor_quote",
+            },
+          ],
+          extractionStatus: "partial",
+          guidelinesUrl: "https://example.gov/nofo",
+          extractedPrompts: [],
+          rubricCriteria: [],
+        }),
+      }),
+    );
+    const actionList = strFromU8(files["requirements/action-list.txt"]!);
+    expect(actionList).toContain("Documents to have ready");
+    expect(actionList).toContain("- Business plan (required)");
+    expect(actionList).toContain("- Copy of your W-9 (required) — PDF");
+    expect(actionList).toContain("- Vendor quote (required)");
+    expect(actionList).toContain("- Grant proposal (required)");
+    // The notice's W-9 form and the page's W-9 are one file on the list.
+    expect(actionList).not.toContain("- W-9 form");
+    expect(actionList.match(/W-9/gu)).toHaveLength(1);
+    const checklist = strFromU8(files["submission-checklist.txt"]!);
+    expect(checklist).toContain("Documents the funder page asks for:");
+    expect(checklist).toContain("- Business plan");
+    const compliance = strFromU8(files["requirements/compliance-checklist.txt"]!);
+    expect(compliance).toContain("Required documents named on the funder page:");
+    expect(compliance).toContain("- Copy of your W-9");
+  });
 });

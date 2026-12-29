@@ -18,6 +18,7 @@
  */
 
 import { fetchWithRetry, htmlToLines, sleep } from "../state-portal-crawlers.mjs";
+import { eligibilityQuoteFromText } from "../grant-admission-gate.mjs";
 import { isRepayableGrant } from "../../supabase/functions/_shared/repayable-policy.mjs";
 
 export const STATE = {
@@ -230,7 +231,7 @@ export function findDeadline(lines) {
 
 export function isRolling(lines) {
   return lines.some((line) =>
-    /\b(rolling basis|year[- ]round|ongoing basis|continuous basis|accepted at any time|open until funds? (?:are )?(?:exhausted|run out))\b/i.test(
+    /\b(rolling(?:\s+basis)?|year[- ]round|ongoing basis|continuous(?:\s+basis)?|accepted at any time|accepted and reviewed as we receive them|as we receive them|open until funds? (?:are )?(?:exhausted|run out|depleted)|until funds? (?:are )?(?:exhausted|run out|depleted)|first[- ]come,?\s+first[- ]serv(?:ed|e)|while (?:program )?funding (?:remains|is) available|while funds? (?:last|remain|are available)|applications? (?:are )?(?:accepted|reviewed|processed) (?:on a )?first[- ]come|open cycle|now accepting applications)\b/i.test(
       line,
     ),
   );
@@ -268,7 +269,7 @@ export function parseAward(lines) {
 export function statusOf(lines, closeDate) {
   const text = lines.join(" ");
   if (
-    /\b(no longer accepting|applications? (?:are|is) closed|application period[^.]{0,40}closed|closed on)\b/i.test(
+    /\b(no longer accepting|applications? (?:are|is)\s+(?:currently\s+|now\s+)?closed|application period[^.]{0,40}closed|closed on|next (?:application )?cycle (?:opens|will open) soon|not (?:currently )?accepting applications)\b/i.test(
       text,
     )
   ) {
@@ -345,6 +346,7 @@ function listingFromPage({ html, url, agency }) {
     return { skip: "stale-closed-cycle" };
   }
   const summary = firstParagraph(lines);
+  const eligibilityQuote = eligibilityQuoteFromText(lines.join(" ")) ?? "";
   return {
     listing: {
       externalId: idFor(slug),
@@ -357,6 +359,8 @@ function listingFromPage({ html, url, agency }) {
       ...(summary ? { summary } : {}),
       status: statusOf(lines, closeDate),
       deadlineNote: deadline?.sentence ?? null,
+      eligibleEntityTypes: eligibilityQuote ? ["for_profit", "small_business"] : [],
+      eligibilityQuote,
     },
   };
 }
@@ -386,7 +390,7 @@ export function parseAcrePrograms(html) {
   const planningStarts = starts(/planning curriculum|agribusiness planning/i);
   const seedStarts = starts(/seeds for success/i);
   const advanced = advancedStarts[0] ?? -1;
-  const planning = planningStarts[0] ?? -1;
+  // The planning curriculum is a course, not a grant, so it is not a listing.
   const headings = [...advancedStarts, ...planningStarts, ...seedStarts].sort((a, b) => a - b);
   // Each program's text ends at the next program heading, whichever order the
   // site uses. Without this, the next program's "up to $X" makes this one look
@@ -400,6 +404,7 @@ export function parseAcrePrograms(html) {
 
   if (advanced >= 0) {
     const award = parseAward(lines.slice(advanced, endOf(advanced)));
+    const advancedQuote = eligibilityQuoteFromText(lines.slice(advanced, endOf(advanced)).join(" ")) ?? "";
     listings.push({
       externalId: "sc-acre-advanced-entrepreneurship",
       title: "SC ACRE Advanced Entrepreneurship Program",
@@ -412,21 +417,8 @@ export function parseAcrePrograms(html) {
         advance(advanced, /designed for|flagship|pitch/) || "ACRE's flagship agribusiness program.",
       status: "unknown",
       deadlineNote: null,
-    });
-  }
-  if (planning >= 0) {
-    listings.push({
-      externalId: "sc-acre-agribusiness-planning",
-      title: "SC ACRE Agribusiness Planning Curriculum",
-      agency: "SC ACRE (South Carolina Department of Agriculture)",
-      closeDate: null,
-      isRolling: false,
-      applyUrl: ACRE_PROGRAMS,
-      summary:
-        advance(planning, /curriculum|new farmers|five/) ||
-        "ACRE's fall agribusiness planning curriculum for farmers.",
-      status: "unknown",
-      deadlineNote: null,
+      eligibleEntityTypes: advancedQuote ? ["for_profit", "small_business"] : [],
+      eligibilityQuote: advancedQuote,
     });
   }
   return listings;
@@ -441,6 +433,7 @@ export async function crawl({ fetchImpl = fetch, maxPages = 14, pauseMs = 250 } 
   const warnings = [];
   const listings = [];
   const skippedReasons = [];
+  const droppedIds = ["sc-acre-agribusiness-planning"];
   let skipped = 0;
 
   const fetchText = async (url) => {
@@ -508,7 +501,7 @@ export async function crawl({ fetchImpl = fetch, maxPages = 14, pauseMs = 250 } 
     warnings.push(`skipped ${skippedReasonSummary(skippedReasons)}`);
   }
 
-  return { listings, skipped, warnings };
+  return { listings, skipped, warnings, droppedIds, seen: listings.length + skipped };
 }
 
 function skippedReasonSummary(reasons) {

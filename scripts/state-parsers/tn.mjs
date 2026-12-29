@@ -14,6 +14,10 @@
  * states a cap.
  */
 import { fetchWithRetry, htmlToLines, sleep } from "../state-portal-crawlers.mjs";
+import {
+  eligibilityQuoteFromText,
+  quoteSupportsBusiness,
+} from "../grant-admission-gate.mjs";
 
 export const STATE = {
   code: "TN",
@@ -26,7 +30,7 @@ const LOAN_PATTERN =
   /\b(?:loans?|loan\s+fund|revolving|guaranty|guarantee|line\s+of\s+credit|credit\s+facility|bond|equity|royalt(?:y|ies)|revenue[- ]based|forgivable)\b/i;
 
 const ROLLING_PATTERN =
-  /\b(?:rolling|ongoing\s+basis|year[- ]round|accepted\s+(?:at\s+any\s+time|anytime|throughout\s+the\s+year))\b/i;
+  /\b(?:rolling(?:\s+basis)?|ongoing\s+basis|year[- ]round|continuous\s+basis|accepted\s+(?:at\s+any\s+time|anytime|throughout\s+the\s+year|on\s+a\s+rolling\s+basis|and\s+reviewed\s+as\s+we\s+receive\s+them)|applications?\s+(?:are\s+)?(?:accepted|reviewed)\s+on\s+a\s+rolling\s+basis|first[- ]come,?\s+first[- ]serv(?:ed|e)|while\s+(?:program\s+)?funding\s+(?:remains|is)\s+available|while\s+funds?\s+(?:last|remain|are\s+available)|until\s+funds?\s+(?:are\s+)?(?:exhausted|run\s+out|depleted)|open\s+cycle|now\s+accepting\s+applications)\b/i;
 
 const MONTHS = {
   january: 1,
@@ -100,6 +104,39 @@ function isoDate(monthName, day, year) {
 
 const DATE_PATTERN =
   /\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/gi;
+const NUMERIC_DATE_PATTERN = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g;
+
+function isoNumericDate(month, day, year) {
+  const monthNumber = Number(month);
+  const dayNumber = Number(day);
+  const yearNumber = Number(year);
+  if (monthNumber < 1 || monthNumber > 12 || dayNumber < 1 || dayNumber > 31) return null;
+  if (!Number.isInteger(yearNumber) || yearNumber < 2000 || yearNumber > 2100) return null;
+  const date = new Date(Date.UTC(yearNumber, monthNumber - 1, dayNumber));
+  if (
+    date.getUTCFullYear() !== yearNumber ||
+    date.getUTCMonth() !== monthNumber - 1 ||
+    date.getUTCDate() !== dayNumber
+  ) {
+    return null;
+  }
+  return `${yearNumber}-${String(monthNumber).padStart(2, "0")}-${String(dayNumber).padStart(2, "0")}`;
+}
+
+/** Every dated shape the page prints (month-name or M/D/YYYY), with its offset. */
+function dateMatches(text) {
+  const source = String(text ?? "");
+  const found = [];
+  for (const match of source.matchAll(DATE_PATTERN)) {
+    const iso = isoDate(match[1], match[2], match[3]);
+    if (iso) found.push({ iso, index: match.index ?? 0 });
+  }
+  for (const match of source.matchAll(NUMERIC_DATE_PATTERN)) {
+    const iso = isoNumericDate(match[1], match[2], match[3]);
+    if (iso) found.push({ iso, index: match.index ?? 0 });
+  }
+  return found.sort((left, right) => left.index - right.index);
+}
 
 /**
  * Choose the closing date from a deadline paragraph.
@@ -118,10 +155,9 @@ export function pickDeadlineDate(text) {
   const markers = [...source.matchAll(marker)].map((match) => match.index ?? 0);
 
   const candidates = [];
-  for (const match of source.matchAll(DATE_PATTERN)) {
-    const iso = isoDate(match[1], match[2], match[3]);
-    if (!iso) continue;
-    const at = match.index ?? 0;
+  for (const match of dateMatches(source)) {
+    const iso = match.iso;
+    const at = match.index;
     const before = markers.filter((index) => index < at);
     const distance = before.length ? at - before[before.length - 1] : Number.POSITIVE_INFINITY;
     candidates.push({ iso, distance });
@@ -141,12 +177,7 @@ export function pickDeadlineDate(text) {
 
 /** Every date on the page, in order, as ISO strings. */
 export function findDates(text) {
-  const dates = [];
-  for (const match of String(text ?? "").matchAll(DATE_PATTERN)) {
-    const iso = isoDate(match[1], match[2], match[3]);
-    if (iso) dates.push(iso);
-  }
-  return dates;
+  return dateMatches(text).map((match) => match.iso);
 }
 
 /** "Arts Build Communities" -> "arts-build-communities-grant" from its URL. */
@@ -214,9 +245,12 @@ export function parseProgramPage(html, url = "") {
     closeDate = pickDeadlineDate(window);
   }
   if (!closeDate) {
-    // A labelled date elsewhere on the page ("Application Deadline: Dec 18, 2026").
+    // A labelled date elsewhere on the page ("Application Deadline: Dec 18,
+    // 2026", "Close Date: 6/30/2027", "Application Period Closes: December 27, 2024").
     const labelled = [
-      ...text.matchAll(/(?:application\s+)?deadline\s*[:\-]\s*([^\n]{0,120})/gi),
+      ...text.matchAll(
+        /(?:(?:application|submission|proposal|grant)\s+)?(?:period\s+)?(?:deadline|close[sd]?\s+date|closes)\s*(?::|-|–|is|on)?\s*([^\n]{0,120})/gi,
+      ),
     ].flatMap((match) => findDates(match[1]));
     if (labelled.length === 1) closeDate = labelled[0];
   }
@@ -240,9 +274,12 @@ export function parseProgramPage(html, url = "") {
   const mentionsNonprofit = /501\s*\(\s*c\s*\)\s*\(\s*3\s*\)|501c3|nonprofit/i.test(text);
   const mentionsIndividual = /\bindividual\s+artists?\b/i.test(text);
   const isClosed =
-    /\b(?:program|applications?|cycle)\s+(?:is\s+|are\s+)?(?:closed|not\s+being\s+accepted)\b/i.test(
+    /\b(?:program|applications?|cycle)\s+(?:is\s+|are\s+)?(?:currently\s+|now\s+)?(?:closed|not\s+being\s+accepted)\b/i.test(
       text,
-    ) || /\bno\s+longer\s+accepting\s+applications\b/i.test(text);
+    ) ||
+    /\bno\s+longer\s+accepting(?:\s+applications)?\b/i.test(text) ||
+    /\bnot\s+(?:currently\s+)?accepting\s+applications\b/i.test(text) ||
+    /\bnext\s+(?:application\s+)?cycle\s+(?:opens|will\s+open)\s+soon\b/i.test(text);
   const mentionsBusiness = /\bfor[- ]profit\b|\bbusiness(?:es)?\b/i.test(text);
   const eligibleEntityTypes = [];
   if (mentionsBusiness) eligibleEntityTypes.push("for_profit");
@@ -252,6 +289,7 @@ export function parseProgramPage(html, url = "") {
   const eligibilityLine =
     lines.find((line) => /^(who\s+may\s+apply|eligible\s+applicants?|eligibility)\b/i.test(line)) ??
     "";
+  const eligibilityQuote = eligibilityQuoteFromText(text) ?? "";
   const summaryParts = [
     deadlinePhrase ? `Deadline wording on the program page: ${deadlinePhrase}` : "",
   ]
@@ -265,8 +303,10 @@ export function parseProgramPage(html, url = "") {
     eligibleEntityTypes,
     isClosed,
     eligibilityLine,
+    eligibilityQuote,
     summary: summaryParts.slice(0, 400),
     url,
+    pageText: text,
   };
 }
 
@@ -282,6 +322,7 @@ function isLoanProgram(title, summary) {
  */
 export async function crawl({ fetchImpl = fetch, maxPrograms = 30, pauseMs = 150 } = {}) {
   const warnings = [];
+  const droppedIds = [];
   let skipped = 0;
   const listings = [];
 
@@ -306,6 +347,7 @@ export async function crawl({ fetchImpl = fetch, maxPrograms = 30, pauseMs = 150
       isClosed: false,
       eligibleEntityTypes: [],
       eligibilityLine: "",
+      eligibilityQuote: "",
       summary: "",
     };
     try {
@@ -325,21 +367,45 @@ export async function crawl({ fetchImpl = fetch, maxPrograms = 30, pauseMs = 150
       continue;
     }
 
-    listings.push({
-      externalId: `arts-${slugFromUrl(card.url)}`,
-      title: card.title,
-      agency: STATE.portalName,
-      closeDate: page.isClosed ? null : page.closeDate,
-      isRolling: page.isClosed ? false : page.isRolling,
-      isClosed: page.isClosed,
-      applyUrl: card.url,
-      awardFloor: page.awardCeiling === undefined ? undefined : 0,
-      awardCeiling: page.awardCeiling,
-      summary: parts.join(" ").slice(0, 500),
-      eligibleEntityTypes: page.eligibleEntityTypes,
+    listCard({
+      card,
+      page,
+      parts,
+      listings,
+      droppedIds,
     });
     if (pauseMs > 0) await sleep(pauseMs);
   }
 
-  return { listings, skipped, warnings };
+  return { listings, skipped, warnings, droppedIds, seen: cards.length };
+}
+
+function listCard({ card, page, parts, listings, droppedIds }) {
+  const externalId = `arts-${slugFromUrl(card.url)}`;
+  // Tennessee Arts Commission money goes to nonprofits, schools, governments and
+  // individual artists. A card whose page names only those applicants is not a
+  // business grant; recording its id lets the hold file drop an old entry.
+  // Every program on this index is an arts commission program; the page must
+  // quote a sentence that shows a for-profit business may apply, or it is not a
+  // business grant. The quote also excludes pages whose eligibility block names
+  // only nonprofits, schools, governments or individual artists.
+  const businessQuote = Boolean(page.eligibilityQuote && quoteSupportsBusiness(page.eligibilityQuote));
+  if (!businessQuote) {
+    droppedIds.push(externalId);
+    return;
+  }
+  listings.push({
+    externalId,
+    title: card.title,
+    agency: STATE.portalName,
+    closeDate: page.isClosed ? null : page.closeDate,
+    isRolling: page.isClosed ? false : page.isRolling,
+    isClosed: page.isClosed,
+    applyUrl: card.url,
+    awardFloor: page.awardCeiling === undefined ? undefined : 0,
+    awardCeiling: page.awardCeiling,
+    summary: parts.join(" ").slice(0, 500),
+    eligibleEntityTypes: page.eligibleEntityTypes,
+    eligibilityQuote: page.eligibilityQuote ?? "",
+  });
 }
