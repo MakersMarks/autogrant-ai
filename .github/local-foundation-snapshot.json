@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-29T14:47:38.015Z",
+  "syncedAt": "2026-12-29T22:19:12.266Z",
   "sources": {
     "co-denver-business-impact-opportunity": {
       "funder": "Denver Economic Development & Opportunity",
@@ -1346,7 +1346,7 @@
             ],
             "admission": {
               "eligibilityQuote": "The Mundelein Economic Development Commission and Mundelein Village Board are pleased to present a new grant program available to Mundelein businesses.",
-              "checkedAt": "2026-12-29T14:47:38.015Z"
+              "checkedAt": "2026-12-29T22:19:12.266Z"
             }
           },
           "application_method": "online_portal",
@@ -1365,8 +1365,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "il-mundelein-star-business-grant:https://www.mundelein.org/165/STAR-Business-Grant-Pilot-Program",
-          "last_synced_at": "2026-12-29T14:47:38.015Z",
-          "updated_at": "2026-12-29T14:47:38.015Z"
+          "last_synced_at": "2026-12-29T22:19:12.266Z",
+          "updated_at": "2026-12-29T22:19:12.266Z"
         }
       ]
     },
@@ -2425,14 +2425,14 @@
       ]
     }
   },
-  "skippedNotDue": 0,
-  "rows": 28,
-  "actionable": 8,
-  "leads": 20,
+  "skippedNotDue": 27,
+  "rows": 1,
+  "actionable": 1,
+  "leads": 0,
   "held": 0,
   "rejected": 0,
-  "dated": 7,
-  "withAmount": 22,
+  "dated": 1,
+  "withAmount": 1,
   "review": 0,
   "reviewItems": []
 }

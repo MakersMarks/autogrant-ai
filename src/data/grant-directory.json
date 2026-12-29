@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25",
+  "updatedAt": "2026-12-29",
   "note": "One checked directory. Every row has a source link and the date it was read. Grants and prizes only.",
   "programs": [
     {
@@ -4494,7 +4494,7 @@
       "directoryOnly": false,
       "poolTier": "state_territory",
       "funderType": "government",
-      "status": "closed",
+      "status": "open",
       "costSharingRequired": false,
       "eligibleEntityTypes": [
         "for_profit"
@@ -4503,16 +4503,15 @@
       "applicationMethod": "online_portal",
       "isFreeToApply": true,
       "countryScope": "US",
-      "checkedOn": "2026-12-12",
+      "checkedOn": "2026-12-29",
       "id": "or-meta-tariff-grant",
       "title": "Oregon META Tariff Grant",
       "funderName": "Business Oregon",
       "awardFloor": 0,
       "awardCeiling": 10000,
-      "deadline": "Open November 23 to December 23, 2026 at 5pm Pacific",
-      "isRolling": false,
+      "deadline": "Rolling",
+      "isRolling": true,
       "openDate": "2026-11-23",
-      "closeDate": "2026-12-23",
       "geographicScope": {
         "level": "state_specific",
         "allowedStates": [
@@ -4535,8 +4534,7 @@
       ],
       "sourceUrl": "https://www.oregon.gov/biz/programs/META/Pages/default.aspx",
       "eligibilityLine": "Oregon small businesses that paid import tariffs.",
-      "audienceNote": "Tariff costs only; winners are drawn at random.",
-      "closedOn": "2026-12-25"
+      "audienceNote": "Tariff costs only; winners are drawn at random."
     },
     {
       "grantTier": "State",

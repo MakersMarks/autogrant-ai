@@ -1,9 +1,70 @@
 {
-  "syncedAt": "2026-12-27T17:37:48.117Z",
-  "count": 4,
-  "crawledCount": 0,
+  "syncedAt": "2026-12-29T22:19:06.689Z",
+  "count": 5,
+  "crawledCount": 1,
   "inactiveCount": 0,
   "grants": [
+    {
+      "id": "iowagrants-228079",
+      "pool_tier": "state_territory",
+      "grant_tier": "State",
+      "title": "Community Catalyst Building Remediation",
+      "funder_name": "Economic Development Authority",
+      "funder_type": "government",
+      "award_floor": 0,
+      "award_ceiling": 0,
+      "min_months_in_business": null,
+      "eligible_states": [
+        "IA"
+      ],
+      "application_time_minutes": 120,
+      "deadline": "Apr 14, 2027 4:30 PM",
+      "open_date": null,
+      "close_date": "2027-04-14T16:30:00.000Z",
+      "is_rolling": false,
+      "cost_sharing_required": false,
+      "cost_sharing_percentage": null,
+      "eligible_entity_types": [
+        "for_profit",
+        "small_business"
+      ],
+      "demographic_set_asides": [],
+      "geographic_restriction": "state",
+      "geographic_scope": {
+        "level": "state_specific",
+        "allowedStates": [
+          "IA"
+        ],
+        "admission": {
+          "eligibilityQuote": "Funds available for the rehabilitation of one commercial building per community or two buildings with same ownership that are adjacent to each other",
+          "checkedAt": "2026-12-29T22:19:06.689Z"
+        }
+      },
+      "application_method": "online_portal",
+      "direct_apply_url": "https://www.iowagrants.gov/viewStorefrontOpportunity.do?OIDString=1505139540371|Opportunity",
+      "official_application_url": "https://www.iowagrants.gov/viewStorefrontOpportunity.do?OIDString=1505139540371|Opportunity",
+      "portal_url": "https://www.iowagrants.gov/viewStorefrontOpportunity.do?OIDString=1505139540371|Opportunity",
+      "source_solicitation_url": "https://www.iowagrants.gov/viewStorefrontOpportunity.do?OIDString=1505139540371|Opportunity",
+      "is_free_to_apply": true,
+      "directory_only": false,
+      "summary_text": "State of Iowa opportunity listed on IowaGrants.gov under Economic Development Authority.",
+      "prerequisites": [
+        "Iowa-eligible applicant or project",
+        "IowaGrants.gov portal account"
+      ],
+      "source_system": "playwright_script",
+      "source_external_id": "228079",
+      "last_synced_at": "2026-12-29T22:19:06.689Z",
+      "updated_at": "2026-12-29T22:19:06.689Z",
+      "funder": "Economic Development Authority",
+      "amount_min": 0,
+      "amount_max": 0,
+      "states": [
+        "IA"
+      ],
+      "stage_tags": [],
+      "status": "open"
+    },
     {
       "id": "ia-choose-iowa-value-added",
       "pool_tier": "state_territory",
@@ -51,8 +112,8 @@
       ],
       "source_system": "playwright_script",
       "source_external_id": "ia-choose-iowa-value-added",
-      "last_synced_at": "2026-12-27T17:37:48.117Z",
-      "updated_at": "2026-12-27T17:37:48.117Z",
+      "last_synced_at": "2026-12-29T22:19:06.689Z",
+      "updated_at": "2026-12-29T22:19:06.689Z",
       "funder": "Iowa Department of Agriculture and Land Stewardship (IDALS)",
       "amount_min": 5000,
       "amount_max": 25000,
@@ -112,8 +173,8 @@
       ],
       "source_system": "playwright_script",
       "source_external_id": "ia-ieda-manufacturing-4-0",
-      "last_synced_at": "2026-12-27T17:37:48.117Z",
-      "updated_at": "2026-12-27T17:37:48.117Z",
+      "last_synced_at": "2026-12-29T22:19:06.689Z",
+      "updated_at": "2026-12-29T22:19:06.689Z",
       "funder": "Iowa Economic Development Authority (IEDA) / CIRAS",
       "amount_min": 0,
       "amount_max": 75000,
@@ -169,8 +230,8 @@
       ],
       "source_system": "playwright_script",
       "source_external_id": "ia-ieda-sbir-sttr-match",
-      "last_synced_at": "2026-12-27T17:37:48.117Z",
-      "updated_at": "2026-12-27T17:37:48.117Z",
+      "last_synced_at": "2026-12-29T22:19:06.689Z",
+      "updated_at": "2026-12-29T22:19:06.689Z",
       "funder": "Iowa Economic Development Authority (IEDA)",
       "amount_min": 0,
       "amount_max": 0,
@@ -231,8 +292,8 @@
       ],
       "source_system": "playwright_script",
       "source_external_id": "ia-cfgdm-community-grants",
-      "last_synced_at": "2026-12-27T17:37:48.117Z",
-      "updated_at": "2026-12-27T17:37:48.117Z",
+      "last_synced_at": "2026-12-29T22:19:06.689Z",
+      "updated_at": "2026-12-29T22:19:06.689Z",
       "funder": "Community Foundation of Greater Des Moines",
       "amount_min": 0,
       "amount_max": 0,

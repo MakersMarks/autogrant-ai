@@ -1,11 +1,11 @@
 {
-  "syncedAt": "2026-12-27T18:01:07.448Z",
+  "syncedAt": "2026-12-29T22:27:48.812Z",
   "outcomes": {
-    "iowa": "",
-    "states": "",
-    "national": "",
-    "local": "",
-    "discovery": "",
-    "scout": ""
+    "iowa": "success",
+    "states": "success",
+    "national": "success",
+    "local": "success",
+    "discovery": "success",
+    "scout": "success"
   }
 }

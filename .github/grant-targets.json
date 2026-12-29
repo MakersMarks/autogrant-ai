@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-27T23:03:54.057Z",
+  "generatedAt": "2026-12-29T22:27:44.174Z",
   "rules": {
     "minimumOpenForProfitPerState": 10,
     "nationalOpenForProfitTarget": 15,
@@ -25,18 +25,22 @@
     ]
   },
   "supply": {
-    "openForProfit": 524,
-    "stateSpecificOpenForProfit": 57,
+    "openForProfit": 534,
+    "stateSpecificOpenForProfit": 67,
     "nationalOpenForProfit": 467,
     "statesWithSupply": [
       "AK",
       "AZ",
       "CA",
       "FL",
+      "GA",
       "IA",
       "IL",
+      "IN",
+      "KS",
       "KY",
       "MN",
+      "MO",
       "NC",
       "NE",
       "NV",
@@ -45,6 +49,7 @@
       "PA",
       "SC",
       "SD",
+      "TN",
       "TX",
       "UT",
       "VA",
@@ -64,19 +69,10 @@
       "state": "IA",
       "founders": 3,
       "target": 10,
-      "current": 2,
-      "gap": 8,
+      "current": 3,
+      "gap": 7,
       "met": false,
-      "priority": 24
-    },
-    {
-      "state": "TN",
-      "founders": 1,
-      "target": 10,
-      "current": 0,
-      "gap": 10,
-      "met": false,
-      "priority": 10
+      "priority": 21
     },
     {
       "state": "SC",
@@ -88,10 +84,19 @@
       "priority": 9
     },
     {
+      "state": "TN",
+      "founders": 1,
+      "target": 10,
+      "current": 1,
+      "gap": 9,
+      "met": false,
+      "priority": 9
+    },
+    {
       "state": "MN",
       "founders": 1,
       "target": 10,
-      "current": 10,
+      "current": 11,
       "gap": 0,
       "met": true,
       "priority": 0
@@ -106,20 +111,20 @@
     {
       "area": "state",
       "state": "IA",
-      "need": 8,
+      "need": 7,
       "founders": 3,
-      "priority": 24
-    },
-    {
-      "area": "state",
-      "state": "TN",
-      "need": 10,
-      "founders": 1,
-      "priority": 10
+      "priority": 21
     },
     {
       "area": "state",
       "state": "SC",
+      "need": 9,
+      "founders": 1,
+      "priority": 9
+    },
+    {
+      "area": "state",
+      "state": "TN",
       "need": 9,
       "founders": 1,
       "priority": 9
