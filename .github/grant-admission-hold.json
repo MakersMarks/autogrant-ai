@@ -1,7 +1,46 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-29T22:26:54.270Z",
+  "updatedAt": "2026-12-30T22:27:09.140Z",
   "held": [
+    {
+      "id": "nc-nc-prog-grants-incentives-rural-transformation-grants",
+      "title": "Rural Transformation Grants",
+      "funder": "North Carolina Department of Commerce",
+      "url": "https://www.nccommerce.com/grants-incentives/rural-transformation-grants",
+      "state": "NC",
+      "source": "state_portal_crawler",
+      "reasons": [
+        "who may apply is not quoted from the funder page",
+        "no open or rolling window is stated"
+      ],
+      "heldAt": "2026-12-30T22:18:04.380Z"
+    },
+    {
+      "id": "nc-nc-prog-grants-incentives-downtown-development-funds",
+      "title": "Downtown Economic Development Grants",
+      "funder": "North Carolina Department of Commerce",
+      "url": "https://www.nccommerce.com/grants-incentives/downtown-development-funds",
+      "state": "NC",
+      "source": "state_portal_crawler",
+      "reasons": [
+        "who may apply is not quoted from the funder page",
+        "no open or rolling window is stated"
+      ],
+      "heldAt": "2026-12-30T22:18:04.380Z"
+    },
+    {
+      "id": "nc-nc-prog-grants-incentives-esports-industry-grants",
+      "title": "Esports Industry Grants",
+      "funder": "North Carolina Department of Commerce",
+      "url": "https://www.nccommerce.com/grants-incentives/esports-industry-grants",
+      "state": "NC",
+      "source": "state_portal_crawler",
+      "reasons": [
+        "who may apply is not quoted from the funder page",
+        "no open or rolling window is stated"
+      ],
+      "heldAt": "2026-12-30T22:18:04.380Z"
+    },
     {
       "id": "web-scout-id-commerce-idaho-govhttps-commerce-idaho-gov-grants-contracts-materials",
       "title": "Grants & Contracts Materials",

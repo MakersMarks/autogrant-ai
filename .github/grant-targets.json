@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-29T22:27:44.174Z",
+  "generatedAt": "2026-12-30T22:27:37.642Z",
   "rules": {
     "minimumOpenForProfitPerState": 10,
     "nationalOpenForProfitTarget": 15,
@@ -25,9 +25,9 @@
     ]
   },
   "supply": {
-    "openForProfit": 534,
-    "stateSpecificOpenForProfit": 67,
-    "nationalOpenForProfit": 467,
+    "openForProfit": 537,
+    "stateSpecificOpenForProfit": 68,
+    "nationalOpenForProfit": 469,
     "statesWithSupply": [
       "AK",
       "AZ",
@@ -41,6 +41,7 @@
       "KY",
       "MN",
       "MO",
+      "MT",
       "NC",
       "NE",
       "NV",
@@ -49,7 +50,6 @@
       "PA",
       "SC",
       "SD",
-      "TN",
       "TX",
       "UT",
       "VA",
@@ -60,7 +60,7 @@
   },
   "national": {
     "target": 15,
-    "current": 467,
+    "current": 469,
     "gap": 0,
     "met": true
   },
@@ -75,16 +75,16 @@
       "priority": 21
     },
     {
-      "state": "SC",
+      "state": "TN",
       "founders": 1,
       "target": 10,
-      "current": 1,
-      "gap": 9,
+      "current": 0,
+      "gap": 10,
       "met": false,
-      "priority": 9
+      "priority": 10
     },
     {
-      "state": "TN",
+      "state": "SC",
       "founders": 1,
       "target": 10,
       "current": 1,
@@ -96,7 +96,7 @@
       "state": "MN",
       "founders": 1,
       "target": 10,
-      "current": 11,
+      "current": 10,
       "gap": 0,
       "met": true,
       "priority": 0
@@ -117,14 +117,14 @@
     },
     {
       "area": "state",
-      "state": "SC",
-      "need": 9,
+      "state": "TN",
+      "need": 10,
       "founders": 1,
-      "priority": 9
+      "priority": 10
     },
     {
       "area": "state",
-      "state": "TN",
+      "state": "SC",
       "need": 9,
       "founders": 1,
       "priority": 9

@@ -1,6 +1,6 @@
 {
-  "syncedAt": "2026-12-29T22:19:06.689Z",
-  "count": 5,
+  "syncedAt": "2026-12-30T22:17:58.849Z",
+  "count": 3,
   "crawledCount": 1,
   "inactiveCount": 0,
   "grants": [
@@ -37,7 +37,7 @@
         ],
         "admission": {
           "eligibilityQuote": "Funds available for the rehabilitation of one commercial building per community or two buildings with same ownership that are adjacent to each other",
-          "checkedAt": "2026-12-29T22:19:06.689Z"
+          "checkedAt": "2026-12-30T22:17:58.849Z"
         }
       },
       "application_method": "online_portal",
@@ -54,8 +54,8 @@
       ],
       "source_system": "playwright_script",
       "source_external_id": "228079",
-      "last_synced_at": "2026-12-29T22:19:06.689Z",
-      "updated_at": "2026-12-29T22:19:06.689Z",
+      "last_synced_at": "2026-12-30T22:17:58.849Z",
+      "updated_at": "2026-12-30T22:17:58.849Z",
       "funder": "Economic Development Authority",
       "amount_min": 0,
       "amount_max": 0,
@@ -112,8 +112,8 @@
       ],
       "source_system": "playwright_script",
       "source_external_id": "ia-choose-iowa-value-added",
-      "last_synced_at": "2026-12-29T22:19:06.689Z",
-      "updated_at": "2026-12-29T22:19:06.689Z",
+      "last_synced_at": "2026-12-30T22:17:58.849Z",
+      "updated_at": "2026-12-30T22:17:58.849Z",
       "funder": "Iowa Department of Agriculture and Land Stewardship (IDALS)",
       "amount_min": 5000,
       "amount_max": 25000,
@@ -124,122 +124,6 @@
         "microgrant"
       ],
       "status": "open"
-    },
-    {
-      "id": "ia-ieda-manufacturing-4-0",
-      "pool_tier": "state_territory",
-      "grant_tier": "State",
-      "title": "Manufacturing 4.0 Technology Investment Grant",
-      "funder_name": "Iowa Economic Development Authority (IEDA) / CIRAS",
-      "funder_type": "government",
-      "award_floor": 0,
-      "award_ceiling": 75000,
-      "min_months_in_business": 36,
-      "eligible_states": [
-        "IA"
-      ],
-      "application_time_minutes": 180,
-      "deadline": "Jan 29, 2027",
-      "open_date": "2027-01-04T00:00:00.000Z",
-      "close_date": "2027-01-29T00:00:00.000Z",
-      "is_rolling": false,
-      "cost_sharing_required": true,
-      "cost_sharing_percentage": 50,
-      "eligible_entity_types": [
-        "for_profit",
-        "small_business"
-      ],
-      "demographic_set_asides": [],
-      "geographic_restriction": "state",
-      "geographic_scope": {
-        "level": "state_specific",
-        "allowedStates": [
-          "IA"
-        ]
-      },
-      "application_method": "online_portal",
-      "direct_apply_url": "https://opportunityiowa.gov/business/financial-assistance/manufacturing-40-technology-investment",
-      "official_application_url": "https://opportunityiowa.gov/business/financial-assistance/manufacturing-40-technology-investment",
-      "portal_url": "https://opportunityiowa.gov/business/financial-assistance/manufacturing-40-technology-investment",
-      "source_solicitation_url": "https://opportunityiowa.gov/business/financial-assistance/manufacturing-40-technology-investment",
-      "is_free_to_apply": true,
-      "directory_only": false,
-      "summary_text": "Iowa manufacturers may apply for up to $75,000 toward smart technology adoption. Applications open January 4, 2027 and close January 29, 2027; an Industry 4.0 assessment is required, and the assessment request period is closed.",
-      "prerequisites": [
-        "Iowa manufacturer operating for at least three years",
-        "3 to 124 full-time employees",
-        "Industry 4.0 assessment (request period closed)",
-        "1:1 match"
-      ],
-      "source_system": "playwright_script",
-      "source_external_id": "ia-ieda-manufacturing-4-0",
-      "last_synced_at": "2026-12-29T22:19:06.689Z",
-      "updated_at": "2026-12-29T22:19:06.689Z",
-      "funder": "Iowa Economic Development Authority (IEDA) / CIRAS",
-      "amount_min": 0,
-      "amount_max": 75000,
-      "states": [
-        "IA"
-      ],
-      "stage_tags": [],
-      "status": "unknown"
-    },
-    {
-      "id": "ia-ieda-sbir-sttr-match",
-      "pool_tier": "state_territory",
-      "grant_tier": "State",
-      "title": "Iowa SBIR / STTR State Matching Grant",
-      "funder_name": "Iowa Economic Development Authority (IEDA)",
-      "funder_type": "government",
-      "award_floor": 0,
-      "award_ceiling": 0,
-      "min_months_in_business": 0,
-      "eligible_states": [
-        "IA"
-      ],
-      "application_time_minutes": 120,
-      "deadline": "Check Current Cycle",
-      "open_date": null,
-      "close_date": null,
-      "is_rolling": false,
-      "cost_sharing_required": false,
-      "cost_sharing_percentage": null,
-      "eligible_entity_types": [
-        "for_profit",
-        "small_business"
-      ],
-      "demographic_set_asides": [],
-      "geographic_restriction": "state",
-      "geographic_scope": {
-        "level": "state_specific",
-        "allowedStates": [
-          "IA"
-        ]
-      },
-      "application_method": "online_portal",
-      "direct_apply_url": "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-      "official_application_url": "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-      "portal_url": "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-      "source_solicitation_url": "https://opportunityiowa.gov/business/financial-assistance/grants-funding",
-      "is_free_to_apply": true,
-      "directory_only": true,
-      "summary_text": "The official page is a general IEDA grants directory, not a verified application page for this specific program. Confirm current program availability and terms before applying.",
-      "prerequisites": [
-        "Iowa-based small business",
-        "Federal SBIR/STTR Phase I or Phase II track"
-      ],
-      "source_system": "playwright_script",
-      "source_external_id": "ia-ieda-sbir-sttr-match",
-      "last_synced_at": "2026-12-29T22:19:06.689Z",
-      "updated_at": "2026-12-29T22:19:06.689Z",
-      "funder": "Iowa Economic Development Authority (IEDA)",
-      "amount_min": 0,
-      "amount_max": 0,
-      "states": [
-        "IA"
-      ],
-      "stage_tags": [],
-      "status": "unknown"
     },
     {
       "id": "ia-cfgdm-community-grants",
@@ -292,8 +176,8 @@
       ],
       "source_system": "playwright_script",
       "source_external_id": "ia-cfgdm-community-grants",
-      "last_synced_at": "2026-12-29T22:19:06.689Z",
-      "updated_at": "2026-12-29T22:19:06.689Z",
+      "last_synced_at": "2026-12-30T22:17:58.849Z",
+      "updated_at": "2026-12-30T22:17:58.849Z",
       "funder": "Community Foundation of Greater Des Moines",
       "amount_min": 0,
       "amount_max": 0,

@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-27T22:25:03.738Z",
+  "syncedAt": "2026-12-30T22:18:04.380Z",
   "states": {
     "TN": {
       "state": "Tennessee",
@@ -49,7 +49,7 @@
             ],
             "admission": {
               "eligibilityQuote": "Eligible Applicants:Eligible applicants for this competitive process may include but are not limited to: * Nonprofit and For-profit Organizations * Community-based Organizations * Local and Tribal Public Health * Social Service Organizations",
-              "checkedAt": "2026-12-27T22:25:03.738Z"
+              "checkedAt": "2026-12-30T22:18:04.380Z"
             }
           },
           "application_method": "online_portal",
@@ -66,8 +66,8 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "MN:mdh-the-long-covid-and-related-conditions-network-and-capacity-building-grant",
-          "last_synced_at": "2026-12-27T22:25:03.738Z",
-          "updated_at": "2026-12-27T22:25:03.738Z",
+          "last_synced_at": "2026-12-30T22:18:04.380Z",
+          "updated_at": "2026-12-30T22:18:04.380Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [],
@@ -117,7 +117,7 @@
             ],
             "admission": {
               "eligibilityQuote": "Search site Submit search Submit search Try asking about: What incentives are available for a business relocating to SC?",
-              "checkedAt": "2026-12-27T22:25:03.738Z"
+              "checkedAt": "2026-12-30T22:18:04.380Z"
             }
           },
           "application_method": "online_portal",
@@ -134,8 +134,8 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "SC:sc-fraunhofer-usa-alliance-grant-program",
-          "last_synced_at": "2026-12-27T22:25:03.738Z",
-          "updated_at": "2026-12-27T22:25:03.738Z",
+          "last_synced_at": "2026-12-30T22:18:04.380Z",
+          "updated_at": "2026-12-30T22:18:04.380Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [
@@ -180,7 +180,7 @@
             ],
             "admission": {
               "eligibilityQuote": "Who Can Apply Farmers and Forest Land Owners – An eligible producer is a producer located in an eligible locality that suffered an eligible loss as a direct result of Hurricane Helene and had an ownership share and a production risk in the crop, livestock, or timber (including timber rights).",
-              "checkedAt": "2026-12-27T22:25:03.738Z"
+              "checkedAt": "2026-12-30T22:18:04.380Z"
             }
           },
           "application_method": "online_portal",
@@ -197,8 +197,8 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "SC:sc-helene",
-          "last_synced_at": "2026-12-27T22:25:03.738Z",
-          "updated_at": "2026-12-27T22:25:03.738Z",
+          "last_synced_at": "2026-12-30T22:18:04.380Z",
+          "updated_at": "2026-12-30T22:18:04.380Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [],
@@ -241,9 +241,9 @@
             ],
             "admission": {
               "eligibilityQuote": "Applicants must be South Carolina residents, possess a business plan, and have an existing product, business, non-profit, or cooperative.",
-              "checkedAt": "2026-12-27T22:25:03.738Z",
+              "checkedAt": "2026-12-30T22:18:04.380Z",
               "leadReason": "no closing window was printed on the funder page; listed as a lead, not an open round",
-              "leadCheckedAt": "2026-12-27T22:25:03.738Z"
+              "leadCheckedAt": "2026-12-30T22:18:04.380Z"
             }
           },
           "application_method": "online_portal",
@@ -253,15 +253,15 @@
           "source_solicitation_url": "https://acre-sc.com/programs/",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Our advanced entrepreneurship program, held each year in the late spring, is ACRE’s flagship program that seeks to invest in agricultural entrepreneurship in South Carolina. This competitive program is suited towards agribusinesses of all types that seek funding and mentorship in order to grow or expand their market. Listed as a lead only on 2026-12-27: no closing window was printed on the funder page; listed as a lead, not an open round.",
+          "summary_text": "Our advanced entrepreneurship program, held each year in the late spring, is ACRE’s flagship program that seeks to invest in agricultural entrepreneurship in South Carolina. This competitive program is suited towards agribusinesses of all types that seek funding and mentorship in order to grow or expand their market. Listed as a lead only on 2026-12-30: no closing window was printed on the funder page; listed as a lead, not an open round.",
           "prerequisites": [
             "South Carolina eligibility rules apply",
             "Confirm the current cycle on SC Department of Commerce, SC Department of Agriculture and SC ACRE"
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "SC:sc-acre-advanced-entrepreneurship",
-          "last_synced_at": "2026-12-27T22:25:03.738Z",
-          "updated_at": "2026-12-27T22:25:03.738Z",
+          "last_synced_at": "2026-12-30T22:18:04.380Z",
+          "updated_at": "2026-12-30T22:18:04.380Z",
           "amount_min": 0,
           "amount_max": 25000,
           "stage_tags": [
@@ -312,7 +312,7 @@
             ],
             "admission": {
               "eligibilityQuote": "These funds are intended to help companies retain, participate in, or compete for federal contracts.",
-              "checkedAt": "2026-12-27T22:25:03.738Z"
+              "checkedAt": "2026-12-30T22:18:04.380Z"
             }
           },
           "application_method": "online_portal",
@@ -329,8 +329,8 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "OR:or-prog-programs-amfccf",
-          "last_synced_at": "2026-12-27T22:25:03.738Z",
-          "updated_at": "2026-12-27T22:25:03.738Z",
+          "last_synced_at": "2026-12-30T22:18:04.380Z",
+          "updated_at": "2026-12-30T22:18:04.380Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [],
@@ -373,9 +373,9 @@
             ],
             "admission": {
               "eligibilityQuote": "Eligible Applicants&#58; The following entities are eligible to apply for funding through the ARPA CPF (BDP) Program&#58; Municipalities (as defined in ORS 285B.410(9)).&#160; Private and for-profit entities Electric utilities",
-              "checkedAt": "2026-12-27T22:25:03.738Z",
+              "checkedAt": "2026-12-30T22:18:04.380Z",
               "leadReason": "no closing window was printed on the funder page; listed as a lead, not an open round",
-              "leadCheckedAt": "2026-12-27T22:25:03.738Z"
+              "leadCheckedAt": "2026-12-30T22:18:04.380Z"
             }
           },
           "application_method": "online_portal",
@@ -385,15 +385,15 @@
           "source_solicitation_url": "https://www.oregon.gov/biz/programs/BDP/Pages/default.aspx",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page. Listed as a lead only on 2026-12-27: no closing window was printed on the funder page; listed as a lead, not an open round.",
+          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page. Listed as a lead only on 2026-12-30: no closing window was printed on the funder page; listed as a lead, not an open round.",
           "prerequisites": [
             "Oregon eligibility rules apply",
             "Confirm the current cycle on Business Oregon"
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "OR:or-prog-programs-bdp",
-          "last_synced_at": "2026-12-27T22:25:03.738Z",
-          "updated_at": "2026-12-27T22:25:03.738Z",
+          "last_synced_at": "2026-12-30T22:18:04.380Z",
+          "updated_at": "2026-12-30T22:18:04.380Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [],
@@ -435,9 +435,9 @@
             ],
             "admission": {
               "eligibilityQuote": "Funding is available to existing companies expanding operations in Oregon or new companies coming into the state.",
-              "checkedAt": "2026-12-27T22:25:03.738Z",
+              "checkedAt": "2026-12-30T22:18:04.380Z",
               "leadReason": "no closing window was printed on the funder page; listed as a lead, not an open round",
-              "leadCheckedAt": "2026-12-27T22:25:03.738Z"
+              "leadCheckedAt": "2026-12-30T22:18:04.380Z"
             }
           },
           "application_method": "online_portal",
@@ -447,15 +447,15 @@
           "source_solicitation_url": "https://www.oregon.gov/biz/programs/BEP/Pages/default.aspx",
           "is_free_to_apply": true,
           "directory_only": true,
-          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page. Listed as a lead only on 2026-12-27: no closing window was printed on the funder page; listed as a lead, not an open round.",
+          "summary_text": "Oregon opportunity listed on Business Oregon. Confirm eligibility and the current cycle on the official page. Listed as a lead only on 2026-12-30: no closing window was printed on the funder page; listed as a lead, not an open round.",
           "prerequisites": [
             "Oregon eligibility rules apply",
             "Confirm the current cycle on Business Oregon"
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "OR:or-prog-programs-bep",
-          "last_synced_at": "2026-12-27T22:25:03.738Z",
-          "updated_at": "2026-12-27T22:25:03.738Z",
+          "last_synced_at": "2026-12-30T22:18:04.380Z",
+          "updated_at": "2026-12-30T22:18:04.380Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [],
@@ -504,7 +504,7 @@
             ],
             "admission": {
               "eligibilityQuote": "Eligibility Requirements Phase I R&D awards are capped at $100,000. Phase II R&D awards are capped at $400,000. Businesses are eligible to apply for Phase II awards if they have successfully completed a Phase I award as determined by DED. DED will not grant more than two awards in any four-year peri",
-              "checkedAt": "2026-12-27T22:25:03.738Z"
+              "checkedAt": "2026-12-30T22:18:04.380Z"
             }
           },
           "application_method": "online_portal",
@@ -521,8 +521,8 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "NE:ne-prog-business-nebraska-academic-research-and-development-grant",
-          "last_synced_at": "2026-12-27T22:25:03.738Z",
-          "updated_at": "2026-12-27T22:25:03.738Z",
+          "last_synced_at": "2026-12-30T22:18:04.380Z",
+          "updated_at": "2026-12-30T22:18:04.380Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [
@@ -566,7 +566,7 @@
             ],
             "admission": {
               "eligibilityQuote": "Applicants must be businesses operating in Nebraska that can provide a minimum of 50% of the grant request as matching funds.",
-              "checkedAt": "2026-12-27T22:25:03.738Z"
+              "checkedAt": "2026-12-30T22:18:04.380Z"
             }
           },
           "application_method": "online_portal",
@@ -583,8 +583,8 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "NE:ne-prog-business-nif-prototype-grants",
-          "last_synced_at": "2026-12-27T22:25:03.738Z",
-          "updated_at": "2026-12-27T22:25:03.738Z",
+          "last_synced_at": "2026-12-30T22:18:04.380Z",
+          "updated_at": "2026-12-30T22:18:04.380Z",
           "amount_min": 0,
           "amount_max": 150000,
           "stage_tags": [],
@@ -626,7 +626,7 @@
             ],
             "admission": {
               "eligibilityQuote": "In Phase 0, funds are available to assist Nebraska small businesses during the federal application process.",
-              "checkedAt": "2026-12-27T22:25:03.738Z"
+              "checkedAt": "2026-12-30T22:18:04.380Z"
             }
           },
           "application_method": "online_portal",
@@ -643,8 +643,8 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "NE:ne-prog-business-sbir-sttr",
-          "last_synced_at": "2026-12-27T22:25:03.738Z",
-          "updated_at": "2026-12-27T22:25:03.738Z",
+          "last_synced_at": "2026-12-30T22:18:04.380Z",
+          "updated_at": "2026-12-30T22:18:04.380Z",
           "amount_min": 0,
           "amount_max": 6000000,
           "stage_tags": [
@@ -688,7 +688,7 @@
             ],
             "admission": {
               "eligibilityQuote": "The State Trade Expansion Program (STEP) is an International Financial Assistance Program to support export efforts of eligible small businesses in Nebraska.",
-              "checkedAt": "2026-12-27T22:25:03.738Z"
+              "checkedAt": "2026-12-30T22:18:04.380Z"
             }
           },
           "application_method": "online_portal",
@@ -705,8 +705,8 @@
           ],
           "source_system": "state_portal_crawler",
           "source_external_id": "NE:ne-prog-business-step",
-          "last_synced_at": "2026-12-27T22:25:03.738Z",
-          "updated_at": "2026-12-27T22:25:03.738Z",
+          "last_synced_at": "2026-12-30T22:18:04.380Z",
+          "updated_at": "2026-12-30T22:18:04.380Z",
           "amount_min": 0,
           "amount_max": 0,
           "stage_tags": [
@@ -725,8 +725,71 @@
     "NC": {
       "state": "North Carolina",
       "portal": "North Carolina Department of Commerce",
-      "count": 0,
-      "grants": []
+      "count": 1,
+      "grants": [
+        {
+          "id": "nc-nc-prog-grants-incentives-workforce-grants",
+          "pool_tier": "state_territory",
+          "grant_tier": "State",
+          "title": "Workforce Grants",
+          "funder_name": "North Carolina Department of Commerce",
+          "funder": "North Carolina Department of Commerce",
+          "funder_type": "government",
+          "award_floor": 0,
+          "award_ceiling": 0,
+          "min_months_in_business": null,
+          "eligible_states": [
+            "NC"
+          ],
+          "states": [
+            "NC"
+          ],
+          "application_time_minutes": 120,
+          "deadline": "Check the North Carolina Department of Commerce page",
+          "open_date": null,
+          "close_date": null,
+          "is_rolling": false,
+          "cost_sharing_required": false,
+          "cost_sharing_percentage": null,
+          "eligible_entity_types": [
+            "for_profit"
+          ],
+          "demographic_set_asides": [],
+          "geographic_restriction": "state",
+          "geographic_scope": {
+            "level": "state_specific",
+            "allowedStates": [
+              "NC"
+            ],
+            "admission": {
+              "eligibilityQuote": "In addition, incentives are available to help businesses hire qualified North Carolinians who have barriers to employment.",
+              "checkedAt": "2026-12-30T22:18:04.380Z",
+              "leadReason": "no closing window was printed on the funder page; listed as a lead, not an open round",
+              "leadCheckedAt": "2026-12-30T22:18:04.380Z"
+            }
+          },
+          "application_method": "online_portal",
+          "direct_apply_url": "https://www.nccommerce.com/grants-incentives/workforce-grants",
+          "official_application_url": "https://www.nccommerce.com/grants-incentives/workforce-grants",
+          "portal_url": "https://www.nccommerce.com/grants-incentives/workforce-grants",
+          "source_solicitation_url": "https://www.nccommerce.com/grants-incentives/workforce-grants",
+          "is_free_to_apply": true,
+          "directory_only": true,
+          "summary_text": "North Carolina opportunity listed on North Carolina Department of Commerce. Confirm eligibility and the current cycle on the official page. Listed as a lead only on 2026-12-30: no closing window was printed on the funder page; listed as a lead, not an open round.",
+          "prerequisites": [
+            "North Carolina eligibility rules apply",
+            "Confirm the current cycle on North Carolina Department of Commerce"
+          ],
+          "source_system": "state_portal_crawler",
+          "source_external_id": "NC:nc-prog-grants-incentives-workforce-grants",
+          "last_synced_at": "2026-12-30T22:18:04.380Z",
+          "updated_at": "2026-12-30T22:18:04.380Z",
+          "amount_min": 0,
+          "amount_max": 0,
+          "stage_tags": [],
+          "status": "unknown"
+        }
+      ]
     }
   },
   "counts": {
@@ -736,7 +799,7 @@
     "OR": 3,
     "NE": 4,
     "MO": 0,
-    "NC": 0
+    "NC": 1
   },
   "errors": []
 }
