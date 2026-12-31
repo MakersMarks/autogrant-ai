@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T22:27:37.642Z",
+  "generatedAt": "2026-12-31T22:09:28.372Z",
   "rules": {
     "minimumOpenForProfitPerState": 10,
     "nationalOpenForProfitTarget": 15,
@@ -25,9 +25,9 @@
     ]
   },
   "supply": {
-    "openForProfit": 537,
-    "stateSpecificOpenForProfit": 68,
-    "nationalOpenForProfit": 469,
+    "openForProfit": 540,
+    "stateSpecificOpenForProfit": 70,
+    "nationalOpenForProfit": 470,
     "statesWithSupply": [
       "AK",
       "AZ",
@@ -45,6 +45,7 @@
       "NC",
       "NE",
       "NV",
+      "OH",
       "OK",
       "OR",
       "PA",
@@ -60,7 +61,7 @@
   },
   "national": {
     "target": 15,
-    "current": 469,
+    "current": 470,
     "gap": 0,
     "met": true
   },

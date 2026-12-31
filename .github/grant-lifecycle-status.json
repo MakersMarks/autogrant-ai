@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-31T13:04:30.397Z",
+  "syncedAt": "2026-12-31T22:08:37.091Z",
   "today": "2026-12-31",
   "closedByDate": [],
   "closedByPage": [],
@@ -14,6 +14,10 @@
     {
       "id": "ia-americas-seed-fund",
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
+    },
+    {
+      "id": "ia-ddp-entrepreneur-grant",
+      "reason": "page check: unreachable"
     },
     {
       "id": "ia-greene-county-small-business-grant",
@@ -72,47 +76,33 @@
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
     {
-      "id": "mn-mdh-community-solutions-for-healthy-child-development",
-      "reason": "funder page could not be read: The operation was aborted due to timeout"
+      "id": "pa-wednetpa",
+      "reason": "page check: unreachable"
     },
     {
       "id": "web-scout-in-southernindianabusinessreport-comhttps-southernindianabusinessreport-c",
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
     {
-      "id": "mn-mdh-the-long-covid-and-related-conditions-network-and-capacity-b",
-      "reason": "funder page could not be read: The operation was aborted due to timeout"
-    },
-    {
       "id": "ca-portal-59151",
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     }
   ],
-  "dbClosed": [
-    "grantsgov-354620",
-    "grantsgov-363419",
-    "grantsgov-363420",
-    "grantsgov-364299"
-  ],
+  "dbClosed": [],
   "dbRemoved": [],
   "dbSyncSkipped": false,
   "dbRemoveSkipped": false,
   "liveWatchSkipped": false,
   "liveWatch": {
-    "checked": 67,
-    "closed": [],
+    "checked": 72,
+    "closed": [
+      "ca-portal-1131",
+      "ca-portal-191196"
+    ],
     "review": [
-      {
-        "id": "mn-mdh-community-solutions-for-healthy-child-development",
-        "reason": "funder page could not be read: The operation was aborted due to timeout"
-      },
       {
         "id": "web-scout-in-southernindianabusinessreport-comhttps-southernindianabusinessreport-c",
         "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
-      },
-      {
-        "id": "mn-mdh-the-long-covid-and-related-conditions-network-and-capacity-b",
-        "reason": "funder page could not be read: The operation was aborted due to timeout"
       },
       {
         "id": "ca-portal-59151",
@@ -182,8 +172,8 @@
       "checkedAt": "2026-12-31"
     },
     "mn-mdh-the-long-covid-and-related-conditions-network-and-capacity-b": {
-      "verdict": "unreachable",
-      "httpStatus": 0,
+      "verdict": "ok",
+      "httpStatus": 200,
       "consecutiveGone": 0,
       "checkedAt": "2026-12-31"
     },
@@ -368,8 +358,8 @@
       "checkedAt": "2026-12-31"
     },
     "mn-mdh-community-solutions-for-healthy-child-development": {
-      "verdict": "unreachable",
-      "httpStatus": 0,
+      "verdict": "ok",
+      "httpStatus": 200,
       "consecutiveGone": 0,
       "checkedAt": "2026-12-31"
     },
@@ -518,7 +508,37 @@
       "checkedAt": "2026-12-31"
     },
     "web-indigenous-redesign-commerce-mt-govhttps-redesign-commerce-mt-gov-shared-business": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-31"
+    },
+    "web-arts-pa-govhttps-www-pa-gov-content-dam-copapwp-pagov-en-coa-documents-crea": {
       "verdict": "moved",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-31"
+    },
+    "web-reentry-cityoflaurel-orghttps-www-cityoflaurel-org-1961-returning-citizens-gra": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-31"
+    },
+    "web-student-founder-ohio-eduhttps-www-ohio-edu-entrepreneurship-fund": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-31"
+    },
+    "ca-portal-1131": {
+      "verdict": "says-closed",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2026-12-31"
+    },
+    "ca-portal-191196": {
+      "verdict": "says-closed",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "checkedAt": "2026-12-31"
@@ -615,10 +635,10 @@
       "checkedAt": "2026-12-31"
     },
     "ia-ddp-entrepreneur-grant": {
-      "verdict": "ok",
-      "httpStatus": 200,
+      "verdict": "unreachable",
+      "httpStatus": 0,
       "consecutiveGone": 0,
-      "consecutiveOk": 2,
+      "consecutiveOk": 0,
       "checkedAt": "2026-12-31"
     },
     "nashville-workforce-advancement-incentive": {
@@ -1056,10 +1076,10 @@
       "checkedAt": "2026-12-31"
     },
     "pa-wednetpa": {
-      "verdict": "ok",
-      "httpStatus": 200,
+      "verdict": "unreachable",
+      "httpStatus": 0,
       "consecutiveGone": 0,
-      "consecutiveOk": 2,
+      "consecutiveOk": 0,
       "checkedAt": "2026-12-31"
     },
     "pa-creative-entrepreneur-accelerator": {
