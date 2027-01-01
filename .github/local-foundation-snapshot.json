@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-31T22:02:04.096Z",
+  "syncedAt": "2027-01-01T22:24:22.447Z",
   "sources": {
     "co-denver-business-impact-opportunity": {
       "funder": "Denver Economic Development & Opportunity",
@@ -144,7 +144,7 @@
             ],
             "admission": {
               "eligibilityQuote": "- Independently owned businesses that participate in retailers’ cooperatives are eligible to apply",
-              "checkedAt": "2026-12-30T22:18:49.643Z",
+              "checkedAt": "2027-01-01T22:24:22.447Z",
               "leadReason": "the page prints no closing window"
             }
           },
@@ -156,7 +156,7 @@
           "is_free_to_apply": true,
           "directory_only": true,
           "status": "unknown",
-          "summary_text": "Live page checked 2026-12-30: The Detroit Legacy Business Project's grants provide financial assistance to small businesses that meet its \"legacy business\" criteria. $15,000 and $50,000 Grants are provided either as reimbursements or pre-payments for eligible projects. $5000 microgrants are disbursed on a prepayment basis for eligible projects. deadline and amount read from the funder's page on 2026-12-30 — no closing date printed on the page; awards up to $50,000. This program serves Detroit, MI. Listed as a lead only: the page prints no closing window. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2027-01-01: The Detroit Legacy Business Project's grants provide financial assistance to small businesses that meet its \"legacy business\" criteria. $15,000 and $50,000 Grants are provided either as reimbursements or pre-payments for eligible projects. $5000 microgrants are disbursed on a prepayment basis for eligible projects. deadline and amount read from the funder's page on 2027-01-01 — no closing date printed on the page; awards up to $50,000. This program serves Detroit, MI. Listed as a lead only: the page prints no closing window. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Detroit, MI",
             "No closing date printed; confirm the current cycle",
@@ -165,8 +165,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "mi-detroit-legacy-business:https://detroitmi.gov/opportunities/business/detroit-legacy-business-project/apply-grant",
-          "last_synced_at": "2026-12-30T22:18:49.643Z",
-          "updated_at": "2026-12-30T22:18:49.643Z"
+          "last_synced_at": "2027-01-01T22:24:22.447Z",
+          "updated_at": "2027-01-01T22:24:22.447Z"
         }
       ]
     },
@@ -1346,7 +1346,7 @@
             ],
             "admission": {
               "eligibilityQuote": "The Mundelein Economic Development Commission and Mundelein Village Board are pleased to present a new grant program available to Mundelein businesses.",
-              "checkedAt": "2026-12-29T22:19:12.266Z"
+              "checkedAt": "2027-01-01T22:24:22.447Z"
             }
           },
           "application_method": "online_portal",
@@ -1357,7 +1357,7 @@
           "is_free_to_apply": true,
           "directory_only": false,
           "status": "open",
-          "summary_text": "Live page checked 2026-12-29: The Mundelein Economic Development Commission and Mundelein Village Board are pleased to present a new grant program available to Mundelein businesses. The ST.A.R. Business Grant Program is intended to help businesses overcome hardships and needs that they could otherwise not undertake without financial assistance. Businesses may apply by submitting a proposal for a project that addresses the specific hardship or needs of that business. Documentation of the hardship and justification for the need for assistance will be required. Applicants may seek up to $5,000 in Village assistance, provided that the requested amount does not exceed 50% of the total cost of the project. deadline and amount read from the funder's page on 2026-12-29 — closes 2027-04-30; awards up to $5,000. This program serves Mundelein, IL. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2027-01-01: The Mundelein Economic Development Commission and Mundelein Village Board are pleased to present a new grant program available to Mundelein businesses. The ST.A.R. Business Grant Program is intended to help businesses overcome hardships and needs that they could otherwise not undertake without financial assistance. Businesses may apply by submitting a proposal for a project that addresses the specific hardship or needs of that business. Documentation of the hardship and justification for the need for assistance will be required. Applicants may seek up to $5,000 in Village assistance, provided that the requested amount does not exceed 50% of the total cost of the project. deadline and amount read from the funder's page on 2027-01-01 — closes 2027-04-30; awards up to $5,000. This program serves Mundelein, IL. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Mundelein, IL",
             "Page printed 2027-04-30; confirm it is still open",
@@ -1365,8 +1365,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "il-mundelein-star-business-grant:https://www.mundelein.org/165/STAR-Business-Grant-Pilot-Program",
-          "last_synced_at": "2026-12-29T22:19:12.266Z",
-          "updated_at": "2026-12-29T22:19:12.266Z"
+          "last_synced_at": "2027-01-01T22:24:22.447Z",
+          "updated_at": "2027-01-01T22:24:22.447Z"
         }
       ]
     },
@@ -1825,7 +1825,7 @@
             ],
             "admission": {
               "eligibilityQuote": "- You or your startup must be based in Detroit",
-              "checkedAt": "2026-12-30T22:18:49.643Z",
+              "checkedAt": "2027-01-01T22:24:22.447Z",
               "leadReason": "the page prints no closing window"
             }
           },
@@ -1837,7 +1837,7 @@
           "is_free_to_apply": true,
           "directory_only": true,
           "status": "unknown",
-          "summary_text": "Live page checked 2026-12-30: Detroit is a Thriving Hub for Ambitious Entrepreneurs to Start, Scale, and Thrive. Today, the City of Detroit is working hard to support entrepreneurs, empower high growth startups, remove barriers for entrepreneurial based economic growth, and serve as a creative partner for innovation. deadline and amount read from the funder's page on 2026-12-30 — no closing date printed on the page; awards up to $15,000. This program serves Detroit, MI. Listed as a lead only: the page prints no closing window. Confirm the current cycle and eligibility on the funder's page before applying.",
+          "summary_text": "Live page checked 2027-01-01: Detroit is a Thriving Hub for Ambitious Entrepreneurs to Start, Scale, and Thrive. Today, the City of Detroit is working hard to support entrepreneurs, empower high growth startups, remove barriers for entrepreneurial based economic growth, and serve as a creative partner for innovation. deadline and amount read from the funder's page on 2027-01-01 — no closing date printed on the page; awards up to $15,000. This program serves Detroit, MI. Listed as a lead only: the page prints no closing window. Confirm the current cycle and eligibility on the funder's page before applying.",
           "prerequisites": [
             "Program serves Detroit, MI",
             "No closing date printed; confirm the current cycle",
@@ -1846,8 +1846,8 @@
           ],
           "source_system": "local_program_crawler",
           "source_external_id": "mi-detroit-startup-fund:https://detroitmi.gov/government/mayors-office/mayors-initiatives-and-programs/detroit-startup-fund",
-          "last_synced_at": "2026-12-30T22:18:49.643Z",
-          "updated_at": "2026-12-30T22:18:49.643Z"
+          "last_synced_at": "2027-01-01T22:24:22.447Z",
+          "updated_at": "2027-01-01T22:24:22.447Z"
         }
       ]
     },
@@ -2425,14 +2425,14 @@
       ]
     }
   },
-  "skippedNotDue": 3,
-  "rows": 25,
-  "actionable": 7,
-  "leads": 18,
+  "skippedNotDue": 25,
+  "rows": 3,
+  "actionable": 1,
+  "leads": 2,
   "held": 0,
   "rejected": 0,
-  "dated": 6,
-  "withAmount": 19,
+  "dated": 1,
+  "withAmount": 3,
   "review": 0,
   "reviewItems": []
 }

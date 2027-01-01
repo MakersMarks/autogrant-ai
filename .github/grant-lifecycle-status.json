@@ -1,13 +1,7 @@
 {
-  "syncedAt": "2027-01-01T13:38:40.504Z",
+  "syncedAt": "2027-01-01T22:29:53.032Z",
   "today": "2027-01-01",
-  "closedByDate": [
-    "women-founders-grant",
-    "business-freedom-grant",
-    "secretsos-small-business-grant",
-    "outta-excuses-small-business-grant",
-    "pa-creative-entrepreneur-accelerator"
-  ],
+  "closedByDate": [],
   "closedByPage": [],
   "reopened": [],
   "removed": [],
@@ -66,10 +60,6 @@
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
     {
-      "id": "mn-promise-act-grant",
-      "reason": "page check: moved (HTTP 200)"
-    },
-    {
       "id": "ny-global-ny-fund-grant",
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
@@ -78,25 +68,38 @@
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     },
     {
+      "id": "web-personal-services-santa-ana-govhttps-santa-ana-gov-small-business-incentive-program",
+      "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
+    },
+    {
+      "id": "web-scout-wa-auburnwa-govhttps-www-auburnwa-gov-city-hall-community-development-zon",
+      "reason": "funder page could not be read: The operation was aborted due to timeout"
+    },
+    {
       "id": "ca-portal-59151",
       "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
     }
   ],
-  "dbClosed": [
-    "web-arts-pa-govhttps-www-pa-gov-content-dam-copapwp-pagov-en-coa-documents-crea",
-    "web-local-government-nnva-govhttps-www-nnva-gov-3448-warwick-boulevard-business-disruption-",
-    "web-scout-ga-grantsmatched-comhttps-grantsmatched-com-us-georgia",
-    "web-scout-in-southernindianabusinessreport-comhttps-southernindianabusinessreport-c",
-    "web-scout-pa-pa-govhttps-www-pa-gov-services-coa-apply-for-a-creative-entrepreneur-"
-  ],
+  "dbClosed": [],
   "dbRemoved": [],
   "dbSyncSkipped": false,
   "dbRemoveSkipped": false,
   "liveWatchSkipped": false,
   "liveWatch": {
-    "checked": 66,
-    "closed": [],
+    "checked": 68,
+    "closed": [
+      "ca-portal-1131",
+      "ca-portal-191196"
+    ],
     "review": [
+      {
+        "id": "web-personal-services-santa-ana-govhttps-santa-ana-gov-small-business-incentive-program",
+        "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
+      },
+      {
+        "id": "web-scout-wa-auburnwa-govhttps-www-auburnwa-gov-city-hall-community-development-zon",
+        "reason": "funder page could not be read: The operation was aborted due to timeout"
+      },
       {
         "id": "ca-portal-59151",
         "reason": "funder page blocked the automated read (HTTP 403); confirm in a browser"
@@ -339,8 +342,8 @@
       "checkedAt": "2027-01-01"
     },
     "web-scout-wa-auburnwa-govhttps-www-auburnwa-gov-city-hall-community-development-zon": {
-      "verdict": "ok",
-      "httpStatus": 200,
+      "verdict": "unreachable",
+      "httpStatus": 0,
       "consecutiveGone": 0,
       "checkedAt": "2027-01-01"
     },
@@ -470,18 +473,6 @@
       "consecutiveGone": 0,
       "checkedAt": "2027-01-01"
     },
-    "web-disability-owned-forrestgrants-comhttps-www-forrestgrants-com-grants-category-disabilit": {
-      "verdict": "ok",
-      "httpStatus": 200,
-      "consecutiveGone": 0,
-      "checkedAt": "2027-01-01"
-    },
-    "web-food-business-cityofwestsacramento-orghttps-www-cityofwestsacramento-org-government-": {
-      "verdict": "ok",
-      "httpStatus": 200,
-      "consecutiveGone": 0,
-      "checkedAt": "2027-01-01"
-    },
     "web-indigenous-redesign-commerce-mt-govhttps-redesign-commerce-mt-gov-shared-business": {
       "verdict": "ok",
       "httpStatus": 200,
@@ -494,8 +485,32 @@
       "consecutiveGone": 0,
       "checkedAt": "2027-01-01"
     },
-    "web-student-founder-ohio-eduhttps-www-ohio-edu-entrepreneurship-fund": {
+    "web-low-income-ulgh-orghttps-www-ulgh-org-microgrant": {
       "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2027-01-01"
+    },
+    "web-personal-services-santa-ana-govhttps-santa-ana-gov-small-business-incentive-program": {
+      "verdict": "blocked",
+      "httpStatus": 403,
+      "consecutiveGone": 0,
+      "checkedAt": "2027-01-01"
+    },
+    "web-veteran-owned-news-va-govhttps-news-va-gov-151496-veteran-entrepreneurs-harness-mili": {
+      "verdict": "ok",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2027-01-01"
+    },
+    "ca-portal-1131": {
+      "verdict": "says-closed",
+      "httpStatus": 200,
+      "consecutiveGone": 0,
+      "checkedAt": "2027-01-01"
+    },
+    "ca-portal-191196": {
+      "verdict": "says-closed",
       "httpStatus": 200,
       "consecutiveGone": 0,
       "checkedAt": "2027-01-01"
@@ -550,10 +565,10 @@
       "checkedAt": "2027-01-01"
     },
     "dream-forward-fund": {
-      "verdict": "ok",
+      "verdict": "says-closed",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 2,
+      "consecutiveOk": 0,
       "checkedAt": "2027-01-01"
     },
     "ia-choose-iowa-value-added": {
@@ -595,7 +610,7 @@
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 1,
+      "consecutiveOk": 2,
       "checkedAt": "2027-01-01"
     },
     "nashville-workforce-advancement-incentive": {
@@ -928,10 +943,10 @@
       "checkedAt": "2027-01-01"
     },
     "mn-promise-act-grant": {
-      "verdict": "moved",
+      "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 0,
+      "consecutiveOk": 1,
       "checkedAt": "2027-01-01"
     },
     "wi-sbir-sttr-assistance-micro-grant": {
@@ -1036,7 +1051,7 @@
       "verdict": "ok",
       "httpStatus": 200,
       "consecutiveGone": 0,
-      "consecutiveOk": 1,
+      "consecutiveOk": 2,
       "checkedAt": "2027-01-01"
     },
     "pa-creative-entrepreneur-accelerator": {

@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-31T22:01:59.359Z",
+  "syncedAt": "2027-01-01T22:23:29.424Z",
   "count": 3,
   "crawledCount": 1,
   "inactiveCount": 0,
@@ -37,7 +37,7 @@
         ],
         "admission": {
           "eligibilityQuote": "Funds available for the rehabilitation of one commercial building per community or two buildings with same ownership that are adjacent to each other",
-          "checkedAt": "2026-12-31T22:01:59.359Z"
+          "checkedAt": "2027-01-01T22:23:29.424Z"
         }
       },
       "application_method": "online_portal",
@@ -54,8 +54,8 @@
       ],
       "source_system": "playwright_script",
       "source_external_id": "228079",
-      "last_synced_at": "2026-12-31T22:01:59.359Z",
-      "updated_at": "2026-12-31T22:01:59.359Z",
+      "last_synced_at": "2027-01-01T22:23:29.424Z",
+      "updated_at": "2027-01-01T22:23:29.424Z",
       "funder": "Economic Development Authority",
       "amount_min": 0,
       "amount_max": 0,
@@ -112,8 +112,8 @@
       ],
       "source_system": "playwright_script",
       "source_external_id": "ia-choose-iowa-value-added",
-      "last_synced_at": "2026-12-31T22:01:59.359Z",
-      "updated_at": "2026-12-31T22:01:59.359Z",
+      "last_synced_at": "2027-01-01T22:23:29.424Z",
+      "updated_at": "2027-01-01T22:23:29.424Z",
       "funder": "Iowa Department of Agriculture and Land Stewardship (IDALS)",
       "amount_min": 5000,
       "amount_max": 25000,
@@ -176,8 +176,8 @@
       ],
       "source_system": "playwright_script",
       "source_external_id": "ia-cfgdm-community-grants",
-      "last_synced_at": "2026-12-31T22:01:59.359Z",
-      "updated_at": "2026-12-31T22:01:59.359Z",
+      "last_synced_at": "2027-01-01T22:23:29.424Z",
+      "updated_at": "2027-01-01T22:23:29.424Z",
       "funder": "Community Foundation of Greater Des Moines",
       "amount_min": 0,
       "amount_max": 0,

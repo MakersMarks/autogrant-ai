@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-31T22:09:28.372Z",
+  "generatedAt": "2027-01-01T22:30:21.520Z",
   "rules": {
     "minimumOpenForProfitPerState": 10,
     "nationalOpenForProfitTarget": 15,
@@ -25,8 +25,8 @@
     ]
   },
   "supply": {
-    "openForProfit": 540,
-    "stateSpecificOpenForProfit": 70,
+    "openForProfit": 536,
+    "stateSpecificOpenForProfit": 66,
     "nationalOpenForProfit": 470,
     "statesWithSupply": [
       "AK",
@@ -36,7 +36,6 @@
       "GA",
       "IA",
       "IL",
-      "IN",
       "KS",
       "KY",
       "MN",
@@ -45,7 +44,6 @@
       "NC",
       "NE",
       "NV",
-      "OH",
       "OK",
       "OR",
       "PA",
