@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29",
+  "updatedAt": "2027-01-01",
   "note": "One checked directory. Every row has a source link and the date it was read. Grants and prizes only.",
   "programs": [
     {
@@ -2636,7 +2636,7 @@
       "deadline": "Current round closes December 31, 2026",
       "isRolling": false,
       "closeDate": "2026-12-31",
-      "status": "open",
+      "status": "closed",
       "costSharingRequired": false,
       "eligibleEntityTypes": [
         "for_profit",
@@ -2664,7 +2664,9 @@
       "countryScope": "US",
       "sourceUrl": "https://womenfoundersgrant.com/apply-now-women-grants",
       "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses nationwide."
+      "eligibilityLine": "For-profit businesses nationwide.",
+      "closedOn": "2027-01-01",
+      "closedReason": "close date passed"
     },
     {
       "id": "galaxy-grant-women-minority",
@@ -3020,7 +3022,7 @@
       "deadline": "Final review round closes December 31, 2026; winner announced January 15, 2027",
       "isRolling": false,
       "closeDate": "2026-12-31",
-      "status": "open",
+      "status": "closed",
       "costSharingRequired": false,
       "eligibleEntityTypes": [
         "for_profit",
@@ -3043,7 +3045,9 @@
       "countryScope": "US",
       "sourceUrl": "https://businessfreedomgrant.com/",
       "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses nationwide."
+      "eligibilityLine": "For-profit businesses nationwide.",
+      "closedOn": "2027-01-01",
+      "closedReason": "close date passed"
     },
     {
       "id": "secretsos-small-business-grant",
@@ -3058,7 +3062,7 @@
       "deadline": "Quarterly; the current round closes December 31, 2026",
       "isRolling": false,
       "closeDate": "2026-12-31",
-      "status": "open",
+      "status": "closed",
       "costSharingRequired": false,
       "eligibleEntityTypes": [
         "for_profit"
@@ -3085,7 +3089,9 @@
       "countryScope": "US",
       "sourceUrl": "https://secretsos.com/grants/",
       "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses nationwide."
+      "eligibilityLine": "For-profit businesses nationwide.",
+      "closedOn": "2027-01-01",
+      "closedReason": "close date passed"
     },
     {
       "id": "her-agenda-breakthrough-grant",
@@ -3141,7 +3147,7 @@
       "deadline": "Quarterly; the current round closes December 31, 2026",
       "isRolling": false,
       "closeDate": "2026-12-31",
-      "status": "open",
+      "status": "closed",
       "costSharingRequired": false,
       "eligibleEntityTypes": [
         "for_profit",
@@ -3165,7 +3171,9 @@
       "countryScope": "US",
       "sourceUrl": "https://www.outtaexcuses.com/general-5-1",
       "checkedOn": "2026-12-09",
-      "eligibilityLine": "For-profit businesses nationwide."
+      "eligibilityLine": "For-profit businesses nationwide.",
+      "closedOn": "2027-01-01",
+      "closedReason": "close date passed"
     },
     {
       "poolTier": "state_territory",
@@ -5058,7 +5066,7 @@
       "directoryOnly": false,
       "poolTier": "state_territory",
       "funderType": "government",
-      "status": "open",
+      "status": "closed",
       "costSharingRequired": false,
       "eligibleEntityTypes": [
         "for_profit"
@@ -5100,7 +5108,9 @@
         "software"
       ],
       "sourceUrl": "https://www.pa.gov/agencies/coa/funding/creative-entrepreneur-accelerator",
-      "eligibilityLine": "Pennsylvania creative businesses."
+      "eligibilityLine": "Pennsylvania creative businesses.",
+      "closedOn": "2027-01-01",
+      "closedReason": "close date passed"
     },
     {
       "grantTier": "State",
